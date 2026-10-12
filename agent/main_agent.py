@@ -156,7 +156,7 @@ async def run_deep_agent(task_query,session_id):
              ]
          },config=config):
              # {"model [大模型决定调用工具 子智能体  最终结果] / tools" : {messages:[xxx...]}}
-             for node_name,state in chunk.items():
+             for node_name, state in chunk.items():
                  if not state or "messages" not in state: continue
                  messages = state["messages"]
                  if messages and isinstance(messages,list):

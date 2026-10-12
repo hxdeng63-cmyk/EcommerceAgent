@@ -58,8 +58,9 @@ class ToolMonitor:
         if self.websocket_manager:
             try:
                 # 获取当前线程 ID
+                print("使用websocket发送")
                 thread_id = get_thread_context()
-
+                print(f"当前线程 ID: {thread_id}")
                 # 确保 loop 已加载 [fastapi的事件循环]
                 manager_loop = self.websocket_manager.loop
 
@@ -83,13 +84,14 @@ class ToolMonitor:
                             #  如果当前线程和 WebSocket 管理器在同一个循环（比如在 FastAPI 的接口 / 任务中运行）：直接 create_task 效率最高；
                             #  如果在不同循环 / 不同线程（比如同步线程调用）：必须用 asyncio.run_coroutine_threadsafe（线程安全的方式），否则会报错 “协程在错误的循环中运行”。
                             # 如果在不同线程，使用 threadsafe 方法
+                            print("不在同一个循环中")
                             asyncio.run_coroutine_threadsafe(
                                 self.websocket_manager.send_to_thread(payload, thread_id),
                                 manager_loop
                             )
                     else:
                         # 如果没有 thread_id，说明可能是系统级消息，或者未上下文环境
-                        print("没有 thread_id")
+                        print("没有 thread_id!")
                         pass
             except Exception as e:
                 print(f"[Monitor] WebSocket send failed: {e}")
@@ -98,9 +100,13 @@ class ToolMonitor:
         # 这使得 simple_agents.py 中的 MockRuntime 能接收到数据
         if builtins and hasattr(builtins, 'runtime') and hasattr(builtins.runtime, 'stream_writer'):
             try:
+                print("正在通过全局 runtime 输出")
                 builtins.runtime.stream_writer(payload)
-            except Exception:
+            except Exception as e:
+                print(f"stream_writer调用异常: {e}")
                 pass
+        else:
+            print("websocket模式，没有builtins.runtime")
 
         # 3. 控制台保底输出 (方便调试)
         # 加上特殊前缀，方便肉眼识别

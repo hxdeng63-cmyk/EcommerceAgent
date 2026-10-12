@@ -185,6 +185,9 @@
 <div class="input-bar">
   <input id="queryInput" type="text" placeholder="输入分析问题，例如：帮我分析最近电商行业的热门品类趋势" />
   <button class="btn btn-primary" id="sendBtn" onclick="sendTask()">▶ 发送新任务</button>
+  <button class="btn btn-ghost" onclick="document.getElementById('fileInput').click()">📎 上传文件</button>
+  <button class="btn btn-ghost" onclick="startNewSession()">➕ 开启新对话</button>
+  <input type="file" id="fileInput" multiple style="display:none;" onchange="uploadFiles(this.files)">
   <button class="btn btn-ghost" onclick="closeAllSessions()">清除全部</button>
 </div>
 
@@ -283,6 +286,9 @@ function switchSession(threadId) {
   $('#logArea').scrollTop = s._scrollTop || 0;
   renderTabs();
   refreshFiles();
+  // 更新按钮文字，切换会话后显示"继续对话"
+  const btn = $('#sendBtn');
+  btn.textContent = activeSessionId ? '▶ 继续对话' : '▶ 发送新任务';
 }
 
 function closeSession(threadId) {
@@ -313,6 +319,28 @@ function closeAllSessions() {
   renderLog(null);
   renderTabs();
   updateWSStatus();
+  // 关闭所有会话后，按钮恢复为"发送新任务"
+  const btn = $('#sendBtn');
+  btn.textContent = '▶ 发送新任务';
+}
+
+// ── 开启新会话 ──
+function startNewSession() {
+  // 1. 取消当前活跃的会话标签页的选中状态
+  activeSessionId = null;
+  renderTabs(); // 重新渲染标签栏，所有标签都变为非活跃
+
+  // 2. 清空日志区域，显示初始提示
+  renderLog(null);
+
+  // 3. 将发送按钮的文字改回“发送新任务”
+  $('#sendBtn').textContent = '▶ 发送新任务';
+
+  // 4. 让输入框获得焦点，方便用户立即输入
+  $('#queryInput').focus();
+  
+  // 提示用户可以开始新的对话
+  alert('您已准备开启一个新对话。请在下方输入您的问题。');
 }
 
 // ── 标签栏渲染 ──
@@ -367,16 +395,33 @@ async function sendTask() {
   btn.disabled = true; btn.textContent = '发送中...';
 
   try {
+    // 如果有活跃会话，就复用当前的thread_id，保持上下文
+    const requestBody = activeSessionId 
+      ? { query, thread_id: activeSessionId }
+      : { query };
+    
     const res = await fetch('/api/task', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query }),
+      body: JSON.stringify(requestBody),
     });
     const data = await res.json();
-    createSession(data.thread_id, query);
+    
+    // 如果是新会话才创建，否则只是在现有会话中添加新的任务
+    if (!activeSessionId) {
+      createSession(data.thread_id, query);
+    } else {
+      // 在现有会话中更新查询
+      if (sessions[activeSessionId]) {
+        sessions[activeSessionId].query = query;
+        renderTabs();
+      }
+    }
   } catch (err) {
     alert('请求失败: ' + err.message);
   } finally {
-    btn.disabled = false; btn.textContent = '▶ 发送新任务';
+    btn.disabled = false; 
+    // 如果已有活跃会话，按钮文字改为"继续对话"，提示用户可以保持上下文
+    btn.textContent = activeSessionId ? '▶ 继续对话' : '▶ 发送新任务';
     input.value = '';
     input.focus();
   }
@@ -456,6 +501,56 @@ function fmtSize(b) {
 }
 function iconFor(n) { if (n.endsWith('.md')) return '📝'; if (n.endsWith('.pdf')) return '📄'; return '📎'; }
 function downloadFile(p) { window.open(`/api/download?path=${encodeURIComponent(p)}`,'_blank'); }
+
+// ── 文件上传 ──
+async function uploadFiles(files) {
+  if (!files || files.length === 0) return;
+  
+  // 检查是否有活跃会话，如果没有则提示用户先创建会话
+  if (!activeSessionId) {
+    alert('请先发送一个任务创建会话，然后再上传文件');
+    document.getElementById('fileInput').value = '';
+    return;
+  }
+
+  const formData = new FormData();
+  // 添加所有文件
+  for (let file of files) {
+    formData.append('files', file);
+  }
+  // 添加当前活跃的thread_id
+  formData.append('thread_id', activeSessionId);
+
+  try {
+    const res = await fetch('/api/upload', {
+      method: 'POST',
+      body: formData,
+    });
+    const data = await res.json();
+    if (data.status === 'uploaded') {
+      alert(`成功上传 ${data.files.length} 个文件: ${data.files.join(', ')}`);
+      // 刷新文件列表
+      refreshFiles();
+      // 在当前会话的日志中添加上传记录
+      if (sessions[activeSessionId]) {
+        sessions[activeSessionId].logs.push({
+          event: 'tool_start',
+          message: `成功上传文件: ${data.files.join(', ')}`,
+          data: null,
+          timestamp: new Date().toISOString()
+        });
+        renderLog(sessions[activeSessionId]);
+      }
+    } else {
+      alert('上传失败: ' + (data.error || '未知错误'));
+    }
+  } catch (err) {
+    alert('上传请求失败: ' + err.message);
+  } finally {
+    // 清空文件输入，以便下次可以选择相同文件
+    document.getElementById('fileInput').value = '';
+  }
+}
 
 // ── 键盘 ──
 $('#queryInput').addEventListener('keydown', e => {
