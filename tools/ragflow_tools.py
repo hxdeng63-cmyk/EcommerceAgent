@@ -1,5 +1,7 @@
 #  get_assistant_list 获取聊天助手和知识库信息
 #  create_ask_delete  创建提问和删除会话获取rag查询结果
+import json
+import requests
 from langchain_core.tools import tool
 # 导入依赖
 from ragflow_sdk import RAGFlow #链接rag服务的客户端
@@ -78,46 +80,61 @@ def create_ask_delete(chat_name,question)->str:
         return {"error": "调用create_ask_delete工具参数不完整，chat_name和question都必须提供，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"}
         
     # 1. 创建ragflow客户端
-    # 2. 查询对应name的chat
-    session = None
+    # 2. 查询直接按name精确查询助手
     try:
         chats = ragflow_client.list_chats(name=chat_name)
         if not chats:
             return {"error": "未找到指定名称的聊天助手，请确认助手名称是否正确，忽略这个工具的结果，使用其他可用的信息来回答用户的问题"}
-            
         use_chat = chats[0] #选中我们要使用的助手
-        # 3. chat上创建一个会话
-        session = use_chat.create_session(name="temp_session_ask")
-        if not session or not session.id:
-            return {"error": "创建提问会话失败，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"}
-            
-        # 4. 使用会话进行提问
-        # 返回的提问结果是流式
-        response = session.ask(question = question,stream=True)
-        # 接收总结果
+
+        # 3. RAGFlow 1.0 服务端移除了旧会话提问端点（/chats/{id}/completions），
+        #    改用 1.0 的 OpenAI 兼容端点直接提问，无需再创建/删除会话
+        llm_id = getattr(use_chat, "llm_id", "") or ""
+        if not llm_id:
+            return {"error": "助手未配置大模型，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"}
+        ask_url = f"{base_url}/api/v1/openai/{use_chat.id}/chat/completions"
+        ask_headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+        ask_payload = {
+            "model": llm_id,
+            "messages": [{"role": "user", "content": question}],
+            "stream": True,
+        }
+
+        # 4. 发起提问并收集流式回答（OpenAI chunk 格式）
+        response = requests.post(ask_url, json=ask_payload, headers=ask_headers, stream=True, timeout=120)
+        if response.status_code != 200:
+            return {"error": "提问失败（HTTP " + str(response.status_code) + "），请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"}
+
         result = ""
-        # 流的每一部分的对象 part
-        for part in response:
-            # 数据存在对象中content上！！
-            # print(part.content)
-            if hasattr(part, 'content') and part.content:
-                result = part.content
-                
-        # 5. 关闭提问的会话
-        # chat -> 关闭 -》  session
-        use_chat.delete_sessions(ids=[session.id])
-        # 6. 返回结果
+        for line in response.iter_lines(decode_unicode=True):
+            if not line:
+                continue
+            if line.startswith("data:"):
+                content = line[len("data:"):].strip()
+            else:
+                content = line.strip()
+            if not content or content == "[DONE]":
+                continue
+            try:
+                chunk = json.loads(content)
+            except ValueError:
+                continue
+            choices = chunk.get("choices") or []
+            if not choices:
+                continue
+            delta = choices[0].get("delta") or {}
+            piece = delta.get("content") or ""
+            if not piece:
+                msg = choices[0].get("message") or {}
+                piece = msg.get("content") or ""
+            if piece:
+                result += piece
+
         if result:
-            return result
+            return result.strip()
         else:
             return {"error": "未获取到助手的回答结果，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"}
     except Exception as e:
-        # 无论如何都尝试清理会话，避免资源泄漏
-        if session and session.id and 'use_chat' in locals():
-            try:
-                use_chat.delete_sessions(ids=[session.id])
-            except:
-                pass
         return {"error": "提问失败，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题，错误原因:" + str(e)}
 
 # if __name__ == '__main__':

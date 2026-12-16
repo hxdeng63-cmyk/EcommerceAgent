@@ -143,26 +143,130 @@ def get_table_data(table_name)->str:
         return {"error": f"数据库工具执行失败：{str(e)}，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"}
 
 
+def _sql_tokens(sql):
+    """Yield significant SQL tokens with nesting depth, ignoring quoted text/comments."""
+    index, depth = 0, 0
+    while index < len(sql):
+        char = sql[index]
+        if char.isspace():
+            index += 1
+            continue
+        if sql.startswith("/*", index):
+            end = sql.find("*/", index + 2)
+            index = len(sql) if end < 0 else end + 2
+            continue
+        if char == "#" or (
+            sql.startswith("--", index)
+            and (index + 2 == len(sql) or sql[index + 2].isspace())
+        ):
+            end = sql.find("\n", index)
+            index = len(sql) if end < 0 else end + 1
+            continue
+        start = index
+        if char in "'\"`":
+            quote = char
+            index += 1
+            while index < len(sql):
+                if sql[index] == "\\":
+                    index += 2
+                elif sql[index] == quote:
+                    index += 1
+                    if index < len(sql) and sql[index] == quote:
+                        index += 1
+                    else:
+                        break
+                else:
+                    index += 1
+            # Keep its span, but do not interpret a quoted literal/identifier as a keyword.
+            yield ("", depth, start, index)
+            continue
+        if char == "(":
+            yield (char, depth, start, index + 1)
+            depth += 1
+            index += 1
+            continue
+        if char == ")":
+            depth = max(depth - 1, 0)
+        if char.isalpha() or char == "_":
+            index += 1
+            while index < len(sql) and (sql[index].isalnum() or sql[index] in "_$"):
+                index += 1
+            yield (sql[start:index].upper(), depth, start, index)
+        else:
+            index += 1
+            yield (char, depth, start, index)
+
+
+def _with_default_limit(query, max_rows=200):
+    """Limit a SELECT query expression only when it has no explicit outer LIMIT."""
+    cleaned = query.strip()
+    tokens = list(_sql_tokens(cleaned))
+    terminators = []
+    while tokens and tokens[-1][0] == ";" and tokens[-1][1] == 0:
+        terminators.append(tokens.pop())
+    if not tokens:
+        return cleaned
+
+    # Parentheses enclosing the entire expression do not make its LIMIT a subquery LIMIT.
+    expression = tokens
+    while expression[0][0] == "(" and expression[-1][0] == ")":
+        level = expression[0][1]
+        if any(token[0] == ")" and token[1] == level for token in expression[1:-1]):
+            break
+        expression = expression[1:-1]
+        if not expression:
+            return cleaned
+    level = expression[0][1]
+    first = expression[0][0]
+    top_level = [token[0] for token in expression if token[1] == level]
+    if first == "WITH":
+        # CTE definitions are nested; the first top-level DML word is the main statement.
+        statement = next((word for word in top_level if word in {
+            "SELECT", "INSERT", "UPDATE", "DELETE", "REPLACE"
+        }), None)
+        is_select = statement == "SELECT"
+    else:
+        # A UNION may start with a parenthesized SELECT query expression.
+        is_select = first == "SELECT" or (
+            first == "(" and next((token[0] for token in expression if token[0] not in {"(", ")"}), None)
+            in {"SELECT", "WITH"}
+        )
+    if not is_select or "LIMIT" in top_level:
+        return cleaned
+
+    # Remove only terminal semicolons, preserving comments and string contents.
+    for _, _, start, end in terminators:
+        cleaned = cleaned[:start] + cleaned[end:]
+    # Appending at the query-expression level preserves ORDER BY and duplicate column
+    # names; wrapping a JOIN in a derived table would reject duplicate names in MySQL.
+    # The newline also prevents a trailing --/# comment from swallowing LIMIT.
+    return f"{cleaned}\nLIMIT {max_rows}"
+
+
 @tool
 def execute_sql_query(query)->str:
     """
     执行自定义查询sql语句！切记：执行之前，需要通过执行 list_sql_tables明确表名！执行get_table_data
     明确表结构和数据格式！
+    未显式设置外层LIMIT的SELECT会被工具自动补充 LIMIT 200，
+    防止大表全量结果撑爆上下文；需要全量数据请自己在SQL里做聚合（GROUP BY）。
     :param query: 要执行的自定义sql语句
     :return: csv格式的数据（模拟表格数据格式）
              1.第一行是列信息，列之间使用,（英文的逗号）分割
              2.第二行开始是表数据，值之间也使用,(英文的逗号)分割
              3.行和行之间使用\n分割
-             4.至多表数据查询100条
+             4.未指定外层LIMIT时至多返回200行；显式LIMIT保留原语义
              例如：
                 id,name,age\n -> 列头
                 1,张三,18\n
-                1,张三,18\n    -> 至多查询100条
+                1,张三,18\n    -> 至多200行
                 1,张三,18\n
                 1,张三,18\n
     """
     # 埋点,调用工具了告诉前端哪个工具被调用了！！
     monitor.report_tool(tool_name="数据库表数据查询工具：execute_sql_query", args={"query":query})
+
+    query = _with_default_limit(query)
 
     # 获取数据库参数
     config = get_db_config()
