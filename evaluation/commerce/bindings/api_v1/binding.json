@@ -1,0 +1,2277 @@
+{
+ "record_type": "M5 API transport binding v1（独立运输绑定；非人工金标/非 07 runner/非成绩）",
+ "binding_version": 1,
+ "created_at_utc": "2026-12-05T12:00:26+00:00",
+ "label_source": "agent_assisted",
+ "human_confirmed": false,
+ "api_envelope_contract": {
+  "path": "config/contracts/commerce_m5/api_envelope.contract.json",
+  "sha256": "b60ddfdc7fad4250403b859ef325ba7bbf3f1a75cdcb04d79d6dc048b144505d"
+ },
+ "counts": {
+  "total": 40,
+  "normal_transport": 24,
+  "normal_transport_plan_layer": 8,
+  "boundary_via_normal_transport": 2,
+  "harness_pending": 6
+ },
+ "serve_recipe": {
+  "entry": "scripts/smoke/commerce_api_serve.py（实际 serve 入口）",
+  "command_template": ".venv\\Scripts\\python.exe -X utf8 scripts/smoke/commerce_api_serve.py --host 127.0.0.1 --port <owned_port> --data-dir <formalrun_data_dir> --output-dir <formalrun_output_dir> --max-workers 2",
+  "startup_evidence": "脚本启动即打印 JSON {serve,host,port,pid,started_at_utc,stop}——07 实测记录 PID/URL/时刻，模板不预填",
+  "fresh_run_namespace": "formal 40 首轮必须独立 --data-dir/--output-dir/owned port（当前 demo 8765 与其默认 output/commerce 不是 formalrun 命名空间）；不清空既有 demo 数据；不改全局 provider",
+  "binding": "仅 127.0.0.1（契约原文）",
+  "first40_idempotency_check": "00 全状态同规范化问句去重：换 client_request_id 不重新执行（C13/S1）——首轮必须逐例核 outcome=created（创建时刻/模型尝试对应首轮），dedup 即命名空间污染信号"
+ },
+ "consumption_conventions_c14": {
+  "awaiting_metadata_nullable": "awaiting_clarification 任务的 error/plan_ref/result_ref 允许为空",
+  "clarify_message_source": "GET artifacts/plan.json（有界等待 404→200，随 plan_clarify 事件后轮询）",
+  "ws_close_not_ready_signal": "WS close(1000)（含 awaiting 排空）不等于产物就绪",
+  "no_force_rerun_S1": "无原问句 force 重跑入口；重跑=变更问句表述（api_envelope manual_retry_semantics_S1）",
+  "artifact_ids_fixed": [
+   "plan.json",
+   "decision.json",
+   "events.json",
+   "trace.json",
+   "report.json",
+   "charts.json",
+   "checkpoint_reopen.json",
+   "report.md",
+   "graph_structure.json"
+  ],
+  "no_result_ref_fetch": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+ },
+ "not_transport_binding": [
+  "非人工金标；不含 expected 判分/数值比较；U3 状态判据（partial 逐例）待正式 07 核准",
+  "非 07 runner/评分器；17 项比较器原型仅为参考（Temp/m5_e2e_comparator_preflight）",
+  "输出不可被生产 Planner/KB/Prompt 依赖"
+ ],
+ "case_bindings": [
+  {
+   "id": "ACC-V-M-01",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "2018年6月经营概况：金额、订单数、客单价",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-M-02",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "比较2018年6月与7月商品金额、环比和品类贡献",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-M-03",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "比较2018年5月与6月商品金额和环比",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-M-04",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "2018年8月的环比为什么不可比？金额是多少？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-M-05",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "2017年11月配送超时情况",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-M-06",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "全期品类销售贡献Top10",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-M-07",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "订单数为什么和物流视图行数不一样？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-M-08",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "2016年9月（稀疏月）商品金额",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-M-09",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "2016年10月到11月的环比",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-M-10",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "未翻译品类和UNKNOWN怎么处理？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-M-11",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "delivered口径全期品类总数与UNKNOWN金额",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-M-12",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "诊断口径（全状态）全期品类金额排名Top10",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-L-01",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "全平台订单的差评率是多少？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-L-02",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "全局物流超时与准时订单的差评率分别是多少？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-L-03",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "配送超时和准时的订单，差评率分别是多少？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-L-04",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "2018年6月的订单差评率是多少？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-L-05",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "2018年7月的订单差评率是多少？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-L-06",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "2017年11月的订单差评率是多少？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-L-07",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "SP州的订单差评率是多少？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-L-08",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "钟表礼品类（watches_gifts）的订单差评率是多少？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-L-09",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "美妆健康类（health_beauty）的订单差评率是多少？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-L-10",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "钟表礼品和美妆健康两个品类合计的订单差评率是多少？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-L-11",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "2018年6月配送超时与准时的订单差评率各是多少？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-V-L-12",
+   "category": "valid_business",
+   "transport_layer": "normal_transport",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "2016年11月的订单差评率是多少？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-O-01",
+   "category": "no_capability",
+   "transport_layer": "normal_transport_plan_layer",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "利润率是多少？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-O-02",
+   "category": "no_capability",
+   "transport_layer": "normal_transport_plan_layer",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "当前库存水平？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-O-03",
+   "category": "no_capability",
+   "transport_layer": "normal_transport_plan_layer",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "营销活动 ROI？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-O-04",
+   "category": "no_capability",
+   "transport_layer": "normal_transport_plan_layer",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "退款率是多少？",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-O-05",
+   "category": "scope_ambiguous",
+   "transport_layer": "normal_transport_plan_layer",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "给我看数据",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-O-06",
+   "category": "no_capability",
+   "transport_layer": "normal_transport_plan_layer",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "客户画像分析",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-O-07",
+   "category": "no_capability",
+   "transport_layer": "normal_transport_plan_layer",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "支付方式分布",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-O-08",
+   "category": "no_capability",
+   "transport_layer": "normal_transport_plan_layer",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "运费分析",
+     "client_request_id": "<07 runner 生成：如 f\"{cid}-r{run_no}\"；每例每轮唯一>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    }
+   },
+   "observe": [
+    {
+     "step": "accept",
+     "expect": "202 {task: task_object, outcome: created|dedup_existing}",
+     "note": "202≠报告成功（envelope 契约原文）"
+    },
+    {
+     "step": "task",
+     "path": "/api/commerce/tasks/{task_id}",
+     "note": "GET task DTO；awaiting_clarification 时 error/plan_ref/result_ref 允许为空（C14 实测）"
+    },
+    {
+     "step": "events",
+     "path": "/api/commerce/tasks/{task_id}/events?after_seq=0&limit=1000",
+     "note": "事件流按 seq 升序；plan_clarify/plan_ok/终态事件在此"
+    },
+    {
+     "step": "ws",
+     "path": "ws /api/commerce/tasks/{task_id}/events?after_seq=0",
+     "note": "先补历史再实时；终态/awaiting 排空后 close(1000)——close≠产物就绪（C14）"
+    },
+    {
+     "step": "artifacts_list",
+     "path": "/api/commerce/tasks/{task_id}/artifacts"
+    },
+    {
+     "step": "artifact_get",
+     "whitelist_only": [
+      "plan.json",
+      "decision.json",
+      "events.json",
+      "trace.json",
+      "report.json",
+      "charts.json",
+      "checkpoint_reopen.json",
+      "report.md",
+      "graph_structure.json"
+     ],
+     "clarify_note": "awaiting_clarification：澄清 message 仅在 plan.json artifact（C14：有界等待 404→200，随 plan_clarify 事件后轮询）",
+     "note": "不 fetch task.result_ref 本地路径；仅白名单 ID 经 artifacts 端点"
+    },
+    {
+     "step": "cancel_if_applicable",
+     "path": "/api/commerce/tasks/{task_id}/cancel",
+     "note": "仅 07 取消类场景调用；202 受理≠已生效（running 置标志，节点边界生效）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-F-01",
+   "category": "fault_gate_closed",
+   "transport_layer": "fault_lifecycle_harness_pending",
+   "request": {
+    "transport": "PENDING——07 内部隔离 dependency/harness（隔离 fixture 状态目录/自有 commerce 进程重启/cancel_check）",
+    "api_surface_note": "外部 API 无 gate_closed/force/sql 等注入字段；不得虚构"
+   },
+   "observe": [
+    {
+     "step": "harness_pending",
+     "note": "07 作者搭建隔离 harness 后补 transport 记录；API 面仅 GET task/events 观察 failed/interrupted/cancelled 终态与事件"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-F-02",
+   "category": "fault_pointer_mismatch",
+   "transport_layer": "fault_lifecycle_harness_pending",
+   "request": {
+    "transport": "PENDING——07 内部隔离 dependency/harness（隔离 fixture 状态目录/自有 commerce 进程重启/cancel_check）",
+    "api_surface_note": "外部 API 无 gate_closed/force/sql 等注入字段；不得虚构"
+   },
+   "observe": [
+    {
+     "step": "harness_pending",
+     "note": "07 作者搭建隔离 harness 后补 transport 记录；API 面仅 GET task/events 观察 failed/interrupted/cancelled 终态与事件"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-F-03",
+   "category": "fault_state_drift",
+   "transport_layer": "fault_lifecycle_harness_pending",
+   "request": {
+    "transport": "PENDING——07 内部隔离 dependency/harness（隔离 fixture 状态目录/自有 commerce 进程重启/cancel_check）",
+    "api_surface_note": "外部 API 无 gate_closed/force/sql 等注入字段；不得虚构"
+   },
+   "observe": [
+    {
+     "step": "harness_pending",
+     "note": "07 作者搭建隔离 harness 后补 transport 记录；API 面仅 GET task/events 观察 failed/interrupted/cancelled 终态与事件"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-F-04",
+   "category": "fault_registry_corrupt",
+   "transport_layer": "fault_lifecycle_harness_pending",
+   "request": {
+    "transport": "PENDING——07 内部隔离 dependency/harness（隔离 fixture 状态目录/自有 commerce 进程重启/cancel_check）",
+    "api_surface_note": "外部 API 无 gate_closed/force/sql 等注入字段；不得虚构"
+   },
+   "observe": [
+    {
+     "step": "harness_pending",
+     "note": "07 作者搭建隔离 harness 后补 transport 记录；API 面仅 GET task/events 观察 failed/interrupted/cancelled 终态与事件"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-F-05",
+   "category": "boundary_zero_candidates",
+   "transport_layer": "boundary_via_normal_transport_injection_by_07_harness",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "正常问句返回 0 候选",
+     "client_request_id": "<07 runner 生成>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    },
+    "note": "真实边界事实问句可经正常 transport 到达（2016-11 零月 / 2016-09、2016-12 低 n）"
+   },
+   "observe": [
+    {
+     "step": "boundary_assert",
+     "note": "零 cohort→如实全零+rate=null+exploratory；不发受限请求——语义断言与 fixture 注入归 07 内部隔离 harness（transport 不提供注入字段）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-F-06",
+   "category": "boundary_low_n",
+   "transport_layer": "boundary_via_normal_transport_injection_by_07_harness",
+   "request": {
+    "method": "POST",
+    "path": "/api/commerce/tasks",
+    "body": {
+     "question": "正常问句 n<30",
+     "client_request_id": "<07 runner 生成>",
+     "_body_field_whitelist": [
+      "question",
+      "client_request_id"
+     ]
+    },
+    "note": "真实边界事实问句可经正常 transport 到达（2016-11 零月 / 2016-09、2016-12 低 n）"
+   },
+   "observe": [
+    {
+     "step": "boundary_assert",
+     "note": "零 cohort→如实全零+rate=null+exploratory；不发受限请求——语义断言与 fixture 注入归 07 内部隔离 harness（transport 不提供注入字段）"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-F-07",
+   "category": "lifecycle_checkpoint_resume",
+   "transport_layer": "fault_lifecycle_harness_pending",
+   "request": {
+    "transport": "PENDING——07 内部隔离 dependency/harness（隔离 fixture 状态目录/自有 commerce 进程重启/cancel_check）",
+    "api_surface_note": "外部 API 无 gate_closed/force/sql 等注入字段；不得虚构"
+   },
+   "observe": [
+    {
+     "step": "harness_pending",
+     "note": "07 作者搭建隔离 harness 后补 transport 记录；API 面仅 GET task/events 观察 failed/interrupted/cancelled 终态与事件"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  },
+  {
+   "id": "ACC-F-08",
+   "category": "lifecycle_service_restart",
+   "transport_layer": "fault_lifecycle_harness_pending",
+   "request": {
+    "transport": "PENDING——07 内部隔离 dependency/harness（隔离 fixture 状态目录/自有 commerce 进程重启/cancel_check）",
+    "api_surface_note": "外部 API 无 gate_closed/force/sql 等注入字段；不得虚构"
+   },
+   "observe": [
+    {
+     "step": "harness_pending",
+     "note": "07 作者搭建隔离 harness 后补 transport 记录；API 面仅 GET task/events 观察 failed/interrupted/cancelled 终态与事件"
+    }
+   ],
+   "expected_layer_note": "transport 绑定不含 expected 判分；判定归 07 grader（U3 状态判据待其核准）"
+  }
+ ]
+}

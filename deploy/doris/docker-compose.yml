@@ -1,0 +1,60 @@
+# D06: conf 不再 bind-mount（Windows 挂载层 CRLF 转换破坏 bash source/解析）；由 D06 注入流程 docker cp 到容器内（ADR-002/infra 报告记录）
+name: commerce-doris
+
+# D02 独立项目：仅本文件与 deploy/doris/ 作用域；不触碰根目录 docker-compose.yml 与 RAGFlow/Dify/MySQL。
+# 版本锁：apache/doris:fe-4.1.5 / be-4.1.5（官方 Docker Hub，digest 见 docs/implementation/D02 执行报告）。
+# 目标拓扑：1 FE + 1 BE 开发环境（不宣称分布式加速/高可用）。
+# 契约要点（实测）：SERVERS 仅接受 IP 格式 name:ip:port；BE 经 FE_SERVERS 自动注册（ADD BACKEND）。
+
+services:
+  fe:
+    image: apache/doris:fe-4.1.5
+    container_name: commerce-doris-fe
+    hostname: fe
+    environment:
+      - FE_SERVERS=fe1:172.20.0.2:9010
+      - FE_ID=1
+      - PRIORITY_NETWORKS=172.20.0.0/16
+    ports:
+      - "127.0.0.1:8030:8030"   # FE http（Stream Load 入口/管理）
+      - "127.0.0.1:9030:9030"   # FE MySQL 协议查询端口（应用侧）
+    volumes:
+      - doris-fe-meta:/opt/apache-doris/fe/doris-meta
+    networks:
+      net:
+        ipv4_address: 172.20.0.2
+    mem_limit: 3g
+    restart: unless-stopped
+
+  be:
+    image: apache/doris:be-4.1.5
+    container_name: commerce-doris-be
+    hostname: be
+    environment:
+      # 官方镜像契约（entry_point.sh validate_environment）：ELECTION 模式需 FE_SERVERS + BE_ADDR(ip:port)
+      # 自动注册：BE 启动经 mysql 到 FE 执行 ADD BACKEND；PRIORITY_NETWORKS 由 BE_ADDR 自动推导(/24)
+      - FE_SERVERS=fe1:172.20.0.2:9010
+      - BE_ADDR=172.20.0.3:9050
+      - PRIORITY_NETWORKS=172.20.0.0/16
+    ports:
+      - "127.0.0.1:8040:8040"   # BE http（备用/诊断；Stream Load 走 ETL runner 容器内网）
+    volumes:
+      - doris-be-storage:/opt/apache-doris/be/storage
+    networks:
+      net:
+        ipv4_address: 172.20.0.3
+    mem_limit: 7g
+    restart: unless-stopped
+    depends_on:
+      - fe
+
+networks:
+  net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+volumes:
+  doris-fe-meta:
+  doris-be-storage:

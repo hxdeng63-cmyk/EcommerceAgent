@@ -1,0 +1,451 @@
+{
+ "record_type": "U1B 抽象预期→A契约DTO语义映射（只读自agent/unified/contract.py与contract_legacy_compat.py；草案未冻结；不按模型输出/通过率调规则；v3恢复刷新=A最终契约rev2 7e4b8078…，rev1字节已由root封存于docs/implementation/runtime/u1_source_revisions/U1-00/technical_pre_review_turn1/）",
+ "mapping_version": "u1b-semantic-mapping-3",
+ "source_contracts": {
+  "contract_py": {
+   "path": "agent/unified/contract.py",
+   "sha256": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+   "contract_id": "commerce_u1/contract@1",
+   "note": "rev2修订（U1-00-PRE-B1角色分桶强制+ROOT-U1-00-CLARIFY-PERMIT执行收口）；contract_id=commerce_u1/contract@1不变"
+  },
+  "contract_legacy_compat_py": {
+   "path": "agent/unified/contract_legacy_compat.py",
+   "sha256": "abf325e8ba00fcdcbbd54f1cd4f8cc6ee5a0e89bc7b94e5c854452d8223593d0",
+   "contract_id": "commerce_u1/legacy_compat@1"
+  },
+  "planner_anchor_evidence": {
+   "path": "agent/commerce/planner.py",
+   "sha256": "795e39612738c06f401c1b4c782534f9d8bb24f43771d61ae8533519764227fe",
+   "note": "anchor_check months/categories/states独立锚位（MT-10 v2依据）"
+  }
+ },
+ "capability_specialist_mapping": {
+  "commerce_analysis": {
+   "specialist": "commerce_analysis_agent",
+   "contract_capability": "commerce_analysis",
+   "contract_ref": "AgentCapability.COMMERCE_ANALYSIS",
+   "submit_budget_per_turn": 2
+  },
+  "knowledge": {
+   "specialist": "business_knowledge_agent",
+   "contract_capability": "business_knowledge",
+   "contract_ref": "AgentCapability.BUSINESS_KNOWLEDGE",
+   "submit_budget_per_turn": 1
+  },
+  "research": {
+   "specialist": "web_research_agent",
+   "contract_capability": "web_research",
+   "contract_ref": "AgentCapability.WEB_RESEARCH",
+   "submit_budget_per_turn": 1
+  },
+  "supervisor": {
+   "specialist": "supervisor_parent(编排层)",
+   "contract_capability": null,
+   "contract_ref": "Turn/ResponseEnvelope（父层实体，无CapabilityCall）",
+   "submit_budget_per_turn": null
+  }
+ },
+ "predicate_dto_legend": {
+  "TaskState": "queued|running|succeeded|failed|cancelled|awaiting_clarification|interrupted；TERMINAL=(succeeded,failed,cancelled,interrupted)不变；EXECUTION_SETTLED=TERMINAL∪awaiting_clarification（rev2执行收口，awaiting非逻辑终态）",
+  "TurnState": "open|resolved|clarification_pending|deadline_cutoff|failed",
+  "CapabilityCallState": "pending|submitted|running|succeeded|failed|cancelled|rejected_budget|rejected_policy|model_unavailable|deadline_exceeded",
+  "ResponseEnvelope": "core_fact_refs/background_refs/partial_failures[{capability,error_code,detail_masked}]/clarifications/state",
+  "FilterResolution": "explicit_filters/inherited_filters/inherited_from_turn/conflicts/dropped_unsupported/requires_clarification/clarify_codes",
+  "ErrorCode": "MODEL_UNAVAILABLE|BUDGET_EXHAUSTED|POLICY_REJECTED|DEADLINE_EXCEEDED|MODEL_DRAFT_INVALID|KB_UNAVAILABLE",
+  "EventType": "M5投影9种+U1编排8种（contract.py EventType.ALL）",
+  "PermitReleaseRule": "may_release(task_state,runner_exited)=runner真实退出 ∧ TaskState∈EXECUTION_SETTLED（单一权威predicate；权威观测点=持久TaskStore行状态∧runner收口信号，事件/限频仅兜底、不得单独释放）",
+  "TurnFifoRule": "活跃执行=runner未收口 ∧ state∈{queued,running,awaiting_clarification}；clarification_pending（逻辑待答）不持执行许可/FIFO槽，may_admit_next_reply=True（同一会话下一条用户补充可进入，不锁死会话；rev2新增）",
+  "ChatRoleBudget": "CHAT_BUDGET_BY_ROLE（rev2强制）=supervisor4/knowledge2/research2/commerce每子任务2（复合键commerce_analysis:<真实child_task_id>）+CHAT_REQUEST_BUDGET_PER_TURN总额12；COMMERCE_CHILDREN_PER_TURN=2；同锁原子先检查后扣账，拒绝零副作用，失败已扣不退；未知role/缺child_id显式ValueError拒绝"
+ },
+ "status_mappings": [
+  {
+   "abstract": "succeeded",
+   "predicates": [
+    {
+     "dto": "TurnState",
+     "field": "state",
+     "op": "eq",
+     "value": "resolved"
+    },
+    {
+     "dto": "ResponseEnvelope",
+     "field": "state",
+     "op": "eq",
+     "value": "resolved"
+    },
+    {
+     "dto": "ResponseEnvelope",
+     "field": "partial_failures",
+     "op": "empty",
+     "value": null
+    },
+    {
+     "dto": "TaskState",
+     "field": "state",
+     "op": "eq",
+     "value": "succeeded",
+     "when": "commerce子任务存在时"
+    }
+   ],
+   "events": [
+    "turn_resolved",
+    "task_succeeded"
+   ],
+   "open_items": []
+  },
+  {
+   "abstract": "reused",
+   "predicates": [
+    {
+     "dto": "CapabilityCall",
+     "field": "child_task_id",
+     "op": "eq_prior_turn_child",
+     "value": null
+    },
+    {
+     "dto": "EventEnvelope",
+     "field": "TASK_CREATED计数",
+     "op": "no_new_for_same_dedup_key",
+     "value": 0
+    }
+   ],
+   "events": [
+    "无新task_created（同会话同规范化resolved_question）"
+   ],
+   "open_items": []
+  },
+  {
+   "abstract": "clarified",
+   "predicates": [
+    {
+     "dto": "TurnState",
+     "field": "state",
+     "op": "eq",
+     "value": "clarification_pending"
+    },
+    {
+     "dto": "ResponseEnvelope",
+     "field": "clarifications",
+     "op": "non_empty",
+     "value": null
+    }
+   ],
+   "events": [
+    "clarification_requested"
+   ],
+   "open_items": []
+  },
+  {
+   "abstract": "unsupported_explicit",
+   "predicates": [
+    {
+     "dto": "FilterResolution",
+     "field": "requires_clarification",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "dto": "FilterResolution",
+     "field": "clarify_codes",
+     "op": "contains",
+     "value": "UNSUPPORTED_CONDITION"
+    },
+    {
+     "dto": "FilterResolution",
+     "field": "dropped_unsupported",
+     "op": "contains_dimension",
+     "value": "seller_state"
+    }
+   ],
+   "events": [
+    "clarification_requested"
+   ],
+   "open_items": []
+  },
+  {
+   "abstract": "rejected_no_capability",
+   "predicates": [
+    {
+     "dto": "CapabilityCall",
+     "field": "capability_call_id",
+     "op": "count_zero_for_turn",
+     "value": 0
+    },
+    {
+     "dto": "CapabilityCallState",
+     "field": "state",
+     "op": "eq_if_any",
+     "value": "rejected_policy"
+    }
+   ],
+   "events": [
+    "capability_rejected_policy"
+   ],
+   "open_items": []
+  },
+  {
+   "abstract": "denied_cross_conversation",
+   "predicates": [
+    {
+     "dto": "EventEnvelope",
+     "field": "conversation_id",
+     "op": "never_foreign",
+     "value": null
+    },
+    {
+     "dto": "ResponseEnvelope",
+     "field": "core_fact_refs",
+     "op": "no_foreign_content",
+     "value": null
+    }
+   ],
+   "events": [],
+   "open_items": [
+    "统一API拒绝错误token（denied/not_found形态）未在contract.py定义，属U1-05 DTO；由root/A在U1-05落定，本映射只约束『不泄露目标会话内容』"
+   ]
+  },
+  {
+   "abstract": "partial",
+   "predicates": [
+    {
+     "dto": "ResponseEnvelope",
+     "field": "partial_failures",
+     "op": "non_empty",
+     "value": null
+    },
+    {
+     "dto": "ResponseEnvelope",
+     "field": "has_partial_failure",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "dto": "ResponseEnvelope",
+     "field": "core_fact_refs",
+     "op": "intact_conserved",
+     "value": null
+    }
+   ],
+   "events": [
+    "各失败能力对应CAPABILITY_*终态事件"
+   ],
+   "open_items": []
+  },
+  {
+   "abstract": "failed_model_unavailable",
+   "predicates": [
+    {
+     "dto": "CapabilityCallState",
+     "field": "state",
+     "op": "eq",
+     "value": "model_unavailable"
+    },
+    {
+     "dto": "ErrorCode",
+     "field": "code",
+     "op": "eq",
+     "value": "MODEL_UNAVAILABLE"
+    },
+    {
+     "dto": "ErrorCode",
+     "field": "not_confused_with",
+     "op": "neq",
+     "value": "BUDGET_EXHAUSTED"
+    }
+   ],
+   "events": [
+    "capability_model_unavailable",
+    "task_failed"
+   ],
+   "open_items": []
+  },
+  {
+   "abstract": "failed_sql_unavailable",
+   "predicates": [
+    {
+     "dto": "TaskState",
+     "field": "state",
+     "op": "eq",
+     "value": "failed"
+    },
+    {
+     "dto": "TaskState",
+     "field": "no_fabricated_success",
+     "op": "eq",
+     "value": true
+    }
+   ],
+   "events": [
+    "task_failed"
+   ],
+   "open_items": [
+    "SQL面不可用专用error_code token未在contract.py ErrorCode中定义（仅KB_UNAVAILABLE等）；由root/A在U1-01适配层落定"
+   ]
+  },
+  {
+   "abstract": "budget_exhausted",
+   "predicates": [
+    {
+     "dto": "CapabilityCallState",
+     "field": "state",
+     "op": "eq",
+     "value": "rejected_budget"
+    },
+    {
+     "dto": "ErrorCode",
+     "field": "code",
+     "op": "eq",
+     "value": "BUDGET_EXHAUSTED"
+    },
+    {
+     "dto": "TurnBudget",
+     "field": "ledger",
+     "op": "charges_recorded_pre_http",
+     "value": null
+    }
+   ],
+   "events": [
+    "capability_rejected_budget"
+   ],
+   "open_items": []
+  },
+  {
+   "abstract": "deadline_cutoff",
+   "predicates": [
+    {
+     "dto": "TurnState",
+     "field": "state",
+     "op": "eq",
+     "value": "deadline_cutoff"
+    },
+    {
+     "dto": "CapabilityCallState",
+     "field": "state",
+     "op": "eq",
+     "value": "deadline_exceeded"
+    },
+    {
+     "dto": "CapabilityCall",
+     "field": "child_task_id",
+     "op": "still_tracked",
+     "value": null
+    }
+   ],
+   "events": [
+    "turn_deadline_exceeded"
+   ],
+   "open_items": []
+  },
+  {
+   "abstract": "canceled",
+   "predicates": [
+    {
+     "dto": "TaskState",
+     "field": "state",
+     "op": "eq",
+     "value": "cancelled"
+    },
+    {
+     "dto": "PermitReleaseRule",
+     "field": "may_release(task_state,runner_exited)",
+     "op": "required_true_before_release",
+     "value": true
+    }
+   ],
+   "events": [
+    "task_cancelled"
+   ],
+   "open_items": []
+  },
+  {
+   "abstract": "interrupted",
+   "predicates": [
+    {
+     "dto": "TaskState",
+     "field": "state",
+     "op": "eq",
+     "value": "interrupted"
+    },
+    {
+     "dto": "TaskState",
+     "field": "TRANSITIONS[interrupted]",
+     "op": "from",
+     "value": [
+      "queued",
+      "running"
+     ]
+    }
+   ],
+   "events": [
+    "task_interrupted"
+   ],
+   "open_items": []
+  }
+ ],
+ "legacy_api_mapping": {
+  "source": {
+   "path": "agent/unified/contract_legacy_compat.py",
+   "sha256": "abf325e8ba00fcdcbbd54f1cd4f8cc6ee5a0e89bc7b94e5c854452d8223593d0"
+  },
+  "post_api_task_request_fields": [
+   "query",
+   "thread_id"
+  ],
+  "post_api_task_response_fields": [
+   "status",
+   "thread_id"
+  ],
+  "response_status_value": "started",
+  "ws_path": "/ws/{thread_id}",
+  "ws_inbound_any_text_reply": "pong",
+  "monitor_event_envelope_keys": [
+   "type",
+   "event",
+   "message",
+   "data",
+   "timestamp"
+  ],
+  "monitor_event_types": [
+   "session_created",
+   "assistant_call",
+   "tool_start",
+   "task_result",
+   "error"
+  ],
+  "out_of_compat_scope": [
+   "POST /api/upload",
+   "GET /api/download",
+   "GET /api/files",
+   "静态 /static 与 /output 旧页面资产"
+  ],
+  "bound_case": "U1B-CI-07"
+ },
+ "factref_binding_note": "契约FactRef（contract.py）八字段含child_task_id/report_sha64hex；本草案expected.fact_bindings为绑定计划（basis=注册表/kb_record依据），执行期按契约构造FactRef并补child_task_id/report_sha",
+ "rules": [
+  "保留原业务真值；映射不按模型输出或通过率调整",
+  "缺契约可观察字段→open_items给root/A，不编造DTO字段",
+  "正式冻结前由root与A核对契约；未发生production prompt调优",
+  "v3恢复刷新仅按契约rev2实读更新PermitReleaseRule/TurnFifoRule/ChatRoleBudget与源SHA；13条status_mappings本身与全部业务真值不变"
+ ],
+ "chat_role_budget_mapping": {
+  "source": {
+   "path": "agent/unified/contract.py",
+   "sha256": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+   "rev": "rev2 U1-00-PRE-B1"
+  },
+  "chat_total_per_turn": 12,
+  "tool_total_per_turn": 12,
+  "role_buckets": {
+   "supervisor": 4,
+   "business_knowledge": 2,
+   "web_research": 2,
+   "commerce_analysis": "每子任务2（复合键commerce_analysis:<child_task_id>）；COMMERCE_CHILDREN_PER_TURN=2"
+  },
+  "capability_submit_budget_per_turn": {
+   "commerce_analysis": 2,
+   "business_knowledge": 1,
+   "web_research": 1
+  },
+  "note": "chat角色分桶（rev2新增）与能力提交预算（CAPABILITY_SUBMIT_BUDGET_PER_TURN，rev2未变）分列；case measurement_plan.budgets_per_turn记录提交预算+turn总额，与本节一致，无需改值"
+ }
+}

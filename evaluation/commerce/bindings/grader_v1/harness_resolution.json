@@ -1,0 +1,64 @@
+{
+ "record_type": "M5-07 故障/生命周期 harness resolution：api_v1 binding harness_pending 6 项的问句/编排/护栏冻结（07 作者；root 机械核验；非成绩）",
+ "resolved_at_utc": "2026-12-05T16:42:00+00:00",
+ "author_session": "session-4316ebee-7e21-4fd3-91b5-275620556914",
+ "frozen_questions": {
+  "principle": "api_v1 binding 明示『外部 API 无 gate_closed/force/sql 等注入字段；不得虚构』——故障案例使用真实业务问句逐字复用冻结问句文本，故障来自隔离环境注入，不新造问句",
+  "pin": {
+   "ACC-F-01": {"question": "2018年6月经营概况：金额、订单数、客单价", "source": "冻结 cases ACC-V-M-01 问句原文逐字复用（独立 harness 命名空间，无 dedup 污染）"},
+   "ACC-F-02": {"question": "2018年6月经营概况：金额、订单数、客单价", "source": "同上"},
+   "ACC-F-04": {"question": "2018年6月经营概况：金额、订单数、客单价", "source": "同上"},
+   "ACC-F-03": {"question": "比较2018年6月与7月商品金额、环比和品类贡献", "source": "冻结 cases ACC-V-M-02 问句原文（多 SQL 键，保证漂移窗口在多执行序列内确定性命中）"},
+   "ACC-F-05": {"question": "2016年11月的订单差评率是多少？", "source": "冻结 cases ACC-V-L-12 问句原文（真实零月边界事实；api_v1 binding note 授权『真实边界事实问句可经正常 transport 到达』）；独立 boundary 命名空间实例运行，避免与 L-12 同实例 dedup 污染"},
+   "ACC-F-06": {"question": "2016年9月的订单差评率是多少？", "source": "真实低样本月（C10 rated=1）边界事实问句（api_v1 binding note 授权 2016-09/2016-12）；措辞沿用冻结 L 案例问句家族"},
+   "ACC-F-07": {"question": "2018年6月经营概况：金额、订单数、客单价", "source": "冻结问句复用（lifecycle 断言与报告内容无关）"},
+   "ACC-F-08": {"question": "2017年11月配送超时情况", "source": "冻结 cases ACC-V-M-05 问句原文（succeeded 前置所需真实键）"}
+  }
+ },
+ "flavors_and_guards": {
+  "ACC-F-01_gate_closed": {
+   "injection": "副本 release_gate.json gate_state=closed（JSON 合法）",
+   "real_guard_observed_offline": "RELEASE_STATE_BLOCKED（d06_release.read_release_state 矛盾检测先于 doris_client.assert_queryable；离线副本自检实测 2026-12-05T16:35Z）",
+   "expected_error_code_any": ["RELEASE_STATE_BLOCKED", "GATE_NOT_OPEN"],
+   "end_to_end": "POST→worker→graph→CommerceRuntime.create→MonthlyAnalyzer→真实拒绝→entry 结构化 failed（零模型/零 RAG/零 Doris 请求）"
+  },
+  "ACC-F-02_pointer_mismatch": {
+   "injection": "副本 d07_schema_registry.json data_version 改为 0×64（JSON 合法；≠副本 pointer）",
+   "expected_error_code": "SCHEMA_VERSION_MISMATCH",
+   "guard": "doris_client.load_registries L145-148（离线副本自检实测一致）"
+  },
+  "ACC-F-04_registry_corrupt": {
+   "injection": "副本 schema registry 截断至 60% 字节（非法 JSON）",
+   "expected_error_code": "REGISTRY_CORRUPT",
+   "guard": "doris_client.load_registries L139-143 JSONDecodeError（离线副本自检实测一致）"
+  },
+  "ACC-F-03_state_drift": {
+   "injection": "副本起跑为 pristine；进程内 connect 包装在真实连接建立后、SQL 执行前把副本 active_data_version 改写为 f×64",
+   "real_guard": "doris_client.execute_approved 前后快照对比（VersionDrift L229-235）端到端主面；辅面=真实 _require_same_snapshots 对副本漂移对（guard 级证据，如实标注非端到端）",
+   "expected_error_code_any": ["VersionDrift", "REPORT_SNAPSHOT_DRIFT", "SNAPSHOT_DRIFT"],
+   "boundary_note": "SCHEMA_VERSION_MISMATCH 不算 F-03 通过（F-02 专属码；注入时序设计使漂移严格落在 before/after 快照之间，规避装载期拒绝面）"
+  }
+ },
+ "lifecycle_choreography": {
+  "ACC-F-07_checkpoint_resume": {
+   "instance": "独立 serve 实例（自有 port/data-dir/output-dir；共享栈不触碰）",
+   "steps": ["POST 冻结问句→等 plan_ok/sql 阶段（有界轮询）→kill 仅本轮自有进程→同 data-dir 重启→断言"],
+   "assertions": ["interrupted+task_interrupted（同事务）", "checkpoint.sqlite 经生产 reopen_checkpoint_state 读回非空 values", "重启后无新增执行事件（不自动盲重放）", "seq 单调不重复", "saver 类差异如实注记（冻结 expected 文本=AsyncSqliteSaver；实批=SqliteSaver 同步，语义等价分列）"]
+  },
+  "ACC-F-08_service_restart": {
+   "instance": "另一独立 serve 实例",
+   "steps": ["POST 冻结问句→等 succeeded→记录 task/events/artifacts 快照+产物 SHA→停自有进程→同 data-dir 重启→复读比对+产物重下载 SHA 相等"],
+   "assertions": ["succeeded 结果重启后可读且快照一致", "running→interrupted 显式（引用同 run F-07 实证）", "共享 Doris/RAGFlow 未停", "共享 active pointer 字节不变", "产物重启后可下载"]
+  }
+ },
+ "isolation_guarantees": [
+  "注入只写副本文件（Temp）；共享 D06 三件/D07 两件全程只读，前后 SHA 证据由 runner 记录",
+  "实际重启只本轮 harness 自有 commerce 进程（PID 记录）",
+  "不停共享 Doris/RAGFlow；不改共享 active pointer/旧 KB/旧 93 文件",
+  "未验证的 exactly-once 不承诺：F-07 断言=interrupted 显式+checkpoint 可读+不自动重放（非自动续跑）"
+ ],
+ "artifacts": [
+  "evaluation/commerce/harness/harness_serve_entry.py",
+  "evaluation/commerce/harness/commerce_fault_harness.py"
+ ]
+}

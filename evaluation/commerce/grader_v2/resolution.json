@@ -1,0 +1,40 @@
+{
+ "record_type": "M5-07 grader_v2 resolution：生产投影扩展实施记录（root 授权框架内；非成绩非审批；不宣称 ready）",
+ "resolved_at_utc": "2026-12-06T01:12:00+08:00",
+ "author_session": "session-4316ebee-7e21-4fd3-91b5-275620556914",
+ "author_origin_job": "hub-24-mxalr9xv（同会话续办，无新 job）",
+ "authorization": "docs/implementation/runtime/M5-07_projection_v2_authorization.json（minimum_author_turn=3）",
+ "implemented": {
+  "production_files": [
+   "services/commerce_report_surface_v1.py（helper：4 键 fns 包装已批原函数；extras=已批全局模板真实执行；完整性/恒等式/数据版本 wrapper 内 fail-closed 先于 validate_report_chain）",
+   "scripts/smoke/commerce_api_serve_cohort_v1.py（生产入口：create_app(runner=production_runner)；production_runner 注入 fns 后转调 CommerceWorker._default_runner 透传真实 Graph；默认 8770/output/commerce_cohort_v1）",
+   "tests/commerce/test_report_surface_v1.py（helper 单测 9 项：恒等式 fail-closed/原面零改动/dataset_ref 逐块/业务命名/fns 最小键/组装）"
+  ],
+  "new_sql_templates_used": "0（授权可选模板未用——全部复用已批 m4_stats_cohort.sql/m4_stats_global_all.sql/m4_m13_global.sql）",
+  "approved_source_changes": "0 字节（扩展全经 04 fns + 05 runner= 公开接缝）",
+  "overrides": "仅 logistics_stats/build_logistics_report/build_charts/render_markdown（root 授权清单内）；planner/analysis/validate/snapshot/require_same/kb_load_state/candidates/retrieve 未 override；ORACLE_CROSSCHECK fail-closed 原样",
+  "monthly_chain": "未 override（已批原函数真实运行）"
+ },
+ "verification_this_round": {
+  "real_sql_26_probes": "evaluation/commerce/runner/projection_sql_verification.json（生产真实路径；对照 M4 已批 oracle 独立锚：99441/98673/14494、96478/95832/12273、96470+8/0/0、单月 7289/7238/1199、C08 去重 14139、C09 ISO 窗口 1338/1330/172——26/26 全对）",
+  "real_graph_probe": "Temp/m5_07_projection_preflight/implementation_preflight.json（cohort_v1 入口真实任务 ct_f4e1a876924a463b succeeded：stats 八键齐、cohort 同过滤=C04 锚精确、all_orders_global=C01 锚、m13_global=C03 锚；5 图 dataset_ref 逐块精确；真实浏览器 DOM 逐行同源；截图留存）",
+  "helper_unit": "9/9；全量 commerce 回归 220/220",
+  "launcher_pid_discipline": ".venv redirector 父 45612 ≠ 监听 child 45684（=serve JSON pid）；停止自有进程后 8770 关闭核验；8765/共享栈未触碰",
+  "clarify_probe_honest_note": "第一探针问句被真实 Planner 判 clarify（awaiting_clarification）——真实 NL 行为如实记录，预检非评分；未以换措辞重试覆盖任何首轮结果（第二问句为独立 crid 的独立预检任务）"
+ },
+ "separation": {
+  "production_real": "cohort_v1 入口/真实 SQL 验证/真实图预检（本文件 implemented+verification）",
+  "fault_injection": "既有 harness（隔离副本/自有进程重启）完全分列，本回合未推倒",
+  "formal40": "未执行（root 明令；须本 freeze 获准后下一回合）"
+ },
+ "grader_v1_candidate_status": "root 未接受（superseded_candidates_layer 留史）；不可用于 formal；v2 active 判据承袭其严格内容并绑定生产面",
+ "turn4_global_rate_fix": {
+  "gap_found_by_root_independent_prefreeze_check": "round3 helper 只投影 all_orders 计数；报告/MD/图表无全平台差评率——L-01 核心答案（m16_bad_rate_high_precision）缺位；binding 曾写 computed:all_orders_rate（grader 自算）不能冒充 DUT 已报告",
+  "fix": "helper 实际查询计数→已批 high_precision_rate 语义→stats.all_orders_global.m16_overall 显式结构字段；MD 直出率（比例/百分比+分子/分母+集合区分）；all_orders 图表追加率点（metric_key 指 DUT 率字段、series 不再标 counts）；grader C01_rate 读 DUT 字段 vs 冻结 expected（容差≤1e-20）+ DUT num/den 恒等式；C01 计数位含 .row",
+  "original_bytes": "docs/implementation/M5-07/superseded/pre_global_rate_fix/（helper/binding/grader/resolution/freeze_manifest/报告 v3 原字节）；root 快照 before_global_rate_fix/manifest.json",
+  "verification": "Temp/m5_07_projection_preflight/rate_fix_preflight.json（真实链探针 ct_08faea2720ce4162：率 0.1469/14494/98673 精确落位；浏览器 MD/图表可见同源；fresh 命名空间独立 dedup）",
+  "tests_added": "helper 率变体 6 项 + grader L-01 三变体（缺率不 correct/错率硬阻断/对则计分子）"
+ },
+ "still_pending": ["root 机械核验本 freeze", "root 同会话续办首次正式 40", "正式 40 后独立 flash/pro 审批", "UI 链正式观测（正式 40 内）"],
+ "not_claimed": ["ready_for_review", "G5 pass", "40 cases executed", "成绩", "freeze 已获准"]
+}

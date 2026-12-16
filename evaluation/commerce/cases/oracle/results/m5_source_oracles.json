@@ -1,0 +1,3978 @@
+{
+ "metadata": {
+  "record_type": "M5 独立源算 oracle（候选；非冻结/非审批/非 root adoption；00 pass 后由 root 另派对齐）",
+  "label_source": "agent_assisted",
+  "human_confirmed": false,
+  "status": "draft_candidate",
+  "command": "python -X utf8 m5_source_oracles.py",
+  "python": "3.12.2",
+  "boundaries": [
+   "未连 Doris",
+   "未导入任何 services/* / SQL 模板 / facade",
+   "未调用 LLM/RAG",
+   "未用被测结果造 expected",
+   "未改任何项目文件"
+  ],
+  "precision_policy": "计数 int；比率高精度 Decimal 字符串（bad/rated，28 位有效）+ 4dp 便利列（Decimal.quantize 默认 HALF_EVEN）；金额未舍入 + 2dp 展示列；m10 同时给 ratio 与 percent（×100）两种 4dp 形态——M5-00 冻结返回形态前并列不取舍",
+  "null_rule": "rated<=0 → rate=None；空 cohort 全零且 rate=None；缺月→无月行（m10 NULL 不补位）",
+  "unit_rules": "金额=BRL（M01 不含运费）；M16/M13/占比=ratio（百分点一律显式 ×100 标 pp）；评分=1..5 分"
+ },
+ "source_binding": {
+  "source9": {
+   "customers": {
+    "file": "big_data/olist_customers_dataset.csv",
+    "sha256": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+    "manifest_sha256": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+    "manifest_match": true,
+    "manifest_logical_rows": 99441
+   },
+   "geolocation": {
+    "file": "big_data/olist_geolocation_dataset.csv",
+    "sha256": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+    "manifest_sha256": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+    "manifest_match": true,
+    "manifest_logical_rows": 1000163
+   },
+   "orders": {
+    "file": "big_data/olist_orders_dataset.csv",
+    "sha256": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "manifest_sha256": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "manifest_match": true,
+    "manifest_logical_rows": 99441
+   },
+   "order_items": {
+    "file": "big_data/olist_order_items_dataset.csv",
+    "sha256": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+    "manifest_sha256": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+    "manifest_match": true,
+    "manifest_logical_rows": 112650
+   },
+   "order_payments": {
+    "file": "big_data/olist_order_payments_dataset.csv",
+    "sha256": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+    "manifest_sha256": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+    "manifest_match": true,
+    "manifest_logical_rows": 103886
+   },
+   "order_reviews": {
+    "file": "big_data/olist_order_reviews_dataset.csv",
+    "sha256": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+    "manifest_sha256": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+    "manifest_match": true,
+    "manifest_logical_rows": 99224
+   },
+   "products": {
+    "file": "big_data/olist_products_dataset.csv",
+    "sha256": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+    "manifest_sha256": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+    "manifest_match": true,
+    "manifest_logical_rows": 32951
+   },
+   "sellers": {
+    "file": "big_data/olist_sellers_dataset.csv",
+    "sha256": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+    "manifest_sha256": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+    "manifest_match": true,
+    "manifest_logical_rows": 3095
+   },
+   "category_translation": {
+    "file": "big_data/product_category_name_translation.csv",
+    "sha256": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278",
+    "manifest_sha256": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278",
+    "manifest_match": true,
+    "manifest_logical_rows": 71
+   }
+  },
+  "source9_all_manifest_match": true,
+  "read_physical_rows": {
+   "customers": 99441,
+   "geolocation": 0,
+   "orders": 99441,
+   "order_items": 112650,
+   "order_payments": 103886,
+   "order_reviews": 99224,
+   "products": 32951,
+   "sellers": 3095,
+   "category_translation": 71
+  },
+  "physical_rows_match_manifest": true,
+  "base_contract": {
+   "path": "config/metrics/commerce_metrics_v1.json",
+   "sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4"
+  },
+  "m4_contract": {
+   "path": "config/metrics/commerce_metrics_m4_v1.json",
+   "sha256": "0615401ab2a3714563c5ab1636f3e90ab56b91e5a1b8fbe706909322ea2ba4c8"
+  },
+  "approved_oracle_reused": {
+   "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+   "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+   "reuse_mode": "物流链按已批定义独立重算并与已批 oracle 逐 case 深比对；已批文件本身不改不覆写"
+  }
+ },
+ "definitions": {
+  "m16_v1_ch7": "代表评分≤2 订单数 / 有效评分订单数（分母=有代表评分订单）",
+  "representative_sort": "(answer IS NULL) ASC→answer DESC→review_key DESC（0 基序号 DESC 等价）——选最新 answer 行的评分；MAX(score) 禁用",
+  "section_11_5": "delivered 且三日期有效且 delivered>=purchase；DATE(actual)>DATE(estimated)→late；桥 (order,category) 去重；多类集合并集；n<30 exploratory",
+  "m01_monthly": "delivered+has_valid_items，SUM(price) 按 purchase 自然月（commerce_metrics_v1 m01_monthly）",
+  "m10": "(当月−上月)/上月 精确日历月；可比=两侧月行存在且均 full_in_sample（含 n≥30）；缺月/不可比→NULL",
+  "m11": "品类 SUM(price)/全平台 SUM(price)（delivered 口径；UNKNOWN 必含；未译保留葡语原名）",
+  "coverage_status": "sparse(<30) / tail_coverage_unverified(cohort purchase 末日<月历天数) / full_in_sample（日范围=cohort 内 delivered 订单 purchase 日范围，D03 basis）",
+  "isolation": "无效明细行隔离计数（不删除）：invalid_price_rows=0，unmatchable_order_rows=0"
+ },
+ "approved_oracle_reproduction": {
+  "cases_compared": 18,
+  "cases_matched": [
+   "C01_global_all_orders_m16",
+   "C02_global_delivered_valid",
+   "C03_global_m13_eligible_split",
+   "C04_month_2018-06",
+   "C04_month_2018-07",
+   "C04_month_2017-11",
+   "C04_month_2016-09",
+   "C04_month_2016-10",
+   "C04_month_2016-12",
+   "C05_month_2016_11_real_zero",
+   "C06_state_SP_delivered_valid",
+   "C07_category_watches_gifts_full_period",
+   "C07_category_health_beauty_full_period",
+   "C08_multicategory_set_dedup",
+   "C09_window_watches_gifts_2018_06_to_08",
+   "C10_low_rated_months_real",
+   "C11_m13_crosscheck",
+   "C12_m15_x01_crosscheck"
+  ],
+  "cases_diff": [],
+  "all_match": true
+ },
+ "logistics_cases_reproduced": {
+  "C01_global_all_orders_m16": {
+   "population": "全部源订单（不限 delivered）",
+   "orders": 99441,
+   "rated": 98673,
+   "unrated": 768,
+   "bad_1_2_orders": 14494,
+   "m16_bad_rate_high_precision": "0.1468892199487195078694273003",
+   "m16_rate_4dp": "0.1469",
+   "key_set": [
+    "orders",
+    "rated",
+    "unrated",
+    "bad_1_2_orders",
+    "m16_bad_rate_high_precision"
+   ]
+  },
+  "C02_global_delivered_valid": {
+   "orders": 96478,
+   "rated": 95832,
+   "unrated": 646,
+   "bad_1_2_orders": 12273,
+   "m16_bad_rate_high_precision": "0.1280678687703481091910843977",
+   "avg_rep_score_4dp": "4.1559",
+   "m13_eligible": 96470,
+   "late_eligible": 6534,
+   "on_time_eligible": 89936,
+   "late_rated": 6381,
+   "on_time_rated": 89443,
+   "late_bad": 3983,
+   "on_time_bad": 8289,
+   "late_bad_rate_high_precision": "0.6241968343519824478921799091",
+   "on_time_bad_rate_high_precision": "0.09267354628087161656026743289",
+   "both_sides_rated_ge30": true,
+   "population": "delivered+has_valid_items"
+  },
+  "C03_global_m13_eligible_split": {
+   "late": {
+    "orders": 6534,
+    "rated": 6381,
+    "unrated": 153,
+    "bad_1_2_orders": 3983,
+    "m16_bad_rate_high_precision": "0.6241968343519824478921799091",
+    "avg_rep_score_4dp": "2.2705",
+    "m13_eligible": 6534,
+    "late_eligible": 6534,
+    "on_time_eligible": 0,
+    "late_rated": 6381,
+    "on_time_rated": 0,
+    "late_bad": 3983,
+    "on_time_bad": 0,
+    "late_bad_rate_high_precision": "0.6241968343519824478921799091",
+    "on_time_bad_rate_high_precision": null,
+    "both_sides_rated_ge30": false,
+    "population": "M13 合格 late 组"
+   },
+   "on_time": {
+    "orders": 89936,
+    "rated": 89443,
+    "unrated": 493,
+    "bad_1_2_orders": 8289,
+    "m16_bad_rate_high_precision": "0.09267354628087161656026743289",
+    "avg_rep_score_4dp": "4.2904",
+    "m13_eligible": 89936,
+    "late_eligible": 0,
+    "on_time_eligible": 89936,
+    "late_rated": 0,
+    "on_time_rated": 89443,
+    "late_bad": 0,
+    "on_time_bad": 8289,
+    "late_bad_rate_high_precision": null,
+    "on_time_bad_rate_high_precision": "0.09267354628087161656026743289",
+    "both_sides_rated_ge30": false,
+    "population": "M13 合格 on_time 组"
+   },
+   "exclusions": {
+    "missing_delivered": 8,
+    "missing_estimated": 0,
+    "time_anomaly": 0
+   },
+   "crosscheck_m13": {
+    "late": 6534,
+    "eligible": 96470,
+    "approved": {
+     "late_orders": 6534,
+     "base_orders": 96470
+    }
+   }
+  },
+  "C04_month_2018-06": {
+   "orders": 6099,
+   "rated": 6075,
+   "unrated": 24,
+   "bad_1_2_orders": 607,
+   "m16_bad_rate_high_precision": "0.09991769547325102880658436214",
+   "avg_rep_score_4dp": "4.3070",
+   "m13_eligible": 6096,
+   "late_eligible": 71,
+   "on_time_eligible": 6025,
+   "late_rated": 71,
+   "on_time_rated": 6001,
+   "late_bad": 43,
+   "on_time_bad": 563,
+   "late_bad_rate_high_precision": "0.6056338028169014084507042254",
+   "on_time_bad_rate_high_precision": "0.09381769705049158473587735377",
+   "both_sides_rated_ge30": true,
+   "population": "delivered_valid purchase_month=2018-06"
+  },
+  "C04_month_2018-07": {
+   "orders": 6159,
+   "rated": 6121,
+   "unrated": 38,
+   "bad_1_2_orders": 592,
+   "m16_bad_rate_high_precision": "0.09671622283940532592713608887",
+   "avg_rep_score_4dp": "4.3178",
+   "m13_eligible": 6156,
+   "late_eligible": 208,
+   "on_time_eligible": 5948,
+   "late_rated": 200,
+   "on_time_rated": 5918,
+   "late_bad": 100,
+   "on_time_bad": 492,
+   "late_bad_rate_high_precision": "0.5",
+   "on_time_bad_rate_high_precision": "0.08313619466035822913146333221",
+   "both_sides_rated_ge30": true,
+   "population": "delivered_valid purchase_month=2018-07"
+  },
+  "C04_month_2017-11": {
+   "orders": 7289,
+   "rated": 7238,
+   "unrated": 51,
+   "bad_1_2_orders": 1199,
+   "m16_bad_rate_high_precision": "0.1656534954407294832826747720",
+   "avg_rep_score_4dp": "3.9889",
+   "m13_eligible": 7288,
+   "late_eligible": 904,
+   "on_time_eligible": 6384,
+   "late_rated": 887,
+   "on_time_rated": 6350,
+   "late_bad": 574,
+   "on_time_bad": 625,
+   "late_bad_rate_high_precision": "0.6471251409244644870349492672",
+   "on_time_bad_rate_high_precision": "0.09842519685039370078740157480",
+   "both_sides_rated_ge30": true,
+   "population": "delivered_valid purchase_month=2017-11"
+  },
+  "C04_month_2016-09": {
+   "orders": 1,
+   "rated": 1,
+   "unrated": 0,
+   "bad_1_2_orders": 1,
+   "m16_bad_rate_high_precision": "1",
+   "avg_rep_score_4dp": "1.0000",
+   "m13_eligible": 1,
+   "late_eligible": 1,
+   "on_time_eligible": 0,
+   "late_rated": 1,
+   "on_time_rated": 0,
+   "late_bad": 1,
+   "on_time_bad": 0,
+   "late_bad_rate_high_precision": "1",
+   "on_time_bad_rate_high_precision": null,
+   "both_sides_rated_ge30": false,
+   "population": "delivered_valid purchase_month=2016-09"
+  },
+  "C04_month_2016-10": {
+   "orders": 265,
+   "rated": 262,
+   "unrated": 3,
+   "bad_1_2_orders": 43,
+   "m16_bad_rate_high_precision": "0.1641221374045801526717557252",
+   "avg_rep_score_4dp": "4.0115",
+   "m13_eligible": 265,
+   "late_eligible": 2,
+   "on_time_eligible": 263,
+   "late_rated": 2,
+   "on_time_rated": 260,
+   "late_bad": 1,
+   "on_time_bad": 42,
+   "late_bad_rate_high_precision": "0.5",
+   "on_time_bad_rate_high_precision": "0.1615384615384615384615384615",
+   "both_sides_rated_ge30": false,
+   "population": "delivered_valid purchase_month=2016-10"
+  },
+  "C04_month_2016-12": {
+   "orders": 1,
+   "rated": 1,
+   "unrated": 0,
+   "bad_1_2_orders": 0,
+   "m16_bad_rate_high_precision": "0",
+   "avg_rep_score_4dp": "5.0000",
+   "m13_eligible": 1,
+   "late_eligible": 0,
+   "on_time_eligible": 1,
+   "late_rated": 0,
+   "on_time_rated": 1,
+   "late_bad": 0,
+   "on_time_bad": 0,
+   "late_bad_rate_high_precision": null,
+   "on_time_bad_rate_high_precision": "0",
+   "both_sides_rated_ge30": false,
+   "population": "delivered_valid purchase_month=2016-12"
+  },
+  "C05_month_2016_11_real_zero": {
+   "population": "delivered_valid purchase_month=2016-11",
+   "orders": 0,
+   "rated": 0,
+   "unrated": 0,
+   "bad_1_2_orders": 0,
+   "m16_bad_rate_high_precision": null,
+   "avg_rep_score_4dp": null,
+   "note": "真实零 delivered 月（源事实）；不虚构样本",
+   "key_set": [
+    "全零+None rate"
+   ]
+  },
+  "C06_state_SP_delivered_valid": {
+   "orders": 40501,
+   "rated": 40273,
+   "unrated": 228,
+   "bad_1_2_orders": 4304,
+   "m16_bad_rate_high_precision": "0.1068706080997194149926749932",
+   "avg_rep_score_4dp": "4.2458",
+   "m13_eligible": 40494,
+   "late_eligible": 1820,
+   "on_time_eligible": 38674,
+   "late_rated": 1786,
+   "on_time_rated": 38480,
+   "late_bad": 971,
+   "on_time_bad": 3332,
+   "late_bad_rate_high_precision": "0.5436730123180291153415453527",
+   "on_time_bad_rate_high_precision": "0.08659043659043659043659043659",
+   "both_sides_rated_ge30": true,
+   "population": "delivered_valid 且 customer_state=SP"
+  },
+  "C07_category_watches_gifts_full_period": {
+   "orders": 5495,
+   "rated": 5454,
+   "unrated": 41,
+   "bad_1_2_orders": 747,
+   "m16_bad_rate_high_precision": "0.1369636963696369636963696370",
+   "avg_rep_score_4dp": "4.1212",
+   "m13_eligible": 5493,
+   "late_eligible": 406,
+   "on_time_eligible": 5087,
+   "late_rated": 395,
+   "on_time_rated": 5057,
+   "late_bad": 247,
+   "on_time_bad": 500,
+   "late_bad_rate_high_precision": "0.6253164556962025316455696203",
+   "on_time_bad_rate_high_precision": "0.09887284951552303737393711687",
+   "both_sides_rated_ge30": true,
+   "population": "delivered_valid 且类别成员（桥 (order,category) 去重）=watches_gifts"
+  },
+  "C07_category_health_beauty_full_period": {
+   "orders": 8647,
+   "rated": 8601,
+   "unrated": 46,
+   "bad_1_2_orders": 985,
+   "m16_bad_rate_high_precision": "0.1145215672596209743053133357",
+   "avg_rep_score_4dp": "4.2293",
+   "m13_eligible": 8647,
+   "late_eligible": 649,
+   "on_time_eligible": 7998,
+   "late_rated": 633,
+   "on_time_rated": 7968,
+   "late_bad": 385,
+   "on_time_bad": 600,
+   "late_bad_rate_high_precision": "0.6082148499210110584518167457",
+   "on_time_bad_rate_high_precision": "0.07530120481927710843373493976",
+   "both_sides_rated_ge30": true,
+   "population": "delivered_valid 且类别成员（桥 (order,category) 去重）=health_beauty"
+  },
+  "C08_multicategory_set_dedup": {
+   "population": "delivered_valid 且 (watches_gifts ∪ health_beauty)",
+   "watches_gifts_orders": 5495,
+   "health_beauty_orders": 8647,
+   "orders_in_both": 3,
+   "union_dedup_orders": 14139,
+   "sum_minus_overlap": 14139,
+   "note": "多品类必须集合去重（§11.5：多品类用 EXISTS/先去重）",
+   "dedup_consistent": true
+  },
+  "C09_window_watches_gifts_2018_06_to_08": {
+   "orders": 1338,
+   "rated": 1330,
+   "unrated": 8,
+   "bad_1_2_orders": 172,
+   "m16_bad_rate_high_precision": "0.1293233082706766917293233083",
+   "avg_rep_score_4dp": "4.1361",
+   "m13_eligible": 1336,
+   "late_eligible": 47,
+   "on_time_eligible": 1289,
+   "late_rated": 45,
+   "on_time_rated": 1283,
+   "late_bad": 19,
+   "on_time_bad": 153,
+   "late_bad_rate_high_precision": "0.4222222222222222222222222222",
+   "on_time_bad_rate_high_precision": "0.1192517537022603273577552611",
+   "both_sides_rated_ge30": true,
+   "population": "delivered_valid 且 watches_gifts 且 2018-06-01<=purchase<2018-09-01（§11.5 半开区间）"
+  },
+  "C10_low_rated_months_real": {
+   "population": "delivered_valid 月 cohort 中 rated<5 的真实月份",
+   "months": [
+    {
+     "ym": "2016-09",
+     "rated": 1
+    },
+    {
+     "ym": "2016-12",
+     "rated": 1
+    }
+   ],
+   "note": "如实列出；不虚构样本"
+  },
+  "C11_m13_crosscheck": {
+   "independent": {
+    "late": 6534,
+    "eligible_base": 96470,
+    "late_rate_4dp": "0.0677"
+   },
+   "approved_d04": {
+    "late_orders": 6534,
+    "base_orders": 96470,
+    "rate": "0.0677"
+   },
+   "match": true,
+   "note": "分母=M13 合格 96,470；96,476/96,478 为诊断粒度不得作分母"
+  },
+  "C12_m15_x01_crosscheck": {
+   "m15": {
+    "orders_with_representative": 98673,
+    "avg_4dp": "4.0864"
+   },
+   "approved_d04": {
+    "orders_with_representative": 98673,
+    "avg": "4.0864"
+   },
+   "x01_rows": 99224,
+   "x01_avg_4dp": "4.0864",
+   "match": true
+  }
+ },
+ "monthly_chain_candidate": {
+  "coverage_by_month": {
+   "2016-09": {
+    "delivered_valid_orders": 1,
+    "purchase_days_observed": [
+     15
+    ],
+    "calendar_days": 30,
+    "coverage_status": "sparse",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2016-10": {
+    "delivered_valid_orders": 265,
+    "purchase_days_observed": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "calendar_days": 31,
+    "coverage_status": "tail_coverage_unverified",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2016-12": {
+    "delivered_valid_orders": 1,
+    "purchase_days_observed": [
+     23
+    ],
+    "calendar_days": 31,
+    "coverage_status": "sparse",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2017-01": {
+    "delivered_valid_orders": 750,
+    "purchase_days_observed": [
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
+    ],
+    "calendar_days": 31,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2017-02": {
+    "delivered_valid_orders": 1653,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28
+    ],
+    "calendar_days": 28,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2017-03": {
+    "delivered_valid_orders": 2546,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
+    ],
+    "calendar_days": 31,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2017-04": {
+    "delivered_valid_orders": 2303,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30
+    ],
+    "calendar_days": 30,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2017-05": {
+    "delivered_valid_orders": 3546,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
+    ],
+    "calendar_days": 31,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2017-06": {
+    "delivered_valid_orders": 3135,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30
+    ],
+    "calendar_days": 30,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2017-07": {
+    "delivered_valid_orders": 3872,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
+    ],
+    "calendar_days": 31,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2017-08": {
+    "delivered_valid_orders": 4193,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
+    ],
+    "calendar_days": 31,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2017-09": {
+    "delivered_valid_orders": 4150,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30
+    ],
+    "calendar_days": 30,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2017-10": {
+    "delivered_valid_orders": 4478,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
+    ],
+    "calendar_days": 31,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2017-11": {
+    "delivered_valid_orders": 7289,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30
+    ],
+    "calendar_days": 30,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2017-12": {
+    "delivered_valid_orders": 5513,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
+    ],
+    "calendar_days": 31,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2018-01": {
+    "delivered_valid_orders": 7069,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
+    ],
+    "calendar_days": 31,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2018-02": {
+    "delivered_valid_orders": 6555,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28
+    ],
+    "calendar_days": 28,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2018-03": {
+    "delivered_valid_orders": 7003,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
+    ],
+    "calendar_days": 31,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2018-04": {
+    "delivered_valid_orders": 6798,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30
+    ],
+    "calendar_days": 30,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2018-05": {
+    "delivered_valid_orders": 6749,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
+    ],
+    "calendar_days": 31,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2018-06": {
+    "delivered_valid_orders": 6099,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30
+    ],
+    "calendar_days": 30,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2018-07": {
+    "delivered_valid_orders": 6159,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
+    ],
+    "calendar_days": 31,
+    "coverage_status": "full_in_sample",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   },
+   "2018-08": {
+    "delivered_valid_orders": 6351,
+    "purchase_days_observed": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29
+    ],
+    "calendar_days": 31,
+    "coverage_status": "tail_coverage_unverified",
+    "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）：n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"
+   }
+  },
+  "monthly_table": {
+   "2016-09": {
+    "m01_monthly_revenue_unrounded": "134.97",
+    "m01_monthly_revenue_display_2dp": "134.97",
+    "m02_monthly_orders": 1,
+    "m04_avg_order_value_unrounded": "134.97",
+    "m04_avg_order_value_display_2dp": "134.97",
+    "coverage_status": "sparse"
+   },
+   "2016-10": {
+    "m01_monthly_revenue_unrounded": "40325.11",
+    "m01_monthly_revenue_display_2dp": "40325.11",
+    "m02_monthly_orders": 265,
+    "m04_avg_order_value_unrounded": "152.1702264150943396226415094",
+    "m04_avg_order_value_display_2dp": "152.17",
+    "coverage_status": "tail_coverage_unverified"
+   },
+   "2016-12": {
+    "m01_monthly_revenue_unrounded": "10.90",
+    "m01_monthly_revenue_display_2dp": "10.90",
+    "m02_monthly_orders": 1,
+    "m04_avg_order_value_unrounded": "10.90",
+    "m04_avg_order_value_display_2dp": "10.90",
+    "coverage_status": "sparse"
+   },
+   "2017-01": {
+    "m01_monthly_revenue_unrounded": "111798.36",
+    "m01_monthly_revenue_display_2dp": "111798.36",
+    "m02_monthly_orders": 750,
+    "m04_avg_order_value_unrounded": "149.06448",
+    "m04_avg_order_value_display_2dp": "149.06",
+    "coverage_status": "full_in_sample"
+   },
+   "2017-02": {
+    "m01_monthly_revenue_unrounded": "234223.40",
+    "m01_monthly_revenue_display_2dp": "234223.40",
+    "m02_monthly_orders": 1653,
+    "m04_avg_order_value_unrounded": "141.6959467634603750756200847",
+    "m04_avg_order_value_display_2dp": "141.70",
+    "coverage_status": "full_in_sample"
+   },
+   "2017-03": {
+    "m01_monthly_revenue_unrounded": "359198.85",
+    "m01_monthly_revenue_display_2dp": "359198.85",
+    "m02_monthly_orders": 2546,
+    "m04_avg_order_value_unrounded": "141.0836017282010997643362137",
+    "m04_avg_order_value_display_2dp": "141.08",
+    "coverage_status": "full_in_sample"
+   },
+   "2017-04": {
+    "m01_monthly_revenue_unrounded": "340669.68",
+    "m01_monthly_revenue_display_2dp": "340669.68",
+    "m02_monthly_orders": 2303,
+    "m04_avg_order_value_unrounded": "147.9243074250976986539296570",
+    "m04_avg_order_value_display_2dp": "147.92",
+    "coverage_status": "full_in_sample"
+   },
+   "2017-05": {
+    "m01_monthly_revenue_unrounded": "489338.25",
+    "m01_monthly_revenue_display_2dp": "489338.25",
+    "m02_monthly_orders": 3546,
+    "m04_avg_order_value_unrounded": "137.9972504230118443316412860",
+    "m04_avg_order_value_display_2dp": "138.00",
+    "coverage_status": "full_in_sample"
+   },
+   "2017-06": {
+    "m01_monthly_revenue_unrounded": "421923.37",
+    "m01_monthly_revenue_display_2dp": "421923.37",
+    "m02_monthly_orders": 3135,
+    "m04_avg_order_value_unrounded": "134.5848070175438596491228070",
+    "m04_avg_order_value_display_2dp": "134.58",
+    "coverage_status": "full_in_sample"
+   },
+   "2017-07": {
+    "m01_monthly_revenue_unrounded": "481604.52",
+    "m01_monthly_revenue_display_2dp": "481604.52",
+    "m02_monthly_orders": 3872,
+    "m04_avg_order_value_unrounded": "124.3813326446280991735537190",
+    "m04_avg_order_value_display_2dp": "124.38",
+    "coverage_status": "full_in_sample"
+   },
+   "2017-08": {
+    "m01_monthly_revenue_unrounded": "554699.70",
+    "m01_monthly_revenue_display_2dp": "554699.70",
+    "m02_monthly_orders": 4193,
+    "m04_avg_order_value_unrounded": "132.2918435487717624612449320",
+    "m04_avg_order_value_display_2dp": "132.29",
+    "coverage_status": "full_in_sample"
+   },
+   "2017-09": {
+    "m01_monthly_revenue_unrounded": "607399.67",
+    "m01_monthly_revenue_display_2dp": "607399.67",
+    "m02_monthly_orders": 4150,
+    "m04_avg_order_value_unrounded": "146.3613662650602409638554217",
+    "m04_avg_order_value_display_2dp": "146.36",
+    "coverage_status": "full_in_sample"
+   },
+   "2017-10": {
+    "m01_monthly_revenue_unrounded": "648247.65",
+    "m01_monthly_revenue_display_2dp": "648247.65",
+    "m02_monthly_orders": 4478,
+    "m04_avg_order_value_unrounded": "144.7627623939258597588209022",
+    "m04_avg_order_value_display_2dp": "144.76",
+    "coverage_status": "full_in_sample"
+   },
+   "2017-11": {
+    "m01_monthly_revenue_unrounded": "987765.37",
+    "m01_monthly_revenue_display_2dp": "987765.37",
+    "m02_monthly_orders": 7289,
+    "m04_avg_order_value_unrounded": "135.5145246261489916312251338",
+    "m04_avg_order_value_display_2dp": "135.51",
+    "coverage_status": "full_in_sample"
+   },
+   "2017-12": {
+    "m01_monthly_revenue_unrounded": "726033.19",
+    "m01_monthly_revenue_display_2dp": "726033.19",
+    "m02_monthly_orders": 5513,
+    "m04_avg_order_value_unrounded": "131.6947560311989842191184473",
+    "m04_avg_order_value_display_2dp": "131.69",
+    "coverage_status": "full_in_sample"
+   },
+   "2018-01": {
+    "m01_monthly_revenue_unrounded": "924645.00",
+    "m01_monthly_revenue_display_2dp": "924645.00",
+    "m02_monthly_orders": 7069,
+    "m04_avg_order_value_unrounded": "130.8028009619465270901117556",
+    "m04_avg_order_value_display_2dp": "130.80",
+    "coverage_status": "full_in_sample"
+   },
+   "2018-02": {
+    "m01_monthly_revenue_unrounded": "826437.13",
+    "m01_monthly_revenue_display_2dp": "826437.13",
+    "m02_monthly_orders": 6555,
+    "m04_avg_order_value_unrounded": "126.0773653699466056445461480",
+    "m04_avg_order_value_display_2dp": "126.08",
+    "coverage_status": "full_in_sample"
+   },
+   "2018-03": {
+    "m01_monthly_revenue_unrounded": "953356.25",
+    "m01_monthly_revenue_display_2dp": "953356.25",
+    "m02_monthly_orders": 7003,
+    "m04_avg_order_value_unrounded": "136.1354062544623732685991718",
+    "m04_avg_order_value_display_2dp": "136.14",
+    "coverage_status": "full_in_sample"
+   },
+   "2018-04": {
+    "m01_monthly_revenue_unrounded": "973534.09",
+    "m01_monthly_revenue_display_2dp": "973534.09",
+    "m02_monthly_orders": 6798,
+    "m04_avg_order_value_unrounded": "143.2088982053545160341276846",
+    "m04_avg_order_value_display_2dp": "143.21",
+    "coverage_status": "full_in_sample"
+   },
+   "2018-05": {
+    "m01_monthly_revenue_unrounded": "977544.69",
+    "m01_monthly_revenue_display_2dp": "977544.69",
+    "m02_monthly_orders": 6749,
+    "m04_avg_order_value_unrounded": "144.8428937620388205660097792",
+    "m04_avg_order_value_display_2dp": "144.84",
+    "coverage_status": "full_in_sample"
+   },
+   "2018-06": {
+    "m01_monthly_revenue_unrounded": "856077.86",
+    "m01_monthly_revenue_display_2dp": "856077.86",
+    "m02_monthly_orders": 6099,
+    "m04_avg_order_value_unrounded": "140.3636432202000327922610264",
+    "m04_avg_order_value_display_2dp": "140.36",
+    "coverage_status": "full_in_sample"
+   },
+   "2018-07": {
+    "m01_monthly_revenue_unrounded": "867953.46",
+    "m01_monthly_revenue_display_2dp": "867953.46",
+    "m02_monthly_orders": 6159,
+    "m04_avg_order_value_unrounded": "140.9244130540672187043351193",
+    "m04_avg_order_value_display_2dp": "140.92",
+    "coverage_status": "full_in_sample"
+   },
+   "2018-08": {
+    "m01_monthly_revenue_unrounded": "838576.64",
+    "m01_monthly_revenue_display_2dp": "838576.64",
+    "m02_monthly_orders": 6351,
+    "m04_avg_order_value_unrounded": "132.0385199181231302157140608",
+    "m04_avg_order_value_display_2dp": "132.04",
+    "coverage_status": "tail_coverage_unverified"
+   }
+  },
+  "m10_pairs": {
+   "2018-05->2018-06": {
+    "present_a": true,
+    "present_b": true,
+    "comparable": true,
+    "revenue_a_unrounded": "977544.69",
+    "revenue_b_unrounded": "856077.86",
+    "m10_formal_ratio_4dp": "-0.1243",
+    "diagnostic_only_ratio_unrounded": "-0.1242570608204111875437633445",
+    "diagnostic_only_ratio_4dp": "-0.1243",
+    "diagnostic_only_percent_4dp": "-12.4257",
+    "null_reason": null
+   },
+   "2018-06->2018-07": {
+    "present_a": true,
+    "present_b": true,
+    "comparable": true,
+    "revenue_a_unrounded": "856077.86",
+    "revenue_b_unrounded": "867953.46",
+    "m10_formal_ratio_4dp": "0.0139",
+    "diagnostic_only_ratio_unrounded": "0.01387210270804106533020255891",
+    "diagnostic_only_ratio_4dp": "0.0139",
+    "diagnostic_only_percent_4dp": "1.3872",
+    "null_reason": null
+   },
+   "2018-07->2018-08": {
+    "present_a": true,
+    "present_b": true,
+    "comparable": false,
+    "revenue_a_unrounded": "867953.46",
+    "revenue_b_unrounded": "838576.64",
+    "m10_formal_ratio_4dp": null,
+    "diagnostic_only_ratio_unrounded": "-0.03384607741525680420699054532",
+    "diagnostic_only_ratio_4dp": "-0.0338",
+    "diagnostic_only_percent_4dp": "-3.3846",
+    "null_reason": "可比性不满足（coverage/样本量）或上月为 0——正式 m10=NULL，原额保留，ratio 字段仅诊断"
+   },
+   "2016-10->2016-11": {
+    "present_a": true,
+    "present_b": false,
+    "comparable": false,
+    "mom_pct_ratio_unrounded": null,
+    "mom_pct_ratio_4dp": null,
+    "mom_pct_percent_4dp": null,
+    "null_reason": "缺月行（不可跳月补位，m10 null_rule）"
+   }
+  },
+  "m11_monthly": {
+   "2018-05": {
+    "month": "2018-05",
+    "n_categories_incl_unknown": 65,
+    "total_unrounded": "977544.69",
+    "total_display_2dp": "977544.69",
+    "shares_sum_equals_total": true,
+    "categories": {
+     "watches_gifts": {
+      "amount_unrounded": "119364.98",
+      "amount_display_2dp": "119364.98",
+      "share_ratio_4dp": "0.1221",
+      "share_percent_4dp": "12.2107"
+     },
+     "health_beauty": {
+      "amount_unrounded": "94534.38",
+      "amount_display_2dp": "94534.38",
+      "share_ratio_4dp": "0.0967",
+      "share_percent_4dp": "9.6706"
+     },
+     "bed_bath_table": {
+      "amount_unrounded": "71265.07",
+      "amount_display_2dp": "71265.07",
+      "share_ratio_4dp": "0.0729",
+      "share_percent_4dp": "7.2902"
+     },
+     "housewares": {
+      "amount_unrounded": "62824.57",
+      "amount_display_2dp": "62824.57",
+      "share_ratio_4dp": "0.0643",
+      "share_percent_4dp": "6.4268"
+     },
+     "sports_leisure": {
+      "amount_unrounded": "59209.92",
+      "amount_display_2dp": "59209.92",
+      "share_ratio_4dp": "0.0606",
+      "share_percent_4dp": "6.0570"
+     },
+     "furniture_decor": {
+      "amount_unrounded": "53706.45",
+      "amount_display_2dp": "53706.45",
+      "share_ratio_4dp": "0.0549",
+      "share_percent_4dp": "5.4940"
+     },
+     "computers_accessories": {
+      "amount_unrounded": "50631.83",
+      "amount_display_2dp": "50631.83",
+      "share_ratio_4dp": "0.0518",
+      "share_percent_4dp": "5.1795"
+     },
+     "auto": {
+      "amount_unrounded": "40851.44",
+      "amount_display_2dp": "40851.44",
+      "share_ratio_4dp": "0.0418",
+      "share_percent_4dp": "4.1790"
+     },
+     "garden_tools": {
+      "amount_unrounded": "37700.79",
+      "amount_display_2dp": "37700.79",
+      "share_ratio_4dp": "0.0386",
+      "share_percent_4dp": "3.8567"
+     },
+     "baby": {
+      "amount_unrounded": "33253.65",
+      "amount_display_2dp": "33253.65",
+      "share_ratio_4dp": "0.0340",
+      "share_percent_4dp": "3.4018"
+     },
+     "toys": {
+      "amount_unrounded": "31538.41",
+      "amount_display_2dp": "31538.41",
+      "share_ratio_4dp": "0.0323",
+      "share_percent_4dp": "3.2263"
+     },
+     "cool_stuff": {
+      "amount_unrounded": "29949.12",
+      "amount_display_2dp": "29949.12",
+      "share_ratio_4dp": "0.0306",
+      "share_percent_4dp": "3.0637"
+     },
+     "perfumery": {
+      "amount_unrounded": "24482.70",
+      "amount_display_2dp": "24482.70",
+      "share_ratio_4dp": "0.0250",
+      "share_percent_4dp": "2.5045"
+     },
+     "office_furniture": {
+      "amount_unrounded": "20835.87",
+      "amount_display_2dp": "20835.87",
+      "share_ratio_4dp": "0.0213",
+      "share_percent_4dp": "2.1314"
+     },
+     "construction_tools_construction": {
+      "amount_unrounded": "20748.60",
+      "amount_display_2dp": "20748.60",
+      "share_ratio_4dp": "0.0212",
+      "share_percent_4dp": "2.1225"
+     },
+     "telephony": {
+      "amount_unrounded": "18944.28",
+      "amount_display_2dp": "18944.28",
+      "share_ratio_4dp": "0.0194",
+      "share_percent_4dp": "1.9379"
+     },
+     "musical_instruments": {
+      "amount_unrounded": "18757.07",
+      "amount_display_2dp": "18757.07",
+      "share_ratio_4dp": "0.0192",
+      "share_percent_4dp": "1.9188"
+     },
+     "electronics": {
+      "amount_unrounded": "16176.79",
+      "amount_display_2dp": "16176.79",
+      "share_ratio_4dp": "0.0165",
+      "share_percent_4dp": "1.6548"
+     },
+     "home_appliances_2": {
+      "amount_unrounded": "14441.24",
+      "amount_display_2dp": "14441.24",
+      "share_ratio_4dp": "0.0148",
+      "share_percent_4dp": "1.4773"
+     },
+     "stationery": {
+      "amount_unrounded": "12923.39",
+      "amount_display_2dp": "12923.39",
+      "share_ratio_4dp": "0.0132",
+      "share_percent_4dp": "1.3220"
+     },
+     "pet_shop": {
+      "amount_unrounded": "11708.46",
+      "amount_display_2dp": "11708.46",
+      "share_ratio_4dp": "0.0120",
+      "share_percent_4dp": "1.1977"
+     },
+     "fashion_bags_accessories": {
+      "amount_unrounded": "11490.17",
+      "amount_display_2dp": "11490.17",
+      "share_ratio_4dp": "0.0118",
+      "share_percent_4dp": "1.1754"
+     },
+     "small_appliances": {
+      "amount_unrounded": "10620.99",
+      "amount_display_2dp": "10620.99",
+      "share_ratio_4dp": "0.0109",
+      "share_percent_4dp": "1.0865"
+     },
+     "small_appliances_home_oven_and_coffee": {
+      "amount_unrounded": "10161.60",
+      "amount_display_2dp": "10161.60",
+      "share_ratio_4dp": "0.0104",
+      "share_percent_4dp": "1.0395"
+     },
+     "home_construction": {
+      "amount_unrounded": "10155.28",
+      "amount_display_2dp": "10155.28",
+      "share_ratio_4dp": "0.0104",
+      "share_percent_4dp": "1.0389"
+     },
+     "computers": {
+      "amount_unrounded": "8699.92",
+      "amount_display_2dp": "8699.92",
+      "share_ratio_4dp": "0.0089",
+      "share_percent_4dp": "0.8900"
+     },
+     "luggage_accessories": {
+      "amount_unrounded": "6618.46",
+      "amount_display_2dp": "6618.46",
+      "share_ratio_4dp": "0.0068",
+      "share_percent_4dp": "0.6770"
+     },
+     "home_appliances": {
+      "amount_unrounded": "6149.67",
+      "amount_display_2dp": "6149.67",
+      "share_ratio_4dp": "0.0063",
+      "share_percent_4dp": "0.6291"
+     },
+     "construction_tools_safety": {
+      "amount_unrounded": "6045.01",
+      "amount_display_2dp": "6045.01",
+      "share_ratio_4dp": "0.0062",
+      "share_percent_4dp": "0.6184"
+     },
+     "books_general_interest": {
+      "amount_unrounded": "5925.13",
+      "amount_display_2dp": "5925.13",
+      "share_ratio_4dp": "0.0061",
+      "share_percent_4dp": "0.6061"
+     },
+     "consoles_games": {
+      "amount_unrounded": "5279.27",
+      "amount_display_2dp": "5279.27",
+      "share_ratio_4dp": "0.0054",
+      "share_percent_4dp": "0.5401"
+     },
+     "construction_tools_lights": {
+      "amount_unrounded": "4354.81",
+      "amount_display_2dp": "4354.81",
+      "share_ratio_4dp": "0.0045",
+      "share_percent_4dp": "0.4455"
+     },
+     "industry_commerce_and_business": {
+      "amount_unrounded": "3780.99",
+      "amount_display_2dp": "3780.99",
+      "share_ratio_4dp": "0.0039",
+      "share_percent_4dp": "0.3868"
+     },
+     "agro_industry_and_commerce": {
+      "amount_unrounded": "3279.75",
+      "amount_display_2dp": "3279.75",
+      "share_ratio_4dp": "0.0034",
+      "share_percent_4dp": "0.3355"
+     },
+     "UNKNOWN": {
+      "amount_unrounded": "3097.04",
+      "amount_display_2dp": "3097.04",
+      "share_ratio_4dp": "0.0032",
+      "share_percent_4dp": "0.3168"
+     },
+     "books_technical": {
+      "amount_unrounded": "3040.53",
+      "amount_display_2dp": "3040.53",
+      "share_ratio_4dp": "0.0031",
+      "share_percent_4dp": "0.3110"
+     },
+     "furniture_living_room": {
+      "amount_unrounded": "2721.08",
+      "amount_display_2dp": "2721.08",
+      "share_ratio_4dp": "0.0028",
+      "share_percent_4dp": "0.2784"
+     },
+     "home_confort": {
+      "amount_unrounded": "2708.70",
+      "amount_display_2dp": "2708.70",
+      "share_ratio_4dp": "0.0028",
+      "share_percent_4dp": "0.2771"
+     },
+     "audio": {
+      "amount_unrounded": "2697.68",
+      "amount_display_2dp": "2697.68",
+      "share_ratio_4dp": "0.0028",
+      "share_percent_4dp": "0.2760"
+     },
+     "drinks": {
+      "amount_unrounded": "2505.99",
+      "amount_display_2dp": "2505.99",
+      "share_ratio_4dp": "0.0026",
+      "share_percent_4dp": "0.2564"
+     },
+     "art": {
+      "amount_unrounded": "2491.97",
+      "amount_display_2dp": "2491.97",
+      "share_ratio_4dp": "0.0025",
+      "share_percent_4dp": "0.2549"
+     },
+     "kitchen_dining_laundry_garden_furniture": {
+      "amount_unrounded": "2310.09",
+      "amount_display_2dp": "2310.09",
+      "share_ratio_4dp": "0.0024",
+      "share_percent_4dp": "0.2363"
+     },
+     "cine_photo": {
+      "amount_unrounded": "2108.29",
+      "amount_display_2dp": "2108.29",
+      "share_ratio_4dp": "0.0022",
+      "share_percent_4dp": "0.2157"
+     },
+     "portateis_cozinha_e_preparadores_de_alimentos": {
+      "amount_unrounded": "1958.00",
+      "amount_display_2dp": "1958.00",
+      "share_ratio_4dp": "0.0020",
+      "share_percent_4dp": "0.2003"
+     },
+     "air_conditioning": {
+      "amount_unrounded": "1851.30",
+      "amount_display_2dp": "1851.30",
+      "share_ratio_4dp": "0.0019",
+      "share_percent_4dp": "0.1894"
+     },
+     "fixed_telephony": {
+      "amount_unrounded": "1846.20",
+      "amount_display_2dp": "1846.20",
+      "share_ratio_4dp": "0.0019",
+      "share_percent_4dp": "0.1889"
+     },
+     "fashion_shoes": {
+      "amount_unrounded": "1582.70",
+      "amount_display_2dp": "1582.70",
+      "share_ratio_4dp": "0.0016",
+      "share_percent_4dp": "0.1619"
+     },
+     "food": {
+      "amount_unrounded": "1542.93",
+      "amount_display_2dp": "1542.93",
+      "share_ratio_4dp": "0.0016",
+      "share_percent_4dp": "0.1578"
+     },
+     "furniture_bedroom": {
+      "amount_unrounded": "1484.98",
+      "amount_display_2dp": "1484.98",
+      "share_ratio_4dp": "0.0015",
+      "share_percent_4dp": "0.1519"
+     },
+     "food_drink": {
+      "amount_unrounded": "1239.44",
+      "amount_display_2dp": "1239.44",
+      "share_ratio_4dp": "0.0013",
+      "share_percent_4dp": "0.1268"
+     },
+     "costruction_tools_garden": {
+      "amount_unrounded": "1073.28",
+      "amount_display_2dp": "1073.28",
+      "share_ratio_4dp": "0.0011",
+      "share_percent_4dp": "0.1098"
+     },
+     "market_place": {
+      "amount_unrounded": "957.45",
+      "amount_display_2dp": "957.45",
+      "share_ratio_4dp": "0.0010",
+      "share_percent_4dp": "0.0979"
+     },
+     "music": {
+      "amount_unrounded": "729.00",
+      "amount_display_2dp": "729.00",
+      "share_ratio_4dp": "0.0007",
+      "share_percent_4dp": "0.0746"
+     },
+     "signaling_and_security": {
+      "amount_unrounded": "683.50",
+      "amount_display_2dp": "683.50",
+      "share_ratio_4dp": "0.0007",
+      "share_percent_4dp": "0.0699"
+     },
+     "christmas_supplies": {
+      "amount_unrounded": "524.53",
+      "amount_display_2dp": "524.53",
+      "share_ratio_4dp": "0.0005",
+      "share_percent_4dp": "0.0537"
+     },
+     "dvds_blu_ray": {
+      "amount_unrounded": "439.94",
+      "amount_display_2dp": "439.94",
+      "share_ratio_4dp": "0.0005",
+      "share_percent_4dp": "0.0450"
+     },
+     "costruction_tools_tools": {
+      "amount_unrounded": "417.90",
+      "amount_display_2dp": "417.90",
+      "share_ratio_4dp": "0.0004",
+      "share_percent_4dp": "0.0427"
+     },
+     "books_imported": {
+      "amount_unrounded": "410.92",
+      "amount_display_2dp": "410.92",
+      "share_ratio_4dp": "0.0004",
+      "share_percent_4dp": "0.0420"
+     },
+     "fashion_underwear_beach": {
+      "amount_unrounded": "207.40",
+      "amount_display_2dp": "207.40",
+      "share_ratio_4dp": "0.0002",
+      "share_percent_4dp": "0.0212"
+     },
+     "fashion_male_clothing": {
+      "amount_unrounded": "129.99",
+      "amount_display_2dp": "129.99",
+      "share_ratio_4dp": "0.0001",
+      "share_percent_4dp": "0.0133"
+     },
+     "diapers_and_hygiene": {
+      "amount_unrounded": "117.00",
+      "amount_display_2dp": "117.00",
+      "share_ratio_4dp": "0.0001",
+      "share_percent_4dp": "0.0120"
+     },
+     "party_supplies": {
+      "amount_unrounded": "100.70",
+      "amount_display_2dp": "100.70",
+      "share_ratio_4dp": "0.0001",
+      "share_percent_4dp": "0.0103"
+     },
+     "arts_and_craftmanship": {
+      "amount_unrounded": "89.80",
+      "amount_display_2dp": "89.80",
+      "share_ratio_4dp": "0.0001",
+      "share_percent_4dp": "0.0092"
+     },
+     "tablets_printing_image": {
+      "amount_unrounded": "49.90",
+      "amount_display_2dp": "49.90",
+      "share_ratio_4dp": "0.0001",
+      "share_percent_4dp": "0.0051"
+     },
+     "flowers": {
+      "amount_unrounded": "16.40",
+      "amount_display_2dp": "16.40",
+      "share_ratio_4dp": "0.0000",
+      "share_percent_4dp": "0.0017"
+     }
+    }
+   },
+   "2018-06": {
+    "month": "2018-06",
+    "n_categories_incl_unknown": 65,
+    "total_unrounded": "856077.86",
+    "total_display_2dp": "856077.86",
+    "shares_sum_equals_total": true,
+    "categories": {
+     "health_beauty": {
+      "amount_unrounded": "106745.72",
+      "amount_display_2dp": "106745.72",
+      "share_ratio_4dp": "0.1247",
+      "share_percent_4dp": "12.4692"
+     },
+     "watches_gifts": {
+      "amount_unrounded": "85027.57",
+      "amount_display_2dp": "85027.57",
+      "share_ratio_4dp": "0.0993",
+      "share_percent_4dp": "9.9322"
+     },
+     "bed_bath_table": {
+      "amount_unrounded": "70857.08",
+      "amount_display_2dp": "70857.08",
+      "share_ratio_4dp": "0.0828",
+      "share_percent_4dp": "8.2769"
+     },
+     "housewares": {
+      "amount_unrounded": "55912.61",
+      "amount_display_2dp": "55912.61",
+      "share_ratio_4dp": "0.0653",
+      "share_percent_4dp": "6.5313"
+     },
+     "auto": {
+      "amount_unrounded": "44962.59",
+      "amount_display_2dp": "44962.59",
+      "share_ratio_4dp": "0.0525",
+      "share_percent_4dp": "5.2522"
+     },
+     "sports_leisure": {
+      "amount_unrounded": "44916.01",
+      "amount_display_2dp": "44916.01",
+      "share_ratio_4dp": "0.0525",
+      "share_percent_4dp": "5.2467"
+     },
+     "furniture_decor": {
+      "amount_unrounded": "42042.22",
+      "amount_display_2dp": "42042.22",
+      "share_ratio_4dp": "0.0491",
+      "share_percent_4dp": "4.9110"
+     },
+     "computers_accessories": {
+      "amount_unrounded": "41806.37",
+      "amount_display_2dp": "41806.37",
+      "share_ratio_4dp": "0.0488",
+      "share_percent_4dp": "4.8835"
+     },
+     "baby": {
+      "amount_unrounded": "30550.32",
+      "amount_display_2dp": "30550.32",
+      "share_ratio_4dp": "0.0357",
+      "share_percent_4dp": "3.5686"
+     },
+     "perfumery": {
+      "amount_unrounded": "26963.93",
+      "amount_display_2dp": "26963.93",
+      "share_ratio_4dp": "0.0315",
+      "share_percent_4dp": "3.1497"
+     },
+     "construction_tools_construction": {
+      "amount_unrounded": "22947.72",
+      "amount_display_2dp": "22947.72",
+      "share_ratio_4dp": "0.0268",
+      "share_percent_4dp": "2.6806"
+     },
+     "telephony": {
+      "amount_unrounded": "22669.86",
+      "amount_display_2dp": "22669.86",
+      "share_ratio_4dp": "0.0265",
+      "share_percent_4dp": "2.6481"
+     },
+     "toys": {
+      "amount_unrounded": "21094.95",
+      "amount_display_2dp": "21094.95",
+      "share_ratio_4dp": "0.0246",
+      "share_percent_4dp": "2.4641"
+     },
+     "pet_shop": {
+      "amount_unrounded": "19491.78",
+      "amount_display_2dp": "19491.78",
+      "share_ratio_4dp": "0.0228",
+      "share_percent_4dp": "2.2769"
+     },
+     "cool_stuff": {
+      "amount_unrounded": "19316.37",
+      "amount_display_2dp": "19316.37",
+      "share_ratio_4dp": "0.0226",
+      "share_percent_4dp": "2.2564"
+     },
+     "garden_tools": {
+      "amount_unrounded": "17948.72",
+      "amount_display_2dp": "17948.72",
+      "share_ratio_4dp": "0.0210",
+      "share_percent_4dp": "2.0966"
+     },
+     "musical_instruments": {
+      "amount_unrounded": "16177.92",
+      "amount_display_2dp": "16177.92",
+      "share_ratio_4dp": "0.0189",
+      "share_percent_4dp": "1.8898"
+     },
+     "small_appliances": {
+      "amount_unrounded": "15431.63",
+      "amount_display_2dp": "15431.63",
+      "share_ratio_4dp": "0.0180",
+      "share_percent_4dp": "1.8026"
+     },
+     "computers": {
+      "amount_unrounded": "13127.00",
+      "amount_display_2dp": "13127.00",
+      "share_ratio_4dp": "0.0153",
+      "share_percent_4dp": "1.5334"
+     },
+     "stationery": {
+      "amount_unrounded": "12859.08",
+      "amount_display_2dp": "12859.08",
+      "share_ratio_4dp": "0.0150",
+      "share_percent_4dp": "1.5021"
+     },
+     "office_furniture": {
+      "amount_unrounded": "12125.58",
+      "amount_display_2dp": "12125.58",
+      "share_ratio_4dp": "0.0142",
+      "share_percent_4dp": "1.4164"
+     },
+     "electronics": {
+      "amount_unrounded": "9664.57",
+      "amount_display_2dp": "9664.57",
+      "share_ratio_4dp": "0.0113",
+      "share_percent_4dp": "1.1289"
+     },
+     "home_construction": {
+      "amount_unrounded": "9094.59",
+      "amount_display_2dp": "9094.59",
+      "share_ratio_4dp": "0.0106",
+      "share_percent_4dp": "1.0624"
+     },
+     "home_appliances_2": {
+      "amount_unrounded": "8312.72",
+      "amount_display_2dp": "8312.72",
+      "share_ratio_4dp": "0.0097",
+      "share_percent_4dp": "0.9710"
+     },
+     "fashion_bags_accessories": {
+      "amount_unrounded": "7869.95",
+      "amount_display_2dp": "7869.95",
+      "share_ratio_4dp": "0.0092",
+      "share_percent_4dp": "0.9193"
+     },
+     "consoles_games": {
+      "amount_unrounded": "6903.01",
+      "amount_display_2dp": "6903.01",
+      "share_ratio_4dp": "0.0081",
+      "share_percent_4dp": "0.8064"
+     },
+     "signaling_and_security": {
+      "amount_unrounded": "5863.18",
+      "amount_display_2dp": "5863.18",
+      "share_ratio_4dp": "0.0068",
+      "share_percent_4dp": "0.6849"
+     },
+     "home_appliances": {
+      "amount_unrounded": "5830.38",
+      "amount_display_2dp": "5830.38",
+      "share_ratio_4dp": "0.0068",
+      "share_percent_4dp": "0.6811"
+     },
+     "luggage_accessories": {
+      "amount_unrounded": "5070.88",
+      "amount_display_2dp": "5070.88",
+      "share_ratio_4dp": "0.0059",
+      "share_percent_4dp": "0.5923"
+     },
+     "construction_tools_lights": {
+      "amount_unrounded": "4583.41",
+      "amount_display_2dp": "4583.41",
+      "share_ratio_4dp": "0.0054",
+      "share_percent_4dp": "0.5354"
+     },
+     "air_conditioning": {
+      "amount_unrounded": "3567.90",
+      "amount_display_2dp": "3567.90",
+      "share_ratio_4dp": "0.0042",
+      "share_percent_4dp": "0.4168"
+     },
+     "furniture_living_room": {
+      "amount_unrounded": "3541.62",
+      "amount_display_2dp": "3541.62",
+      "share_ratio_4dp": "0.0041",
+      "share_percent_4dp": "0.4137"
+     },
+     "kitchen_dining_laundry_garden_furniture": {
+      "amount_unrounded": "3538.43",
+      "amount_display_2dp": "3538.43",
+      "share_ratio_4dp": "0.0041",
+      "share_percent_4dp": "0.4133"
+     },
+     "agro_industry_and_commerce": {
+      "amount_unrounded": "3515.80",
+      "amount_display_2dp": "3515.80",
+      "share_ratio_4dp": "0.0041",
+      "share_percent_4dp": "0.4107"
+     },
+     "small_appliances_home_oven_and_coffee": {
+      "amount_unrounded": "3499.00",
+      "amount_display_2dp": "3499.00",
+      "share_ratio_4dp": "0.0041",
+      "share_percent_4dp": "0.4087"
+     },
+     "books_general_interest": {
+      "amount_unrounded": "3275.49",
+      "amount_display_2dp": "3275.49",
+      "share_ratio_4dp": "0.0038",
+      "share_percent_4dp": "0.3826"
+     },
+     "industry_commerce_and_business": {
+      "amount_unrounded": "2609.90",
+      "amount_display_2dp": "2609.90",
+      "share_ratio_4dp": "0.0030",
+      "share_percent_4dp": "0.3049"
+     },
+     "construction_tools_safety": {
+      "amount_unrounded": "2565.37",
+      "amount_display_2dp": "2565.37",
+      "share_ratio_4dp": "0.0030",
+      "share_percent_4dp": "0.2997"
+     },
+     "art": {
+      "amount_unrounded": "2500.14",
+      "amount_display_2dp": "2500.14",
+      "share_ratio_4dp": "0.0029",
+      "share_percent_4dp": "0.2920"
+     },
+     "UNKNOWN": {
+      "amount_unrounded": "2387.13",
+      "amount_display_2dp": "2387.13",
+      "share_ratio_4dp": "0.0028",
+      "share_percent_4dp": "0.2788"
+     },
+     "home_confort": {
+      "amount_unrounded": "2386.49",
+      "amount_display_2dp": "2386.49",
+      "share_ratio_4dp": "0.0028",
+      "share_percent_4dp": "0.2788"
+     },
+     "fixed_telephony": {
+      "amount_unrounded": "2080.32",
+      "amount_display_2dp": "2080.32",
+      "share_ratio_4dp": "0.0024",
+      "share_percent_4dp": "0.2430"
+     },
+     "audio": {
+      "amount_unrounded": "1830.69",
+      "amount_display_2dp": "1830.69",
+      "share_ratio_4dp": "0.0021",
+      "share_percent_4dp": "0.2138"
+     },
+     "books_technical": {
+      "amount_unrounded": "1747.43",
+      "amount_display_2dp": "1747.43",
+      "share_ratio_4dp": "0.0020",
+      "share_percent_4dp": "0.2041"
+     },
+     "drinks": {
+      "amount_unrounded": "1567.07",
+      "amount_display_2dp": "1567.07",
+      "share_ratio_4dp": "0.0018",
+      "share_percent_4dp": "0.1831"
+     },
+     "furniture_bedroom": {
+      "amount_unrounded": "1559.99",
+      "amount_display_2dp": "1559.99",
+      "share_ratio_4dp": "0.0018",
+      "share_percent_4dp": "0.1822"
+     },
+     "food": {
+      "amount_unrounded": "1371.18",
+      "amount_display_2dp": "1371.18",
+      "share_ratio_4dp": "0.0016",
+      "share_percent_4dp": "0.1602"
+     },
+     "fashion_shoes": {
+      "amount_unrounded": "1230.58",
+      "amount_display_2dp": "1230.58",
+      "share_ratio_4dp": "0.0014",
+      "share_percent_4dp": "0.1437"
+     },
+     "costruction_tools_garden": {
+      "amount_unrounded": "799.44",
+      "amount_display_2dp": "799.44",
+      "share_ratio_4dp": "0.0009",
+      "share_percent_4dp": "0.0934"
+     },
+     "market_place": {
+      "amount_unrounded": "556.46",
+      "amount_display_2dp": "556.46",
+      "share_ratio_4dp": "0.0007",
+      "share_percent_4dp": "0.0650"
+     },
+     "costruction_tools_tools": {
+      "amount_unrounded": "527.00",
+      "amount_display_2dp": "527.00",
+      "share_ratio_4dp": "0.0006",
+      "share_percent_4dp": "0.0616"
+     },
+     "books_imported": {
+      "amount_unrounded": "468.17",
+      "amount_display_2dp": "468.17",
+      "share_ratio_4dp": "0.0005",
+      "share_percent_4dp": "0.0547"
+     },
+     "fashion_male_clothing": {
+      "amount_unrounded": "447.80",
+      "amount_display_2dp": "447.80",
+      "share_ratio_4dp": "0.0005",
+      "share_percent_4dp": "0.0523"
+     },
+     "cine_photo": {
+      "amount_unrounded": "435.85",
+      "amount_display_2dp": "435.85",
+      "share_ratio_4dp": "0.0005",
+      "share_percent_4dp": "0.0509"
+     },
+     "dvds_blu_ray": {
+      "amount_unrounded": "382.88",
+      "amount_display_2dp": "382.88",
+      "share_ratio_4dp": "0.0004",
+      "share_percent_4dp": "0.0447"
+     },
+     "diapers_and_hygiene": {
+      "amount_unrounded": "321.00",
+      "amount_display_2dp": "321.00",
+      "share_ratio_4dp": "0.0004",
+      "share_percent_4dp": "0.0375"
+     },
+     "christmas_supplies": {
+      "amount_unrounded": "306.19",
+      "amount_display_2dp": "306.19",
+      "share_ratio_4dp": "0.0004",
+      "share_percent_4dp": "0.0358"
+     },
+     "food_drink": {
+      "amount_unrounded": "293.85",
+      "amount_display_2dp": "293.85",
+      "share_ratio_4dp": "0.0003",
+      "share_percent_4dp": "0.0343"
+     },
+     "fashion_underwear_beach": {
+      "amount_unrounded": "129.30",
+      "amount_display_2dp": "129.30",
+      "share_ratio_4dp": "0.0002",
+      "share_percent_4dp": "0.0151"
+     },
+     "music": {
+      "amount_unrounded": "109.08",
+      "amount_display_2dp": "109.08",
+      "share_ratio_4dp": "0.0001",
+      "share_percent_4dp": "0.0127"
+     },
+     "flowers": {
+      "amount_unrounded": "108.00",
+      "amount_display_2dp": "108.00",
+      "share_ratio_4dp": "0.0001",
+      "share_percent_4dp": "0.0126"
+     },
+     "fashion_childrens_clothes": {
+      "amount_unrounded": "89.99",
+      "amount_display_2dp": "89.99",
+      "share_ratio_4dp": "0.0001",
+      "share_percent_4dp": "0.0105"
+     },
+     "party_supplies": {
+      "amount_unrounded": "84.80",
+      "amount_display_2dp": "84.80",
+      "share_ratio_4dp": "0.0001",
+      "share_percent_4dp": "0.0099"
+     },
+     "tablets_printing_image": {
+      "amount_unrounded": "50.00",
+      "amount_display_2dp": "50.00",
+      "share_ratio_4dp": "0.0001",
+      "share_percent_4dp": "0.0058"
+     },
+     "home_comfort_2": {
+      "amount_unrounded": "25.80",
+      "amount_display_2dp": "25.80",
+      "share_ratio_4dp": "0.0000",
+      "share_percent_4dp": "0.0030"
+     }
+    }
+   },
+   "2018-07": {
+    "month": "2018-07",
+    "n_categories_incl_unknown": 67,
+    "total_unrounded": "867953.46",
+    "total_display_2dp": "867953.46",
+    "shares_sum_equals_total": true,
+    "categories": {
+     "health_beauty": {
+      "amount_unrounded": "103524.22",
+      "amount_display_2dp": "103524.22",
+      "share_ratio_4dp": "0.1193",
+      "share_percent_4dp": "11.9274"
+     },
+     "watches_gifts": {
+      "amount_unrounded": "95164.79",
+      "amount_display_2dp": "95164.79",
+      "share_ratio_4dp": "0.1096",
+      "share_percent_4dp": "10.9643"
+     },
+     "housewares": {
+      "amount_unrounded": "62583.30",
+      "amount_display_2dp": "62583.30",
+      "share_ratio_4dp": "0.0721",
+      "share_percent_4dp": "7.2104"
+     },
+     "bed_bath_table": {
+      "amount_unrounded": "54405.23",
+      "amount_display_2dp": "54405.23",
+      "share_ratio_4dp": "0.0627",
+      "share_percent_4dp": "6.2682"
+     },
+     "sports_leisure": {
+      "amount_unrounded": "54015.89",
+      "amount_display_2dp": "54015.89",
+      "share_ratio_4dp": "0.0622",
+      "share_percent_4dp": "6.2234"
+     },
+     "furniture_decor": {
+      "amount_unrounded": "45393.59",
+      "amount_display_2dp": "45393.59",
+      "share_ratio_4dp": "0.0523",
+      "share_percent_4dp": "5.2300"
+     },
+     "auto": {
+      "amount_unrounded": "43466.79",
+      "amount_display_2dp": "43466.79",
+      "share_ratio_4dp": "0.0501",
+      "share_percent_4dp": "5.0080"
+     },
+     "computers_accessories": {
+      "amount_unrounded": "41063.31",
+      "amount_display_2dp": "41063.31",
+      "share_ratio_4dp": "0.0473",
+      "share_percent_4dp": "4.7310"
+     },
+     "telephony": {
+      "amount_unrounded": "26492.68",
+      "amount_display_2dp": "26492.68",
+      "share_ratio_4dp": "0.0305",
+      "share_percent_4dp": "3.0523"
+     },
+     "garden_tools": {
+      "amount_unrounded": "25639.88",
+      "amount_display_2dp": "25639.88",
+      "share_ratio_4dp": "0.0295",
+      "share_percent_4dp": "2.9541"
+     },
+     "baby": {
+      "amount_unrounded": "21834.12",
+      "amount_display_2dp": "21834.12",
+      "share_ratio_4dp": "0.0252",
+      "share_percent_4dp": "2.5156"
+     },
+     "cool_stuff": {
+      "amount_unrounded": "21152.01",
+      "amount_display_2dp": "21152.01",
+      "share_ratio_4dp": "0.0244",
+      "share_percent_4dp": "2.4370"
+     },
+     "perfumery": {
+      "amount_unrounded": "20645.97",
+      "amount_display_2dp": "20645.97",
+      "share_ratio_4dp": "0.0238",
+      "share_percent_4dp": "2.3787"
+     },
+     "pet_shop": {
+      "amount_unrounded": "19343.85",
+      "amount_display_2dp": "19343.85",
+      "share_ratio_4dp": "0.0223",
+      "share_percent_4dp": "2.2287"
+     },
+     "stationery": {
+      "amount_unrounded": "17217.19",
+      "amount_display_2dp": "17217.19",
+      "share_ratio_4dp": "0.0198",
+      "share_percent_4dp": "1.9837"
+     },
+     "toys": {
+      "amount_unrounded": "17022.00",
+      "amount_display_2dp": "17022.00",
+      "share_ratio_4dp": "0.0196",
+      "share_percent_4dp": "1.9612"
+     },
+     "construction_tools_construction": {
+      "amount_unrounded": "15237.47",
+      "amount_display_2dp": "15237.47",
+      "share_ratio_4dp": "0.0176",
+      "share_percent_4dp": "1.7556"
+     },
+     "office_furniture": {
+      "amount_unrounded": "13225.28",
+      "amount_display_2dp": "13225.28",
+      "share_ratio_4dp": "0.0152",
+      "share_percent_4dp": "1.5237"
+     },
+     "home_appliances_2": {
+      "amount_unrounded": "12597.32",
+      "amount_display_2dp": "12597.32",
+      "share_ratio_4dp": "0.0145",
+      "share_percent_4dp": "1.4514"
+     },
+     "computers": {
+      "amount_unrounded": "11239.00",
+      "amount_display_2dp": "11239.00",
+      "share_ratio_4dp": "0.0129",
+      "share_percent_4dp": "1.2949"
+     },
+     "fixed_telephony": {
+      "amount_unrounded": "9319.39",
+      "amount_display_2dp": "9319.39",
+      "share_ratio_4dp": "0.0107",
+      "share_percent_4dp": "1.0737"
+     },
+     "electronics": {
+      "amount_unrounded": "9270.95",
+      "amount_display_2dp": "9270.95",
+      "share_ratio_4dp": "0.0107",
+      "share_percent_4dp": "1.0681"
+     },
+     "consoles_games": {
+      "amount_unrounded": "8519.11",
+      "amount_display_2dp": "8519.11",
+      "share_ratio_4dp": "0.0098",
+      "share_percent_4dp": "0.9815"
+     },
+     "small_appliances": {
+      "amount_unrounded": "8161.35",
+      "amount_display_2dp": "8161.35",
+      "share_ratio_4dp": "0.0094",
+      "share_percent_4dp": "0.9403"
+     },
+     "musical_instruments": {
+      "amount_unrounded": "7871.93",
+      "amount_display_2dp": "7871.93",
+      "share_ratio_4dp": "0.0091",
+      "share_percent_4dp": "0.9070"
+     },
+     "construction_tools_lights": {
+      "amount_unrounded": "7249.61",
+      "amount_display_2dp": "7249.61",
+      "share_ratio_4dp": "0.0084",
+      "share_percent_4dp": "0.8353"
+     },
+     "furniture_living_room": {
+      "amount_unrounded": "6706.64",
+      "amount_display_2dp": "6706.64",
+      "share_ratio_4dp": "0.0077",
+      "share_percent_4dp": "0.7727"
+     },
+     "home_construction": {
+      "amount_unrounded": "6700.25",
+      "amount_display_2dp": "6700.25",
+      "share_ratio_4dp": "0.0077",
+      "share_percent_4dp": "0.7720"
+     },
+     "agro_industry_and_commerce": {
+      "amount_unrounded": "6669.82",
+      "amount_display_2dp": "6669.82",
+      "share_ratio_4dp": "0.0077",
+      "share_percent_4dp": "0.7685"
+     },
+     "fashion_bags_accessories": {
+      "amount_unrounded": "6071.07",
+      "amount_display_2dp": "6071.07",
+      "share_ratio_4dp": "0.0070",
+      "share_percent_4dp": "0.6995"
+     },
+     "luggage_accessories": {
+      "amount_unrounded": "5821.72",
+      "amount_display_2dp": "5821.72",
+      "share_ratio_4dp": "0.0067",
+      "share_percent_4dp": "0.6707"
+     },
+     "costruction_tools_tools": {
+      "amount_unrounded": "5501.20",
+      "amount_display_2dp": "5501.20",
+      "share_ratio_4dp": "0.0063",
+      "share_percent_4dp": "0.6338"
+     },
+     "home_appliances": {
+      "amount_unrounded": "5173.03",
+      "amount_display_2dp": "5173.03",
+      "share_ratio_4dp": "0.0060",
+      "share_percent_4dp": "0.5960"
+     },
+     "small_appliances_home_oven_and_coffee": {
+      "amount_unrounded": "4699.67",
+      "amount_display_2dp": "4699.67",
+      "share_ratio_4dp": "0.0054",
+      "share_percent_4dp": "0.5415"
+     },
+     "industry_commerce_and_business": {
+      "amount_unrounded": "4697.21",
+      "amount_display_2dp": "4697.21",
+      "share_ratio_4dp": "0.0054",
+      "share_percent_4dp": "0.5412"
+     },
+     "UNKNOWN": {
+      "amount_unrounded": "4612.00",
+      "amount_display_2dp": "4612.00",
+      "share_ratio_4dp": "0.0053",
+      "share_percent_4dp": "0.5314"
+     },
+     "books_general_interest": {
+      "amount_unrounded": "4077.45",
+      "amount_display_2dp": "4077.45",
+      "share_ratio_4dp": "0.0047",
+      "share_percent_4dp": "0.4698"
+     },
+     "signaling_and_security": {
+      "amount_unrounded": "3785.19",
+      "amount_display_2dp": "3785.19",
+      "share_ratio_4dp": "0.0044",
+      "share_percent_4dp": "0.4361"
+     },
+     "kitchen_dining_laundry_garden_furniture": {
+      "amount_unrounded": "3736.95",
+      "amount_display_2dp": "3736.95",
+      "share_ratio_4dp": "0.0043",
+      "share_percent_4dp": "0.4305"
+     },
+     "food": {
+      "amount_unrounded": "3378.17",
+      "amount_display_2dp": "3378.17",
+      "share_ratio_4dp": "0.0039",
+      "share_percent_4dp": "0.3892"
+     },
+     "home_confort": {
+      "amount_unrounded": "2906.48",
+      "amount_display_2dp": "2906.48",
+      "share_ratio_4dp": "0.0033",
+      "share_percent_4dp": "0.3349"
+     },
+     "air_conditioning": {
+      "amount_unrounded": "2657.86",
+      "amount_display_2dp": "2657.86",
+      "share_ratio_4dp": "0.0031",
+      "share_percent_4dp": "0.3062"
+     },
+     "audio": {
+      "amount_unrounded": "2062.64",
+      "amount_display_2dp": "2062.64",
+      "share_ratio_4dp": "0.0024",
+      "share_percent_4dp": "0.2376"
+     },
+     "books_technical": {
+      "amount_unrounded": "1994.93",
+      "amount_display_2dp": "1994.93",
+      "share_ratio_4dp": "0.0023",
+      "share_percent_4dp": "0.2298"
+     },
+     "costruction_tools_garden": {
+      "amount_unrounded": "1922.66",
+      "amount_display_2dp": "1922.66",
+      "share_ratio_4dp": "0.0022",
+      "share_percent_4dp": "0.2215"
+     },
+     "construction_tools_safety": {
+      "amount_unrounded": "1888.95",
+      "amount_display_2dp": "1888.95",
+      "share_ratio_4dp": "0.0022",
+      "share_percent_4dp": "0.2176"
+     },
+     "art": {
+      "amount_unrounded": "1843.20",
+      "amount_display_2dp": "1843.20",
+      "share_ratio_4dp": "0.0021",
+      "share_percent_4dp": "0.2124"
+     },
+     "furniture_bedroom": {
+      "amount_unrounded": "1386.90",
+      "amount_display_2dp": "1386.90",
+      "share_ratio_4dp": "0.0016",
+      "share_percent_4dp": "0.1598"
+     },
+     "drinks": {
+      "amount_unrounded": "1260.17",
+      "amount_display_2dp": "1260.17",
+      "share_ratio_4dp": "0.0015",
+      "share_percent_4dp": "0.1452"
+     },
+     "cine_photo": {
+      "amount_unrounded": "1178.54",
+      "amount_display_2dp": "1178.54",
+      "share_ratio_4dp": "0.0014",
+      "share_percent_4dp": "0.1358"
+     },
+     "music": {
+      "amount_unrounded": "849.30",
+      "amount_display_2dp": "849.30",
+      "share_ratio_4dp": "0.0010",
+      "share_percent_4dp": "0.0979"
+     },
+     "fashion_shoes": {
+      "amount_unrounded": "820.19",
+      "amount_display_2dp": "820.19",
+      "share_ratio_4dp": "0.0009",
+      "share_percent_4dp": "0.0945"
+     },
+     "food_drink": {
+      "amount_unrounded": "778.73",
+      "amount_display_2dp": "778.73",
+      "share_ratio_4dp": "0.0009",
+      "share_percent_4dp": "0.0897"
+     },
+     "arts_and_craftmanship": {
+      "amount_unrounded": "654.57",
+      "amount_display_2dp": "654.57",
+      "share_ratio_4dp": "0.0008",
+      "share_percent_4dp": "0.0754"
+     },
+     "christmas_supplies": {
+      "amount_unrounded": "509.56",
+      "amount_display_2dp": "509.56",
+      "share_ratio_4dp": "0.0006",
+      "share_percent_4dp": "0.0587"
+     },
+     "pc_gamer": {
+      "amount_unrounded": "438.00",
+      "amount_display_2dp": "438.00",
+      "share_ratio_4dp": "0.0005",
+      "share_percent_4dp": "0.0505"
+     },
+     "books_imported": {
+      "amount_unrounded": "357.79",
+      "amount_display_2dp": "357.79",
+      "share_ratio_4dp": "0.0004",
+      "share_percent_4dp": "0.0412"
+     },
+     "fashion_male_clothing": {
+      "amount_unrounded": "208.70",
+      "amount_display_2dp": "208.70",
+      "share_ratio_4dp": "0.0002",
+      "share_percent_4dp": "0.0240"
+     },
+     "market_place": {
+      "amount_unrounded": "186.78",
+      "amount_display_2dp": "186.78",
+      "share_ratio_4dp": "0.0002",
+      "share_percent_4dp": "0.0215"
+     },
+     "portateis_cozinha_e_preparadores_de_alimentos": {
+      "amount_unrounded": "172.03",
+      "amount_display_2dp": "172.03",
+      "share_ratio_4dp": "0.0002",
+      "share_percent_4dp": "0.0198"
+     },
+     "furniture_mattress_and_upholstery": {
+      "amount_unrounded": "129.90",
+      "amount_display_2dp": "129.90",
+      "share_ratio_4dp": "0.0001",
+      "share_percent_4dp": "0.0150"
+     },
+     "diapers_and_hygiene": {
+      "amount_unrounded": "121.00",
+      "amount_display_2dp": "121.00",
+      "share_ratio_4dp": "0.0001",
+      "share_percent_4dp": "0.0139"
+     },
+     "fashion_underwear_beach": {
+      "amount_unrounded": "109.80",
+      "amount_display_2dp": "109.80",
+      "share_ratio_4dp": "0.0001",
+      "share_percent_4dp": "0.0127"
+     },
+     "dvds_blu_ray": {
+      "amount_unrounded": "83.99",
+      "amount_display_2dp": "83.99",
+      "share_ratio_4dp": "0.0001",
+      "share_percent_4dp": "0.0097"
+     },
+     "party_supplies": {
+      "amount_unrounded": "57.50",
+      "amount_display_2dp": "57.50",
+      "share_ratio_4dp": "0.0001",
+      "share_percent_4dp": "0.0066"
+     },
+     "flowers": {
+      "amount_unrounded": "47.99",
+      "amount_display_2dp": "47.99",
+      "share_ratio_4dp": "0.0001",
+      "share_percent_4dp": "0.0055"
+     },
+     "home_comfort_2": {
+      "amount_unrounded": "38.70",
+      "amount_display_2dp": "38.70",
+      "share_ratio_4dp": "0.0000",
+      "share_percent_4dp": "0.0045"
+     }
+    }
+   }
+  },
+  "m11_delta_share_pp": {
+   "2018-05->2018-06": {
+    "pair": "2018-05->2018-06",
+    "delta_share_pp_4dp": {
+     "UNKNOWN": "-0.0400",
+     "agro_industry_and_commerce": "0.0700",
+     "air_conditioning": "0.2300",
+     "art": "0.0400",
+     "arts_and_craftmanship": "-0.0100",
+     "audio": "-0.0700",
+     "auto": "1.0700",
+     "baby": "0.1700",
+     "bed_bath_table": "0.9900",
+     "books_general_interest": "-0.2300",
+     "books_imported": "0.0100",
+     "books_technical": "-0.1100",
+     "christmas_supplies": "-0.0100",
+     "cine_photo": "-0.1700",
+     "computers": "0.6400",
+     "computers_accessories": "-0.3000",
+     "consoles_games": "0.2700",
+     "construction_tools_construction": "0.5600",
+     "construction_tools_lights": "0.0900",
+     "construction_tools_safety": "-0.3200",
+     "cool_stuff": "-0.8000",
+     "costruction_tools_garden": "-0.0200",
+     "costruction_tools_tools": "0.0200",
+     "diapers_and_hygiene": "0.0300",
+     "drinks": "-0.0800",
+     "dvds_blu_ray": "-0.0100",
+     "electronics": "-0.5200",
+     "fashion_bags_accessories": "-0.2600",
+     "fashion_childrens_clothes": "0.0100",
+     "fashion_male_clothing": "0.0400",
+     "fashion_shoes": "-0.0200",
+     "fashion_underwear_beach": "0.0000",
+     "fixed_telephony": "0.0500",
+     "flowers": "0.0100",
+     "food": "0.0000",
+     "food_drink": "-0.1000",
+     "furniture_bedroom": "0.0300",
+     "furniture_decor": "-0.5800",
+     "furniture_living_room": "0.1300",
+     "garden_tools": "-1.7600",
+     "health_beauty": "2.8000",
+     "home_appliances": "0.0500",
+     "home_appliances_2": "-0.5100",
+     "home_comfort_2": "0.0000",
+     "home_confort": "0.0000",
+     "home_construction": "0.0200",
+     "housewares": "0.1000",
+     "industry_commerce_and_business": "-0.0900",
+     "kitchen_dining_laundry_garden_furniture": "0.1700",
+     "luggage_accessories": "-0.0900",
+     "market_place": "-0.0300",
+     "music": "-0.0600",
+     "musical_instruments": "-0.0300",
+     "office_furniture": "-0.7100",
+     "party_supplies": "0.0000",
+     "perfumery": "0.6500",
+     "pet_shop": "1.0800",
+     "portateis_cozinha_e_preparadores_de_alimentos": "-0.2000",
+     "signaling_and_security": "0.6100",
+     "small_appliances": "0.7100",
+     "small_appliances_home_oven_and_coffee": "-0.6300",
+     "sports_leisure": "-0.8100",
+     "stationery": "0.1800",
+     "tablets_printing_image": "0.0000",
+     "telephony": "0.7100",
+     "toys": "-0.7700",
+     "watches_gifts": "-2.2800"
+    },
+    "note": "Δshare_pp=share(cat,b)−share(cat,a)（百分点）；缺月/不可比→整块 NULL 不在此列"
+   },
+   "2018-06->2018-07": {
+    "pair": "2018-06->2018-07",
+    "delta_share_pp_4dp": {
+     "UNKNOWN": "0.2500",
+     "agro_industry_and_commerce": "0.3600",
+     "air_conditioning": "-0.1100",
+     "art": "-0.0800",
+     "arts_and_craftmanship": "0.0800",
+     "audio": "0.0300",
+     "auto": "-0.2400",
+     "baby": "-1.0500",
+     "bed_bath_table": "-2.0100",
+     "books_general_interest": "0.0900",
+     "books_imported": "-0.0100",
+     "books_technical": "0.0300",
+     "christmas_supplies": "0.0200",
+     "cine_photo": "0.0900",
+     "computers": "-0.2400",
+     "computers_accessories": "-0.1500",
+     "consoles_games": "0.1700",
+     "construction_tools_construction": "-0.9200",
+     "construction_tools_lights": "0.3000",
+     "construction_tools_safety": "-0.0800",
+     "cool_stuff": "0.1800",
+     "costruction_tools_garden": "0.1300",
+     "costruction_tools_tools": "0.5700",
+     "diapers_and_hygiene": "-0.0300",
+     "drinks": "-0.0300",
+     "dvds_blu_ray": "-0.0300",
+     "electronics": "-0.0600",
+     "fashion_bags_accessories": "-0.2200",
+     "fashion_childrens_clothes": "-0.0100",
+     "fashion_male_clothing": "-0.0300",
+     "fashion_shoes": "-0.0500",
+     "fashion_underwear_beach": "-0.0100",
+     "fixed_telephony": "0.8300",
+     "flowers": "0.0000",
+     "food": "0.2300",
+     "food_drink": "0.0600",
+     "furniture_bedroom": "-0.0200",
+     "furniture_decor": "0.3200",
+     "furniture_living_room": "0.3600",
+     "furniture_mattress_and_upholstery": "0.0100",
+     "garden_tools": "0.8500",
+     "health_beauty": "-0.5400",
+     "home_appliances": "-0.0800",
+     "home_appliances_2": "0.4800",
+     "home_comfort_2": "0.0000",
+     "home_confort": "0.0500",
+     "home_construction": "-0.2900",
+     "housewares": "0.6800",
+     "industry_commerce_and_business": "0.2400",
+     "kitchen_dining_laundry_garden_furniture": "0.0200",
+     "luggage_accessories": "0.0800",
+     "market_place": "-0.0500",
+     "music": "0.0900",
+     "musical_instruments": "-0.9800",
+     "office_furniture": "0.1000",
+     "party_supplies": "0.0000",
+     "pc_gamer": "0.0500",
+     "perfumery": "-0.7700",
+     "pet_shop": "-0.0500",
+     "portateis_cozinha_e_preparadores_de_alimentos": "0.0200",
+     "signaling_and_security": "-0.2400",
+     "small_appliances": "-0.8600",
+     "small_appliances_home_oven_and_coffee": "0.1300",
+     "sports_leisure": "0.9700",
+     "stationery": "0.4800",
+     "tablets_printing_image": "-0.0100",
+     "telephony": "0.4000",
+     "toys": "-0.5000",
+     "watches_gifts": "1.0300"
+    },
+    "note": "Δshare_pp=share(cat,b)−share(cat,a)（百分点）；缺月/不可比→整块 NULL 不在此列"
+   }
+  },
+  "m11_full_period_delivered": {
+   "month": null,
+   "n_categories_incl_unknown": 74,
+   "total_unrounded": "13221498.11",
+   "total_display_2dp": "13221498.11",
+   "shares_sum_equals_total": true,
+   "categories": {
+    "health_beauty": {
+     "amount_unrounded": "1233131.72",
+     "amount_display_2dp": "1233131.72",
+     "share_ratio_4dp": "0.0933",
+     "share_percent_4dp": "9.3267"
+    },
+    "watches_gifts": {
+     "amount_unrounded": "1166176.98",
+     "amount_display_2dp": "1166176.98",
+     "share_ratio_4dp": "0.0882",
+     "share_percent_4dp": "8.8203"
+    },
+    "bed_bath_table": {
+     "amount_unrounded": "1023434.76",
+     "amount_display_2dp": "1023434.76",
+     "share_ratio_4dp": "0.0774",
+     "share_percent_4dp": "7.7407"
+    },
+    "sports_leisure": {
+     "amount_unrounded": "954852.55",
+     "amount_display_2dp": "954852.55",
+     "share_ratio_4dp": "0.0722",
+     "share_percent_4dp": "7.2220"
+    },
+    "computers_accessories": {
+     "amount_unrounded": "888724.61",
+     "amount_display_2dp": "888724.61",
+     "share_ratio_4dp": "0.0672",
+     "share_percent_4dp": "6.7218"
+    },
+    "furniture_decor": {
+     "amount_unrounded": "711927.69",
+     "amount_display_2dp": "711927.69",
+     "share_ratio_4dp": "0.0538",
+     "share_percent_4dp": "5.3846"
+    },
+    "housewares": {
+     "amount_unrounded": "615628.69",
+     "amount_display_2dp": "615628.69",
+     "share_ratio_4dp": "0.0466",
+     "share_percent_4dp": "4.6563"
+    },
+    "cool_stuff": {
+     "amount_unrounded": "610204.10",
+     "amount_display_2dp": "610204.10",
+     "share_ratio_4dp": "0.0462",
+     "share_percent_4dp": "4.6152"
+    },
+    "auto": {
+     "amount_unrounded": "578966.65",
+     "amount_display_2dp": "578966.65",
+     "share_ratio_4dp": "0.0438",
+     "share_percent_4dp": "4.3790"
+    },
+    "toys": {
+     "amount_unrounded": "471286.48",
+     "amount_display_2dp": "471286.48",
+     "share_ratio_4dp": "0.0356",
+     "share_percent_4dp": "3.5645"
+    },
+    "garden_tools": {
+     "amount_unrounded": "470495.28",
+     "amount_display_2dp": "470495.28",
+     "share_ratio_4dp": "0.0356",
+     "share_percent_4dp": "3.5586"
+    },
+    "baby": {
+     "amount_unrounded": "400421.84",
+     "amount_display_2dp": "400421.84",
+     "share_ratio_4dp": "0.0303",
+     "share_percent_4dp": "3.0286"
+    },
+    "perfumery": {
+     "amount_unrounded": "390144.65",
+     "amount_display_2dp": "390144.65",
+     "share_ratio_4dp": "0.0295",
+     "share_percent_4dp": "2.9508"
+    },
+    "telephony": {
+     "amount_unrounded": "309860.23",
+     "amount_display_2dp": "309860.23",
+     "share_ratio_4dp": "0.0234",
+     "share_percent_4dp": "2.3436"
+    },
+    "office_furniture": {
+     "amount_unrounded": "268154.31",
+     "amount_display_2dp": "268154.31",
+     "share_ratio_4dp": "0.0203",
+     "share_percent_4dp": "2.0282"
+    },
+    "stationery": {
+     "amount_unrounded": "223788.69",
+     "amount_display_2dp": "223788.69",
+     "share_ratio_4dp": "0.0169",
+     "share_percent_4dp": "1.6926"
+    },
+    "computers": {
+     "amount_unrounded": "218684.14",
+     "amount_display_2dp": "218684.14",
+     "share_ratio_4dp": "0.0165",
+     "share_percent_4dp": "1.6540"
+    },
+    "pet_shop": {
+     "amount_unrounded": "211695.64",
+     "amount_display_2dp": "211695.64",
+     "share_ratio_4dp": "0.0160",
+     "share_percent_4dp": "1.6011"
+    },
+    "musical_instruments": {
+     "amount_unrounded": "184315.74",
+     "amount_display_2dp": "184315.74",
+     "share_ratio_4dp": "0.0139",
+     "share_percent_4dp": "1.3941"
+    },
+    "small_appliances": {
+     "amount_unrounded": "182754.12",
+     "amount_display_2dp": "182754.12",
+     "share_ratio_4dp": "0.0138",
+     "share_percent_4dp": "1.3822"
+    },
+    "UNKNOWN": {
+     "amount_unrounded": "170726.63",
+     "amount_display_2dp": "170726.63",
+     "share_ratio_4dp": "0.0129",
+     "share_percent_4dp": "1.2913"
+    },
+    "electronics": {
+     "amount_unrounded": "155043.93",
+     "amount_display_2dp": "155043.93",
+     "share_ratio_4dp": "0.0117",
+     "share_percent_4dp": "1.1727"
+    },
+    "fashion_bags_accessories": {
+     "amount_unrounded": "149329.39",
+     "amount_display_2dp": "149329.39",
+     "share_ratio_4dp": "0.0113",
+     "share_percent_4dp": "1.1294"
+    },
+    "consoles_games": {
+     "amount_unrounded": "148003.37",
+     "amount_display_2dp": "148003.37",
+     "share_ratio_4dp": "0.0112",
+     "share_percent_4dp": "1.1194"
+    },
+    "construction_tools_construction": {
+     "amount_unrounded": "142108.49",
+     "amount_display_2dp": "142108.49",
+     "share_ratio_4dp": "0.0107",
+     "share_percent_4dp": "1.0748"
+    },
+    "luggage_accessories": {
+     "amount_unrounded": "138701.63",
+     "amount_display_2dp": "138701.63",
+     "share_ratio_4dp": "0.0105",
+     "share_percent_4dp": "1.0491"
+    },
+    "home_appliances_2": {
+     "amount_unrounded": "107953.95",
+     "amount_display_2dp": "107953.95",
+     "share_ratio_4dp": "0.0082",
+     "share_percent_4dp": "0.8165"
+    },
+    "home_construction": {
+     "amount_unrounded": "81407.57",
+     "amount_display_2dp": "81407.57",
+     "share_ratio_4dp": "0.0062",
+     "share_percent_4dp": "0.6157"
+    },
+    "home_appliances": {
+     "amount_unrounded": "78832.48",
+     "amount_display_2dp": "78832.48",
+     "share_ratio_4dp": "0.0060",
+     "share_percent_4dp": "0.5962"
+    },
+    "agro_industry_and_commerce": {
+     "amount_unrounded": "70566.10",
+     "amount_display_2dp": "70566.10",
+     "share_ratio_4dp": "0.0053",
+     "share_percent_4dp": "0.5337"
+    },
+    "furniture_living_room": {
+     "amount_unrounded": "67350.70",
+     "amount_display_2dp": "67350.70",
+     "share_ratio_4dp": "0.0051",
+     "share_percent_4dp": "0.5094"
+    },
+    "home_confort": {
+     "amount_unrounded": "58008.45",
+     "amount_display_2dp": "58008.45",
+     "share_ratio_4dp": "0.0044",
+     "share_percent_4dp": "0.4387"
+    },
+    "fixed_telephony": {
+     "amount_unrounded": "55315.21",
+     "amount_display_2dp": "55315.21",
+     "share_ratio_4dp": "0.0042",
+     "share_percent_4dp": "0.4184"
+    },
+    "air_conditioning": {
+     "amount_unrounded": "53323.56",
+     "amount_display_2dp": "53323.56",
+     "share_ratio_4dp": "0.0040",
+     "share_percent_4dp": "0.4033"
+    },
+    "audio": {
+     "amount_unrounded": "50570.60",
+     "amount_display_2dp": "50570.60",
+     "share_ratio_4dp": "0.0038",
+     "share_percent_4dp": "0.3825"
+    },
+    "small_appliances_home_oven_and_coffee": {
+     "amount_unrounded": "46589.56",
+     "amount_display_2dp": "46589.56",
+     "share_ratio_4dp": "0.0035",
+     "share_percent_4dp": "0.3524"
+    },
+    "kitchen_dining_laundry_garden_furniture": {
+     "amount_unrounded": "45531.98",
+     "amount_display_2dp": "45531.98",
+     "share_ratio_4dp": "0.0034",
+     "share_percent_4dp": "0.3444"
+    },
+    "books_general_interest": {
+     "amount_unrounded": "45302.15",
+     "amount_display_2dp": "45302.15",
+     "share_ratio_4dp": "0.0034",
+     "share_percent_4dp": "0.3426"
+    },
+    "construction_tools_lights": {
+     "amount_unrounded": "39957.00",
+     "amount_display_2dp": "39957.00",
+     "share_ratio_4dp": "0.0030",
+     "share_percent_4dp": "0.3022"
+    },
+    "construction_tools_safety": {
+     "amount_unrounded": "38773.22",
+     "amount_display_2dp": "38773.22",
+     "share_ratio_4dp": "0.0029",
+     "share_percent_4dp": "0.2933"
+    },
+    "industry_commerce_and_business": {
+     "amount_unrounded": "38498.81",
+     "amount_display_2dp": "38498.81",
+     "share_ratio_4dp": "0.0029",
+     "share_percent_4dp": "0.2912"
+    },
+    "food": {
+     "amount_unrounded": "28731.15",
+     "amount_display_2dp": "28731.15",
+     "share_ratio_4dp": "0.0022",
+     "share_percent_4dp": "0.2173"
+    },
+    "market_place": {
+     "amount_unrounded": "27795.77",
+     "amount_display_2dp": "27795.77",
+     "share_ratio_4dp": "0.0021",
+     "share_percent_4dp": "0.2102"
+    },
+    "costruction_tools_garden": {
+     "amount_unrounded": "25096.28",
+     "amount_display_2dp": "25096.28",
+     "share_ratio_4dp": "0.0019",
+     "share_percent_4dp": "0.1898"
+    },
+    "art": {
+     "amount_unrounded": "23657.30",
+     "amount_display_2dp": "23657.30",
+     "share_ratio_4dp": "0.0018",
+     "share_percent_4dp": "0.1789"
+    },
+    "fashion_shoes": {
+     "amount_unrounded": "23001.46",
+     "amount_display_2dp": "23001.46",
+     "share_ratio_4dp": "0.0017",
+     "share_percent_4dp": "0.1740"
+    },
+    "drinks": {
+     "amount_unrounded": "21529.84",
+     "amount_display_2dp": "21529.84",
+     "share_ratio_4dp": "0.0016",
+     "share_percent_4dp": "0.1628"
+    },
+    "signaling_and_security": {
+     "amount_unrounded": "21315.05",
+     "amount_display_2dp": "21315.05",
+     "share_ratio_4dp": "0.0016",
+     "share_percent_4dp": "0.1612"
+    },
+    "furniture_bedroom": {
+     "amount_unrounded": "19051.80",
+     "amount_display_2dp": "19051.80",
+     "share_ratio_4dp": "0.0014",
+     "share_percent_4dp": "0.1441"
+    },
+    "books_technical": {
+     "amount_unrounded": "18702.23",
+     "amount_display_2dp": "18702.23",
+     "share_ratio_4dp": "0.0014",
+     "share_percent_4dp": "0.1415"
+    },
+    "costruction_tools_tools": {
+     "amount_unrounded": "15903.95",
+     "amount_display_2dp": "15903.95",
+     "share_ratio_4dp": "0.0012",
+     "share_percent_4dp": "0.1203"
+    },
+    "food_drink": {
+     "amount_unrounded": "14942.88",
+     "amount_display_2dp": "14942.88",
+     "share_ratio_4dp": "0.0011",
+     "share_percent_4dp": "0.1130"
+    },
+    "fashion_male_clothing": {
+     "amount_unrounded": "10452.33",
+     "amount_display_2dp": "10452.33",
+     "share_ratio_4dp": "0.0008",
+     "share_percent_4dp": "0.0791"
+    },
+    "fashion_underwear_beach": {
+     "amount_unrounded": "9305.95",
+     "amount_display_2dp": "9305.95",
+     "share_ratio_4dp": "0.0007",
+     "share_percent_4dp": "0.0704"
+    },
+    "christmas_supplies": {
+     "amount_unrounded": "8737.84",
+     "amount_display_2dp": "8737.84",
+     "share_ratio_4dp": "0.0007",
+     "share_percent_4dp": "0.0661"
+    },
+    "tablets_printing_image": {
+     "amount_unrounded": "7528.41",
+     "amount_display_2dp": "7528.41",
+     "share_ratio_4dp": "0.0006",
+     "share_percent_4dp": "0.0569"
+    },
+    "cine_photo": {
+     "amount_unrounded": "6674.47",
+     "amount_display_2dp": "6674.47",
+     "share_ratio_4dp": "0.0005",
+     "share_percent_4dp": "0.0505"
+    },
+    "music": {
+     "amount_unrounded": "6034.35",
+     "amount_display_2dp": "6034.35",
+     "share_ratio_4dp": "0.0005",
+     "share_percent_4dp": "0.0456"
+    },
+    "dvds_blu_ray": {
+     "amount_unrounded": "4542.59",
+     "amount_display_2dp": "4542.59",
+     "share_ratio_4dp": "0.0003",
+     "share_percent_4dp": "0.0344"
+    },
+    "party_supplies": {
+     "amount_unrounded": "4465.19",
+     "amount_display_2dp": "4465.19",
+     "share_ratio_4dp": "0.0003",
+     "share_percent_4dp": "0.0338"
+    },
+    "books_imported": {
+     "amount_unrounded": "4418.86",
+     "amount_display_2dp": "4418.86",
+     "share_ratio_4dp": "0.0003",
+     "share_percent_4dp": "0.0334"
+    },
+    "furniture_mattress_and_upholstery": {
+     "amount_unrounded": "4323.38",
+     "amount_display_2dp": "4323.38",
+     "share_ratio_4dp": "0.0003",
+     "share_percent_4dp": "0.0327"
+    },
+    "portateis_cozinha_e_preparadores_de_alimentos": {
+     "amount_unrounded": "3933.63",
+     "amount_display_2dp": "3933.63",
+     "share_ratio_4dp": "0.0003",
+     "share_percent_4dp": "0.0298"
+    },
+    "fashio_female_clothing": {
+     "amount_unrounded": "2634.94",
+     "amount_display_2dp": "2634.94",
+     "share_ratio_4dp": "0.0002",
+     "share_percent_4dp": "0.0199"
+    },
+    "fashion_sport": {
+     "amount_unrounded": "2094.52",
+     "amount_display_2dp": "2094.52",
+     "share_ratio_4dp": "0.0002",
+     "share_percent_4dp": "0.0158"
+    },
+    "la_cuisine": {
+     "amount_unrounded": "2054.99",
+     "amount_display_2dp": "2054.99",
+     "share_ratio_4dp": "0.0002",
+     "share_percent_4dp": "0.0155"
+    },
+    "arts_and_craftmanship": {
+     "amount_unrounded": "1814.01",
+     "amount_display_2dp": "1814.01",
+     "share_ratio_4dp": "0.0001",
+     "share_percent_4dp": "0.0137"
+    },
+    "diapers_and_hygiene": {
+     "amount_unrounded": "1500.79",
+     "amount_display_2dp": "1500.79",
+     "share_ratio_4dp": "0.0001",
+     "share_percent_4dp": "0.0114"
+    },
+    "pc_gamer": {
+     "amount_unrounded": "1306.95",
+     "amount_display_2dp": "1306.95",
+     "share_ratio_4dp": "0.0001",
+     "share_percent_4dp": "0.0099"
+    },
+    "flowers": {
+     "amount_unrounded": "1110.04",
+     "amount_display_2dp": "1110.04",
+     "share_ratio_4dp": "0.0001",
+     "share_percent_4dp": "0.0084"
+    },
+    "home_comfort_2": {
+     "amount_unrounded": "760.27",
+     "amount_display_2dp": "760.27",
+     "share_ratio_4dp": "0.0001",
+     "share_percent_4dp": "0.0058"
+    },
+    "cds_dvds_musicals": {
+     "amount_unrounded": "730.00",
+     "amount_display_2dp": "730.00",
+     "share_ratio_4dp": "0.0001",
+     "share_percent_4dp": "0.0055"
+    },
+    "fashion_childrens_clothes": {
+     "amount_unrounded": "519.95",
+     "amount_display_2dp": "519.95",
+     "share_ratio_4dp": "0.0000",
+     "share_percent_4dp": "0.0039"
+    },
+    "security_and_services": {
+     "amount_unrounded": "283.29",
+     "amount_display_2dp": "283.29",
+     "share_ratio_4dp": "0.0000",
+     "share_percent_4dp": "0.0021"
+    }
+   }
+  },
+  "m11_top10_delivered_full_period": {
+   "rank_rule": "amount DESC, category ASC（确定性 tie-break；被测 SQL 仅 amount DESC，tie 顺序未冻结——契约待对齐项）",
+   "top10": [
+    {
+     "rank": 1,
+     "category": "health_beauty",
+     "amount_display_2dp": "1233131.72",
+     "share_percent_4dp": "9.3267"
+    },
+    {
+     "rank": 2,
+     "category": "watches_gifts",
+     "amount_display_2dp": "1166176.98",
+     "share_percent_4dp": "8.8203"
+    },
+    {
+     "rank": 3,
+     "category": "bed_bath_table",
+     "amount_display_2dp": "1023434.76",
+     "share_percent_4dp": "7.7407"
+    },
+    {
+     "rank": 4,
+     "category": "sports_leisure",
+     "amount_display_2dp": "954852.55",
+     "share_percent_4dp": "7.2220"
+    },
+    {
+     "rank": 5,
+     "category": "computers_accessories",
+     "amount_display_2dp": "888724.61",
+     "share_percent_4dp": "6.7218"
+    },
+    {
+     "rank": 6,
+     "category": "furniture_decor",
+     "amount_display_2dp": "711927.69",
+     "share_percent_4dp": "5.3846"
+    },
+    {
+     "rank": 7,
+     "category": "housewares",
+     "amount_display_2dp": "615628.69",
+     "share_percent_4dp": "4.6563"
+    },
+    {
+     "rank": 8,
+     "category": "cool_stuff",
+     "amount_display_2dp": "610204.10",
+     "share_percent_4dp": "4.6152"
+    },
+    {
+     "rank": 9,
+     "category": "auto",
+     "amount_display_2dp": "578966.65",
+     "share_percent_4dp": "4.3790"
+    },
+    {
+     "rank": 10,
+     "category": "toys",
+     "amount_display_2dp": "471286.48",
+     "share_percent_4dp": "3.5645"
+    }
+   ]
+  },
+  "diagnostic_all_status_full_period": {
+   "scope": "全期×全状态有效明细行（诊断口径；不得借用 m11 ID）",
+   "n_categories_incl_unknown": 74,
+   "total_unrounded": "13591643.70",
+   "total_display_2dp": "13591643.70",
+   "categories_ranked": [
+    {
+     "rank": 1,
+     "category": "health_beauty",
+     "amount_unrounded": "1258681.34",
+     "amount_display_2dp": "1258681.34",
+     "share_percent_4dp": "9.2607"
+    },
+    {
+     "rank": 2,
+     "category": "watches_gifts",
+     "amount_unrounded": "1205005.68",
+     "amount_display_2dp": "1205005.68",
+     "share_percent_4dp": "8.8658"
+    },
+    {
+     "rank": 3,
+     "category": "bed_bath_table",
+     "amount_unrounded": "1036988.68",
+     "amount_display_2dp": "1036988.68",
+     "share_percent_4dp": "7.6296"
+    },
+    {
+     "rank": 4,
+     "category": "sports_leisure",
+     "amount_unrounded": "988048.97",
+     "amount_display_2dp": "988048.97",
+     "share_percent_4dp": "7.2695"
+    },
+    {
+     "rank": 5,
+     "category": "computers_accessories",
+     "amount_unrounded": "911954.32",
+     "amount_display_2dp": "911954.32",
+     "share_percent_4dp": "6.7097"
+    },
+    {
+     "rank": 6,
+     "category": "furniture_decor",
+     "amount_unrounded": "729762.49",
+     "amount_display_2dp": "729762.49",
+     "share_percent_4dp": "5.3692"
+    },
+    {
+     "rank": 7,
+     "category": "cool_stuff",
+     "amount_unrounded": "635290.85",
+     "amount_display_2dp": "635290.85",
+     "share_percent_4dp": "4.6741"
+    },
+    {
+     "rank": 8,
+     "category": "housewares",
+     "amount_unrounded": "632248.66",
+     "amount_display_2dp": "632248.66",
+     "share_percent_4dp": "4.6517"
+    },
+    {
+     "rank": 9,
+     "category": "auto",
+     "amount_unrounded": "592720.11",
+     "amount_display_2dp": "592720.11",
+     "share_percent_4dp": "4.3609"
+    },
+    {
+     "rank": 10,
+     "category": "garden_tools",
+     "amount_unrounded": "485256.46",
+     "amount_display_2dp": "485256.46",
+     "share_percent_4dp": "3.5703"
+    },
+    {
+     "rank": 11,
+     "category": "toys",
+     "amount_unrounded": "483946.60",
+     "amount_display_2dp": "483946.60",
+     "share_percent_4dp": "3.5606"
+    },
+    {
+     "rank": 12,
+     "category": "baby",
+     "amount_unrounded": "411764.89",
+     "amount_display_2dp": "411764.89",
+     "share_percent_4dp": "3.0295"
+    },
+    {
+     "rank": 13,
+     "category": "perfumery",
+     "amount_unrounded": "399124.87",
+     "amount_display_2dp": "399124.87",
+     "share_percent_4dp": "2.9365"
+    },
+    {
+     "rank": 14,
+     "category": "telephony",
+     "amount_unrounded": "323667.53",
+     "amount_display_2dp": "323667.53",
+     "share_percent_4dp": "2.3814"
+    },
+    {
+     "rank": 15,
+     "category": "office_furniture",
+     "amount_unrounded": "273960.70",
+     "amount_display_2dp": "273960.70",
+     "share_percent_4dp": "2.0157"
+    },
+    {
+     "rank": 16,
+     "category": "stationery",
+     "amount_unrounded": "230943.23",
+     "amount_display_2dp": "230943.23",
+     "share_percent_4dp": "1.6992"
+    },
+    {
+     "rank": 17,
+     "category": "computers",
+     "amount_unrounded": "222963.13",
+     "amount_display_2dp": "222963.13",
+     "share_percent_4dp": "1.6404"
+    },
+    {
+     "rank": 18,
+     "category": "pet_shop",
+     "amount_unrounded": "214315.41",
+     "amount_display_2dp": "214315.41",
+     "share_percent_4dp": "1.5768"
+    },
+    {
+     "rank": 19,
+     "category": "musical_instruments",
+     "amount_unrounded": "191498.88",
+     "amount_display_2dp": "191498.88",
+     "share_percent_4dp": "1.4089"
+    },
+    {
+     "rank": 20,
+     "category": "small_appliances",
+     "amount_unrounded": "190648.58",
+     "amount_display_2dp": "190648.58",
+     "share_percent_4dp": "1.4027"
+    },
+    {
+     "rank": 21,
+     "category": "UNKNOWN",
+     "amount_unrounded": "179535.28",
+     "amount_display_2dp": "179535.28",
+     "share_percent_4dp": "1.3209"
+    },
+    {
+     "rank": 22,
+     "category": "electronics",
+     "amount_unrounded": "160246.74",
+     "amount_display_2dp": "160246.74",
+     "share_percent_4dp": "1.1790"
+    },
+    {
+     "rank": 23,
+     "category": "consoles_games",
+     "amount_unrounded": "157465.22",
+     "amount_display_2dp": "157465.22",
+     "share_percent_4dp": "1.1585"
+    },
+    {
+     "rank": 24,
+     "category": "fashion_bags_accessories",
+     "amount_unrounded": "152823.54",
+     "amount_display_2dp": "152823.54",
+     "share_percent_4dp": "1.1244"
+    },
+    {
+     "rank": 25,
+     "category": "construction_tools_construction",
+     "amount_unrounded": "144677.59",
+     "amount_display_2dp": "144677.59",
+     "share_percent_4dp": "1.0645"
+    },
+    {
+     "rank": 26,
+     "category": "luggage_accessories",
+     "amount_unrounded": "140429.98",
+     "amount_display_2dp": "140429.98",
+     "share_percent_4dp": "1.0332"
+    },
+    {
+     "rank": 27,
+     "category": "home_appliances_2",
+     "amount_unrounded": "113317.74",
+     "amount_display_2dp": "113317.74",
+     "share_percent_4dp": "0.8337"
+    },
+    {
+     "rank": 28,
+     "category": "home_construction",
+     "amount_unrounded": "83088.12",
+     "amount_display_2dp": "83088.12",
+     "share_percent_4dp": "0.6113"
+    },
+    {
+     "rank": 29,
+     "category": "home_appliances",
+     "amount_unrounded": "80171.53",
+     "amount_display_2dp": "80171.53",
+     "share_percent_4dp": "0.5899"
+    },
+    {
+     "rank": 30,
+     "category": "agro_industry_and_commerce",
+     "amount_unrounded": "72530.47",
+     "amount_display_2dp": "72530.47",
+     "share_percent_4dp": "0.5336"
+    },
+    {
+     "rank": 31,
+     "category": "furniture_living_room",
+     "amount_unrounded": "68916.56",
+     "amount_display_2dp": "68916.56",
+     "share_percent_4dp": "0.5071"
+    },
+    {
+     "rank": 32,
+     "category": "fixed_telephony",
+     "amount_unrounded": "59583.00",
+     "amount_display_2dp": "59583.00",
+     "share_percent_4dp": "0.4384"
+    },
+    {
+     "rank": 33,
+     "category": "home_confort",
+     "amount_unrounded": "58572.04",
+     "amount_display_2dp": "58572.04",
+     "share_percent_4dp": "0.4309"
+    },
+    {
+     "rank": 34,
+     "category": "air_conditioning",
+     "amount_unrounded": "55024.96",
+     "amount_display_2dp": "55024.96",
+     "share_percent_4dp": "0.4048"
+    },
+    {
+     "rank": 35,
+     "category": "audio",
+     "amount_unrounded": "50688.50",
+     "amount_display_2dp": "50688.50",
+     "share_percent_4dp": "0.3729"
+    },
+    {
+     "rank": 36,
+     "category": "small_appliances_home_oven_and_coffee",
+     "amount_unrounded": "47445.71",
+     "amount_display_2dp": "47445.71",
+     "share_percent_4dp": "0.3491"
+    },
+    {
+     "rank": 37,
+     "category": "books_general_interest",
+     "amount_unrounded": "46856.88",
+     "amount_display_2dp": "46856.88",
+     "share_percent_4dp": "0.3447"
+    },
+    {
+     "rank": 38,
+     "category": "kitchen_dining_laundry_garden_furniture",
+     "amount_unrounded": "46328.37",
+     "amount_display_2dp": "46328.37",
+     "share_percent_4dp": "0.3409"
+    },
+    {
+     "rank": 39,
+     "category": "construction_tools_lights",
+     "amount_unrounded": "41080.00",
+     "amount_display_2dp": "41080.00",
+     "share_percent_4dp": "0.3022"
+    },
+    {
+     "rank": 40,
+     "category": "construction_tools_safety",
+     "amount_unrounded": "40544.52",
+     "amount_display_2dp": "40544.52",
+     "share_percent_4dp": "0.2983"
+    },
+    {
+     "rank": 41,
+     "category": "industry_commerce_and_business",
+     "amount_unrounded": "39669.61",
+     "amount_display_2dp": "39669.61",
+     "share_percent_4dp": "0.2919"
+    },
+    {
+     "rank": 42,
+     "category": "food",
+     "amount_unrounded": "29393.41",
+     "amount_display_2dp": "29393.41",
+     "share_percent_4dp": "0.2163"
+    },
+    {
+     "rank": 43,
+     "category": "market_place",
+     "amount_unrounded": "28378.47",
+     "amount_display_2dp": "28378.47",
+     "share_percent_4dp": "0.2088"
+    },
+    {
+     "rank": 44,
+     "category": "costruction_tools_garden",
+     "amount_unrounded": "25715.89",
+     "amount_display_2dp": "25715.89",
+     "share_percent_4dp": "0.1892"
+    },
+    {
+     "rank": 45,
+     "category": "art",
+     "amount_unrounded": "24202.64",
+     "amount_display_2dp": "24202.64",
+     "share_percent_4dp": "0.1781"
+    },
+    {
+     "rank": 46,
+     "category": "fashion_shoes",
+     "amount_unrounded": "23562.77",
+     "amount_display_2dp": "23562.77",
+     "share_percent_4dp": "0.1734"
+    },
+    {
+     "rank": 47,
+     "category": "drinks",
+     "amount_unrounded": "22428.70",
+     "amount_display_2dp": "22428.70",
+     "share_percent_4dp": "0.1650"
+    },
+    {
+     "rank": 48,
+     "category": "signaling_and_security",
+     "amount_unrounded": "21509.23",
+     "amount_display_2dp": "21509.23",
+     "share_percent_4dp": "0.1583"
+    },
+    {
+     "rank": 49,
+     "category": "furniture_bedroom",
+     "amount_unrounded": "20028.78",
+     "amount_display_2dp": "20028.78",
+     "share_percent_4dp": "0.1474"
+    },
+    {
+     "rank": 50,
+     "category": "books_technical",
+     "amount_unrounded": "19096.06",
+     "amount_display_2dp": "19096.06",
+     "share_percent_4dp": "0.1405"
+    },
+    {
+     "rank": 51,
+     "category": "costruction_tools_tools",
+     "amount_unrounded": "15903.95",
+     "amount_display_2dp": "15903.95",
+     "share_percent_4dp": "0.1170"
+    },
+    {
+     "rank": 52,
+     "category": "food_drink",
+     "amount_unrounded": "15179.48",
+     "amount_display_2dp": "15179.48",
+     "share_percent_4dp": "0.1117"
+    },
+    {
+     "rank": 53,
+     "category": "fashion_male_clothing",
+     "amount_unrounded": "10797.82",
+     "amount_display_2dp": "10797.82",
+     "share_percent_4dp": "0.0794"
+    },
+    {
+     "rank": 54,
+     "category": "fashion_underwear_beach",
+     "amount_unrounded": "9541.55",
+     "amount_display_2dp": "9541.55",
+     "share_percent_4dp": "0.0702"
+    },
+    {
+     "rank": 55,
+     "category": "christmas_supplies",
+     "amount_unrounded": "8800.82",
+     "amount_display_2dp": "8800.82",
+     "share_percent_4dp": "0.0648"
+    },
+    {
+     "rank": 56,
+     "category": "tablets_printing_image",
+     "amount_unrounded": "7528.41",
+     "amount_display_2dp": "7528.41",
+     "share_percent_4dp": "0.0554"
+    },
+    {
+     "rank": 57,
+     "category": "cine_photo",
+     "amount_unrounded": "6933.46",
+     "amount_display_2dp": "6933.46",
+     "share_percent_4dp": "0.0510"
+    },
+    {
+     "rank": 58,
+     "category": "music",
+     "amount_unrounded": "6034.35",
+     "amount_display_2dp": "6034.35",
+     "share_percent_4dp": "0.0444"
+    },
+    {
+     "rank": 59,
+     "category": "dvds_blu_ray",
+     "amount_unrounded": "5999.39",
+     "amount_display_2dp": "5999.39",
+     "share_percent_4dp": "0.0441"
+    },
+    {
+     "rank": 60,
+     "category": "books_imported",
+     "amount_unrounded": "4639.85",
+     "amount_display_2dp": "4639.85",
+     "share_percent_4dp": "0.0341"
+    },
+    {
+     "rank": 61,
+     "category": "party_supplies",
+     "amount_unrounded": "4485.18",
+     "amount_display_2dp": "4485.18",
+     "share_percent_4dp": "0.0330"
+    },
+    {
+     "rank": 62,
+     "category": "furniture_mattress_and_upholstery",
+     "amount_unrounded": "4368.08",
+     "amount_display_2dp": "4368.08",
+     "share_percent_4dp": "0.0321"
+    },
+    {
+     "rank": 63,
+     "category": "portateis_cozinha_e_preparadores_de_alimentos",
+     "amount_unrounded": "3968.53",
+     "amount_display_2dp": "3968.53",
+     "share_percent_4dp": "0.0292"
+    },
+    {
+     "rank": 64,
+     "category": "fashio_female_clothing",
+     "amount_unrounded": "2803.64",
+     "amount_display_2dp": "2803.64",
+     "share_percent_4dp": "0.0206"
+    },
+    {
+     "rank": 65,
+     "category": "fashion_sport",
+     "amount_unrounded": "2119.51",
+     "amount_display_2dp": "2119.51",
+     "share_percent_4dp": "0.0156"
+    },
+    {
+     "rank": 66,
+     "category": "la_cuisine",
+     "amount_unrounded": "2054.99",
+     "amount_display_2dp": "2054.99",
+     "share_percent_4dp": "0.0151"
+    },
+    {
+     "rank": 67,
+     "category": "arts_and_craftmanship",
+     "amount_unrounded": "1814.01",
+     "amount_display_2dp": "1814.01",
+     "share_percent_4dp": "0.0133"
+    },
+    {
+     "rank": 68,
+     "category": "diapers_and_hygiene",
+     "amount_unrounded": "1567.59",
+     "amount_display_2dp": "1567.59",
+     "share_percent_4dp": "0.0115"
+    },
+    {
+     "rank": 69,
+     "category": "pc_gamer",
+     "amount_unrounded": "1545.95",
+     "amount_display_2dp": "1545.95",
+     "share_percent_4dp": "0.0114"
+    },
+    {
+     "rank": 70,
+     "category": "flowers",
+     "amount_unrounded": "1110.04",
+     "amount_display_2dp": "1110.04",
+     "share_percent_4dp": "0.0082"
+    },
+    {
+     "rank": 71,
+     "category": "home_comfort_2",
+     "amount_unrounded": "760.27",
+     "amount_display_2dp": "760.27",
+     "share_percent_4dp": "0.0056"
+    },
+    {
+     "rank": 72,
+     "category": "cds_dvds_musicals",
+     "amount_unrounded": "730.00",
+     "amount_display_2dp": "730.00",
+     "share_percent_4dp": "0.0054"
+    },
+    {
+     "rank": 73,
+     "category": "fashion_childrens_clothes",
+     "amount_unrounded": "569.85",
+     "amount_display_2dp": "569.85",
+     "share_percent_4dp": "0.0042"
+    },
+    {
+     "rank": 74,
+     "category": "security_and_services",
+     "amount_unrounded": "283.29",
+     "amount_display_2dp": "283.29",
+     "share_percent_4dp": "0.0021"
+    }
+   ]
+  },
+  "untranslated_and_unknown": {
+   "unknown_only_empty_category": true,
+   "untranslated_pt_names_kept": [
+    "pc_gamer",
+    "portateis_cozinha_e_preparadores_de_alimentos"
+   ],
+   "entries": {
+    "UNKNOWN": {
+     "amount_unrounded": "170726.63",
+     "amount_display_2dp": "170726.63",
+     "share_ratio_4dp": "0.0129",
+     "share_percent_4dp": "1.2913"
+    },
+    "pc_gamer": {
+     "amount_unrounded": "1306.95",
+     "amount_display_2dp": "1306.95",
+     "share_ratio_4dp": "0.0001",
+     "share_percent_4dp": "0.0099"
+    },
+    "portateis_cozinha_e_preparadores_de_alimentos": {
+     "amount_unrounded": "3933.63",
+     "amount_display_2dp": "3933.63",
+     "share_ratio_4dp": "0.0003",
+     "share_percent_4dp": "0.0298"
+    }
+   },
+   "note": "UNKNOWN 仅含空品类；未译 2 类保留葡语原名参与统计（commerce_metrics_v1 grain_conventions）"
+  },
+  "grain_three_denominators": {
+   "m02_delivered_valid_orders": 96478,
+   "delivered_orders_actual_and_estimated_parseable": 96470,
+   "any_status_orders_actual_and_estimated_parseable": 96476,
+   "m13_base_orders": 96470,
+   "note": "粒度定义不同：m02=delivered+有效明细；『实际+预计日期可解析』分 delivered 限定与任意状态两个变体（DUT 侧 v_order_logistics 行数口径以 M5-00 冻结接口为准，本文件只给源事实两变体）；m13 base=delivered+有效明细+无排除原因。不得互相冒充。"
+  },
+  "late_rate_2017_11": {
+   "late_eligible": 904,
+   "m13_eligible": 7288,
+   "m13_late_rate_ratio_unrounded": "0.1240395170142700329308452250",
+   "m13_late_rate_ratio_4dp": "0.1240",
+   "note": "分母=该月 M13 合格（非 late_rated、非全评价行）"
+  },
+  "zero_month_fact_2016_11": {
+   "in_monthly_table": false,
+   "orders": 0,
+   "m16_bad_rate_high_precision": null,
+   "note": "2016-11 无 delivered 月行——缺月如实无行，不虚构样本"
+  }
+ }
+}

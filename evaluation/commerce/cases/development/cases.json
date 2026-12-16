@@ -1,0 +1,502 @@
+{
+ "record_type": "M5 正式开发 20 题（开发输入；无 expected；实现者只读本文件，不得读 acceptance/ 作调参）",
+ "frozen": true,
+ "freeze_note": "由候选草案经 root M5-00 pass 后正式对齐（执行者C 续办）；原草案 Temp/m5_independent_cases 字节保留不动",
+ "created_at_utc": "2026-12-04T19:25:26+00:00",
+ "label_source": "agent_assisted",
+ "human_confirmed": false,
+ "blind_test_statement": "非全新盲测：数值 oracle（M4 C01–C18）已在 M4 G4 crosscheck 公开；旧 M4 二十题（P1–P10 中/葡，评论语义检索、ranked 相关集公开）仅作回归；本批无 ranked 相关集，评论引用正确性按实际候选与源 hash 审计，不按当前检索结果反标 relevant。",
+ "expected_immutable": "expected 冻结后不随 DUT 输出调整；DUT 不符即该题失败。真实 23 月源 oracle 不得改成匹配被测结果。",
+ "refs": {
+  "query_plan_contract": {
+   "path": "config/contracts/commerce_m5/query_plan.contract.json",
+   "sha256": "24bd0c91f3a64fb9acbf669d1935340237882d38ba2635714861f11699709041"
+  },
+  "task_event_contract": {
+   "path": "config/contracts/commerce_m5/task_event.contract.json",
+   "sha256": "bd82a0663d4c8417021ebfb673711633a8c827763eb1aa717496f55420609173"
+  },
+  "report_chart_contract": {
+   "path": "config/contracts/commerce_m5/report_chart.contract.json",
+   "sha256": "f69ca7fc0635b34a8ebf7c27ef7bf015b492092ee3be04a4dc879b5b6066c382"
+  },
+  "approved_oracle": {
+   "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+   "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9"
+  },
+  "public_source_oracle_result": {
+   "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+   "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a"
+  },
+  "m5_00_execution_report": {
+   "path": "docs/implementation/M5-00/execution_report.json",
+   "sha256": "32e4cd4e54ebba62fa7787303b9e7ec9c732bdbb5caddc4e2ecafbcd4b5c60eb"
+  },
+  "m5_00_review": {
+   "path": "docs/implementation/reviews/M5-00_review.json",
+   "sha256": "dbfdf0fe20bba339b364e23cda365100075140c168c07e0a001088579930f7de"
+  }
+ },
+ "count": 20,
+ "category_counts": {
+  "monthly": 12,
+  "logistics": 8
+ },
+ "cases": [
+  {
+   "id": "DEV-M-01",
+   "category": "monthly",
+   "chain": "monthly_ops",
+   "catalog_key": "month_overview_2018_06",
+   "intent": "month_overview",
+   "semantic": "用户询问 2018 年 6 月的营业概览（营收/订单/客单价）",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "d07_question_key": "month_overview_2018_06"
+    }
+   },
+   "routing": "MonthlyAnalyzer/月度 facade 受控路由；期望形状=QueryPlan 契约 ready（键内含既定月份）",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-M-02",
+   "category": "monthly",
+   "chain": "monthly_ops",
+   "catalog_key": "compare_2018_06_07",
+   "intent": "month_pair_compare",
+   "semantic": "用户要求比较 2018 年 6 月与 7 月的商品金额、环比与品类贡献",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "d07_question_key": "compare_2018_06_07"
+    }
+   },
+   "routing": "MonthlyAnalyzer/月度 facade 受控路由；期望形状=QueryPlan 契约 ready（键内含既定月份）",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-M-03",
+   "category": "monthly",
+   "chain": "monthly_ops",
+   "catalog_key": "compare_2018_05_06",
+   "intent": "month_pair_compare",
+   "semantic": "用户要求比较 2018 年 5 月与 6 月的商品金额和环比",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "d07_question_key": "compare_2018_05_06"
+    }
+   },
+   "routing": "MonthlyAnalyzer/月度 facade 受控路由；期望形状=QueryPlan 契约 ready（键内含既定月份）",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-M-04",
+   "category": "monthly",
+   "chain": "monthly_ops",
+   "catalog_key": "why_2018_08_not_comparable",
+   "intent": "month_pair_compare",
+   "semantic": "用户问 2018 年 8 月环比为什么不可比、金额是多少",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "d07_question_key": "why_2018_08_not_comparable"
+    }
+   },
+   "routing": "MonthlyAnalyzer/月度 facade 受控路由；期望形状=QueryPlan 契约 ready（键内含既定月份）",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-M-05",
+   "category": "monthly",
+   "chain": "monthly_ops",
+   "catalog_key": "late_rate_2017_11",
+   "intent": "late_rate_month",
+   "semantic": "用户问 2017 年 11 月的配送超时情况",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "d07_question_key": "late_rate_2017_11"
+    }
+   },
+   "routing": "MonthlyAnalyzer/月度 facade 受控路由；期望形状=QueryPlan 契约 ready（键内含既定月份）",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-M-06",
+   "category": "monthly",
+   "chain": "monthly_ops",
+   "catalog_key": "category_top10",
+   "intent": "category_top",
+   "semantic": "用户要求全期品类销售贡献 Top10",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "d07_question_key": "category_top10"
+    }
+   },
+   "routing": "MonthlyAnalyzer/月度 facade 受控路由；期望形状=QueryPlan 契约 ready（键内含既定月份）",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-M-07",
+   "category": "monthly",
+   "chain": "monthly_ops",
+   "catalog_key": "grain_orders_vs_logistics_view",
+   "intent": "grain_discipline",
+   "semantic": "用户问订单数为什么和物流视图行数不一样",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "d07_question_key": "grain_orders_vs_logistics_view"
+    }
+   },
+   "routing": "MonthlyAnalyzer/月度 facade 受控路由；期望形状=QueryPlan 契约 ready（键内含既定月份）",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-M-08",
+   "category": "monthly",
+   "chain": "monthly_ops",
+   "catalog_key": "sparse_month_2016_09",
+   "intent": "month_overview",
+   "semantic": "用户问 2016 年 9 月（稀疏月）商品金额",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "d07_question_key": "sparse_month_2016_09"
+    }
+   },
+   "routing": "MonthlyAnalyzer/月度 facade 受控路由；期望形状=QueryPlan 契约 ready（键内含既定月份）",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-M-09",
+   "category": "monthly",
+   "chain": "monthly_ops",
+   "catalog_key": "missing_month_2016_11_mom",
+   "intent": "month_pair_compare",
+   "semantic": "用户问 2016 年 10 月到 11 月的环比（真实缺月）",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "d07_question_key": "missing_month_2016_11_mom"
+    }
+   },
+   "routing": "MonthlyAnalyzer/月度 facade 受控路由；期望形状=QueryPlan 契约 ready（键内含既定月份）",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-M-10",
+   "category": "monthly",
+   "chain": "monthly_ops",
+   "catalog_key": "untranslated_and_unknown",
+   "intent": "category_named",
+   "semantic": "用户问未翻译品类和 UNKNOWN 怎么处理",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "d07_question_key": "untranslated_and_unknown"
+    }
+   },
+   "routing": "MonthlyAnalyzer/月度 facade 受控路由；期望形状=QueryPlan 契约 ready（键内含既定月份）",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-M-11",
+   "category": "monthly",
+   "chain": "monthly_ops",
+   "catalog_key": "category_totals_m11",
+   "intent": "category_share_sum",
+   "semantic": "用户要求 delivered 口径全期品类总数与 UNKNOWN 金额",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "d07_question_key": "category_totals_m11"
+    }
+   },
+   "routing": "MonthlyAnalyzer/月度 facade 受控路由；期望形状=QueryPlan 契约 ready（键内含既定月份）",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-M-12",
+   "category": "monthly",
+   "chain": "monthly_ops",
+   "catalog_key": "category_ranking_diagnostic",
+   "intent": "category_diagnostic_allstatus",
+   "semantic": "用户要求诊断口径（全状态）全期品类金额排名 Top10",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "d07_question_key": "category_ranking_diagnostic"
+    }
+   },
+   "routing": "MonthlyAnalyzer/月度 facade 受控路由；期望形状=QueryPlan 契约 ready（键内含既定月份）",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-L-01",
+   "category": "logistics",
+   "chain": "logistics_bad_review",
+   "intent": "logistics_late_vs_on_time_bad_review",
+   "semantic": "全平台订单差评率（M16/D04 口径，全量统计与索引覆盖分列）",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders"
+     ]
+    }
+   },
+   "routing": "m4_query_filters/cohort_stats 族；统计 cohort 与 raw evidence 评分过滤分开",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-L-02",
+   "category": "logistics",
+   "chain": "logistics_bad_review",
+   "intent": "logistics_late_vs_on_time_bad_review",
+   "semantic": "全局物流超时与准时订单差评率对比（M13 合格口径）",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders",
+      "late_orders_full",
+      "on_time_orders_full"
+     ]
+    }
+   },
+   "routing": "m4_query_filters/cohort_stats 族；统计 cohort 与 raw evidence 评分过滤分开",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-L-03",
+   "category": "logistics",
+   "chain": "logistics_bad_review",
+   "intent": "logistics_late_vs_on_time_bad_review",
+   "semantic": "配送超时 vs 准时两组差评率对比",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders",
+      "late_orders_full",
+      "on_time_orders_full"
+     ]
+    }
+   },
+   "routing": "m4_query_filters/cohort_stats 族；统计 cohort 与 raw evidence 评分过滤分开",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-L-04",
+   "category": "logistics",
+   "chain": "logistics_bad_review",
+   "intent": "logistics_late_vs_on_time_bad_review",
+   "semantic": "2018 年 6 月订单差评率",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders"
+     ],
+     "months": [
+      "2018-06"
+     ]
+    }
+   },
+   "routing": "m4_query_filters/cohort_stats 族；统计 cohort 与 raw evidence 评分过滤分开",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-L-05",
+   "category": "logistics",
+   "chain": "logistics_bad_review",
+   "intent": "logistics_late_vs_on_time_bad_review",
+   "semantic": "2018 年 7 月订单差评率",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders"
+     ],
+     "months": [
+      "2018-07"
+     ]
+    }
+   },
+   "routing": "m4_query_filters/cohort_stats 族；统计 cohort 与 raw evidence 评分过滤分开",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-L-06",
+   "category": "logistics",
+   "chain": "logistics_bad_review",
+   "intent": "logistics_late_vs_on_time_bad_review",
+   "semantic": "2017 年 11 月订单差评率",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders"
+     ],
+     "months": [
+      "2017-11"
+     ]
+    }
+   },
+   "routing": "m4_query_filters/cohort_stats 族；统计 cohort 与 raw evidence 评分过滤分开",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-L-07",
+   "category": "logistics",
+   "chain": "logistics_bad_review",
+   "intent": "logistics_late_vs_on_time_bad_review",
+   "semantic": "SP 州订单差评率",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders"
+     ],
+     "states": [
+      "SP"
+     ]
+    }
+   },
+   "routing": "m4_query_filters/cohort_stats 族；统计 cohort 与 raw evidence 评分过滤分开",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  },
+  {
+   "id": "DEV-L-08",
+   "category": "logistics",
+   "chain": "logistics_bad_review",
+   "intent": "logistics_late_vs_on_time_bad_review",
+   "semantic": "watches_gifts 品类订单差评率",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders"
+     ],
+     "categories": [
+      "watches_gifts"
+     ]
+    }
+   },
+   "routing": "m4_query_filters/cohort_stats 族；统计 cohort 与 raw evidence 评分过滤分开",
+   "label_source": "agent_assisted",
+   "human_confirmed": false
+  }
+ ]
+}

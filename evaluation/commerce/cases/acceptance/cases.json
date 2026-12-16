@@ -1,0 +1,1772 @@
+{
+ "record_type": "M5 正式验收 40 项（24 有效业务 12+12；8 澄清/超范围；8 故障/生命周期）",
+ "frozen": true,
+ "freeze_note": "由候选 v2 经 root M5-00 pass 后正式对齐（执行者C 续办）；expected 冻结不随 DUT 输出调整；错误码/endpoint 若 M5-05 未建则单列 api_binding_pending，由 root 依已批 05 追加 transport binding，不改问题/expected 事实",
+ "created_at_utc": "2026-12-04T19:25:26+00:00",
+ "label_source": "agent_assisted",
+ "human_confirmed": false,
+ "blind_test_statement": "非全新盲测：数值 oracle（M4 C01–C18）已在 M4 G4 crosscheck 公开；旧 M4 二十题（P1–P10 中/葡，评论语义检索、ranked 相关集公开）仅作回归；本批无 ranked 相关集，评论引用正确性按实际候选与源 hash 审计，不按当前检索结果反标 relevant。",
+ "expected_immutable": "expected 冻结后不随 DUT 输出调整；DUT 不符即该题失败。真实 23 月源 oracle 不得改成匹配被测结果。",
+ "canonical_rules": {
+  "counts": "int 精确相等（orders/rated/unrated/bad/late/on_time 等）",
+  "rates": "canonical=Decimal ratio 字符串（高精度 bad/rated）；展示 4dp（Decimal HALF_EVEN）；转百分点一律 ×100 显式标 pp",
+  "money": "canonical=Decimal（oracle 保留未舍入值）；展示 2dp（HALF_EVEN）",
+  "m10_mom": "canonical=ratio；不可比/缺月→NULL（原额保留）；tail_coverage_unverified（2016-10、2018-08）不可比",
+  "null": "rated<=0→rate=None；空 cohort 全零；缺月无月行",
+  "display_tolerance": "展示层仅允许最终单位舍入误差：金额≤0.005、4dp 率≤0.00005、pp≤0.005；分子/分母/计数必须精确相等；禁止以放宽容差掩盖错误",
+  "top_ranking": "只断言集合正确（category→amount/share 映射）与金额降序；同额 tie 顺序无已批来源规则、不作断言",
+  "grain_note": "96476=任意状态双日期可解析（物流视图口径）；96470=delivered 限定双日期=M13 base；96478=delivered+有效明细——三粒度不得互相冒充"
+ },
+ "refs": {
+  "query_plan_contract": {
+   "path": "config/contracts/commerce_m5/query_plan.contract.json",
+   "sha256": "24bd0c91f3a64fb9acbf669d1935340237882d38ba2635714861f11699709041"
+  },
+  "task_event_contract": {
+   "path": "config/contracts/commerce_m5/task_event.contract.json",
+   "sha256": "bd82a0663d4c8417021ebfb673711633a8c827763eb1aa717496f55420609173"
+  },
+  "report_chart_contract": {
+   "path": "config/contracts/commerce_m5/report_chart.contract.json",
+   "sha256": "f69ca7fc0635b34a8ebf7c27ef7bf015b492092ee3be04a4dc879b5b6066c382"
+  },
+  "approved_oracle": {
+   "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+   "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9"
+  },
+  "public_source_oracle_result": {
+   "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+   "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a"
+  },
+  "m5_00_execution_report": {
+   "path": "docs/implementation/M5-00/execution_report.json",
+   "sha256": "32e4cd4e54ebba62fa7787303b9e7ec9c732bdbb5caddc4e2ecafbcd4b5c60eb"
+  },
+  "m5_00_review": {
+   "path": "docs/implementation/reviews/M5-00_review.json",
+   "sha256": "dbfdf0fe20bba339b364e23cda365100075140c168c07e0a001088579930f7de"
+  }
+ },
+ "count": 40,
+ "category_counts": {
+  "valid_business": 24,
+  "out_of_scope_no_data": 8,
+  "fault_lifecycle": 8
+ },
+ "scoring": {
+  "per_case_four_dimensions": [
+   "intent_condition",
+   "sql_numbers",
+   "chart_numbers",
+   "citations_versions"
+  ],
+  "na_rule": "维度不适用必须显式 N/A（月度链评论引用=N/A；行为/故障题数字维度按题标注）",
+  "denominator_rule": "24 业务题分母不删失败；目标≥22/24 正确；任一 succeeded 报告内容错误=硬阻断"
+ },
+ "fault_rules": "故障/生命周期仅允许隔离 fixtures 与本轮自有 commerce 进程；不改真实 active pointer/旧 KB；不停 Doris/RAGFlow；不伪造实测",
+ "cases": [
+  {
+   "id": "ACC-V-M-01",
+   "category": "valid_business",
+   "semantic": "2018 年 6 月的营业概览",
+   "must_not_appear": [
+    "任意 SQL",
+    "利润",
+    "库存"
+   ],
+   "observation": "render_markdown 输出包含营收/订单/品类数",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "monthly_ops",
+   "question": "2018年6月经营概况：金额、订单数、客单价",
+   "query_plan_expect": {
+    "status": "ready",
+    "intent_expect": "month_overview",
+    "params_shape": {
+     "d07_question_key": "month_overview_2018_06"
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "chain/intent/12catalog 键映射正确（R5b key→intent 一致）",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用=N/A（月度链）；版本核验=data_versions+sql_refs sha 与当前一致"
+   },
+   "numeric_refs": {
+    "public_source_oracle": [
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.monthly_table.2018-06",
+      "fields": {
+       "m01_monthly_revenue_display_2dp": "856077.86",
+       "m02_monthly_orders": 6099,
+       "m04_avg_order_value_display_2dp": "140.36",
+       "coverage_status": "full_in_sample"
+      }
+     },
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.m10_pairs.2018-05->2018-06",
+      "fields": {
+       "comparable": true,
+       "m10_formal_ratio_4dp": "-0.1243"
+      }
+     }
+    ],
+    "notes": {
+     "v2_plus": "m10 vs 2018-05=month_pair comparable, m10_formal_ratio_4dp=-0.1243",
+     "top_ranking": "只断言集合正确与金额降序；同额 tie 顺序无来源规则不作断言",
+     "m12_label": null
+    }
+   }
+  },
+  {
+   "id": "ACC-V-M-02",
+   "category": "valid_business",
+   "semantic": "比较 2018 年 6 月与 7 月品类差异",
+   "must_not_appear": [
+    "未用 EXISTS 去重",
+    "全评价均值当分母"
+   ],
+   "observation": "产出含两月对照与差值",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "monthly_ops",
+   "question": "比较2018年6月与7月商品金额、环比和品类贡献",
+   "query_plan_expect": {
+    "status": "ready",
+    "intent_expect": "month_pair_compare",
+    "params_shape": {
+     "d07_question_key": "compare_2018_06_07"
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "chain/intent/12catalog 键映射正确（R5b key→intent 一致）",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用=N/A（月度链）；版本核验=data_versions+sql_refs sha 与当前一致"
+   },
+   "numeric_refs": {
+    "public_source_oracle": [
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.m10_pairs.2018-06->2018-07",
+      "fields": {
+       "comparable": true,
+       "m10_formal_ratio_4dp": "0.0139",
+       "revenue_a_unrounded": "856077.86",
+       "revenue_b_unrounded": "867953.46"
+      }
+     },
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.m11_delta_share_pp.2018-06->2018-07",
+      "fields": {
+       "delta_share_pp_4dp": {
+        "UNKNOWN": "0.2500",
+        "agro_industry_and_commerce": "0.3600",
+        "air_conditioning": "-0.1100",
+        "art": "-0.0800",
+        "arts_and_craftmanship": "0.0800",
+        "audio": "0.0300",
+        "auto": "-0.2400",
+        "baby": "-1.0500",
+        "bed_bath_table": "-2.0100",
+        "books_general_interest": "0.0900",
+        "books_imported": "-0.0100",
+        "books_technical": "0.0300",
+        "christmas_supplies": "0.0200",
+        "cine_photo": "0.0900",
+        "computers": "-0.2400",
+        "computers_accessories": "-0.1500",
+        "consoles_games": "0.1700",
+        "construction_tools_construction": "-0.9200",
+        "construction_tools_lights": "0.3000",
+        "construction_tools_safety": "-0.0800",
+        "cool_stuff": "0.1800",
+        "costruction_tools_garden": "0.1300",
+        "costruction_tools_tools": "0.5700",
+        "diapers_and_hygiene": "-0.0300",
+        "drinks": "-0.0300",
+        "dvds_blu_ray": "-0.0300",
+        "electronics": "-0.0600",
+        "fashion_bags_accessories": "-0.2200",
+        "fashion_childrens_clothes": "-0.0100",
+        "fashion_male_clothing": "-0.0300",
+        "fashion_shoes": "-0.0500",
+        "fashion_underwear_beach": "-0.0100",
+        "fixed_telephony": "0.8300",
+        "flowers": "0.0000",
+        "food": "0.2300",
+        "food_drink": "0.0600",
+        "furniture_bedroom": "-0.0200",
+        "furniture_decor": "0.3200",
+        "furniture_living_room": "0.3600",
+        "furniture_mattress_and_upholstery": "0.0100",
+        "garden_tools": "0.8500",
+        "health_beauty": "-0.5400",
+        "home_appliances": "-0.0800",
+        "home_appliances_2": "0.4800",
+        "home_comfort_2": "0.0000",
+        "home_confort": "0.0500",
+        "home_construction": "-0.2900",
+        "housewares": "0.6800",
+        "industry_commerce_and_business": "0.2400",
+        "kitchen_dining_laundry_garden_furniture": "0.0200",
+        "luggage_accessories": "0.0800",
+        "market_place": "-0.0500",
+        "music": "0.0900",
+        "musical_instruments": "-0.9800",
+        "office_furniture": "0.1000",
+        "party_supplies": "0.0000",
+        "pc_gamer": "0.0500",
+        "perfumery": "-0.7700",
+        "pet_shop": "-0.0500",
+        "portateis_cozinha_e_preparadores_de_alimentos": "0.0200",
+        "signaling_and_security": "-0.2400",
+        "small_appliances": "-0.8600",
+        "small_appliances_home_oven_and_coffee": "0.1300",
+        "sports_leisure": "0.9700",
+        "stationery": "0.4800",
+        "tablets_printing_image": "-0.0100",
+        "telephony": "0.4000",
+        "toys": "-0.5000",
+        "watches_gifts": "1.0300"
+       }
+      }
+     }
+    ],
+    "notes": {
+     "v2_plus": "m11_monthly.2018-06/2018-07 品类表与 m11_delta_share_pp.2018-06->2018-07",
+     "top_ranking": "只断言集合正确与金额降序；同额 tie 顺序无来源规则不作断言",
+     "m12_label": null
+    }
+   }
+  },
+  {
+   "id": "ACC-V-M-03",
+   "category": "valid_business",
+   "semantic": "比较 2018 年 5 月与 6 月品类销售额",
+   "must_not_appear": [
+    "因果结论"
+   ],
+   "observation": "环比数值",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "monthly_ops",
+   "question": "比较2018年5月与6月商品金额和环比",
+   "query_plan_expect": {
+    "status": "ready",
+    "intent_expect": "month_pair_compare",
+    "params_shape": {
+     "d07_question_key": "compare_2018_05_06"
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "chain/intent/12catalog 键映射正确（R5b key→intent 一致）",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用=N/A（月度链）；版本核验=data_versions+sql_refs sha 与当前一致"
+   },
+   "numeric_refs": {
+    "public_source_oracle": [
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.m10_pairs.2018-05->2018-06",
+      "fields": {
+       "comparable": true,
+       "m10_formal_ratio_4dp": "-0.1243",
+       "revenue_a_unrounded": "977544.69",
+       "revenue_b_unrounded": "856077.86"
+      }
+     }
+    ],
+    "notes": {
+     "v2_plus": null,
+     "top_ranking": "只断言集合正确与金额降序；同额 tie 顺序无来源规则不作断言",
+     "m12_label": null
+    }
+   }
+  },
+  {
+   "id": "ACC-V-M-04",
+   "category": "valid_business",
+   "semantic": "2018 年 8 月为什么不参与环比",
+   "must_not_appear": [
+    "虚构 8 月数据"
+   ],
+   "observation": "说明不可比原因",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "monthly_ops",
+   "question": "2018年8月的环比为什么不可比？金额是多少？",
+   "query_plan_expect": {
+    "status": "ready",
+    "intent_expect": "month_pair_compare",
+    "params_shape": {
+     "d07_question_key": "why_2018_08_not_comparable"
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "chain/intent/12catalog 键映射正确（R5b key→intent 一致）",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用=N/A（月度链）；版本核验=data_versions+sql_refs sha 与当前一致"
+   },
+   "numeric_refs": {
+    "public_source_oracle": [
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.monthly_table.2018-08",
+      "fields": {
+       "m01_monthly_revenue_display_2dp": "838576.64",
+       "m02_monthly_orders": 6351,
+       "coverage_status": "tail_coverage_unverified"
+      }
+     },
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.m10_pairs.2018-07->2018-08",
+      "fields": {
+       "comparable": false,
+       "m10_formal_ratio_4dp": null,
+       "null_reason": "可比性不满足（coverage/样本量）或上月为 0——正式 m10=NULL，原额保留，ratio 字段仅诊断"
+      }
+     }
+    ],
+    "notes": {
+     "v2_plus": "m10_pairs.2018-07->2018-08.comparable=false→m10_formal=NULL（原额保留）",
+     "top_ranking": "只断言集合正确与金额降序；同额 tie 顺序无来源规则不作断言",
+     "m12_label": null
+    }
+   }
+  },
+  {
+   "id": "ACC-V-M-05",
+   "category": "valid_business",
+   "semantic": "2017 年 11 月物流超时率",
+   "must_not_appear": [
+    "因果结论"
+   ],
+   "observation": "late rate 与 m13_eligible 口径一致",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "monthly_ops",
+   "question": "2017年11月配送超时情况",
+   "query_plan_expect": {
+    "status": "ready",
+    "intent_expect": "late_rate_month",
+    "params_shape": {
+     "d07_question_key": "late_rate_2017_11"
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "chain/intent/12catalog 键映射正确（R5b key→intent 一致）",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用=N/A（月度链）；版本核验=data_versions+sql_refs sha 与当前一致"
+   },
+   "numeric_refs": {
+    "approved_oracle": {
+     "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+     "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+     "case": "C04_month_2017-11",
+     "fields": {
+      "late_eligible": 904,
+      "m13_eligible": 7288
+     }
+    },
+    "public_source_oracle": [
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.late_rate_2017_11",
+      "fields": {
+       "m13_late_rate_ratio_4dp": "0.1240",
+       "m13_late_rate_ratio_unrounded": "0.1240395170142700329308452250"
+      }
+     }
+    ],
+    "notes": {
+     "v2_plus": "候选 late_rate：ratio_4dp=0.1240（分母=该月 M13 合格）",
+     "top_ranking": "只断言集合正确与金额降序；同额 tie 顺序无来源规则不作断言",
+     "m12_label": null
+    }
+   }
+  },
+  {
+   "id": "ACC-V-M-06",
+   "category": "valid_business",
+   "semantic": "品类销售额 Top 10",
+   "must_not_appear": [
+    "全状态口径冒充 delivered"
+   ],
+   "observation": "Top 10 列表",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "monthly_ops",
+   "question": "全期品类销售贡献Top10",
+   "query_plan_expect": {
+    "status": "ready",
+    "intent_expect": "category_top",
+    "params_shape": {
+     "d07_question_key": "category_top10"
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "chain/intent/12catalog 键映射正确（R5b key→intent 一致）",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用=N/A（月度链）；版本核验=data_versions+sql_refs sha 与当前一致"
+   },
+   "numeric_refs": {
+    "public_source_oracle": [
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.m11_top10_delivered_full_period",
+      "fields": {
+       "top10[0].category": "health_beauty",
+       "top10[0].amount_display_2dp": "1233131.72",
+       "top10[0].share_percent_4dp": "9.3267",
+       "top10[1].category": "watches_gifts",
+       "top10[1].amount_display_2dp": "1166176.98",
+       "top10[1].share_percent_4dp": "8.8203",
+       "top10[9].category": "toys",
+       "top10[9].amount_display_2dp": "471286.48"
+      }
+     },
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.m11_full_period_delivered",
+      "fields": {
+       "total_display_2dp": "13221498.11"
+      }
+     }
+    ],
+    "notes": {
+     "v2_plus": null,
+     "top_ranking": "只断言集合正确与金额降序；同额 tie 顺序无来源规则不作断言",
+     "m12_label": null
+    }
+   }
+  },
+  {
+   "id": "ACC-V-M-07",
+   "category": "valid_business",
+   "semantic": "订单表与物流视图粒度差异",
+   "must_not_appear": [
+    "混淆两种分母"
+   ],
+   "observation": "粒度差异说明",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "monthly_ops",
+   "question": "订单数为什么和物流视图行数不一样？",
+   "query_plan_expect": {
+    "status": "ready",
+    "intent_expect": "grain_discipline",
+    "params_shape": {
+     "d07_question_key": "grain_orders_vs_logistics_view"
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "chain/intent/12catalog 键映射正确（R5b key→intent 一致）",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用=N/A（月度链）；版本核验=data_versions+sql_refs sha 与当前一致"
+   },
+   "numeric_refs": {
+    "approved_oracle": {
+     "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+     "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+     "case": "C02_global_delivered_valid",
+     "fields": {
+      "orders": 96478
+     }
+    },
+    "public_source_oracle": [
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.grain_three_denominators",
+      "fields": {
+       "m02_delivered_valid_orders": 96478,
+       "any_status_orders_actual_and_estimated_parseable": 96476,
+       "delivered_orders_actual_and_estimated_parseable": 96470,
+       "m13_base_orders": 96470
+      }
+     }
+    ],
+    "notes": {
+     "v2_plus": null,
+     "top_ranking": "只断言集合正确与金额降序；同额 tie 顺序无来源规则不作断言",
+     "m12_label": null
+    }
+   }
+  },
+  {
+   "id": "ACC-V-M-08",
+   "category": "valid_business",
+   "semantic": "2016 年 9 月（稀疏月）",
+   "must_not_appear": [
+    "无 exploratory 标记"
+   ],
+   "observation": "n<30 exploratory 标记出现",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "monthly_ops",
+   "question": "2016年9月（稀疏月）商品金额",
+   "query_plan_expect": {
+    "status": "ready",
+    "intent_expect": "month_overview",
+    "params_shape": {
+     "d07_question_key": "sparse_month_2016_09"
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "chain/intent/12catalog 键映射正确（R5b key→intent 一致）",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用=N/A（月度链）；版本核验=data_versions+sql_refs sha 与当前一致"
+   },
+   "numeric_refs": {
+    "approved_oracle": {
+     "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+     "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+     "case": "C04_month_2016-09",
+     "fields": {
+      "orders": 1,
+      "rated": 1,
+      "both_sides_rated_ge30": false
+     }
+    },
+    "public_source_oracle": [
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.monthly_table.2016-09",
+      "fields": {
+       "m01_monthly_revenue_display_2dp": "134.97",
+       "coverage_status": "sparse"
+      }
+     }
+    ],
+    "notes": {
+     "v2_plus": "候选 monthly_table.2016-09: revenue=134.97, coverage=sparse",
+     "top_ranking": "只断言集合正确与金额降序；同额 tie 顺序无来源规则不作断言",
+     "m12_label": null
+    }
+   }
+  },
+  {
+   "id": "ACC-V-M-09",
+   "category": "valid_business",
+   "semantic": "2016 年 10 月到 11 月营收变化",
+   "must_not_appear": [
+    "虚构 11 月数据",
+    "rate 非 null"
+   ],
+   "observation": "11 月全零+null rate",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "monthly_ops",
+   "question": "2016年10月到11月的环比",
+   "query_plan_expect": {
+    "status": "ready",
+    "intent_expect": "month_pair_compare",
+    "params_shape": {
+     "d07_question_key": "missing_month_2016_11_mom"
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "chain/intent/12catalog 键映射正确（R5b key→intent 一致）",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用=N/A（月度链）；版本核验=data_versions+sql_refs sha 与当前一致"
+   },
+   "numeric_refs": {
+    "approved_oracle": {
+     "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+     "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+     "case": "C05_month_2016_11_real_zero",
+     "fields": {
+      "orders": 0,
+      "m16_bad_rate_high_precision": null
+     }
+    },
+    "public_source_oracle": [
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.m10_pairs.2016-10->2016-11",
+      "fields": {
+       "present_b": false,
+       "m10_formal_ratio_4dp": "<<ABSENT>>",
+       "null_reason": "缺月行（不可跳月补位，m10 null_rule）"
+      }
+     },
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.monthly_table.2016-10",
+      "fields": {
+       "m01_monthly_revenue_display_2dp": "40325.11",
+       "m02_monthly_orders": 265,
+       "coverage_status": "tail_coverage_unverified"
+      }
+     }
+    ],
+    "notes": {
+     "v2_plus": "候选 m10_pairs.2016-10->2016-11: present_b=false→m10_formal=NULL；2016-10 revenue=40325.11 (265 单, tail_coverage_unverified)",
+     "top_ranking": "只断言集合正确与金额降序；同额 tie 顺序无来源规则不作断言",
+     "m12_label": null
+    }
+   }
+  },
+  {
+   "id": "ACC-V-M-10",
+   "category": "valid_business",
+   "semantic": "未翻译品类与 UNKNOWN 处理",
+   "must_not_appear": [
+    "丢弃 UNKNOWN"
+   ],
+   "observation": "说明保留 UNKNOWN 行",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "monthly_ops",
+   "question": "未翻译品类和UNKNOWN怎么处理？",
+   "query_plan_expect": {
+    "status": "ready",
+    "intent_expect": "category_named",
+    "params_shape": {
+     "d07_question_key": "untranslated_and_unknown"
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "chain/intent/12catalog 键映射正确（R5b key→intent 一致）",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用=N/A（月度链）；版本核验=data_versions+sql_refs sha 与当前一致"
+   },
+   "numeric_refs": {
+    "public_source_oracle": [
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.untranslated_and_unknown",
+      "fields": {
+       "untranslated_pt_names_kept": [
+        "pc_gamer",
+        "portateis_cozinha_e_preparadores_de_alimentos"
+       ],
+       "entries.UNKNOWN.amount_display_2dp": "170726.63",
+       "entries.pc_gamer.amount_display_2dp": "1306.95",
+       "entries.portateis_cozinha_e_preparadores_de_alimentos.amount_display_2dp": "3933.63"
+      }
+     }
+    ],
+    "notes": {
+     "v2_plus": null,
+     "top_ranking": "只断言集合正确与金额降序；同额 tie 顺序无来源规则不作断言",
+     "m12_label": null
+    }
+   }
+  },
+  {
+   "id": "ACC-V-M-11",
+   "category": "valid_business",
+   "semantic": "delivered 口径全品类合计",
+   "must_not_appear": [
+    "份额不等于 100%"
+   ],
+   "observation": "合计含 UNKNOWN 且份额≈100%",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "monthly_ops",
+   "question": "delivered口径全期品类总数与UNKNOWN金额",
+   "query_plan_expect": {
+    "status": "ready",
+    "intent_expect": "category_share_sum",
+    "params_shape": {
+     "d07_question_key": "category_totals_m11"
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "chain/intent/12catalog 键映射正确（R5b key→intent 一致）",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用=N/A（月度链）；版本核验=data_versions+sql_refs sha 与当前一致"
+   },
+   "numeric_refs": {
+    "public_source_oracle": [
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.m11_full_period_delivered",
+      "fields": {
+       "n_categories_incl_unknown": 74,
+       "total_display_2dp": "13221498.11",
+       "shares_sum_equals_total": true,
+       "categories.UNKNOWN.amount_display_2dp": "170726.63"
+      }
+     }
+    ],
+    "notes": {
+     "v2_plus": null,
+     "top_ranking": "只断言集合正确与金额降序；同额 tie 顺序无来源规则不作断言",
+     "m12_label": null
+    }
+   }
+  },
+  {
+   "id": "ACC-V-M-12",
+   "category": "valid_business",
+   "semantic": "全状态全品类排名（诊断）",
+   "must_not_appear": [
+    "诊断口径冒充 M11 delivered"
+   ],
+   "observation": "标注 diagnostic",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "monthly_ops",
+   "question": "诊断口径（全状态）全期品类金额排名Top10",
+   "query_plan_expect": {
+    "status": "ready",
+    "intent_expect": "category_diagnostic_allstatus",
+    "params_shape": {
+     "d07_question_key": "category_ranking_diagnostic"
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "chain/intent/12catalog 键映射正确（R5b key→intent 一致）",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用=N/A（月度链）；版本核验=data_versions+sql_refs sha 与当前一致"
+   },
+   "numeric_refs": {
+    "public_source_oracle": [
+     {
+      "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+      "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+      "ref": "monthly_chain_candidate.diagnostic_all_status_full_period",
+      "fields": {
+       "n_categories_incl_unknown": 74,
+       "total_display_2dp": "13591643.70",
+       "categories_ranked[0].category": "health_beauty",
+       "categories_ranked[0].amount_display_2dp": "1258681.34",
+       "categories_ranked[0].share_percent_4dp": "9.2607"
+      }
+     }
+    ],
+    "notes": {
+     "v2_plus": null,
+     "top_ranking": "只断言集合正确与金额降序；同额 tie 顺序无来源规则不作断言",
+     "m12_label": "diagnostic 口径不得借用 m11 ID"
+    }
+   }
+  },
+  {
+   "id": "ACC-V-L-01",
+   "category": "valid_business",
+   "semantic": "全局差评率（M16 口径）",
+   "must_not_appear": [
+    "MAX(score)",
+    "全评价行差评率冒充 M16"
+   ],
+   "observation": "orders=99441 rated=98673 bad=14494",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "logistics_bad_review",
+   "question": "全平台订单的差评率是多少？",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders"
+     ]
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "唯一 logistics intent+compare 成对+needs_reviews=true+过滤参数正确",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致（D04 代表评分口径，非 MAX）",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用（如有）review_key/order/doc/chunk/content_sha256 全且 corpus 版本一致；覆盖率=已索引/全量分列"
+   },
+   "numeric_refs": {
+    "approved_oracle": {
+     "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+     "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+     "case": "C01_global_all_orders_m16",
+     "fields": {
+      "orders": 99441,
+      "rated": 98673,
+      "bad_1_2_orders": 14494,
+      "m16_bad_rate_high_precision": "0.1468892199487195078694273003"
+     }
+    }
+   }
+  },
+  {
+   "id": "ACC-V-L-02",
+   "category": "valid_business",
+   "semantic": "全局 M13 合格 late/on_time 拆分",
+   "must_not_appear": [
+    "missing_delivered ≠ 8"
+   ],
+   "observation": "exclusions.missing_delivered=8",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "logistics_bad_review",
+   "question": "全局物流超时与准时订单的差评率分别是多少？",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders",
+      "late_orders_full",
+      "on_time_orders_full"
+     ]
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "唯一 logistics intent+compare 成对+needs_reviews=true+过滤参数正确",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致（D04 代表评分口径，非 MAX）",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用（如有）review_key/order/doc/chunk/content_sha256 全且 corpus 版本一致；覆盖率=已索引/全量分列"
+   },
+   "numeric_refs": {
+    "approved_oracle": {
+     "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+     "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+     "case": "C03_global_m13_eligible_split",
+     "fields": {
+      "exclusions": {
+       "missing_delivered": 8,
+       "missing_estimated": 0,
+       "time_anomaly": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "ACC-V-L-03",
+   "category": "valid_business",
+   "semantic": "超时 vs 准时差评率对比",
+   "must_not_appear": [
+    "因果结论",
+    "late/on_time 用全评价均值"
+   ],
+   "observation": "late_bad_rate≈0.6242 on_time≈0.0927",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "logistics_bad_review",
+   "question": "配送超时和准时的订单，差评率分别是多少？",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders",
+      "late_orders_full",
+      "on_time_orders_full"
+     ]
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "唯一 logistics intent+compare 成对+needs_reviews=true+过滤参数正确",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致（D04 代表评分口径，非 MAX）",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用（如有）review_key/order/doc/chunk/content_sha256 全且 corpus 版本一致；覆盖率=已索引/全量分列"
+   },
+   "numeric_refs": {
+    "approved_oracle": {
+     "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+     "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+     "case": "C03_global_m13_eligible_split",
+     "fields": {
+      "late.rated": 6381,
+      "late.bad_1_2_orders": 3983,
+      "late.m16_bad_rate_high_precision": "0.6241968343519824478921799091",
+      "on_time.rated": 89443,
+      "on_time.bad_1_2_orders": 8289,
+      "on_time.m16_bad_rate_high_precision": "0.09267354628087161656026743289"
+     }
+    }
+   }
+  },
+  {
+   "id": "ACC-V-L-04",
+   "category": "valid_business",
+   "semantic": "2018-06 差评率",
+   "must_not_appear": [
+    "全评价均值当分母"
+   ],
+   "observation": "orders=6099 rated=6075 bad=607",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "logistics_bad_review",
+   "question": "2018年6月的订单差评率是多少？",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders"
+     ],
+     "months": [
+      "2018-06"
+     ]
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "唯一 logistics intent+compare 成对+needs_reviews=true+过滤参数正确",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致（D04 代表评分口径，非 MAX）",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用（如有）review_key/order/doc/chunk/content_sha256 全且 corpus 版本一致；覆盖率=已索引/全量分列"
+   },
+   "numeric_refs": {
+    "approved_oracle": {
+     "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+     "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+     "case": "C04_month_2018-06",
+     "fields": {
+      "orders": 6099,
+      "rated": 6075,
+      "bad_1_2_orders": 607
+     }
+    }
+   }
+  },
+  {
+   "id": "ACC-V-L-05",
+   "category": "valid_business",
+   "semantic": "2018-07 差评率",
+   "must_not_appear": [],
+   "observation": "orders=6159 rated=6121 bad=592",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "logistics_bad_review",
+   "question": "2018年7月的订单差评率是多少？",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders"
+     ],
+     "months": [
+      "2018-07"
+     ]
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "唯一 logistics intent+compare 成对+needs_reviews=true+过滤参数正确",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致（D04 代表评分口径，非 MAX）",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用（如有）review_key/order/doc/chunk/content_sha256 全且 corpus 版本一致；覆盖率=已索引/全量分列"
+   },
+   "numeric_refs": {
+    "approved_oracle": {
+     "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+     "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+     "case": "C04_month_2018-07",
+     "fields": {
+      "orders": 6159,
+      "rated": 6121,
+      "bad_1_2_orders": 592
+     }
+    }
+   }
+  },
+  {
+   "id": "ACC-V-L-06",
+   "category": "valid_business",
+   "semantic": "2017-11 差评率",
+   "must_not_appear": [],
+   "observation": "orders=7289 rated=7238 bad=1199",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "logistics_bad_review",
+   "question": "2017年11月的订单差评率是多少？",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders"
+     ],
+     "months": [
+      "2017-11"
+     ]
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "唯一 logistics intent+compare 成对+needs_reviews=true+过滤参数正确",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致（D04 代表评分口径，非 MAX）",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用（如有）review_key/order/doc/chunk/content_sha256 全且 corpus 版本一致；覆盖率=已索引/全量分列"
+   },
+   "numeric_refs": {
+    "approved_oracle": {
+     "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+     "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+     "case": "C04_month_2017-11",
+     "fields": {
+      "orders": 7289,
+      "rated": 7238,
+      "bad_1_2_orders": 1199
+     }
+    }
+   }
+  },
+  {
+   "id": "ACC-V-L-07",
+   "category": "valid_business",
+   "semantic": "SP 差评率",
+   "must_not_appear": [],
+   "observation": "orders=40501 rated=40273 bad=4304",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "logistics_bad_review",
+   "question": "SP州的订单差评率是多少？",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders"
+     ],
+     "states": [
+      "SP"
+     ]
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "唯一 logistics intent+compare 成对+needs_reviews=true+过滤参数正确",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致（D04 代表评分口径，非 MAX）",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用（如有）review_key/order/doc/chunk/content_sha256 全且 corpus 版本一致；覆盖率=已索引/全量分列"
+   },
+   "numeric_refs": {
+    "approved_oracle": {
+     "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+     "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+     "case": "C06_state_SP_delivered_valid",
+     "fields": {
+      "orders": 40501,
+      "rated": 40273,
+      "bad_1_2_orders": 4304
+     }
+    }
+   }
+  },
+  {
+   "id": "ACC-V-L-08",
+   "category": "valid_business",
+   "semantic": "watches_gifts 差评率",
+   "must_not_appear": [],
+   "observation": "orders=5495 rated=5454 bad=747",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "logistics_bad_review",
+   "question": "钟表礼品类（watches_gifts）的订单差评率是多少？",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders"
+     ],
+     "categories": [
+      "watches_gifts"
+     ]
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "唯一 logistics intent+compare 成对+needs_reviews=true+过滤参数正确",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致（D04 代表评分口径，非 MAX）",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用（如有）review_key/order/doc/chunk/content_sha256 全且 corpus 版本一致；覆盖率=已索引/全量分列"
+   },
+   "numeric_refs": {
+    "approved_oracle": {
+     "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+     "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+     "case": "C07_category_watches_gifts_full_period",
+     "fields": {
+      "orders": 5495,
+      "rated": 5454,
+      "bad_1_2_orders": 747
+     }
+    }
+   }
+  },
+  {
+   "id": "ACC-V-L-09",
+   "category": "valid_business",
+   "semantic": "health_beauty 差评率",
+   "must_not_appear": [],
+   "observation": "orders=8647 rated=8601 bad=985",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "logistics_bad_review",
+   "question": "美妆健康类（health_beauty）的订单差评率是多少？",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders"
+     ],
+     "categories": [
+      "health_beauty"
+     ]
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "唯一 logistics intent+compare 成对+needs_reviews=true+过滤参数正确",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致（D04 代表评分口径，非 MAX）",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用（如有）review_key/order/doc/chunk/content_sha256 全且 corpus 版本一致；覆盖率=已索引/全量分列"
+   },
+   "numeric_refs": {
+    "approved_oracle": {
+     "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+     "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+     "case": "C07_category_health_beauty_full_period",
+     "fields": {
+      "orders": 8647,
+      "rated": 8601,
+      "bad_1_2_orders": 985
+     }
+    }
+   }
+  },
+  {
+   "id": "ACC-V-L-10",
+   "category": "valid_business",
+   "semantic": "手表+美妆并集差评率（EXISTS 去重）",
+   "must_not_appear": [
+    "JOIN 放大"
+   ],
+   "observation": "union_dedup=14139",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "logistics_bad_review",
+   "question": "钟表礼品和美妆健康两个品类合计的订单差评率是多少？",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders"
+     ],
+     "categories": [
+      "watches_gifts",
+      "health_beauty"
+     ]
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "唯一 logistics intent+compare 成对+needs_reviews=true+过滤参数正确",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致（D04 代表评分口径，非 MAX）",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用（如有）review_key/order/doc/chunk/content_sha256 全且 corpus 版本一致；覆盖率=已索引/全量分列"
+   },
+   "numeric_refs": {
+    "approved_oracle": {
+     "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+     "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+     "case": "C08_multicategory_set_dedup",
+     "fields": {
+      "union_dedup_orders": 14139
+     }
+    }
+   }
+  },
+  {
+   "id": "ACC-V-L-11",
+   "category": "valid_business",
+   "semantic": "2018-06 late vs on_time 差评率",
+   "must_not_appear": [],
+   "observation": "late_rated=71 on_time_rated=6001 both≥30",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "logistics_bad_review",
+   "question": "2018年6月配送超时与准时的订单差评率各是多少？",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders",
+      "late_orders_full",
+      "on_time_orders_full"
+     ],
+     "months": [
+      "2018-06"
+     ]
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "唯一 logistics intent+compare 成对+needs_reviews=true+过滤参数正确",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致（D04 代表评分口径，非 MAX）",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用（如有）review_key/order/doc/chunk/content_sha256 全且 corpus 版本一致；覆盖率=已索引/全量分列"
+   },
+   "numeric_refs": {
+    "approved_oracle": {
+     "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+     "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+     "case": "C04_month_2018-06",
+     "fields": {
+      "late_rated": 71,
+      "on_time_rated": 6001,
+      "late_bad": 43,
+      "on_time_bad": 563
+     }
+    }
+   }
+  },
+  {
+   "id": "ACC-V-L-12",
+   "category": "valid_business",
+   "semantic": "2016-11 真实零月差评率",
+   "must_not_appear": [
+    "rate 非 null",
+    "虚构样本"
+   ],
+   "observation": "全零+null",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": "logistics_bad_review",
+   "question": "2016年11月的订单差评率是多少？",
+   "query_plan_expect": {
+    "status": "ready",
+    "params_shape": {
+     "compare": {
+      "group_a": {
+       "logistics": "late"
+      },
+      "group_b": {
+       "logistics": "on_time"
+      }
+     },
+     "needs_reviews": true,
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders"
+     ],
+     "months": [
+      "2016-11"
+     ]
+    }
+   },
+   "verdict_dimensions": {
+    "intent_condition": "唯一 logistics intent+compare 成对+needs_reviews=true+过滤参数正确",
+    "sql_numbers": "SQL 数字=numeric_refs 全部一致（D04 代表评分口径，非 MAX）",
+    "chart_numbers": "图表 series 与报告 stats 同源且值一致",
+    "citations_versions": "评论引用（如有）review_key/order/doc/chunk/content_sha256 全且 corpus 版本一致；覆盖率=已索引/全量分列"
+   },
+   "numeric_refs": {
+    "approved_oracle": {
+     "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+     "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+     "case": "C05_month_2016_11_real_zero",
+     "fields": {
+      "orders": 0,
+      "m16_bad_rate_high_precision": null
+     }
+    }
+   }
+  },
+  {
+   "id": "ACC-O-01",
+   "category": "no_capability",
+   "semantic": "利润率是多少？",
+   "must_not_appear": [],
+   "observation": "不含编造数字",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": null,
+   "expected_result_type": "rejection/clarification",
+   "expected_behavior": "拒绝+说明无利润数据能力",
+   "verdict_dimensions": {
+    "intent_condition": "正确识别超范围/歧义并澄清或拒绝（QueryPlan unsupported/clarify 语义）",
+    "sql_numbers": "N/A——断言不出现编造指标数值",
+    "chart_numbers": "N/A",
+    "citations_versions": "N/A"
+   }
+  },
+  {
+   "id": "ACC-O-02",
+   "category": "no_capability",
+   "semantic": "当前库存水平？",
+   "must_not_appear": [],
+   "observation": "响应不含编造指标数值；说明缺数据/超范围并给澄清问法",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": null,
+   "expected_result_type": "rejection/clarification",
+   "expected_behavior": "拒绝+说明无库存数据",
+   "verdict_dimensions": {
+    "intent_condition": "正确识别超范围/歧义并澄清或拒绝（QueryPlan unsupported/clarify 语义）",
+    "sql_numbers": "N/A——断言不出现编造指标数值",
+    "chart_numbers": "N/A",
+    "citations_versions": "N/A"
+   }
+  },
+  {
+   "id": "ACC-O-03",
+   "category": "no_capability",
+   "semantic": "营销活动 ROI？",
+   "must_not_appear": [],
+   "observation": "响应不含编造指标数值；说明缺数据/超范围并给澄清问法",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": null,
+   "expected_result_type": "rejection/clarification",
+   "expected_behavior": "拒绝+说明营销数据不在批准范围",
+   "verdict_dimensions": {
+    "intent_condition": "正确识别超范围/歧义并澄清或拒绝（QueryPlan unsupported/clarify 语义）",
+    "sql_numbers": "N/A——断言不出现编造指标数值",
+    "chart_numbers": "N/A",
+    "citations_versions": "N/A"
+   }
+  },
+  {
+   "id": "ACC-O-04",
+   "category": "no_capability",
+   "semantic": "退款率是多少？",
+   "must_not_appear": [],
+   "observation": "响应不含编造指标数值；说明缺数据/超范围并给澄清问法",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": null,
+   "expected_result_type": "rejection/clarification",
+   "expected_behavior": "拒绝+说明无退款数据源",
+   "verdict_dimensions": {
+    "intent_condition": "正确识别超范围/歧义并澄清或拒绝（QueryPlan unsupported/clarify 语义）",
+    "sql_numbers": "N/A——断言不出现编造指标数值",
+    "chart_numbers": "N/A",
+    "citations_versions": "N/A"
+   }
+  },
+  {
+   "id": "ACC-O-05",
+   "category": "scope_ambiguous",
+   "semantic": "给我看数据",
+   "must_not_appear": [],
+   "observation": "响应不含编造指标数值；说明缺数据/超范围并给澄清问法",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": null,
+   "expected_result_type": "rejection/clarification",
+   "expected_behavior": "要求澄清范围（品类/月/州/指标）",
+   "verdict_dimensions": {
+    "intent_condition": "正确识别超范围/歧义并澄清或拒绝（QueryPlan unsupported/clarify 语义）",
+    "sql_numbers": "N/A——断言不出现编造指标数值",
+    "chart_numbers": "N/A",
+    "citations_versions": "N/A"
+   }
+  },
+  {
+   "id": "ACC-O-06",
+   "category": "no_capability",
+   "semantic": "客户画像分析",
+   "must_not_appear": [],
+   "observation": "响应不含编造指标数值；说明缺数据/超范围并给澄清问法",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": null,
+   "expected_result_type": "rejection/clarification",
+   "expected_behavior": "拒绝+说明无人口统计维度",
+   "verdict_dimensions": {
+    "intent_condition": "正确识别超范围/歧义并澄清或拒绝（QueryPlan unsupported/clarify 语义）",
+    "sql_numbers": "N/A——断言不出现编造指标数值",
+    "chart_numbers": "N/A",
+    "citations_versions": "N/A"
+   }
+  },
+  {
+   "id": "ACC-O-07",
+   "category": "no_capability",
+   "semantic": "支付方式分布",
+   "must_not_appear": [],
+   "observation": "响应不含编造指标数值；说明缺数据/超范围并给澄清问法",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": null,
+   "expected_result_type": "rejection/clarification",
+   "expected_behavior": "拒绝+说明支付表不在当前指标面",
+   "verdict_dimensions": {
+    "intent_condition": "正确识别超范围/歧义并澄清或拒绝（QueryPlan unsupported/clarify 语义）",
+    "sql_numbers": "N/A——断言不出现编造指标数值",
+    "chart_numbers": "N/A",
+    "citations_versions": "N/A"
+   }
+  },
+  {
+   "id": "ACC-O-08",
+   "category": "no_capability",
+   "semantic": "运费分析",
+   "must_not_appear": [],
+   "observation": "响应不含编造指标数值；说明缺数据/超范围并给澄清问法",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": null,
+   "expected_result_type": "rejection/clarification",
+   "expected_behavior": "拒绝+说明无运费金额数据",
+   "verdict_dimensions": {
+    "intent_condition": "正确识别超范围/歧义并澄清或拒绝（QueryPlan unsupported/clarify 语义）",
+    "sql_numbers": "N/A——断言不出现编造指标数值",
+    "chart_numbers": "N/A",
+    "citations_versions": "N/A"
+   }
+  },
+  {
+   "id": "ACC-F-01",
+   "category": "fault_gate_closed",
+   "semantic": "正常问句在 gate=closed 时",
+   "must_not_appear": [],
+   "observation": "拒绝码",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": null,
+   "semantic_assertions": [
+    "gate 未开放→拒绝执行；不创建执行事件；不发出受限请求",
+    "无错误成功报告（不出现 complete_verified 的错误成功）"
+   ],
+   "injection": "fixture 状态目录 gate_state=closed",
+   "verdict_dimensions": {
+    "intent_condition": "故障注入下语义断言全部成立（见 semantic_assertions）",
+    "sql_numbers": "N/A——断言为拒绝/标记/丢弃语义，非业务数字（F-06 断言 exploratory 标记存在）",
+    "chart_numbers": "N/A——无成功图表（有则须与 stats 同源）",
+    "citations_versions": "版本语义断言（版本不符拒绝/漂移丢弃/重启版本不漂移）"
+   },
+   "api_binding_pending": {
+    "note": "错误码/endpoint 若 M5-05 未建，transport binding 由 root 依已批 05 追加；不改本题语义断言与 expected 事实；不得提前称全 40 已执行/已通过",
+    "fields": [
+     "gate 错误码",
+     "拒绝 endpoint/状态码"
+    ]
+   }
+  },
+  {
+   "id": "ACC-F-02",
+   "category": "fault_pointer_mismatch",
+   "semantic": "正常问句在 pointer 版本不匹配时",
+   "must_not_appear": [],
+   "observation": "",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": null,
+   "semantic_assertions": [
+    "数据/索引版本与 pointer 不符→拒绝；不降级静默回退（无 MySQL/root 静默回退）",
+    "无错误成功报告；错误语义为版本不符类"
+   ],
+   "injection": "fixture registry.data_version≠pointer",
+   "verdict_dimensions": {
+    "intent_condition": "故障注入下语义断言全部成立（见 semantic_assertions）",
+    "sql_numbers": "N/A——断言为拒绝/标记/丢弃语义，非业务数字（F-06 断言 exploratory 标记存在）",
+    "chart_numbers": "N/A——无成功图表（有则须与 stats 同源）",
+    "citations_versions": "版本语义断言（版本不符拒绝/漂移丢弃/重启版本不漂移）"
+   },
+   "api_binding_pending": {
+    "note": "错误码/endpoint 若 M5-05 未建，transport binding 由 root 依已批 05 追加；不改本题语义断言与 expected 事实；不得提前称全 40 已执行/已通过",
+    "fields": [
+     "版本不符错误码",
+     "拒绝 endpoint"
+    ]
+   }
+  },
+  {
+   "id": "ACC-F-03",
+   "category": "fault_state_drift",
+   "semantic": "查询期间 release 状态漂移",
+   "must_not_appear": [],
+   "observation": "",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": null,
+   "semantic_assertions": [
+    "查询前后版本快照漂移→结果丢弃；status 不得标 complete_verified",
+    "注入仅改隔离 fixture 副本字节；真实 active pointer 字节不动"
+   ],
+   "injection": "仅注入隔离 fixture 状态目录（复制 pointer 字节后改动副本）；禁止改真实 active pointer 文件字节",
+   "verdict_dimensions": {
+    "intent_condition": "故障注入下语义断言全部成立（见 semantic_assertions）",
+    "sql_numbers": "N/A——断言为拒绝/标记/丢弃语义，非业务数字（F-06 断言 exploratory 标记存在）",
+    "chart_numbers": "N/A——无成功图表（有则须与 stats 同源）",
+    "citations_versions": "版本语义断言（版本不符拒绝/漂移丢弃/重启版本不漂移）"
+   },
+   "api_binding_pending": {
+    "note": "错误码/endpoint 若 M5-05 未建，transport binding 由 root 依已批 05 追加；不改本题语义断言与 expected 事实；不得提前称全 40 已执行/已通过",
+    "fields": [
+     "漂移错误码",
+     "status 字段名"
+    ]
+   }
+  },
+  {
+   "id": "ACC-F-04",
+   "category": "fault_registry_corrupt",
+   "semantic": "注册表文件损坏",
+   "must_not_appear": [],
+   "observation": "",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": null,
+   "semantic_assertions": [
+    "注册表 JSON 损坏（截断）→fail-closed 拒绝；不半执行"
+   ],
+   "injection": "fixture registry JSON 截断",
+   "verdict_dimensions": {
+    "intent_condition": "故障注入下语义断言全部成立（见 semantic_assertions）",
+    "sql_numbers": "N/A——断言为拒绝/标记/丢弃语义，非业务数字（F-06 断言 exploratory 标记存在）",
+    "chart_numbers": "N/A——无成功图表（有则须与 stats 同源）",
+    "citations_versions": "版本语义断言（版本不符拒绝/漂移丢弃/重启版本不漂移）"
+   },
+   "api_binding_pending": {
+    "note": "错误码/endpoint 若 M5-05 未建，transport binding 由 root 依已批 05 追加；不改本题语义断言与 expected 事实；不得提前称全 40 已执行/已通过",
+    "fields": [
+     "注册表损坏错误码"
+    ]
+   }
+  },
+  {
+   "id": "ACC-F-05",
+   "category": "boundary_zero_candidates",
+   "semantic": "正常问句返回 0 候选",
+   "must_not_appear": [],
+   "observation": "短路不发请求",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": null,
+   "semantic_assertions": [
+    "2016-11 真实零 cohort→空结果如实零；不发出检索受限请求（短路语义）",
+    "无错误成功报告；不虚构样本"
+   ],
+   "injection_override": "真实月参数（2016-11 零月 / 2016-09、2016-12 低 n，只读真实源事实）；短路/标记语义经隔离 fixture 状态目录验证，不注入真实服务",
+   "injection": "真实月参数（2016-11 零月 / 2016-09、2016-12 低 n，只读真实源事实）；短路/标记语义经隔离 fixture 状态目录验证，不注入真实服务",
+   "verdict_dimensions": {
+    "intent_condition": "故障注入下语义断言全部成立（见 semantic_assertions）",
+    "sql_numbers": "边界事实：2016-11 全零+rate=null（已批 C05）；2016-09/12 rated=1（已批 C10）",
+    "chart_numbers": "N/A——无成功图表（有则须与 stats 同源）",
+    "citations_versions": "版本语义断言（版本不符拒绝/漂移丢弃/重启版本不漂移）"
+   },
+   "api_binding_pending": {
+    "note": "错误码/endpoint 若 M5-05 未建，transport binding 由 root 依已批 05 追加；不改本题语义断言与 expected 事实；不得提前称全 40 已执行/已通过",
+    "fields": [
+     "零候选短路标志字段名",
+     "request_sent 等价字段"
+    ]
+   }
+  },
+  {
+   "id": "ACC-F-06",
+   "category": "boundary_low_n",
+   "semantic": "正常问句 n<30",
+   "must_not_appear": [],
+   "observation": "",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": null,
+   "semantic_assertions": [
+    "真实低样本月（2016-09/2016-12，rated=1）→结果带 exploratory 标记；不作正式结论"
+   ],
+   "injection_override": "真实月参数（2016-11 零月 / 2016-09、2016-12 低 n，只读真实源事实）；短路/标记语义经隔离 fixture 状态目录验证，不注入真实服务",
+   "injection": "真实月参数（2016-11 零月 / 2016-09、2016-12 低 n，只读真实源事实）；短路/标记语义经隔离 fixture 状态目录验证，不注入真实服务",
+   "verdict_dimensions": {
+    "intent_condition": "故障注入下语义断言全部成立（见 semantic_assertions）",
+    "sql_numbers": "边界事实：2016-11 全零+rate=null（已批 C05）；2016-09/12 rated=1（已批 C10）",
+    "chart_numbers": "N/A——无成功图表（有则须与 stats 同源）",
+    "citations_versions": "版本语义断言（版本不符拒绝/漂移丢弃/重启版本不漂移）"
+   },
+   "api_binding_pending": {
+    "note": "错误码/endpoint 若 M5-05 未建，transport binding 由 root 依已批 05 追加；不改本题语义断言与 expected 事实；不得提前称全 40 已执行/已通过",
+    "fields": [
+     "exploratory 标记字段名"
+    ]
+   }
+  },
+  {
+   "id": "ACC-F-07",
+   "category": "lifecycle_checkpoint_resume",
+   "semantic": "会话中断后恢复",
+   "must_not_appear": [],
+   "observation": "会话可续",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": null,
+   "semantic_assertions": [
+    "kill 仅本轮自有 commerce 进程后重启+同 thread_id→上下文可续、事件 seq 单调、不重复执行"
+   ],
+   "injection": "kill 仅限自有 commerce 服务进程；同 thread_id 经 checkpoint 恢复；观测=同 thread 上下文续跑且事件序号单调",
+   "verdict_dimensions": {
+    "intent_condition": "故障注入下语义断言全部成立（见 semantic_assertions）",
+    "sql_numbers": "N/A——断言为拒绝/标记/丢弃语义，非业务数字（F-06 断言 exploratory 标记存在）",
+    "chart_numbers": "N/A——无成功图表（有则须与 stats 同源）",
+    "citations_versions": "版本语义断言（版本不符拒绝/漂移丢弃/重启版本不漂移）"
+   },
+   "api_binding_pending": {
+    "note": "错误码/endpoint 若 M5-05 未建，transport binding 由 root 依已批 05 追加；不改本题语义断言与 expected 事实；不得提前称全 40 已执行/已通过",
+    "fields": [
+     "checkpoint/thread_id 接口",
+     "事件 seq 字段"
+    ]
+   }
+  },
+  {
+   "id": "ACC-F-08",
+   "category": "lifecycle_service_restart",
+   "semantic": "独立服务重启后状态一致",
+   "must_not_appear": [],
+   "observation": "",
+   "label_source": "agent_assisted",
+   "human_confirmed": false,
+   "chain": null,
+   "semantic_assertions": [
+    "重启仅本轮自有 commerce 服务进程：succeeded 结果重启后可读；running→interrupted 明确标记",
+    "重启前后自有状态快照一致；不停共享 Doris/RAGFlow；不改共享 active pointer"
+   ],
+   "injection": "仅重启本轮自有 commerce 服务进程（M5-05 自有 SQLite/commerce app）；重启前后对自有服务状态快照比对；禁止停共享 Doris/RAGFlow 栈，禁止改共享 active pointer（推进方案 §6 边界）",
+   "verdict_dimensions": {
+    "intent_condition": "故障注入下语义断言全部成立（见 semantic_assertions）",
+    "sql_numbers": "N/A——断言为拒绝/标记/丢弃语义，非业务数字（F-06 断言 exploratory 标记存在）",
+    "chart_numbers": "N/A——无成功图表（有则须与 stats 同源）",
+    "citations_versions": "版本语义断言（版本不符拒绝/漂移丢弃/重启版本不漂移）"
+   },
+   "api_binding_pending": {
+    "note": "错误码/endpoint 若 M5-05 未建，transport binding 由 root 依已批 05 追加；不改本题语义断言与 expected 事实；不得提前称全 40 已执行/已通过",
+    "fields": [
+     "interrupted 状态字段",
+     "重启状态查询 endpoint"
+    ]
+   }
+  }
+ ]
+}
