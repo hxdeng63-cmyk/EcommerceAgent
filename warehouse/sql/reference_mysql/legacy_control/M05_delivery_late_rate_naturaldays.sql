@@ -1,0 +1,3 @@
+-- legacy control SQL（原文提取自 DS08 query_results/M05_delivery_late_rate_naturaldays.json；executed_at=2026-12-03T00:03:35+08:00）
+-- 用途：D04 旧基线重跑控制；不覆写 DS08 旧快照
+SELECT SUM(DATE(o.order_delivered_customer_date) > DATE(o.order_estimated_delivery_date)) AS late_orders, SUM(o.order_delivered_customer_date IS NOT NULL AND o.order_estimated_delivery_date IS NOT NULL) AS base_orders, ROUND(SUM(DATE(o.order_delivered_customer_date) > DATE(o.order_estimated_delivery_date)) / SUM(o.order_delivered_customer_date IS NOT NULL AND o.order_estimated_delivery_date IS NOT NULL), 4) AS late_rate FROM `olist_orders` o WHERE o.order_status = 'delivered'
