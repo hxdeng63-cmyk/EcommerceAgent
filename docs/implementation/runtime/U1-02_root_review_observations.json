@@ -1,0 +1,35 @@
+{
+  "record_type": "root static questions requiring independent evidence, not a predetermined verdict",
+  "report_sha256": "b9a3cc8f4d877c047970e6714c34570cfefbbecd4c5b2ae543e57629a3d7b619",
+  "snapshot": "docs/implementation/runtime/U1-02_pre_review_source_snapshot/manifest.json",
+  "observations": [
+    {
+      "id": "ROOT-U1-02-FRAMEWORK-BUDGET",
+      "observation": "Production tool_policy wraps handler without calling TurnBudget.charge_tool_call. Search production new modules found only Commerce charge_capability_submit, none for knowledge/research entry. Verify framework total<=12 and per-turn knowledge/research<=1 independently, not just chat quotas."
+    },
+    {
+      "id": "ROOT-U1-02-HTTP-TIMEOUT",
+      "observation": "BoundedChargedCommerceModel._call_once charges then delegates super old transport; frozen m4 chat uses httpx.Client(timeout=30) =>connect also30, not self-heldconnect5. Unified chat fixed30/5 does not clamp to remaining deadline."
+    },
+    {
+      "id": "ROOT-U1-02-DEADLINE",
+      "observation": "Factory deadline optionalNone, tools no deadline check/config, research search no explicit timebound and fetch fixed30, Commerce wait_s=max5 evenifremaining<=0. Verify default180/stop-newIO/postdeadline-wait/cancel-pending truthful tracking. Contract TurnBudget has no current clock implementation, so do not blindly call single new TurnDeadline a duplicate; evaluate actual authoritativeclock design rather than force nonexistentoldAPI."
+    },
+    {
+      "id": "ROOT-U1-02-PER-TASK-BINDING",
+      "observation": "Factory does not bind capability.turn_budget_provider to givenbudget; adapter noarg provider called inworker, successfulCommerceprobe suppliedlexicalprovider manually. Test normal factory+defaultcap and sharedcap two different turnBudgets (sequential/concurrent/late dedup alias) for actualowner bill, not hiddenoldHTTPpath/latestturn."
+    },
+    {
+      "id": "ROOT-U1-02-CALL-ID",
+      "observation": "Commerce compiled wrapper createscall_id butdoes notpass toadapter.submit, whichgeneratesowncap_id; returned summary reportsfirstcall_id. Checksummarycapability_call_id existsinactualpersistentlinks."
+    },
+    {
+      "id": "ROOT-U1-02-POLICY",
+      "observation": "Policy hasdenylistplus tasktargetwhitelist, no toolnameallowlist; unknownnamefalls through. Verify actualallowed-surface guarantee, including registeredcanary managementtool, StateBackend actualvirtualbehavior; assert_state_backend ignoresgraph arg and returnsstaticname so notaloneevidence."
+    },
+    {
+      "id": "ROOT-U1-02-PROTOCOL-E2E",
+      "observation": "Chat history serialization keepsrole/content butdropsAItool_calls/ToolMessage.tool_call_id. RealT1-3 callchildrunnables directly, T4 onlyparent->knowledge. Verify protocolwithbatch and actualSupervisor->commerce/research paths."
+    }
+  ]
+}

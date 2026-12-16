@@ -1,0 +1,190 @@
+{
+ "generated_at": "2026-12-03T15:16:14+08:00",
+ "round": 2,
+ "candidate_keys": {
+  "customers": {
+   "customer_id": {
+    "distinct": 99441,
+    "is_unique_over_rows": true,
+    "duplicate_count": 0
+   },
+   "customer_unique_id": {
+    "distinct": 96096,
+    "is_unique_over_rows": false,
+    "duplicate_count": 3345
+   }
+  },
+  "geolocation": {
+   "geolocation_zip_code_prefix": {
+    "distinct": 19015,
+    "is_unique_over_rows": false,
+    "duplicate_count": 981148
+   }
+  },
+  "orders": {
+   "order_id": {
+    "distinct": 99441,
+    "is_unique_over_rows": true,
+    "duplicate_count": 0
+   },
+   "customer_id": {
+    "distinct": 99441,
+    "is_unique_over_rows": true,
+    "duplicate_count": 0
+   }
+  },
+  "order_items": {
+   "order_id": {
+    "distinct": 98666,
+    "is_unique_over_rows": false,
+    "duplicate_count": 13984
+   },
+   "product_id": {
+    "distinct": 32951,
+    "is_unique_over_rows": false,
+    "duplicate_count": 79699
+   },
+   "seller_id": {
+    "distinct": 3095,
+    "is_unique_over_rows": false,
+    "duplicate_count": 109555
+   }
+  },
+  "order_payments": {
+   "order_id": {
+    "distinct": 99440,
+    "is_unique_over_rows": false,
+    "duplicate_count": 4446
+   }
+  },
+  "order_reviews": {
+   "review_id": {
+    "distinct": 98410,
+    "is_unique_over_rows": false,
+    "duplicate_count": 814
+   },
+   "order_id": {
+    "distinct": 98673,
+    "is_unique_over_rows": false,
+    "duplicate_count": 551
+   }
+  },
+  "products": {
+   "product_id": {
+    "distinct": 32951,
+    "is_unique_over_rows": true,
+    "duplicate_count": 0
+   },
+   "product_category_name": {
+    "distinct": 74,
+    "is_unique_over_rows": false,
+    "duplicate_count": 32877
+   }
+  },
+  "sellers": {
+   "seller_id": {
+    "distinct": 3095,
+    "is_unique_over_rows": true,
+    "duplicate_count": 0
+   }
+  },
+  "category_translation": {
+   "product_category_name": {
+    "distinct": 71,
+    "is_unique_over_rows": true,
+    "duplicate_count": 0
+   }
+  }
+ },
+ "unique_key_findings": {
+  "customers.customer_id": "唯一（99441/99441）",
+  "orders.order_id": "唯一（99441/99441）",
+  "products.product_id": "唯一（32951/32951）",
+  "sellers.seller_id": "唯一（3095/3095）",
+  "category_translation.product_category_name": "唯一（71/71）",
+  "order_reviews.review_id": "非唯一（distinct 98410 < 99224；重复值 789）——源行寻址用 DS02 review_key",
+  "customers.customer_unique_id": "非唯一（distinct 96096；2997 个对应多 customer_id，最多 17）",
+  "geolocation": "无唯一键（1000163 行；完全重复行 261831）"
+ },
+ "orphans": {
+  "orders.customer_id→customers": {
+   "orders": 99441,
+   "orphan_orders_customer_missing": 0,
+   "customers_without_orders": 0,
+   "note": "customers_without_orders = cust_ids − cust_in_orders（同命名空间集合差）；round1 曾误用 cust_ids − order_ids（跨命名空间）得 99441 假值——review-1 B-01 订正"
+  },
+  "items.order_id→orders": {
+   "item_order_ids": 98666,
+   "orphan_items_orders_missing": 0,
+   "orders_without_items": 775
+  },
+  "payments.order_id→orders": {
+   "payment_order_ids": 99440,
+   "orphan_payments_orders_missing": 0,
+   "orders_without_payments": 1
+  },
+  "reviews.order_id→orders": {
+   "review_rows": 99224,
+   "review_order_ids": 98673,
+   "orphan_reviews_orders_missing": 0,
+   "orders_without_reviews": 768,
+   "review_id_distinct": 98410,
+   "review_id_duplicated_values": 789,
+   "review_id_not_unique_note": "review_id 有重复值——不假定唯一；源行寻址用 DS02 review_key"
+  },
+  "items.product_id→products": {
+   "orphan_items_products_missing": 0
+  },
+  "items.seller_id→sellers": {
+   "orphan_items_sellers_missing": 0
+  }
+ },
+ "gaps": {
+  "orders_without_items": 775,
+  "orders_without_payments": 1,
+  "orders_without_reviews": 768,
+  "untranslated_categories": [
+   "pc_gamer",
+   "portateis_cozinha_e_preparadores_de_alimentos"
+  ]
+ },
+ "conflicts": {
+  "geolocation_zip_state": {
+   "profiled_file": "big_data\\olist_geolocation_dataset.csv",
+   "logical_rows": 1000163,
+   "zip_prefix_leading_zero_rows": 245733,
+   "zip_prefix_type": "字符串（保留前导零；csv 原样读取）",
+   "groups_zip_prefix_plus_state": 19023,
+   "groups_multi_city": 8554,
+   "groups_multi_coords": 17781,
+   "zips_spanning_multi_states": 8,
+   "coords_outside_br_bounds": 31,
+   "bounds_used": "lat∈[-34,5], lng∈[-74,-32]（粗界，仅异常计数不剔除）",
+   "rows_per_group_median": 29,
+   "rows_per_group_max": 1146
+  },
+  "geolocation_proposal": {
+   "status": "建议（D03 不建表；D04/D05 采用本实测）",
+   "grain": "(geolocation_zip_code_prefix, geolocation_state)",
+   "coords": "组内去重坐标的稳健中心（median(lat), median(lng)）",
+   "city_rule": "组内出现次数最多的 city；并列取字典序最小（确定性规则）",
+   "unknown_conflicts": "未知/冲突组保留并标 flag（不丢弃、不静默合并）",
+   "linking_rule": "事实表一律经 zip_prefix+state 关联本维度；禁止原多对多地理表直连事实表",
+   "measured": {
+    "groups": 19023,
+    "multi_city_groups": 8554,
+    "multi_coord_groups": 17781
+   }
+  }
+ },
+ "anomaly_handling_paths": {
+  "reviews 重复 review_id (789 值)": "保留+DS02 review_key 寻址（无随机丢弃）",
+  "geolocation 完全重复行 261831": "保留于源画像；规范维度聚合天然去重（D03 不改源）",
+  "geo 坐标粗界外 31": "计数+规范维度内保留并标 flag（不静默剔除）",
+  "items freight_value=0 共 383": "合法零运费场景——保留；D04 口径建议明确 0 运费语义",
+  "payments value<=0 共 9": "保留+隔离标记建议（D04 排查）",
+  "orders 交付链空值（approved 160/carrier 1783/customer 2965）": "业务语义缺失——保留；D04 状态机口径建议",
+  "items shipping_limit_date 超观察期（N-05）": "实测超 purchase_max（2018-10-17）4 行、最大 2020-04-09 22:35:08——保留源行+标记计数；D04 下游裁决（不静默删除）",
+  "products category 缺失/未译 2 类": "缺失保留；翻译缺口如实登记"
+ }
+}

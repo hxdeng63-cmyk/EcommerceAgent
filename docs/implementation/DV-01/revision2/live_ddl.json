@@ -1,0 +1,325 @@
+{
+ "kind": "dv01_revision2_live_ddl_readonly",
+ "environment": "REAL Doris（operator root 只读 SHOW）",
+ "credentials_output": "none",
+ "ddl_or_dml_executed": false,
+ "live_views": {
+  "dws_sales_monthly": {
+   "ok": true,
+   "ddl": "CREATE VIEW `dws_sales_monthly`\n(`ym`,`revenue`,`orders`,`coverage_status`,`comparable`,`mom_pct`,`policy_version`)\n AS SELECT `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_sales_monthly_v1`.`ym` AS `ym`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_sales_monthly_v1`.`revenue` AS `revenue`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_sales_monthly_v1`.`orders` AS `orders`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_sales_monthly_v1`.`coverage_status` AS `coverage_status`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_sales_monthly_v1`.`comparable` AS `comparable`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_sales_monthly_v1`.`mom_pct` AS `mom_pct`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_sales_monthly_v1`.`policy_version` AS `policy_version`\n        FROM `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_sales_monthly_v1`;"
+  },
+  "dws_logistics_monthly": {
+   "ok": true,
+   "ddl": "CREATE VIEW `dws_logistics_monthly`\n(`ym`,`late_orders`,`base_orders`,`late_rate_raw`)\n AS SELECT `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_logistics_monthly_v1`.`ym` AS `ym`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_logistics_monthly_v1`.`late_orders` AS `late_orders`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_logistics_monthly_v1`.`base_orders` AS `base_orders`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_logistics_monthly_v1`.`late_rate_raw` AS `late_rate_raw` FROM `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_logistics_monthly_v1`;"
+  },
+  "v_order_logistics": {
+   "ok": true,
+   "ddl": "CREATE VIEW `v_order_logistics`\n(`order_id`,`actual_date`,`estimated_date`,`lag_days`)\n AS SELECT `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order`.`order_id` AS `order_id`, DATE(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order`.`order_delivered_customer_date`) AS `actual_date`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order`.`order_estimated_delivery_date` AS `estimated_date`, DATEDIFF(DATE(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order`.`order_delivered_customer_date`), `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order`.`order_estimated_delivery_date`) AS `lag_days`\n    FROM `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order`\n    WHERE `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order`.`order_delivered_customer_date` IS NOT NULL AND `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order`.`order_estimated_delivery_date` IS NOT NULL;"
+  },
+  "ads_v_category_ranking": {
+   "ok": true,
+   "ddl": "CREATE VIEW `ads_v_category_ranking`\n(`category`,`amount`,`share`,`rnk`)\n AS SELECT `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`.`category` AS `category`, SUM(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`.`item_amount`) AS `amount`, SUM(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`.`item_amount`) / NULLIF(SUM(SUM(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`.`item_amount`)) OVER (), 0) AS `share`, RANK() OVER (ORDER BY SUM(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`.`item_amount`) DESC) AS `rnk`\n    FROM `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`\n    GROUP BY `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`.`category` ORDER BY `rnk`;"
+  },
+  "ads_v_sales_overview": {
+   "ok": true,
+   "ddl": "CREATE VIEW `ads_v_sales_overview`\n(`ym`,`revenue`,`orders`,`coverage_status`,`comparable`,`m10_mom_pct`,`policy_version`,`avg_order_value`)\n AS SELECT `internal`.`commerce_dw`.`dws_sales_monthly`.`ym`, `internal`.`commerce_dw`.`dws_sales_monthly`.`revenue`, `internal`.`commerce_dw`.`dws_sales_monthly`.`orders`, `internal`.`commerce_dw`.`dws_sales_monthly`.`coverage_status`, `internal`.`commerce_dw`.`dws_sales_monthly`.`comparable`, `internal`.`commerce_dw`.`dws_sales_monthly`.`mom_pct` AS `m10_mom_pct`, `internal`.`commerce_dw`.`dws_sales_monthly`.`policy_version`,\n               `internal`.`commerce_dw`.`dws_sales_monthly`.`revenue` / NULLIF(`internal`.`commerce_dw`.`dws_sales_monthly`.`orders`, 0) AS `avg_order_value`\n        FROM `internal`.`commerce_dw`.`dws_sales_monthly`\n        ORDER BY `internal`.`commerce_dw`.`dws_sales_monthly`.`ym`;"
+  },
+  "m4_v_order_scope": {
+   "ok": true,
+   "ddl": "CREATE VIEW `m4_v_order_scope`\n(`order_id`,`customer_state`,`order_status`,`is_delivered`,`purchase_ts`,`purchase_ym`,`delivered_date`,`estimated_date`,`delivered_actual_present`,`rep_review_score_d04`,`score_rated`,`rep_review_score_dwd_max`,`m13_eligible`,`late_group`,`late_flag_dwd`,`delivery_duration_days`,`m13_excluded_reason`)\n AS SELECT `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_id` AS `order_id`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`c`.`customer_state` AS `customer_state`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_status` AS `order_status`, CASE WHEN `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_status` = 'delivered' THEN 1 ELSE 0 END AS `is_delivered`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_purchase_timestamp` AS `purchase_ts`, DATE_FORMAT(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_purchase_timestamp`, '%Y-%m') AS `purchase_ym`, DATE(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_delivered_customer_date`) AS `delivered_date`, DATE(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_estimated_delivery_date`) AS `estimated_date`, CASE WHEN `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_delivered_customer_date` IS NOT NULL THEN 1 ELSE 0 END AS `delivered_actual_present`, `r`.`rep_review_score_d04` AS `rep_review_score_d04`, CASE WHEN `r`.`rep_review_score_d04` IS NOT NULL THEN 1 ELSE 0 END AS `score_rated`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`rep_review_score` AS `rep_review_score_dwd_max`, CASE WHEN `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_status` = 'delivered'\n             AND `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_delivered_customer_date` IS NOT NULL\n             AND `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_estimated_delivery_date` IS NOT NULL\n             AND `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_purchase_timestamp` IS NOT NULL\n             AND `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_delivered_customer_date` >= `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_purchase_timestamp`\n            THEN 1 ELSE 0 END AS `m13_eligible`, CASE WHEN `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_status` = 'delivered'\n             AND `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_delivered_customer_date` IS NOT NULL\n             AND `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_estimated_delivery_date` IS NOT NULL\n             AND `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_purchase_timestamp` IS NOT NULL\n             AND `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_delivered_customer_date` >= `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_purchase_timestamp`\n            THEN CASE WHEN DATE(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_delivered_customer_date`) > DATE(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_estimated_delivery_date`)\n                      THEN 'late' ELSE 'on_time' END\n       END AS `late_group`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`late_flag` AS `late_flag_dwd`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`delivery_duration_days` AS `delivery_duration_days`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`m13_excluded_reason` AS `m13_excluded_reason`\nFROM `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order` `o`\nLEFT JOIN `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dim_customer` `c` ON `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`c`.`customer_id` = `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`customer_id`\nLEFT JOIN (SELECT `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`t`.`order_id`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`t`.`review_score` AS `rep_review_score_d04`\n           FROM (SELECT `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_review`.`order_id`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_review`.`review_score`,\n                        ROW_NUMBER() OVER (PARTITION BY `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_review`.`order_id` ORDER BY\n                          CASE WHEN `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_review`.`review_answer_timestamp` IS NULL THEN 1 ELSE 0 END ASC,\n                          `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_review`.`review_answer_timestamp` DESC, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_review`.`review_key` DESC) AS `rn`\n                 FROM `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_review` WHERE `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_review`.`score_valid` = 1) `t`\n           WHERE `t`.`rn` = 1) `r` ON `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`r`.`order_id` = `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_id`;"
+  },
+  "m4_v_category_member": {
+   "ok": true,
+   "ddl": "CREATE VIEW `m4_v_category_member`\n(`order_id`,`category`,`translated_flag`)\n AS SELECT DISTINCT `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`.`order_id` AS `order_id`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`.`category` AS `category`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`.`translated_flag` AS `translated_flag`\nFROM `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`;"
+  },
+  "m4_v_review_evidence": {
+   "ok": true,
+   "ddl": "CREATE VIEW `m4_v_review_evidence`\n(`review_key`,`review_id`,`order_id`,`review_score`,`review_creation_date`,`review_answer_timestamp`,`index_doc_id`,`index_chunk_id`,`index_version`,`index_data_version`,`sanitized_text`,`index_ready`,`text_ready`)\n AS SELECT `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`r`.`review_key` AS `review_key`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`r`.`review_id` AS `review_id`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`r`.`order_id` AS `order_id`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`r`.`review_score` AS `review_score`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`r`.`review_creation_date` AS `review_creation_date`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`r`.`review_answer_timestamp` AS `review_answer_timestamp`, `internal`.`commerce_dw`.`m`.`doc_id` AS `index_doc_id`, `internal`.`commerce_dw`.`m`.`chunk_id` AS `index_chunk_id`, `internal`.`commerce_dw`.`m`.`index_version` AS `index_version`, `internal`.`commerce_dw`.`m`.`data_version` AS `index_data_version`, `internal`.`commerce_dw`.`t`.`sanitized_text` AS `sanitized_text`, CASE WHEN `internal`.`commerce_dw`.`m`.`review_key` IS NOT NULL THEN 1 ELSE 0 END AS `index_ready`, CASE WHEN `internal`.`commerce_dw`.`t`.`review_key` IS NOT NULL THEN 1 ELSE 0 END AS `text_ready`\nFROM `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_review` `r`\nLEFT JOIN `internal`.`commerce_dw`.`m4_review_index_map` `m` ON `internal`.`commerce_dw`.`m`.`review_key` = `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`r`.`review_key`\nLEFT JOIN `internal`.`commerce_dw`.`m4_review_sanitized_text` `t` ON `internal`.`commerce_dw`.`t`.`review_key` = `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`r`.`review_key`;"
+  },
+  "ads_v_category_monthly_d07": {
+   "ok": true,
+   "ddl": "CREATE VIEW `ads_v_category_monthly_d07`\n(`ym`,`category`,`translated_flag`,`amount`,`month_total`,`share`)\n AS SELECT `t`.`ym` AS `ym`, `t`.`category` AS `category`, MAX(`t`.`translated_flag`) AS `translated_flag`, SUM(`t`.`item_amount`) AS `amount`, SUM(SUM(`t`.`item_amount`)) OVER (PARTITION BY `t`.`ym`) AS `month_total`, SUM(`t`.`item_amount`) / SUM(SUM(`t`.`item_amount`)) OVER (PARTITION BY `t`.`ym`) AS `share`\nFROM (SELECT DATE_FORMAT(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_purchase_timestamp`, '%Y-%m') AS `ym`,\n             `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`b`.`category` AS `category`,\n             `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`b`.`translated_flag` AS `translated_flag`,\n             `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`b`.`item_amount` AS `item_amount`\n      FROM `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category` `b`\n      JOIN `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order` `o` ON `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_id` = `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`b`.`order_id`\n      WHERE `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`o`.`order_status` = 'delivered') `t`\nGROUP BY `t`.`ym`, `t`.`category`;"
+  }
+ },
+ "live_view_physical_targets": {
+  "dws_sales_monthly": [
+   "commerce_dw_cand_gb1bc516f5a49_r01"
+  ],
+  "dws_logistics_monthly": [
+   "commerce_dw_cand_gb1bc516f5a49_r01"
+  ],
+  "v_order_logistics": [
+   "commerce_dw_cand_gb1bc516f5a49_r01"
+  ],
+  "ads_v_category_ranking": [
+   "commerce_dw_cand_gb1bc516f5a49_r01"
+  ],
+  "ads_v_sales_overview": [
+   "commerce_dw"
+  ],
+  "m4_v_order_scope": [
+   "commerce_dw_cand_gb1bc516f5a49_r01"
+  ],
+  "m4_v_category_member": [
+   "commerce_dw_cand_gb1bc516f5a49_r01"
+  ],
+  "m4_v_review_evidence": [
+   "commerce_dw",
+   "commerce_dw_cand_gb1bc516f5a49_r01"
+  ],
+  "ads_v_category_monthly_d07": [
+   "commerce_dw_cand_gb1bc516f5a49_r01"
+  ]
+ },
+ "live_physical_tables": {
+  "_candidate_databases": [
+   "commerce_dw_cand_g4136598bc985_r01",
+   "commerce_dw_cand_g4201bdc9b6ee",
+   "commerce_dw_cand_g58bf3ccba676",
+   "commerce_dw_cand_g70bb02e27fe2_r01",
+   "commerce_dw_cand_g7d71e57c32d0",
+   "commerce_dw_cand_g879399a5afe5",
+   "commerce_dw_cand_g8f91b087e034",
+   "commerce_dw_cand_g92088f2dccd1",
+   "commerce_dw_cand_g92b4a7405007_r01",
+   "commerce_dw_cand_g9444b3dae6d1",
+   "commerce_dw_cand_g961ea140620f_r01",
+   "commerce_dw_cand_gb1bc516f5a49_r01",
+   "commerce_dw_cand_gbc42be083b98_r01",
+   "commerce_dw_cand_gd6028d621936",
+   "commerce_dw_cand_gdaddb8c6d5bf_r01",
+   "commerce_dw_cand_ge1826b2ec7c8",
+   "commerce_dw_cand_gf5a64b1025db",
+   "commerce_dw_cand_gfe87a4c5b4cd"
+  ],
+  "dwd_fact_order": {
+   "commerce_dw_cand_g4136598bc985_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_order` (\n  `order_id` varchar(64) NOT NULL,\n  `customer_id` varchar(64) NULL,\n  `order_status` varchar(32) NULL,\n  `order_purchase_timestamp` datetime NULL,\n  `order_delivered_customer_date` datetime NULL,\n  `order_estimated_delivery_date` date NULL,\n  `item_amount_sum` decimal(38,8) NULL,\n  `freight_amount_sum` decimal(38,8) NULL,\n  `payment_amount_sum` decimal(38,8) NULL,\n  `item_rows` int NULL,\n  `payment_rows` int NULL,\n  `review_rows` int NULL,\n  `rep_review_score` double NULL,\n  `has_items` tinyint NULL,\n  `has_payments` tinyint NULL,\n  `has_reviews` tinyint NULL,\n  `quality_flags` varchar(128) NULL,\n  `late_flag` tinyint NULL,\n  `delivery_duration_days` int NULL,\n  `m13_excluded_reason` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`order_id`)\nDISTRIBUTED BY HASH(`order_id`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g4201bdc9b6ee": {
+    "ok": false,
+    "error": "DatabaseError"
+   },
+   "commerce_dw_cand_g58bf3ccba676": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_order` (\n  `order_id` varchar(64) NOT NULL,\n  `customer_id` varchar(64) NULL,\n  `order_status` varchar(32) NULL,\n  `order_purchase_timestamp` datetime NULL,\n  `order_delivered_customer_date` datetime NULL,\n  `order_estimated_delivery_date` date NULL,\n  `item_amount_sum` decimal(38,8) NULL,\n  `freight_amount_sum` decimal(38,8) NULL,\n  `payment_amount_sum` decimal(38,8) NULL,\n  `item_rows` int NULL,\n  `payment_rows` int NULL,\n  `review_rows` int NULL,\n  `rep_review_score` double NULL,\n  `has_items` tinyint NULL,\n  `has_payments` tinyint NULL,\n  `has_reviews` tinyint NULL,\n  `quality_flags` varchar(128) NULL,\n  `late_flag` tinyint NULL,\n  `delivery_duration_days` int NULL,\n  `m13_excluded_reason` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`order_id`)\nDISTRIBUTED BY HASH(`order_id`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g70bb02e27fe2_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_order` (\n  `order_id` varchar(64) NOT NULL,\n  `customer_id` varchar(64) NULL,\n  `order_status` varchar(32) NULL,\n  `order_purchase_timestamp` datetime NULL,\n  `order_delivered_customer_date` datetime NULL,\n  `order_estimated_delivery_date` date NULL,\n  `item_amount_sum` decimal(38,8) NULL,\n  `freight_amount_sum` decimal(38,8) NULL,\n  `payment_amount_sum` decimal(38,8) NULL,\n  `item_rows` int NULL,\n  `payment_rows` int NULL,\n  `review_rows` int NULL,\n  `rep_review_score` double NULL,\n  `has_items` tinyint NULL,\n  `has_payments` tinyint NULL,\n  `has_reviews` tinyint NULL,\n  `quality_flags` varchar(128) NULL,\n  `late_flag` tinyint NULL,\n  `delivery_duration_days` int NULL,\n  `m13_excluded_reason` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`order_id`)\nDISTRIBUTED BY HASH(`order_id`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g7d71e57c32d0": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_order` (\n  `order_id` varchar(64) NOT NULL,\n  `customer_id` varchar(64) NULL,\n  `order_status` varchar(32) NULL,\n  `order_purchase_timestamp` datetime NULL,\n  `order_delivered_customer_date` datetime NULL,\n  `order_estimated_delivery_date` date NULL,\n  `item_amount_sum` decimal(38,8) NULL,\n  `freight_amount_sum` decimal(38,8) NULL,\n  `payment_amount_sum` decimal(38,8) NULL,\n  `item_rows` int NULL,\n  `payment_rows` int NULL,\n  `review_rows` int NULL,\n  `rep_review_score` double NULL,\n  `has_items` tinyint NULL,\n  `has_payments` tinyint NULL,\n  `has_reviews` tinyint NULL,\n  `quality_flags` varchar(128) NULL,\n  `late_flag` tinyint NULL,\n  `delivery_duration_days` int NULL,\n  `m13_excluded_reason` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`order_id`)\nDISTRIBUTED BY HASH(`order_id`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g879399a5afe5": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_order` (\n  `order_id` varchar(64) NOT NULL,\n  `customer_id` varchar(64) NULL,\n  `order_status` varchar(32) NULL,\n  `order_purchase_timestamp` datetime NULL,\n  `order_delivered_customer_date` datetime NULL,\n  `order_estimated_delivery_date` date NULL,\n  `item_amount_sum` decimal(38,8) NULL,\n  `freight_amount_sum` decimal(38,8) NULL,\n  `payment_amount_sum` decimal(38,8) NULL,\n  `item_rows` int NULL,\n  `payment_rows` int NULL,\n  `review_rows` int NULL,\n  `rep_review_score` double NULL,\n  `has_items` tinyint NULL,\n  `has_payments` tinyint NULL,\n  `has_reviews` tinyint NULL,\n  `quality_flags` varchar(128) NULL,\n  `late_flag` tinyint NULL,\n  `delivery_duration_days` int NULL,\n  `m13_excluded_reason` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`order_id`)\nDISTRIBUTED BY HASH(`order_id`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g8f91b087e034": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_order` (\n  `order_id` varchar(64) NOT NULL,\n  `customer_id` varchar(64) NULL,\n  `order_status` varchar(32) NULL,\n  `order_purchase_timestamp` datetime NULL,\n  `order_delivered_customer_date` datetime NULL,\n  `order_estimated_delivery_date` date NULL,\n  `item_amount_sum` decimal(38,8) NULL,\n  `freight_amount_sum` decimal(38,8) NULL,\n  `payment_amount_sum` decimal(38,8) NULL,\n  `item_rows` int NULL,\n  `payment_rows` int NULL,\n  `review_rows` int NULL,\n  `rep_review_score` double NULL,\n  `has_items` tinyint NULL,\n  `has_payments` tinyint NULL,\n  `has_reviews` tinyint NULL,\n  `quality_flags` varchar(128) NULL,\n  `late_flag` tinyint NULL,\n  `delivery_duration_days` int NULL,\n  `m13_excluded_reason` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`order_id`)\nDISTRIBUTED BY HASH(`order_id`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g92088f2dccd1": {
+    "ok": false,
+    "error": "DatabaseError"
+   },
+   "commerce_dw_cand_g92b4a7405007_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_order` (\n  `order_id` varchar(64) NOT NULL,\n  `customer_id` varchar(64) NULL,\n  `order_status` varchar(32) NULL,\n  `order_purchase_timestamp` datetime NULL,\n  `order_delivered_customer_date` datetime NULL,\n  `order_estimated_delivery_date` date NULL,\n  `item_amount_sum` decimal(38,8) NULL,\n  `freight_amount_sum` decimal(38,8) NULL,\n  `payment_amount_sum` decimal(38,8) NULL,\n  `item_rows` int NULL,\n  `payment_rows` int NULL,\n  `review_rows` int NULL,\n  `rep_review_score` double NULL,\n  `has_items` tinyint NULL,\n  `has_payments` tinyint NULL,\n  `has_reviews` tinyint NULL,\n  `quality_flags` varchar(128) NULL,\n  `late_flag` tinyint NULL,\n  `delivery_duration_days` int NULL,\n  `m13_excluded_reason` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`order_id`)\nDISTRIBUTED BY HASH(`order_id`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g9444b3dae6d1": {
+    "ok": false,
+    "error": "DatabaseError"
+   },
+   "commerce_dw_cand_g961ea140620f_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_order` (\n  `order_id` varchar(64) NOT NULL,\n  `customer_id` varchar(64) NULL,\n  `order_status` varchar(32) NULL,\n  `order_purchase_timestamp` datetime NULL,\n  `order_delivered_customer_date` datetime NULL,\n  `order_estimated_delivery_date` date NULL,\n  `item_amount_sum` decimal(38,8) NULL,\n  `freight_amount_sum` decimal(38,8) NULL,\n  `payment_amount_sum` decimal(38,8) NULL,\n  `item_rows` int NULL,\n  `payment_rows` int NULL,\n  `review_rows` int NULL,\n  `rep_review_score` double NULL,\n  `has_items` tinyint NULL,\n  `has_payments` tinyint NULL,\n  `has_reviews` tinyint NULL,\n  `quality_flags` varchar(128) NULL,\n  `late_flag` tinyint NULL,\n  `delivery_duration_days` int NULL,\n  `m13_excluded_reason` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`order_id`)\nDISTRIBUTED BY HASH(`order_id`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gb1bc516f5a49_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_order` (\n  `order_id` varchar(64) NOT NULL,\n  `customer_id` varchar(64) NULL,\n  `order_status` varchar(32) NULL,\n  `order_purchase_timestamp` datetime NULL,\n  `order_delivered_customer_date` datetime NULL,\n  `order_estimated_delivery_date` date NULL,\n  `item_amount_sum` decimal(38,8) NULL,\n  `freight_amount_sum` decimal(38,8) NULL,\n  `payment_amount_sum` decimal(38,8) NULL,\n  `item_rows` int NULL,\n  `payment_rows` int NULL,\n  `review_rows` int NULL,\n  `rep_review_score` double NULL,\n  `has_items` tinyint NULL,\n  `has_payments` tinyint NULL,\n  `has_reviews` tinyint NULL,\n  `quality_flags` varchar(128) NULL,\n  `late_flag` tinyint NULL,\n  `delivery_duration_days` int NULL,\n  `m13_excluded_reason` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`order_id`)\nDISTRIBUTED BY HASH(`order_id`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gbc42be083b98_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_order` (\n  `order_id` varchar(64) NOT NULL,\n  `customer_id` varchar(64) NULL,\n  `order_status` varchar(32) NULL,\n  `order_purchase_timestamp` datetime NULL,\n  `order_delivered_customer_date` datetime NULL,\n  `order_estimated_delivery_date` date NULL,\n  `item_amount_sum` decimal(38,8) NULL,\n  `freight_amount_sum` decimal(38,8) NULL,\n  `payment_amount_sum` decimal(38,8) NULL,\n  `item_rows` int NULL,\n  `payment_rows` int NULL,\n  `review_rows` int NULL,\n  `rep_review_score` double NULL,\n  `has_items` tinyint NULL,\n  `has_payments` tinyint NULL,\n  `has_reviews` tinyint NULL,\n  `quality_flags` varchar(128) NULL,\n  `late_flag` tinyint NULL,\n  `delivery_duration_days` int NULL,\n  `m13_excluded_reason` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`order_id`)\nDISTRIBUTED BY HASH(`order_id`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gd6028d621936": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_order` (\n  `order_id` varchar(64) NOT NULL,\n  `customer_id` varchar(64) NULL,\n  `order_status` varchar(32) NULL,\n  `order_purchase_timestamp` datetime NULL,\n  `order_delivered_customer_date` datetime NULL,\n  `order_estimated_delivery_date` date NULL,\n  `item_amount_sum` decimal(38,8) NULL,\n  `freight_amount_sum` decimal(38,8) NULL,\n  `payment_amount_sum` decimal(38,8) NULL,\n  `item_rows` int NULL,\n  `payment_rows` int NULL,\n  `review_rows` int NULL,\n  `rep_review_score` double NULL,\n  `has_items` tinyint NULL,\n  `has_payments` tinyint NULL,\n  `has_reviews` tinyint NULL,\n  `quality_flags` varchar(128) NULL,\n  `late_flag` tinyint NULL,\n  `delivery_duration_days` int NULL,\n  `m13_excluded_reason` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`order_id`)\nDISTRIBUTED BY HASH(`order_id`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gdaddb8c6d5bf_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_order` (\n  `order_id` varchar(64) NOT NULL,\n  `customer_id` varchar(64) NULL,\n  `order_status` varchar(32) NULL,\n  `order_purchase_timestamp` datetime NULL,\n  `order_delivered_customer_date` datetime NULL,\n  `order_estimated_delivery_date` date NULL,\n  `item_amount_sum` decimal(38,8) NULL,\n  `freight_amount_sum` decimal(38,8) NULL,\n  `payment_amount_sum` decimal(38,8) NULL,\n  `item_rows` int NULL,\n  `payment_rows` int NULL,\n  `review_rows` int NULL,\n  `rep_review_score` double NULL,\n  `has_items` tinyint NULL,\n  `has_payments` tinyint NULL,\n  `has_reviews` tinyint NULL,\n  `quality_flags` varchar(128) NULL,\n  `late_flag` tinyint NULL,\n  `delivery_duration_days` int NULL,\n  `m13_excluded_reason` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`order_id`)\nDISTRIBUTED BY HASH(`order_id`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_ge1826b2ec7c8": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_order` (\n  `order_id` varchar(64) NOT NULL,\n  `customer_id` varchar(64) NULL,\n  `order_status` varchar(32) NULL,\n  `order_purchase_timestamp` datetime NULL,\n  `order_delivered_customer_date` datetime NULL,\n  `order_estimated_delivery_date` date NULL,\n  `item_amount_sum` decimal(38,8) NULL,\n  `freight_amount_sum` decimal(38,8) NULL,\n  `payment_amount_sum` decimal(38,8) NULL,\n  `item_rows` int NULL,\n  `payment_rows` int NULL,\n  `review_rows` int NULL,\n  `rep_review_score` double NULL,\n  `has_items` tinyint NULL,\n  `has_payments` tinyint NULL,\n  `has_reviews` tinyint NULL,\n  `quality_flags` varchar(128) NULL,\n  `late_flag` tinyint NULL,\n  `delivery_duration_days` int NULL,\n  `m13_excluded_reason` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`order_id`)\nDISTRIBUTED BY HASH(`order_id`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gf5a64b1025db": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_order` (\n  `order_id` varchar(64) NOT NULL,\n  `customer_id` varchar(64) NULL,\n  `order_status` varchar(32) NULL,\n  `order_purchase_timestamp` datetime NULL,\n  `order_delivered_customer_date` datetime NULL,\n  `order_estimated_delivery_date` date NULL,\n  `item_amount_sum` decimal(38,8) NULL,\n  `freight_amount_sum` decimal(38,8) NULL,\n  `payment_amount_sum` decimal(38,8) NULL,\n  `item_rows` int NULL,\n  `payment_rows` int NULL,\n  `review_rows` int NULL,\n  `rep_review_score` double NULL,\n  `has_items` tinyint NULL,\n  `has_payments` tinyint NULL,\n  `has_reviews` tinyint NULL,\n  `quality_flags` varchar(128) NULL,\n  `late_flag` tinyint NULL,\n  `delivery_duration_days` int NULL,\n  `m13_excluded_reason` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`order_id`)\nDISTRIBUTED BY HASH(`order_id`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gfe87a4c5b4cd": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_order` (\n  `order_id` varchar(64) NOT NULL,\n  `customer_id` varchar(64) NULL,\n  `order_status` varchar(32) NULL,\n  `order_purchase_timestamp` datetime NULL,\n  `order_delivered_customer_date` datetime NULL,\n  `order_estimated_delivery_date` date NULL,\n  `item_amount_sum` decimal(38,8) NULL,\n  `freight_amount_sum` decimal(38,8) NULL,\n  `payment_amount_sum` decimal(38,8) NULL,\n  `item_rows` int NULL,\n  `payment_rows` int NULL,\n  `review_rows` int NULL,\n  `rep_review_score` double NULL,\n  `has_items` tinyint NULL,\n  `has_payments` tinyint NULL,\n  `has_reviews` tinyint NULL,\n  `quality_flags` varchar(128) NULL,\n  `late_flag` tinyint NULL,\n  `delivery_duration_days` int NULL,\n  `m13_excluded_reason` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`order_id`)\nDISTRIBUTED BY HASH(`order_id`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   }
+  },
+  "dwd_fact_review": {
+   "commerce_dw_cand_g4136598bc985_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_review` (\n  `review_key` varchar(64) NOT NULL,\n  `review_id` varchar(64) NULL,\n  `order_id` varchar(64) NULL,\n  `review_score` int NULL,\n  `review_comment_title` varchar(255) NULL,\n  `review_comment_message` text NULL,\n  `review_creation_date` datetime NULL,\n  `review_answer_timestamp` datetime NULL,\n  `score_valid` tinyint NULL,\n  `source_file` varchar(64) NULL,\n  `source_row_no` int NULL,\n  `batch_id` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`review_key`)\nDISTRIBUTED BY HASH(`review_key`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g4201bdc9b6ee": {
+    "ok": false,
+    "error": "DatabaseError"
+   },
+   "commerce_dw_cand_g58bf3ccba676": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_review` (\n  `review_key` varchar(64) NOT NULL,\n  `review_id` varchar(64) NULL,\n  `order_id` varchar(64) NULL,\n  `review_score` int NULL,\n  `review_comment_title` varchar(255) NULL,\n  `review_comment_message` text NULL,\n  `review_creation_date` datetime NULL,\n  `review_answer_timestamp` datetime NULL,\n  `score_valid` tinyint NULL,\n  `source_file` varchar(64) NULL,\n  `source_row_no` int NULL,\n  `batch_id` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`review_key`)\nDISTRIBUTED BY HASH(`review_key`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g70bb02e27fe2_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_review` (\n  `review_key` varchar(64) NOT NULL,\n  `review_id` varchar(64) NULL,\n  `order_id` varchar(64) NULL,\n  `review_score` int NULL,\n  `review_comment_title` varchar(255) NULL,\n  `review_comment_message` text NULL,\n  `review_creation_date` datetime NULL,\n  `review_answer_timestamp` datetime NULL,\n  `score_valid` tinyint NULL,\n  `source_file` varchar(64) NULL,\n  `source_row_no` int NULL,\n  `batch_id` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`review_key`)\nDISTRIBUTED BY HASH(`review_key`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g7d71e57c32d0": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_review` (\n  `review_key` varchar(64) NOT NULL,\n  `review_id` varchar(64) NULL,\n  `order_id` varchar(64) NULL,\n  `review_score` int NULL,\n  `review_comment_title` varchar(255) NULL,\n  `review_comment_message` text NULL,\n  `review_creation_date` datetime NULL,\n  `review_answer_timestamp` datetime NULL,\n  `score_valid` tinyint NULL,\n  `source_file` varchar(64) NULL,\n  `source_row_no` int NULL,\n  `batch_id` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`review_key`)\nDISTRIBUTED BY HASH(`review_key`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g879399a5afe5": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_review` (\n  `review_key` varchar(64) NOT NULL,\n  `review_id` varchar(64) NULL,\n  `order_id` varchar(64) NULL,\n  `review_score` int NULL,\n  `review_comment_title` varchar(255) NULL,\n  `review_comment_message` text NULL,\n  `review_creation_date` datetime NULL,\n  `review_answer_timestamp` datetime NULL,\n  `score_valid` tinyint NULL,\n  `source_file` varchar(64) NULL,\n  `source_row_no` int NULL,\n  `batch_id` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`review_key`)\nDISTRIBUTED BY HASH(`review_key`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g8f91b087e034": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_review` (\n  `review_key` varchar(64) NOT NULL,\n  `review_id` varchar(64) NULL,\n  `order_id` varchar(64) NULL,\n  `review_score` int NULL,\n  `review_comment_title` varchar(255) NULL,\n  `review_comment_message` text NULL,\n  `review_creation_date` datetime NULL,\n  `review_answer_timestamp` datetime NULL,\n  `score_valid` tinyint NULL,\n  `source_file` varchar(64) NULL,\n  `source_row_no` int NULL,\n  `batch_id` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`review_key`)\nDISTRIBUTED BY HASH(`review_key`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g92088f2dccd1": {
+    "ok": false,
+    "error": "DatabaseError"
+   },
+   "commerce_dw_cand_g92b4a7405007_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_review` (\n  `review_key` varchar(64) NOT NULL,\n  `review_id` varchar(64) NULL,\n  `order_id` varchar(64) NULL,\n  `review_score` int NULL,\n  `review_comment_title` varchar(255) NULL,\n  `review_comment_message` text NULL,\n  `review_creation_date` datetime NULL,\n  `review_answer_timestamp` datetime NULL,\n  `score_valid` tinyint NULL,\n  `source_file` varchar(64) NULL,\n  `source_row_no` int NULL,\n  `batch_id` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`review_key`)\nDISTRIBUTED BY HASH(`review_key`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g9444b3dae6d1": {
+    "ok": false,
+    "error": "DatabaseError"
+   },
+   "commerce_dw_cand_g961ea140620f_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_review` (\n  `review_key` varchar(64) NOT NULL,\n  `review_id` varchar(64) NULL,\n  `order_id` varchar(64) NULL,\n  `review_score` int NULL,\n  `review_comment_title` varchar(255) NULL,\n  `review_comment_message` text NULL,\n  `review_creation_date` datetime NULL,\n  `review_answer_timestamp` datetime NULL,\n  `score_valid` tinyint NULL,\n  `source_file` varchar(64) NULL,\n  `source_row_no` int NULL,\n  `batch_id` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`review_key`)\nDISTRIBUTED BY HASH(`review_key`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gb1bc516f5a49_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_review` (\n  `review_key` varchar(64) NOT NULL,\n  `review_id` varchar(64) NULL,\n  `order_id` varchar(64) NULL,\n  `review_score` int NULL,\n  `review_comment_title` varchar(255) NULL,\n  `review_comment_message` text NULL,\n  `review_creation_date` datetime NULL,\n  `review_answer_timestamp` datetime NULL,\n  `score_valid` tinyint NULL,\n  `source_file` varchar(64) NULL,\n  `source_row_no` int NULL,\n  `batch_id` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`review_key`)\nDISTRIBUTED BY HASH(`review_key`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gbc42be083b98_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_review` (\n  `review_key` varchar(64) NOT NULL,\n  `review_id` varchar(64) NULL,\n  `order_id` varchar(64) NULL,\n  `review_score` int NULL,\n  `review_comment_title` varchar(255) NULL,\n  `review_comment_message` text NULL,\n  `review_creation_date` datetime NULL,\n  `review_answer_timestamp` datetime NULL,\n  `score_valid` tinyint NULL,\n  `source_file` varchar(64) NULL,\n  `source_row_no` int NULL,\n  `batch_id` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`review_key`)\nDISTRIBUTED BY HASH(`review_key`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gd6028d621936": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_review` (\n  `review_key` varchar(64) NOT NULL,\n  `review_id` varchar(64) NULL,\n  `order_id` varchar(64) NULL,\n  `review_score` int NULL,\n  `review_comment_title` varchar(255) NULL,\n  `review_comment_message` text NULL,\n  `review_creation_date` datetime NULL,\n  `review_answer_timestamp` datetime NULL,\n  `score_valid` tinyint NULL,\n  `source_file` varchar(64) NULL,\n  `source_row_no` int NULL,\n  `batch_id` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`review_key`)\nDISTRIBUTED BY HASH(`review_key`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gdaddb8c6d5bf_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_review` (\n  `review_key` varchar(64) NOT NULL,\n  `review_id` varchar(64) NULL,\n  `order_id` varchar(64) NULL,\n  `review_score` int NULL,\n  `review_comment_title` varchar(255) NULL,\n  `review_comment_message` text NULL,\n  `review_creation_date` datetime NULL,\n  `review_answer_timestamp` datetime NULL,\n  `score_valid` tinyint NULL,\n  `source_file` varchar(64) NULL,\n  `source_row_no` int NULL,\n  `batch_id` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`review_key`)\nDISTRIBUTED BY HASH(`review_key`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_ge1826b2ec7c8": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_review` (\n  `review_key` varchar(64) NOT NULL,\n  `review_id` varchar(64) NULL,\n  `order_id` varchar(64) NULL,\n  `review_score` int NULL,\n  `review_comment_title` varchar(255) NULL,\n  `review_comment_message` text NULL,\n  `review_creation_date` datetime NULL,\n  `review_answer_timestamp` datetime NULL,\n  `score_valid` tinyint NULL,\n  `source_file` varchar(64) NULL,\n  `source_row_no` int NULL,\n  `batch_id` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`review_key`)\nDISTRIBUTED BY HASH(`review_key`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gf5a64b1025db": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_review` (\n  `review_key` varchar(64) NOT NULL,\n  `review_id` varchar(64) NULL,\n  `order_id` varchar(64) NULL,\n  `review_score` int NULL,\n  `review_comment_title` varchar(255) NULL,\n  `review_comment_message` text NULL,\n  `review_creation_date` datetime NULL,\n  `review_answer_timestamp` datetime NULL,\n  `score_valid` tinyint NULL,\n  `source_file` varchar(64) NULL,\n  `source_row_no` int NULL,\n  `batch_id` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`review_key`)\nDISTRIBUTED BY HASH(`review_key`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gfe87a4c5b4cd": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dwd_fact_review` (\n  `review_key` varchar(64) NOT NULL,\n  `review_id` varchar(64) NULL,\n  `order_id` varchar(64) NULL,\n  `review_score` int NULL,\n  `review_comment_title` varchar(255) NULL,\n  `review_comment_message` text NULL,\n  `review_creation_date` datetime NULL,\n  `review_answer_timestamp` datetime NULL,\n  `score_valid` tinyint NULL,\n  `source_file` varchar(64) NULL,\n  `source_row_no` int NULL,\n  `batch_id` varchar(32) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`review_key`)\nDISTRIBUTED BY HASH(`review_key`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   }
+  },
+  "dws_logistics_monthly_v1": {
+   "commerce_dw_cand_g4136598bc985_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dws_logistics_monthly_v1` (\n  `ym` varchar(7) NOT NULL,\n  `late_orders` int NULL,\n  `base_orders` int NULL,\n  `late_rate_raw` decimal(38,10) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`ym`)\nDISTRIBUTED BY HASH(`ym`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g4201bdc9b6ee": {
+    "ok": false,
+    "error": "DatabaseError"
+   },
+   "commerce_dw_cand_g58bf3ccba676": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dws_logistics_monthly_v1` (\n  `ym` varchar(7) NOT NULL,\n  `late_orders` int NULL,\n  `base_orders` int NULL,\n  `late_rate_raw` decimal(38,10) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`ym`)\nDISTRIBUTED BY HASH(`ym`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g70bb02e27fe2_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dws_logistics_monthly_v1` (\n  `ym` varchar(7) NOT NULL,\n  `late_orders` int NULL,\n  `base_orders` int NULL,\n  `late_rate_raw` decimal(38,10) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`ym`)\nDISTRIBUTED BY HASH(`ym`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g7d71e57c32d0": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dws_logistics_monthly_v1` (\n  `ym` varchar(7) NOT NULL,\n  `late_orders` int NULL,\n  `base_orders` int NULL,\n  `late_rate_raw` decimal(38,10) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`ym`)\nDISTRIBUTED BY HASH(`ym`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g879399a5afe5": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dws_logistics_monthly_v1` (\n  `ym` varchar(7) NOT NULL,\n  `late_orders` int NULL,\n  `base_orders` int NULL,\n  `late_rate_raw` decimal(38,10) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`ym`)\nDISTRIBUTED BY HASH(`ym`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g8f91b087e034": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dws_logistics_monthly_v1` (\n  `ym` varchar(7) NOT NULL,\n  `late_orders` int NULL,\n  `base_orders` int NULL,\n  `late_rate_raw` decimal(38,10) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`ym`)\nDISTRIBUTED BY HASH(`ym`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g92088f2dccd1": {
+    "ok": false,
+    "error": "DatabaseError"
+   },
+   "commerce_dw_cand_g92b4a7405007_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dws_logistics_monthly_v1` (\n  `ym` varchar(7) NOT NULL,\n  `late_orders` int NULL,\n  `base_orders` int NULL,\n  `late_rate_raw` decimal(38,10) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`ym`)\nDISTRIBUTED BY HASH(`ym`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_g9444b3dae6d1": {
+    "ok": false,
+    "error": "DatabaseError"
+   },
+   "commerce_dw_cand_g961ea140620f_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dws_logistics_monthly_v1` (\n  `ym` varchar(7) NOT NULL,\n  `late_orders` int NULL,\n  `base_orders` int NULL,\n  `late_rate_raw` decimal(38,10) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`ym`)\nDISTRIBUTED BY HASH(`ym`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gb1bc516f5a49_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dws_logistics_monthly_v1` (\n  `ym` varchar(7) NOT NULL,\n  `late_orders` int NULL,\n  `base_orders` int NULL,\n  `late_rate_raw` decimal(38,10) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`ym`)\nDISTRIBUTED BY HASH(`ym`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gbc42be083b98_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dws_logistics_monthly_v1` (\n  `ym` varchar(7) NOT NULL,\n  `late_orders` int NULL,\n  `base_orders` int NULL,\n  `late_rate_raw` decimal(38,10) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`ym`)\nDISTRIBUTED BY HASH(`ym`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gd6028d621936": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dws_logistics_monthly_v1` (\n  `ym` varchar(7) NOT NULL,\n  `late_orders` int NULL,\n  `base_orders` int NULL,\n  `late_rate_raw` decimal(38,10) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`ym`)\nDISTRIBUTED BY HASH(`ym`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gdaddb8c6d5bf_r01": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dws_logistics_monthly_v1` (\n  `ym` varchar(7) NOT NULL,\n  `late_orders` int NULL,\n  `base_orders` int NULL,\n  `late_rate_raw` decimal(38,10) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`ym`)\nDISTRIBUTED BY HASH(`ym`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_ge1826b2ec7c8": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dws_logistics_monthly_v1` (\n  `ym` varchar(7) NOT NULL,\n  `late_orders` int NULL,\n  `base_orders` int NULL,\n  `late_rate_raw` decimal(38,10) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`ym`)\nDISTRIBUTED BY HASH(`ym`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gf5a64b1025db": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dws_logistics_monthly_v1` (\n  `ym` varchar(7) NOT NULL,\n  `late_orders` int NULL,\n  `base_orders` int NULL,\n  `late_rate_raw` decimal(38,10) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`ym`)\nDISTRIBUTED BY HASH(`ym`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   },
+   "commerce_dw_cand_gfe87a4c5b4cd": {
+    "ok": true,
+    "ddl_head": "CREATE TABLE `dws_logistics_monthly_v1` (\n  `ym` varchar(7) NOT NULL,\n  `late_orders` int NULL,\n  `base_orders` int NULL,\n  `late_rate_raw` decimal(38,10) NULL\n) ENGINE=OLAP\nDUPLICATE KEY(`ym`)\nDISTRIBUTED BY HASH(`ym`) BUCKETS 3\nPROPERTIES (\n\"replication_allocation\" = \"tag.location.default: 1\",\n\"min_load_replica_num\" = \"-1\",\n\"is_being_synced\" = \"false\",\n\"storage_medium\" = \"hdd\",\n\"storage_format\" = \"V2\",\n\"inverted_index_storage_format\" = \"V3\",\n\"light_schema_change\" = \"true\",\n\"disable_auto_compaction\" = \"false\",\n\"group_commit_interval_ms\" = \"10000\",\n\"group_commit_data_bytes\" = \"134217728\"\n);"
+   }
+  }
+ },
+ "repo_definitions_sha256": {
+  "services/sql/m4_order_scope.sql": "e9134a789178db23941be49f2612ea7e65a5fcd302dbd59bb62a0dbcb0634cec",
+  "services/sql/m4_category_member.sql": "0bf4ed25451ea5c4540395f1757b3195591fb8e9baa4227c217aedc29feffb4e",
+  "services/sql/m4_review_evidence.sql": "3a6b9a892126e1ae0eb5308935f8162eb23c530411a450bd2d5d69160942c225",
+  "warehouse/sql/doris/ddl_commerce_dw.sql": "c450a8906f4992d3675bb93b319b223bfc23ce1abd2b5eaaea0cd147e9277074"
+ },
+ "taken_utc": "2026-12-13T05:30:53Z"
+}

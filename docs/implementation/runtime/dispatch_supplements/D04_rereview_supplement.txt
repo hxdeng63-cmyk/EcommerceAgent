@@ -1,0 +1,5 @@
+root窄问题核实已完成（辅助代码审计，不替代flash审批）：真实mapping共99224行，distinct source_ordinal=99224、distinct review_key=99224，逐行expected rk_{源SHA256前16}_{index:06d}全99224一致；ordinal==index全99224一致；重复key/ordinal=0。789组重复review_id为764组2行+25组3行，1603行共额外814行，各自真实ordinal不同。
+审查临时脚本 C:/Users/Administrator/AppData/Local/Temp/d04_review/src2.py:12 的 setdefault(review_id,ordinal) 压扁，:13反投影制造814假差异；revdup.py:17/23及revcalc.py:20也用非唯一review_id作dict。执行器 C:/Users/Administrator/AppData/Local/Temp/d04_exec.py:151-154 是正确enumerate源序；D03 profile_sources.py:455 正确按ordinal建索引。请保持DS02/D03与执行器正确实现，不为N-02伪问题去改数据或降低唯一性声明。你可独立以原始逻辑行索引复核后记录，root会把该事实交同一flash纠正审查记录；不能写审批文件。
+复审需独立纠正N-02审查脚本的投影错误：按source_ordinal/真实逻辑行index读取全部99224条，不得用review_id作dict；参考root辅助记录 docs/implementation/runtime/D04_review_key_supporting_audit.json，仅当你自己复算也成立再更新N-02当前判定和历史订正。不要改已批DS02/D03。
+同时核对root授权的原V1契约落实：M10月份可比标志真实用于SQL而非只备注；M13时间异常规则在两侧计算生效且有排除计数；D07所需最小M11/品类贡献规则已注册、真实对账。未实现的其他M编码明确not_implemented，不要求本轮做全20项。
+按本次真实改动面增量核验；已验且hash未变的源/geo/D03保护证据可复用，不重新做整套D03。审批记录简洁，保留关键期望/实际/结论、证据路径/hash与各轮历史摘要，不复制大段原始输出；用小型Python文件生成JSON/MD，避免超长PowerShell内联命令。

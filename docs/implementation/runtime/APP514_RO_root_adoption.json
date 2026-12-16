@@ -1,0 +1,166 @@
+{
+  "stage": "APP514-RO",
+  "verdict": "pass",
+  "approval_scope": "actual local readonly account10SELECT, valid denied-write fixture, exact cleanup and ready final application factory only",
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "producer_actual_closed_turn": 11,
+  "producer_native_model": {
+    "provider": "yijing",
+    "model": "glm-5.4"
+  },
+  "reviewer_session": "session-3e229c1a-c0bf-4d73-8565-145bd3d6c726",
+  "reviewer_actual_closed_turn": 9,
+  "reviewer_native_model": {
+    "provider": "yijing",
+    "model": "glm-5.3-flash"
+  },
+  "reviewer_tier": "flash",
+  "review": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_fixture_review_v1\\review.json",
+  "review_sha256": "339140de2d7971040a520ed6db0bf535dddbac41ae28b1936e3af9f0c3ae6c55",
+  "stopped_manifest": "docs/implementation/runtime/APP514_RO_FIXTURE_EXEC_stopped_manifest.json",
+  "stopped_manifest_sha256": "7b7819e496d84912f3c4c64044a8ae0b91e04b62779bacbb2bd9ca60afc4a1aa",
+  "execution_grant": "docs/implementation/runtime/APP514_RO_FIXTURE_EXEC_grant.json",
+  "execution_grant_sha256": "d6c95970989b145e4e4a39a267b18bbf765daf7fc51d2a634b1c05978a95ea26",
+  "plan_sha256": "f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33",
+  "verified_frozen_files": 17,
+  "verified_immutable_witnesses": 89,
+  "verified_direct_fingerprints": 33,
+  "root_manifest_fingerprint_resolution": null,
+  "independent_checks": [
+    {
+      "id": "frozen_docs_3_exact_bytes",
+      "ok": true
+    },
+    {
+      "id": "freeze_17_89_byte_exact",
+      "ok": true
+    },
+    {
+      "id": "grant_scope_exact",
+      "ok": true,
+      "note": "grant pins plan_sha f92a5562 + identity commerce_dev514_ro@172.20.0.1 + temp db/table + one_execution_only + application probes exactly DELETE k=1 / UPDATE v=v+1 WHERE k=1 + root setup/cleanup SQL lists + final_allowed_select_objects == original 10; G4_root_approved=false (root gate), business warehouse mutation=false, replay/user-creation=false"
+    },
+    {
+      "id": "pre_a_fetch_sha_verified",
+      "ok": true,
+      "note": "DeleteFromUsingCommand.java fetched at commit 917b20be838, sha f351b09c... == declared (113 lines)"
+    },
+    {
+      "id": "pre_a_independent_line_check",
+      "ok": true,
+      "note": "INDEPENDENT read: DeleteFromUsingCommand extends DeleteFromCommand and OVERRIDES run() (L54-75) WITHOUT setSkipAuth; L72-74 delegates to InsertIntoTableCommand(completeQueryPlan(...)) whose LOAD auth (checkTblPriv PrivPredicate.LOAD -> ERR_TABLEACCESS_DENIED LOAD) sits at L269-277 BEFORE BuildInsertExecutorResult execution; checkTargetTable override requires UNIQUE_KEYS. MOW-path LOAD auth precedes execution -> PRE-A CLOSED"
+    },
+    {
+      "id": "journal_sequence_exact",
+      "ok": true,
+      "note": "29 entries: PRECHECK_DB absent+grants-baseline -> root CREATE DATABASE/TABLE(UNIQUE MOW)/INSERT synthetic (1,0)/GRANT SELECT_PRIV probe-only -> SETUP_READBACK rows (1,0) grants_during 11 -> NEWUSER_PRE_PROBE identity+rows -> DELETE k=1 permission_denied (LOAD command denied) -> UPDATE v=v+1 WHERE k=1 permission_denied (LOAD command denied) -> POST_PROBE rows still (1,0) -> CLEANUP_PRECHECK -> REVOKE/DROP TABLE/DROP DATABASE ok -> POST_CLEANUP grants back to builtin-exact -> PROFILE_PROMOTED -> FINAL_CHECK M01 856077.86 -> RUN_COMPLETE"
+    },
+    {
+      "id": "probes_real_permission_denials_not_noop",
+      "ok": true,
+      "note": "seeded real key k=1 removes constant-false/noop ambiguity; both probes return 'LOAD command denied to user ...172.20.0.1' (message-based classification; errCode=2 not used); NOT the old constant-false no-op nor a structural error"
+    },
+    {
+      "id": "fixture_unchanged_and_temp_db_absent",
+      "ok": true,
+      "note": "POST_PROBE rows (1,0); probe db absent now (SHOW DATABASES); probe_tables=[] in prior state"
+    },
+    {
+      "id": "cleanup_exact_original_10",
+      "ok": true,
+      "note": "REVOKE temp SELECT + DROP TABLE + DROP DATABASE; SHOW GRANTS now: TablePrivs exactly original 10 x Select_priv; DatabasePrivs exactly internal.information_schema + internal.mysql x Select_priv (root builtin decision honored); no 11th grant remaining"
+    },
+    {
+      "id": "no_global_admin_load_grant",
+      "ok": true,
+      "note": "GlobalPrivs None; ColPrivs/Roles empty; no LOAD/CREATE/Admin/Grant/Node anywhere"
+    },
+    {
+      "id": "final_profile_atomic_promotion",
+      "ok": true,
+      "note": "same-secret pending moved via tmp+icacls+os.replace (pending deleted); final absent-before -> not overwritten; ACL SYSTEM(F)+Administrator(F), inheritance off (icacls read-only check); plan binding f92a5562 kept"
+    },
+    {
+      "id": "expected_mandatory_still_enforced",
+      "ok": true,
+      "note": "public_status without expected -> not ready (runtime bytes unchanged from r2 freeze; refusal behavior reused by SHA)"
+    },
+    {
+      "id": "live_m01_via_final_factory",
+      "ok": true,
+      "note": "approved single check: real final factory SELECT M01 2018-06 -> revenue 856077.86, orders 6099, value 856077.86; identity commerce_dev514_ro@172.20.0.1; NOT a root masquerade"
+    },
+    {
+      "id": "reuse_20_800_by_sha",
+      "ok": true,
+      "note": "same account/original-10/SQL sources/DW version byte-identical (witnesses) -> Flash7 numeric20 20/20 + provider800 800x16 reused by SHA; no re-run; 9CSV/5391/48 not rescanned"
+    },
+    {
+      "id": "prior_originals_preserved",
+      "ok": true,
+      "note": "exec r2 freeze + partial manifest + both failed journals + my APP514-RO-EXEC review-1 review.json byte-intact (initial script path bug corrected and rechecked)"
+    }
+  ],
+  "independent_non_blocking_findings": [
+    {
+      "id": "NB-1",
+      "title": "ops planner/test sources still emit old spelling (deferred batch)",
+      "detail": "ops SELECT_PRIV emission + hermetic planner test repair remains a separate source-evolution batch per root options; current EXEC used root-normalized execution_actions. Not a blocker for this account/connector.",
+      "evidence": "report not_in_this_batch"
+    },
+    {
+      "id": "NB-2",
+      "title": "account-exists world state for author CLI-plan test",
+      "detail": "tests.test_readonly_514_plan CLI-plan test deterministically fails while commerce_dev514_ro exists (NEW_USER_ALREADY_EXISTS) — expected post-execution state; future fixture-level skip/stub needed.",
+      "evidence": "carried from APP514-RO-EXEC-review-1 NB-4"
+    }
+  ],
+  "limitations": [
+    "G4_closed=true 仅限：本实际账号 commerce_dev514_ro@172.20.0.1 + 本计划（f92a5562）+ 恰 10 对象 SELECT + 连接器可用；不是默认入口、不是知识服务、不是真实 KB 发布、不代表 V1 完成。root 签收后才继续 MC07E 接线。",
+    "PRE-1 host 结论基于本机当前 Docker 拓扑（FE 见 172.20.0.1）；拓扑变化需重新观察（inspect 守卫已在产品内）。",
+    "数值证据复用边界：numeric20/provider800 按同账号/原10权限/SQL源/DW版本字节不变复用 Flash7 实测；本轮自有新测仅 M01 一条批准查询。",
+    "秘密处理：私有 profile 仅经已签 runtime 工厂内部读取；未输出/复制/哈希其内容；SHOW GRANTS 的 Password 列未读入；fingerprints 不含私有 profile 或其哈希。"
+  ],
+  "source_sha256_map": {
+    "services/commerce_runtime_readonly.py": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "ops/doris/prepare_readonly_514.py": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "tests/test_commerce_runtime_readonly.py": "9ed59b7986560b042c163274fc4e4ad81cd25ed6fb65700c7114a8102abd7cf7",
+    "tests/test_readonly_514_plan.py": "76ed5a27fc3d59e589180e1f6073a27062fd771bc0052a77e94ca8c5844b4ce0"
+  },
+  "preserved_failures": [
+    "docs/implementation/runtime/APP514_RO_EXEC_review1_root_rejection.json",
+    "docs/implementation/runtime/APP514_RO_EXEC_partial_stopped_manifest.json"
+  ],
+  "diagnosis_adoption": "docs/implementation/runtime/APP514_RO_DENIAL_DIAG_root_adoption.json",
+  "diagnosis_adoption_sha256": "b77df4840feddcfd764d054619b1c4336822f99b57d083a1d6ff48e5fa028a04",
+  "known_offline_ops_followup": "Generator SELECT_PRIV spelling / exact builtin DatabasePrivs parser / hermetic existing-account CLI test remain separate planned source evolution; runtime actual factory is approved under unchanged f92 policy and exact root normalization/readback decisions.",
+  "archived_byte_identical_review_files": {
+    "docs/implementation/APP514-RO-FIXTURE-EXEC/independent_review_v1/review.json": "339140de2d7971040a520ed6db0bf535dddbac41ae28b1936e3af9f0c3ae6c55",
+    "docs/implementation/APP514-RO-FIXTURE-EXEC/independent_review_v1/review.md": "051f576b3d0bbab8ee50763e783db0dc3f23f75c7fbd94f0d281ffb0621b9d1a",
+    "docs/implementation/APP514-RO-FIXTURE-EXEC/independent_review_v1/review_fingerprints.json": "1653b54cdd6f058da5519a1972c199a9db7f3e780e3e6133dc154680518c9b2f",
+    "docs/implementation/APP514-RO-FIXTURE-EXEC/independent_review_v1/results/01_freeze_docs.json": "2e6af8fdecf630f17cfefe9ea10decc11f8eb812ddbe1307ec64f8bc5a227177",
+    "docs/implementation/APP514-RO-FIXTURE-EXEC/independent_review_v1/results/02_prea_verify.json": "cb92446d607cdab025e1344068e75512004ccd6cf4866bc49316386d496f365e",
+    "docs/implementation/APP514-RO-FIXTURE-EXEC/independent_review_v1/results/03_live_final_verify.json": "89eb3a39d53fadf571ea2251cc1840eb1821c01964cb187d6a9fda047e50ac88",
+    "docs/implementation/APP514-RO-FIXTURE-EXEC/independent_review_v1/results/04_final_state.json": "d119c587b1bc2f43ab633e0548c5ac92ba62d941d13712c4bc5a8b6612f2aa51",
+    "docs/implementation/APP514-RO-FIXTURE-EXEC/independent_review_v1/results/delete_using_full_dump.txt": "7db633c259b666cb560f25cac4f3576d5c436f3233c2678b2757ef15cc6034d0",
+    "docs/implementation/APP514-RO-FIXTURE-EXEC/independent_review_v1/scripts/01_freeze_docs.py": "8450d104efe6a9d380e464de200fd43aed1d58a300253145d804b06d2b2019a6",
+    "docs/implementation/APP514-RO-FIXTURE-EXEC/independent_review_v1/scripts/02_prea_verify.py": "f429209f7edcafa4d256a02c007efc06155a3c93670b1bdc00fba612e8f315b5",
+    "docs/implementation/APP514-RO-FIXTURE-EXEC/independent_review_v1/scripts/03_live_final_verify.py": "02f5830d599f5e40b15095bc8f8350e41c4fefe1e5949e8d58bb656f4d764743",
+    "docs/implementation/APP514-RO-FIXTURE-EXEC/independent_review_v1/scripts/04_final_state.py": "42e74ad67c431cdf7cd04735125c982dfae802ee640699edb83afee090506c1e",
+    "docs/implementation/APP514-RO-FIXTURE-EXEC/independent_review_v1/scripts/08_build_review.py": "4d6e0503f47693ba73f513e2433a651db484590a60bc3195a872dadda0f29008",
+    "docs/implementation/APP514-RO-FIXTURE-EXEC/independent_review_v1/scripts/_p02.py": "84243a8310ce4cdb92ad1964de63cb1768ffc83b106170b24711ac296757e4b8",
+    "docs/implementation/APP514-RO-FIXTURE-EXEC/independent_review_v1/scripts/_p08.py": "b9277eda8c3baa694b7b334c5fc944cc4e215c30a19979d4a216e3e4617f1fb0"
+  },
+  "private_credential_files_not_hashed_or_copied": true,
+  "app_readonly_user_created": true,
+  "real_application_profile_written": true,
+  "real_application_profile_ready": true,
+  "G4_closed": true,
+  "final_select_object_count": 10,
+  "temporary_fixture_removed": true,
+  "local_default_metric_coverage": "8/20",
+  "default_chat20_implemented": false,
+  "runtime_compatibility_approved": false,
+  "local_release_approved": false,
+  "full_project_complete": false
+}

@@ -1,0 +1,17 @@
+{
+ "artifact": "commands",
+ "stage": "MC-07A/revision2",
+ "legend": "existing_verified=已存在已核（源码/实测）；planned=实施后新增（Pro26）",
+ "commands": [
+  {"id": "C1", "status": "existing_verified", "cmd": ".venv\\Scripts\\python.exe -X utf8 api\\unified_app.py --host 127.0.0.1 --port 8774", "workdir": "repo 根", "note": "统一面启动（host/port 必须==selected_binding，源 :102 fail-closed；当前 8774 无监听——本轮未启动）；启动后健康=GET /healthz（router:190 已核存在）→200", "rollback": "Ctrl-C/进程停止（自有实例可停；8772/Doris/RAGFlow/DSH 不在允许面）"},
+  {"id": "C2", "status": "existing_verified", "cmd": "GET http://127.0.0.1:8774/healthz", "note": "真实健康路径（首轮 6 个 404 为猜测路径——以源路由为准）", "rollback": "无（只读）"},
+  {"id": "C3", "status": "existing_verified", "cmd": ".venv\\Scripts\\python.exe -X utf8 services\\commerce_metric_expansion\\cli.py --metric m05_payment_value_sum --start 2017-06-01 --end 2017-07-01 --group scalar --profile v4", "note": "候选只读 CLI（--help 实测；v4 现最高）——期望值锚复用", "rollback": "无（只读）"},
+  {"id": "C4", "status": "planned", "cmd": ".venv\\Scripts\\python.exe -X utf8 services\\commerce_metric_expansion\\cli.py --metric m19_theme_share --start 2017-06-01 --end 2017-07-01 --group month --profile v5", "note": "M19 经 v5 CLI（验收 T3）", "rollback": "无（只读）"},
+  {"id": "C5", "status": "planned", "cmd": "GET http://127.0.0.1:8774/api/unified/metrics?profile=v5&group=scalar", "note": "20 项统一面（新只读路由）——页面指标卡/SQL 溯源数据源", "rollback": "路由失败=新模块可整体移除（router 单点回退）"},
+  {"id": "C6", "status": "planned", "cmd": "POST http://127.0.0.1:8774/api/unified/ask {\"query\":\"M19 六月投诉主题占比\",\"capability\":\"commerce\"}", "note": "默认聊天 20/20 验收（工具经 commerce_knowledge 注入；实施批在联调进程执行）", "rollback": "工具注册移除即回退（knowledge 其余逻辑零改）"},
+  {"id": "C7", "status": "planned", "cmd": ".venv\\Scripts\\python.exe -m unittest tests.commerce_metric_expansion.test_m19_query tests.commerce_metric_expansion.test_core8_equivalence tests.test_unified_metric_surface -q", "note": "本批新测试（局部）", "rollback": "无"},
+  {"id": "C8", "status": "planned", "cmd": ".venv\\Scripts\\python.exe -m unittest discover -s tests\\commerce_metric_expansion -t . -q", "note": "变更面局部回归（完整 48 留 M6/知识集成发布候选——不在本批）", "rollback": "无"}
+ ],
+ "service_boundaries": {"allowed_start_stop_this_batch": "仅 8774 统一面自有实例（先验端口空闲）", "never_touch": ["8772（pid 33352 回退基线）", "Doris", "RAGFlow", "DSH", "hosts/代理"]},
+ "failure_policy": "任一验收 fail→保留证据停写报 root；回退点=演进文件字节见证恢复+新模块整体移除"
+}

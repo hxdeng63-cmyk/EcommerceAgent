@@ -1,0 +1,135 @@
+{
+ "stage": "MC-05",
+ "review_id": "MC-05-review-2",
+ "verdict": "pass",
+ "component_verdicts": {
+  "m18_runtime": "pass",
+  "m19_plan": "pass"
+ },
+ "m18_runtime_reused": {
+  "reused": true,
+  "source": "docs/implementation/reviews/MC-01-review-1.json 同代首审 MC-05-review-1.json（34ada33c…）m18_runtime=pass 及其独立验证件 independent_m18_verify.json（d392f7db…）——本轮零 M18 源/catalog/测试改动（67 清单内逐字节保持），按 SHA 复用不新增覆盖"
+ },
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 26,
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_actual_turn": 16,
+ "report_sha256": "39b7eb58e969fe0611d0d62ed770e5c9ca65adc402608b9c2f6385d0e6a160d1",
+ "stopped_manifest_sha256": "4a1bd2f375dad461c3d801c950ba56acc234ac698892676a8d7cf0979ae4aae4",
+ "candidate_metrics_implemented": [
+  "m18_payment_type_value_share"
+ ],
+ "m19_implemented": false,
+ "m19_ddl_executed": false,
+ "local_default_metric_coverage": "8/20",
+ "production_metric_coverage": "8/20",
+ "production_deployment_required": false,
+ "integration_pending": true,
+ "local_release_approved": false,
+ "activation_approved": false,
+ "scope_note": "仅复审 M19 方案三 BLOCK 修订（MC-05-review-2）。首审总体 fail/m18 pass/m19 fail 原件保留；M18 全部通过证据按 SHA 复用不新跑；本轮零 DDL/DML/建库建表/入库/网络/重启/重嵌/KB/active；实库只读限定候选库。开发机 v1.0.0 范围；生产部署/DNS 韧性非前置。M19 过审后仍须 root 精确绑定实际建设范围才执行。",
+ "checks": [
+  {
+   "id": "V1_bindings_and_58_manifest",
+   "action": "重算 revision2 报告/清单 SHA；逐项实算 58 项；首审 42 停写+35 首审指纹现字节相同核验；root rules_source_version_decision 绑定",
+   "result": "pass——58/58 相符 0 缺漏；首审 42 文件（含 M18 全部源/attempt/证据）现字节保持；root 决定（6a14f22d…）明确允许 rules_v1 泛提及草案升级为 rules_v2 投诉信号来源（原 MC-01 合同/SHA 不改、旧 rules_v1 试算/human_gold 不可用不混入）——绑定读取并采纳",
+   "evidence": "本轮 pwsh 哈希输出"
+  },
+  {
+   "id": "S1_BLOCK1_semantics_closed_independent_fixture",
+   "action": "自有受控葡语 fixture（非复制作者 sim 代码，独立实现 rules_v2 匹配语义）12 例：3 正向（bem embalado/ótimo atendimento/frete grátis）、3 排除（sem atraso/sem defeito/embalado sem problemas）、4 投诉（embalagem rasgada/veio quebrado/não recebi/não funciona——não recebi/não funciona 为显式例外信号）、2 混合（同文褒贬不抹另一投诉/多主题双命中）",
+   "result": "pass——正向/排除全部不命中；投诉全部命中（rasgada 双标签 embalagem+produto_defeituoso）；混合用例 atraso 被排除而 embalagem 保持（同文褒贬不全局抹掉另一真实投诉）；多主题 frete_envio+produto_defeituoso 双命中。score_policy=评分不作资格过滤（不缩总体）；mention 诊断层按原 SHA 保留不冒充 complaint",
+   "evidence": "Temp/mc_review/MC-05/review2/independent_semantics_recount.py + independent_semantics_recount.json (84e3f37f…) fixture_hits"
+  },
+  {
+   "id": "S2_BLOCK2_build_protocol",
+   "action": "核 revision2 构建协议：每 build 不可变命名空间/命名公式、行级来源列（rules_sha/run/upstream DV+manifest）、状态机（BUILDING/IMPORTED/VERIFIED/READY/UNKNOWN/FAILED，先核查再 READY）、失败重试/客户端未知提交/同 run 重试/新规则 run 不混旧 valid、DOC-CLAIMED 原子性边界与 UNTESTED 清单、完整 CLI 参数、精确回退",
+   "result": "pass——协议可检验且未实施项如实标 planned；UNIQUE KEY 同键覆盖不再被当作删除不再命中旧行的手段（stale-key 反例消解）；『表级原子/无部分提交』无依据宣称已撤回；协议模拟 6/6 在档",
+   "evidence": "docs/implementation/MC-05/revision2/execution_report.json block_dispositions.BLOCK-2 + m19_sim_evidence.json (4cc7099a…)"
+  },
+  {
+   "id": "S3_BLOCK3_canonical_sql_shapes",
+   "action": "独立核查 m19_canonical_sql_plan.sql 四形状（share/coverage × scalar/month）：r_elig 七重过滤（score_valid+TRIM 正文+提交日 [start,end) 等）、facts t 同 source/run/rules/parent/valid+投诉信号过滤、review_key 联接、主题分子/已分类分母 DISTINCT、coverage 分母 r 侧全部资格不被 join 缩、无 40968 硬编码",
+   "result": "pass——全部必需结构在档（r_elig/review_creation_date/>=/</COUNT(DISTINCT)/source/valid/rules/month/coverage/share；无 40968 硬编码）；sqlite 同构模拟（多标签份额 a=100%/b=50%/和=150%、coverage=2/3）与状态机模拟在档——静态 SQL/受控 fixture/真实原库试算三者分列清楚；future 派生表未建未执行（如实）",
+   "evidence": "Temp/mc_author/MC-05/revision2/m19_canonical_sql_plan.sql (9ab10458…) 实读核查"
+  },
+  {
+   "id": "V4_complaint_trial_independent_recount",
+   "action": "独立最小复算 complaint 试算（自有规则匹配实现，读 rules_v2 定义，非运行作者脚本看 PASS）：eligible/labelled/June 分母（M20 正文资格非 3440）/June 分子",
+   "result": "pass——eligible=40,968 ✓、complaint labelled=**5,079** ✓（我方独立实现逐条匹配复现）、pairs=5,391、**June 分母=1,428（M20 primary）✓、June 分子=139** ✓（非全窗 40,968 亦非 3,440）；规则未命中=未识别/未分类的语义边界与 trial 声明一致（覆盖率非客观投诉发生率）",
+   "evidence": "Temp/mc_review/MC-05/review2/independent_semantics_recount.py recount 段"
+  },
+  {
+   "id": "V5_rules_sha_and_source_decision",
+   "action": "核 rules_v2 sha256 绑定、来源枚举演进（rules_v2 为计划中投诉信号来源）、旧 rules_v1 试算按原 SHA 保留为诊断层不冒充",
+   "result": "pass——rules_v2 sha256 在档（trial_v2 rules_sha256）；derived_from/rules_version 来源链在档；mention 诊断层（40968/8783/9652）按原 SHA 保留不冒充 complaint",
+   "evidence": "Temp/mc_review/MC-05/revision2/m19_readonly_trial_v2.json (c1e9c554…) + m19_complaint_rules_v2.json (2127d8d5…)"
+  },
+  {
+   "id": "V6_m18_reuse_and_zero_evolution",
+   "action": "核本轮零源演进：engine/catalog/cli/__init__/四版 catalog/全部旧 tests 现字节与首轮清单一致（我的独立计数），M18 证据按 SHA 复用",
+   "result": "pass——67 清单全部现字节保持；M18 全部通过证据（首审 m18_runtime=pass + independent_m18_verify.json d392f7db…）按 SHA 复用；本轮 unittest 全家 67/67 OK（引用性回归，不计新覆盖）",
+   "evidence": "Temp/mc_review/MC-05/review2/unittest_all.log (ff030200…)"
+  }
+ ],
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  "rules_v2 require 短语为精确子串（无词形还原）——『mal acondicionada』『frete estava caro』等形态不命中（我方 fixture 两例实测）；已在 rules limitations 申报，实施批可按语料扩展词形（属未来迭代非本批缺陷）。",
+  "M19 过审后仍须 root 精确绑定实际建设范围（DDL/命名空间/journal）才执行；试算数（5,079/12.40%、139/9.73%）为当前固定 DV 只读快照。",
+  "mention 诊断层与 complaint 层、DS02 资格(42,687)、800 索引、M19 分类覆盖五者分列声明保持。"
+ ],
+ "data_construction_prerequisites": [
+  {
+   "metric": "M19 投诉主题占比",
+   "status": "方案（v2）过审；实施待 root 精确绑定建设批授权——m19_implemented=false、m19_ddl_executed=false",
+   "remaining": "按 revision2 协议执行建设（每 build 不可变表+journal+VERIFIED→READY）→ join 契约 M19 指标实现（复用 canonical SQL 形状）"
+  }
+ ],
+ "limitations": [
+  "本审批仅覆盖 M19 方案三 BLOCK 修订；M18 复用；生产部署/DNS 韧性非前置；DV-04 release hold 不变；未开始 M18/M19 之外的新批次。",
+  "rules_v2 语义 fixture 为受控合成；真实试算为真实只读数据——两者分列；规则无词形还原局限已申报。",
+  "未重跑 M18 实库/67 测试新覆盖（本轮 unittest 全家为引用性回归）；实库仅显式候选库 SELECT。",
+  "无凭据/原评论输出（试算与 fixture 仅聚合计数/合成文本）。",
+  "写入仅 docs/implementation/reviews/MC-05-review-2.{json,md} 与 Temp/mc_review/MC-05/review2/**；旧 review1/supplement 目录与全部历史工件原字节保持。"
+ ],
+ "fingerprints": {
+  "docs/implementation/MC-05/revision2/execution_report.json": "39b7eb58e969fe0611d0d62ed770e5c9ca65adc402608b9c2f6385d0e6a160d1",
+  "docs/implementation/MC-05/revision2/execution_report.md": "2a455a9a4963058b65f6fb36bca2c3863654e8a500c07dd4564bf24d1b6ea504",
+  "docs/implementation/MC-05/revision2/m19_construction_plan.md": "5780754ae9d64bd8a8744d415a299971004d368640eebb004021728b260a2082",
+  "docs/implementation/MC-05/revision2/evidence_manifest.json": "ce2914059586d05c5287cf237dbefd0244410f9d8d980769b275d680c03f0bf1",
+  "docs/implementation/MC-05/revision2/evidence_manifest_post_check.json": "81040ec9eab579eea485f5394a7bd40f01aed2acfcd9c3529ccd042222062ba6",
+  "docs/implementation/runtime/MC-05_stopped_manifest_r2.json": "4a1bd2f375dad461c3d801c950ba56acc234ac698892676a8d7cf0979ae4aae4",
+  "docs/implementation/runtime/MC-05_stopped_manifest.json": "331ff02965031926ebc24eb065d229f06a13a8b537f7c1643d8d114c4f282f29",
+  "docs/implementation/runtime/M19_rules_source_version_decision_20261214.json": "6a14f22de49d54da130ec649a56b2f04ba388ef68683a78d426410da20e28a74",
+  "docs/implementation/runtime/MC-05_review1_root_rejection.json": "b3737accb677c5fbc6616cc64e3054ea5c7b4150f33d189e269e7564202771d5",
+  "Temp/mc_root/MC-05_preflight/controlled_plan_findings.json": "092cf4554853247a6d07f789a073f0c53a3505be5650c07c52b26bd649b902e8",
+  "docs/implementation/reviews/MC-05-review-1.json": "34ada33c5b8286e6941a61b2dd4deb0191c182aa809e2b81cfc61182f49e7d12",
+  "docs/implementation/runtime/MC-05_pre_dispatch_source/manifest.json": "8c0d0489192a986caebc6f8d3d7b22d31f6bc5ae91fca8490b0ab9a393d48362",
+  "docs/implementation/runtime/DEV_V1_RELEASE_SCOPE_20261214.json": "d41056c6642214b9cdf40f6b798ca1511601161d67dc1ff6481c891169781ae4",
+  "Temp/mc_author/MC-05/revision2/m19_complaint_rules_v2.json": "2127d8d5a6d0a9893a720a095d1b65bb327496a21e35a7903e510aa2dfee3250",
+  "Temp/mc_author/MC-05/revision2/m19_canonical_sql_plan.sql": "9ab10458dd46e401f64d9d5074fa32abe1e4e668fd542c95009e12f5ffe01607",
+  "Temp/mc_author/MC-05/revision2/m19_readonly_trial_v2.py": "f062c260145e27c7a231656aac127694eb05304fab01ef906d828afcb708b70a",
+  "Temp/mc_author/MC-05/revision2/m19_readonly_trial_v2.json": "c1e9c554f2103d12d62f84c4280ab33b7e16cd54d1786e1e8430c80a8152848b",
+  "Temp/mc_author/MC-05/revision2/m19_sim.py": "120023c2c94723837219281b1513e158d9f60c6bd57d1ab4a02b2a914487398b",
+  "Temp/mc_author/MC-05/revision2/m19_sim_evidence.json": "4cc7099a3d3fecc6e309e18b4c97abb4c44cabee75f7bb433575f01540c1ee49",
+  "config/metrics/commerce_metric_expansion_v4.json": "51694667dd54eefd8e49314f620322f86baea703b26f6999fa4434f09f065b2e",
+  "config/metrics/commerce_metric_expansion_v3.json": "7c9d8a5b649da697d9ba5fac028b53f92be440f2d92ea1a1617f6c0f20442fcf",
+  "config/metrics/commerce_metric_expansion_v2.json": "cbca73348b28c060e2a7a11dc1522db0cff6eac3696ea434ffee9c1d217e3274",
+  "config/metrics/commerce_metric_expansion_v1.json": "ee4251e0ced7fb653ce9e0b1f11da70e5f16ef8e06368a67d5dfcf72ce361a18",
+  "services/commerce_metric_expansion/engine.py": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+  "services/commerce_metric_expansion/catalog.py": "3e7fd7b5f56c183e60f70f2da51737e5a9347efc07921a626f7f5eb0f6abd684",
+  "services/commerce_metric_expansion/cli.py": "4409f00825b5ae55ef7d97d6de7a2a3320035b0166143bdaece5bf0abb77d138",
+  "tests/commerce_metric_expansion/test_payment_share.py": "e8b03ac03ab359a8a0bfb0aafe29506c7fdf2d99053cfc3911aa4f17e1ea2c95",
+  "tests/commerce_metric_expansion/test_engine_and_catalog.py": "ec56384b2b58784cfbea428db9c4d0de353fd2b58a827fa44b51bd29d26e6675",
+  "tests/commerce_metric_expansion/test_state_customer.py": "c30ac539cbcca2e579461c75f7626882779748608c4b61158e98ca15e779924c",
+  "tests/commerce_metric_expansion/test_logistics_reviews.py": "478f360f273efc996c279de08ca8888b5a32ecee1a10211d9ee854ac7274a525",
+  "tests/commerce_metric_expansion/test_mc04_precision_and_provenance.py": "f13cb1ca98975594042d55ac3be1c2504236d67856418394570222b099a6dc09",
+  "docs/implementation/MC-01/revision3/metric_contracts_v2.json": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+  "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "技术文档/CommerceAgent_V1.0.0_开发机交付与验收约定_2026-12-14.md": "fb907d8ec5e00bafa424a4592ec365062ea9c110555f39de81f558ea6fec7d1b",
+  "Temp/mc_review/MC-05/review1/independent_m18_verify.json": "d392f7db9396abb58f7c1725dc0e2d08411d07b70b916ea4dab431aeb960bd43",
+  "Temp/mc_review/MC-05/review2/independent_semantics_recount.py": "b47a2594161d0caeffdc6ed691f95aeb8095fcfe6070d247c53fa8438f63253e",
+  "Temp/mc_review/MC-05/review2/independent_semantics_recount.json": "84e3f37fc42def1a588342f754feca622fe2e442f0bbec1f1ac5da2ef7cc30b9",
+  "Temp/mc_review/MC-05/review2/unittest_all.log": "ff0302002b188a61385a2896647bcc40aa07f5c35c72776e78e8eebf14dbb5f5"
+ }
+}

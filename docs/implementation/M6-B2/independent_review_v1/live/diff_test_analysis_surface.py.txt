@@ -1,0 +1,12 @@
+--- B1_frozen/tests/test_analysis_surface.py
++++ B2/tests/test_analysis_surface.py
+@@ -140,6 +140,7 @@
+ 
+     def test_no_payment_or_freight_or_date_level_cutoff_in_templates(self):
+-        """X-N1 / B1-ASOF-TIMESTAMP：金额不含 payment_value/freight_value；截止不用 DATE 级 delivered_date。"""
+-        for rel in A.TEMPLATES.values():
++        """X-N1 / B1-ASOF-TIMESTAMP（B1 口径断言）。M6-B2 R5：本断言是 B1 专属（B1 五工具不观察 payment/review），
++        限定到 B1 五模板；B2 工具（logistics/anomaly/sales）按其合同使用 payment/review/视图，由 tests/test_ops_analysis_tools.py 覆盖。"""
++        for rel in (A.TEMPLATES[t] for t in A.B1_TOOLS):
+             txt = (REPO / rel).read_text(encoding="utf-8")
+             body = "\n".join(ln for ln in txt.splitlines() if not ln.strip().startswith("--"))

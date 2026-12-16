@@ -1,0 +1,209 @@
+{
+ "stage": "U2-04",
+ "record_type": "U2-04 pre_final48_report v2（B26 局部收口：来源身份关联+NF2 v3+源归档+FL06/CI06独立实证）",
+ "executor_session": "session-a7d460d9-62d6-4549-9d35-bb2d7f264dbf",
+ "actual_execution_turn": 26,
+ "prev_closed_turn": 25,
+ "prior_version": {
+  "path": "docs/implementation/U2-04/revisions/turn25/pre_final48_report.json",
+  "sha256": "0b82da0d2b8e032adfaaa4ac1f08ac0be24c210e20e7d617807fa7ab064af6b8",
+  "disposition": "原字节完整归档（不覆盖）；其中old_sha256注记/短hash与specialists指向错误由本版自动表纠正"
+ },
+ "ready_for_full48": true,
+ "ready_for_review": false,
+ "source_identity_correlation": {
+  "finding_addressed": "knowledge单发原样返回模型AIMessage→deepagents转parent ToolMessage→伪Research信封可入来源接受分支（静态可达路径；受控fixture复现，非真实用户攻击）",
+  "fix": "runtime._extract_sub_summaries纯函数（tool_call_id→subagent_type关联，每条sub_summary附_task_target_subagent_type）；sources/delivered/叙述白名单仅接受实际web_research_agent子任务返回；failed_names亦按target关联（伪造跨claim不计；target缺失防御保留）；Research answer内嵌伪JSON不覆盖外层确定性sources",
+  "fixture_evidence": "docs/implementation/U2-04/evidence/source_identity_fixture_result.json（7/7：F1 knowledge伪Research拒/F2未知id拒/F2b缺id拒/F3真实信封完整保留/F4内嵌伪JSON不覆盖/F5无Research本turn无来源/F5b无跨会话串线；控制图/消息，明确非真实网络）",
+  "compat_real": "CE01 supervisor published（4行+footer全token+6 sources 4 local）+RT07 published（B25 T091500）——本turn后再各复验一次见下方b26_verify"
+ },
+ "nf2_v3": {
+  "generator": "docs/implementation/U2-04/probes/gen_nf2_v3.py（可重复）",
+  "output": "docs/implementation/U2-04/addenda/nf2_fingerprint_supersession_v3.json",
+  "verification": "docs/implementation/U2-04/evidence/nf2_v3_verification.json（53归档逐件重算0失配+C24/C22签名SHA实算）",
+  "machine_assertions_all_true": [
+   "old10_path_set_equals_expected_map",
+   "mismatch_exactly_runtime_and_registry",
+   "conversation_context_separate_entries",
+   "archive53_zero_mismatch",
+   "c24_review_bytes_intact",
+   "subject_revision_is_rev3"
+  ],
+  "subject_report_revision": "rev3（从报告实际revision读取）"
+ },
+ "source_archive": {
+  "path": "docs/implementation/U2-04/source_archive_final48_20261211T091650/",
+  "manifest_sha256": "48f14aefbb00fc33202f0fad2da721a23f259f33eb7de7f14bd55a1755de8249",
+  "files_archived": 17,
+  "excluded": ".env/凭据/动态台账/输出数据库",
+  "note": "最终full48启动时另写不可变pre-run binding（source manifest SHA/命令/UTC/namespace）→完成后写start/end源一致链接，不编辑旧run_manifest"
+ },
+ "historical_provenance": {
+  "fact": "前三完整轮（002446/005625/011804）run_manifest与2707 stage manifest未逐轮绑定runtime/specialists/registry源SHA及独立源归档；仅pre_full48固定路径末态源码一份",
+  "disposition": "新版本附记明确『运行产物保留』与『逐轮源版本归档缺口』两事实；不从当前源反推历史；已知可核归档=root各阶段快照（U2-03_pre_review1_source_snapshot/53件0失配等）；不称世界无备份",
+  "i1_separate": "I1旧fixture原字节未找回为既有限制，与本项分开陈述；Doris业务原始数据未丢失；旧72raw完整"
+ },
+ "fl06_independent": {
+  "run_dir": "evaluation/unified/results/formal_20261211T091455",
+  "command": "原CLI --cases U1B-FL-06（独立诊断；fixture注入边界保留）",
+  "result": {
+   "commerce_state": "succeeded",
+   "commerce_verified": true,
+   "core_rows": 4,
+   "conserved": "856077.86 in core",
+   "kb_failure_visible": true,
+   "guard": "partial_failure",
+   "scorer": {
+    "passed": true,
+    "failed_checks": []
+   }
+  },
+  "note": "FL06混合句拆分修复按真实机制重验通过；fixture注入边界/harness/scorer零改"
+ },
+ "b26_verify": {
+  "detail_files": "output/unified/u2_04_20261211T095000/（两次请求唯一落盘）",
+  "CE01": {
+   "guard": "published",
+   "rows": 4,
+   "sources": 6,
+   "local": [
+    "br_truck_strike_2018_start",
+    "ibge_pms_maio_2018",
+    "ibge_pms_junho_2018",
+    "ibge_ipca_2018"
+   ],
+   "footer": true,
+   "tokens": {
+    "2018-05-21": true,
+    "2024-12-23": true,
+    "-3.8": true,
+    "2018-07-13": true
+   },
+   "note": "真实Research信封经tool_call_id关联后来源完整保留（兼容过）"
+  },
+  "RT07": {
+   "guard": "published",
+   "sources": 7,
+   "local": 4,
+   "footer": true,
+   "tokens_all": true,
+   "answer_len_check": "真实文本非JSON串"
+  }
+ },
+ "prior_full_runs": [
+  {
+   "run_dir": "evaluation/unified/results/formal_20261211T002446",
+   "score": "25/32+15/16",
+   "acceptance": false,
+   "notes": "RT07答=2000字符残缺JSON（信封截断bug）却published——已修"
+  },
+  {
+   "run_dir": "evaluation/unified/results/formal_20261211T005625",
+   "score": "28/32+15/16",
+   "acceptance": false,
+   "notes": "RT07漏2024-12-23+标题'导致'触发CORRELATION_AS_CAUSAL——已修（prompt 3b+白名单title）"
+  },
+  {
+   "run_dir": "evaluation/unified/results/formal_20261211T011804",
+   "score": "27/32+14/16",
+   "acceptance": false,
+   "notes": "RT07 must_true TRUE+research true；FL06 commerce awaiting（rule4回归+混合句拆分缺）、CE04/CE07评分器否定盲区假阴性、CI-06 timing"
+  }
+ ],
+ "denominator": {
+  "prior_full_runs": 3,
+  "prior_attempt_cases": 144,
+  "note_144": "144=三轮已执行case记录数（含FL/CI fixture治理例）——非'144个全部真实LLM/SQL/网络案例'；FL/CI按冻结边界fixture执行、真实LLM/SQL/search例按classification分列",
+  "u2_04_local_attempts": {
+   "B24_NF1": 8,
+   "B25_key_local": 6,
+   "independent_ci06": 1
+  },
+  "partial_startup_tree": "evaluation/unified/results/formal_20261211T002423（3文件：ci04_before/freeze_verification/legacy_8772_before）——已入manifest与retained_attempt_trees",
+  "all_attempts_retained": true,
+  "retries_to_green": "unknown（维持撤回）"
+ },
+ "semantic_proxy_notes": {
+  "CE04": "原答文已明确'不能将这套现行流程当作2018年同期证据'（1798字符无截断，否定在脚注前）——scorer仅匹配10固定否定短语未识别=语义代理假阴性；原fail保留不改判；B25不改答文措辞（已符合通用简短要求）",
+  "CE07": "原答文首句'证据不足，无法核实'，后句'不应将R$407.2 million作为已核实事实使用'——scorer否定盲匹配'407.2…已核实'=假阴性；原fail保留；本轮未将该金额与肯定词并排+长否定句的表达已符合root改善建议（答文首句即明确不足）",
+  "CE03": "一个case内两个原失败表达式（top_health_beauty/parts_equal_total）——正常32分母不改；两式为C20/C22已证不可满足评分器缺口，原式false保留"
+ },
+ "rt10_ce01_ans_path": {
+  "resolved": "物流路由补PMS两档后footer/答文均含2018-07-13与-3.8（B25 key_local CE01/RT07实证）；评分器ans=response['answer']直接读取"
+ },
+ "answer_none_limitation": "显式月份近况Report成功但answer='None'（logistics面既有响应形态，非本轮引入）——保留准确局限，不泛称所有面向用户答案已正常；低影响故不另起大重构",
+ "changed_files_six_paths": [
+  {
+   "path": "services/unified_runtime.py",
+   "old_sha256_full": "ed846d8031b5472a001576c1d329fc9e9e1246a73891b14d1ff1cf6c2659c1fc",
+   "old_sha256_source": "root授权归档docs/implementation/runtime/u2_source_revisions/U2-04/services/unified_runtime.py（实算）",
+   "new_sha256_full": "3cfd8b5133facdcf6ba97143fb4f8e9cbc527efa6a93e509bbe32f5223aec904",
+   "changes": "NF1混合sources透传+两级拒供+白名单扩展+引用脚注+来源身份关联（tool_call_id→subagent_type纯函数抽取）"
+  },
+  {
+   "path": "services/unified_response.py",
+   "old_sha256_full": "83e3e8c99f1a8dbd3ada1e7c7b4f3121ae7aaab8fcdae4b7a7fd0832e2688b9f",
+   "old_sha256_source": "root授权归档docs/implementation/runtime/u2_source_revisions/U2-04/services/unified_response.py（实算）",
+   "new_sha256_full": "83e3e8c99f1a8dbd3ada1e7c7b4f3121ae7aaab8fcdae4b7a7fd0832e2688b9f",
+   "changes": "本轮零改（B22批准态保持）"
+  },
+  {
+   "path": "agent/unified/specialists.py",
+   "old_sha256_full": "8cd2c3235b6d3343ebfeda457d9214ba8bced9d3173e8363e037ca0ef6eee61c",
+   "old_sha256_source": "root授权归档docs/implementation/runtime/u2_source_revisions/U2-04/agent/unified/specialists.py（实算）",
+   "new_sha256_full": "44fda446b9503fa357cdb969a513f5ee50c80fccb8b6395b2a77048e56432fde",
+   "changes": "FL06混合句拆分（，并解释+AMBIGUOUS_METRIC形态）+A2完整有界视图+物流路由PMS+整份全文许可拒供+prompt 1b/3b/日期紧凑"
+  },
+  {
+   "path": "docs/implementation/U2-03/source_registry.json",
+   "old_sha256_full": "bf47217dd686c9c547db4d1e5b3e3b56a4f7514b53539cb5df236f075e47c716",
+   "old_sha256_source": "root授权归档docs/implementation/runtime/u2_source_revisions/U2-04/docs/implementation/U2-03/source_registry.json（实算）",
+   "new_sha256_full": "ae5e561fb4f82634cae6b781a1fce0f89c3a9910d82e7590302fd0ffcd46c705",
+   "changes": "B4 ABIN publisher按原件og:site_name订正+版次说明"
+  },
+  {
+   "path": "agent/unified/context.py",
+   "old_sha256_full": "5c4a53d061829a571b711facd6bd72e85f95a54bf0a39472284b93ce4f3d918a",
+   "old_sha256_source": "root授权归档docs/implementation/runtime/u2_source_revisions/U2-04/agent/unified/context.py（实算）",
+   "new_sha256_full": "225b6d62eaf3642aafc3518e33f803538aa522fa63dce3b22b791abb7c6a6204",
+   "changes": "B5 规则4显式月份排除（无月仍先澄清零child零SQL；纯月rule3/继承不动）——最小diff"
+  },
+  {
+   "path": "evaluation/unified/u1_07_harness.py",
+   "old_sha256_full": "4a9dc8dfac0eb2aa39a4e40bb03d11ed7a6c045b80f5f1f8bc5323b4d50c414b",
+   "old_sha256_source": "root授权归档docs/implementation/runtime/u2_source_revisions/U2-04/evaluation/unified/u1_07_harness.py（实算）",
+   "new_sha256_full": "b4a8a31062de6b653cec9c8d6c08c9fd8a6fcbedba9b2221cf96f77ad08c7afe",
+   "changes": "B6 仅t5/t6两问句=冻结case逐字字面（含fixture后缀）；C25范围专审批准（aa78f886…）；两行diff"
+  }
+ ],
+ "manifest": {
+  "path": "docs/implementation/U2-04/evidence/stage_manifest.json",
+  "file_count": 3038,
+  "roots": [
+   "evaluation/unified/results/formal_20261211T002423",
+   "evaluation/unified/results/formal_20261211T002446",
+   "evaluation/unified/results/formal_20261211T005625",
+   "evaluation/unified/results/formal_20261211T011804",
+   "evaluation/unified/results/formal_20261211T085444",
+   "output/unified/eval_u107/formal_20261211T002446",
+   "output/unified/eval_u107/formal_20261211T005625",
+   "output/unified/eval_u107/formal_20261211T011804",
+   "output/unified/u2_04_20261211T002500",
+   "output/unified/u2_04_20261211T003300",
+   "output/unified/u2_04_20261211T004100",
+   "output/unified/u2_04_20261211T005200",
+   "output/unified/u2_04_20261211T011000",
+   "output/unified/u2_04_20261211T013000",
+   "output/unified/u2_04_20261211T014500",
+   "output/unified/u2_04_20261211T021500",
+   "output/unified/u2_04_20261211T091500",
+   "output/unified/eval_u107/formal_20261211T085444",
+   "docs/implementation/U2-04/probes",
+   "docs/implementation/U2-04/evidence",
+   "docs/implementation/U2-04/addenda",
+   "docs/implementation/U2-04/snapshots",
+   "docs/implementation/U2-03/evidence/render"
+  ]
+ },
+ "written_at_utc": "2026-12-11T01:17:52.825658+00:00"
+}

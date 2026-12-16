@@ -1,0 +1,98 @@
+{
+ "stage": "DV-04",
+ "revision": 7,
+ "title": "DV-04 revision7：Mihomo v1.19.15 DNS 双路径问题——官方源码只读研究与可审修复设计（不试配）",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 5,
+  "basis": "本会话第 5 个实际回合（rev3=1…rev6=4）。本轮为只读研究+设计，零现场试配、零服务重启（授权内一次内核重启已于 rev6 使用且无效）。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "full_project_complete": false,
+ "production_switch_executed": false,
+ "scope_compliance": {
+  "read_only": ["现场零变更（无配置写入/无热加载/无重启/无容器改动）——仅拉取官方源码与文档至 Temp", "rev6 归档（3f25f50c… 复验一致）、199 冻结、应用源码、Doris、KB、全部运行态不变"],
+  "outputs": ["Temp/dv_author/DV-04/revision7/**（研究材料/脚本/证据）", "docs/implementation/DV-04/revision7/**（本报告）"],
+  "reused": ["53 测试/双绑定/真实回落检索证据（不重跑）", "rev6 的 /version、重启前后行为、配置 sha 证据"],
+  "others_changes_untouched": true
+ },
+ "source_evidence": {
+  "inventory": "Temp/dv_author/DV-04/revision7/research_evidence.json（21 源：URL+获取窗口 2026-12-14T04:28–04:39+08:00+SHA256+关键行定位）",
+  "version_binding": "二进制身份=v1.19.15（GET /version 命名管道，rev6 证据）；源码取自官方 tag v1.19.15（raw.githubusercontent.com/MetaCubeX/mihomo/v1.19.15/*）"
+ },
+ "findings_separated": {
+  "A_实测现象（历史证据，含 rev3-6）": {
+   "A1": "host 定向查询 198.18.0.2（post-filter）→ 真实公网 IP；GetHostAddresses（系统解析器）→ 真实",
+   "A2": "容器原生路径（127.0.0.11→宿主）裸名 api.siliconflow.cn → fake-ip（跨 reload/PATCH tun 重建/内核受控重启；每次进程生命周期内新分配 .4/.16）",
+   "A3": "容器 .lan 形态查询 → 空（NXDOMAIN 行为）",
+   "A4": "容器 fake 应答携带真实 canonical（alb-*.aliyuncsslb CNAME 链）——复合形态",
+   "A5": "对照域（baidu/google）全程 fake-ip；代理/global/TUN 正常"
+  },
+  "B_源码直接支持（本轮新证）": {
+   "B1": "劫持与监听共用同一处理器：listener/sing_tun/dns.go 劫持→component/resolver/relay.go relayDnsPacket→ServeMsg→DefaultService；hub/executor/executor.go updateDNS 构建**单一** Service（hosts→fakeIP→mapping→resolver 链）并赋 DefaultService；官方 TUN 文档：『dns-hijack 将匹配到的连接导入内部 dns 模块』。**不存在独立『劫持应答器』**",
+   "B2": "filter 判定点=dns/middleware.go withFakeIP→fakePool.ShouldSkipped（pool.host 域名 trie，blacklist 默认）；跳过→真实解析；未跳过→仅回单条 fake A（TTL1，**无 CNAME**）",
+   "B3": "本配置未设 dns.listen→无独立 DNS 监听器（dns/server.go ReCreateServer 空地址不建）——rev4-6『监听器路径 vs 劫持路径』二分法**不成立**；host 端 198.18.0.2 应答同样经劫持/内部模块入口",
+   "B4": "mihomo dns 包无『真实消息改写为 fake』代码——**A4 复合应答不可能由 mihomo dns 服务产出**",
+   "B5": "官方文档（Windows）：『无法自动劫持发往局域网的 dns 请求』+ strict-route=false 不阻止 Windows 多宿主解析（Smart Multi-Homed）——host 系统解析器同时问 Mihomo DNS 与路由器（LAN 不可劫持）→ 路由器竞速胜出可解释 A1 的 GetHostAddresses 部分",
+   "B6": "默认值：fake-ip-range=198.18.0.1/16、标准默认 filter、mode=blacklist、use-hosts=true、use-system-hosts=true；pool 分配自 198.18.0.4 起（与 A2 实测吻合）；PatchFrom 使池跨 reload 迁移（.4 稳定）而内核重启重建（.16 新分配）——与全部实测分配序列一致",
+   "B7": "GET /configs 仅返回 General（hub/route/configs.go L124-126）——rev5 曾见的 running_dns=null 系响应形状而非配置未生效；命名管道 API 即内核自身（同内核）",
+   "B8": "filter/policy 均按**查询名**匹配（withFakeIP 用 q.Name；policy 用 msgToDomain=Question[0]）——CNAME canonical（api-0x0x3c.siliconflow.cn、alb-*.aliyuncsslbintl.com）**无需**入 filter/policy（源码判据）",
+   "B9": "[DNS] hijack 日志行不含 qname；且 [DNS] resolve/--> 日志亦来自**连接期**解析（tunnel.go L346-360）——rev5『日志 qname 即精确域名』的排他性依据被更正为推断"
+  },
+  "C_仍是推断（未定论，禁止当事实）": {
+   "C1": "容器复合 fake 应答的真实产出者：mihomo 之外的中间层（Docker Desktop backend/VM 解析器的缓存或改写）为首要嫌疑——A4（B4 排除 mihomo 产出）支持该方向，但未取得该层源码/日志/抓包直接证据",
+   "C2": "host 定向查询 198.18.0.2 得真实（A1）与容器得 fake（A2）在 B1/B3 同处理器前提下仍无完全解释（候选：查询入口差异/中间层；未定论）",
+   "C3": "『升级 mihomo 可修复』：无任何证据（问题机制未定位到 mihomo 版本行为）——rev6『版本级缺陷』与『必须升级』表述**撤回**"
+  }
+ },
+ "corrections_to_prior_reports": {
+  "basis": "源码新证推翻既有归因；旧报告归档不改，本节为 addendum 式更正",
+  "list": [
+   {"target": "rev6 execution_report（blocking_findings/conclusion_empirical）", "was": "『TUN 劫持应答器不消费 fake-ip-filter（监听器消费）——版本级行为』『劫持应答器不消费热加载后的 filter』", "now": "源码证明不存在独立劫持应答器（B1）；该表述系基于『监听器/劫持』错误二分法（B3）与日志误读（B9）的推断，撤回；真实未定论点见 C1/C2"},
+   {"target": "rev6 blocking_findings 可审路径①『mihomo 升级到修复版本』", "was": "作为闭合路径之一", "now": "无证据支持（C3）——从推荐路径中移除"},
+   {"target": "rev5 differential_diagnosis_exclusion『日志 qname 即精确域名（无搜索域污染）』", "was": "列为排他证据", "now": "hijack 日志不含 qname（B9）——该排他项降级为推断；搜索域污染假说的排除改由 .lan 实测行为（A3）部分支撑"},
+   {"target": "rev4/5『监听器路径生效/容器 A 路径被劫持』表述体系", "was": "二路径二分", "now": "B3 修正：无独立监听器；host 应答路径与容器路径的入口差异待定（C2）"}
+  ]
+ },
+ "config_source_audit": {
+  "structure": "运行时 yaml：dns 段层级正确（enable/enhanced-mode/fake-ip-range 为原始键；fake-ip-filter/nameserver-policy 为按域新增），顶层与 dns 段**无重复键**（本轮脚本核验）；Merge.yaml 为全局链 items[0] uid=Merge（生成必经）",
+  "consumption": "重启消费同一文件：rev6 重启前后 runtime sha 恒为 5ecbe3f2…（内核 -f 启动参数直读该路径）；API=命名管道（内核自身 HTTP 面）——排除『改了 yaml 但字段未被消费/错误层级』假象",
+  "identity": "内核版本 v1.19.15（/version）；对照源码 tag 一致",
+  "sensitive": "完整配置未输出；仅字段名/域名字面量/公共 DNS IP/SHA"
+ },
+ "cname_chain_audit": {
+  "chain": "api.siliconflow.cn → CNAME api-0x0x3c.siliconflow.cn → CNAME alb-*.aliyuncsslb(intl).com → A（多轮 DoH 实测，rev3-5 证据）",
+  "source_rule": "B8：filter/policy 匹配查询名而非 canonical——别名无需加入",
+  "search_domain_form": "api.siliconflow.cn.lan 已在 filter（实测被放行为 NXDOMAIN，A3）；+.api.siliconflow.cn 覆盖子域形态（api.siliconflow.cn.lan 非其子域，维持单独条目）"
+ },
+ "auditable_fix_design_NOT_applied": {
+  "plan_A_per_domain_minimal": {
+    "hypothesis": "filter 匹配形态不完备（子域/中间层查询形态）是剩余可按域修复的空间",
+    "field_diff": "dns.fake-ip-filter 追加一项：`+.api.siliconflow.cn`（官方通配语法；现列表=[api.siliconflow.cn, api.siliconflow.cn.lan]→3 项）；nameserver-policy 同步追加键 `+.api.siliconflow.cn: [223.5.5.5, 223.6.6.6]`；同步写入持久源 profiles/Merge.yaml；全局 nameserver/default-nameserver 保持缺席（现语义不变）",
+    "variant_A2": "若 A 无效：`fake-ip-filter-mode: rule` + `DOMAIN-SUFFIX,api.siliconflow.cn,real-ip`（官方 rule 模式语法，子域+精确全覆盖；列表其余项改写为规则语法；改动面大于 A，列为第二序列）",
+    "syntax_validation_draft": "pyyaml 解析 + GET /version 探活 + POST /cache/fakeip/flush 后以对照域/目标域分层验证（见验收）",
+    "apply_protocol": "备份 runtime+Merge 原字节（.dv04bak2）→字节级最小插入→PUT /configs?force=true 单次热加载（无需重启；重启授权已耗尽且被证明无效于该现象）",
+    "acceptance": "移除容器 ALB hosts 条目后：①容器 getent api.siliconflow.cn→真实公网（非 198.18.x）②真实 M4+KB 检索（来源 ID/相似度/provenance）全绿 ③对照域 www.baidu.com/www.google.com 仍 fake-ip ④es01 等内部解析正常 ⑤host 三路径不回归",
+    "falsification": "任一不满足→回滚配置字节+重载→**证明 filter 语义非因**→剩余路径收窄为 C1 中间层（见 blocker）",
+    "rollback": "恢复 .dv04bak2 字节+PUT 重载；容器侧重应用已验证 ALB hosts 条目（fix_apply_hosts.sh，sha 35441afd…）"
+  },
+  "not_recommended": "mihomo 版本升级（C3 无证据）；任何全局 DNS 行为变更（禁用 SSRF/关 fake-ip/全局上游改动——超出按域最小范围）"
+ },
+ "blocking_findings": [
+  {
+   "id": "DV-04-R7-BLOCK-1",
+   "finding": "容器原生 DNS 路径 fake-ip 现象的产出者未定位（源码已排除 mihomo dns 服务自身），按域闭合只剩 Plan A 一个可证伪实验；当前可用态依赖已验证 ALB hosts 回落",
+   "detail": "源码级结论（B1-B4）+ 实测矛盾点（C2）+ 复合应答指向中间层（C1：Docker Desktop backend/VM 解析器嫌疑，未取证）。若 Plan A 证伪，剩余可审路径仅：①对中间层取证（backend 日志/抓包，只读）后针对性处置（可能涉 Docker 服务面变更）②root 显式接受 ALB 回落并重划前提B边界。两条均已超出当前任务族授权，须 root 依据本报告裁量。",
+   "acceptance_vs_activation": "验收证据链（53/双绑定/CLI/回落态真实检索）不受影响；激活（正式切换）前须闭合或 root 重划——与 R5/R6 口径一致，不作互掩表述。",
+   "resolved_this_round": false
+  }
+ ],
+ "evidence_manifest": "docs/implementation/DV-04/revision7/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停；root 依据有证方案（Plan A 或裁量）决定下一步；原 Flash 复审仅涉及 DNS 变化与原整改时复用本报告。"
+}

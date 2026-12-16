@@ -1,0 +1,149 @@
+{
+ "review_id": "M5-01-review-1",
+ "stage": "M5-01 核心知识接入（commerce_m5 KB 发布 + Reader）",
+ "reviewed_at_utc": "2026-12-04T19:43:30Z",
+ "reviewer": {
+  "identity_source": "docs/implementation/runtime/M5-01_pro_review_dispatch.json（root 真实回执，仅引用不指纹绑定）",
+  "dispatch_id": "hub-11-mx9dudsw",
+  "session_id": "session-49fd7827-9321-442e-b62d-5888863d7a33",
+  "tier": "pro",
+  "model": "glm-5.3-flash",
+  "provider": "yijing",
+  "started_at_utc": "2026-12-04T19:34:35Z",
+  "author_separation": "作者=执行者 session-598c98bb-ded3-4fde-81e2-4d35d616ba7a（origin=hub-1-mx8glc7j，docs/implementation/runtime/M4_versioning_advisory_dispatch.json，closed turn=22）；审批者为本回执独立会话，与作者无会话复用",
+  "fallback_reason_verified": "flash 前轮 hub-10-mx9dtzyc/session-a4774d4f 真实失败 quota_exhausted 且未写审批（docs/implementation/runtime/M5-01_flash_review_failed_completion.json）；runtime/M5-01_review_completion.json 为该失败回执复制件，不构成有效审查完成回执"
+ },
+ "report_binding": {
+  "execution_report_json_sha256": "9bbe3aaa01393666e34f0da921a8a47f9133fc0af13296c39cc4153e9c24b586",
+  "bytes": 13452,
+  "match_root_specified": true,
+  "reviewed_version_note": "仅审本轮当前版本；预审冻结快照 docs/implementation/runtime/M5_snapshots/M5-01/review1/manifest.json 36 件与当前文件逐 SHA 一致，无生成后漂移"
+ },
+ "verdict": "changes_requested",
+ "verdict_rationale": "机制、版本链、幂等、fail-closed、隔离与安全面全部真实核过且无假：外层+内层 16/16 SHA 实算一致、baseline93 零漂移、来源绑定 9/9 现值一致、28 条目 content sha 与 content binding 复算吻合、独立新问题真实检索 4 问全 sha 回核、离线故障注入 11/11 复跑通过、旧 KB/M4/baseline 零漂移。但存在一项真实阻断 B-1：KB 条目 metric:m4:m4_review_evidence_readiness 把 M4 v2 registry（captured_at=2026-12-04T12:59:40+08:00）的时点状态文本（本阶段为空表→index_ready=false、text_ready=false、G4 未放行）当作现行 metric 定义发布，与本审批者当前 Doris 只读实测（index_ready=1→800 行、text_ready=1→800 行）及 M4 交付事实（M4-06 g4_all_pass=true 9/9、交付 summary 全 pass、pointer 800/800 released）直接相悖——正是任务书『静态旧 readiness 不当当前状态』所禁形态，且该错误现行事实将被 M5-03 Planner 当作 KB 结论消费。修复面小且幂等机制已证，须修复重发后再审。",
+ "blocking_findings": [
+  {
+   "id": "B-1",
+   "title": "KB 条目 metric:m4:m4_review_evidence_readiness 以过期静态 registry 文本冒充当前状态（空表/NOT READY/G4 未放行），与当前 Doris 只读实测及 M4 交付事实相悖",
+   "where": "knowledge/generated/commerce_m5/kb_manifest.json entries[] entry_id=metric:m4:m4_review_evidence_readiness（body_lines[0]）；来源=knowledge/generated/m4/v2/m4_metrics_registry_v2.json（captured_at=2026-12-04T12:59:40+08:00，早于 M4-05 索引发布 2026-12-04T14:58:12+08:00）；构建器 scripts/knowledge/m5_build_entries.py 第 119-142 行原样照抄 definition 字段",
+   "claimed_text": "『m4_review_index_map/m4_review_sanitized_text 由 operator 写入；本阶段为空表 → index_ready=false、text_ready=false，如实标注 NOT READY；G4 未放行，不得输出带评论证据的综合结论』",
+   "current_reality": [
+    "本审批者只读实测（Temp/m5_01_pro_review_r1/doris_probe_results.json，2026-12-04T19:41:29Z）：SELECT COUNT(*) FROM commerce_dw.m4_v_review_evidence WHERE index_ready=1 → 800；WHERE text_ready=1 → 800",
+    "M4 冻结证据：docs/implementation/M4-06/execution_report.json g4_all_pass=true、gates 9/9；docs/implementation/M4_delivery_summary.json 全 stage verdict=pass 且含『独立评测与G4收口』",
+    "M4 pointer（knowledge/generated/m4/release/index_pointer.json=1dd2efcd…，与 M4-06 冻结绑定一致零漂移）：release_seq=2、state=released、expected_counts.index_map_rows=800/document_count=800/chunk_count=800"
+   ],
+   "reproduce": [
+    "cd E:\\python\\code\\MultiAgent && .venv\\Scripts\\python.exe -c \"import sys; sys.path.insert(0,'services'); from m4_corpus_client import execute_corpus; print(execute_corpus('SELECT COUNT(*) AS n FROM commerce_dw.m4_v_review_evidence WHERE index_ready=1', row_cap=10, timeout_s=60)['rows'])\" → 800（只读）",
+    ".venv\\Scripts\\python.exe -c \"import sys; sys.path.insert(0,'services'); from commerce_knowledge import CommerceKnowledge; r=CommerceKnowledge().query('metric','评论证据索引就绪状态',top_k=5); print(r['entries'][0]['text'])\" → 返回正文含 NOT READY/G4 未放行（只读检索）"
+   ],
+   "minimal_fix": [
+    "1) scripts/knowledge/m5_build_entries.py：对 m4_review_evidence_readiness（以及一切含 captured_at 时点状态文的 registry 字段）改渲染——契约文本保留但显式标注『截至 registry captured_at=2026-12-04T12:59:40+08:00 的历史状态』，并追加当前事实行：『当前索引事实以 M4 pointer 为准（release_seq=2，index_version=b80e9cc0…，800 docs/800 chunks；evidence index_ready=800/800 为 <观测时间> 只读观测）』；不得虚构任何未观测数值",
+    "2) python scripts/knowledge/m5_build_entries.py 重建 manifest（新 content sha）→ python scripts/knowledge/m5_publish_kb.py publish（幂等机制已证：该 doc 内容变化走 stray 删除+重加已测路径，产生新 content_binding 与 seq4）→ smoke 重跑",
+    "3) 重新生成 execution_report.json/.md、artifact_index 全部重算重绑、security/publication 扫描重跑；顺带并入 NB-1 措辞订正"
+   ],
+   "impact_scope": "kb_manifest.json、staging/entries_staged.json、release/current.json+journal.jsonl（新 seq）、该 doc 的远端 chunk（仅本 KB dataset）、报告与全部指纹重绑；不触碰旧 KB/M4 dataset/生产/契约。不修复的下游影响：M5-03 Planner 检索到『NOT READY/G4 未放行』当作现行事实，错误放弃或错误质疑评论证据能力。"
+  }
+ ],
+ "non_blocking_findings": [
+  {
+   "id": "NB-1",
+   "title": "『similarity 恒 0』表述与实测矛盾",
+   "detail": "报告 known_limitations 称 retrieve 返回 similarity 恒 0；本审批者经同一 CommerceKnowledge.query 真实调用路径实测返回非零值（0.215-0.415，Temp/m5_01_pro_review_r1/retrieval_probe_results.json），且契约样例 knowledge_query.example.json 自身记录 0.449/0.445。命中正确性由 sha 回核保证、不受影响，但『恒 0』为过度断言。建议随 B-1 重生成时改为『smoke 运行时刻读数为 0，字段映射待 M5-05 复核』。",
+   "severity": "low"
+  },
+  {
+   "id": "NB-2",
+   "title": "verify-views 对两张 operator 表的投影代理检查实际强度弱于字面",
+   "detail": "scripts/knowledge/m5_publish_kb.py 第 44-52 行对 m4_review_index_map/m4_review_sanitized_text 以『SELECT COUNT(*) … WHERE index_ready IS NOT NULL』经 execute_corpus 代理，ok=bool(rows)——聚合 COUNT 恒返回恰一行，该判据恒真，实际仅证明 v2 视图可查询，未读 n、未比对 pointer 期望 800。verify_views_result.json 已如实标注 via=投影代理（非直查），故非阻断。建议改为读 n 并与 pointer expected_counts（index_map_rows=800）核对——本审批者探针已证 v2 视图 index_ready=1 计数即 800，该强化可行。",
+   "severity": "low"
+  },
+  {
+   "id": "NB-3",
+   "title": "多对象 fail-closed 代码路径存在但离线测试未显式覆盖",
+   "detail": "同名 dataset/doc >1（DATASET_NAME_DUP/DOC_NAME_DUP）与回读多 good chunk（CHUNK_RECONCILE_FAILED）的 fail-closed 代码存在且审读正确，但 tests/commerce/test_knowledge_release.py 11 例只覆盖零命中未知 outcome（不覆盖多对象）。建议补一条合成多 good chunk 用例。",
+   "severity": "low"
+  },
+  {
+   "id": "NB-4",
+   "title": "pre_publish_datasets.json 采集时机晚于首次发布，命名易误导",
+   "detail": "该文件 at=19:31:54 为 rebind 调用前采集（commerce_m5 dataset 当时已 28/28），并非首次发布前快照；真正的 pre-M5 基线是 turn21 只读清单 Temp/m5_knowledge_live_inventory/live_inventory.json（19:05:40Z，5 旧 dataset）。两者对 5 旧 dataset id/计数完全一致（本审批者逐项核对），零漂移链条成立，故非阻断；建议后续在文件内注明采集语义。",
+   "severity": "low"
+  },
+  {
+   "id": "NB-5",
+   "title": "publish/rollback 先写 current 后写 gate 的窗口语义（informational）",
+   "detail": "services/commerce_knowledge_release.py 先原子写 current 再写 gate：窗口内 reader 因 gate.release_seq≠current.release_seq 抛 KNOWLEDGE_GATE_CLOSED——fail-closed 方向安全（拒绝而非错配服务），无需修复，记录在案。",
+   "severity": "info"
+  }
+ ],
+ "checks": [
+  {"id": "C01", "name": "外层报告指纹", "result": "docs/implementation/M5-01/execution_report.json SHA256=9bbe3aaa…(13452B)==root 指定值", "method": "SHA256+bytes 实算"},
+  {"id": "C02", "name": "内层 artifact_index 逐件实算", "result": "16/16 path/sha256/bytes 全一致（5 源码+2 契约+9 数据/结果文件），零错绑", "method": "逐 path SHA256+bytes 实算（Temp/m5_01_pro_review_r1/artifact_index_recheck.json）"},
+  {"id": "C03", "name": "扫描件绑定", "result": "security_scan.json=4146c4a7…（报告绑定值一致，findings=0）；publication_scan.json=f16f4ba6…（内绑报告 9bbe3aaa…/md 2719920a… 均为当前值）", "method": "SHA 实算+链路审读"},
+  {"id": "C04", "name": "MD 同源", "result": "execution_report.md=2719920a…(4591B)；行级对照计数/命令/退出码与 JSON 同源", "method": "逐行对照"},
+  {"id": "C05", "name": "预审冻结快照一致性", "result": "runtime/M5_snapshots/M5-01/review1/manifest.json（19:34:15Z，36 件）与当前文件逐 SHA 一致——报告生成后至本审无源码/数据漂移，旧绑定有效", "method": "逐 SHA 实算比对"},
+  {"id": "C06", "name": "baseline93 零漂移", "result": "runtime/M5_pre_dispatch_snapshot/manifest.json 93/93 当前 SHA+bytes 全等，0 漂移 0 缺失（旧 core 源码零漂移成立）", "method": "全量实算"},
+  {"id": "C07", "name": "manifest 来源绑定现值核验", "result": "9/9 绑定 sha 与当前文件一致；m4_index_pointer.json=1dd2efcd… 与 M4-06 冻结报告 pinned index_pointer_sha256 一致（M4 索引零漂移）", "method": "SHA 实算+冻结绑定交叉"},
+  {"id": "C08", "name": "条目内容完整性", "result": "28 条目 content_sha256=sha256(\\n-join body_lines) 全部复算一致；content_binding_sha256=82c64859… 复算吻合 current.json；journal 3 条 seq 1/2/3 单调，binding/manifest_sha 跨文件一致", "method": "脚本复算（Temp/m5_01_pro_review_r1/verify_manifest_integrity.py）"},
+  {"id": "C09", "name": "计数与命名语义", "result": "28=schema12+metric11+method5 与条目逐一核对；schema:d07:×6/schema:m4:×6、metric:d07:×7/metric:m4:×4、method×5；m13 在 d07(ch7-M13)/m4(M13) 保持独立条目未按名合并；原编码（ch7-M01/M02/M04/M10/M11/M13+M13/M15/M16）与 11 个 metric ID 分列——m01_monthly 显式标注『扩展 ID 不占用其它第7章编码』、M4-EV 为证据 flag", "method": "逐条目核对+spec_code 清点"},
+  {"id": "C10", "name": "排除项落实", "result": "构建器来源清单仅含 D07/M4 v2 注册表+3 服务文件+M4 契约+pointer；无 evaluation/旧 MySQL/9CSV/M4-05 路径；KB 正文无评测题/答案/oracle 数值（m02 exclusions 中 775 为 D07 注册表原文照抄的诊断计数，非评测答案）；方法条目为定义/规则段而非整份 M4-05 案例", "method": "来源清单审读+正文抽查"},
+  {"id": "C11", "name": "DWD MAX 非 canonical", "result": "rep_review_score_dwd_max 仅作为 m4_v_order_scope 列登记；method:m15_representative_rule 与 metric:m4:m16 条目均明令『raw MAX 仅诊断列（DW-REP-SCORE-001），禁止当指标口径』", "method": "正文审读"},
+  {"id": "C12", "name": "源定义 vs 当前 Doris 元数据", "result": "只读 SELECT * LIMIT 1 实测列集：dws_sales_monthly 7/7、m4_v_order_scope 17/17 与 manifest『列：』行全等（名称+顺序）", "method": "只读探针（Temp/m5_01_pro_review_r1/doris_probe_results.json）"},
+  {"id": "C13", "name": "KB 粒度数字当前有效性", "result": "SUM(orders) dws_sales_monthly=96478、SUM(base_orders) dws_logistics_monthly=96470、delivered_valid(96478)−m13_eligible(96470)=8=『missing_delivered=8』、v_order_logistics=96476（作者 verify+）——method:monthly_catalog_boundary/m16_cohort_caliber 数字全部与当前实况相符（唯 readiness 条目例外，见 B-1）", "method": "只读探针"},
+  {"id": "C14", "name": "真实检索（独立新问题）", "result": "4 问全部真实服务检索成功且每条目 body sha==content_sha256==manifest 三重回核通过：m02 定义问（top5 含目标）、dws_logistics_monthly 字段问（top1 精确命中）、M16 MAX 问（top1 精确命中）、范围外卡车罢工问（仅返回本 KB 条目，零旧 ds04/电商库内容泄漏）；未知/错版拒绝链路另由 C15/C18 覆盖", "method": "只读真实检索探针（Temp/m5_01_pro_review_r1/retrieval_probe_results.json）"},
+  {"id": "C15", "name": "输入负例实测", "result": "BAD_KNOWLEDGE_TYPE/EMPTY_QUESTION/BAD_TOP_K 全部显式拒绝", "method": "只读探针"},
+  {"id": "C16", "name": "离线故障测试复跑", "result": "python tests/commerce/test_knowledge_release.py → exit 0、11/11（fake transport 注入，零真实网络/零生产写入）", "method": "独立复跑（Temp/m5_01_pro_review_r1/test_runner_rerun.log）"},
+  {"id": "C17", "name": "未知 outcome 语义代码审读", "result": "dataset/doc/chunk 三面一致实现『异常→只读回读→唯一确证对象采用（计 committed_unconfirmed_resolved）；否则 fail-closed 不盲发』；正常路径亦带回读复核（*_READBACK_MISMATCH）；stray 删除带删除后回读复核；幂等 already_current remote_mutations=0 与 journal seq2/seq3 零变更一致；真实回执侧 seq1 stats.committed_unconfirmed_resolved=0、journal 与 post 计数自洽（多对象用例缺失见 NB-3）", "method": "源码逐函数审读+journal/回执交叉"},
+  {"id": "C18", "name": "发布失败 reader 拒绝与回退语义", "result": "四重拒绝链 KNOWLEDGE_NOT_READY/GATE_CLOSED/MANIFEST_MISSING+DRIFT/VERSION_MISMATCH+EVIDENCE_FAILCLOSED（越界 doc/错头/sha 不符整体拒绝、零旧 KB 兜底——代码无任何回查旧库路径）；rollback-drill 仅同内容 binding 回指（异内容 ROLLBACK_REQUIRES_SAME_CONTENT 拒绝）、seq 单调 +1、NO_PRIOR_BINDING 路径与报告『迭代如实』记录一致；mechanism_drill=true 明示非业务数据", "method": "源码审读+离线负例复跑+状态文件核对"},
+  {"id": "C19", "name": "测试/演练与生产隔离", "result": "测试用 tempfile+路径 monkeypatch，仅 Temp 落盘；rebind/rollback-drill 仅写本 KB namespace 状态机（远端零变更，pre/post 逐 dataset 核对），未触碰 M4 pointer/旧 KB", "method": "源码审读+复跑+远端清单比对"},
+  {"id": "C20", "name": "旧 KB/M4 不变", "result": "turn21 清单（19:05:40Z）5 旧 dataset id/计数 ↔ post_publish_datasets.json 完全一致（m4_review_corpus_v1 800/800、probe 2/3、d01 1/1、ds04 8/9、电商 13/217068）；M4 pointer 零漂移（C07）；baseline93 零漂移（C06）", "method": "逐 id/计数比对+SHA 交叉"},
+  {"id": "C21", "name": "所有权与前置链", "result": "created 清单 9 项均在本阶段所有权内；00 已批三契约/样例未改（commerce_m5/ 仅新增 knowledge_query 契约+样例 2 文件）；M5-00 前置 pass 真实（reviews/M5-00_review.json verdict=pass 绑定 32e4cd4e…==当前 M5-00 报告实算值）", "method": "文件存在/SHA 核对+前置审读"},
+  {"id": "C22", "name": "安全面", "result": "凭据仅内存读取（rawflow/.env / deploy/doris/.env.local），无 stdout/参数/JSON 泄漏；reader 输出仅六字段白名单 provenance，无 SDK 对象/凭据 dump；security_scan findings=0；错误仅保留安全 code/脱敏 detail", "method": "代码审读+扫描绑定核验"},
+  {"id": "C23", "name": "未越界与边界诚实", "result": "facade/Planner/API/评测/ETL 未动；metadata_condition 未假定生效（机制=专用 dataset+激活 doc 白名单映射，代码无 metadata filter 依赖）；non_claims 与 known_limitations 如实；发布器对 >=100 datasets/docs、>=50 chunks 显式拒绝扩面", "method": "代码审读+报告声明对照"}
+ ],
+ "evidence_separation": {
+  "real_service_calls_this_review": "RAGFlow 只读检索 4 次+输入负例 3 次（零变更请求）；Doris 只读 SELECT 9 条（计数/列集）；全部在隔离 Temp 记录",
+  "simulated_injection": "仅离线 11 测试（fake transport，进程内合成对象）——不得当作远端机制实测；远端机制由真实回执（journal/POST 回执链）+代码审读+状态文件一致性核证",
+  "new_vs_reused": "新跑=本审全部探针/复跑/实算；复用（核 SHA 后采纳）=turn21 只读清单、M4-06 冻结绑定、作者 verify-views/smoke 结果文件、M5-00 前置 pass",
+  "not_done": "未重放任何真实 POST/DELETE（避免远端变更——幂等/发布机制以已归档真实回执+离线注入+journal 一致性核证，未由审批者再触发变更）；未重跑 147 全套/ETL（无关）；RAGFlow 原生 metadata_condition 过滤能力本身未实测（本 KB 设计不依赖之，任务书亦明确不得假定生效）",
+  "author_claims_vs_reviewer_verification": "作者轮真实发布证据（seq1 真实 POST 28 docs/28 chunks）以 journal+pre/post+dataset 现状交叉核证，未复跑；作者 3 问 smoke 未复用其结论，本审以 4 个独立新问题重验"
+ },
+ "fingerprints": {
+  "docs/implementation/M5-01/execution_report.json": "9bbe3aaa01393666e34f0da921a8a47f9133fc0af13296c39cc4153e9c24b586",
+  "docs/implementation/M5-01/execution_report.md": "2719920a52212403655ebf4007189d135d2d2549aa89f801ffc5b9662b61563f",
+  "docs/implementation/M5-01/security_scan.json": "4146c4a7d8e8421ee82a1de05886a66771e041b75edf421415bb37db61d3778d",
+  "docs/implementation/M5-01/publication_scan.json": "f16f4ba6b291530d969999ac56f48ae1e6e61079d4b6cecbdd73183a95da4222",
+  "knowledge/generated/commerce_m5/kb_manifest.json": "b267ea4faa204fd00a3f0eecf114b6a2b2674405524db901f4065d389002a13a",
+  "knowledge/generated/commerce_m5/staging/entries_staged.json": "702c6b32f9d523357a19b5370ba1be8e70884fabb8cb628ea79a7c6ac4c1223d",
+  "knowledge/generated/commerce_m5/release/current.json": "cb0f66f3e24cb764c40d2254a388502f488a461cf2bf06d1ec0cb16db4defdbe",
+  "knowledge/generated/commerce_m5/release/gate.json": "779008906ea6252666bfc36a179eb41ffe959c89bd56b9c2b224bd2ca6eaed2c",
+  "knowledge/generated/commerce_m5/release/journal.jsonl": "20b14e9c0cfdb194d455015f1e66a4e735cb7fb370590bbd8b2ebdcc1748ef11",
+  "knowledge/generated/commerce_m5/release/verify_views_result.json": "d7931a8bc041c779471b2890ab32de0870dab3c3c7461bd99bc25cb5a648cf0f",
+  "knowledge/generated/commerce_m5/release/retrieval_smoke_result.json": "2c586b3cad62ef97cc4cd304209876c6c06fd1bfbac1354e4a9ed6578e5822a6",
+  "knowledge/generated/commerce_m5/release/pre_publish_datasets.json": "70d0e329d9a1d04a5dfbb9aeb8cd772b8f467ab612097650c6b5ccca671af219",
+  "knowledge/generated/commerce_m5/release/post_publish_datasets.json": "9ae8b93468be9bff8ce3d7194d87309e80af2ab7b82f54d8e133e86133a95274",
+  "services/commerce_knowledge.py": "58a8c674bdd289192067f47e9720246258ad9d28ea1300e2ec00dbeae3351143",
+  "services/commerce_knowledge_release.py": "33fefa45ef643101882cb3d4ee550ad2d928360112b36606518775114c3bc224",
+  "scripts/knowledge/m5_build_entries.py": "94c7b256a0b6d6b5b4dabb4c4acd37af1476fff8b939bc8a04b29e1fb8eb13df",
+  "scripts/knowledge/m5_publish_kb.py": "ef35a62a6b3e00db3354d00a27d7676ffca6bdf6292b3301e4b1007ec14333f2",
+  "tests/commerce/test_knowledge_release.py": "2d79dddd229f031505f716562d6f334fe88700599d793fbc3015cc10f49ec8fb6",
+  "config/contracts/commerce_m5/knowledge_query.contract.json": "f96a66a2111992e4b05ae742e7381b88a0016ac8276daa02a04665571fffec62",
+  "config/contracts/commerce_m5/examples/knowledge_query.example.json": "3ab50ad0343c8c5114fd182b81663de521c45c28f11a8b819fd6c4d0bad96f8e",
+  "knowledge/generated/m4/release/index_pointer.json": "1dd2efcd2bcba47293c0b4ed420a7903ab7cc7f727c7e1235705b13913c284f1",
+  "docs/implementation/M4-06/execution_report.json": "992f082738f78daa0fb8734f7bee6c63012b13259e664fe6b4a8ece17e969cc4",
+  "docs/implementation/runtime/M5_pre_dispatch_snapshot/manifest.json": "406b1559a2bbc1c4ab915f91a32ce1f122e2dc5c88c97f4498050f89a21d8ce7",
+  "docs/implementation/runtime/M5_snapshots/M5-01/review1/manifest.json": "2fd1a9b016bc9a2d6bf79991dcf3708b518464ac506e5d10c6528d284b40ba53",
+  "Temp/m5_01_pro_review_r1/retrieval_probe_results.json": "84f08781753869fe415139db617b66bc32c17a76e54a7547576134c5a0687d9d",
+  "Temp/m5_01_pro_review_r1/doris_probe_results.json": "fcdbe8fc17c5ae8411df1ff622eb4816abcff911bede5ca26df85d27fd388629",
+  "Temp/m5_01_pro_review_r1/test_runner_rerun.log": "a9148444c920129c97c27d97f7c660f07274004516459bf25e30bef7d340f524",
+  "Temp/m5_01_pro_review_r1/artifact_index_recheck.json": "dbe8a3ffe3c55b0185a0a2bdfa43fe0244baf978d90fa28fdc55eaa3cc7bc069",
+  "Temp/m5_01_pro_review_r1/verify_manifest_integrity.py": "6e812f92381b3a6afcf68f13b0cb39c0690110ed11c01ac9c37ffb5830cd6c60",
+  "Temp/m5_01_pro_review_r1/prior_reviews_backup/M5-00_review.json": "dbfdf0fe20bba339b364e23cda365100075140c168c07e0a001088579930f7de"
+ },
+ "fingerprint_notes": {
+  "binding_policy": "全部为实算 SHA256；绑定含当前 execution_report.json（强制项）、内外层工件、不可变快照（M5_pre_dispatch_snapshot 与 M5_snapshots review1，二者为 root 冻结快照）与本审隔离 Temp 证据；index_pointer.json/M4-06 冻结报告作为零漂移锚绑定（policy 冻结物，非动态协调文件）",
+  "not_bound": "按禁令不绑定 M5_checklist/HANDOFF/leader/m5_status/root 动态 ledger/本轮状态回执（含本审派发与失败回执，仅身份引用）；M5-00 review 前轮原字节已备份于 Temp/m5_01_pro_review_r1/prior_reviews_backup/（绑备份件而非活文件）"
+ },
+ "next_step_for_root": "B-1 为唯一真实阻断：作者按 minimal_fix 修复 readiness 条目（并入 NB-1 措辞）→ 重建/重发/重扫 → 报告版本递增并全部重绑 → root 再派独立审批；其余各项在本轮证据下真实通过。放行 M5-02 与否由 root 决定。",
+ "temp_workspace": "Temp/m5_01_pro_review_r1/（隔离；未覆写任何已冻成果）"
+}

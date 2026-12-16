@@ -1,0 +1,29 @@
+继续同一原生Pro，上一回合实际CLOSED5，本回合预计6，仍为U3-02。前3项边界已修好，34项集成、真实页面/API、集合SQL复算均已完成。root最后核对发现一处来源域绕过，尚未送Flash；本轮仅收紧纯验证函数及其测试/证据，不改变业务/Planner/SQL/UI。
+
+实际复现脚本 Temp/u3_root/check_u3_02_noncohort_source.py（root拥有，可以运行但不可修改）。_verify_cohort_binding 目前以 source_field 是否以 stats.cohort. 开头决定是否进入白名单；无component的3个计数ID与M16 ratio改指 stats.decoy.*，并把value改成该字段值时，回落旧通用验证仍返回OK。原始6个正确引用都通过，改指非cohort的4种错误引用也通过。这违反本项精确来源绑定要求。
+
+要求：cohort专属metric/组件必须进入cohort来源白名单，即使攻击输入把source_field移到非cohort路径，也应拒绝，不能依赖攻击者选择的source前缀决定是否检查。保留其它月度指标合法路径，原M16 ratio、count组件、单位/值/期间/完整scope/守恒全部严格；不能简单reject-all。不要随便增加legacy放行特例。
+
+本轮允许修改的既有文件只限 services/unified_fact_guard.py、tests/test_u3_02_category_union.py、本阶段 docs/implementation/U3-02/** 当前报告/清单（前一候选已由root完整归档）。允许新增 evaluation/unified/u3_02_guard_revalidation.py、Temp/u3_impl/U3-02/guard_domain/**、output/u3_02/v3/**。其它既有生产文件、旧测试、旧原件/审批、root脚本和台账都不可修改。
+
+验证
+1. 运行 root_noncohort 脚本，6种正确引用均通过、6种错误来源均拒绝；再跑 root scope/canonical 三检查与本阶段测试及U3-01二十项。新增自己的有意义回归覆盖这种越界定位。
+2. 在新 output/u3_02/v3/** 下，用当前真实生产 verify_fact 对 v2 已存证的真实 API/page 数字引用逐项重新验证（读取真实原report文件与SHA，不mock load_report）。保存每一metric/component/value/unit/source_field/完整scope/原artifactSHA/当前guard源码SHA和通过结果；原报告/原API/SQLite/图片不得修改。应包括原两类并集与SP/月限定，确保真实正例仍通过。
+3. 这次业务、SQL、投影、UI均不变，纯守卫函数收紧。可采用上述真实报告的当前函数重验替代重复模型/SQL/浏览器运行，但报告必须明确区分：v2真实页面/API是在guard旧版运行，当前guard新版本另用同批真实工件重验；不得声称v2跑的是新版guard。若选择另外真实API必须新独立数据面且保留全部旧原件，不能改旧v2库/快照。
+4. 报告actual_turn=6，列出唯一生产源变化及上一候选来源/SQL/业务行为不变的SHA证明、当前守卫重验结果、未重跑部分的准确局限。版本前后source绑定及失败记录保留，禁止把token二次hash当SQL。
+
+不启动/停止8774、8772、Doris、RAG、DSH；无需模型请求。不改原48/scorer/保护645/预算/provider，不commit/push。你不是唯一Agent，不能回滚他人修改，不自批或推进下一项。完成后停写CLOSED，root再交同一Flashactual4独立审批。
+
+ROOT_ACTUAL_CLOSED_BINDING
+{
+  "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+  "actual_closed_turn": 5,
+  "next_expected_actual_turn": 6,
+  "report_sha256": "1a6a35f0f7ec11a8603444b3a3b83ae9e59a77000a51dea10f3ac61fc3e1885c",
+  "stopped_manifest": "docs/implementation/runtime/U3-02_candidate2_stopped_snapshot/manifest.json",
+  "stopped_manifest_sha256": "1a05c88677b79f9916a014776860729021bce93b6bc9d04169e52e093bbb2cab",
+  "controlled_domain_evidence": {
+    "path": "Temp/u3_root/u3_02_noncohort_source_20261213T035205.json",
+    "sha256": "4ef2c48df148c8455a1f6905f1100239752b6d233e65b94e6a60fb7ef461c7e5"
+  }
+}

@@ -1,0 +1,109 @@
+{
+ "stage": "U3-01",
+ "review_id": "U3-01-SQL-review-1",
+ "scope": "sql_corrective_addendum_only",
+ "verdict": "pass",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 3,
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer_actual_turn": 3,
+ "core_report_actual_turn": 2,
+ "core_report_sha256": "205b5bc5b6f1eb6576653db777f457da32be0812abbfe208df5a5be3c9f0c6f0",
+ "primary_review_sha256": "bd36d26fcc857fd0a15dcb55dcc92bb9002f1dabdfd9d8b165a9d8d0fc79b1aa",
+ "addendum_sha256": "24e871d0608572abf208cd82d77f40c923ea7ff4664c1890f3013049b9ee6dce",
+ "checks": [
+  {
+   "id": "S1_old_fingerprints_unchanged",
+   "action": "逐一重算旧 U3-01-review-1 全部 45 个指纹（含原 execution_report、停写清单、6 个演进源、新增工具/测试、root 探针及两次探针输出、真实 HTTP/page 原件、4 份 report、我方旧审批输出），并与旧审批 fingerprints 段比对",
+   "result": "pass — 45/45 全部一致；原 execution_report.json 仍为 205b5bc5…（producer actual_turn=2，未混淆）；旧探针 Temp/u3_root/check_known_risks.py 未改",
+   "evidence": "本轮 pwsh 哈希输出（与 docs/implementation/reviews/U3-01-review-1.json fingerprints 逐一相等）"
+  },
+  {
+   "id": "S2_binding_files",
+   "action": "核对 root SQL 专项绑定四文件：旧审批 sha=bd36d26f…、addendum sha=24e871d0…、新停写清单 sha=7463901c…、新清单内 25 个文件逐一重算",
+   "result": "pass — 全部与 root 绑定一致；新清单内作者证据（3 个 attempt result + 8 个 replay.json）逐一相符；producer actual_closed_turn=3、core_report_actual_turn=2 未混淆",
+   "evidence": "docs/implementation/runtime/U3-01_sql_addendum_stopped_snapshot/manifest.json (7463901c…)"
+  },
+  {
+   "id": "S3_addendum_semantics",
+   "action": "审读 sql_corrective_addendum.json/.md：四类值（sql_template_sha256 / executed_statement_sha256 / original_report_sql_token / wrong_outer_double_hash）是否准确区分；superseded_report_fields 是否指向原报告正确字段；是否错误宣称恢复原始 SQL 文件",
+   "result": "pass — 订正正确：A2/A3 报告与 evidence_manifest 内 sql_sha256（de8795b7…/def78537…）确为对 report 内既存 token（5114eb39…/88d92a7d…）的再哈希（hash-of-hash）；订正将这 4 类字段改标 wrong_outer_double_hash 并给出 token=executed_statement_sha256 的正确值与模板 hash 46744fa4…；v1 原件保持不改且不宣称回放；全文未宣称恢复原始 SQL 字节（replay_kind=present_readonly_replay_not_original_bytes）",
+   "evidence": "docs/implementation/U3-01/sql_corrective_addendum.json (24e871d0…) + 我方旧输出 sql_pointer_recompute.json (0fde9233…，其指针语义结论与追加一致)"
+  },
+  {
+   "id": "S4_replay_targets_and_semantics",
+   "action": "确认回放 SQL/参数来源（目录键 QUESTION_CATALOG、report fixed_params、SQL_MONTH_OVERVIEW 模板 % 渲染）与目标确为 Doris（只读 app 账户 127.0.0.1:9030，doris_client.execute_approved→cur.execute，前后版本快照一致）；检查语句指纹计算语义是否把指针一致误当 SQL 文本一致",
+   "result": "pass — June/July 均有真实回放（作者 attempt3 + 我方独立复跑）；token 一致性由「渲染文本 SHA == report 内 token」与「连接代理实际捕获语句 SHA == token」双重证明，非指针一致性；bind_params 无内联说明如实",
+   "evidence": "docs/implementation/U3-01/sql_corrective_evidence/attempt3/replay_{1,2}_*/replay.json + Temp/u3_review/U3-01/sql_independent/attempt1/replay_{1,2}_*/replay.json"
+  },
+  {
+   "id": "S5_script_audit",
+   "action": "审读新脚本 evaluation/unified/u3_01_sql_evidence.py：查找 mock 数据库、结果复制伪装查询、写操作、凭据泄露",
+   "result": "pass — 无 mock：走生产 MonthlyAnalyzer.answer→execute_approved 真实 mysql.connector；连接代理仅记录实际发送语句并原样透传，password 键被过滤、user 仅记 sha256 前 12 位；语句为受控 SELECT+LIMIT（guard statement_type=Select）；输出仅写传入的独立新目录（mkdir exist_ok=False）；失败照存不掩盖；不启停服务、不发起模型请求",
+   "evidence": "evaluation/unified/u3_01_sql_evidence.py (057bd44d…)"
+  },
+  {
+   "id": "S6_independent_replay",
+   "action": "用 .venv 解释器在全新目录独立复跑真实只读 Doris 回放（June ct_a9f836… 与 July ct_cd10c1… 两份）",
+   "result": "pass — June：token_match/exec_match/all_values 全 true，实际发送语句 WHERE o.ym='2018-06'，返回 856077.86000000/6099/140.3636432202 与原 report 全等；July：同 true，WHERE o.ym='2018-07'，返回 867953.46000000/6159/140.9244130540 全等；report_sha256 分别为 0ccc368b…/eeea3022…；连接目标 127.0.0.1:9030（Doris），版本快照 before==after，model_invoked=false",
+   "evidence": "Temp/u3_review/U3-01/sql_independent/attempt1/{result.json,replay_1_ct_a9f8361449a14f8e/replay.json,replay_2_ct_cd10c115d9f148d5/replay.json}"
+  },
+  {
+   "id": "S7_source_bindings_and_turns",
+   "action": "重算追加声明 6 个源绑定 + d07 registry + 新脚本 SHA；核对每次回放前的源绑定（result.json source_binding）与失败尝试保留（attempt1 July KeyError / attempt2 页面路径 FileNotFoundError 均存证）；核对字段名不误导（executed_statement_sha256=现在回放捕获值，与生产期未保存语句的关系已在 limitations 声明）",
+   "result": "pass — 全部相符；actual_turn=3 与 root 绑定一致",
+   "evidence": "本轮 pwsh 哈希输出 + docs/implementation/U3-01/sql_corrective_evidence/attempt{1,2}/…"
+  }
+ ],
+ "blocking_findings": [],
+ "limitations": [
+  "回放为现在时只读重查，非原查询字节恢复：生产期实际发送语句文本未保存，token 相等依据同一源码路径下重建语句哈希相等（追加已如实声明，本审批认可该论证边界）。",
+  "回放仅覆盖 month_overview 链三个任务（June/July/页面）；B1（late_rate_month）与 v1 运行未回放，不外推。",
+  "作者 attempt1/attempt2 的失败原因（目录键未注册/调用方相对路径）均属回放脚本接线问题，已修复于 attempt3 与我方独立复跑，不涉及生产语义。",
+  "本专项审批不替代 U3-01-review-1 功能审批，不推翻/修改任何旧审批或作者已存证文件；本回合未起停服务、未执行任何数据库写操作、未读取凭据明文。"
+ ],
+ "fingerprints": {
+  "docs/implementation/U3-01/execution_report.json": "205b5bc5b6f1eb6576653db777f457da32be0812abbfe208df5a5be3c9f0c6f0",
+  "docs/implementation/reviews/U3-01-review-1.json": "bd36d26fcc857fd0a15dcb55dcc92bb9002f1dabdfd9d8b165a9d8d0fc79b1aa",
+  "docs/implementation/U3-01/sql_corrective_addendum.json": "24e871d0608572abf208cd82d77f40c923ea7ff4664c1890f3013049b9ee6dce",
+  "docs/implementation/U3-01/sql_corrective_addendum.md": "a9b6e45074714da4774cfbc0c93fc72c5910ce263ef76408c4c72e39ac563155",
+  "docs/implementation/runtime/U3-01_review_stopped_source_v2/manifest.json": "6da575eaec5c40a08c887f7ba71fd37d5b4f9677cd0fb7cde7b4974cb22bb272",
+  "docs/implementation/runtime/U3-01_sql_addendum_stopped_snapshot/manifest.json": "7463901c226d8ce5d95ec4723cca40a331945d72cbc3fc76710bbf0051bb9046",
+  "agent/unified/context.py": "d740a524128dc47a59f480098f1a3e2b078a2bece580b60ac7ebb537f9abfd9f",
+  "agent/unified/conversation.py": "f96ff520f9c78ed6f517f3290f50ef1a1354623ba3d89fd3b50152714b022b30",
+  "agent/unified/specialists.py": "2836066fe9524192d14fc190fc17bd5ddca709ea2a7a732057de2ab8033299c1",
+  "api/unified_router.py": "ab6450d6f248b0f289c64c429685ac981c36b66811141afb5f0b91e541e91c5f",
+  "services/unified_runtime.py": "c985fa0cbbb8a4f00ce23ed6fea85bcbc32b15ff3268a75757cbf57232db4af5",
+  "static/unified/app.js": "10dc336298df73ab4bd18f0f977e8b9597636c5eb81d248848013540e70355ea",
+  "services/monthly_analysis.py": "a54b93a6b4dc27228304f46195736be58e291d125b7e8af30e32ce54c2d143a2",
+  "services/doris_client.py": "215f6aaa9fd63c8216ae77492b04149569f4c11b365be22c47273f1cd92426e3",
+  "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+  "agent/commerce/nodes.py": "65a38b4b432a37a2779d207fa9ef2f64e5d0df7efb9e297a0a8a46b3ef884d32",
+  "agent/unified/catalog_ext.py": "5ea0c8e1de13c5782c320ead7c6a92f9981a9ebb1233f05638aa3d2614595995",
+  "knowledge/generated/d07/d07_metrics_registry.json": "17ba7a05348a3fa26bfba20f5360cad151c0f6c9455196c2c26548aea1f30dfe",
+  "evaluation/unified/u3_01_sql_evidence.py": "057bd44d63f8765e13d08feec77aa784ed7e836cc8332149ac2ee0b104ec1f4f",
+  "evaluation/unified/u3_01_real_e2e.py": "e819f380f084e4dde7dc9c7eb85cb006de6758ea08a24a7f5a94790a95d8d8b9",
+  "evaluation/unified/u3_01_evidence_manifest.py": "1f77a3ff7bdad662e0e21c3b69b7ca10fc6641dfec7ed4a9cd50dafae21c4ebc",
+  "Temp/u3_root/check_known_risks.py": "532dad3f18672336245a069dc95bcda20b4055307dcdab40585f938b972bb68a",
+  "Temp/u3_root/known_risks_20261212T232114.json": "8731da23e23aa987e3da0bb9181931afe492e35e4970c8ed1037289bc6a1e767",
+  "Temp/u3_root/known_risks_20261212T232334.json": "6595adb34a99f9efdffac02a9fc9fa46b3fe9f680e3008843bdbdb009966fa9c",
+  "output/u3_01/v2/conversations/conv_b64a5644d8d6493fa35b41fa059bef77/tasks/ct_a9f8361449a14f8e/report.json": "0ccc368b02a884d3664e84ff64d8dc695a59155d03a26e1e2a180d1331869489",
+  "output/u3_01/v2/conversations/conv_b64a5644d8d6493fa35b41fa059bef77/tasks/ct_cd10c115d9f148d5/report.json": "eeea30220a202940ddcb9acb670664cff870222c3963c8ae8244e880dedcfd2a",
+  "output/u3_01/v2/conversations/conv_e3911df7a4db4e2685293c81c7e644dc/tasks/ct_cd725401acf34982/report.json": "62a0bfec35d5b511ea516c6ad903e4dc64b49181fa96048b2b3cb9332fcecfec",
+  "output/u3_01/v2/evidence_manifest.json": "dffef387bfd169bfa4a9687ce873b6b924941339667d62f7935e0f100ff08287",
+  "output/u3_01/v2/real/run1/api.result.json": "4922cd91dacd4aeb1547a22af97a2780fe48950e9f8dfc05014bd3510254d94b",
+  "output/u3_01/v2/real/run1/page.result.json": "8c6b704309ae0dac21221f45c0679d293b43e00faaed4157f8f33eaca03d4965",
+  "Temp/u3_review/U3-01/sql_pointer_recompute.json": "0fde92336320414284b734e3633a1dd7493289761a59028279b9fffb986270e5",
+  "docs/implementation/U3-01/sql_corrective_evidence/attempt1/result.json": "1027771e74000b825f1f387d6c9c27f24bf9b50b1e604ba5533f5ef41e2f4b28",
+  "docs/implementation/U3-01/sql_corrective_evidence/attempt2/result.json": "798f6f71ca606fe32814f1a7af5d3154ff31e237f541409782afcd50179d1e56",
+  "docs/implementation/U3-01/sql_corrective_evidence/attempt3/result.json": "9f930f0f1c25b4cb701741cbc97758923a74fa76d9d7acfc3954a15379c1a231",
+  "docs/implementation/U3-01/sql_corrective_evidence/attempt3/replay_1_ct_a9f8361449a14f8e/replay.json": "f2739e33bf4ea4fd11fae8f5f2ba9799e6db6e4152e3e4573b17f4f2697a2dd8",
+  "docs/implementation/U3-01/sql_corrective_evidence/attempt3/replay_2_ct_cd10c115d9f148d5/replay.json": "4c227fb89ba95d2e55d3557de632c578f01bdd95cf53eee6da2180e881ab7c32",
+  "docs/implementation/U3-01/sql_corrective_evidence/attempt3/replay_3_ct_cd725401acf34982/replay.json": "bba0966d5d1b862979362b94a42dad0f52a7aa5626a93621ffa49c148f4ac0da",
+  "Temp/u3_review/U3-01/sql_independent/attempt1/result.json": "d4f0b2036970db1071c96ffaa38bf1f69131569707eb36d0a0a91bfd3f9056d9",
+  "Temp/u3_review/U3-01/sql_independent/attempt1/replay_1_ct_a9f8361449a14f8e/replay.json": "ad3bec91e3ccd85b4aa8dc58ca2c5b7ce061c9b6a3ddc9e00f15abee9b1d3757",
+  "Temp/u3_review/U3-01/sql_independent/attempt1/replay_2_ct_cd10c115d9f148d5/replay.json": "a94bac776be7efc311103d7b25c4eeaef9859d6a7e1c17086bb667181cc326c9"
+ },
+ "closed": true,
+ "closed_at": "2026-12-12T23:45:00+08:00"
+}

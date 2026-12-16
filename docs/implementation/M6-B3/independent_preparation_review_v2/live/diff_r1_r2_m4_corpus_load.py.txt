@@ -1,0 +1,12 @@
+--- r1_archived/scripts/data_collection/m4_corpus_load.py
++++ r2/scripts/data_collection/m4_corpus_load.py
+@@ -359,5 +359,8 @@
+         audit["plan"] = {"plan_sha256": plan["plan_sha256"], "n_batches": plan["n_batches"], "n_rows": plan["n_rows"], "delete_statements": plan["delete_statements"]}
+         grant = cand.Grant.load(a.grant) if a.grant else None
+-        res = cand.apply_load(plan, manifest, records_by_key, grant=grant,
++        # RC3：grant 信任只来自 root 锚定策略（批准列表当前为空）→ 任何 grant 记录都在连接前被拒绝（trusted_root_required / grant_not_trusted / expired）
++        auth_mod = _load_module("m6_candidate_m6_authority_v2", _CAND_SERVICES / "m6_authority_v2.py")
++        trust = auth_mod.production_trust(REPO) if grant is not None else None
++        res = cand.apply_load(plan, manifest, records_by_key, grant=grant, trust=trust,
+                               writer_factory=(cand.make_writer_factory(a.writer_profile, repo=REPO, expected_plan_sha256=plan["plan_sha256"], parent=parent) if a.writer_profile else None),
+                               reader_factory=(cand.make_reader_factory(a.reader_profile, repo=REPO, expected_plan_sha256=plan["plan_sha256"], parent=parent) if a.reader_profile else None),

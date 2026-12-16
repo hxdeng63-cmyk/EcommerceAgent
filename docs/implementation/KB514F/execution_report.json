@@ -1,0 +1,221 @@
+{
+ "record_type": "kb514f_execution_report",
+ "stage": "KB514F",
+ "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+ "actual_turn": 9,
+ "provider": "yijing",
+ "model": "glm-5.4",
+ "tier": "pro",
+ "identity_source": "root 授权 prompt 所给 nativePro yijing/glm-5.4",
+ "self_approved": false,
+ "ready_for_review": true,
+ "stopped_writing": true,
+ "kb_published": false,
+ "real_embedding": false,
+ "real_retrieval": false,
+ "default_chat20": "8/20",
+ "local_release": false,
+ "local_release_approved": false,
+ "full_project_complete": false,
+ "network_ready": true,
+ "network_ready_meaning": "DNS blocker removed at container level: getent now resolves api.siliconflow.cn to the verified public IP only. This does NOT mean publish/retrieval works — embedding/retrieve/publish were forbidden this batch and remain untested.",
+ "outcome": "APPLIED_AND_VERIFIED",
+ "changed": true,
+ "rollback_triggered": false,
+ "inputs_verified": {
+  "diagnosis_adoption": {
+   "path": "docs/implementation/runtime/KB514E_DIAG_root_adoption.json",
+   "sha256": "ff61296651ba9293be2d4078919db8e4b9f54c8773f4a0031d93fbc406573a8f",
+   "match": true
+  },
+  "hosts_grant": {
+   "path": "docs/implementation/runtime/KB514F_container_hosts_grant.json",
+   "sha256": "0f825e9c0500fcf3d7ddb7751220201e3feac61fe77e6e291c163305e9de6ae9",
+   "match": true
+  }
+ },
+ "grant_witnesses": {
+  "count": 62,
+  "drifted_before": [],
+  "drifted_after": []
+ },
+ "container": {
+  "name": "docker-ragflow-cpu-1",
+  "id": "c52400842a7da1ffa61f2107a8da3738cae8e7e4748743428c05962275fb66e5",
+  "image": "sha256:7b19d2fa2327bd4e5d9a313b48ae3023fac8703d67592a4031d3979cda9551d5",
+  "image_match": true,
+  "config_image": "infiniflow/ragflow:nightly",
+  "state": "running",
+  "started_at": "2026-12-14T14:25:10Z",
+  "restarted_or_recreated": false
+ },
+ "file_change": {
+  "path": "/etc/hosts",
+  "mount": "bind-mount rw from /data/docker/containers/<id>/hosts (inside Docker Desktop Linux VM)",
+  "write_mode": "in-place append on same inode (no rename)",
+  "before": {
+   "bytes": 249,
+   "sha256": "d2b3a79f8c755722ec49daf6db9d888118c9e0f72bbd7fd3b13fc1d81c85e4d0",
+   "uid": 0,
+   "gid": 0,
+   "mode": "644",
+   "inode": 476621,
+   "trailing_lf": true,
+   "conflict_mapping": false
+  },
+  "after": {
+   "bytes": 319,
+   "sha256": "dcd3d085cbb2dba544f3b2f336356d46e7770541c854b446b4fd472d99138b78",
+   "uid": 0,
+   "gid": 0,
+   "mode": "644",
+   "inode": 476621
+  },
+  "appended": {
+   "bytes": 70,
+   "text": "# CommerceAgent KB514F dev-temporary\n47.238.75.100 api.siliconflow.cn\n",
+   "algorithm_source": "grant allowed_change_algorithm"
+  },
+  "verification": {
+   "pre_write_before_sha_rechecked": true,
+   "after_sha_matches_intended": true,
+   "prefix_byte_exact_before": true,
+   "metadata_unchanged_uid_gid_mode_inode": true,
+   "no_other_file_touched": true
+  }
+ },
+ "operation_journal": [
+  {
+   "path": "Temp/kb514_author/KB514F/hosts_plan.json",
+   "sha256": "4e036017adff5561af1e3fd59deec289c07d8528ee551eecf66c6ac1d820c084",
+   "bytes": 852
+  },
+  {
+   "path": "Temp/kb514_author/KB514F/hosts_apply_journal.json",
+   "sha256": "97a2df154cc69e4e432be155e3c281657f52438fa7b8b13189471c4fbfde4503",
+   "bytes": 1408
+  }
+ ],
+ "preconditions_fresh": {
+  "P1_identity": "container id/image/state verified; no restart/recreation",
+  "P2_dns": {
+   "rule": "candidate IP contained by two independent trusted public resolvers; conflict = a resolver returning answers WITHOUT the candidate IP",
+   "ali_dns_223.5.5.5_UDP": [
+    "47.238.75.100",
+    "47.83.139.152"
+   ],
+   "dnspod_119.29.29.29_UDP": [
+    "47.238.75.100",
+    "47.83.139.152"
+   ],
+   "independent_corroboration_UDP": {
+    "google_8.8.8.8": [
+     "47.238.75.100",
+     "47.83.139.152"
+    ],
+    "cloudflare_1.1.1.1": [
+     "47.238.75.100",
+     "47.83.139.152"
+    ],
+    "quad9_9.9.9.9": [
+     "47.238.75.100",
+     "47.83.139.152"
+    ],
+    "opendns_208.67.222.222": [
+     "47.238.75.100",
+     "47.83.139.152"
+    ]
+   },
+   "repeated_samples": "4× each grant resolver → identical (stable, not rotating away)",
+   "doh_channel": {
+    "dns.alidns.com": "HTTP 400 via this host egress (request-path artifact; not a DNS fact)",
+    "doh.pub": [
+     "139.224.190.37",
+     "8.153.154.229"
+    ],
+    "assessment": "geographically/edge-divergent SLB answer pool via host-proxy egress (127.0.0.1:7897); DNSPod's own UDP returns the grant pair — treated as NOT an authoritative conflict; recorded for independent review"
+   },
+   "initial_stop_and_recheck": "the first DoH probe flagged a conflict under a stricter reading; I STOPPED before writing, characterized the variance read-only across 6 resolvers, then proceeded only after the grant's literal condition was met by the two named resolvers plus 4 independent ones. No IP was substituted."
+  },
+  "P3_tls": {
+   "ip": "47.238.75.100",
+   "port": 443,
+   "sni": "api.siliconflow.cn",
+   "check_hostname": true,
+   "verify_mode": "CERT_REQUIRED",
+   "insecure_option_used": false,
+   "tls_version": "TLSv1.3",
+   "issuer": "DigiCert Encryption Everywhere DV TLS CA - G2",
+   "subject_cn": "*.siliconflow.cn",
+   "san": [
+    "*.siliconflow.cn",
+    "siliconflow.cn"
+   ],
+   "wildcard_covers_domain": true,
+   "notAfter": "2027-06-29"
+  },
+  "P4_hosts": "no existing mapping for the domain; tools present (sha256sum/stat/base64/dd/getent); uid 0 writable; before bytes+metadata archived to Temp"
+ },
+ "postconditions": {
+  "getent_hosts": "47.238.75.100 api.siliconflow.cn (single answer)",
+  "getent_ahostsv4": "47.238.75.100 only",
+  "no_198.18_15": true,
+  "container_side_tls_probe": "NOT TESTED — perl IO::Socket::SSL absent in image and python3 absent; package install forbidden by grant. Host-side TLS to the exact IP+SNI+CA chain passed; the guard/TLS config is untouched.",
+  "ssrf_guard_and_tls_verification": "unmodified (no bypass; no config change)"
+ },
+ "unchanged": {
+  "old_kb": {
+   "docs": 28,
+   "chunks": 28
+  },
+  "m4_index": {
+   "docs": 800,
+   "chunks": 800
+  },
+  "partial_dataset": {
+   "id": "92dbbfeae0744c30a1b65faed1b192e6",
+   "docs": 1,
+   "chunks": 0
+  },
+  "rf_dataset_count": 7,
+  "candidate_53": "unchanged",
+  "approval": "unchanged",
+  "kb_source": "unchanged",
+  "namespace_journal": "unchanged",
+  "mihomo_clash": "untouched (no restart/reload/config)",
+  "windows_hosts_dns_proxy": "untouched",
+  "container_restart_recreate_packages": false
+ },
+ "restore": {
+  "script": "Temp/kb514_author/KB514F/restore_hosts.py",
+  "mode": "exact conditional: only when current file == this run's AFTER sha; same-inode truncate+write to archived BEFORE bytes; then chmod 644",
+  "dry_run_validated": {
+   "eligible": true,
+   "wrote": false,
+   "hosts_still_after": true
+  },
+  "how_to_run": ".venv\\Scripts\\python.exe -B -X utf8 Temp\\kb514_author\\KB514F\\restore_hosts.py [--dry-run]",
+  "refuses_if": "container/image mismatch, or file != AFTER sha (another writer / already restored)"
+ },
+ "dev_mapping_notes": {
+  "dependency": "RAGFlow container embedding to api.siliconflow.cn now depends on this static hosts line; if SiliconFlow rotates 47.238.75.100 out of its SLB, embedding will fail again (stale-IP symptom: 'failed to send request' / connection errors to that IP).",
+  "diagnosis_if_stale": "re-run the DNS dual-source check; if the IP is gone from authoritative answers, restore (remove mapping) and re-plan with a fresh validated IP under a new grant — never edit the IP in place without a new grant.",
+  "container_recreation_limitation": "/etc/hosts is bind-mounted from the Docker container dir; `docker restart` preserves it, but `docker rm`/`docker compose up --force-recreate` (or any recreation) regenerates /etc/hosts WITHOUT this line — the mapping must be re-applied under a new grant after recreation. It is intentionally NOT persisted in compose/DNS config.",
+  "scope": "development-only; affects only docker-ragflow-cpu-1; not Windows hosts, not Docker global DNS, not Clash/Mihomo."
+ },
+ "author_actions_this_turn": {
+  "hosts_appends": 1,
+  "in_place_same_inode": true,
+  "other_files_touched": 0,
+  "rf_post_put_delete": 0,
+  "embedding_retrieve_publish": 0,
+  "rf_gets": 1,
+  "db_writes": 0,
+  "container_restart_recreate": 0,
+  "proxy_clash_windows_changes": 0,
+  "package_installs": 0,
+  "credential_reads_printed_or_hashed": "0 (creds via legacy factory in memory only)",
+  "raw_logs_or_env_dumped": false
+ },
+ "next": "Root → independent Flash (actual 10) read-only verification. Publish resume requires a NEW grant (not authorized here)."
+}

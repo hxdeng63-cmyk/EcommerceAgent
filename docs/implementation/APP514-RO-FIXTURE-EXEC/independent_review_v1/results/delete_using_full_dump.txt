@@ -1,0 +1,131 @@
+==== DeleteFromUsingCommand.java FULL (113 lines) ====
+L1: // Licensed to the Apache Software Foundation (ASF) under one
+L2: // or more contributor license agreements.  See the NOTICE file
+L3: // distributed with this work for additional information
+L4: // regarding copyright ownership.  The ASF licenses this file
+L5: // to you under the Apache License, Version 2.0 (the
+L6: // "License"); you may not use this file except in compliance
+L7: // with the License.  You may obtain a copy of the License at
+L8: //
+L9: //   http://www.apache.org/licenses/LICENSE-2.0
+L10: //
+L11: // Unless required by applicable law or agreed to in writing,
+L12: // software distributed under the License is distributed on an
+L13: // "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+L14: // KIND, either express or implied.  See the License for the
+L15: // specific language governing permissions and limitations
+L16: // under the License.
+L17: 
+L18: package org.apache.doris.nereids.trees.plans.commands;
+L19: 
+L20: import org.apache.doris.analysis.StmtType;
+L21: import org.apache.doris.catalog.KeysType;
+L22: import org.apache.doris.catalog.OlapTable;
+L23: import org.apache.doris.catalog.TableIf;
+L24: import org.apache.doris.datasource.paimon.PaimonExternalTable;
+L25: import org.apache.doris.nereids.exceptions.AnalysisException;
+L26: import org.apache.doris.nereids.trees.plans.commands.insert.InsertIntoTableCommand;
+L27: import org.apache.doris.nereids.trees.plans.logical.LogicalPlan;
+L28: import org.apache.doris.nereids.trees.plans.visitor.PlanVisitor;
+L29: import org.apache.doris.nereids.util.RelationUtil;
+L30: import org.apache.doris.qe.ConnectContext;
+L31: import org.apache.doris.qe.StmtExecutor;
+L32: 
+L33: import java.util.List;
+L34: import java.util.Optional;
+L35: 
+L36: /**
+L37:  * delete from unique key table.
+L38:  */
+L39: public class DeleteFromUsingCommand extends DeleteFromCommand {
+L40:     private final Optional<LogicalPlan> cte;
+L41:     private final boolean hasOrderByLimit;
+L42: 
+L43:     /**
+L44:      * constructor
+L45:      */
+L46:     public DeleteFromUsingCommand(List<String> nameParts, String tableAlias,
+L47:             boolean isTempPart, List<String> partitions, LogicalPlan logicalQuery,
+L48:             Optional<LogicalPlan> cte, boolean hasOrderByLimit) {
+L49:         super(nameParts, tableAlias, isTempPart, partitions, logicalQuery);
+L50:         this.cte = cte;
+L51:         this.hasOrderByLimit = hasOrderByLimit;
+L52:     }
+L53: 
+L54:     @Override
+L55:     public void run(ConnectContext ctx, StmtExecutor executor) throws Exception {
+L56:         if (ctx.getSessionVariable().isInDebugMode()) {
+L57:             throw new AnalysisException("Delete is forbidden since current session is in debug mode."
+L58:                     + " Please check the following session variables: "
+L59:                     + ctx.getSessionVariable().printDebugModeVariables());
+L60:         }
+L61:         TableIf table = RelationUtil.getTable(RelationUtil.getQualifierName(ctx, nameParts),
+L62:                 ctx.getEnv(), Optional.empty());
+L63:         if (table instanceof PaimonExternalTable) {
+L64:             if (isTempPart || !partitions.isEmpty()) {
+L65:                 throw new AnalysisException(
+L66:                         "Paimon DELETE does not support partition name lists; use a WHERE predicate");
+L67:             }
+L68:             new PaimonDeleteCommand(nameParts, tableAlias, handleCte(logicalQuery), true)
+L69:                     .run(ctx, executor);
+L70:             return;
+L71:         }
+L72:         // NOTE: delete from using command is executed as insert command, so txn insert can support it
+L73:         new InsertIntoTableCommand(completeQueryPlan(ctx, logicalQuery), Optional.empty(), Optional.empty(),
+L74:                 Optional.empty(), true, Optional.empty()).run(ctx, executor);
+L75:     }
+L76: 
+L77:     @Override
+L78:     protected LogicalPlan handleCte(LogicalPlan logicalPlan) {
+L79:         if (cte.isPresent()) {
+L80:             logicalPlan = ((LogicalPlan) cte.get().withChildren(logicalPlan));
+L81:         }
+L82:         return logicalPlan;
+L83:     }
+L84: 
+L85:     /**
+L86:      * for test
+L87:      */
+L88:     public LogicalPlan getLogicalQuery() {
+L89:         return logicalQuery;
+L90:     }
+L91: 
+L92:     @Override
+L93:     public <R, C> R accept(PlanVisitor<R, C> visitor, C context) {
+L94:         return visitor.visitDeleteFromUsingCommand(this, context);
+L95:     }
+L96: 
+L97:     @Override
+L98:     protected void checkTargetTable(OlapTable targetTable) {
+L99:         if (targetTable.getKeysType() != KeysType.UNIQUE_KEYS) {
+L100:             if (hasOrderByLimit) {
+L101:                 throw new AnalysisException(
+L102:                         "delete command with ORDER BY/LIMIT only supports unique key model");
+L103:             }
+L104:             throw new AnalysisException(
+L105:                     "delete command on with using clause only supports unique key model");
+L106:         }
+L107:     }
+L108: 
+L109:     @Override
+L110:     public StmtType stmtType() {
+L111:         return StmtType.DELETE;
+L112:     }
+L113: }
+==== InsertIntoTableCommand L265-280 (auth) ====
+L265:         ctx.getStatementContext().setIsInsert(true);
+L266:         while (++retryTimes < Math.max(ctx.getSessionVariable().dmlPlanRetryTimes, 3)) {
+L267:             TableIf targetTableIf = getTargetTableIf(ctx, qualifiedTargetTableName);
+L268:             DatabaseIf<?> targetDatabase = getTargetDatabase(targetTableIf);
+L269:             // check auth
+L270:             if (needAuthCheck(targetTableIf) && !Env.getCurrentEnv().getAccessManager()
+L271:                     .checkTblPriv(ConnectContext.get(), targetDatabase.getCatalog().getName(),
+L272:                             targetDatabase.getFullName(), targetTableIf.getName(),
+L273:                             PrivPredicate.LOAD)) {
+L274:                 ErrorReport.reportAnalysisException(ErrorCode.ERR_TABLEACCESS_DENIED_ERROR, "LOAD",
+L275:                         ConnectContext.get().getQualifiedUser(), ConnectContext.get().getRemoteIP(),
+L276:                         targetDatabase.getFullName()
+L277:                                 + "." + Util.getTempTableDisplayName(targetTableIf.getName()));
+L278:             }
+L279:             BuildInsertExecutorResult buildResult;
+L280:             try {

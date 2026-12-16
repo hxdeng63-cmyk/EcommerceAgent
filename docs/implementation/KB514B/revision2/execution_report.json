@@ -1,0 +1,155 @@
+{
+ "record_type": "kb514b_revision2_execution_report",
+ "stage": "KB514B",
+ "revision": 2,
+ "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+ "actual_turn": 5,
+ "provider": "yijing",
+ "model": "glm-5.4",
+ "tier": "pro",
+ "identity_source": "root 授权 prompt 所给 nativePro yijing/glm-5.4（root 确认，非自证）",
+ "planning_only": false,
+ "self_approved": false,
+ "ready_for_review": true,
+ "stopped_writing": true,
+ "product_files_changed": true,
+ "product_files_changed_scope": "仅 scope allowed_existing_files 的 7 个 owned 源/测试 + docs/implementation/KB514B/revision2 + Temp/kb514_author/KB514B/revision2；无第 8 文件；existing_source_modifications=[]（消费者未改）",
+ "runtime_compatibility_approved": false,
+ "default_chat20_implemented": false,
+ "local_default_metric_coverage": "8/20",
+ "local_release_approved": false,
+ "local_release": false,
+ "full_project_complete": false,
+ "full_project": false,
+ "real_http_or_publish": 0,
+ "real_ragflow_embedding_retrieval_tested": false,
+ "published_current_or_gate": false,
+ "live_conversation_db_opened": false,
+ "db_write_performed": false,
+ "inputs_verified": {
+  "scope": {
+   "path": "docs/implementation/runtime/KB514B_revision2_scope_and_ownership.json",
+   "sha256": "74d26328b80d03094979f9a67e0ec8bb119e08a9b5ed8b1220617982d6160595",
+   "match": true
+  },
+  "root_rejection": {
+   "path": "docs/implementation/runtime/KB514B_review1_root_rejection.json",
+   "sha256": "5e54f8d39b2f0192eb456ba3c608980528ecaa55bf90c5001b7cea1813e78207",
+   "match": true
+  },
+  "pre_fix_source_manifest": {
+   "path": "docs/implementation/runtime/KB514B_revision2_source/manifest.json",
+   "sha256": "9947d512b8972c1df7938fcd7343ea51b88b9c8e69c3dc06c4457d36441ddcd1",
+   "match": true
+  }
+ },
+ "pre_fix_baseline_confirmed": "7 个 owned 文件开工前 SHA == revision2_source/manifest.json 归档字节（7/7）",
+ "closures": {
+  "BLK-PIN-VERIFY-TUPLE": {
+   "root_cause": "CLI _verify_kb514 只比 manifest_sha256；selector 只要求 verify callable（no-op 可过）",
+   "fix": "产品级 commerce_knowledge_v2.verify_pin_strong(pin, namespace_dir, *, repo)：以 load_bundle（已核 released）+ load_authority（固定受信源）构造权威 DW+KB+index 完整 tuple，逐项比较 dw.db/data_version/parent_manifest_path+SHA、kb.kb_version/release_seq/manifest_sha256、index.index_version/corpus_version/dataset_id，返回已核 tuple。selector._consume_verify 必须消费该返回值：非 dict/no-op(None)/True/缺组/缺字段/任一不等 → PIN_VERIFY_FAILED；verify 缺省 → KB514_VERIFY_REQUIRED。CLI pin-switch/pin-rollback 统一绑定 strong_verify（进程内产品函数）。",
+   "s6_repro_through_real_cli_path": "错 dw.db=commerce_dw_WRONG + 错 index.dataset_id=ds-wrong（manifest_sha 正确）→ CLI strong_verify: PIN_DW_MISMATCH；selector: PIN_VERIFY_FAILED(PIN_DW_MISMATCH)；正确 pin → seq 1；no-op verifier → PIN_VERIFY_FAILED",
+   "trusted_callback_boundary": "verify 由进程内产品代码提供（CLI/应用绑定 verify_pin_strong）；不接受 HTTP 请求/外部输入传入的任意函数或路径；selector 不提供任何‘跳过校验’开关",
+   "readback": "read_pin/resolve 读回重验 schema + 规范 hash（pin_json↔pin_sha256 不符 → PIN_STORE_CORRUPT，不返回坏快照）；verify 给出时每 Turn 重验 tuple（权威漂移 → 拒，不悄悄换数据）"
+  },
+  "READER_INDEPENDENT_AUTHORITY": {
+   "root_cause": "load_bundle 只把 manifest 与 current 两个自称字段互比；未对照独立 live index/source",
+   "fix": "load_authority(repo)：MC-07C root adoption 字节 SHA 固定 → source_sha256_map 逐文件实算（registry20/query20/core8/engine）→ parent_514 父 manifest 真实字节 → M4 index_pointer ↔ index manifest ↔ binding 三者字节互证；_assert_against_authority 要求 bundle 的 dw514_parent/index_reference（manifest 与 current 各自独立，不互相遮蔽）逐项 == 权威；KB dataset 不得等于评论 index dataset。query 前后守恒：先重验 authority 再重跑全链，任一漂移 → KB_DRIFT_DURING_QUERY。",
+   "authority_vs_consumer_witness": "KB 数据真值 = 固定数值/parent/index authority（本链）；受管 consumer 源码历史 witness 不作为 KB 内容真值——未来 consumer 按 root 旧字节归档演进不改变 KB 内容",
+   "tested": "dw.db/dv、index.dataset/version/corpus、current.dw514_parent 独立不符、缺 dw514_parent 均 AUTHORITY_*_MISMATCH；adoption/registry/parent manifest/M4 pointer/binding 字节漂移均拒（隔离仓副本）"
+  },
+  "SQLITE_ATOMIC_CAS": {
+   "root_cause": "switch 在 BEGIN IMMEDIATE 检查后 ROLLBACK 释放锁再重开写入（跨进程间隙）",
+   "fix": "_write_in_txn：单个 BEGIN IMMEDIATE → expected 检查（sha/seq）→ seq 分配 → 写 current + history → COMMIT；不符在事务内 ROLLBACK 并抛 PIN_CAS_FAILED。移除进程内 _LOCK；跨进程正确性仅靠 sqlite 写锁。",
+   "tested_cross_process": "两个独立 OS 进程、有界屏障同时放行、同一 expected：switch 竞争恰一胜（另一 PIN_CAS_FAILED，history [1,2] 无漏无重复）；rollback 竞争恰一胜（history [1,2,3]）；并发首 pin 恰一历史条目。全部临时 sqlite"
+  },
+  "CANDIDATE_INDEPENDENT_APPROVAL": {
+   "root_cause": "candidate 自称 publish_ready/released + 重算 sha 即可发布；缺独立 root 授权链",
+   "fix": "approval artifact 固定受控路径 <namespace>/approvals/<kb_version>/<manifest_sha 前16>.approval.json；authority 必须 == 'root'，approval_id 前缀 'root-approval-'；绑定 manifest_sha256（candidate 字节）、entries/chunks 规范 sha、content_binding_sha256、dw514_parent、index_reference（均逐项 == load_authority）、source_sha256_map（⊆ MC-07C 已签集且字节相符）。preflight 在零网络下调用 load_approval；缺 → APPROVAL_MISSING。candidate 自称 DW/index 不得与权威矛盾（CANDIDATE_*_MISMATCH）。提升后 manifest 与 current 写入 dw514_parent/index_reference/approval_id，reader 同链校验。",
+   "self_declared_ready_refused": "真实 49 draft 副本：改 flag=publish_ready/released、重建 [commerce_kb] 头、消除 11 pending、修 manifest_version 后，无 approval → APPROVAL_MISSING（零 RF）；原件未改",
+   "tested_variants_zero_rf": "content/chunks/binding sha 错、dw db/dv/parent-sha 错、index dataset/version 错、authority=candidate-self、approval_id 非 root、kb_version 错、source 未知/sha 漂移、approval 缺字段、candidate DW/index 与权威矛盾、approval 后 manifest 字节被改（路径按 sha 寻址 → 旧 approval 不命中）—— 14+ 子例全部精确码拒绝，零 current 写入",
+   "dataset_bootstrap_no_circularity": "approval 在 publish **之前**签发，绑定的是内容（manifest 字节/entries/chunks/binding）+ DW/index 权威，**不绑定 dataset_id**；dataset_id 是 publish 时的唯一输出（ensure_dataset 唯一名），记入 current.json 与提升后 manifest。因此 approval→publish→dataset 无循环依赖。可实施步骤：① 构建完整 candidate（见 header seam）② 独立 Flash 审 ③ root 签 approval（固定路径、字段如 APPROVAL_REQUIRED）④ publish（唯一名 dataset；dataset_id 产出）⑤ reader 同链校验 ⑥ pin_kb514(strong_verify)。",
+   "real_namespace_not_polluted": "真实 namespace 无 approvals/、无 current/gate；synthetic approval 仅存在于测试 Temp fixture"
+  },
+  "NB-HEADER-SEAM": {
+   "status": "PRESERVED — 本轮不改 KB514A 已签 builder/draft",
+   "fact": "49 draft chunks.json 头为旧构建器无标签『entry_id: … | ktype: … | kb_version: … | content_sha256: …』格式；新 reader/publisher 要求『[commerce_kb] entry_id=… | ktype=… | kb_version=… | content_sha256=…』。新组件对该 draft 的拒绝是正确 fail-closed。",
+   "future_candidate_conversion_steps": [
+    "重建 chunks.json 头为 [commerce_kb] k=v 格式（仅头行；body 字节不动 → 各 entry content_sha256 不变）",
+    "解决 11 条 REGENERATE_PENDING（旧 schema/method 去向）与缺失 ADS 正文重绑；legacy-only 3 条不迁入",
+    "独立 Flash 审 + root 签 approval（固定路径）",
+    "publish（唯一名 dataset）→ reader 同链校验 → pin"
+   ],
+   "not_claimed": "现有 49 draft 不可发布；本批未做转换、未改 flag、未改 builder"
+  }
+ },
+ "final_signatures": {
+  "reader": [
+   "load_authority(repo=None) -> dict {dw, index, mc07c_adoption_sha256}",
+   "load_bundle(namespace_dir, *, repo=None, authority=None) -> dict（含固定受信权威逐项校验）",
+   "authoritative_tuple(namespace_dir, *, repo=None) -> dict",
+   "verify_pin_strong(pin, namespace_dir, *, repo=None) -> dict（强校验；返回权威 tuple）",
+   "CommerceKnowledgeV2(namespace_dir, rf=None, *, repo=None).query(knowledge_type, question, *, top_k=5, similarity_threshold=0.2) -> dict"
+  ],
+  "publisher": [
+   "BundleSpec(namespace_dir, kb_version, dataset_name=None, header_tag='[commerce_kb]', pointer_version='commerce-kb-pointer-v2', repo=None)",
+   "KnowledgeReleaseV2.approval_path(manifest_sha256) -> Path",
+   "KnowledgeReleaseV2.load_approval(d) -> dict",
+   "KnowledgeReleaseV2.preflight() -> dict（含 approval_id/authority）",
+   "publish(*, allow_create=True, crash_after=None)",
+   "status()",
+   "rollback(*, to_release_seq, expected_current_seq)",
+   "smoke(questions)"
+  ],
+  "selector": [
+   "resolve_bundle_pin(conversation_id, conversations_root, *, requested=None, legacy=None, verify=None, reason='resolve')",
+   "pin_kb514(conversation_id, conversations_root, *, pin, verify, reason='first_pin')",
+   "switch_bundle_pin(conversation_id, conversations_root, new_pin, *, expected_pin_sha256, reason, verify=None)",
+   "rollback_bundle_pin(conversation_id, conversations_root, *, to_seq, expected_current_seq, verify=None)",
+   "read_pin(conversation_id, conversations_root, *, verify=None)",
+   "history(...)",
+   "legacy_pin(*, dw, kb, index)",
+   "pin_sha256(pin)"
+  ],
+  "changes_vs_turn4": [
+   "reader: +load_authority/authoritative_tuple/verify_pin_strong；CommerceKnowledgeV2/load_bundle 增 keyword-only repo；load_bundle 增 keyword-only authority",
+   "publisher: BundleSpec 增 keyword-only repo；+approval_path/load_approval；preflight 返回增 approval_id/approval_path/authority",
+   "selector: resolve_bundle_pin/read_pin 增 keyword-only verify（每 Turn 重验）；移除进程内 _LOCK；CAS 单事务",
+   "CLI: _verify_kb514 → strong_verify（产品级）；_kb514_pin 经 authoritative_tuple"
+  ]
+ },
+ "cli": {
+  "path": "scripts/knowledge/kb514_publish.py",
+  "locally_measured": "--help exit 0; status exit 0 (current=null,gate=null); publish PUBLISH_NOT_AUTHORIZED_IN_THIS_BATCH exit 3; pin-switch 错 expected → PIN_CAS_FAILED exit 2",
+  "unified_product_verifier": true,
+  "no_network_on_import_or_help": true
+ },
+ "tests": {
+  "tests.test_knowledge_bundle_selector": "18/18",
+  "tests.test_commerce_knowledge_v2": "21/21",
+  "tests.test_commerce_knowledge_release_v2": "26/26",
+  "total": "65/65 OK",
+  "scope": "只测变化协议；未复跑旧 42/800/9CSV/48；fixture 重定向 rev2 Temp；忠实 RF mock + 多进程本地 sqlite ≠ 真实网络/断电；live 会话库未打开"
+ },
+ "integrity": {
+  "scope_witnesses": "83/83 byte-identical（7 个 owned 文件不在 witness 内）",
+  "protected645": "645/645",
+  "real_namespace_release_or_approvals": "none",
+  "real_draft_49": "untouched (publish_ready=false)",
+  "existing_consumers_changed": false,
+  "new_bytecode_in_E": 0,
+  "eighth_file_added": false,
+  "concurrent_workers_note": "scope 未列的并行改动不当作本会话越界、不回滚"
+ },
+ "gates_still_open": [
+  "G4 运行期应用只读凭据",
+  "真实 RAGFlow/embedding/retrieval 未测",
+  "managed 会话接线未做",
+  "root 未授权任何 candidate approval；真实 49 draft pending 11 + 头格式旧"
+ ],
+ "not_claimed": [
+  "未发布、未 HTTP、未 embedding；本地恢复为注入实验",
+  "本批 ≠ 全 KB 完成 ≠ 运行时兼容",
+  "default_chat20 未实现（8/20）"
+ ]
+}

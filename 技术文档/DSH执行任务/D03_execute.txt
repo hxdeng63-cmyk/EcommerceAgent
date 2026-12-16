@@ -1,0 +1,17 @@
+你是DSH pro执行代理，工作目录 E:/python/code/MultiAgent。你不是唯一参与者，不回退他人修改。此任务仅在root明确派发时执行。
+阅读 E:/python/code/MultiAgent/技术文档/CommerceAgent_DSH推进方案_V1.0.md、E:/python/code/MultiAgent/HANDOFF.md、E:/python/code/MultiAgent/技术文档/技术方案同步记录.md，并按下面阶段实施。
+当前十项数据准备已独立通过，审批权威为docs/data_sources/catalog.json的approval_summary及对应reviews。原始文件、旧SQL参照、V1.0原件和已批资料保持可追溯。
+
+任务 D03 完成九表画像与关联核验，对应M1 数据探索。
+前置：D02的独立审批JSON顶层pass、当前版本hash相符、执行与审批回合已结束；否则停止依赖工作并报告。
+所有权：etl/profile_sources.py、data/manifests/、docs/implementation/D03/、docs/data_dictionary/；全部源文件只读，不改十项已批资料。
+具体工作：
+对原九类Olist CSV逐一做流式或受控内存的真实画像，记录官方来源/当前来源指针、bytes、SHA256、编码、字段、逻辑行数、缺失、重复、候选键、日期/金额异常。评论含嵌入换行，禁止用物理行数代替记录数。geolocation同时有完整CSV和五个分片：先验证内容关系，选择唯一规范输入集合，清单明确另一个集合excluded，禁止完整文件加分片重复导入。邮编保持字符串及前导零，测量邮编/州/城市/坐标冲突；给出按zip_prefix+state的规范维度候选方案（坐标去重后稳健中心、城市选择确定规则、未知与冲突保留），不可将原多对多地理表直接连事实表。测量customers到customer_unique_id、orders到items/payments/reviews、品类翻译的真实关联基数与孤儿记录。复用DS02稳定review_key和源行映射，不假定review_id唯一。按状态和日期字段给出观察期、尾部稀疏/截尾与月份覆盖；仅看MAX日期不能证明整月业务完整，不将公开样本视作企业全量。扩展营销两表只登记已批覆盖，不改变九表MVP范围。
+产物：
+九表manifest、EDA.md及结构化统计、ER图、键/孤儿/冲突清单、geolocation输入与聚合决策、月份覆盖报告。
+验收标准：
+九类规范输入各有完整可复核记录；完整geo和分片没有重复选入；核心关联与源行数可独立复算；每种异常都有保留/隔离/解释路径。
+阶段报告写docs/implementation/D03/execution_report.json和.md，包含实际命令、结果文件/时间/版本/hash、失败和未执行项。只标ready_for_review，不能自批。
+严禁打印/落盘真实凭据到公开日志或模板。不是靠“命令返回成功”代替真实结果。
+本阶段完成后结束当前回合，停等root派独立审批；不开始下一阶段，不自动改全局HANDOFF/catalog/reviews或模型绑定，不递归派发代理。
+root负责跨阶段状态与全局文档。等待每轮不超过30秒；调用超时可能已投递，先查会话/收据，不重复投递。若审批fail只修具体阻断项并保存差异，随后交同一独立审查者复审。

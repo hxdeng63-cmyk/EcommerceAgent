@@ -1,0 +1,228 @@
+{
+  "review_id": "M5-00-review-1",
+  "record_type": "independent native DSH stage review (author/approver session-separated); JSON authoritative, MD same-source",
+  "reviewed_at_local": "2026-12-05T02:50:00+08:00",
+  "scope": "M5-00 契约/基线/离线依赖探针当前成果独立审批；不审未来阶段实现；不因未实现后阶段否定本阶段",
+  "reviewer_identity": {
+    "dispatch_job": "hub-8-mx9bocyz",
+    "reviewer_session": "session-e4fab716-4efe-42cd-a7d4-451f7f98f09a",
+    "tier": "pro",
+    "model": "glm-5.3-flash",
+    "provider": "yijing",
+    "identity_source": "docs/implementation/runtime/M5-00_pro_review_dispatch.json",
+    "author_session_from_root_receipts": "session-da2c37a1-8b36-4e57-91d3-f82b45f0edfc (closed turn 12; origin receipt=docs/implementation/runtime/M4-03_pro_dispatch.json, origin job=hub-2-mx8hm9eq)",
+    "session_separation": "执行者 session-da2c37a1… ≠ 审批者 session-e4fab716…；报告 ready_for_review=true 仅为作者提交，非自批；完成结束由 root 决定放行"
+  },
+  "bound_report": {
+    "path": "docs/implementation/M5-00/execution_report.json",
+    "sha256": "17d091df0c5b5b3a85180c618674cb93b28e8dccd387add48755900565e4e4b3",
+    "bytes": 14410,
+    "sha_matches_root_provided": true,
+    "report_version": 1,
+    "prior_review_bytes_preserved": "本阶段首审（M5-00-review-1）：docs/implementation/reviews/ 及其 history/ 均无 M5-00 既有评审文件，无可保存的前轮原字节；flash 首派 hub-7-mx9biigl 因 503 quota_exhausted 失败且 actual_review_written=false（root 回执），未产生评审字节"
+  },
+  "verdict": "changes_requested",
+  "verdict_rationale": "阶段五项交付物（能力清单/契约+样例+验证器/基线清单/依赖版本+离线探针/阶段表）全部真实成立且逐件 SHA 可核：93 项 root 快照零漂移、12 件内层产物 SHA/bytes 实算一致、验证器独立复跑 exit 0、探针形状独立复现、checkpoint 跨重开可读（本轮补强验证）。但存在两个真实阻断：(B01) 报告把未实测的 API 断言标注为『现装 1.0.9 实测』且适用范围错误——闭包并非 NameError 成因，注解全局可见性才是（本轮源码+对照探针已证）；(B02) QueryPlan 契约 x-if-then 规则文本与其自带 clarify 样例、x-chain-rules 三方互相矛盾且当前验证器不检该键——契约冻结阶段不能冻结自相矛盾语义。两处修复均为定点最小修改，不要求复跑工程。",
+  "blocking_findings": [
+    {
+      "id": "B01",
+      "title": "api_fact_1_0_9 以『实测』名义记录了未实测且适用范围错误的断言：『路径函数必须模块级定义…闭包内定义会 NameError』",
+      "location": [
+        "docs/implementation/M5-00/execution_report.json langgraph_probe.findings.api_fact_1_0_9",
+        "docs/implementation/M5-00/execution_report.md 第35/55行同源表述",
+        "C:/Users/Administrator/AppData/Local/Temp/m5_00_probe/probe_langgraph.py 第77-79行硬编码注释 conditional_edges_note",
+        "C:/Users/Administrator/AppData/Local/Temp/m5_00_probe/probe_langgraph_result.json checks.compile_and_invoke.conditional_edges_note"
+      ],
+      "finding": "归档探针脚本中不含任何闭包实验；conditional_edges_note 是硬编码字符串而非测量输出，报告却标注『现装 1.0.9 实测』。且该断言适用范围错误：本轮在同一 .venv（langgraph 1.0.9）独立对照探针实证——(a) 闭包节点+闭包 route、注解引用【模块级】状态类型：compile/invoke 正常（step=b,n=11）；(b) 闭包 route 完全无注解：正常；(c) 仅当注解引用【函数局部】定义的状态类型时（PEP 563 字符串化后 get_type_hints 只按模块 globals 解析）：add_node 吞 NameError（langgraph/graph/state.py:742 except (NameError, TypeError, StopIteration)），add_conditional_edges 抛 NameError（langgraph/graph/_branch.py:77 except (TypeError, StopIteration) 不含 NameError；_branch.py:70 无条件调用 get_type_hints(callable_)，与是否提供 path_map 无关，本轮实测 origin_frame=_branch.py）。真实成因=类型注解的全局可见性（get_type_hints 字符串注解按模块 globals 解析），不是『闭包』本身，『必须模块级』是充分而非必要条件。",
+      "reproduction": "复审探针 Temp/m5_00_review_pro/review_probe_langgraph.py（隔离 Temp、仅虚拟节点、零 LLM/SQL/RAG/网络）运行 exit 0，结果 Temp/m5_00_review_pro/review_probe_result.json：closure_with_module_state.ok=true、closure_unannotated.ok=true、closure_local_state_annotation={raised:NameError, message:'name LocalState is not defined', origin_frame:_branch.py}",
+      "minimal_fix": "定点改文字与证据标注，不要求复跑工程：1) 将 api_fact_1_0_9 与探针注释改为准确表述（例：『现装 1.0.9：get_type_hints 按模块 globals 解析字符串注解（PEP 563 下全部字符串化）；被注解引用的状态类型必须模块级可见；函数局部类型注解会在 add_conditional_edges（_branch.py，未捕 NameError）抛 NameError，而 add_node（state.py:742）吞 NameError——闭包函数本身可用，注解引用模块级类型或无注解即可；沿用模块级函数定义是安全适配』）；2) 该断言或改为『源码审读+对照探针推论』并附真实测量，或将对照实验补入探针重跑（约1秒）后记录实测值；3) 同步更新 execution_report.json/.md（report_version 升版、新 SHA）与被绑定的探针产物（旧件按 superseded 归档，不覆写历史绑定语义）。",
+      "impact_scope": "仅影响 M5-04 graph 实现的设计依据文字与报告证据诚实性；已选适配（条件路径函数模块级）依然有效且安全，无需改动任何契约/基线/生产代码，不需要重跑 147 套件或 ETL"
+    },
+    {
+      "id": "B02",
+      "title": "QueryPlan 契约 x-if-then 与自带 clarify 样例、x-chain-rules 三方矛盾，且当前验证器不检 then_intent_may_be，矛盾被静默放行",
+      "location": [
+        "config/contracts/commerce_m5/query_plan.contract.json x-if-then[1]/x-if-then[2]/intent.description/x-chain-rules[0]",
+        "config/contracts/commerce_m5/examples/query_plan.clarify_missing_month.example.json (status=clarify 且 intent=logistics_late_vs_on_time_bad_review)",
+        "docs/implementation/M5-00/tools/validate_contracts.py _check_x_if_then (未处理 then_intent_may_be 键)"
+      ],
+      "finding": "x-if-then 规定 status=clarify 时 then_intent_may_be=[\"clarify\"]（status=unsupported 时 [\"unsupported\"]）；但随附 clarify 样例使用 chain 真实 intent=logistics_late_vs_on_time_bad_review。三种文本读法互相冲突：(1) may_be=允许集 → 样例违约；(2) intent.description 称『clarify/unsupported 为非执行终态』而 chain=logistics_bad_review → intent 固定为 logistics_late_vs_on_time_bad_review → 同一 plan 无法同时满足 x-if-then 与 intent 描述；(3) x-chain-rules[0] 要求 chain=monthly_ops → intent ∈ 8 白名单（不含 clarify）→ monthly_ops 澄清计划直接违反 x-if-then。validate_contracts.py 的 _check_x_if_then 只检 then_required/then_intent_not_in/then_required_absent，不检 then_intent_may_be（也不检 x-chain-rules 的 monthly_ops 规则），因此 9 件全过的验证结果掩盖了契约文本与样例的自相矛盾。契约冻结阶段的交付物不能带未定义语义进入 M5-03。",
+      "reproduction": "按契约文本逐字对照样例即可复现矛盾；将 status=clarify+intent=month_pair_compare 的假想计划喂给当前验证器亦可通过（证明规则未被强制）。",
+      "minimal_fix": "一行级契约修订并同步验证器：选定唯一语义——建议『status=clarify/unsupported 时 intent 保留 chain 真实意图（澄清后可续执行链），then_intent_may_be 改为允许集 = 该 chain 合法 intent ∪ {clarify（仅 monthly_ops 需要时）}』，或反向收紧样例 intent=clarify；改 x-if-then 文本与 x-chain-rules[0] 消除 monthly_ops 冲突；validate_contracts.py 增补 then_intent_may_be 检查；契约 bytes 变化后同步 baseline_manifest/pinned_byte_identity/报告（升版新 SHA），并按需归档旧契约。样例与验证器重跑 exit 0 后随报告一并交付。",
+      "impact_scope": "影响 M5-03 planner 校验实现与 M5-02 澄清流的确定性语义；修复仅触及本阶段自有所有权文件（config/contracts/commerce_m5/ 与 docs/implementation/M5-00/），零生产代码，无 ETL/评测重跑需求"
+    }
+  ],
+  "non_blocking_findings": [
+    {
+      "id": "NB01",
+      "title": "当前验证器覆盖缺口：then_intent_may_be、x-chain-rules（monthly_ops intent 白名单、d07_question_key 或 months 必备）均未强制；window 半开窗 start<end_exclusive 顺序约束未表达",
+      "why_not_blocking": "本阶段验收口径是『样例可被当前验证器解析』（成立）；窗口顺序等跨字段约束本就超出 JSON-schema 子集表达能力。修复随 B02 顺带补齐或在 M5-03 实现完整契约校验时落实，届时不得以本迷你验证器替代全量契约校验。",
+      "evidence": "docs/implementation/M5-00/tools/validate_contracts.py L85-98（_check_x_if_then 无 may_be 处理）；query_plan.contract.json x-chain-rules"
+    },
+    {
+      "id": "NB02",
+      "title": "能力清单标签沿袭 M4-06 NB-04 精度残留：『global_crosschecks（18 oracle 对照）』实际该函数为 10 全局字段/3 SQL 源，18 case 属 scripts/smoke/m4_oracle_crosscheck.py + M4_independent_oracles/oracles.json",
+      "why_not_blocking": "能力描述性标签，不产生数字、不进入契约本体；M4-06 复审已确认 10 字段数值与 18 case 一致。建议 M5-02 接线时用准确拆分表述。",
+      "evidence": "services/logistics_review_analysis.py:301 global_crosschecks；scripts/smoke/m4_oracle_crosscheck.py:25-26 ORACLE/OUT；docs/implementation/reviews/M4-06_review.json NB-04 同源表述"
+    },
+    {
+      "id": "NB03",
+      "title": "langgraph_probe.command 记录为工作区相对路径 Temp/m5_00_probe/probe_langgraph.py，但被绑定产物实际位于 C:/Users/Administrator/AppData/Local/Temp/m5_00_probe/（工作区 Temp 下无该目录，result 与 script 同目录写出）",
+      "why_not_blocking": "被绑定产物 SHA/bytes 与归档值一致且真实存在；其结果形状/版本已被复审探针在相同环境独立复现（updates=[['a'],['b']], values=3, versions 全同），证据本体为真。属命令字符串与产物落点的溯源精度问题，建议升版时把 command 与 files.path 对齐。",
+      "evidence": "execution_report.json langgraph_probe.command vs langgraph_probe.files.probe.path；本机目录核验"
+    },
+    {
+      "id": "NB04",
+      "title": "推进方案第25行计划『请求连接/读取超时和有界重试在 M5-00 冻结』，而实际派发的 M5-00 任务书未含此项，报告如实将其移至『Planner 独立连接器 M5-03 冻结』",
+      "why_not_blocking": "实际任务书（M5-00_execute.txt）为准，交付物不含连接器冻结项；报告未虚报（boundaries_not_executed 明示 M5-03 冻结）。提醒 root 在 M5-03 派发时把该冻结项纳入任务书，防止计划承诺静默丢失。",
+      "evidence": "技术文档/CommerceAgent_M3-M5_DSH推进方案_V1.0.md L25；技术文档/DSH执行任务/M5/M5-00_execute.txt 交付清单；execution_report.json boundaries_not_executed[2]"
+    }
+  ],
+  "checks": [
+    {
+      "id": "C01",
+      "name": "外层报告指纹核验",
+      "method": "SHA256 实算",
+      "result": "docs/implementation/M5-00/execution_report.json live SHA256=17d091df0c5b5b3a85180c618674cb93b28e8dccd387add48755900565e4e4b3（14410 bytes）== root 本轮指定值 == publication_scan.report_binding 值；execution_report.md=1c0dc78af6b5ff23fcb5a6cf2af51ad7eed346d58ec38f2ce7a363e5dbdd66ff 与 post 扫描一致"
+    },
+    {
+      "id": "C02",
+      "name": "内层 artifact_index 逐件实算（不只核外层）",
+      "method": "对报告 contracts.files(3)/examples(6)/validator/baseline_manifest/artifacts.report_generator_v1/langgraph_probe.files(2) 共 12 件逐件实算 SHA256+bytes 并与报告内嵌值比对",
+      "result": "12/12 全部一致（3 契约 d1da1a69…/ae366314…/f69ca7fc…、6 样例、验证器 28237903…(6944B)、基线清单 a9c0c661…(6958B)、探针脚本 08b4a5a4…(4624B)/结果 dd9ab39e…(1131B)、报告生成器 f9833cdd…(20411B，与 docs/implementation/M5-00/tools/gen_report_v1.py 同字节双落点）；无『生成后改代码造成旧绑定』迹象：验证器/生成器当前字节=报告绑定字节=执行证据源"
+    },
+    {
+      "id": "C03",
+      "name": "baseline_manifest 内层声明逐项核验",
+      "method": "对其 reused_approved_sources(12 项)/m4_outputs_bound(5 项)/m4_delivery_summary/五件快照/original_v1 逐项实算 live SHA256+bytes",
+      "result": "16/16 reused+outputs 全一致（含 monthly_analysis a54b93a6…、m4_query_filters a62bf718…、logistics_review_analysis a66ff1a5…、review_retrieval b05859fe…、corpus_manifest 575822ec…、review_key_map 4df9807f… 等）；五件 userdirty 当前字节=清单快照=快照归档；original_v1 9d9d1cb2… 当前==声明==M4 delivery summary original_v1_sha256；m4_delivery_summary 9f213b73…(8325B) 一致"
+    },
+    {
+      "id": "C04",
+      "name": "root M5_pre_dispatch_snapshot 不可变快照全量核验",
+      "method": "读快照 manifest.json（93 项）逐项：live 文件 SHA256+bytes vs 声明；归档文件 SHA256 vs 声明",
+      "result": "93/93 live 全 MATCH、93/93 归档字节与声明一致；manifest.json 本身 SHA256=406b1559a2bbc1c4ab915f91a32ce1f122e2dc5c88c97f4498050f89a21d8ce7 与 root 台账记录值一致（作为不可变快照绑定，非动态 ledger）；五件 userdirty/原 V1/active_data_version 均在其中且零漂移。核验明细 Temp/m5_00_review_pro/protected_baseline_check.json"
+    },
+    {
+      "id": "C05",
+      "name": "本阶段零生产改动核验",
+      "method": "全仓最近修改扫描（排除 .git/.venv/Temp/本阶段所有权目录/runtime/reviews/输出目录），快照时刻(2026-12-04T18:19:50Z)之后新增或修改文件清点",
+      "result": "快照后变动仅为 root 协调面文件（HANDOFF.md、M5_checklist.md、ops/dsh/m5_gate.py、技术文档/DSH执行任务/M5/*、推进方案）；services/agent/api/tools/etl/prompt/deploy/sql/config(除 contracts/commerce_m5)/knowledge(除 generated 指针核验只读) 无任何生产文件改动；未改依赖锁文件；未启动/停止服务；git 本机不可用（config 报错），以上以文件级 SHA+mtime 扫描替代，属真实核验非复述"
+    },
+    {
+      "id": "C06",
+      "name": "QueryPlan 契约与 D07 真实键/白名单语义一致性",
+      "method": "源码审读 services/monthly_analysis.py QUESTION_CATALOG/METRIC_BY_INTENT/catalog()/answer()，与契约 d07_question_key enum、intent enum 逐键比对；检查 params 白名单与 additionalProperties:false；检查无任意 SQL/账户/root/MySQL 回退字段；检查 FROZEN_LABEL_ROUTE_REFUSED 与 frozen 不作路由表述",
+      "result": "12 键逐一相等（compare_2018_06_07…compare_2018_05_06）；8 个 D07 intent 与 METRIC_BY_INTENT 键集一致；月份 ^\\d{4}-(0[1-9]|1[0-2])$/州 ^[A-Z]{2}$/品类 ^[a-z0-9_]{1,64}$/window 半开(end_exclusive) 语义均在；顶层与 params 均 additionalProperties:false，无 sql/account/root/mysql 字段；evidence_policy 常量固化 cohort（全量 Doris delivered_valid、订单级 D04 rep_review_score_d04）与 raw（≤800 已索引证据面、raw score 仅过滤证据面）分离；rejected_reason 含 FROZEN_LABEL_ROUTE_REFUSED。唯一例外见 B02（intent 状态规则自相矛盾）与 NB01（窗口顺序不可表达）"
+    },
+    {
+      "id": "C07",
+      "name": "Task/Event/Report/Chart 契约与样例一致性",
+      "method": "逐字段比对契约 schema 与 task_event.example/report_chart.example；语义核对生命周期/回放/重启/零分母/覆盖/引用/版本",
+      "result": "任务状态含 failed/cancelled/interrupted/awaiting_clarification，事件类型含 task_failed/task_cancelled/task_interrupted/plan_clarify/validate_fail；样例 seq 1-4 单调且验证器检升序；x-rules 明示『不承诺未经门禁的自动 exactly-once 续跑』；report stats 支持 numerator/denominator/rate=null（零分母）、exploratory（低 n 标注）、coverage 16/881（≤800 索引面+含空正文全量分列）、PT 原文+review_key/order_id/doc_id/chunk_id/content_sha256、sql_refs ref+sha256；样例 data_versions 三元组与当前 active_data_version/index_pointer/corpus_pointer 真值逐字一致（b1bc516f…/9b660bc6…/b80e9cc0…），样例 sql_refs 指向 services/sql/m4_stats_cohort.sql live SHA=6983bc85… 属实；事件 schema additionalProperties:false 且无模型私有思考/凭据字段；图表 chart source.dataset_ref/sql_sha256 与报告数字同源。此检查通过（B02 属 QueryPlan 契约另一处）"
+    },
+    {
+      "id": "C08",
+      "name": "契约验证器独立复跑",
+      "method": "项目 .venv python -X utf8 docs/implementation/M5-00/tools/validate_contracts.py，输出隔离至 Temp/m5_00_review_pro/validator_rerun.txt",
+      "result": "exit 0，{\"validate_contracts\":\"ok\",\"files_ok\":9,\"failures\":[]}，与报告声明（cmd/exit_code 0/9 件 files_ok）一致；复用报告验证器当前字节（SHA 先核）+ 新跑输出"
+    },
+    {
+      "id": "C09",
+      "name": "LangGraph 离线探针独立复跑与补强",
+      "method": "自写隔离探针 Temp/m5_00_review_pro/review_probe_langgraph.py（.venv、仅虚拟节点、零 LLM/SQL/RAG/网络）复核作者结果形状，并补 checkpoint 跨 saver 重开读回 + 闭包对照三案例",
+      "result": "exit 0；版本独立确认 langgraph 1.0.9/checkpoint 4.0.0/checkpoint-sqlite 3.0.3/deepagents 0.4.3/fastapi 0.129.2/pydantic 2.12.5/langchain-core 1.2.14 与报告一致；作者 astream 形状 updates=[['a'],['b']]、values=3 精确复现；同 thread 持久复现；跨重开（AsyncSqliteSaver 关闭后以新实例重开同一 sqlite）状态可读(n=11)且续跑累计(→111)——此为作者探针未覆盖、本轮新跑补强；闭包对照结果见 B01。探针结论=编译/astream/生命周期证据成立，且确认非完整业务流（本阶段无业务图实现，符合边界）"
+    },
+    {
+      "id": "C10",
+      "name": "NameError 成因核查（root 指定项）",
+      "method": "安装版源码审读（langgraph/graph/_branch.py L41-120、graph/state.py L698-743、add_conditional_edges L839-887）+ 最小闭包对照探针实测",
+      "result": "真实异常=NameError: name 'LocalState' is not defined，抛出点 _branch.py:70 get_type_hints(callable_)（except 仅捕 TypeError/StopIteration）；add_node 对同类 NameError 静默吞掉（state.py:742）——这解释了作者实验中『恰好只有条件路径函数报错』的表象；与闭包无关（闭包+模块级注解类型实测正常、无注解闭包正常）。结论已写入 B01",
+      "classification": "新跑（探针）+源码审读（非网页声明）"
+    },
+    {
+      "id": "C11",
+      "name": "能力清单其余声明核验",
+      "method": "源码审读 M4 可参数化接口存在性与签名",
+      "result": "EvidenceFilterSpec(m4_query_filters.py:134)/from_structured_filter(:195)/cohort_stats(logistics_review_analysis.py:118)/evidence_counts(:173)/candidate_keys(:195)/_audit_citation(:206)/ReviewRetriever.search(review_retrieval.py:173)/global_crosschecks(:301) 全部真实存在；frozen cases（M4_semantic_label_support/cases.json f3d58527…，快照内字节核验一致）在本阶段无任何生产路由代码引用（本阶段零生产代码，契约文本明令 FROZEN_LABEL_ROUTE_REFUSED）。global_crosschecks 标签精度问题见 NB02"
+    },
+    {
+      "id": "C12",
+      "name": "安全/发布扫描链核验",
+      "method": "SHA 实算 + 链路逻辑审读",
+      "result": "step1 pre_scan security_scan.json b123e45b…(200B) 与报告内嵌值一致（无自指：报告只内嵌 step1）；step3 post publication_scan.json 独立存在且绑定当前报告/MD SHA（不回写报告）；两扫描 findings_count=0；报告公开字段无凭据/认证值/headers/模型私有思考（逐块审读 execution_report.json 确认）"
+    },
+    {
+      "id": "C13",
+      "name": "会话分离与边界确认",
+      "method": "回执比对",
+      "result": "审批者=hub-8-mx9bocyz/session-e4fab716…（flash MiniMax 首派失败后 root 按预案派全新独立 pro，符合方案 5.5）；作者=hub-2-mx8hm9eq/session-da2c37a1…（同附着续办 turn12，非新 spawn job，未虚构成新 job done）；本评审未修改生产/输入/配置/服务/权限/KB/global，全部实算与探针落 Temp/m5_00_review_pro/ 隔离目录，未覆写任何已冻成果；不开始 M5-01；完成结束由 root 决定放行"
+    }
+  ],
+  "evidence_accounting": {
+    "new_runs_by_reviewer": [
+      "93 项快照全量 SHA/bytes 核验（含归档副本比对）",
+      "12 件内层产物 + 16 项 reused/outputs + 五件/V1/delivery-summary 逐件实算",
+      "契约验证器独立复跑（.venv，exit 0）",
+      "独立 LangGraph 探针（版本确认/astream 形状复现/跨重开读回/闭包三案例对照，exit 0）",
+      "全仓最近修改扫描（生产零改动证明）"
+    ],
+    "reused_after_sha_verification": [
+      "作者探针结果文件 dd9ab39e…（SHA 核验后采信，且其可观测内容已被独立复现，非仅采信字符串）",
+      "作者验证器/生成器脚本（SHA=当前字节=执行证据源）",
+      "M4 历史基线（64 条目/62 路径）以 root M4_pre_dispatch_protected_hashes.json 及 93 项当前引用归档为准，未重跑",
+      "147 套件/ETL 未重跑（与本阶段无关，按任务书豁免）"
+    ],
+    "not_done": [
+      "astream_events API 探测（阶段边界明示 M5-04 按需）",
+      "任何 LLM/SQL/RAG/真实服务调用（探针零网络，评审全程未连 Doris/RAGFlow）",
+      "M5-01 及之后阶段内容审查（未实现，不得以未实现否定本阶段）"
+    ],
+    "failures_observed": [
+      "flash 首派审批 hub-7-mx9biigl 503 quota_exhausted（root 回执，非本会话经历）",
+      "本机 git 命令不可用（missing config key GIT_CONFIG_KEY_0），改用文件级 SHA+mtime 扫描完成零改动核验"
+    ],
+    "simulation_or_injection": "无（无故障注入、无模拟服务）",
+    "real_services": "无启动/停止/连接（未触碰共享 Doris/RAGFlow 栈）"
+  },
+  "fingerprints": {
+    "docs/implementation/M5-00/execution_report.json": "17d091df0c5b5b3a85180c618674cb93b28e8dccd387add48755900565e4e4b3",
+    "docs/implementation/M5-00/execution_report.md": "1c0dc78af6b5ff23fcb5a6cf2af51ad7eed346d58ec38f2ce7a363e5dbdd66ff",
+    "docs/implementation/M5-00/baseline_manifest.json": "a9c0c6615d606a061e049019599a2b653960504f88bb5a50d9d6893411b7b45f",
+    "docs/implementation/M5-00/security_scan.json": "b123e45b4f270fb5b971e3278dd59ced8f376c2175edfc0d8726524d57f1e69b",
+    "docs/implementation/M5-00/publication_scan.json": "5d7744392ad8b4028adf661ab331969b5f14a81b096b9990b367055e71f97edf",
+    "docs/implementation/M5-00/tools/validate_contracts.py": "28237903d700c98286beecb76cb16741f5b840f65fe3d29e546ba170fe315147",
+    "docs/implementation/M5-00/tools/gen_report_v1.py": "f9833cdd46c1588d53e7b17da9e8a32804f76ed5799de5452615f03008e8246c",
+    "config/contracts/commerce_m5/query_plan.contract.json": "d1da1a6977e82231086e6920007c4dfa1539007bd4eba73c9f6053ce8b5d0a3e",
+    "config/contracts/commerce_m5/task_event.contract.json": "ae366314acd5304a1065af76b5e10a577f177c437d8ea022b2da287ee862d711",
+    "config/contracts/commerce_m5/report_chart.contract.json": "f69ca7fc0635b34a8ebf7c27ef7bf015b492092ee3be04a4dc879b5b6066c382",
+    "config/contracts/commerce_m5/examples/query_plan.clarify_missing_month.example.json": "e26192045d5216c29fa79c9a06c402113aec1feb18b4279035e941b1972bf5a9",
+    "config/contracts/commerce_m5/examples/query_plan.logistics_compare.example.json": "a4b7de63a7024a09e16df7f5e3e240666a47d4324e08cbdf07edebe0e79970ec",
+    "config/contracts/commerce_m5/examples/query_plan.monthly_compare.example.json": "8329409912ec639be75ce2e05b9244102e4b3710657828673fe123884eee2bad",
+    "config/contracts/commerce_m5/examples/query_plan.reject_unsupported.example.json": "22f48f0cedac5213d57752e5997b7fdd9325dabfd3f9388214419b6b225f847a",
+    "config/contracts/commerce_m5/examples/report_chart.example.json": "1e0d8309aba9fd715b88839e04271f1ffe09fe5cbf3de33b12cb2d884a420519",
+    "config/contracts/commerce_m5/examples/task_event.example.json": "1866dbddca4ee227b76a82ce7f370faf1bccc841292ed65c7af095c1ff73bbc4",
+    "C:/Users/Administrator/AppData/Local/Temp/m5_00_probe/probe_langgraph.py": "08b4a5a4565301c2c2ac850fc0249e63a3a5be11ae2f0aab74180bc5ceb3fec3",
+    "C:/Users/Administrator/AppData/Local/Temp/m5_00_probe/probe_langgraph_result.json": "dd9ab39e8839b6e032c440514a6240bbb9a6763008e9e16a19165559a39e095e",
+    "docs/implementation/runtime/M5_pre_dispatch_snapshot/manifest.json": "406b1559a2bbc1c4ab915f91a32ce1f122e2dc5c88c97f4498050f89a21d8ce7",
+    "agent/llm.py": "6cc9523cb883f7a5abafb10a0dbf12d72ffd77ec27cf727066ae5108187303fa",
+    "api/server.py": "7e2167aaa6f32f3620b5780750339a1e23472e1712cf05139f6c8bcc79da6a3b",
+    "prompt/prompts.yml": "bcb312815256ad4381336efd0fc96756ac0edcfd8ab5eb0f35f06a25044d5e97",
+    "tools/db_tools.py": "d43ca746398286c1616a0d8bc945fa4b078c6041f6abcb93758b88a81ebdcf75",
+    "tools/ragflow_tools.py": "b68b113e8657e26d0f2105a12cba40d41a8e5f02b625dd55069604b455b824c4",
+    "技术文档/CommerceAgent_技术方案_V1.0.md": "9d9d1cb2e97ba4b46e6cb4ae2ff2a5433a8ca374fdec1f1860a01dfc0bb27ea2",
+    "技术文档/CommerceAgent_M3-M5_DSH推进方案_V1.0.md": "48ff0d2669575e410190927549db53aced7345cb7f85b2fd6aa35be2721562ae",
+    "docs/implementation/M4_delivery_summary.json": "9f213b73bb058601c48fadcb1be5078aa0a50e5a38c4107afc331fbdd5a19fe5",
+    "services/monthly_analysis.py": "a54b93a6b4dc27228304f46195736be58e291d125b7e8af30e32ce54c2d143a2",
+    "services/m4_query_filters.py": "a62bf718f409d3c0e72e23cb34eb2a2018250e8dbc05dc9d9cfc26b7c7e8649c",
+    "services/logistics_review_analysis.py": "a66ff1a5c0e19ef67aa8455c3c774d8e9852fdd98dc54f3d4f34bc1d22f890d7",
+    "services/review_retrieval.py": "b05859fe0cf7db6061f6286bc210e688fd24077be3c24ab09ab42a0d5e151a1a",
+    "services/sql/m4_stats_cohort.sql": "6983bc85f36c4d2f80bbb77183d63826b7e8a3e775f65b5112a8087f276a7e65",
+    "Temp/m5_00_review_pro/review_probe_langgraph.py": "161fdd3e74e9e8b2906e00c5bceddc485ef6fe6dd0eebf77c6239cee38aa35a3",
+    "Temp/m5_00_review_pro/review_probe_result.json": "282b824d0253e3526f48406246d7d578f4b309689e5e7c5fb802fb28217801bd",
+    "Temp/m5_00_review_pro/protected_baseline_check.json": "ac6f1b026c68b035e237355dbc06a92551d6a1091dd3cb2a7d17162e74da5b56",
+    "Temp/m5_00_review_pro/validator_rerun.txt": "2e528da3ae29eed390a8293467495b32c3135087aa3d360878c355b2d4f2f086"
+  },
+  "fingerprint_policy": "仅绑定本轮实算的不可变/当前产物：作者阶段产物、root 不可变快照、受保护基线当前字节、本轮复审自产证据。不绑定 root 动态台账/HANDOFF/M5_checklist/m5_status/未来会漂移的 currentpointer（active_data_version/index_pointer/corpus_pointer 已核验但故意不入指纹）/本轮状态回执。旧值均指向真实归档（本阶段为首版 v1，无被覆写旧件）",
+  "next_step_for_root": "按 changes_requested 派回原执行者会话做 B01/B02 定点最小修复（先归档旧报告/契约字节再出升版），随后由本审批会话复审；M5-01 不得开始"
+}

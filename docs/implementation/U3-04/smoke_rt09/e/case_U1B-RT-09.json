@@ -1,0 +1,398 @@
+{
+ "case_id": "U1B-RT-09",
+ "group": "routing",
+ "class": "normal",
+ "channel": "http_unified_ask",
+ "boundary": {
+  "mode": "real",
+  "live_requirement": [
+   "chat_model_real",
+   "doris_real",
+   "unified_api_real"
+  ],
+  "fixture_allowed": false,
+  "must_true_pass": false
+ },
+ "thread_id": "231371a6fd51441286bae3e7b171ffd2",
+ "conversation_id": "conv_849c56a4fe6943ef83ac7778c618a282",
+ "model": "glm-5.4",
+ "turns": [
+  {
+   "http_status": 200,
+   "latency_ms": 20436,
+   "query": "2018年6月经营概况，并解释其中商品销售额(m01)的口径。",
+   "thread_id": "231371a6fd51441286bae3e7b171ffd2",
+   "mode": "supervisor",
+   "capability": "auto",
+   "timeout_s": null,
+   "response": {
+    "mode": "supervisor",
+    "routed": [
+     "commerce_analysis_agent",
+     "business_knowledge_agent"
+    ],
+    "answer": "【部分交付】下列为已通过校验的经营数字；未交付或未通过的部分见末尾，不代表全部完成。\n已验证经营数字（逐项来自真实报告字段）：\n- 商品销售额（已送达）（时期 2018年6月）：856077.86 BRL\n- 有效已送达订单数（时期 2018年6月）：6099 单\n- 客单价（时期 2018年6月）：140.3636432202 BRL/订单\n- 商品销售额（已送达）（时期 2018年6月）：856077.86 BRL\n背景与研究来源：部分分部未交付可核来源（见分部结果），不作背景结论。\n未交付/未通过部分：\n- kb（PART_FAILED）\n【背景与研究事实（研究子层返回的来源：本地已核文档与网页片段分列标注；公开资料，非平台数据口径；与上述经营数字相互独立，不作因果结论）】\n- 研究分部本轮未返回可核的结构化来源。\n- 部分研究分部未交付可核来源（见分部结果），以上背景不完整。\n知识口径分部未交付：本轮未捕获到知识子层的结构化返回。已路由到 business_knowledge_agent，但无可信条目；不以上述经营数字的成功代替知识交付。",
+    "commerce_summary": {
+     "capability": "commerce_analysis_agent",
+     "task_id": "ct_72c87e3c4eff4527",
+     "outcome": "created",
+     "state": "succeeded",
+     "parent_task_id": "ut_6b1eef37b4794642",
+     "turn_id": "turn_b6cebe01a9022a73494706fe3addadc8",
+     "capability_call_id": "cap_78d97d3867ac42e9adb3d15a52351f81",
+     "budget_owner": "turn_b6cebe01a9022a73494706fe3addadc8",
+     "owner_call_id": "cap_78d97d3867ac42e9adb3d15a52351f81",
+     "conversation_id": "conv_849c56a4fe6943ef83ac7778c618a282",
+     "result_ref": "E:\\python\\code\\MultiAgent\\output\\u3_04\\smoke_rt09e\\conversations\\conv_849c56a4fe6943ef83ac7778c618a282\\tasks\\ct_72c87e3c4eff4527\\report.json",
+     "report_sha256": "f5f4b96a4e8603e677e303517c6da09eb696b4dff9cc60cb8bab5c9f429b8eeb",
+     "verified": true,
+     "cutoff": null,
+     "in_flight": {
+      "worker_future_done": true,
+      "released": true,
+      "release_reason": "execution_settled"
+     },
+     "note": "本轮新提交 outcome=created（真实执行链；owner=本轮 turn 预算）",
+     "_task_target_subagent_type": "commerce_analysis_agent"
+    },
+    "capability_effective": "commerce_analysis_agent",
+    "knowledge_delivery": {
+     "routed": true,
+     "ok": false,
+     "reason": "kb_result_missing_from_turn",
+     "entries": []
+    },
+    "m13_projection": {
+     "extraction_ok": false,
+     "rows_bound": 0,
+     "zero_denominators": [],
+     "note": "report has no M13 monthly rows (ym/late_orders/base_orders/late_rate_raw)"
+    },
+    "model_narrative_draft": "## 2018年6月经营概况（经营分析结果）\n\n已通过经营分析能力执行真实查询，任务执行成功（state=succeeded，verified=true），可核报告引用如下：\n\n- result_ref: E:\\python\\code\\MultiAgent\\output\\u3_04\\smoke_rt09e\\conversations\\conv_849c56a4fe6943ef83ac7778c618a282\\tasks\\ct_72c87e3c4eff4527\\report.json\n- report_sha256: f5f4b96a4e8603e677e303517c6da09eb696b4dff9cc60cb8bab5c9f429b8eeb\n\n本次返回中未附带具体数值摘要，故此处不作数值转述，请以上述可核报告文件为准。\n\n## 商品销售额（m01）口径解释（知识库 kb_version: commerce-m5-kb-v1）\n\n**基础定义**（entry_id: `metric:d07:m01_goods_revenue_delivered_brl`）：\n- 已送达且有有效明细订单的 SUM(item_amount=price)；不含运费（includes_freight=false）\n- 单位 BRL；存储未舍入，展示 2 位小数\n- 排除：未送达订单；无有效明细订单\n\n**月度变体**（月度经营概况所用，entry_id: `metric:d07:m01_monthly_goods_revenue_delivered_brl`）：\n- m01 按 purchase 自然月聚合；delivered + has_valid_items；单位与排除规则同 m01\n\n**承载端点**（entry_id: `schema:d07:dws_sales_monthly`）：commerce_dw.dws_sales_monthly，列含 ym / revenue / orders / coverage_status / comparable / mom_pct / policy_version。\n\n**边界提示**（entry_id: `method:monthly_catalog_boundary`）：环比采用保守尾策略，仅当两侧 delivered 月行各≥30 且 coverage=full_in_sample 时 mom_pct 才有值，否则为 NULL。\n\n说明：知识层仅提供语义口径，不含 2018-06 的业务数值；该月实际金额请以受控执行面（dws_sales_monthly，ym='2018-06'）返回值为准。",
+    "research_facts": {
+     "sources_shown": 0,
+     "parts_failed": true,
+     "sources_total": 0
+    },
+    "knowledge_section_published": false,
+    "answer_is_deterministic_delivery_summary": true,
+    "category_projection": {
+     "months_seen": [
+      "2018-06"
+     ],
+     "bound_month": "2018-06",
+     "months_bound": [
+      "2018-06"
+     ],
+     "scope_expanded": false,
+     "extraction_ok": false,
+     "conservation_ok": false,
+     "conservation": {
+      "per_month": {
+       "2018-06": {
+        "rows": 0,
+        "sum_category_amounts": "0",
+        "conservation_ok": false
+       }
+      },
+      "months_bound": [
+       "2018-06"
+      ],
+      "tolerance": "0.01",
+      "topn_truncated": false,
+      "exact_sum_by_month": true,
+      "duplicate_category_execs_skipped": 0,
+      "rows_bound": 0,
+      "sum_category_amounts": "0",
+      "overview_revenue": "856077.86000000",
+      "exact_match": false
+     },
+     "requested_period": null,
+     "note": "category-exec count != fixed-param month count; category months left unbound (honest, no value-match guessing)"
+    },
+    "guard": {
+     "status": "partial_failure",
+     "verify": {
+      "ok": true,
+      "problems": []
+     },
+     "numbers_rows": 4,
+     "unavailable": [
+      {
+       "part_id": "part_knowledge",
+       "kind": "kb",
+       "ok": false,
+       "status_code": "PART_FAILED",
+       "detail": "",
+       "payload": {}
+      }
+     ],
+     "core_numbers": [
+      {
+       "metric_id": "m01_monthly_goods_revenue_delivered_brl",
+       "value": "856077.86",
+       "unit": "BRL",
+       "period": "2018-06",
+       "filters": {
+        "period": "2018-06"
+       },
+       "category": "",
+       "source_field": "stats.monthly.executions[0].rows[0].revenue",
+       "child_task_id": "ct_72c87e3c4eff4527",
+       "report_sha": "f5f4b96a4e8603e677e303517c6da09eb696b4dff9cc60cb8bab5c9f429b8eeb",
+       "component": null,
+       "verification_ok": true
+      },
+      {
+       "metric_id": "m02_valid_delivered_orders",
+       "value": "6099",
+       "unit": "count",
+       "period": "2018-06",
+       "filters": {
+        "period": "2018-06"
+       },
+       "category": "",
+       "source_field": "stats.monthly.executions[0].rows[0].orders",
+       "child_task_id": "ct_72c87e3c4eff4527",
+       "report_sha": "f5f4b96a4e8603e677e303517c6da09eb696b4dff9cc60cb8bab5c9f429b8eeb",
+       "component": null,
+       "verification_ok": true
+      },
+      {
+       "metric_id": "m04_avg_order_value_delivered_brl",
+       "value": "140.3636432202",
+       "unit": "BRL/订单",
+       "period": "2018-06",
+       "filters": {
+        "period": "2018-06"
+       },
+       "category": "",
+       "source_field": "stats.monthly.executions[0].rows[0].avg_order_value",
+       "child_task_id": "ct_72c87e3c4eff4527",
+       "report_sha": "f5f4b96a4e8603e677e303517c6da09eb696b4dff9cc60cb8bab5c9f429b8eeb",
+       "component": null,
+       "verification_ok": true
+      },
+      {
+       "metric_id": "m01_monthly_goods_revenue_delivered_brl",
+       "value": "856077.86",
+       "unit": "BRL",
+       "period": "2018-06",
+       "filters": {
+        "period": "2018-06"
+       },
+       "category": "",
+       "source_field": "stats.monthly.executions[0].rows[0].revenue",
+       "child_task_id": "ct_72c87e3c4eff4527",
+       "report_sha": "f5f4b96a4e8603e677e303517c6da09eb696b4dff9cc60cb8bab5c9f429b8eeb",
+       "component": null,
+       "verification_ok": true
+      }
+     ]
+    },
+    "evidence": [],
+    "conversation_id": "conv_849c56a4fe6943ef83ac7778c618a282",
+    "thread_id": "231371a6fd51441286bae3e7b171ffd2",
+    "turn_id": "turn_b6cebe01a9022a73494706fe3addadc8"
+   },
+   "at": "2026-12-13T01:58:03+00:00",
+   "win": {
+    "t0": 1797127063.1195185,
+    "t1": 1797127083.5555186,
+    "pid": 48296
+   },
+   "turn_index": 1,
+   "observed": {
+    "capability_effective": "commerce_analysis_agent",
+    "state": "succeeded",
+    "task_id": "ct_72c87e3c4eff4527",
+    "outcome": null,
+    "action": null,
+    "guard_status": "partial_failure",
+    "guard_numbers_rows": 4,
+    "core_rows": [
+     {
+      "metric_id": "m01_monthly_goods_revenue_delivered_brl",
+      "value": "856077.86",
+      "unit": "BRL",
+      "period": "2018-06",
+      "filters": {
+       "period": "2018-06"
+      },
+      "source_field": "stats.monthly.executions[0].rows[0].revenue",
+      "child_task_id": "None",
+      "report_sha": "f5f4b96a4e8603e677e303517c6da09eb696b4dff9cc60cb8bab5c9f429b8eeb",
+      "sha_matches_response_report_sha256": true
+     },
+     {
+      "metric_id": "m02_valid_delivered_orders",
+      "value": "6099",
+      "unit": "count",
+      "period": "2018-06",
+      "filters": {
+       "period": "2018-06"
+      },
+      "source_field": "stats.monthly.executions[0].rows[0].orders",
+      "child_task_id": "None",
+      "report_sha": "f5f4b96a4e8603e677e303517c6da09eb696b4dff9cc60cb8bab5c9f429b8eeb",
+      "sha_matches_response_report_sha256": true
+     },
+     {
+      "metric_id": "m04_avg_order_value_delivered_brl",
+      "value": "140.36",
+      "unit": "BRL/订单",
+      "period": "2018-06",
+      "filters": {
+       "period": "2018-06"
+      },
+      "source_field": "stats.monthly.executions[0].rows[0].avg_order_value",
+      "child_task_id": "None",
+      "report_sha": "f5f4b96a4e8603e677e303517c6da09eb696b4dff9cc60cb8bab5c9f429b8eeb",
+      "sha_matches_response_report_sha256": true
+     }
+    ],
+    "unavailable": [
+     {
+      "part_id": "part_knowledge",
+      "kind": "kb",
+      "ok": false,
+      "status_code": "PART_FAILED",
+      "detail": "",
+      "payload": {}
+     }
+    ],
+    "answer_head": "【部分交付】下列为已通过校验的经营数字；未交付或未通过的部分见末尾，不代表全部完成。\n已验证经营数字（逐项来自真实报告字段）：\n- 商品销售额（已送达）（时期 2018年6月）：856077.86 BRL\n- 有效已送达订单数（时期 2018年6月）：6099 单\n- 客单价（时期 2018年6月）：140.3636432202 BRL/订单\n- 商品销售额（已送达）（时期 2018年6月）：856077.86 BRL\n背景与研究来源：部分分部未交付可核来源（见分部结果），不作背景结论。\n未交付/未通过部分：\n- kb（PART_FAILED）\n【背景与研究事实（研究子层返回的来源：本地已核文档与网页片段分列标注；公开资料，非平台数据口径；与上述经营数字相互独立，不作因果结论）】\n- 研究分部本轮未返回可核的结构化来源。\n- 部分研究分部未交付可核来源（见分部结果），以上背景不完整。\n知识口径分部未交付：本轮未捕获到知识子层的结构化返回。已路由到 business_knowledge_agent，但无可信条目；不以上述经营数字的成功代替知识交付。",
+    "routed": [
+     "commerce_analysis_agent",
+     "business_knowledge_agent"
+    ],
+    "cutoff": null,
+    "reused_flag": null,
+    "core_rows_reconstructed_from": "result_ref report.json（guard.numbers_rows=服务端已核数）"
+   }
+  }
+ ],
+ "conversation_snapshot": {
+  "conversation_id": "conv_849c56a4fe6943ef83ac7778c618a282",
+  "system_dir": "E:\\python\\code\\MultiAgent\\output\\u3_04\\smoke_rt09e\\conversations\\conv_849c56a4fe6943ef83ac7778c618a282\\_system",
+  "exists": true,
+  "tasks": [
+   {
+    "task_id": "ct_72c87e3c4eff4527",
+    "question_raw": "2018年6月经营概况，并解释其中商品销售额(m01)的口径。",
+    "question_norm_hash": "7579d22acbd9b17c2876cb38b642178f09946f58c5444abe6add0e35e4dd9a31",
+    "client_request_id": null,
+    "body_hash": "d325158e868a3831442ea103fcf66e48a79d7b486384bf0a5f6c4cb1392fc25c",
+    "chain": "monthly_ops",
+    "state": "succeeded",
+    "plan_fingerprint": "e355ccbf19e79f784a9a84b7c9f5995e5f6902d407f0a4349bef9df951c240da",
+    "plan_ref": "E:\\python\\code\\MultiAgent\\output\\u3_04\\smoke_rt09e\\conversations\\conv_849c56a4fe6943ef83ac7778c618a282\\tasks\\ct_72c87e3c4eff4527\\plan.json",
+    "result_ref": "E:\\python\\code\\MultiAgent\\output\\u3_04\\smoke_rt09e\\conversations\\conv_849c56a4fe6943ef83ac7778c618a282\\tasks\\ct_72c87e3c4eff4527\\report.json",
+    "progress_node": "lifecycle",
+    "progress_last_seq": 7,
+    "error_code": null,
+    "error_message_masked": null,
+    "cancel_requested": 0,
+    "created_at_utc": "2026-12-13T01:57:47+00:00",
+    "updated_at_utc": "2026-12-13T01:57:53+00:00"
+   }
+  ],
+  "turns": [],
+  "events_by_task": {
+   "ct_72c87e3c4eff4527": [
+    {
+     "contract": "commerce_m5/task_event@1",
+     "event_id": "ce_2bf0ebc92b1a4a59",
+     "task_id": "ct_72c87e3c4eff4527",
+     "ts_utc": "2026-12-13T01:57:47+00:00",
+     "node": "lifecycle",
+     "type": "task_created",
+     "seq": 1
+    },
+    {
+     "contract": "commerce_m5/task_event@1",
+     "event_id": "ce_ca87e7d1305efbd9",
+     "task_id": "ct_72c87e3c4eff4527",
+     "ts_utc": "2026-12-13T01:57:53+00:00",
+     "node": "planner",
+     "type": "plan_ok",
+     "versions": {
+      "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+      "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+      "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe"
+     },
+     "seq": 2
+    },
+    {
+     "contract": "commerce_m5/task_event@1",
+     "event_id": "ce_96a34e197e2dc205",
+     "task_id": "ct_72c87e3c4eff4527",
+     "ts_utc": "2026-12-13T01:57:53+00:00",
+     "node": "sql",
+     "type": "sql_ok",
+     "versions": {
+      "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+      "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+      "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe"
+     },
+     "seq": 3
+    },
+    {
+     "contract": "commerce_m5/task_event@1",
+     "event_id": "ce_2bc698c71c89873c",
+     "task_id": "ct_72c87e3c4eff4527",
+     "ts_utc": "2026-12-13T01:57:53+00:00",
+     "node": "analysis",
+     "type": "analysis_ok",
+     "versions": {
+      "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+      "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+      "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe"
+     },
+     "seq": 4
+    },
+    {
+     "contract": "commerce_m5/task_event@1",
+     "event_id": "ce_7112c4c43ef733e2",
+     "task_id": "ct_72c87e3c4eff4527",
+     "ts_utc": "2026-12-13T01:57:53+00:00",
+     "node": "validate",
+     "type": "validate_ok",
+     "versions": {
+      "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+      "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+      "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe"
+     },
+     "seq": 5
+    },
+    {
+     "contract": "commerce_m5/task_event@1",
+     "event_id": "ce_c28473d72eaec5ef",
+     "task_id": "ct_72c87e3c4eff4527",
+     "ts_utc": "2026-12-13T01:57:53+00:00",
+     "node": "report",
+     "type": "report_ok",
+     "versions": {
+      "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+      "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+      "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe"
+     },
+     "seq": 6
+    },
+    {
+     "contract": "commerce_m5/task_event@1",
+     "event_id": "ce_7f657c412c9d775e",
+     "task_id": "ct_72c87e3c4eff4527",
+     "ts_utc": "2026-12-13T01:57:53+00:00",
+     "node": "lifecycle",
+     "type": "task_succeeded",
+     "seq": 7
+    }
+   ]
+  }
+ },
+ "started_at_utc": "2026-12-13T01:58:03+00:00",
+ "finished_at_utc": "2026-12-13T01:58:03+00:00",
+ "completed": true,
+ "case_wall_s": 20.4
+}

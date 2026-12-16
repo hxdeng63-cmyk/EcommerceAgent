@@ -1,0 +1,23 @@
+root 衔接补充：label 配方含 batch_id + table + file_hash + chunk_index，避免跨表标签碰撞；长期幂等依赖批次 manifest。实际留证中断、恢复、同批重跑及发布后回退，首次发布无旧活跃版本时如实记录入口关闭。D02 smoke 仅为导入路线参考，不能替代通用加载器、幂等或发布实测。不要扩大为评论索引阶段。
+
+你是DSH pro执行代理，工作目录 E:/python/code/MultiAgent。你不是唯一参与者，不回退他人修改。此任务仅在root明确派发时执行。
+阅读 E:/python/code/MultiAgent/技术文档/CommerceAgent_DSH推进方案_V1.0.md、E:/python/code/MultiAgent/HANDOFF.md、E:/python/code/MultiAgent/技术文档/技术方案同步记录.md，并按下面阶段实施。
+当前十项数据准备已独立通过，审批权威为docs/data_sources/catalog.json的approval_summary及对应reviews。原始文件、旧SQL参照、V1.0原件和已批资料保持可追溯。
+
+任务 D06 全量导入并执行质量门禁，对应M2 ETL 与 G2。
+前置：D05的独立审批JSON顶层pass、当前版本hash相符、执行与审批回合已结束；否则停止依赖工作并报告。
+所有权：etl/、warehouse/dq/、data/warehouse_runs/、docs/implementation/D06/；只读规范源和MySQL参照，仅写自有Doris staging/版本表。
+具体工作：
+实现Python/SQL ETL：受控转换到合法CSV或JSONL，保留source_file/source_row_no/batch_id，评论嵌入换行及NULL/空串必须真实验证。按稳定batch+file_hash+chunk_index生成导入label，保存Stream Load返回JSON，核对Status/加载/过滤/拒绝行及错误位置，HTTP200不等于业务成功。Publish Timeout或Label Already Exists先查询原事务/任务状态，禁止换随机label盲目重导；批次manifest承担长期幂等。ODS保留源粒度，DWD/DIM/桥表/DWS依次转换并执行DQ01-07与DQ10：原行数守恒、staging/事实键、孤儿解释、金额到分守恒、DWS对账、日期异常排除、支付差异分布、同快照重跑不变。DQ08评论索引和完整跨系统DQ09在后续索引阶段执行，本项不能标全部十项DQ通过。按D04已批准口径将Doris结果与MySQL/源参照逐项比较；计数零差异、商品金额到分一致，均值比率按注册精度。版本间差异只能按先批准契约解释。验证故障中断、同批重跑和恢复；全部通过后才在维护窗口发布active_data_version和白名单视图。跨表/知识库发布不宣称天然原子事务，失败保留旧活跃版本并验证回退；初次发布失败不开放入口。不改原MySQL、不删原文件或旧验证库。
+产物：
+真实批次manifest、导入响应、分层行数/金额、DQ结果、MySQL/Doris对账、故障恢复与幂等实测、发布/回退记录。
+验收标准：
+9张ODS源记录可解释，关键事实/汇总与金额守恒；无未处理键冲突；重跑不增量叠加；恢复/回退成功；G2通过前不连接SQL Agent。
+阶段报告写docs/implementation/D06/execution_report.json和.md，包含实际命令、结果文件/时间/版本/hash、失败和未执行项。只标ready_for_review，不能自批。
+严禁打印/落盘真实凭据到公开日志或模板。不是靠“命令返回成功”代替真实结果。
+本阶段完成后结束当前回合，停等root派独立审批；不开始下一阶段，不自动改全局HANDOFF/catalog/reviews或模型绑定，不递归派发代理。
+root负责跨阶段状态与全局文档。等待每轮不超过30秒；调用超时可能已投递，先查会话/收据，不重复投递。若审批fail只修具体阻断项并保存差异，随后交同一独立审查者复审。
+
+root版本衔接说明（工程实现选择，非原文已规定算法）：D03整体dataset_version的geo项实际为canonical_file路径，但geo内容SHA256已在其manifest另存；不得改已批D03。D06预检必须重算九类实际文件hash（含唯一canonical geo），与已批逐文件证据比对；同路径geo内容漂移也必须阻断。
+建议manifest分层保存：d03_dataset_version完整值仅作已批来源绑定；raw_snapshot_hash由九类实际sha256按逻辑表名确定性序列化后计算；本阶段data_version再绑定raw_snapshot_hash、已批指标/清洗契约、静态DDL/转换模板及ETL代码/语义配置hash；batch_id从稳定快照身份确定，run_id每次尝试独立。运行时间/临时路径/凭据/随机run_id/生成报告不入快照身份，含版本占位符的DDL应以静态模板hash避免自引用。配方版本化留ADR。active_data_version只指DQ通过并发布的快照。
+以有意义的小型版本测试证明：同输入重试身份不变、仅geo内容变化身份改变并触发源漂移、契约或ETL语义变化身份改变。源与已批D04文件不修改；报告同时记录输入版本与输出快照版本，后续D07建立二者及指标/Schema版本的映射，不把D03显示前缀当唯一内容校验。

@@ -1,0 +1,196 @@
+{
+ "item": "D03_nine_table_profiling",
+ "round": 2,
+ "status": "ready_for_review",
+ "generated_at": "2026-12-03T15:16:14+08:00",
+ "prior_review": {
+  "review_id": "D03-review-1",
+  "verdict": "fail",
+  "blocking": [
+   "B-01"
+  ],
+  "this_round": "B-01 修复 + N-01..N-05 元数据；源只读/geo 决策/review_key 结论保持"
+ },
+ "precondition": {
+  "checked_at": "2026-12-03T14:58:46+08:00",
+  "d02_review_id": "D02-review-4",
+  "d02_verdict": "pass",
+  "execution_report_sha256": "6083451864bfc3451ccdd3aa41446c67b88979be67b679fd99c3223b6e3d59c9",
+  "bound_sha256_lower": "6083451864bfc3451ccdd3aa41446c67b88979be67b679fd99c3223b6e3d59c9",
+  "hash_match_case_insensitive": true,
+  "execution_report_status": "ready_for_review",
+  "gate_ok": true,
+  "note": "初版误判为大小写敏感比较（同一 hex 值）；本轮修正"
+ },
+ "dataset_version_block": {
+  "dataset_version": "b3fefce7bcb20ab2ce120d69140747c887d34f5f157e73893627f46d6da12ff3",
+  "method": "sha256( \"|\".join(f\"{table}={sha256}\" for table in sorted(tables)) )——表名字典序、无尾分隔符，与 etl/profile_sources.py 实现逐字一致",
+  "selected_files": {
+   "customers": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+   "geolocation": "big_data\\olist_geolocation_dataset.csv",
+   "orders": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+   "order_items": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+   "order_payments": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+   "order_reviews": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+   "products": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+   "sellers": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+   "category_translation": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "geo_selected_is": "complete_csv（五分片 excluded，见 geolocation_decision.json）"
+ },
+ "commands_executed": [
+  "python etl/profile_sources.py（本轮全量重跑——B-01 修正+N 元数据后）"
+ ],
+ "manifests": [
+  {
+   "path": "data\\manifests\\table_manifests.json",
+   "bytes": 15736,
+   "sha256": "43af758c78ed10a0031fa88952565f6e0fac544e284e1e07d5dbe60855ea981b"
+  },
+  {
+   "path": "data\\manifests\\geolocation_decision.json",
+   "bytes": 4233,
+   "sha256": "d70ba9fc47f4b493daffe1028ad29e348ac184c1f54ed28c3df464cd9d70ecc3"
+  },
+  {
+   "path": "data\\manifests\\monthly_coverage_orders.json",
+   "bytes": 953,
+   "sha256": "969358d284934440886eca7f4b5bea22b5e573b64475c28365c2cb843de7e6b1"
+  }
+ ],
+ "deliverables": [
+  {
+   "path": "docs\\implementation\\D03\\EDA.md",
+   "bytes": 3383,
+   "sha256": "a0202b6db73170790851bac70588d0663a62c337360aafb81aefbefa9b85d5a5"
+  },
+  {
+   "path": "docs\\implementation\\D03\\er_diagram.md",
+   "bytes": 1381,
+   "sha256": "9a5001ab14c54c6b0f4153ebe2dd73c1c3a5aa5f5aabe134dd7285e14240836d"
+  },
+  {
+   "path": "docs\\implementation\\D03\\keys_orphans_conflicts.json",
+   "bytes": 6291,
+   "sha256": "fa9b27c2cb692390516634423ad4d76409abd1854d6080f5a01e713b0029d512"
+  },
+  {
+   "path": "docs\\implementation\\D03\\eda_stats.json",
+   "bytes": 7368,
+   "sha256": "7b8a467ec041e3cf2e47d5bc8f411a35ec53e943373cd6dda298200a6e3caa6e"
+  }
+ ],
+ "b01_fix": {
+  "root_cause": "len(cust_ids - order_ids)（跨命名空间集合差）→ 99,441 假值",
+  "fix": "len(cust_ids - cust_in_orders)（etl/profile_sources.py orders_to_customer）",
+  "verified": {
+   "customers_without_orders": 0,
+   "orphan_orders_customer_missing": 0,
+   "consistency": "orders.customer_id distinct=99441=customers 行数且孤儿=0 → 每客户恰 1 单，双向一致"
+  }
+ },
+ "n_items_fixes": {
+  "N-01": "dataset_version 方法描述与实现逐字一致（sorted join、无尾分隔符）",
+  "N-02": "category_translation manifest 实测标注 bom_present=true / encoding=utf-8-sig（BOM 剥离）",
+  "N-03": "customers/sellers zip 前缀样例实际填入（01003…/01001…）；geolocation 原有",
+  "N-04": "按状态观察期真实统计（8 状态；delivered 96,478 max 2018-08-29；尾部 20 单全未送达）",
+  "N-05": "items shipping_limit_date 超观察期 4 行（max 2020-04-09 22:35:08）——保留/标记/D04 裁决"
+ },
+ "key_results": {
+  "logical_rows": {
+   "customers": 99441,
+   "geolocation": 1000163,
+   "orders": 99441,
+   "order_items": 112650,
+   "order_payments": 103886,
+   "order_reviews": 99224,
+   "products": 32951,
+   "sellers": 3095,
+   "category_translation": 71
+  },
+  "customers_without_orders": 0,
+  "geolocation_decision": {
+   "canonical": "big_data\\olist_geolocation_dataset.csv",
+   "excluded": [
+    "big_data\\olist_geolocation_dataset_part1.csv",
+    "big_data\\olist_geolocation_dataset_part2.csv",
+    "big_data\\olist_geolocation_dataset_part3.csv",
+    "big_data\\olist_geolocation_dataset_part4.csv",
+    "big_data\\olist_geolocation_dataset_part5.csv"
+   ],
+   "sequence_equal": true,
+   "multiset_equal": true
+  },
+  "review_key_reconciliation": {
+   "source_sha256_16": "012b61c7593e34f5",
+   "source_logical_rows": 99224,
+   "map_lines": 99224,
+   "rows_checked": 99224,
+   "key_mismatches": 0,
+   "order_review_pair_mismatches": 0,
+   "rule": "rk_{源CSV SHA256前16位}_{0起逻辑序号:06d}（与 scripts/data_collection/02_reviews.py 现实现精确兼容）",
+   "note": "仅比对键/序号/ID 对齐；不读取或落盘评论明文"
+  },
+  "observation_by_status": {
+   "approved": {
+    "count": 2,
+    "purchase_min": "2017-02-06 20:18:17",
+    "purchase_max": "2017-04-25 01:25:34"
+   },
+   "canceled": {
+    "count": 625,
+    "purchase_min": "2016-09-05 00:15:34",
+    "purchase_max": "2018-10-17 17:30:18"
+   },
+   "created": {
+    "count": 5,
+    "purchase_min": "2017-11-06 13:12:34",
+    "purchase_max": "2018-02-09 17:21:04"
+   },
+   "delivered": {
+    "count": 96478,
+    "purchase_min": "2016-09-15 12:16:38",
+    "purchase_max": "2018-08-29 15:00:37"
+   },
+   "invoiced": {
+    "count": 314,
+    "purchase_min": "2016-10-04 13:02:10",
+    "purchase_max": "2018-08-14 18:45:08"
+   },
+   "processing": {
+    "count": 301,
+    "purchase_min": "2016-10-05 22:44:13",
+    "purchase_max": "2018-07-23 18:03:03"
+   },
+   "shipped": {
+    "count": 1107,
+    "purchase_min": "2016-09-04 21:15:19",
+    "purchase_max": "2018-09-03 09:06:57"
+   },
+   "unavailable": {
+    "count": 609,
+    "purchase_min": "2016-10-05 14:16:28",
+    "purchase_max": "2018-08-21 12:21:00"
+   }
+  },
+  "items_shipping_limit_beyond": {
+   "beyond_purchase_max_count": 4,
+   "beyond_definition": "shipping_limit_date > orders.order_purchase_timestamp 全局最大值（观察期上界）",
+   "items_shipping_limit_max": "2020-04-09 22:35:08",
+   "handling": "保留源行+标记计数；是否纳入 D04 口径由下游裁决（不静默删除）"
+  },
+  "tail_sparse_months": {
+   "2018-09": 16,
+   "2018-10": 4
+  }
+ },
+ "failures_and_iterations": [
+  "round1 B-01：customers_without_orders 跨命名空间集合差错报 99,441（review-1 定位）→ 本轮同命名空间差修正并全量重跑",
+  "round1 已留痕：孤儿误报（orders.customer_id 漏收集）、BOM、日期空串语义",
+  "dataset_version 保持 b3fefce7…（订正只改统计口径，不改输入/顺序）"
+ ],
+ "not_executed": [
+  "geo 维度建表（建议）；营销加工（仅登记）；基于 MAX 的整月完整性声明（明确拒绝）"
+ ],
+ "boundary": "未改十项已批资料/全局 HANDOFF/catalog/reviews；未开始 D04"
+}

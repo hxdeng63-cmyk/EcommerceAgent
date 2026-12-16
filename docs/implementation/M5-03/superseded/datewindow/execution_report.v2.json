@@ -1,0 +1,2119 @@
+{
+ "stage": "M5-03 真实自然语言 QueryPlan（review-2 修复轮）",
+ "report_version": 2,
+ "generated_at_utc": "2026-12-05T06:36:41+00:00",
+ "executor": {
+  "role": "原生 DSH pro 执行者（M5-03 作者续办修复轮；非审批者；不派 Agent）",
+  "identity_source": "docs/implementation/runtime/M5-02_fresh_pro_dispatch.json",
+  "dispatch": {
+   "job": "hub-13-mx9yc6c2",
+   "session_id": "session-b280f3f9-eb9b-4e60-b32b-7862c486beda",
+   "tier": "pro",
+   "model": "glm-5.3-flash",
+   "provider": "yijing"
+  }
+ },
+ "repair_for": {
+  "review_id": "M5-03-review-2",
+  "review_round": 2,
+  "reviewer_state": "CLOSED2",
+  "verdict": "changes_requested",
+  "blocking_ids": [
+   "B1",
+   "B2"
+  ],
+  "reviewer_authorized_extras": [
+   "N7 per-invocation 计数口径最小修正",
+   "N1 trace source_fingerprints（仅新跑留痕，不重建旧 trace）"
+  ],
+  "prior_report_v1_sha256": "1bba06dd8c76a2f962f909c3adec13e72f3b5d70f1047ed9cac0b6dabefc7acc"
+ },
+ "ready_for_review": true,
+ "review_status": "ready 仅表示提交；awaiting root 独立复审；NOT self-approved；未开始 04；本阶段非正式 40/人工金标成绩（human_gold=false）",
+ "preconditions": {
+  "m5_00": "M5-00-review-3 pass",
+  "m5_01": "M5-01-review-3 pass",
+  "m5_02": "M5-02-review-4 PASS（v1 报告中『审批中』表述为当时快照，现已过期；以 root 台账 m5_status 当前值为准）",
+  "case_adoption": {
+   "development_sha256": "734546961765a714596030cddf893f72d0ea4f956ec41366bcd12511af889d51",
+   "development_count": 20,
+   "acceptance_not_read": true
+  },
+  "protected_baseline": "00..02 已批物/五件 userdirty/M4 客户端/配置/冻结用例/reviews/全局台账零改动"
+ },
+ "deliverables": {
+  "sources_current_source_D": {
+   "services/commerce_model.py": {
+    "sha256": "24b5dd73d57b3cd2d033cb0adf3db0681607510dc122228e8dab180be92dd43e",
+    "bytes": 8872
+   },
+   "agent/commerce/__init__.py": {
+    "sha256": "d33bf8e1777a76dd379bdb4fc98304a2f10521f951ba419c489e0e682fe6499f",
+    "bytes": 349
+   },
+   "agent/commerce/schemas.py": {
+    "sha256": "883c44ef5586ef4c2438849350d7b8b4aa76e92fc17f25479a890fa592768022",
+    "bytes": 4959
+   },
+   "agent/commerce/planner.py": {
+    "sha256": "72b93c6e2274bc1c5a0c26a7e125bd3bf5ba7d65e488e2b536b955c13eb8cf17",
+    "bytes": 24351
+   },
+   "prompt/commerce/planner_system.md": {
+    "sha256": "3dc0aa1ac9607b75521341374c9ab6027c25fcfee632b2e4db4a2ce5095fb8f3",
+    "bytes": 3417
+   },
+   "scripts/smoke/commerce_question.py": {
+    "sha256": "be380cb17956cdea1772eb4033c5a4afb69f3fa7ae659a07a7504fce2e39183b",
+    "bytes": 4634
+   },
+   "tests/commerce/test_planner_schemas.py": {
+    "sha256": "f2b7c274c319e5a11e815a9d75f26f149dc3e0328942aba2ee31bfe7e0442a08",
+    "bytes": 2584
+   },
+   "tests/commerce/test_planner_flow.py": {
+    "sha256": "3063ceadb97f1d912afa79e90843b2401be35e86ef3d89c2340d4ee3f9234530",
+    "bytes": 19746
+   }
+  },
+  "frozen_rule_v2": "绑定当前源 D（上列八件 SHA）的运行批仅 turn4_source_D（本轮新跑，2 例 NL 全链）；final_L04/final_L05/turn3_current_source 绑定前代冻结源 C（planner.py=6a21c385…），本轮起列为历史（real_runs.historical.source_C），其报告数字与当前源逐值相同但来源批次如实标注；05:41Z–06:02Z 批次属冻结前迭代 A/B（逐跑源 SHA 未留痕=已知缺口，不假补）；trace 自本轮起记录 source_fingerprints（仅新跑生成，不重建旧 trace）",
+  "planner_pipeline": [
+   "真实问句 → CommerceKnowledge.query('method')（fail-closed；KB 仅解释来源）",
+   "capability_context（实际注册表 12 键/logistics 唯一 intent/历史数据事实/澄清与拒绝码）",
+   "真实 LLM 业务 draft（m4_llm_client 薄包装；≤30s/次；至多一轮修复/重试；发送前计数）",
+   "draft 严格校验（pydantic extra=forbid + 契约级反馈）",
+   "确定性条件锚定校验（B2 修复：ASCII 邻接边界；只降级真实 draft，不选链）",
+   "受信组装器（plan_id/原始 question_raw/evidence_policy 系统绑定）",
+   "00 契约闸（02 同源 validate_query_plan）→（--execute）02 facade 全链"
+  ]
+ },
+ "b1_fix": {
+  "finding": "v1 artifact_index 绑定冻结前源执行产物且 frozen_rule 与磁盘事实相反（B1）",
+  "fixes_applied": [
+   "当前源 D 真实执行证据逐件入 artifact_index（turn4_source_D 全部文件 path/sha256/bytes；trace source_fingerprints 与磁盘机械一致断言通过）",
+   "05:43Z–05:50Z 四件冻结前源执行产物移出当前证据面 → real_runs.historical.pre_freeze_iterations（source_batch 显式标注；不使用 mtime 推断成『精确已知旧 SHA』）",
+   "frozen_rule 重写为符合实际的批次说明（deliverables.frozen_rule_v2）",
+   "report_version v1→v2；publication_scan 重新生成并重绑（v1 绑定 1bba06dd…/39cefb38… 已归档 superseded/review2/）"
+  ],
+  "no_code_change_for_b1": true,
+  "no_rerun_needed_for_b1": true,
+  "v1_archive": {
+   "docs/implementation/M5-03/execution_report.json": {
+    "archive": "docs/implementation/M5-03/superseded/review2/execution_report.v1.json",
+    "sha256": "1bba06dd8c76a2f962f909c3adec13e72f3b5d70f1047ed9cac0b6dabefc7acc",
+    "bytes": 49422
+   },
+   "docs/implementation/M5-03/execution_report.md": {
+    "archive": "docs/implementation/M5-03/superseded/review2/execution_report.v1.md",
+    "sha256": "39cefb38d3d83d809cad7c43c2c348261ba3eaec4942a70864dfadad02da42ed",
+    "bytes": 6580
+   },
+   "docs/implementation/M5-03/publication_scan.json": {
+    "archive": "docs/implementation/M5-03/superseded/review2/publication_scan.v1.json",
+    "sha256": "0530a4d4cc7b6c1a817a8a1e1c1cf3711f447a88b027ca7810bec92cffc59dd6",
+    "bytes": 590
+   },
+   "docs/implementation/M5-03/security_scan.json": {
+    "archive": "docs/implementation/M5-03/superseded/review2/security_scan.v1.json",
+    "sha256": "c2531d1b1e396a1f6ca87a79c625d6a28dd6c913aee24659f1c3d4a14e05e995",
+    "bytes": 200
+   },
+   "docs/implementation/M5-03/tools/gen_report_v1.py": {
+    "archive": "docs/implementation/M5-03/superseded/review2/gen_report_v1.review2.py",
+    "sha256": "604bafd00f29d8f53397f8d86eb5905e5a9ac9b343409d243c5bf99df4ce882f",
+    "bytes": 27668
+   }
+  }
+ },
+ "b2_fix": {
+  "finding": "锚点抽取对『ASCII 码紧邻中文』整体漏检（Unicode \\b 把中文当词字符）→ SP州/watches_gifts品类/2018-07-01至 等自然写法下错州/漏州/错品类被静默放行（B2）",
+  "fix": "planner 锚点正则边界由 \\b 改为 ASCII 邻接 (?<![0-9A-Za-z_])…(?![0-9A-Za-z_])（UF/品类/ISO 月份/ISO 日期）；ISO 月份负 lookahead 排除完整日期（-DD）避免双重计数，保留『2018-07 - 2018-08』间隔月区间",
+  "no_hardcoding": "通用边界修复；不对开发/验收题硬编码分支；不扩展任意中文地名猜测",
+  "tests_added": [
+   "SP州/州SP/watches_gifts品类/2018-07-01至2018-07-31 紧贴抽取",
+   "DISPLAY 等嵌入 ASCII 单词字母不误认 UF",
+   "2018-07 - 2018-08 间隔月区间",
+   "错州（无空格）→clarify / 漏州（无空格）→clarify / 错品类（无空格）→clarify",
+   "正确紧贴条件 ready 通过且无降级"
+  ],
+  "real_evidence": "源 D 新批中文紧贴问句『对比2018年7月SP州延迟订单与准时订单的差评率并给评论证据』→ 模型 ready 承接 states=[SP]/months=[2018-07] → 锚定 0 降级 → 00 闸通过 → 02 facade complete_verified（applied filters states=[SP] months=[2018-07]）"
+ },
+ "counting_fix": {
+  "finding": "CommerceModel.attempt_counter 为实例累计；同实例复用第二次 invocation 会累计污染 per-invocation 口径（N7/root 授权最小修正）",
+  "fix": "draft_with_repair 以 invocation 起点 base 记账：attempt_count=本次真实发送前增量（=calls 条数），instance_attempt_total 独立保留为可解释累计字段；每 call 记 attempt_no_in_invocation",
+  "bounds_unchanged": "重试预算（外层至多 2）/并发模式/provider 绑定零改动；底层 max_attempts=1 口径不变",
+  "injection_tests": "同实例两次 invocation 故障注入（传输失败→重试过）：per-invocation 1 与 2、calls 条数与 attempt_no_in_invocation 一致、实例累计=3 独立可解释",
+  "real_evidence": "turn4 中文紧贴物流 invocation counters: model_attempts=1（=calls 条数=响应数）"
+ },
+ "source_fingerprints": {
+  "purpose": "补逐跑源归属留痕（review-2/N1 与 B1 缺口）；当次执行生成，不补造历史 trace；hash 输入=源文件字节，无自指输出、无私有配置/密钥",
+  "coverage": "planner/schemas/commerce_model/prompt/CLI 五件完整 SHA",
+  "verified": "turn4 两跑 trace 内指纹与磁盘实算机械一致（生成器断言）",
+  "old_traces": "不重建；旧代归属以批次映射+review 代差取证表述"
+ },
+ "model_evidence": {
+  "model_public_id": "glm-5.3-flash",
+  "model_source": "env files LLM_QWEN_MAX",
+  "timeout_s": 30,
+  "max_attempts_per_invocation": 2,
+  "kb": {
+   "kb_version": "commerce-m5-kb-v1"
+  },
+  "counts_split": "model_attempts（per-invocation，发送前增量）/llm_responses/drafts_parsed/drafts_schema_valid/anchoring_enforced/plans_assembled/plans_contract_valid/tool_executed/report_status；instance_attempt_total 独立累计字段；rule_shortcut_used 恒 0（无规则快捷入口）"
+ },
+ "dev_runs": {
+  "current_source_D_runs": {
+   "DEV-L-SPtight_exec": {
+    "status": "ready",
+    "counters": {
+     "model_attempts": 1,
+     "llm_responses": 1,
+     "drafts_parsed": 1,
+     "drafts_schema_valid": 1,
+     "anchoring_enforced": 0,
+     "plans_assembled": 1,
+     "plans_contract_valid": 1,
+     "kb_retrievals": 1,
+     "kb_failures": 0,
+     "rule_shortcut_used": 0,
+     "tool_executed": true,
+     "report_status": "complete_verified"
+    },
+    "per_invocation_model_attempts": 1,
+    "instance_attempt_total": 1,
+    "source_batch": "current_source_D（八件 SHA 见 deliverables.sources_current；trace source_fingerprints 与磁盘机械一致）",
+    "files": {
+     "Temp/m5_03_runs/turn4_source_D/DEV-L-SPtight_exec/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-L-SPtight_exec\\plan.json",
+      "sha256": "eb931bde840f5ceff83305ad0d08cbe71d8e125b9b0dfb851f78aae7f93b620d",
+      "bytes": 1173,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn4_source_D/DEV-L-SPtight_exec/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-L-SPtight_exec\\planner_trace.json",
+      "sha256": "92e24d3a82325e321ee9b032128ca422dde2c06d78d434805cff9db3d1d4a413",
+      "bytes": 5153,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn4_source_D/DEV-L-SPtight_exec/run/charts.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-L-SPtight_exec\\run\\charts.json",
+      "sha256": "f0ec08c70b66706c4e59881dd063cfb659e48124c94dc3759297230bc4975cfa",
+      "bytes": 1476,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn4_source_D/DEV-L-SPtight_exec/run/events.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-L-SPtight_exec\\run\\events.json",
+      "sha256": "0d24dcd0489db9e9d69da54dcecc0bf0d83eef749e5a109f6108fe2cfb1d7885",
+      "bytes": 2593,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn4_source_D/DEV-L-SPtight_exec/run/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-L-SPtight_exec\\run\\plan.json",
+      "sha256": "eb931bde840f5ceff83305ad0d08cbe71d8e125b9b0dfb851f78aae7f93b620d",
+      "bytes": 1173,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn4_source_D/DEV-L-SPtight_exec/run/report.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-L-SPtight_exec\\run\\report.json",
+      "sha256": "91292f7e2a564426e6ec65246a9ee7e18d58cb8589d60bc69e296762fab77d7c",
+      "bytes": 10845,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn4_source_D/DEV-L-SPtight_exec/run/report.md": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-L-SPtight_exec\\run\\report.md",
+      "sha256": "8280821152beaad7c1cae6c438cceb03360aaac344d512ed5614d37a542fc930",
+      "bytes": 2747,
+      "rel": true
+     }
+    }
+   },
+   "DEV-M-01_exec": {
+    "status": "ready",
+    "counters": {
+     "model_attempts": 2,
+     "llm_responses": 2,
+     "drafts_parsed": 1,
+     "drafts_schema_valid": 1,
+     "anchoring_enforced": 0,
+     "plans_assembled": 1,
+     "plans_contract_valid": 1,
+     "kb_retrievals": 1,
+     "kb_failures": 0,
+     "rule_shortcut_used": 0,
+     "tool_executed": true,
+     "report_status": "complete_verified"
+    },
+    "per_invocation_model_attempts": 2,
+    "instance_attempt_total": 2,
+    "source_batch": "current_source_D（八件 SHA 见 deliverables.sources_current；trace source_fingerprints 与磁盘机械一致）",
+    "files": {
+     "Temp/m5_03_runs/turn4_source_D/DEV-M-01_exec/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-M-01_exec\\plan.json",
+      "sha256": "1ac4a286fccd9a7f4d11b790e70fd7e6a987e629e4ba5c462465c5e325fca886",
+      "bytes": 867,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn4_source_D/DEV-M-01_exec/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-M-01_exec\\planner_trace.json",
+      "sha256": "1d7b1ef24804f5d85cb6b8b274fc5cfc4b2db975214158464394488c2dfdfff2",
+      "bytes": 6596,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn4_source_D/DEV-M-01_exec/run/charts.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-M-01_exec\\run\\charts.json",
+      "sha256": "671f3d6c8ed1d581361d523ba1cc0ebc59b225f981552b8f014c5b7766ac7b30",
+      "bytes": 708,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn4_source_D/DEV-M-01_exec/run/events.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-M-01_exec\\run\\events.json",
+      "sha256": "f5b8bb80fdf9fbf303607282e34840f22fd4039635ea052f46d6dd448a08ec87",
+      "bytes": 2101,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn4_source_D/DEV-M-01_exec/run/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-M-01_exec\\run\\plan.json",
+      "sha256": "1ac4a286fccd9a7f4d11b790e70fd7e6a987e629e4ba5c462465c5e325fca886",
+      "bytes": 867,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn4_source_D/DEV-M-01_exec/run/report.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-M-01_exec\\run\\report.json",
+      "sha256": "0643abd83ed563703126073ae2fa4f9ca2fabd649ab968909576cf2ab3fb363d",
+      "bytes": 2678,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn4_source_D/DEV-M-01_exec/run/report.md": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-M-01_exec\\run\\report.md",
+      "sha256": "36631efcd7f0d3569576234e479bcc414b98019ab37dcb251d5018f1ef62af61",
+      "bytes": 1471,
+      "rel": true
+     }
+    }
+   }
+  },
+  "current_tally": {
+   "ready": 2,
+   "model_calls": 3,
+   "tool_executions": 2,
+   "reports_ok": 2,
+   "note": "两链各一例 NL 全链（月度 2 次尝试；中文紧贴物流 1 次尝试；无失败/无手工重提）"
+  },
+  "executed_reports_current": {
+   "DEV-M-01": {
+    "report": "Temp/m5_03_runs/turn4_source_D/DEV-M-01_exec/run/report.json",
+    "status": "complete_verified",
+    "revenue_2018_06_brl": "856077.86",
+    "source_batch": "current_source_D"
+   },
+   "DEV-L-SP州紧贴": {
+    "report": "Temp/m5_03_runs/turn4_source_D/DEV-L-SPtight_exec/run/report.json",
+    "status": "complete_verified",
+    "late_rate_4dp": "0.4742",
+    "on_time_rate_4dp": "0.0801",
+    "citations": 8,
+    "source_batch": "current_source_D",
+    "note": "数字与 02 期 L1/结构化链已核值同源（SP×2018-07 同口径）"
+   }
+  },
+  "aggregate_by_era": {
+   "eras": {
+    "pre_freeze_iteration_A": {
+     "invocations": 2,
+     "model_attempts": 4,
+     "llm_responses": 4,
+     "tool_executed": 0,
+     "terminal": 1
+    },
+    "pre_freeze_iteration_A_B": {
+     "invocations": 31,
+     "model_attempts": 56,
+     "llm_responses": 44,
+     "tool_executed": 4,
+     "terminal": 16
+    },
+    "pre_freeze_iteration_B": {
+     "invocations": 1,
+     "model_attempts": 2,
+     "llm_responses": 1,
+     "tool_executed": 0,
+     "terminal": 0
+    },
+    "source_C_frozen_v1报告当前面": {
+     "invocations": 5,
+     "model_attempts": 7,
+     "llm_responses": 7,
+     "tool_executed": 2,
+     "terminal": 5
+    },
+    "current_source_D": {
+     "invocations": 2,
+     "model_attempts": 3,
+     "llm_responses": 3,
+     "tool_executed": 2,
+     "terminal": 2
+    }
+   },
+   "totals_current_traces": {
+    "invocations": 41,
+    "model_attempts": 72,
+    "llm_responses": 59,
+    "tool_executed": 8,
+    "terminal": 24
+   },
+   "turn2_v1_bookkeeping": {
+    "invocations": 36,
+    "model_attempts": 64,
+    "llm_responses": 51,
+    "note": "v1 报告生成时口径（review-2/N3：修订报告须写清代际）——该口径覆盖 20261205T0541Z–0557Z + final_L04/L05 时代目录"
+   },
+   "reviewer_runs_not_included": "作者 trace 实算；reviewer 独立运行不混入"
+  },
+  "per_question_accounting": {
+   "policy": "逐题首次结果/自动修复轮/后续手动重提/源代批次分列；终态 ready 不称首次 7/7、不称正式准确率",
+   "turn4_first_pass": {
+    "DEV-M-01": "首次 invocation 即 ready（2 次尝试：含修复轮）",
+    "DEV-L-SP州紧贴": "首次 invocation 即 ready（1 次尝试）"
+   },
+   "historical_failures_kept": "全部 MODEL_UNAVAILABLE/MODEL_DRAFT_INVALID/GATE_REJECTED 记录保留于 real_runs.historical（36+ invocation 全留痕，未删除"
+  }
+ },
+ "historical": {
+  "source_C_runs": {
+   "final_L04": {
+    "status": "clarify",
+    "source_batch": "source_C（v1 报告冻结源；planner.py=6a21c385… 时代；本轮起为历史，不冒称当前源产出）",
+    "files": {
+     "Temp/m5_03_runs/final_L04/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\final_L04\\plan.json",
+      "sha256": "b634b56c90c21f4112c60ab60ac1e8df8226f203507c426c02a2cbc4d9f3edb3",
+      "bytes": 1465,
+      "rel": true
+     },
+     "Temp/m5_03_runs/final_L04/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\final_L04\\planner_trace.json",
+      "sha256": "63aa2ae3c454131f66c941df85350c91f251a6f13434d468ef662794288ff5d3",
+      "bytes": 5183,
+      "rel": true
+     }
+    }
+   },
+   "final_L05": {
+    "status": "ready",
+    "source_batch": "source_C（v1 报告冻结源；planner.py=6a21c385… 时代；本轮起为历史，不冒称当前源产出）",
+    "files": {
+     "Temp/m5_03_runs/final_L05/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\final_L05\\plan.json",
+      "sha256": "a086e61215edc6c6bb822f50f9ddeae1b9ce80068d10f5993ad8b17f417cf446",
+      "bytes": 1058,
+      "rel": true
+     },
+     "Temp/m5_03_runs/final_L05/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\final_L05\\planner_trace.json",
+      "sha256": "ceb764c7babbc0ceefe3ad39df4fa4b1777902c79ba694751242958d366d01d0",
+      "bytes": 4434,
+      "rel": true
+     }
+    }
+   },
+   "turn3_current_source/DEV-M-01_exec": {
+    "status": "ready",
+    "source_batch": "source_C（v1 报告冻结源；planner.py=6a21c385… 时代；本轮起为历史，不冒称当前源产出）",
+    "files": {
+     "Temp/m5_03_runs/turn3_current_source/DEV-M-01_exec/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-01_exec\\plan.json",
+      "sha256": "76389bd408df0cd73f87a31a2c35fb1a4235bd12d1cd2d0a30a1015bbfe9f9cc",
+      "bytes": 867,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-M-01_exec/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-01_exec\\planner_trace.json",
+      "sha256": "22592c3c6adf216945eec7a10278be9124b19a73912251306dc7aabe9f729589",
+      "bytes": 6152,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-M-01_exec/run/charts.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-01_exec\\run\\charts.json",
+      "sha256": "d3ba43a0a9f22ae70b3fbce9b598f5821eb72738f919362176e914dbcc20ddcd",
+      "bytes": 708,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-M-01_exec/run/events.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-01_exec\\run\\events.json",
+      "sha256": "0fe91ce5297afdeab1a8eefe9b95f103f7ed90087fc59e5e7f6125fbae07df15",
+      "bytes": 2101,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-M-01_exec/run/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-01_exec\\run\\plan.json",
+      "sha256": "76389bd408df0cd73f87a31a2c35fb1a4235bd12d1cd2d0a30a1015bbfe9f9cc",
+      "bytes": 867,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-M-01_exec/run/report.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-01_exec\\run\\report.json",
+      "sha256": "c2dbf0a96f45b20ea823d741104f7e4d0d98d60abdf1812c22f4e9c6ebd2865b",
+      "bytes": 2690,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-M-01_exec/run/report.md": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-01_exec\\run\\report.md",
+      "sha256": "eaecd70cc5a2ff185742f56a885d8799f202aa556056ccb0449dd46c95874c35",
+      "bytes": 1471,
+      "rel": true
+     }
+    }
+   },
+   "turn3_current_source/DEV-M-02_exec": {
+    "status": "ready",
+    "source_batch": "source_C（v1 报告冻结源；planner.py=6a21c385… 时代；本轮起为历史，不冒称当前源产出）",
+    "files": {
+     "Temp/m5_03_runs/turn3_current_source/DEV-M-02_exec/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-02_exec\\plan.json",
+      "sha256": "a652da23f2f782744bc9923a3f4a4c210351c3d00a98805a149febfcb5179bdf",
+      "bytes": 862,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-M-02_exec/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-02_exec\\planner_trace.json",
+      "sha256": "e881fa1db8cd75eea19bbfe255db22f185527c3b93e79ba31fa7316dc9db823f",
+      "bytes": 5948,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-M-02_exec/run/charts.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-02_exec\\run\\charts.json",
+      "sha256": "4f03d8fb741333df5c6c8e41124eb56c31be227d9676feb5d07fc5199091a970",
+      "bytes": 6554,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-M-02_exec/run/events.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-02_exec\\run\\events.json",
+      "sha256": "8ce704a8aaba8e63893277c4c3926ff40279309f729019d5917beff15d3b7d1f",
+      "bytes": 2097,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-M-02_exec/run/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-02_exec\\run\\plan.json",
+      "sha256": "a652da23f2f782744bc9923a3f4a4c210351c3d00a98805a149febfcb5179bdf",
+      "bytes": 862,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-M-02_exec/run/report.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-02_exec\\run\\report.json",
+      "sha256": "6c095c8c9336a1ee6b4f322633b9992424c2dae23cae315a52a1675f98077ef7",
+      "bytes": 21354,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-M-02_exec/run/report.md": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-02_exec\\run\\report.md",
+      "sha256": "e6a39e785679826677ebbd4b20833ee10ccfe7faca7ad4b569a858a3e465ad34",
+      "bytes": 3933,
+      "rel": true
+     }
+    }
+   },
+   "turn3_current_source/NEG_outscope": {
+    "status": "unsupported",
+    "source_batch": "source_C（v1 报告冻结源；planner.py=6a21c385… 时代；本轮起为历史，不冒称当前源产出）",
+    "files": {
+     "Temp/m5_03_runs/turn3_current_source/NEG_outscope/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\NEG_outscope\\plan.json",
+      "sha256": "ff690d88b2adaaac15c2b963ff764fcb0011b90afafecf405a057e0d03b80a89",
+      "bytes": 715,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/NEG_outscope/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\NEG_outscope\\planner_trace.json",
+      "sha256": "f60c1ac4c9802a6b99025f9e962d6e25bd1af2af5129d785f73c2b0b1c365555",
+      "bytes": 3920,
+      "rel": true
+     }
+    }
+   },
+   "turn3_current_source/DEV-L-05_report_from_plan": {
+    "status": null,
+    "source_batch": "source_C（v1 报告冻结源；planner.py=6a21c385… 时代；本轮起为历史，不冒称当前源产出）",
+    "files": {
+     "Temp/m5_03_runs/turn3_current_source/DEV-L-05_report_from_plan/charts.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-L-05_report_from_plan\\charts.json",
+      "sha256": "7021b3ab5776e568e3ec77869c625dec58d5404c7810e11fc17aaa66e5f32bc3",
+      "bytes": 1474,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-L-05_report_from_plan/events.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-L-05_report_from_plan\\events.json",
+      "sha256": "1e3af20366e18b9d283d3476a1c43f8292e3d9a906327e647c19166e5c7388f8",
+      "bytes": 2593,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-L-05_report_from_plan/execution_only_record.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-L-05_report_from_plan\\execution_only_record.json",
+      "sha256": "d50ba46b7c64c509adc275bcb3e762b99ec2f0be6731d8999864f9ce4de6ed97",
+      "bytes": 380,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-L-05_report_from_plan/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-L-05_report_from_plan\\plan.json",
+      "sha256": "a086e61215edc6c6bb822f50f9ddeae1b9ce80068d10f5993ad8b17f417cf446",
+      "bytes": 1058,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-L-05_report_from_plan/report.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-L-05_report_from_plan\\report.json",
+      "sha256": "1e4a52e7471f3db35f65a5063e7faa025c3a2cfc46af87a16f347694aef4a66d",
+      "bytes": 10825,
+      "rel": true
+     },
+     "Temp/m5_03_runs/turn3_current_source/DEV-L-05_report_from_plan/report.md": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-L-05_report_from_plan\\report.md",
+      "sha256": "ff9aa280ce2b6c196af282942adf06cd0bc57f600927a18cd0a174d677024b2a",
+      "bytes": 2814,
+      "rel": true
+     }
+    }
+   }
+  },
+  "pre_freeze_iterations": {
+   "20261205T054119Z_2018_6_7_9e030ea0": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T054119Z_2018_6_7_9e030ea0/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054119Z_2018_6_7_9e030ea0\\planner_trace.json",
+      "sha256": "bc76f0ad0d42152092205d97c229a22adb0126b4b81ff588366ce30e259949ae",
+      "bytes": 5729,
+      "rel": true
+     }
+    }
+   },
+   "20261205T054223Z_2018_6_7_9e030ea0": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T054223Z_2018_6_7_9e030ea0/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054223Z_2018_6_7_9e030ea0\\plan.json",
+      "sha256": "c76606e5a0de76131923f474fb01ab03f8d1948104d18cad5182ec62a6c78f15",
+      "bytes": 862,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T054223Z_2018_6_7_9e030ea0/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054223Z_2018_6_7_9e030ea0\\planner_trace.json",
+      "sha256": "2f821482ca3bd23728f68a86d43bd69df23beb4dce02eda5e47860b3f29d4430",
+      "bytes": 6092,
+      "rel": true
+     }
+    }
+   },
+   "20261205T054306Z_2018_6_5155df1d": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T054306Z_2018_6_5155df1d/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054306Z_2018_6_5155df1d\\plan.json",
+      "sha256": "371192f5510725502e31cce997dc3da984ac5b3ddde999019cd7df5c65473946",
+      "bytes": 867,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T054306Z_2018_6_5155df1d/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054306Z_2018_6_5155df1d\\planner_trace.json",
+      "sha256": "fb639690921d61428552de8bf23b8c2e04e8c941472f09c5a1b62b7aa05ea832",
+      "bytes": 5995,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T054306Z_2018_6_5155df1d/run/charts.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054306Z_2018_6_5155df1d\\run\\charts.json",
+      "sha256": "264c0b0191b49e402aac0443f74e688e4eb485cc05ed4646254757fb227ab50d",
+      "bytes": 708,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T054306Z_2018_6_5155df1d/run/events.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054306Z_2018_6_5155df1d\\run\\events.json",
+      "sha256": "e7ccd6bcd9a9a2e7440e3c04d8956c47ecbb23599cb38966b2c676981c788aa0",
+      "bytes": 2101,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T054306Z_2018_6_5155df1d/run/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054306Z_2018_6_5155df1d\\run\\plan.json",
+      "sha256": "371192f5510725502e31cce997dc3da984ac5b3ddde999019cd7df5c65473946",
+      "bytes": 867,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T054306Z_2018_6_5155df1d/run/report.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054306Z_2018_6_5155df1d\\run\\report.json",
+      "sha256": "c0cd35a9e6473380249e6d96ee2437b4819a0c83ca5863267ecc20785ff2b65a",
+      "bytes": 2744,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T054306Z_2018_6_5155df1d/run/report.md": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054306Z_2018_6_5155df1d\\run\\report.md",
+      "sha256": "d49cf1282771081eb2552b5f6b19ce70d48caf369b3f4c2993fae09260bfce1d",
+      "bytes": 1471,
+      "rel": true
+     }
+    }
+   },
+   "20261205T054318Z_2018_6_7_9e030ea0": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T054318Z_2018_6_7_9e030ea0/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054318Z_2018_6_7_9e030ea0\\plan.json",
+      "sha256": "10ed7e7edac793f6d0639480d46a4bc18ee418aa70be3193b177292ddd84d3aa",
+      "bytes": 862,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T054318Z_2018_6_7_9e030ea0/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054318Z_2018_6_7_9e030ea0\\planner_trace.json",
+      "sha256": "64bc0e5d953e5f1239e6d9a10d9442f8e668ad04e29d3bb2a70873c7a3816e76",
+      "bytes": 6245,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T054318Z_2018_6_7_9e030ea0/run/charts.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054318Z_2018_6_7_9e030ea0\\run\\charts.json",
+      "sha256": "de4b049c15c459f37df65a150bb1fd45712dc405a4068aec4a487d8019c1d940",
+      "bytes": 6554,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T054318Z_2018_6_7_9e030ea0/run/events.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054318Z_2018_6_7_9e030ea0\\run\\events.json",
+      "sha256": "eb5a41e852a6e7acef97f94384b227041a8c7eedd307e08fcbfad7eadbb7176e",
+      "bytes": 2097,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T054318Z_2018_6_7_9e030ea0/run/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054318Z_2018_6_7_9e030ea0\\run\\plan.json",
+      "sha256": "10ed7e7edac793f6d0639480d46a4bc18ee418aa70be3193b177292ddd84d3aa",
+      "bytes": 862,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T054318Z_2018_6_7_9e030ea0/run/report.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054318Z_2018_6_7_9e030ea0\\run\\report.json",
+      "sha256": "89757f22da86df4efa66c69b0a7dc1574c9bb0bad3eca6d644148743d91652a7",
+      "bytes": 21412,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T054318Z_2018_6_7_9e030ea0/run/report.md": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054318Z_2018_6_7_9e030ea0\\run\\report.md",
+      "sha256": "8e5233abd4730a668af7d04a71092c8957eaea4a85186fd690a916f011b17fe2",
+      "bytes": 3933,
+      "rel": true
+     }
+    }
+   },
+   "20261205T054341Z_2017_11_e6447681": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T054341Z_2017_11_e6447681/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054341Z_2017_11_e6447681\\plan.json",
+      "sha256": "d239ae9e4782f7cfbadd0d5c31c2e0cae0bba035ead2090cb4726e42c00c4df8",
+      "bytes": 803,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T054341Z_2017_11_e6447681/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054341Z_2017_11_e6447681\\planner_trace.json",
+      "sha256": "af4079a064b308178988838b7eb1c24ba33e0a4e4d997c5f203e7168d9858d60",
+      "bytes": 5717,
+      "rel": true
+     }
+    }
+   },
+   "20261205T054351Z_2016_9_105fc493": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T054351Z_2016_9_105fc493/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054351Z_2016_9_105fc493\\plan.json",
+      "sha256": "5a43ef28dfdec9edeb466aab31bc30cee00350c068713b3b5484a0660a84725f",
+      "bytes": 808,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T054351Z_2016_9_105fc493/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054351Z_2016_9_105fc493\\planner_trace.json",
+      "sha256": "6360610fd22379c4ee04a9d5d976c2f857fa95238700427f215f0d1ed3e77bba",
+      "bytes": 5797,
+      "rel": true
+     }
+    }
+   },
+   "20261205T054409Z_2018_6_8e28a298": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T054409Z_2018_6_8e28a298/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054409Z_2018_6_8e28a298\\planner_trace.json",
+      "sha256": "2c2da0bda58346fd66e7965bdda3ef4c1090ea675a8309afc874b2a611352a10",
+      "bytes": 4146,
+      "rel": true
+     }
+    }
+   },
+   "20261205T054451Z_2018_7_f3ba12fa": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T054451Z_2018_7_f3ba12fa/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054451Z_2018_7_f3ba12fa\\planner_trace.json",
+      "sha256": "7c7b2ebac6f45ae5d09ddcb499d3b41844d4e90b18e8a2e5c69396af8f338b8f",
+      "bytes": 5574,
+      "rel": true
+     }
+    }
+   },
+   "20261205T054526Z_SP_742f9a09": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T054526Z_SP_742f9a09/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054526Z_SP_742f9a09\\planner_trace.json",
+      "sha256": "446fb5698dda73e47dad1dd480b26f251d547305e26c6e7bbd59b24c103950be",
+      "bytes": 4145,
+      "rel": true
+     }
+    }
+   },
+   "20261205T054604Z_watches_gifts_923ba241": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T054604Z_watches_gifts_923ba241/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054604Z_watches_gifts_923ba241\\planner_trace.json",
+      "sha256": "90e65f3a6eb5ca1f461a8564678e2e89a756c5ceb977920d0c4d60ec16424711",
+      "bytes": 4902,
+      "rel": true
+     }
+    }
+   },
+   "20261205T054648Z_q_5e47cc70": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T054648Z_q_5e47cc70/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054648Z_q_5e47cc70\\planner_trace.json",
+      "sha256": "bfaddce6381ce6ba77f6982e1bb00bc1d303670c1ade55c25d330b1294a970b5",
+      "bytes": 4143,
+      "rel": true
+     }
+    }
+   },
+   "20261205T054745Z_2026_3_2214e3f4": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T054745Z_2026_3_2214e3f4/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054745Z_2026_3_2214e3f4\\planner_trace.json",
+      "sha256": "5e4c84e6bdb7218215e5a3b389262b9210f8f504c8d66eceecde1f2e1ce1ff71",
+      "bytes": 4558,
+      "rel": true
+     }
+    }
+   },
+   "20261205T054820Z_SP_2018_6_7dc79b3d": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T054820Z_SP_2018_6_7dc79b3d/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054820Z_SP_2018_6_7dc79b3d\\planner_trace.json",
+      "sha256": "d23f0326feb889de57b864820401d0b1fde0834ab3a04ff5a3aa7555997488d6",
+      "bytes": 2038,
+      "rel": true
+     }
+    }
+   },
+   "20261205T054852Z_SELECT_FROM_orders_240d99fd": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T054852Z_SELECT_FROM_orders_240d99fd/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054852Z_SELECT_FROM_orders_240d99fd\\planner_trace.json",
+      "sha256": "fd2e76b31a6a42fcf5ec9f9d72f7b13edce0afcea9364c211e2c054526cde699",
+      "bytes": 2038,
+      "rel": true
+     }
+    }
+   },
+   "20261205T054923Z_q_7cefb954": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T054923Z_q_7cefb954/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054923Z_q_7cefb954\\plan.json",
+      "sha256": "fd76d7b04ca33e4fb92a355a21b4ff5e8f2570bdb8b9c8fba12c7a7c0aed8c77",
+      "bytes": 1250,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T054923Z_q_7cefb954/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054923Z_q_7cefb954\\planner_trace.json",
+      "sha256": "f4cb718ddb27485205d3ea7f0edcbd732209a581703c1ed6798580d789f0f258",
+      "bytes": 4463,
+      "rel": true
+     }
+    }
+   },
+   "20261205T055045Z_2018_6_5155df1d": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T055045Z_2018_6_5155df1d/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055045Z_2018_6_5155df1d\\plan.json",
+      "sha256": "64cc01b35bba97bb21c62a08b4247bb9df5cbe13885d2cc53ec3d00c97d1b81c",
+      "bytes": 867,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055045Z_2018_6_5155df1d/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055045Z_2018_6_5155df1d\\planner_trace.json",
+      "sha256": "831d507f5daea4b0b26e3db273cfc7e9712865e11bf5a9d08ed9e22b7c7c466e",
+      "bytes": 5808,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055045Z_2018_6_5155df1d/run/charts.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055045Z_2018_6_5155df1d\\run\\charts.json",
+      "sha256": "01bc4e6f92c813b171691e7588529e778fbf68d4f01b51fb0f90d2fbe78b906a",
+      "bytes": 708,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055045Z_2018_6_5155df1d/run/events.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055045Z_2018_6_5155df1d\\run\\events.json",
+      "sha256": "9f970410337a9096c27503a173d4cafacd6bf191c3e0c0a21e36d6411dad55f4",
+      "bytes": 2101,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055045Z_2018_6_5155df1d/run/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055045Z_2018_6_5155df1d\\run\\plan.json",
+      "sha256": "64cc01b35bba97bb21c62a08b4247bb9df5cbe13885d2cc53ec3d00c97d1b81c",
+      "bytes": 867,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055045Z_2018_6_5155df1d/run/report.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055045Z_2018_6_5155df1d\\run\\report.json",
+      "sha256": "5b79972e958805df0b3b0884c7354fbe5857efc515d160f9260fa1d21f243826",
+      "bytes": 2744,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055045Z_2018_6_5155df1d/run/report.md": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055045Z_2018_6_5155df1d\\run\\report.md",
+      "sha256": "1f29805976fad7ea5b31d2a7608fe35ba3ea32c88d556547a5cfe8fc3957242e",
+      "bytes": 1471,
+      "rel": true
+     }
+    }
+   },
+   "20261205T055059Z_2018_6_7_9e030ea0": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T055059Z_2018_6_7_9e030ea0/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055059Z_2018_6_7_9e030ea0\\plan.json",
+      "sha256": "5028f99f339b6112b3a793de0cf1c0032a160f6e15eca30f41b51a54ac789865",
+      "bytes": 862,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055059Z_2018_6_7_9e030ea0/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055059Z_2018_6_7_9e030ea0\\planner_trace.json",
+      "sha256": "642d2a19417b9c242c0a855dbd5df791e00bcc3edf4de41ebad6e522c8de79b7",
+      "bytes": 6230,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055059Z_2018_6_7_9e030ea0/run/charts.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055059Z_2018_6_7_9e030ea0\\run\\charts.json",
+      "sha256": "bee79869426ebbf8c8ed7d0934fbce45057825aadf7bae0b2dedae3f788d0df6",
+      "bytes": 6554,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055059Z_2018_6_7_9e030ea0/run/events.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055059Z_2018_6_7_9e030ea0\\run\\events.json",
+      "sha256": "5f062aee97ed1b17391b322631f15d88df6c2a78fced170943565cb7cba53d48",
+      "bytes": 2097,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055059Z_2018_6_7_9e030ea0/run/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055059Z_2018_6_7_9e030ea0\\run\\plan.json",
+      "sha256": "5028f99f339b6112b3a793de0cf1c0032a160f6e15eca30f41b51a54ac789865",
+      "bytes": 862,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055059Z_2018_6_7_9e030ea0/run/report.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055059Z_2018_6_7_9e030ea0\\run\\report.json",
+      "sha256": "e89942717ee9b4975fdc3c1b72b634e0c42b9bd1e9e6a49ee4d85326b70e2d9f",
+      "bytes": 21412,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055059Z_2018_6_7_9e030ea0/run/report.md": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055059Z_2018_6_7_9e030ea0\\run\\report.md",
+      "sha256": "7bc40a2364d53ff3c07ab3fa3a8668f3ad65457885988d6c742ae96360a9aeb5",
+      "bytes": 3933,
+      "rel": true
+     }
+    }
+   },
+   "20261205T055115Z_2017_11_e6447681": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T055115Z_2017_11_e6447681/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055115Z_2017_11_e6447681\\plan.json",
+      "sha256": "d1525faa423734caa0eddc2f3272592bc1bfdfe63cbf40b01977ed2f26bea2bc",
+      "bytes": 803,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055115Z_2017_11_e6447681/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055115Z_2017_11_e6447681\\planner_trace.json",
+      "sha256": "541f6f7cf8f38270ca6439864a5c06cfc54e0798358920efbb96649109e41b77",
+      "bytes": 5804,
+      "rel": true
+     }
+    }
+   },
+   "20261205T055123Z_2016_9_105fc493": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T055123Z_2016_9_105fc493/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055123Z_2016_9_105fc493\\plan.json",
+      "sha256": "3ca933cfd78474c3014ac735469a3d80ae3750db11aef8d24eae8b400b60859c",
+      "bytes": 808,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055123Z_2016_9_105fc493/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055123Z_2016_9_105fc493\\planner_trace.json",
+      "sha256": "00208d7b90d69642bd866415935f54848a5a5b7e5e38bed3a3023fe2b85d81b4",
+      "bytes": 5830,
+      "rel": true
+     }
+    }
+   },
+   "20261205T055134Z_2018_6_8e28a298": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T055134Z_2018_6_8e28a298/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055134Z_2018_6_8e28a298\\planner_trace.json",
+      "sha256": "88c6df6ea12fe4caea29cb403f00019103ab53d46a31018fc3efbee978685f73",
+      "bytes": 4454,
+      "rel": true
+     }
+    }
+   },
+   "20261205T055220Z_2018_7_f3ba12fa": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T055220Z_2018_7_f3ba12fa/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055220Z_2018_7_f3ba12fa\\planner_trace.json",
+      "sha256": "da672fdd10e47dee85c2a031cb8c497dd881b0c5748d22cffa28c73b563b7593",
+      "bytes": 2401,
+      "rel": true
+     }
+    }
+   },
+   "20261205T055322Z_SP_742f9a09": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T055322Z_SP_742f9a09/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055322Z_SP_742f9a09\\plan.json",
+      "sha256": "610740743072249147bec123356ec7212b24b78d88a49a87aa8c0feadd8f456e",
+      "bytes": 1080,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055322Z_SP_742f9a09/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055322Z_SP_742f9a09\\planner_trace.json",
+      "sha256": "d66a478cea138cbd694a0d4ab25969a7c86b48c5981f2f70820941e21addcb04",
+      "bytes": 6802,
+      "rel": true
+     }
+    }
+   },
+   "20261205T055353Z_watches_gifts_923ba241": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T055353Z_watches_gifts_923ba241/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055353Z_watches_gifts_923ba241\\plan.json",
+      "sha256": "53c9a52e586fd343c9227e74617462746c215fef4c747b1152bd1513d4d1972b",
+      "bytes": 1109,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055353Z_watches_gifts_923ba241/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055353Z_watches_gifts_923ba241\\planner_trace.json",
+      "sha256": "cd5693e0b4799d0c6723a085611f7852fe028f72927d034a47134f13dc85357c",
+      "bytes": 6749,
+      "rel": true
+     }
+    }
+   },
+   "20261205T055431Z_q_5e47cc70": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T055431Z_q_5e47cc70/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055431Z_q_5e47cc70\\planner_trace.json",
+      "sha256": "57098d962a92a83b2607abbf9c7d456149ee57f7fd4d2e438ce5796cb26c8a52",
+      "bytes": 4845,
+      "rel": true
+     }
+    }
+   },
+   "20261205T055459Z_2026_3_2214e3f4": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T055459Z_2026_3_2214e3f4/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055459Z_2026_3_2214e3f4\\plan.json",
+      "sha256": "9da7ece89f996cd6093464f1eec4405865ad11af96ce3b3b99b1b462ecddb4bc",
+      "bytes": 715,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055459Z_2026_3_2214e3f4/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055459Z_2026_3_2214e3f4\\planner_trace.json",
+      "sha256": "6bc197736ea0dcdfa2691be9f5d7fa5e40e8503db477bf52dee6e27ae6bfb09c",
+      "bytes": 4068,
+      "rel": true
+     }
+    }
+   },
+   "20261205T055523Z_SP_2018_6_7dc79b3d": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T055523Z_SP_2018_6_7dc79b3d/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055523Z_SP_2018_6_7dc79b3d\\planner_trace.json",
+      "sha256": "ece1b4ce6af13e617f7c7a3da983a49812d3431d4eea9a0a21fee818b3fd49cb",
+      "bytes": 4335,
+      "rel": true
+     }
+    }
+   },
+   "20261205T055616Z_SELECT_FROM_orders_240d99fd": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T055616Z_SELECT_FROM_orders_240d99fd/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055616Z_SELECT_FROM_orders_240d99fd\\planner_trace.json",
+      "sha256": "1b782ebb81e363302464c4f9628c1151f9ba4c9893c105ffd9b84cb7fef5fd1d",
+      "bytes": 2398,
+      "rel": true
+     }
+    }
+   },
+   "20261205T055717Z_q_7cefb954": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T055717Z_q_7cefb954/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055717Z_q_7cefb954\\plan.json",
+      "sha256": "1d003f597e4ca5a845205d4c5dbe3b1a8d018b42b49131e6db25b1eec551d615",
+      "bytes": 1099,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T055717Z_q_7cefb954/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055717Z_q_7cefb954\\planner_trace.json",
+      "sha256": "a9ba5d21b196dd73320c6b6ede027aa5fde7588dbda16ce1714f01588b3a8763",
+      "bytes": 4218,
+      "rel": true
+     }
+    }
+   },
+   "20261205T055830Z_2018_6_8e28a298": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T055830Z_2018_6_8e28a298/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055830Z_2018_6_8e28a298\\planner_trace.json",
+      "sha256": "48f87609df6e4e312b5c6cf9a23987f9e804e691757ae779e165d43e063a8f70",
+      "bytes": 2401,
+      "rel": true
+     }
+    }
+   },
+   "20261205T055932Z_2018_7_f3ba12fa": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T055932Z_2018_7_f3ba12fa/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055932Z_2018_7_f3ba12fa\\planner_trace.json",
+      "sha256": "29b79a1e32cb6dff1ee9dff31cd28cf8dea602649cd9fb0385330bcfce24b180",
+      "bytes": 2401,
+      "rel": true
+     }
+    }
+   },
+   "20261205T060033Z_SP_2018_6_7dc79b3d": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T060033Z_SP_2018_6_7dc79b3d/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T060033Z_SP_2018_6_7dc79b3d\\plan.json",
+      "sha256": "06a41578e6ab8b6e234ea1eb43d914c3bc06398038be6d5936799f6a4346a708",
+      "bytes": 1251,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T060033Z_SP_2018_6_7dc79b3d/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T060033Z_SP_2018_6_7dc79b3d\\planner_trace.json",
+      "sha256": "0622c1832d45bee1a1e0b944accded8f9c8d3428d4853f219df983af4224019c",
+      "bytes": 6930,
+      "rel": true
+     }
+    }
+   },
+   "20261205T060109Z_SELECT_FROM_orders_240d99fd": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T060109Z_SELECT_FROM_orders_240d99fd/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T060109Z_SELECT_FROM_orders_240d99fd\\plan.json",
+      "sha256": "9381fe8a1f24febf2975fd44dbdbe1e41821d5b887ecce1c4dc405804864469a",
+      "bytes": 1458,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T060109Z_SELECT_FROM_orders_240d99fd/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T060109Z_SELECT_FROM_orders_240d99fd\\planner_trace.json",
+      "sha256": "25bafba5e09d466d18dfe1eb0c59ed4c55dc894af48cd131feda64bb2e515737",
+      "bytes": 6956,
+      "rel": true
+     }
+    }
+   },
+   "20261205T060153Z_q_5e47cc70": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T060153Z_q_5e47cc70/plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T060153Z_q_5e47cc70\\plan.json",
+      "sha256": "6c46d3839f8da5ecf018b2e8a61dca89b240e08bc6a6b0f78d865b553946ebad",
+      "bytes": 1187,
+      "rel": true
+     },
+     "Temp/m5_03_runs/20261205T060153Z_q_5e47cc70/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T060153Z_q_5e47cc70\\planner_trace.json",
+      "sha256": "a949347395971dfae9595dbd68f64e4e4db2712432f6a09283020ade982dadef",
+      "bytes": 6737,
+      "rel": true
+     }
+    }
+   },
+   "20261205T060238Z_2018_6_8e28a298": {
+    "source_batch": "pre_freeze_iteration（逐跑源 SHA 未留痕=已知缺口；review 代差取证：同问句 prompt total_chars 4636/4771/4818 三代）",
+    "files": {
+     "Temp/m5_03_runs/20261205T060238Z_2018_6_8e28a298/planner_trace.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T060238Z_2018_6_8e28a298\\planner_trace.json",
+      "sha256": "d1087af9aabb3770b21f6d2fb155ea60b726eb169fc003c10f09bcdd5d8952ea",
+      "bytes": 5151,
+      "rel": true
+     }
+    }
+   }
+  },
+  "turn3_protocol_assessment": {
+   "files": [
+    "docs/implementation/M5-03/protocol_assessment.json",
+    "docs/implementation/M5-03/protocol_assessment.md"
+   ],
+   "note": "turn3 为只读协议评估+当前源（C）证据补齐轮；其结论维持有效；评估中 DEV-M-01/02 执行证据属源 C，本轮已由源 D 新批取代当前面位置（历史保留）"
+  },
+  "v1_report": {
+   "archived": "docs/implementation/M5-03/superseded/review2/",
+   "json_sha256": "1bba06dd8c76a2f962f909c3adec13e72f3b5d70f1047ed9cac0b6dabefc7acc",
+   "md_sha256": "39cefb38d3d83d809cad7c43c2c348261ba3eaec4942a70864dfadad02da42ed"
+  },
+  "same_source_two_segment_linkage": {
+   "DEV-L-05_turn3": "NL 计划产出于源 C（final_L05/plan.json，plan_id qp_399ba9ec8708）；turn3 execution-only 经 02 facade 出报告（0 次模型调用）——两段 ID/路径/来源在 turn3 evaluation-only 记录与 assessment 中互链；本轮不重复该报告，历史保留"
+  }
+ },
+ "tests": {
+  "command": ".venv/Scripts/python.exe -X utf8 -m unittest discover -s tests/commerce -p \"test_*.py\"",
+  "tests_run": 89,
+  "final": "OK",
+  "exit_code": 0,
+  "planner_offline": 41,
+  "facade_02_suite": 48,
+  "new_in_review2_fix": "B2 锚定 9 例 + 计数注入 2 例 + 指纹 1 例"
+ },
+ "llm": {
+  "planning_only": true,
+  "note": "LLM 只产出业务 draft；报告数字全部来自 02 确定性链；本修复轮纯报告/正则/计数/留痕，未新增模型语义；执行面 RAG 语义检索可能产生 query embedding 调用（不断言为 0）"
+ },
+ "boundaries_not_executed": [
+  "Graph/Web 未做（04/05/06）；CLI 问句链成功才可声明",
+  "未读 evaluation/commerce/cases/acceptance（禁令遵守；未把任何测试答案塞 KB/Prompt）",
+  "单次连通 ≠ 完整准确率；human_gold=false；正式 40 验收留 07",
+  "不改 00..02 已批物/五件 userdirty/M4 客户端/配置/冻结用例/reviews/全局台账",
+  "纯报告修复 + B2 正则未新增模型语义；未重 ETL/重跑历史业务批",
+  "未开始 04"
+ ],
+ "residual_risks": [
+  "网关 ReadTimeout 可用性风险仍在（v1 时代 9/36 invocation 出现；有界内显式失败）",
+  "强制思考下更长问题仍可能 finish=length（max_tokens=4000 覆盖全部实测，无理论上限）",
+  "锚定保守规则覆盖有限（裸月继承需连接词；品类需 snake_case 明示）；自然语言变体属 07 验收范围",
+  "冻结前迭代 A/B 逐跑源 SHA 未留痕（本轮起 source_fingerprints 已补新跑留痕，历史不重建）",
+  "规则快捷入口未实现（统计位恒 0）；如添加必须独立命名/统计"
+ ],
+ "pinned_byte_identity": {
+  "dev_cases_sha256": "734546961765a714596030cddf893f72d0ea4f956ec41366bcd12511af889d51",
+  "query_plan_contract_sha256": "24bd0c91f3a64fb9acbf669d1935340237882d38ba2635714861f11699709041",
+  "m4_llm_client_sha256": "f259eb13335950bb291758a257d65ed312abdd8d092d4e414d006eabf14e4b51",
+  "protected_unchanged": {
+   "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+   "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+   "docs/implementation/M5-00/execution_report.json": "32e4cd4e54ebba62fa7787303b9e7ec9c732bdbb5caddc4e2ecafbcd4b5c60eb",
+   "docs/implementation/M5-01/execution_report.json": "1d4657b8f1142dc0f5e18ba5a929b76cb6627cb7353d65ec850bb3573964aeea",
+   "services/monthly_analysis.py": "a54b93a6b4dc27228304f46195736be58e291d125b7e8af30e32ce54c2d143a2"
+  },
+  "legacy_llm_py_not_imported": true,
+  "note": "当前值生成期实算"
+ },
+ "artifact_index": {
+  "services/commerce_model.py": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\commerce_model.py",
+   "sha256": "24b5dd73d57b3cd2d033cb0adf3db0681607510dc122228e8dab180be92dd43e",
+   "bytes": 8872,
+   "rel": true
+  },
+  "agent/commerce/__init__.py": {
+   "path": "E:\\python\\code\\MultiAgent\\agent\\commerce\\__init__.py",
+   "sha256": "d33bf8e1777a76dd379bdb4fc98304a2f10521f951ba419c489e0e682fe6499f",
+   "bytes": 349,
+   "rel": true
+  },
+  "agent/commerce/schemas.py": {
+   "path": "E:\\python\\code\\MultiAgent\\agent\\commerce\\schemas.py",
+   "sha256": "883c44ef5586ef4c2438849350d7b8b4aa76e92fc17f25479a890fa592768022",
+   "bytes": 4959,
+   "rel": true
+  },
+  "agent/commerce/planner.py": {
+   "path": "E:\\python\\code\\MultiAgent\\agent\\commerce\\planner.py",
+   "sha256": "72b93c6e2274bc1c5a0c26a7e125bd3bf5ba7d65e488e2b536b955c13eb8cf17",
+   "bytes": 24351,
+   "rel": true
+  },
+  "prompt/commerce/planner_system.md": {
+   "path": "E:\\python\\code\\MultiAgent\\prompt\\commerce\\planner_system.md",
+   "sha256": "3dc0aa1ac9607b75521341374c9ab6027c25fcfee632b2e4db4a2ce5095fb8f3",
+   "bytes": 3417,
+   "rel": true
+  },
+  "scripts/smoke/commerce_question.py": {
+   "path": "E:\\python\\code\\MultiAgent\\scripts\\smoke\\commerce_question.py",
+   "sha256": "be380cb17956cdea1772eb4033c5a4afb69f3fa7ae659a07a7504fce2e39183b",
+   "bytes": 4634,
+   "rel": true
+  },
+  "tests/commerce/test_planner_schemas.py": {
+   "path": "E:\\python\\code\\MultiAgent\\tests\\commerce\\test_planner_schemas.py",
+   "sha256": "f2b7c274c319e5a11e815a9d75f26f149dc3e0328942aba2ee31bfe7e0442a08",
+   "bytes": 2584,
+   "rel": true
+  },
+  "tests/commerce/test_planner_flow.py": {
+   "path": "E:\\python\\code\\MultiAgent\\tests\\commerce\\test_planner_flow.py",
+   "sha256": "3063ceadb97f1d912afa79e90843b2401be35e86ef3d89c2340d4ee3f9234530",
+   "bytes": 19746,
+   "rel": true
+  },
+  "services/m4_llm_client.py": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\m4_llm_client.py",
+   "sha256": "f259eb13335950bb291758a257d65ed312abdd8d092d4e414d006eabf14e4b51",
+   "bytes": 15101,
+   "rel": true
+  },
+  "services/commerce_contracts.py": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\commerce_contracts.py",
+   "sha256": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+   "bytes": 17978,
+   "rel": true
+  },
+  "services/commerce_facade.py": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\commerce_facade.py",
+   "sha256": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+   "bytes": 28622,
+   "rel": true
+  },
+  "services/commerce_knowledge.py": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\commerce_knowledge.py",
+   "sha256": "58a8c674bdd289192067f47e9720246258ad9d28ea1300e2ec00dbeae3351143",
+   "bytes": 8894,
+   "rel": true
+  },
+  "evaluation/commerce/cases/development/cases.json": {
+   "path": "E:\\python\\code\\MultiAgent\\evaluation\\commerce\\cases\\development\\cases.json",
+   "sha256": "734546961765a714596030cddf893f72d0ea4f956ec41366bcd12511af889d51",
+   "bytes": 15760,
+   "rel": true
+  },
+  "docs/implementation/runtime/M5_case_adoption.json": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M5_case_adoption.json",
+   "sha256": "22b5c3b63231fba2bf66f11e5b9cd7592c28e57ee931c89dcb55c9d78cc2f740",
+   "bytes": 2742,
+   "rel": true
+  },
+  "docs/implementation/runtime/M5-02_fresh_pro_dispatch.json": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M5-02_fresh_pro_dispatch.json",
+   "sha256": "c6d95b7f3815f298d60835fd7fbab03cfd8c1f0d06b580cbb6b51e3149e42e0b",
+   "bytes": 247,
+   "rel": true
+  },
+  "docs/implementation/runtime/m5_status.json": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\m5_status.json",
+   "sha256": "43b44c9d5d1751e91eb6b6d25cc74b8d4691c308ec50e0ab461971024eb96f8b",
+   "bytes": 13872,
+   "rel": true
+  },
+  "config/contracts/commerce_m5/query_plan.contract.json": {
+   "path": "E:\\python\\code\\MultiAgent\\config\\contracts\\commerce_m5\\query_plan.contract.json",
+   "sha256": "24bd0c91f3a64fb9acbf669d1935340237882d38ba2635714861f11699709041",
+   "bytes": 9002,
+   "rel": true
+  },
+  "knowledge/generated/commerce_m5/kb_manifest.json": {
+   "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\commerce_m5\\kb_manifest.json",
+   "sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7",
+   "bytes": 39266,
+   "rel": true
+  },
+  "Temp/m5_facade_preflight/preflight.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_facade_preflight\\preflight.json",
+   "sha256": "8de616010e0c84a1b17d1c309a50f004ddbc4dc1723aee4db3d5abb8272f35d8",
+   "bytes": 14004,
+   "rel": true
+  },
+  "docs/implementation/M5-03/protocol_assessment.json": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-03\\protocol_assessment.json",
+   "sha256": "0b73e652c3b08791e0cee889a213f56db623db98bc3bfc359d5cf732ba0db0ce",
+   "bytes": 7511,
+   "rel": true
+  },
+  "docs/implementation/M5-03/protocol_assessment.md": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-03\\protocol_assessment.md",
+   "sha256": "b29fb6afc5aa88e992a7b068a04d8c361f0ba0e5d6936943709eef3ca405748f",
+   "bytes": 4738,
+   "rel": true
+  },
+  "docs/implementation/M5-03/superseded/review2/manifest.json": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-03\\superseded\\review2\\manifest.json",
+   "sha256": "e2fb599c09139861940130ee6d2b6d660e709be9d7d3d7b541f0148de46c1aaa",
+   "bytes": 1976,
+   "rel": true
+  },
+  "docs/implementation/M5-03/superseded/superseded_index.json": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-03\\superseded\\superseded_index.json",
+   "sha256": "fd02d7f01460866936315a928f5cab9c525648e61f30ae2d6df499a5871ae79d",
+   "bytes": 1584,
+   "rel": true
+  },
+  "Temp/m5_03_work/review_fix/source_D_shas.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_work\\review_fix\\source_D_shas.json",
+   "sha256": "1ccc40df3a10eb930977a81593c2633816a9067f025be4b494b33a683dc5e978",
+   "bytes": 839,
+   "rel": true
+  },
+  "Temp/m5_03_work/review_fix/archive_v1.py": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_work\\review_fix\\archive_v1.py",
+   "sha256": "dc14ffdf57123a8c4e2cd7073726ab4c223d5555183c25e9bae6cbe7b8eac37c",
+   "bytes": 2919,
+   "rel": true
+  },
+  "Temp/m5_03_work/review_fix/review_extract.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_work\\review_fix\\review_extract.txt",
+   "sha256": "cdc29b7572639da7b3b054c4ffa2c51f6989470a9cface24763cb044680fbdb3",
+   "bytes": 11715,
+   "rel": true
+  },
+  "Temp/m5_03_work/turn2_fault_inventory.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_work\\turn2_fault_inventory.txt",
+   "sha256": "d9f114dd95fb409ad08a9d1b89b84ac2d5fda1b6549d902e2509dbeb2404c517",
+   "bytes": 2465,
+   "rel": true
+  },
+  "Temp/m5_03_work/dev_batch/dev_batch_ledger.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_work\\dev_batch\\dev_batch_ledger.json",
+   "sha256": "c5cbfc1f1f59f93eda036515b83074e8c28b030f8d51e420724dea1f4109e055",
+   "bytes": 9454,
+   "rel": true
+  },
+  "Temp/m5_03_work/dev_batch/dev_retry_ledger.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_work\\dev_batch\\dev_retry_ledger.json",
+   "sha256": "b4e67e870234569fb973a27749d0591e7cd068307b12fb89bab14feeeb02631e",
+   "bytes": 3560,
+   "rel": true
+  },
+  "Temp/m5_03_work/exec_l05_plan.py": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_work\\exec_l05_plan.py",
+   "sha256": "3c3326dc1760de300558885079c163f9d42093fbf9d3fcb970264590c2d53dac",
+   "bytes": 1477,
+   "rel": true
+  },
+  "Temp/m5_llm_protocol_research/research.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_llm_protocol_research\\research.json",
+   "sha256": "f9690ab16debc167d3a8e7346baceaa7621f9962626ebacafb8965e1ef3ff118",
+   "bytes": 10951,
+   "rel": true
+  },
+  "Temp/m5_llm_protocol_research/research.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_llm_protocol_research\\research.md",
+   "sha256": "df629e1cdbc05c988f0dfe94910407875c9a908796239cc905c532c1c514d14e",
+   "bytes": 5443,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn4_source_D/DEV-L-SPtight_exec/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-L-SPtight_exec\\plan.json",
+   "sha256": "eb931bde840f5ceff83305ad0d08cbe71d8e125b9b0dfb851f78aae7f93b620d",
+   "bytes": 1173,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn4_source_D/DEV-L-SPtight_exec/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-L-SPtight_exec\\planner_trace.json",
+   "sha256": "92e24d3a82325e321ee9b032128ca422dde2c06d78d434805cff9db3d1d4a413",
+   "bytes": 5153,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn4_source_D/DEV-L-SPtight_exec/run/charts.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-L-SPtight_exec\\run\\charts.json",
+   "sha256": "f0ec08c70b66706c4e59881dd063cfb659e48124c94dc3759297230bc4975cfa",
+   "bytes": 1476,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn4_source_D/DEV-L-SPtight_exec/run/events.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-L-SPtight_exec\\run\\events.json",
+   "sha256": "0d24dcd0489db9e9d69da54dcecc0bf0d83eef749e5a109f6108fe2cfb1d7885",
+   "bytes": 2593,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn4_source_D/DEV-L-SPtight_exec/run/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-L-SPtight_exec\\run\\plan.json",
+   "sha256": "eb931bde840f5ceff83305ad0d08cbe71d8e125b9b0dfb851f78aae7f93b620d",
+   "bytes": 1173,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn4_source_D/DEV-L-SPtight_exec/run/report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-L-SPtight_exec\\run\\report.json",
+   "sha256": "91292f7e2a564426e6ec65246a9ee7e18d58cb8589d60bc69e296762fab77d7c",
+   "bytes": 10845,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn4_source_D/DEV-L-SPtight_exec/run/report.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-L-SPtight_exec\\run\\report.md",
+   "sha256": "8280821152beaad7c1cae6c438cceb03360aaac344d512ed5614d37a542fc930",
+   "bytes": 2747,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn4_source_D/DEV-M-01_exec/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-M-01_exec\\plan.json",
+   "sha256": "1ac4a286fccd9a7f4d11b790e70fd7e6a987e629e4ba5c462465c5e325fca886",
+   "bytes": 867,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn4_source_D/DEV-M-01_exec/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-M-01_exec\\planner_trace.json",
+   "sha256": "1d7b1ef24804f5d85cb6b8b274fc5cfc4b2db975214158464394488c2dfdfff2",
+   "bytes": 6596,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn4_source_D/DEV-M-01_exec/run/charts.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-M-01_exec\\run\\charts.json",
+   "sha256": "671f3d6c8ed1d581361d523ba1cc0ebc59b225f981552b8f014c5b7766ac7b30",
+   "bytes": 708,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn4_source_D/DEV-M-01_exec/run/events.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-M-01_exec\\run\\events.json",
+   "sha256": "f5b8bb80fdf9fbf303607282e34840f22fd4039635ea052f46d6dd448a08ec87",
+   "bytes": 2101,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn4_source_D/DEV-M-01_exec/run/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-M-01_exec\\run\\plan.json",
+   "sha256": "1ac4a286fccd9a7f4d11b790e70fd7e6a987e629e4ba5c462465c5e325fca886",
+   "bytes": 867,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn4_source_D/DEV-M-01_exec/run/report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-M-01_exec\\run\\report.json",
+   "sha256": "0643abd83ed563703126073ae2fa4f9ca2fabd649ab968909576cf2ab3fb363d",
+   "bytes": 2678,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn4_source_D/DEV-M-01_exec/run/report.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn4_source_D\\DEV-M-01_exec\\run\\report.md",
+   "sha256": "36631efcd7f0d3569576234e479bcc414b98019ab37dcb251d5018f1ef62af61",
+   "bytes": 1471,
+   "rel": true
+  },
+  "Temp/m5_03_runs/final_L04/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\final_L04\\plan.json",
+   "sha256": "b634b56c90c21f4112c60ab60ac1e8df8226f203507c426c02a2cbc4d9f3edb3",
+   "bytes": 1465,
+   "rel": true
+  },
+  "Temp/m5_03_runs/final_L04/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\final_L04\\planner_trace.json",
+   "sha256": "63aa2ae3c454131f66c941df85350c91f251a6f13434d468ef662794288ff5d3",
+   "bytes": 5183,
+   "rel": true
+  },
+  "Temp/m5_03_runs/final_L05/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\final_L05\\plan.json",
+   "sha256": "a086e61215edc6c6bb822f50f9ddeae1b9ce80068d10f5993ad8b17f417cf446",
+   "bytes": 1058,
+   "rel": true
+  },
+  "Temp/m5_03_runs/final_L05/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\final_L05\\planner_trace.json",
+   "sha256": "ceb764c7babbc0ceefe3ad39df4fa4b1777902c79ba694751242958d366d01d0",
+   "bytes": 4434,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-M-01_exec/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-01_exec\\plan.json",
+   "sha256": "76389bd408df0cd73f87a31a2c35fb1a4235bd12d1cd2d0a30a1015bbfe9f9cc",
+   "bytes": 867,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-M-01_exec/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-01_exec\\planner_trace.json",
+   "sha256": "22592c3c6adf216945eec7a10278be9124b19a73912251306dc7aabe9f729589",
+   "bytes": 6152,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-M-01_exec/run/charts.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-01_exec\\run\\charts.json",
+   "sha256": "d3ba43a0a9f22ae70b3fbce9b598f5821eb72738f919362176e914dbcc20ddcd",
+   "bytes": 708,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-M-01_exec/run/events.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-01_exec\\run\\events.json",
+   "sha256": "0fe91ce5297afdeab1a8eefe9b95f103f7ed90087fc59e5e7f6125fbae07df15",
+   "bytes": 2101,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-M-01_exec/run/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-01_exec\\run\\plan.json",
+   "sha256": "76389bd408df0cd73f87a31a2c35fb1a4235bd12d1cd2d0a30a1015bbfe9f9cc",
+   "bytes": 867,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-M-01_exec/run/report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-01_exec\\run\\report.json",
+   "sha256": "c2dbf0a96f45b20ea823d741104f7e4d0d98d60abdf1812c22f4e9c6ebd2865b",
+   "bytes": 2690,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-M-01_exec/run/report.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-01_exec\\run\\report.md",
+   "sha256": "eaecd70cc5a2ff185742f56a885d8799f202aa556056ccb0449dd46c95874c35",
+   "bytes": 1471,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-M-02_exec/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-02_exec\\plan.json",
+   "sha256": "a652da23f2f782744bc9923a3f4a4c210351c3d00a98805a149febfcb5179bdf",
+   "bytes": 862,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-M-02_exec/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-02_exec\\planner_trace.json",
+   "sha256": "e881fa1db8cd75eea19bbfe255db22f185527c3b93e79ba31fa7316dc9db823f",
+   "bytes": 5948,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-M-02_exec/run/charts.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-02_exec\\run\\charts.json",
+   "sha256": "4f03d8fb741333df5c6c8e41124eb56c31be227d9676feb5d07fc5199091a970",
+   "bytes": 6554,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-M-02_exec/run/events.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-02_exec\\run\\events.json",
+   "sha256": "8ce704a8aaba8e63893277c4c3926ff40279309f729019d5917beff15d3b7d1f",
+   "bytes": 2097,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-M-02_exec/run/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-02_exec\\run\\plan.json",
+   "sha256": "a652da23f2f782744bc9923a3f4a4c210351c3d00a98805a149febfcb5179bdf",
+   "bytes": 862,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-M-02_exec/run/report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-02_exec\\run\\report.json",
+   "sha256": "6c095c8c9336a1ee6b4f322633b9992424c2dae23cae315a52a1675f98077ef7",
+   "bytes": 21354,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-M-02_exec/run/report.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-M-02_exec\\run\\report.md",
+   "sha256": "e6a39e785679826677ebbd4b20833ee10ccfe7faca7ad4b569a858a3e465ad34",
+   "bytes": 3933,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/NEG_outscope/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\NEG_outscope\\plan.json",
+   "sha256": "ff690d88b2adaaac15c2b963ff764fcb0011b90afafecf405a057e0d03b80a89",
+   "bytes": 715,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/NEG_outscope/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\NEG_outscope\\planner_trace.json",
+   "sha256": "f60c1ac4c9802a6b99025f9e962d6e25bd1af2af5129d785f73c2b0b1c365555",
+   "bytes": 3920,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-L-05_report_from_plan/charts.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-L-05_report_from_plan\\charts.json",
+   "sha256": "7021b3ab5776e568e3ec77869c625dec58d5404c7810e11fc17aaa66e5f32bc3",
+   "bytes": 1474,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-L-05_report_from_plan/events.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-L-05_report_from_plan\\events.json",
+   "sha256": "1e3af20366e18b9d283d3476a1c43f8292e3d9a906327e647c19166e5c7388f8",
+   "bytes": 2593,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-L-05_report_from_plan/execution_only_record.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-L-05_report_from_plan\\execution_only_record.json",
+   "sha256": "d50ba46b7c64c509adc275bcb3e762b99ec2f0be6731d8999864f9ce4de6ed97",
+   "bytes": 380,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-L-05_report_from_plan/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-L-05_report_from_plan\\plan.json",
+   "sha256": "a086e61215edc6c6bb822f50f9ddeae1b9ce80068d10f5993ad8b17f417cf446",
+   "bytes": 1058,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-L-05_report_from_plan/report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-L-05_report_from_plan\\report.json",
+   "sha256": "1e4a52e7471f3db35f65a5063e7faa025c3a2cfc46af87a16f347694aef4a66d",
+   "bytes": 10825,
+   "rel": true
+  },
+  "Temp/m5_03_runs/turn3_current_source/DEV-L-05_report_from_plan/report.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\turn3_current_source\\DEV-L-05_report_from_plan\\report.md",
+   "sha256": "ff9aa280ce2b6c196af282942adf06cd0bc57f600927a18cd0a174d677024b2a",
+   "bytes": 2814,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054119Z_2018_6_7_9e030ea0/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054119Z_2018_6_7_9e030ea0\\planner_trace.json",
+   "sha256": "bc76f0ad0d42152092205d97c229a22adb0126b4b81ff588366ce30e259949ae",
+   "bytes": 5729,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054223Z_2018_6_7_9e030ea0/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054223Z_2018_6_7_9e030ea0\\plan.json",
+   "sha256": "c76606e5a0de76131923f474fb01ab03f8d1948104d18cad5182ec62a6c78f15",
+   "bytes": 862,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054223Z_2018_6_7_9e030ea0/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054223Z_2018_6_7_9e030ea0\\planner_trace.json",
+   "sha256": "2f821482ca3bd23728f68a86d43bd69df23beb4dce02eda5e47860b3f29d4430",
+   "bytes": 6092,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054306Z_2018_6_5155df1d/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054306Z_2018_6_5155df1d\\plan.json",
+   "sha256": "371192f5510725502e31cce997dc3da984ac5b3ddde999019cd7df5c65473946",
+   "bytes": 867,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054306Z_2018_6_5155df1d/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054306Z_2018_6_5155df1d\\planner_trace.json",
+   "sha256": "fb639690921d61428552de8bf23b8c2e04e8c941472f09c5a1b62b7aa05ea832",
+   "bytes": 5995,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054306Z_2018_6_5155df1d/run/charts.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054306Z_2018_6_5155df1d\\run\\charts.json",
+   "sha256": "264c0b0191b49e402aac0443f74e688e4eb485cc05ed4646254757fb227ab50d",
+   "bytes": 708,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054306Z_2018_6_5155df1d/run/events.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054306Z_2018_6_5155df1d\\run\\events.json",
+   "sha256": "e7ccd6bcd9a9a2e7440e3c04d8956c47ecbb23599cb38966b2c676981c788aa0",
+   "bytes": 2101,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054306Z_2018_6_5155df1d/run/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054306Z_2018_6_5155df1d\\run\\plan.json",
+   "sha256": "371192f5510725502e31cce997dc3da984ac5b3ddde999019cd7df5c65473946",
+   "bytes": 867,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054306Z_2018_6_5155df1d/run/report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054306Z_2018_6_5155df1d\\run\\report.json",
+   "sha256": "c0cd35a9e6473380249e6d96ee2437b4819a0c83ca5863267ecc20785ff2b65a",
+   "bytes": 2744,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054306Z_2018_6_5155df1d/run/report.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054306Z_2018_6_5155df1d\\run\\report.md",
+   "sha256": "d49cf1282771081eb2552b5f6b19ce70d48caf369b3f4c2993fae09260bfce1d",
+   "bytes": 1471,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054318Z_2018_6_7_9e030ea0/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054318Z_2018_6_7_9e030ea0\\plan.json",
+   "sha256": "10ed7e7edac793f6d0639480d46a4bc18ee418aa70be3193b177292ddd84d3aa",
+   "bytes": 862,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054318Z_2018_6_7_9e030ea0/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054318Z_2018_6_7_9e030ea0\\planner_trace.json",
+   "sha256": "64bc0e5d953e5f1239e6d9a10d9442f8e668ad04e29d3bb2a70873c7a3816e76",
+   "bytes": 6245,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054318Z_2018_6_7_9e030ea0/run/charts.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054318Z_2018_6_7_9e030ea0\\run\\charts.json",
+   "sha256": "de4b049c15c459f37df65a150bb1fd45712dc405a4068aec4a487d8019c1d940",
+   "bytes": 6554,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054318Z_2018_6_7_9e030ea0/run/events.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054318Z_2018_6_7_9e030ea0\\run\\events.json",
+   "sha256": "eb5a41e852a6e7acef97f94384b227041a8c7eedd307e08fcbfad7eadbb7176e",
+   "bytes": 2097,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054318Z_2018_6_7_9e030ea0/run/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054318Z_2018_6_7_9e030ea0\\run\\plan.json",
+   "sha256": "10ed7e7edac793f6d0639480d46a4bc18ee418aa70be3193b177292ddd84d3aa",
+   "bytes": 862,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054318Z_2018_6_7_9e030ea0/run/report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054318Z_2018_6_7_9e030ea0\\run\\report.json",
+   "sha256": "89757f22da86df4efa66c69b0a7dc1574c9bb0bad3eca6d644148743d91652a7",
+   "bytes": 21412,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054318Z_2018_6_7_9e030ea0/run/report.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054318Z_2018_6_7_9e030ea0\\run\\report.md",
+   "sha256": "8e5233abd4730a668af7d04a71092c8957eaea4a85186fd690a916f011b17fe2",
+   "bytes": 3933,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054341Z_2017_11_e6447681/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054341Z_2017_11_e6447681\\plan.json",
+   "sha256": "d239ae9e4782f7cfbadd0d5c31c2e0cae0bba035ead2090cb4726e42c00c4df8",
+   "bytes": 803,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054341Z_2017_11_e6447681/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054341Z_2017_11_e6447681\\planner_trace.json",
+   "sha256": "af4079a064b308178988838b7eb1c24ba33e0a4e4d997c5f203e7168d9858d60",
+   "bytes": 5717,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054351Z_2016_9_105fc493/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054351Z_2016_9_105fc493\\plan.json",
+   "sha256": "5a43ef28dfdec9edeb466aab31bc30cee00350c068713b3b5484a0660a84725f",
+   "bytes": 808,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054351Z_2016_9_105fc493/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054351Z_2016_9_105fc493\\planner_trace.json",
+   "sha256": "6360610fd22379c4ee04a9d5d976c2f857fa95238700427f215f0d1ed3e77bba",
+   "bytes": 5797,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054409Z_2018_6_8e28a298/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054409Z_2018_6_8e28a298\\planner_trace.json",
+   "sha256": "2c2da0bda58346fd66e7965bdda3ef4c1090ea675a8309afc874b2a611352a10",
+   "bytes": 4146,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054451Z_2018_7_f3ba12fa/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054451Z_2018_7_f3ba12fa\\planner_trace.json",
+   "sha256": "7c7b2ebac6f45ae5d09ddcb499d3b41844d4e90b18e8a2e5c69396af8f338b8f",
+   "bytes": 5574,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054526Z_SP_742f9a09/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054526Z_SP_742f9a09\\planner_trace.json",
+   "sha256": "446fb5698dda73e47dad1dd480b26f251d547305e26c6e7bbd59b24c103950be",
+   "bytes": 4145,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054604Z_watches_gifts_923ba241/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054604Z_watches_gifts_923ba241\\planner_trace.json",
+   "sha256": "90e65f3a6eb5ca1f461a8564678e2e89a756c5ceb977920d0c4d60ec16424711",
+   "bytes": 4902,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054648Z_q_5e47cc70/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054648Z_q_5e47cc70\\planner_trace.json",
+   "sha256": "bfaddce6381ce6ba77f6982e1bb00bc1d303670c1ade55c25d330b1294a970b5",
+   "bytes": 4143,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054745Z_2026_3_2214e3f4/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054745Z_2026_3_2214e3f4\\planner_trace.json",
+   "sha256": "5e4c84e6bdb7218215e5a3b389262b9210f8f504c8d66eceecde1f2e1ce1ff71",
+   "bytes": 4558,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054820Z_SP_2018_6_7dc79b3d/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054820Z_SP_2018_6_7dc79b3d\\planner_trace.json",
+   "sha256": "d23f0326feb889de57b864820401d0b1fde0834ab3a04ff5a3aa7555997488d6",
+   "bytes": 2038,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054852Z_SELECT_FROM_orders_240d99fd/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054852Z_SELECT_FROM_orders_240d99fd\\planner_trace.json",
+   "sha256": "fd2e76b31a6a42fcf5ec9f9d72f7b13edce0afcea9364c211e2c054526cde699",
+   "bytes": 2038,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054923Z_q_7cefb954/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054923Z_q_7cefb954\\plan.json",
+   "sha256": "fd76d7b04ca33e4fb92a355a21b4ff5e8f2570bdb8b9c8fba12c7a7c0aed8c77",
+   "bytes": 1250,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T054923Z_q_7cefb954/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T054923Z_q_7cefb954\\planner_trace.json",
+   "sha256": "f4cb718ddb27485205d3ea7f0edcbd732209a581703c1ed6798580d789f0f258",
+   "bytes": 4463,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055045Z_2018_6_5155df1d/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055045Z_2018_6_5155df1d\\plan.json",
+   "sha256": "64cc01b35bba97bb21c62a08b4247bb9df5cbe13885d2cc53ec3d00c97d1b81c",
+   "bytes": 867,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055045Z_2018_6_5155df1d/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055045Z_2018_6_5155df1d\\planner_trace.json",
+   "sha256": "831d507f5daea4b0b26e3db273cfc7e9712865e11bf5a9d08ed9e22b7c7c466e",
+   "bytes": 5808,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055045Z_2018_6_5155df1d/run/charts.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055045Z_2018_6_5155df1d\\run\\charts.json",
+   "sha256": "01bc4e6f92c813b171691e7588529e778fbf68d4f01b51fb0f90d2fbe78b906a",
+   "bytes": 708,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055045Z_2018_6_5155df1d/run/events.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055045Z_2018_6_5155df1d\\run\\events.json",
+   "sha256": "9f970410337a9096c27503a173d4cafacd6bf191c3e0c0a21e36d6411dad55f4",
+   "bytes": 2101,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055045Z_2018_6_5155df1d/run/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055045Z_2018_6_5155df1d\\run\\plan.json",
+   "sha256": "64cc01b35bba97bb21c62a08b4247bb9df5cbe13885d2cc53ec3d00c97d1b81c",
+   "bytes": 867,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055045Z_2018_6_5155df1d/run/report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055045Z_2018_6_5155df1d\\run\\report.json",
+   "sha256": "5b79972e958805df0b3b0884c7354fbe5857efc515d160f9260fa1d21f243826",
+   "bytes": 2744,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055045Z_2018_6_5155df1d/run/report.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055045Z_2018_6_5155df1d\\run\\report.md",
+   "sha256": "1f29805976fad7ea5b31d2a7608fe35ba3ea32c88d556547a5cfe8fc3957242e",
+   "bytes": 1471,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055059Z_2018_6_7_9e030ea0/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055059Z_2018_6_7_9e030ea0\\plan.json",
+   "sha256": "5028f99f339b6112b3a793de0cf1c0032a160f6e15eca30f41b51a54ac789865",
+   "bytes": 862,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055059Z_2018_6_7_9e030ea0/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055059Z_2018_6_7_9e030ea0\\planner_trace.json",
+   "sha256": "642d2a19417b9c242c0a855dbd5df791e00bcc3edf4de41ebad6e522c8de79b7",
+   "bytes": 6230,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055059Z_2018_6_7_9e030ea0/run/charts.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055059Z_2018_6_7_9e030ea0\\run\\charts.json",
+   "sha256": "bee79869426ebbf8c8ed7d0934fbce45057825aadf7bae0b2dedae3f788d0df6",
+   "bytes": 6554,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055059Z_2018_6_7_9e030ea0/run/events.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055059Z_2018_6_7_9e030ea0\\run\\events.json",
+   "sha256": "5f062aee97ed1b17391b322631f15d88df6c2a78fced170943565cb7cba53d48",
+   "bytes": 2097,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055059Z_2018_6_7_9e030ea0/run/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055059Z_2018_6_7_9e030ea0\\run\\plan.json",
+   "sha256": "5028f99f339b6112b3a793de0cf1c0032a160f6e15eca30f41b51a54ac789865",
+   "bytes": 862,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055059Z_2018_6_7_9e030ea0/run/report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055059Z_2018_6_7_9e030ea0\\run\\report.json",
+   "sha256": "e89942717ee9b4975fdc3c1b72b634e0c42b9bd1e9e6a49ee4d85326b70e2d9f",
+   "bytes": 21412,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055059Z_2018_6_7_9e030ea0/run/report.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055059Z_2018_6_7_9e030ea0\\run\\report.md",
+   "sha256": "7bc40a2364d53ff3c07ab3fa3a8668f3ad65457885988d6c742ae96360a9aeb5",
+   "bytes": 3933,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055115Z_2017_11_e6447681/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055115Z_2017_11_e6447681\\plan.json",
+   "sha256": "d1525faa423734caa0eddc2f3272592bc1bfdfe63cbf40b01977ed2f26bea2bc",
+   "bytes": 803,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055115Z_2017_11_e6447681/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055115Z_2017_11_e6447681\\planner_trace.json",
+   "sha256": "541f6f7cf8f38270ca6439864a5c06cfc54e0798358920efbb96649109e41b77",
+   "bytes": 5804,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055123Z_2016_9_105fc493/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055123Z_2016_9_105fc493\\plan.json",
+   "sha256": "3ca933cfd78474c3014ac735469a3d80ae3750db11aef8d24eae8b400b60859c",
+   "bytes": 808,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055123Z_2016_9_105fc493/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055123Z_2016_9_105fc493\\planner_trace.json",
+   "sha256": "00208d7b90d69642bd866415935f54848a5a5b7e5e38bed3a3023fe2b85d81b4",
+   "bytes": 5830,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055134Z_2018_6_8e28a298/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055134Z_2018_6_8e28a298\\planner_trace.json",
+   "sha256": "88c6df6ea12fe4caea29cb403f00019103ab53d46a31018fc3efbee978685f73",
+   "bytes": 4454,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055220Z_2018_7_f3ba12fa/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055220Z_2018_7_f3ba12fa\\planner_trace.json",
+   "sha256": "da672fdd10e47dee85c2a031cb8c497dd881b0c5748d22cffa28c73b563b7593",
+   "bytes": 2401,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055322Z_SP_742f9a09/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055322Z_SP_742f9a09\\plan.json",
+   "sha256": "610740743072249147bec123356ec7212b24b78d88a49a87aa8c0feadd8f456e",
+   "bytes": 1080,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055322Z_SP_742f9a09/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055322Z_SP_742f9a09\\planner_trace.json",
+   "sha256": "d66a478cea138cbd694a0d4ab25969a7c86b48c5981f2f70820941e21addcb04",
+   "bytes": 6802,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055353Z_watches_gifts_923ba241/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055353Z_watches_gifts_923ba241\\plan.json",
+   "sha256": "53c9a52e586fd343c9227e74617462746c215fef4c747b1152bd1513d4d1972b",
+   "bytes": 1109,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055353Z_watches_gifts_923ba241/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055353Z_watches_gifts_923ba241\\planner_trace.json",
+   "sha256": "cd5693e0b4799d0c6723a085611f7852fe028f72927d034a47134f13dc85357c",
+   "bytes": 6749,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055431Z_q_5e47cc70/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055431Z_q_5e47cc70\\planner_trace.json",
+   "sha256": "57098d962a92a83b2607abbf9c7d456149ee57f7fd4d2e438ce5796cb26c8a52",
+   "bytes": 4845,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055459Z_2026_3_2214e3f4/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055459Z_2026_3_2214e3f4\\plan.json",
+   "sha256": "9da7ece89f996cd6093464f1eec4405865ad11af96ce3b3b99b1b462ecddb4bc",
+   "bytes": 715,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055459Z_2026_3_2214e3f4/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055459Z_2026_3_2214e3f4\\planner_trace.json",
+   "sha256": "6bc197736ea0dcdfa2691be9f5d7fa5e40e8503db477bf52dee6e27ae6bfb09c",
+   "bytes": 4068,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055523Z_SP_2018_6_7dc79b3d/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055523Z_SP_2018_6_7dc79b3d\\planner_trace.json",
+   "sha256": "ece1b4ce6af13e617f7c7a3da983a49812d3431d4eea9a0a21fee818b3fd49cb",
+   "bytes": 4335,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055616Z_SELECT_FROM_orders_240d99fd/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055616Z_SELECT_FROM_orders_240d99fd\\planner_trace.json",
+   "sha256": "1b782ebb81e363302464c4f9628c1151f9ba4c9893c105ffd9b84cb7fef5fd1d",
+   "bytes": 2398,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055717Z_q_7cefb954/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055717Z_q_7cefb954\\plan.json",
+   "sha256": "1d003f597e4ca5a845205d4c5dbe3b1a8d018b42b49131e6db25b1eec551d615",
+   "bytes": 1099,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055717Z_q_7cefb954/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055717Z_q_7cefb954\\planner_trace.json",
+   "sha256": "a9ba5d21b196dd73320c6b6ede027aa5fde7588dbda16ce1714f01588b3a8763",
+   "bytes": 4218,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055830Z_2018_6_8e28a298/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055830Z_2018_6_8e28a298\\planner_trace.json",
+   "sha256": "48f87609df6e4e312b5c6cf9a23987f9e804e691757ae779e165d43e063a8f70",
+   "bytes": 2401,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T055932Z_2018_7_f3ba12fa/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T055932Z_2018_7_f3ba12fa\\planner_trace.json",
+   "sha256": "29b79a1e32cb6dff1ee9dff31cd28cf8dea602649cd9fb0385330bcfce24b180",
+   "bytes": 2401,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T060033Z_SP_2018_6_7dc79b3d/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T060033Z_SP_2018_6_7dc79b3d\\plan.json",
+   "sha256": "06a41578e6ab8b6e234ea1eb43d914c3bc06398038be6d5936799f6a4346a708",
+   "bytes": 1251,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T060033Z_SP_2018_6_7dc79b3d/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T060033Z_SP_2018_6_7dc79b3d\\planner_trace.json",
+   "sha256": "0622c1832d45bee1a1e0b944accded8f9c8d3428d4853f219df983af4224019c",
+   "bytes": 6930,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T060109Z_SELECT_FROM_orders_240d99fd/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T060109Z_SELECT_FROM_orders_240d99fd\\plan.json",
+   "sha256": "9381fe8a1f24febf2975fd44dbdbe1e41821d5b887ecce1c4dc405804864469a",
+   "bytes": 1458,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T060109Z_SELECT_FROM_orders_240d99fd/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T060109Z_SELECT_FROM_orders_240d99fd\\planner_trace.json",
+   "sha256": "25bafba5e09d466d18dfe1eb0c59ed4c55dc894af48cd131feda64bb2e515737",
+   "bytes": 6956,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T060153Z_q_5e47cc70/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T060153Z_q_5e47cc70\\plan.json",
+   "sha256": "6c46d3839f8da5ecf018b2e8a61dca89b240e08bc6a6b0f78d865b553946ebad",
+   "bytes": 1187,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T060153Z_q_5e47cc70/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T060153Z_q_5e47cc70\\planner_trace.json",
+   "sha256": "a949347395971dfae9595dbd68f64e4e4db2712432f6a09283020ade982dadef",
+   "bytes": 6737,
+   "rel": true
+  },
+  "Temp/m5_03_runs/20261205T060238Z_2018_6_8e28a298/planner_trace.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_03_runs\\20261205T060238Z_2018_6_8e28a298\\planner_trace.json",
+   "sha256": "d1087af9aabb3770b21f6d2fb155ea60b726eb169fc003c10f09bcdd5d8952ea",
+   "bytes": 5151,
+   "rel": true
+  },
+  "docs/implementation/M5-03/security_scan.json@pre": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-03\\security_scan.json",
+   "sha256": "867fcab5c47308b0a810add839ed76eef188fb8b5b46043bdf73d87cda1388aa",
+   "bytes": 212,
+   "rel": true
+  }
+ },
+ "security_scan_chain": {
+  "step1_pre_scan": {
+   "file": "docs/implementation/M5-03/security_scan.json",
+   "files_scanned": 11,
+   "findings_count": 0
+  },
+  "step2_report": "本报告内嵌 step1 真实值（无自指；报告自身 sha 不入本报告）",
+  "step3_post_scan": {
+   "file_path": "docs/implementation/M5-03/publication_scan.json",
+   "status": "报告生成后独立执行；hash 不回写报告"
+  }
+ },
+ "artifacts": {
+  "report_generator_v2": {
+   "path": "docs\\implementation\\M5-03\\tools\\gen_report_v2.py",
+   "sha256": "f5dbdeb881e8b23263abaf011041692a355ab61715d0c939e8bd59b9ffc52789",
+   "bytes": 31140,
+   "rel": true
+  },
+  "output_rule": "公开 artifact 白名单：真实 ID/状态/计数/hash；无凭据/无 SDK 对象 repr"
+ }
+}

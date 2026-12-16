@@ -1,0 +1,758 @@
+这次调研，我发现了一个非常有价值的方向：**不需要从零虚构企业业务数据，可以围绕 Olist 真实的业务背景，扩展出一套具有完整业务故事的数据与知识体系。**
+
+尤其是 Olist 官方还公开了另一份能够通过 `seller_id` 与原始9张表直接关联的数据集。除此之外，我也找到了巴西当时的电商行业报告、物流异常事件、消费者投诉数据、法律法规以及 Olist 官方业务文档。
+
+结合我们之前制定的《CommerceAgent 技术方案 V1.0》，我建议按照以下关联等级筛选知识库数据。
+
+CommerceAgent_技术方案_V1.0.md
+
+
+
+| 关联等级 | 关联方式               | 价值            |
+| ---- | ------------------ | ------------- |
+| S级   | 通过订单ID、商家ID等直接关联   | 最高，能够形成真实业务闭环 |
+| A级   | 通过时间、地区、品类、业务事件关联  | 高，能够辅助经营诊断    |
+| B级   | 通过业务流程、服务规则、分析方法关联 | 高，能够提供决策依据    |
+| C级   | 通用行业知识             | 辅助参考          |
+| D级   | 人工模拟企业内部资料         | 仅在真实资料无法获取时使用 |
+
+**整个项目应当以 S级和 A级数据为主，B级知识为辅，而不是通过大量无关的行业 PDF 来堆砌知识库。**
+
+# **一、最重要的发现：Olist 官方还有两张关联表**
+
+## **Marketing Funnel by Olist**
+
+Olist 官方公开的 B2B 商家营销与招商漏斗数据集
+
+潜在商家线索
+
+# **8,000**
+
+成交记录
+
+# **842**
+
+新增 CSV
+
+# **2 张**
+
+线索采集时期
+
+## **2017—2018**
+
+[Kaggle 官方数据集下载地址](https://www.kaggle.com/datasets/olistbr/marketing-funnel-olist?utm_source=chatgpt.com)
+
+Olist 在数据说明中明确指出，该数据集可通过 seller_id 与原电商数据集关联。
+
+[image](https://www.google.com/s2/favicons?domain=https://www.kaggle.com\&sz=32)
+
+kaggle.com+2
+
+新增数据包括：
+
+| 文件                                            | 业务含义                |
+| --------------------------------------------- | ------------------- |
+| `olist_marketing_qualified_leads_dataset.csv` | 有意向入驻 Olist 的潜在商家线索 |
+| `olist_closed_deals_dataset.csv`              | 成功成交的商家招商记录         |
+
+主要涉及以下字段：
+
+| 字段                       | 业务含义               |
+| ------------------------ | ------------------ |
+| mql_id                   | 营销线索ID             |
+| first_contact_date       | 首次接触时间             |
+| origin                   | 线索来源渠道             |
+| landing_page_id          | 落地页ID              |
+| seller_id                | 成交商家的ID            |
+| won_date                 | 招商成交时间             |
+| business_segment         | 商家所属行业             |
+| lead_type                | 商家线索类型             |
+| lead_behaviour_profile   | 线索行为画像             |
+| declared_monthly_revenue | 商家申报的月度营收，并非实际交易收入 |
+
+有了这两张表，你的项目就不再局限于商品销售分析，而是能够覆盖商家获客、招商成交、商家经营、订单履约及客户反馈的完整流程。
+
+新增官方数据
+
+原有业务数据
+
+RAG 业务证据
+
+需要说明的是，这两张 CSV 仍然应该进入 Doris 数据仓库，而不是直接作为普通文档塞进 RAGFlow。知识库则可以据此扩展商家画像、招商指标、商家经营案例及相关业务知识。
+
+另外，并非所有成交商家都一定能匹配原始交易数据，具体关联覆盖率需要下载后实际验证。
+
+**推荐程度：S级，建议优先引入，原有9张表扩展为11张表。**
+
+# **二、最适合 RAG 的真实知识数据来源**
+
+## **1. Olist 官方客户评论——最核心的业务证据**
+
+S级关联
+
+来源：[Olist 原始数据集](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce?utm_source=chatgpt.com)
+
+虽然客户评论已经存在于9张 CSV 中，但我们可以对它进行二次加工，形成独立的非结构化知识库。
+
+| 知识数据   | 关联字段                  |
+| ------ | --------------------- |
+| 客户评价原文 | review_id             |
+| 客户投诉主题 | order_id              |
+| 物流延迟投诉 | order_id、配送时间         |
+| 商品质量投诉 | product_id（通过订单关联）    |
+| 商家服务投诉 | seller_id（通过订单关联）     |
+| 地区消费反馈 | customer_state        |
+| 商品品类反馈 | product_category_name |
+
+最有价值的是将真实评论与对应订单的交易信息、物流信息关联，生成带有业务上下文的评论文档。
+
+例如下面这种结构（仅为格式示意，并非实际订单）：
+
+```
+document_type: customer_review
+source: olist_order_reviews_dataset
+review_id: 原始评价ID
+order_id: 原始订单ID
+product_categories:
+  - furniture_decor
+customer_state: SP
+review_score: 1
+delivery_delay_days: 7
+comment_original: 原始葡萄牙语评论
+comment_translation: 中文翻译
+complaint_category: 物流延迟
+```
+
+这不是虚构数据，而是通过 SQL JOIN、数据清洗、文本翻译和主题分类实现的**真实数据知识化加工**。
+
+注意，Olist 对评论中的企业和合作伙伴名称进行了匿名化处理，部分名称被替换成《权力的游戏》中的家族名称，因此不能通过评论里的企业名称去关联现实企业。
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+GitHub+1
+
+
+
+**用途：** Reviews_KB、投诉诊断、客户满意度分析。
+
+## **2. Olist 官方帮助中心——真实的业务处理规范**
+
+A/B级关联
+
+官方地址：[Olist Central de Ajuda](https://ajuda.olist.com/?utm_source=chatgpt.com)
+
+这是一个非常值得采集的知识来源。相比普通电商运营文章，它与 Olist 本身具有直接的业务背景联系。
+
+我已经找到以下具体资料。
+
+| 官方知识文档    | 可关联的数据字段                   | 获取地址                                                                                                                                                        |
+| --------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 订单状态及状态含义 | order_status               | [查看文档](https://ajuda.olist.com/pedidos/situacoes-dos-pedidos-status-o-que-significam-e-como-alterar?utm_source=chatgpt.com)                                 |
+| 订单配送延迟处理  | 实际及预计送达时间                  | [查看文档](https://ajuda.olist.com/acompanhe-sua-entrega/o-que-fazer-se-o-pedido-estiver-atrasado?utm_source=chatgpt.com)                                       |
+| 如何追踪物流配送  | 订单物流生命周期                   | [查看文档](https://ajuda.olist.com/acompanhe-sua-entrega/como-posso-acompanhar-meus-envios?utm_source=chatgpt.com)                                              |
+| 配送失败处理方式  | 订单状态、评论内容                  | [查看文档](https://ajuda.olist.com/acompanhe-sua-entrega/o-que-acontece-se-a-entrega-nao-for-realizada-com-sucesso-pela-transportadora-?utm_source=chatgpt.com) |
+| 物流状态更新异常  | 物流时间、客户投诉                  | [查看文档](https://ajuda.olist.com/pt_BR/acompanhe-sua-entrega/problemas-com-a-atualizacao-do-seu-pacote?utm_source=chatgpt.com)                                |
+| 商品描述维护    | product_description_lenght | [查看文档](https://ajuda.olist.com/ecommerce-cadastro-de-midias-nos-produtos/ecommerce-cadastro-de-descricao-nos-produtos?utm_source=chatgpt.com)               |
+| 配送管理知识目录  | 物流、配送及异常处理                 | [查看文档](https://ajuda.olist.com/acompanhe-sua-entrega?utm_source=chatgpt.com)                                                                                |
+
+例如，Olist 官方的订单延迟处理文档介绍了物流跟踪、异常反馈、联系客服及退回包裹等处理流程。
+
+[image](https://www.google.com/s2/favicons?domain=https://ajuda.olist.com\&sz=32)
+
+Central de Ajuda+3
+
+
+
+它可以和数据库形成这样的业务关系：
+
+**SQL Agent**
+
+发现某批订单存在配送超时现象。
+
+**Reviews RAG**
+
+检索相关订单的真实客户投诉。
+
+**Business RAG**
+
+检索 Olist 官方配送异常处理文档。
+
+**Report Agent**
+
+生成物流风险诊断及有依据的改善建议。
+
+**时间限制：** 我核对的订单延迟文档更新于2025年11月30日，与2016—2018年交易数据并不同期。因此它适合作为现代业务处理方法的参考，但不能认定为 Olist 在2018年实际执行的内部制度。
+
+建议给此类文档添加 `published_at`、`updated_at` 和 `applicability` 元数据。
+
+**用途：** Business_KB、业务流程知识库、运营建议生成。
+
+## **3. 巴西2018年卡车司机罢工——真实的经营异常事件**
+
+重点推荐
+
+这是本次调研中，我认为最适合用来构建**经营分析故事**的真实历史事件。
+
+2018年5月下旬，巴西发生全国性卡车司机罢工，对运输、物流和电商行业造成了明显影响。
+
+而你的 Olist 数据刚好覆盖这个时期。
+
+[Mesmo com aceno do governo, caminhoneiros na Régis mantêm protesto - 28/05/2018 - Mercado - Folha](https://images.openai.com/static-rsc-4/DSIGIqtXo_-LWSRjPjJIw8ktm-QRaRk7TB6zgRno7lTCX5h0ka24xShLb0QWwd8XqLv2XR2chB6WLumyGpvnXaXriG5EeTMb3RF2JN-V5EVat7Dr0uX5igVmlH3KGnMpkyUIPeYRM17ECHLe9OjBj3SA-ncP2FVxpt4duBfb8Zg?purpose=inline)
+
+**2018年巴西卡车司机罢工**
+
+2018年5月下旬 · 全国性物流事件
+
+据当时的 Ebit 行业调查及路透社报道，罢工期间巴西电商行业估计损失约4.072亿巴西雷亚尔的销售额。
+
+[image](https://www.google.com/s2/favicons?domain=https://economia.uol.com.br\&sz=32)
+
+UOL Economia
+
+
+
+已找到以下真实资料：
+
+| 来源             | 资料内容                | 地址                                                                                                                                                                                         |
+| -------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| IBGE 巴西国家统计局   | 2018年5月服务业及运输业受罢工影响 | [官方报告](https://agenciadenoticias.ibge.gov.br/agencia-sala-de-imprensa/2013-agencia-de-noticias/releases/21746-em-maio-setor-de-servicos-cai-3-8-frente-a-abril?utm_source=chatgpt.com)     |
+| IBGE 巴西国家统计局   | 2018年6月服务业恢复情况      | [官方报告](https://agenciadenoticias.ibge.gov.br/agencia-sala-de-imprensa/2013-agencia-de-noticias/releases/22183-em-junho-setor-de-servicos-sobe-6-6-frente-a-maio?utm_source=chatgpt.com)    |
+| Reuters 路透社    | 罢工对巴西电商销售的影响        | [2018年6月4日报道](https://economia.uol.com.br/noticias/reuters/2018/06/04/comercio-eletronico-no-brasil-deixa-de-faturar-r4072-mi-com-greve-de-caminhoneiros.amp.htm?utm_source=chatgpt.com)   |
+| Ebit / Nielsen | 2018年上半年电商行业报告      | [Webshoppers 第38期](https://iabbrasil.com.br/estudo-e-bit-webshoppers-38-edicao-2018-2/?utm_source=chatgpt.com)                                                                             |
+| IBGE           | 2018年物价变化及罢工背景      | [IPCA年度报告](https://agenciadenoticias.ibge.gov.br/agencia-sala-de-imprensa/2013-agencia-de-noticias/releases/23558-ipca-varia-0-15-em-dezembro-e-fecha-2018-em-3-75?utm_source=chatgpt.com) |
+
+这些资料能够证明当时巴西确实发生了外部物流冲击。
+
+[image](https://www.google.com/s2/favicons?domain=https://agenciadenoticias.ibge.gov.br\&sz=32)
+
+Agência de Notícias+3
+
+
+
+### **它可以和你的数据仓库形成什么故事？**
+
+假设运营经理提出：
+
+> 2018年5月至6月期间，平台是否出现了异常物流波动？客户满意度是否受到影响？结合当时的巴西市场背景进行分析。
+
+### **真实历史事件联合分析**
+
+事件研究设计示意，尚未计算 Olist 实际指标。
+
+| 数据来源           | 分析内容            |
+| -------------- | --------------- |
+| Doris 数仓       | 订单量、配送时长、超时率    |
+| Reviews_KB     | 配送延迟、未收到货物的真实评论 |
+| Reports_KB     | 当时的罢工新闻及官方统计报告  |
+| Business_KB    | 物流异常处理与风险管理知识   |
+| Analysis Agent | 基准期、冲击期、恢复期对比   |
+
+最终报告可以包含真实历史事件、实际订单指标、客户评论证据和潜在原因解释。
+
+这比单纯问答“2018年销售额是多少”更能体现多智能体协作的必要性。
+
+但需要注意：全国性罢工的发生，并不自动证明某笔 Olist 订单由罢工导致延迟。必须通过数据验证关联，控制地区、商品品类、订单量等影响因素，并区分相关性与因果关系。
+
+## **4. Webshoppers 巴西电商行业报告**
+
+A级关联
+
+Webshoppers 是 Ebit 发布的巴西电商行业研究系列，与你的 Olist 数据在时间、地理区域和行业方面都高度匹配。
+
+| 资料                  | 时间范围             | 下载地址                                                                                                                                                                        |
+| ------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Webshoppers 第36期    | 2017年上半年         | [PDF](https://iabbrasil.com.br/wp-content/uploads/2017/09/Webshoppers-36.pdf?utm_source=chatgpt.com)                                                                        |
+| Webshoppers 第38期    | 2018年上半年         | [PDF](https://iabbrasil.com.br/wp-content/uploads/2018/09/Webshoppers_38_pt.pdf?utm_source=chatgpt.com)                                                                     |
+| FecomercioSP 行业报告摘要 | 2018年上半年         | [报告摘要](https://fecomercio.com.br/economia-digital/e-commerce-brasileiro-cresce-e-fatura-r-23-6-bilhoes-no-primeiro-semestre/?utm_source=chatgpt.com)                        |
+| OECD 巴西数字经济研究       | 包含2018—2019年历史资料 | [在线报告](https://www.oecd.org/en/publications/oecd-reviews-of-digital-transformation-going-digital-in-brazil_e9bf7f8a-en/full-report/component-6.html?utm_source=chatgpt.com) |
+
+这些资料能够补充巴西电商市场规模、区域消费、支付方式、物流成本以及促销活动等信息。
+
+[image](https://www.google.com/s2/favicons?domain=https://iabbrasil.com.br\&sz=32)
+
+iabbrasil.com.br+3
+
+
+
+### **与9张表的关联**
+
+| 行业研究内容   | 对应 Olist 数据表                  |
+| -------- | ----------------------------- |
+| 电商销售增长趋势 | orders、order_items            |
+| 平均订单金额   | orders、order_payments         |
+| 地区市场分布   | customers、geolocation         |
+| 商品品类消费趋势 | products、category_translation |
+| 支付方式偏好   | order_payments                |
+| 运费与配送情况  | order_items、orders            |
+| 消费者满意度   | order_reviews                 |
+
+可以实现一个非常有价值的功能：**平台经营表现与行业基准对照分析。**
+
+例如：
+
+> Olist 在2018年上半年的订单增长表现如何？与同期巴西电商行业相比有哪些差异？
+
+注意必须统一统计时间和指标口径，且 Olist 公开数据只是交易样本，不能用它直接计算整个 Olist 企业的真实市场份额。
+
+## **5. 巴西政府消费者投诉数据集**
+
+A级关联
+
+官方来源：[Consumidor.gov.br 消费者投诉开放数据](https://dados.mj.gov.br/dataset/reclamacoes-do-consumidor-gov-br?utm_source=chatgpt.com)
+
+这是巴西司法与公共安全部门提供的真实消费者投诉数据平台。
+
+目前检索到了2017年及2018年上半年的历史 CSV 数据入口。政府官方说明也确认，平台支持按市场领域、企业、地区、投诉问题及处理结果查询消费者投诉信息。
+
+[image](https://www.google.com/s2/favicons?domain=https://dados.mj.gov.br\&sz=32)
+
+Ministério da Justiça e Segurança Pública+1
+
+
+
+| 投诉数据维度    | Olist 对应维度                   |
+| --------- | ---------------------------- |
+| 投诉时间      | review_creation_date         |
+| 消费者所在地区   | customer_state、customer_city |
+| 商品或服务类别   | product_category_name        |
+| 投诉问题类型    | 评论投诉分类                       |
+| 客户满意度     | review_score                 |
+| 投诉解决状态    | 原始 Olist 数据缺失                |
+| 企业回复及投诉描述 | 作为外部投诉处理案例                   |
+
+另一个可用的政府数据来源是：
+
+[PROCONS / SINDEC 全国消费者投诉登记数据](https://dados.mj.gov.br/dataset/cadastro-nacional-de-reclamacoes-fundamentadas-procons-sindec?utm_source=chatgpt.com)
+
+其中明确提供2017年、2018年投诉数据的 ZIP 下载入口。
+
+[image](https://www.google.com/s2/favicons?domain=https://dados.mj.gov.br\&sz=32)
+
+Ministério da Justiça e Segurança Pública
+
+
+
+### **如何使用这些数据？**
+
+建议用于以下三个功能：
+
+- 构建真实的巴西电商投诉分类体系。
+- 对比 Olist 的客户投诉主题与行业常见投诉问题。
+- 收集允许使用的投诉处理案例，为运营改善建议提供参考。
+
+不过，它与 Olist 不存在共同的 `order_id`，不能把外部投诉当作某笔 Olist 订单的真实售后工单。
+
+此外，本次调研中政府数据目录的搜索索引可以访问，但直接打开时返回502错误，因此尚未验证历史 CSV 的实际字段和下载文件内容。也不能保证批量下载文件中包含完整投诉正文。
+
+**建议作为第二阶段的数据扩展，而不是第一阶段的核心依赖。**
+
+## **6. 巴西消费者权益保护法律法规**
+
+B级关联
+
+这一类资料可以替代部分原本打算人工编写的业务规则。
+
+| 真实法规                  | 涉及内容          | 官方来源                                                                                                        |
+| --------------------- | ------------- | ----------------------------------------------------------------------------------------------------------- |
+| Lei nº 8.078/1990     | 巴西消费者保护法      | [官方法律文本](https://planalto.gov.br/ccivil_03/leis/l8078compilado.htm?utm_source=chatgpt.com)                  |
+| Decreto nº 7.962/2013 | 巴西电子商务消费者保护规定 | [官方法令文本](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/decreto/d7962.htm?utm_source=chatgpt.com) |
+
+其中2013年电子商务法令涉及商品信息、消费者服务、合同履行、配送期限、商品数量及质量等要求。
+
+[image](https://www.google.com/s2/favicons?domain=https://www.planalto.gov.br\&sz=32)
+
+planalto.gov.br+1
+
+
+
+可以建立以下业务关联：
+
+| 客户投诉内容    | 数据库证据     | 知识库依据        |
+| --------- | --------- | ------------ |
+| 商品未按期送达   | 实际及预计配送日期 | 电商合同履约规定     |
+| 实物与描述不符   | 评论内容、商品属性 | 商品信息及消费者权益规定 |
+| 商品损坏      | 评论内容、商品品类 | 商品质量相关规定     |
+| 取消订单或退款诉求 | 订单状态、评论内容 | 消费者保护法规      |
+
+这样，当智能体进行客户投诉分析时，可以引用真实法规作为服务改善参考，而不是凭空编写所谓的企业规范。
+
+由于法律可能经过修订，历史分析需要使用当时适用的条款版本。也不能仅凭匿名订单数据认定某个商家存在违法行为。
+
+## **7. 巴西互联网消费行为调查 TIC Domicílios**
+
+A级关联
+
+官方来源：[Cetic.br TIC Domicílios 历年调查数据](https://cetic.br/pesquisa/domicilios/indicadores/?utm_source=chatgpt.com)
+
+这是由巴西互联网相关研究机构开展的调查，提供公开指标、调查资料及部分微观数据。
+
+我找到了与 Olist 业务最相关的2018年调查指标：
+
+| 指标编号 | 调查内容                                                                                                  | 对应分析主题  |
+| ---- | ----------------------------------------------------------------------------------------------------- | ------- |
+| H2   | [互联网购物用户比例](https://cetic.br/pt/tics/domicilios/2018/individuos/H2/expandido/?utm_source=chatgpt.com) | 消费者市场   |
+| H3   | [网上购买的商品类型](https://cetic.br/pt/tics/domicilios/2018/individuos/H3/expandido/?utm_source=chatgpt.com) | 商品品类分析  |
+| H4   | [网上购物支付方式](https://cetic.br/pt/tics/domicilios/2018/individuos/H4/?utm_source=chatgpt.com)            | 支付行为分析  |
+| H8   | [网上购物频率](https://cetic.br/pt/tics/domicilios/2018/individuos/H8/expandido/?utm_source=chatgpt.com)    | 客户消费频率  |
+| H9   | [网上购物渠道](https://cetic.br/pt/tics/domicilios/2018/individuos/H9/expandido/?utm_source=chatgpt.com)    | 电商渠道分析  |
+| H10  | [商品交付方式](https://cetic.br/en/tics/domicilios/2018/individuos/H10/?utm_source=chatgpt.com)             | 物流配送分析  |
+| H14  | [网购支付、物流、质量及投诉问题](https://cetic.br/pt/tics/domicilios/2018/individuos/H14/?utm_source=chatgpt.com)    | 客户满意度分析 |
+
+尤其是 H14，调查内容直接涉及支付问题、配送问题、商品质量问题、网购评价及投诉行为，与我们设计的 Reviews_KB 和 Business_KB 非常契合。
+
+[image](https://www.google.com/s2/favicons?domain=https://cetic.br\&sz=32)
+
+cetic.br+3
+
+
+
+相比普通电商运营文章，这类资料具有更明确的统计依据。
+
+## **8. 巴西中央银行支付统计**
+
+A级关联
+
+来源：[巴西中央银行2018年支付方式统计](https://www.bcb.gov.br/estatisticas/spbadendos?ano=2018\&utm_source=chatgpt.com)
+
+已找到2018年支付工具统计 XLSX 文件入口，包含银行卡、银行缴费凭证及其他支付工具的统计信息。
+
+[image](https://www.google.com/s2/favicons?domain=https://www.bcb.gov.br\&sz=32)
+
+巴西中央银行
+
+
+
+可以关联 Olist 的：
+
+```
+order_payments
+├── payment_type
+├── payment_installments
+└── payment_value
+```
+
+对应的业务问题包括：
+
+为什么巴西消费者偏好信用卡？分期支付在当时的市场中有什么业务意义？Olist 的支付方式分布与巴西整体支付环境有什么差异？
+
+银行统计覆盖范围比电商支付更广，因此需要在报告中明确比较口径。
+
+## **9. 巴西人口与地理统计数据**
+
+A级关联
+
+来源：[IBGE 巴西历年人口估计数据](https://www.ibge.gov.br/estatisticas/sociais/populacao/9103-estimativas-de-populacao.html?edicao=17283\&t=downloads\&utm_source=chatgpt.com)
+
+IBGE 提供州级及城市级人口估计，并保留2018年的历史数据。
+
+[image](https://www.google.com/s2/favicons?domain=https://www.ibge.gov.br\&sz=32)
+
+IBGE
+
+
+
+可以与以下原始表关联：
+
+| 外部数据   | Olist 数据                       |
+| ------ | ------------------------------ |
+| 巴西州级人口 | customer_state                 |
+| 城市人口   | customer_city + customer_state |
+| 地区人口分布 | geolocation                    |
+| 区域市场规模 | sellers、customers、orders       |
+
+例如，计算各地区每万人对应的 Olist 样本订单量，识别相对活跃地区。
+
+由于人口统计属于结构化数据，应当优先进入 Doris 数仓；人口统计方法、区域经济背景等解释性文档才进入 RAGFlow。
+
+# **三、目前调研结果汇总**
+
+真实数据来源类别
+
+# **10**
+
+优先建设 P0
+
+# **6**
+
+新增同源 CSV
+
+# **2**
+
+全部P0 核心P1 扩展P2 可选
+
+| 数据来源                                                   | 关联等级 | 关联依据                 |
+| ------------------------------------------------------ | ---- | -------------------- |
+| **Olist Marketing Funnel**<br>真实CSV · Doris            | S    | seller_id            |
+| **Olist 客户评论**<br>真实评论 · Doris + RAGFlow               | S    | order_id / review_id |
+| **Olist 官方帮助中心**<br>业务文档 · RAGFlow                     | A/B  | 业务流程 / 异常类型          |
+| **2018年卡车司机罢工资料**<br>新闻 / 统计报告 · RAGFlow               | A    | 日期 / 物流事件            |
+| **Webshoppers 行业报告**<br>研究报告 · RAGFlow                 | A    | 时期 / 品类 / 地区         |
+| **消费者投诉开放数据**<br>真实CSV / 案例 · Doris / RAGFlow          | A    | 时间 / 地区 / 问题         |
+| **巴西消费者保护法规**<br>法律文档 · RAGFlow                        | B    | 投诉主题 / 履约规则          |
+| **TIC Domicílios 2018**<br>调查报告 / 指标 · Doris / RAGFlow | A    | 年份 / 消费主题            |
+| **巴西央行支付统计**<br>统计XLSX · Doris                         | A    | 年份 / 支付类型            |
+| **IBGE 人口统计**<br>人口统计数据 · Doris                        | A    | 州 / 城市 / 年份          |
+
+点击优先级筛选建议采集的数据。等级和优先级为本项目的设计建议。
+
+# **四、重新规划技术方案中的六类知识库**
+
+之前我们规划了六类 RAGFlow 知识库，现在可以给它们填入有明确来源的知识数据。
+
+| 知识库         | 真实数据来源                              | 关联方式               |
+| ----------- | ----------------------------------- | ------------------ |
+| Schema_KB   | Olist 数据说明、Doris 实际 DDL、ETL 文档      | 表名、字段、主外键          |
+| Metrics_KB  | 原始数据字段、项目指标定义、行业统计口径                | 指标ID、事实表           |
+| Business_KB | Olist 官方帮助中心、巴西消费者保护法规              | 业务流程、投诉类别          |
+| Analysis_KB | 数据分析方法及真实行业研究方法                     | 分析主题、指标            |
+| Reviews_KB  | Olist 原始客户评论、关联订单上下文                | order_id、review_id |
+| Reports_KB  | Webshoppers、IBGE、OECD、真实历史事件及自有分析报告 | 时间、地区、品类、事件        |
+
+基于真实数据源扩展后的数据与知识体系
+
+# **五、关键问题：如何让不同数据之间有故事？**
+
+我建议整个项目围绕五条业务故事线展开，而不是单纯围绕技术组件开展设计。
+
+## **故事线一：物流危机与客户满意度诊断**
+
+最推荐作为项目核心 Demo
+
+**业务背景：** 2018年巴西发生全国性卡车司机罢工，运营部门希望了解平台受到的潜在影响。
+
+| 分析环节        | 数据支撑                          |
+| ----------- | ----------------------------- |
+| 是否出现配送异常？   | orders                        |
+| 哪些地区受影响较明显？ | customers、sellers、geolocation |
+| 哪些品类受到影响？   | order_items、products          |
+| 客户对此有什么反馈？  | Reviews_KB                    |
+| 当时市场发生了什么？  | IBGE、Reuters、Webshoppers      |
+| 应该如何处理配送异常？ | Olist 官方帮助中心、消费者保护法规          |
+
+这条故事线能够完整展示 SQL 查询、RAG 检索、外部事件关联、统计分析及报告生成能力。
+
+## **故事线二：从商家获客到经营绩效**
+
+**业务背景：** 平台运营部门希望评估不同招商渠道获得的商家，其后续经营质量是否存在差异。
+
+**商家来源渠道**
+
+Marketing Qualified Leads
+
+**招商成交与商家画像**
+
+Closed Deals
+
+**商家销售表现**
+
+Sellers + Order Items
+
+**履约质量及客户反馈**
+
+Orders + Reviews
+
+**招商渠道与商家经营综合评价**
+
+Analysis Agent + Business_KB
+
+系统可以回答：
+
+- 哪些获客渠道带来的成交商家更多？
+- 不同商家类型的后续交易表现有什么差异？
+- 招商成交后多久产生第一笔可观测订单？
+- 哪些渠道的商家销售表现较好，但客户满意度偏低？
+
+需要注意缺少营销成本，所以不能计算真实的招商获客成本和营销 ROI。
+
+## **故事线三：商品销售表现与差评原因分析**
+
+**业务背景：** 某商品品类销售额较高，但运营部门担心客户满意度问题。
+
+数据链路：
+
+`商品品类 → 销售额 → 订单 → 物流表现 → 客户评分 → 评论语义检索 → 改善建议`
+
+知识库还可以结合官方商品描述维护指南和消费者保护法规，为商品信息完善、投诉处理提供参考。
+
+这条故事线能够充分体现 SQL + RAG 联合查询的价值。
+
+## **故事线四：平台经营与行业市场对照**
+
+**业务背景：** 管理层希望了解平台历史销售表现是否与当时巴西整体电商市场的发展方向一致。
+
+| 内部数据   | 外部知识                  |
+| ------ | --------------------- |
+| 月度销售额  | Webshoppers 市场发展报告    |
+| 客单价    | 行业客单价统计               |
+| 商品品类分布 | TIC Domicílios 商品消费调查 |
+| 区域销售表现 | IBGE 人口及区域统计          |
+| 支付方式   | 巴西中央银行支付资料            |
+
+最终形成平台经营与行业环境对比报告，并明确两者统计样本和指标口径的差异。
+
+## **故事线五：客户投诉与服务风险诊断**
+
+**业务背景：** 平台发现部分商家关联订单的低分评价较多，需要识别潜在服务问题。
+
+将 Olist 的真实评论、物流履约记录、外部消费者投诉分类、官方帮助文档及消费者保护法规结合起来，形成服务质量分析。
+
+外部投诉数据负责提供行业背景和分类参考，Olist 原始评论负责提供具体订单的证据，两者不混为一谈。
+
+# **六、RAG 知识文档如何与数仓建立关联？**
+
+建议每份文档都设置统一的元数据。
+
+```
+document_id: event_br_truck_strike_2018_001
+title: 巴西2018年卡车司机罢工对电商行业的影响
+
+source_type: historical_event
+source_organization: Reuters
+source_url: 原始报道链接
+
+published_at: 2018-06-04
+event_start: 2018-05-21
+event_end: 2018-05-31
+
+country: BR
+geographic_scope: national
+
+business_domains:
+  - logistics
+  - sales
+  - customer_satisfaction
+
+related_tables:
+  - dwd_fact_order
+  - dwd_fact_logistics
+  - dwd_fact_review
+
+related_metrics:
+  - delivery_delay_rate
+  - average_delivery_days
+  - negative_review_rate
+  - order_count
+
+association_type: temporal_context
+evidence_level: external_context
+is_synthetic: false
+```
+
+这是根据真实历史事件设计的元数据示例，事件窗口还需要在采集阶段按具体资料和研究口径确认。
+
+建议所有知识按照以下关联维度管理：
+
+| 关联类型   | 实现方式                                 |
+| ------ | ------------------------------------ |
+| 实体关联   | order_id、seller_id、review_id         |
+| 时间关联   | 事件发生时间、订单时间、统计周期                     |
+| 地域关联   | country、state、city                   |
+| 品类关联   | category_id、品类映射                     |
+| 指标关联   | metric_code                          |
+| 业务语义关联 | business_domain、complaint_category   |
+| 数据血缘关联 | source_table、source_url、data_version |
+
+这样可以设计一个真正的**业务感知 RAG 检索路由**，让 LangGraph 根据 SQL 查询结果中的时间、地区、商品品类和业务主题，动态限定 RAG 检索范围。
+
+# **七、是否还需要自己造数据？**
+
+目前调研下来，我认为**暂时完全没有必要造交易数据、客户评价、行业事件或者商家经营数据。**
+
+但有一些项目专属的知识文档仍然需要我们自行建设。
+
+| 数据内容          | 是否需要自行建设 | 性质          |
+| ------------- | -------- | ----------- |
+| 数据库数据字典       | 是        | 根据真实表结构生成   |
+| 数仓 Schema 文档  | 是        | 根据实际 DDL 生成 |
+| 指标口径文档        | 是        | 项目业务定义      |
+| SQL 查询案例      | 是        | 基于真实数据验证    |
+| 客户评论分类        | 是        | 真实评论的二次加工   |
+| 中文评论翻译        | 是        | 真实评论的文本转换   |
+| 历史经营分析报告      | 是        | 基于真实数据计算生成  |
+| RAG 评估问答集     | 是        | 人工设计及验证     |
+| 企业内部 KPI 考核标准 | 可选       | 模拟规则        |
+| 内部会议纪要        | 暂不需要     | 缺乏真实资料      |
+| 内部售后工单        | 暂不需要     | 缺乏真实资料      |
+| 库存、采购成本、广告支出  | 暂不需要     | 缺乏真实资料      |
+
+自行建设知识文档不等于造假。例如，用 SQL 计算2018年各月份配送超时率，再生成对应的月度分析报告，这份报告仍然建立在真实数据之上。
+
+我不建议为匿名商家虚构合同、内部会议纪要或售后工单，再把它们当作真实证据使用。
+
+# **八、第一批知识库数据采集计划**
+
+### **数据采集任务清单**
+
+0 / 10 已完成
+
+下载 Olist 官方 Marketing Funnel 两张 CSV
+
+验证 seller_id 关联覆盖率
+
+提取 Olist 原始客户评论
+
+清洗并关联真实订单上下文
+
+收集 Olist 官方帮助中心文档
+
+优先物流、订单、商品与服务主题，记录版本
+
+收集2018年卡车司机罢工资料
+
+建立历史事件专题知识库
+
+下载 Webshoppers 2017—2018 年报告
+
+建立同期行业基准知识
+
+整理巴西消费者保护法规
+
+按条款、业务主题与有效期组织
+
+收集 TIC Domicílios 调查资料
+
+补充支付、消费、物流及投诉知识
+
+整理数据库 Schema 与指标文档
+
+依据实际数仓建设结果生成
+
+采集巴西政府投诉数据
+
+核对字段、授权及匿名化要求
+
+建设真实业务分析案例库
+
+使用经过验证的 SQL 结果生成报告
+
+&#x20;复制采集清单
+
+# **九、最终调研结论**
+
+基于此次联网调研，我建议将项目的核心业务定位进一步调整为：
+
+**CommerceAgent —— 基于 MPP 数据仓库与 RAG 多智能体协作的电商经营诊断与辅助决策系统。**
+
+原始业务数据
+
+# **9 → 11 张表**
+
+知识库规划
+
+# **6 类**
+
+核心业务故事线
+
+# **5 条**
+
+现阶段新增虚构交易数据需求
+
+# **0**
+
+最值得深入研究的三项发现是 **Olist 同源招商漏斗数据、2018年巴西物流危机真实历史事件、Olist 官方业务帮助中心**。
+
+这三项数据分别补充了商家经营链路、外部经营异常背景和业务改善依据。结合真实客户评论，已经足够支撑一个具有业务逻辑和证据链的 RAG 多智能体项目。
+
+本轮属于数据源调研阶段，尚未批量下载、清洗和导入文件，也没有实测各数据源之间的关联覆盖率。部分资料入口存在访问超时，公开可阅读也不代表允许任意转载或批量采集，正式入库前需要核对数据许可及使用条件。
+
+**下一步应该优先建设真实数据源清单（Data Source Catalog），逐份核对下载地址、字段、数据规模、时间范围、关联键、使用许可和知识库归属，确认之后再开始实际采集与知识库构建。**

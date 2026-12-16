@@ -1,0 +1,447 @@
+{
+ "stage": "U2-02",
+ "revision": "rev7",
+ "stage_title": "CE-03品类贡献与期间绑定（rev7：持久化台账纠正46/36+覆盖子集分列；源字节零变）",
+ "record_type": "U2-02 rev7 execution report（非自审批；交同一原nativeFlash C实际22回合review3独立复审）",
+ "executor_session": "session-a7d460d9-62d6-4549-9d35-bb2d7f264dbf",
+ "actual_execution_turn": 19,
+ "executor": {
+  "role": "支持B转U2-02记录实施者（原生DSH-pro）",
+  "session": "session-a7d460d9-62d6-4549-9d35-bb2d7f264dbf",
+  "actual_execution_turn": 19,
+  "prev_closed_turn": 18,
+  "self_approval": false
+ },
+ "c22_context": {
+  "c21": "turn21技术pass（02b1a264…）但针对B15代码版本；其证据按原SHA保留，不冒称已验证本次改后source",
+  "root_observation": "runtime/U2-02_root_missing_plan_period_observation.json（实锤：缺plan副本上May事实声明May被拒、声明June反OK=basis回退最大月）",
+  "root_precheck_rev5": "runtime/U2-02_root_rev4_conversation_count_observation.json（31会话，已在rev5修正）"
+ },
+ "blocking_closure": {
+  "missing_plan_period_authority": {
+   "root_evidence": "May品类119364.98@exec1声明May→PERIOD_TAMPERED；声明June→OK（basis=report_effective）",
+   "fix": "verify_fact品类行时期改为SHA绑定report自身fixed_params排序月列表（含重复值）×品类执行块序号（report_params_exec_order，对应原冻结Graph/SQL先a后b固定顺序）；不再读未SHA绑定plan.json/目录key；不可derive→PERIOD_UNVERIFIABLE（绝不回退最大月）",
+   "closure_evidence": [
+    "A（root同fixture缺plan）：May声明May→OK（新basis）；May声明June→PERIOD_TAMPERED；June块双向正确",
+    "B（坏plan.json字节）：May事实仍OK/冒标仍拒（plan不再参与period）",
+    "C（plan key被改compare_2018_06_07）：May仍OK/June冒标仍拒——未知/被改目录key不影响report事实期",
+    "D（合成fixture，标注）：fixed_params缺失/不完整（块数不对应）→PERIOD_UNVERIFIABLE",
+    "三形态投影逐月绑定守恒：a=b六月65行==856077.86、05/06（977544.69+856077.86）、06/07（856077.86+867953.46），全refs验真；无值匹配猜月",
+    "B1四负控（15/15）+旧投影（20/20）+rev3（25/25）全保持；概览行ym绑定不变"
+   ],
+   "evidence": "docs/implementation/U2-02/probes/evidence/rev6_missing_plan_result.json"
+  }
+ },
+ "errata": [
+  {
+   "id": "E1",
+   "what": "B13/B15漏计独立真实套件T164500（6 turn-record）",
+   "correction": "B13-era实为四套件24条；38/31为旧阶段观察子集口径"
+  },
+  {
+   "id": "E2",
+   "what": "B15 retained_attempt_trees 含注记后缀非真实路径（root机械门拒）",
+   "correction": "rev4起六真实目录串+独立annotation字段"
+  },
+  {
+   "id": "E3",
+   "what": "失败run-record数与失败检查数曾混用（4/3 vs 10/3/3）",
+   "correction": "两口径分列"
+  },
+  {
+   "id": "E4",
+   "what": "rev4会话计数18仅计顶层ce03_run记录",
+   "correction": "rev5改嵌套全量提取（其时31）；rev7持久化台账36"
+  },
+  {
+   "id": "E5",
+   "what": "business_retries_to_green=0无证断言",
+   "correction": "rev5起撤回为unknown+可观测timeline"
+  },
+  {
+   "id": "E6",
+   "what": "缺plan时品类行period回退整体最大月（root实锤）",
+   "correction": "rev6改report自身fixed_params×块序权威+PERIOD_UNVERIFIABLE"
+  },
+  {
+   "id": "E7",
+   "what": "B18 rev6分母44/35系最终probe根JSON观察子集——实际持久化台账46 turn/36 conv：T172700实际7conv/10turn（旧MT01期望表更正引发整两轮API复跑，先轮2turn/1conv仍在SQLite与报告），B18漏计",
+   "correction": "独立复算（persisted_turn_audit_rev7.py，ro&immutable逐库遍历）逐数吻合root观察；勘误链：38/31（旧阶段观察子集）→40/32；44/35→46/36；persisted-only子集HTTP响应=unknown"
+  },
+  {
+   "id": "E8",
+   "what": "旧'18'曾被用于会话总量表述——实为原六树顶层命名CE03主记录子集；全量CE03=20 conv/20 turn",
+   "correction": "分类按raw_question独立统计：CE03 20/20、MT01 8turn/4conv、MT05 12turn/6conv、RT01 6turn/6conv（合计46/36）；零unclassified"
+  }
+ ],
+ "scope_compliance": {
+  "writes": [
+   "services/unified_fact_guard.py",
+   "services/unified_report_projection.py",
+   "services/unified_runtime.py（仅审计字段）",
+   "docs/implementation/U2-02/"
+  ],
+  "source6": "context/response/catalog_ext字节零变（adapter/conversation亦零变）；全部改动在既有六授权+投影helper范围内",
+  "frozen_untouched": "645/Graph/SQL模板/冻结case/scorer/旧签名报告审批零改动；不进03",
+  "raw_evidence": "591文件（8树）逐件SHA入rev6_all_trees_manifest.json；原511字节零改；Temp/u2_root fixture原字节未动",
+  "business_calls": "仅rev6最小真实回归（CE03单月×1+MT01两轮；两棵树=首跑+复跑如实计入）",
+  "services": "仅自有8774启停（healthz+监听pid双核；未job_kill启动树；收尾pid gone/8774 free/8772 pid 6624不变）"
+ },
+ "checks": [
+  {
+   "check": "missing_plan_authority_probe",
+   "result": "pass",
+   "detail": "14/14：A缺plan（May OK新basis/冒标拒/June双向）/B坏plan/C错key/D合成unverifiable+三形态投影逐月守恒（a=b/05-06/06-07）",
+   "evidence": "probes/evidence/rev6_missing_plan_result.json"
+  },
+  {
+   "check": "prior_probe_regressions",
+   "result": "pass",
+   "detail": "rev2负控15/15+投影20/20+rev3配对25/25全保持（B1身份单位保护/行ym绑定/范围诚实未回退）"
+  },
+  {
+   "check": "rev6_minimal_real",
+   "result": "pass",
+   "detail": "CE03单月×1+MT01两轮（真实glm-5.4+Doris，自有8774）：逐条公开FactRef核对period与来源行/报告a/b执行序；两棵树如实保留——T181000首跑1项检查失败（projection审计面缺months_bound字段→runtime补字段）T181200复跑全过",
+   "denominator": {
+    "attempted": 6,
+    "passed": 6,
+    "iterations": "首跑失败1项（元数据字段缺口）→修复→复跑pass；全部turn计入"
+   },
+   "evidence": "probes/evidence/real_r6/rev6_minimal_real.json"
+  },
+  {
+   "check": "six_tree_audit_extended",
+   "result": "pass",
+   "detail": "8树44 turn-record/35独立会话（ce03顶层18+其余17含rev6新增4）；591文件逐件SHA合并manifest"
+  },
+  {
+   "check": "persisted_turn_audit",
+   "result": "pass",
+   "detail": "逐库只读遍历8树全部conversations/*/_system/unified_turns.sqlite（mode=ro&immutable=1；逐库SHA留证）：46 turn/36 conv（CE03 20/20、MT01 8/4、MT05 12/6、RT01 6/6、零unclassified）；covered-by-final-JSON=44 turn、persisted-only=1conv/2turn（r3旧MT01复跑前轮，HTTP响应unknown如实）；独立复算与root观察逐数吻合",
+   "evidence": "probes/evidence/persisted_turn_audit_rev7.json"
+  },
+  {
+   "check": "u2_gate_baseline",
+   "result": "pass",
+   "detail": "exit 0（stdout留盘u2_gate_baseline_stdout_rev6.txt，不入changed_files防自指）"
+  },
+  {
+   "check": "u2_report_preflight",
+   "result": "pass",
+   "detail": "exit 0（591 raw逐件SHA；留盘u2_report_preflight_stdout_rev6.txt）"
+  }
+ ],
+ "denominator": {
+  "source_of_truth": "实际conversations/*/_system/unified_turns.sqlite只读遍历（URI mode=ro&immutable=1；persisted_turn_audit_rev7.py独立复算，与root观察逐数吻合；不硬编码root数字）",
+  "persisted_totals": {
+   "trees": 8,
+   "conversation_count": 36,
+   "persisted_turn_count": 46,
+   "class_breakdown": {
+    "RT01": 6,
+    "MT05_T1": 6,
+    "MT05_T2": 6,
+    "CE03": 20,
+    "MT01_T1": 4,
+    "MT01_T2": 4
+   }
+  },
+  "coverage_split": {
+   "covered_by_final_json_turns": 44,
+   "persisted_only_turns": 2,
+   "persisted_only_conversations": 1,
+   "persisted_only_details": [
+    {
+     "root": "output/unified/u2_ce03_r3_20261210T172700",
+     "conversation_id": "conv_c675c123b707476b8d12d1ac75a5fabb",
+     "turns": 2,
+     "queries": [
+      "比较2018年5月与6月商品金额和环比",
+      "换成6月和7月呢"
+     ]
+    }
+   ],
+   "http_response_availability": "persisted-only子集HTTP原响应不在树内→unknown（不以state=succeeded反推HTTP200）；covered子集HTTP响应在run-record内"
+  },
+  "run_record_subset": {
+   "final_probe_json_turn_records": 46,
+   "note": "run-record（probe根JSON）≠turn≠conv，三口径分列不混用；旧'18'仅为原六树顶层命名CE03主记录子集（全量CE03=20）"
+  },
+  "failing_run_records_by_tree": {
+   "T162806": 4,
+   "T163300": 3,
+   "T164500": 3,
+   "T165200": 0,
+   "r2_170600": 0,
+   "r3_172700": 0,
+   "r6_181000": 1,
+   "r6_181200": 0
+  },
+  "prior_claims_errata": {
+   "b13_claimed_turns": 18,
+   "b15_claimed_turns": 32,
+   "b16_corrected_turns": 38,
+   "rev5_corrected_conversations": 31,
+   "b18_claimed_turns": 44,
+   "b18_claimed_conversations": 35,
+   "rev7_persisted_corrected": {
+    "turns": 46,
+    "conversations": 36
+   },
+   "old_stage_subset": {
+    "turns": 40,
+    "conversations": 32
+   },
+   "note": "38/31为旧阶段'可从最终根JSON取出的观察子集'勘误→40/32；累计44/35→46/36；原C21'32'等历史签名原样保留不擦"
+  },
+  "rev3_eight_reframed": "rev3最终probe JSON=8条run-record（覆盖8 turn）；另r3旧MT01真处理2 turn/1conv（期望表更正引发API复跑，产品source当时未改、失败属探针断言；其HTTP响应unknown）——三口径分列",
+  "classification": "全部独立真实持久化会话（36 conv逐库SHA留证；零unclassified）",
+  "business_retries_to_green": "unknown（累计口径维持撤回；可观测timeline：r6第一套元数据检查失败→补months_bound字段→复跑真实3turn如实入账）"
+ },
+ "score_semantics": {
+  "frozen_scorer_untouched": "CE03四表达式原样判定；两已知假式继续failed；不改grader/不在runtime读gold",
+  "history_unchanged": "25/32+16/16=41/48、acceptance_pass=false历史不改；非正式48成绩",
+  "c21_evidence_scope": "C21技术27/27针对B15代码版本按SHA保留；B18已测source（rev6六授权+helper现SHA）本轮零改、C22可按SHA复用；本轮零新增业务测试",
+  "rev3_eight_note": "rev3最终8=最终probe JSON run-record口径；另r3旧MT01真处理2 turn（HTTP响应unknown）——不再声称该版本全部请求一次执行"
+ },
+ "limitations": [
+  "PERIOD_UNVERIFIABLE为新增诚实拒绝码（参数缺失/不足/块数不对应时）；正常a=b/单月/05-06/06-07形态全部可derive",
+  "投影同参数冗余执行块按月取首块（a=b双块完全相同查询；首块完整代表当月贡献；冗余块计数入conservation_detail.duplicate_category_execs_skipped）",
+  "persisted-only子集（1conv/2turn，r3旧MT01）HTTP原响应不在树内→unknown；不凭state=succeeded反推HTTP200",
+  "business_retries_to_green维持unknown（累计无证；可观测timeline：r6首套元数据检查失败→补字段→复跑3turn）",
+  "rev6树record为rev6_minimal_real.json（3轮合并记录；conversation_id自turn.response提取）"
+ ],
+ "changed_files": [
+  {
+   "path": "services/unified_fact_guard.py",
+   "sha256": "1c7de0e7570e50896b602b33721ad0c091f2fe55b3e78dee855ccd02d7ec3b57",
+   "kind": "production_source",
+   "evolution": {
+    "old_sha256_b17": "df870757cd606f389c393b10fcf875fdb374b74d05dfef0df898c8f857608a37",
+    "new_sha256": "1c7de0e7570e50896b602b33721ad0c091f2fe55b3e78dee855ccd02d7ec3b57",
+    "change": "U2-02-R3（root实锤修复）：品类行时期=SHA绑定report自身stats.monthly.fixed_params排序月列表（含重复值，a/b对应原冻结模板先a后b执行顺序）×品类执行块序号（basis=report_params_exec_order）；删除对未SHA绑定plan.json/目录key的读取（plan缺失/损坏/被改key均不影响report事实期）；参数缺失/不足/与块数不对应→PERIOD_UNVERIFIABLE诚实拒绝，绝不回退整体最大月份假装验证OK。category身份/单位列绑定/×100纪律/SHA/child/filters/概览行ym绑定全部保持"
+   }
+  },
+  {
+   "path": "services/unified_report_projection.py",
+   "sha256": "d27d8be6749842e37376e36bed41a2890356045bc03ab376ec3a3153154b1551",
+   "kind": "production_source",
+   "evolution": {
+    "old_sha256_b17": "69dab4be6307efa860578d04d80947d37b8fd21664bda94165d88fca5022c4b5",
+    "new_sha256": "d27d8be6749842e37376e36bed41a2890356045bc03ab376ec3a3153154b1551",
+    "change": "月份绑定改用fixed_params排序列表（含重复值，a=b双块正确绑June）；删除值匹配猜月分支（块数≠参数数→不绑定如实缺失）；冗余同参数执行块按月取首块并如实计数（duplicate_category_execs_skipped）"
+   }
+  },
+  {
+   "path": "services/unified_runtime.py",
+   "sha256": "b41ba7aea4d13377e2eb4d2053645c9b56a23057fe23260c2ace768e82512e8c",
+   "kind": "production_source",
+   "evolution": {
+    "old_sha256_b17": "4468e22da21b66757d7656262c7d2fbfeeace6438dd8a4bcb07bce72ecf00a8f",
+    "new_sha256": "b41ba7aea4d13377e2eb4d2053645c9b56a23057fe23260c2ace768e82512e8c",
+    "change": "category_projection审计面补months_bound字段（rev6首跑暴露的元数据缺口）"
+   }
+  },
+  {
+   "path": "agent/unified/context.py",
+   "sha256": "5c4a53d061829a571b711facd6bd72e85f95a54bf0a39472284b93ce4f3d918a",
+   "kind": "source6_unchanged_this_round",
+   "note": "rev3字节5c4a53d0…零变"
+  },
+  {
+   "path": "services/unified_response.py",
+   "sha256": "83e3e8c99f1a8dbd3ada1e7c7b4f3121ae7aaab8fcdae4b7a7fd0832e2688b9f",
+   "kind": "source6_unchanged_this_round",
+   "note": "B14字节83e3e8c9…零变"
+  },
+  {
+   "path": "agent/unified/catalog_ext.py",
+   "sha256": "5ea0c8e1de13c5782c320ead7c6a92f9981a9ebb1233f05638aa3d2614595995",
+   "kind": "source6_unchanged_this_round",
+   "note": "B13字节5ea0c8e1…零变"
+  },
+  {
+   "path": "services/unified_commerce_adapter.py",
+   "sha256": "e8ffd8922cb9b290bc05c725b4852e1588d6371ffd2c83251073f60e11127a5e",
+   "kind": "unchanged_authorized",
+   "note": "e8ffd892…保持"
+  },
+  {
+   "path": "agent/unified/conversation.py",
+   "sha256": "f49213dd5ac8c639c259762df671ddaee0203d174f6bc44359d679abcb9d46f3",
+   "kind": "unchanged_prior_stage",
+   "note": "U2-01产物f49213dd…保持"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/persisted_turn_audit_rev7.py",
+   "sha256": "231db188fbd09503871a0cd4e1104f647dc2144e54a054b32622e67efb2dfa20",
+   "kind": "new_audit_probe"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/evidence/persisted_turn_audit_rev7.json",
+   "sha256": "91e81267b48f927a69c0399f5825661eb6424c4208e8379f75d05075d5bcf898",
+   "kind": "evidence_audit_persisted"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/probe_u2_02_rev6_missing_plan.py",
+   "sha256": "a84bf4079cfa7dd0aa929f11de5c143857db0ad6dbee9daa4f7844637bbb1444",
+   "kind": "probe_unchanged_b18"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/probe_u2_02_rev6_real.py",
+   "sha256": "0295fed865e93ec42b9b09bd8b254ef5b1d99eb3aea98a06893739ce09b55c9a",
+   "kind": "new_probe"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/audit_trees_rev4.py",
+   "sha256": "df9c6f96849d53310d0684b6d6b20c0a34c45b3058fa7b5c65beba8b6e5527bb",
+   "kind": "audit_probe_evolved_rev6"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/evidence/rev6_missing_plan_result.json",
+   "sha256": "fac0f457a85e5966fe0294ab88e47811768ea842208db150784eee4c0a5ef90a",
+   "kind": "evidence"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/evidence/rev6_tree_manifest.json",
+   "sha256": "76545ece62ba598c47258a2e4999e99041cc4878e03a1ae92e722cc40fc70df0",
+   "kind": "evidence_tree_index"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/evidence/rev6_all_trees_manifest.json",
+   "sha256": "31b78f5e5801b62662cd9e93b011c80cb760c212d253884f0618a8aba5ada348",
+   "kind": "evidence_tree_index"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/evidence/tree_audit_rev4.json",
+   "sha256": "a5705d67dd5f548b8682fcafcf040acf02c1fa9b7a223d14cd1854eedc717bc7",
+   "kind": "evidence_audit_rev6_bytes"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/evidence/real_r6/rev6_minimal_real.json",
+   "sha256": "0a4d639a47eb39ffd2fd4902fc2ccf5e46ca6bf828dc6a9da809813160783ee2",
+   "kind": "evidence_real"
+  },
+  {
+   "path": "docs/implementation/U2-02/revisions/turn17/execution_report.json",
+   "sha256": "64560f5613df071165bee5e26656be17a3aa8b42185c41e875365c4ba5aa833c",
+   "kind": "archive_b17_rev5"
+  },
+  {
+   "path": "docs/implementation/U2-02/revisions/turn17/execution_report.md",
+   "sha256": "8e251ad867938fcdfb7b14c1ae6d422541c79c5fb76cbf84145d4a131d5a1e62",
+   "kind": "archive_b17_rev5"
+  },
+  {
+   "path": "docs/implementation/U2-02/revisions/turn17/tree_audit_rev4.json",
+   "sha256": "493a97597dbd6b45a8bc141d303b4549b4b1ab5ea38b34c1844b3a3a5e4f806b",
+   "kind": "archive_b17_rev5_audit"
+  },
+  {
+   "path": "docs/implementation/U2-02/revisions/turn17/gen_report.py",
+   "sha256": "548705ef7fab1fd07e943db7e4d6479eee921db8ae41ad9dabe4d2b2ccd4540e",
+   "kind": "archive_b17_rev5_generator"
+  },
+  {
+   "path": "docs/implementation/U2-02/revisions/turn17/audit_trees_rev4.py",
+   "sha256": "2adff9b2a098ffa119e10d4dedaa9ada93fa43acc33e2a789e7886dfb72416b2",
+   "kind": "archive_b17_rev5_audit_script"
+  },
+  {
+   "path": "docs/implementation/U2-02/revisions/turn18/execution_report.json",
+   "sha256": "1e0b5d7eb8014ff012ebcb767bcc2ee65bbe58fba6b29a32dc7a46aa02170deb",
+   "kind": "archive_b18_rev6"
+  },
+  {
+   "path": "docs/implementation/U2-02/revisions/turn18/execution_report.md",
+   "sha256": "bd7f7508cd38f1cb6f47870168865efe2c0b3ef2f1a685a657a1569091e3b196",
+   "kind": "archive_b18_rev6"
+  },
+  {
+   "path": "docs/implementation/U2-02/revisions/turn18/tree_audit_rev4.json",
+   "sha256": "a5705d67dd5f548b8682fcafcf040acf02c1fa9b7a223d14cd1854eedc717bc7",
+   "kind": "archive_b18_rev6_audit"
+  },
+  {
+   "path": "docs/implementation/U2-02/revisions/turn18/gen_report.py",
+   "sha256": "9b2a9219cd433e881437cc665ae6a3a4e03c3c33652a527c131d2f6610e35110",
+   "kind": "archive_b18_rev6_generator"
+  },
+  {
+   "path": "docs/implementation/U2-02/revisions/turn18/audit_trees_rev4.py",
+   "sha256": "df9c6f96849d53310d0684b6d6b20c0a34c45b3058fa7b5c65beba8b6e5527bb",
+   "kind": "archive_b18_rev6_audit_script"
+  },
+  {
+   "path": "docs/implementation/U2-02/revisions/turn16/execution_report.json",
+   "sha256": "7548f3d7105c7f3ae386bfcc30e44fdeae519418391543c939282a29abb1fb90",
+   "kind": "archive_b16_rev4"
+  },
+  {
+   "path": "docs/implementation/U2-02/gen_report.py",
+   "sha256": "f27adcd56ddf70e34c4d0dae8ea2e5e52dfff45d5b087d272f1a7c7e2a7537e8",
+   "kind": "report_generator"
+  },
+  {
+   "path": "docs/implementation/U2-02/execution_report.json",
+   "sha256": null,
+   "self": true,
+   "kind": "current_report"
+  },
+  {
+   "path": "docs/implementation/U2-02/execution_report.md",
+   "sha256": null,
+   "self": true,
+   "kind": "current_report_pair"
+  }
+ ],
+ "fingerprints": {
+  "services/unified_fact_guard.py": "1c7de0e7570e50896b602b33721ad0c091f2fe55b3e78dee855ccd02d7ec3b57",
+  "services/unified_report_projection.py": "d27d8be6749842e37376e36bed41a2890356045bc03ab376ec3a3153154b1551",
+  "services/unified_runtime.py": "b41ba7aea4d13377e2eb4d2053645c9b56a23057fe23260c2ace768e82512e8c",
+  "agent/unified/context.py": "5c4a53d061829a571b711facd6bd72e85f95a54bf0a39472284b93ce4f3d918a",
+  "services/unified_response.py": "83e3e8c99f1a8dbd3ada1e7c7b4f3121ae7aaab8fcdae4b7a7fd0832e2688b9f",
+  "agent/unified/catalog_ext.py": "5ea0c8e1de13c5782c320ead7c6a92f9981a9ebb1233f05638aa3d2614595995",
+  "services/unified_commerce_adapter.py": "e8ffd8922cb9b290bc05c725b4852e1588d6371ffd2c83251073f60e11127a5e",
+  "agent/unified/conversation.py": "f49213dd5ac8c639c259762df671ddaee0203d174f6bc44359d679abcb9d46f3",
+  "evaluation/unified/score_u1_07.py": "69c58d1b33fff90623218682e35fe343654b661fdc19927d45055467a2dd193a",
+  "evaluation/unified/cases/cases.json": "8fa0cedea3a71e642a630877172c9ff81d43622469d0fcc47fb5d6b76f5c3add",
+  "docs/implementation/reviews/U2-02-review-1.json": "64f7c651e42ba3c1d05271f55efeeccb033238e6ca692edae83b20580e331817",
+  "docs/implementation/runtime/U2-02_root_pair_regression_observation.json": "d1e2bcf60d5a69213395bee8d7b6c581868e0aef3930f4c302ee34ed810ae3c5",
+  "docs/implementation/runtime/U2-02_root_missing_plan_period_observation.json": "42e9a366b9bd440c33280136c406399c473d656e673a0c3e556d9f64e0ccb26d",
+  "docs/implementation/runtime/u2_status.json": "b87f1e32b66fed976ffece574ec14d360fad00771065fe5d968ee6a41bcb9f6e",
+  "docs/implementation/U2-02/probes/evidence/rev6_missing_plan_result.json": "fac0f457a85e5966fe0294ab88e47811768ea842208db150784eee4c0a5ef90a",
+  "docs/implementation/U2-02/probes/evidence/rev6_all_trees_manifest.json": "31b78f5e5801b62662cd9e93b011c80cb760c212d253884f0618a8aba5ada348"
+ },
+ "evidence_tree": {
+  "persistent_root": "output/unified/u2_ce03_r6_20261210T181200",
+  "retained_attempt_trees": [
+   "output/unified/u2_ce03_20261210T162806",
+   "output/unified/u2_ce03_20261210T163300",
+   "output/unified/u2_ce03_20261210T164500",
+   "output/unified/u2_ce03_20261210T165200",
+   "output/unified/u2_ce03_r2_20261210T170600",
+   "output/unified/u2_ce03_r3_20261210T172700",
+   "output/unified/u2_ce03_r6_20261210T181000",
+   "output/unified/u2_ce03_r6_20261210T181200"
+  ],
+  "annotations": {
+   "output/unified/u2_ce03_20261210T162806": "B13套件1（首轮真实；guard_response被router剥除+数值面过宽时代）",
+   "output/unified/u2_ce03_20261210T163300": "B13套件2（数值面收窄+guard.core_numbers后；HTTP行缺category时代）",
+   "output/unified/u2_ce03_20261210T164500": "B13套件3（B15曾漏计的独立真实套件；与163300同代同3失败run-record）",
+   "output/unified/u2_ce03_20261210T165200": "B13最终套件（category身份修复后6/6绿）",
+   "output/unified/u2_ce03_r2_20261210T170600": "B14 rev2套件（B1四负控修复后6/6绿）",
+   "output/unified/u2_ce03_r3_20261210T172700": "B15 rev3套件（期间绑定/root四缺陷修复后8/8绿，含MT01两轮）",
+   "output/unified/u2_ce03_r6_20261210T181000": "rev6首跑（3轮；projection元数据缺months_bound字段1项检查失败→runtime补字段）",
+   "output/unified/u2_ce03_r6_20261210T181200": "rev6复跑（3轮全过；最终代码态）"
+  },
+  "manifest": "docs/implementation/U2-02/probes/evidence/rev6_all_trees_manifest.json",
+  "file_count": 591,
+  "raw_bytes_untouched": true
+ },
+ "ready_for_review": true,
+ "ready_note": "持久化台账纠正轮：46/36全量核算+覆盖子集分列+HTTP unknown如实；源字节零变（B18已测source按SHA复用）；B18原字节归档revisions/turn18/；交同一原flash C实际22回合review3",
+ "next": "C22 review3独立复审；pass前不进研究03",
+ "written_at_utc": "2026-12-10T10:18:28Z"
+}

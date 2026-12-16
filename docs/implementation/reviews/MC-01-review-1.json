@@ -1,0 +1,127 @@
+{
+ "stage": "MC-01",
+ "review_id": "MC-01-review-1",
+ "verdict": "fail",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 17,
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_actual_turn": 7,
+ "report_sha256": "ab8533985aeceeaaff16ed20174d220f7b9d080214b1263dd42a70111ae805e3",
+ "stopped_manifest_sha256": "1b12533b82dce9768bc6e95485c8685b255f968c2e01c295cf1eb1ffd744e6d5",
+ "implemented_metric_coverage": "8/20",
+ "activation_approved": false,
+ "scope_note": "仅审 MC-01 剩余 12 指标口径/真实 SQL/实施计划工件；不审上线或生产激活。DV-04 release hold（RB-1 DNS/RB-2 发布器联调）不变；正式覆盖 8/20 不变。首审 53 项回归与 DV-02/04 证据按 SHA 引用未重跑。",
+ "author_blocker_dispositions": [
+  {
+   "id": "MC-01-BLOCK-1",
+   "author_claim": "M19 无可执行 SQL——候选库无任何可信主题分类列/表，分类覆盖率无法计算，需数据建设（batch D）",
+   "disposition": "agree_blocking_keep",
+   "rationale": "独立实证成立：information_schema 全库扫描（主库+候选）仅主库 d02_acceptance_probe/d02_review2_probe/d02_review3_runprobe 存在名为 label 的列，实查值为合成探针标签（acceptance-alpha/beta/delta/epsilon），与评论主题分类无关；dwd_fact_review（主库 DESCRIBE 实查）无 theme/topic/label 列；800 条 sanitized 索引文本是内容不是分类。M19 缺口如实报告成立，列为 data_construction_prerequisite 而非工件质量缺陷。仅一处表述精度建议：报告『全项目完全没有』应注明 d02 probe 表的 label 列存在但语义为 D02 验收探针、非投诉主题分类",
+   "evidence": "Temp/mc_review/MC-01/review1/diff_attribution.json probe_label_sample/probe_cols/m19_theme_columns_anywhere"
+  }
+ ],
+ "checks": [
+  {
+   "id": "C1_bindings_and_manifest",
+   "action": "重算报告/清单 SHA；逐项实算 15 项停写清单；evidence_manifest 与 post_check 核对",
+   "result": "pass——15/15 相符 0 缺漏；evidence_manifest (27177f65…) 与 post_check (b81d302e…) 在档；producer CLOSED7、reviewer actual_turn=17",
+   "evidence": "本轮 pwsh 哈希输出"
+  },
+  {
+   "id": "C2_authority_and_mapping",
+   "action": "核 config/metrics/commerce_metrics_v1.json（grain_conventions/cleaning_contract/v1_0_chapter7_mapping）与 V1 §7.1–7.3 映射；核 12 指标不虚增至 implemented",
+   "result": "pass——registry 实有 9 metric_id（8 正式支持+扩展 x01）；M03/M05/M06/M07/M08/M09/M12/M14/M17/M18/M20 全部 implemented:false/.metric_id:null 口径保持；coverage_statement 明确 12 项为设计工件不计正式支持；M19 数据缺口如实申报——11 真实 SQL+1 缺口的声明保持，未虚增 20 上线",
+   "evidence": "config/metrics/commerce_metrics_v1.json (e869e9d5…: registry_version/data_version 绑定 active)"
+  },
+  {
+   "id": "C3_independent_recompute_11_metrics",
+   "action": "独立自有 SQL 只读复算 11 项主值与边界：M03 110197/3489+桥护栏 112650；M05 delivered 15422461.77/全状态 16008872.12；M06 双路 2198275.64 相等；M07 16/3245；M08 93358/3076+不可加 95789>93358；M09 58/3076；M12 小时 301.3972(96470)/小时÷24=12.5582/负时长 0/null 8；M14 89936/6534/96470；M17 提交日 452/3440 vs 归属 3250 差 190；M18 credit 12101094.88/boleto 2769932.58；M20 40968/99224+2017-06 1428/3440",
+   "result": "pass——独立复算与报告 main_real 全部一致（26/26 主值+边界全符）",
+   "evidence": "Temp/mc_review/MC-01/review1/independent_mc01_recompute.json (f3885c35…: 除 6 项定义性差异外全部通过，差异归因见 C4/C5)"
+  },
+  {
+   "id": "C4_BLOCK_M12_days_population_misattribution",
+   "action": "核 M12 预计算自然日列均值 12.4973 的实际 SQL 与总体：作者 metrics_run.json 同 population SQL 实际返回 12.496848…；metrics_fixups.json 无状态过滤 SQL 返回 12.497336…；我方双口径独立复算（delivered+delivered 非空 / 排除集口径）均=12.4968",
+   "result": "fail（本项为 fail 根因）——报告 M12 main_real 把 12.4973 记为声明 population（delivered AND delivered 非空 AND delivered>=purchase，96470 单）下的『预计算自然日列均值』，并把 12.5582 vs 12.4973 之差全部归因『自然日截断 vs 时间戳精确』。实际：population 一致值为 12.4968（截断效应≈0.0614 天）；12.4973 来自**无状态过滤的更宽总体**（含取消等非 delivered 状态行），混入≈0.0009 的总体差异未被声明——属『用不同比较总体声称口径成立』的证据归因错误",
+   "evidence": "Temp/mc_author/MC-01/metrics_run.json (e0004b60…: delivered+NOT NULL → 12.496848761272934) vs Temp/mc_author/MC-01/metrics_fixups.json (86d521f7…: 无状态过滤 → 12.497336125046644) + 我方独立复算 days_delivered_notnull=96470/12.4968、days_excl_reason_null=96470/12.4968"
+  },
+  {
+   "id": "C5_guard_population_labeling",
+   "action": "核对扇出/护栏数字的总体标注：M05 voucher 5775/3866 与 M18 重叠 2246 的实际总体",
+   "result": "pass（附更正项）——实查：voucher 5775/3866 与重叠 2246 均为**全状态**总体；delivered 口径实际为 voucher 5493/3679、重叠 2182。护栏语义成立（1:N 与方式重叠存在性不受总体影响），但报告在 delivered 主口径章节引用全状态护栏数字未标总体——须在注册时为每个护栏数字标注 population（非阻断，随 BLOCK-1 一并订正）",
+   "evidence": "Temp/mc_review/MC-01/review1/diff_attribution.json voucher_all_status/overlap_delivered_novalid/overlap_all_status"
+  },
+  {
+   "id": "C6_m20_text_contract",
+   "action": "核 M20 对 V1 有效文本/DS02 清洗契约的对照：title-only 排除声明、TRIM 防御、primary 与变体、索引覆盖不混入",
+   "result": "pass——文本形态实测全部复核：空 58247/空白 9/仅标题 1729/有正文 40968（合计 99224 自洽）；business_choice_declared 显式声明 title-only 排除（未静默换定义）；TRIM(message) 即『有正文留言』判据在申报口径下自洽且边界实数在档；未把索引 800 覆盖混入评论覆盖；字段日期归属（提交日）声明明确。建议注册时显式补一列『title-only+有正文=有任意评论 42697』供消费端选用（非阻断）",
+   "evidence": "Temp/mc_review/MC-01/review1/diff_attribution.json m20_author_defs + independent_mc01_recompute.json"
+  },
+  {
+   "id": "C7_sql_canonical_chain",
+   "action": "核 28 条 SQL 的 metrics_run/fixups/final 对应关系与最后有效版本",
+   "result": "pass（附记录要求）——fixups 为 run 之后的修订层且原件保留（含被替代的 M12 无状态过滤查询原样在档，恰构成本轮 BLOCK-1 的证据链）；m08_nonadditive_final 为不可加护栏最终版；最终有效 SQL 可从 run+fixups 逐条判定。要求 BLOCK-1 修复时在报告中显式列出『最后有效 canonical SQL』清单及 M12 两版替代关系",
+   "evidence": "Temp/mc_author/MC-01/{metrics_run,metrics_fixups,m08_nonadditive_final}.json 三件原文"
+  },
+  {
+   "id": "C8_implementation_plan_append_claims",
+   "action": "核『纯追加无旧签名破坏』与注册表/派生知识/业务白名单/Planner 依赖、所有权与验收顺序",
+   "result": "pass（附须补强项）——batch A–D 触及面/所有权（project_metrics+DV-02 管道）/验收顺序已列且与 DV-04 review-2-corrected 通过的 CLI/守卫链衔接；但『纯追加不改整体 SHA』应精确化：commerce_metrics_v1.json 追加即改文件 SHA，须走旧字节见证+新版本生成（同 DV-04 state_pre 模式）；指标注册表在数据版本/派生知识/doris_client 白名单/Planner 的接入点须逐文件列出（当前仅泛称 registry/ads/dws）。列为 BLOCK-1 修复同批的计划文本补强（非独立阻断）",
+   "evidence": "config/metrics/commerce_metrics_v1.json 结构 + batch_implementation_plan 段"
+  }
+ ],
+ "blocking_findings": [
+  {
+   "id": "MC-01-BLOCK-2",
+   "title": "M12 自然日均值 12.4973 的总体归因错误（报告 main_real 与证据不符）",
+   "detail": "报告声明 population=delivered AND delivered 非空 AND delivered>=purchase（96470 单），并称『预计算自然日列均值 12.4973』且差值全由截断造成。作者自证：同 population SQL（metrics_run.json）返回 12.496848…；12.497336… 实际来自无状态过滤的宽总体（metrics_fixups.json）。population 一致值为 12.4968；12.5582 与 12.4973 之差含未被声明的总体差异成分。",
+   "required_fix": "M12 定义更正为双口径精确声明：①timestamp 口径 301.3972h=12.5582 天（96470 单，delivered+两日期有效）；②自然日列 population 一致值 **12.4968**（同 96470 单）；如保留 12.4973 须显式标注为『全状态独立变体（非 delivered 口径）』并单列；重述两单位差=截断效应（≈0.0614 天）+（如引变体）总体差异（≈0.0009 天）；同步修正 batch C 验收基线值"
+  }
+ ],
+ "non_blocking_findings": [
+  "M05 voucher 5775/3866 与 M18 重叠 2246 为全状态总体——护栏语义成立，注册时须逐数字标注 population（delivered 对应 5493/3679 与 2182 已实测在档）。",
+  "M19 表述精度：主库 d02_*_probe 表存在 label 列（acceptance-* 合成探针标签），非投诉主题分类——『无可信分类证据』结论不变，报告宜注明此辨析以杜绝后续误引。",
+  "M20 建议注册时补『有任意评论（title 或正文）』参考口径列，供消费端选择，避免被误读为单一口径。",
+  "实施计划『纯追加』表述需按 C8 补强：旧字节见证+新版本生成+逐文件接入点清单（metrics registry/doris_client 白名单/Planner/API）。"
+ ],
+ "data_construction_prerequisites": [
+  {
+   "metric": "M19 投诉主题占比",
+   "gap": "无任何可信主题分类列/表（独立实证：候选 26 表无分类事实；主库仅 d02 探针合成 label，非评论主题）；分类覆盖率不可计算",
+   "required_before_m19": "主题分类来源决策（人工金标流程或受控规则集，须 root 另批）→ dwd_fact_review_theme 建设（review_key+theme+来源+置信标记）→ 分类覆盖率首报；多标签和可>100% 与覆盖率分列的设计已就绪（模板 SQL 已声明未执行，labelled 分母须用 review_key 去重数而非展开行数——报告 boundary_design 已按此声明）"
+  }
+ ],
+ "limitations": [
+  "本审批不覆盖上线/生产激活；activation_approved=false；DV-04 release hold（RB-1/RB-2）不变。",
+  "未重跑 53/48/既有 8 指标基线（SHA/数据版本一致按引用复用）；独立复算为最小关键集而非全量探针重放。",
+  "只读真实数据库（显式限定候选/主库库名）；未执行作者任何 setup/DDL/DML；未改任何旧源码/注册表/运行态/数仓；未开始 MC-02。",
+  "无原评论内容/个人信息/凭据输出。"
+ ],
+ "fingerprints": {
+  "docs/implementation/MC-01/execution_report.json": "ab8533985aeceeaaff16ed20174d220f7b9d080214b1263dd42a70111ae805e3",
+  "docs/implementation/MC-01/execution_report.md": "90d584d005019f40e3ab0d0fde2b5aa7517d9734679be5d0fb0a685e6dfe2ed4",
+  "docs/implementation/MC-01/evidence_manifest.json": "27177f65ca3d3f49b7e981f3128f6e24bc35da57ed16a54b6be8bd8de0250852",
+  "docs/implementation/MC-01/evidence_manifest_post_check.json": "b81d302ee7e2a1aa407a6a70eca948ffac538433557cf7d84745caff2b56022c",
+  "docs/implementation/runtime/MC-01_stopped_manifest.json": "1b12533b82dce9768bc6e95485c8685b255f968c2e01c295cf1eb1ffd744e6d5",
+  "Temp/mc_author/MC-01/schema_probe.py": "202f5150bbbee21fc4e4a16ff42eb75399192343ad7af4790967eeb7b65a5cbd",
+  "Temp/mc_author/MC-01/schema_probe.json": "30d9ea83a4421f9a1df19291f79fe680396ce9c4a331bbff7b991434abeb0537",
+  "Temp/mc_author/MC-01/preprobe.py": "0635600e511fdfc96b031a3d72ef6e74b2817a308fc9378db5843f9f763cc104",
+  "Temp/mc_author/MC-01/preprobe.json": "75bbaa0ad693fdeb9de5d2599b89588e202e82f8aa153e725ab753c5ac07a0dc",
+  "Temp/mc_author/MC-01/metrics_run.py": "495fea5be0cd66a144f1a22ad8c6cc931805ce5877a9bab9cfc79e7b2e714d45",
+  "Temp/mc_author/MC-01/metrics_run.json": "e0004b60c2241a78ae29c6545fb99f6dabdd1a2caf10c05b1195926609fd756a",
+  "Temp/mc_author/MC-01/metrics_fixups.py": "9ae0f0a8bfdfa55f5112b9f5b2f155c938f6436fb8ab7c9abe1b39ab3155885a",
+  "Temp/mc_author/MC-01/metrics_fixups.json": "86d521f7b203418379011b8f32c9d3ad56d38eba3dee83446e48ed2376fdc283",
+  "Temp/mc_author/MC-01/m08_nonadditive_final.py": "ef5b742b82160fe0b5898fadfca26e8c88f26cecf939e6bc83fcff0da9fc1a34",
+  "Temp/mc_author/MC-01/m08_nonadditive_final.json": "b25fd417188aac97282579cfd1da5ed8f541d3461e6ba72c5144802f1cfc2545",
+  "config/metrics/commerce_metrics_v1.json": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4",
+  "etl/dwd_rep_d04/transform_dwd_rep_d04.py": "ced814bd700727a9012d93e274a70b2fa5d0a822d28746cd3b672817bafa1fd1",
+  "etl/dwd_rep_d04/dq10_ext.py": "363bb389260105e6e39fb2f30d1bd72e70269b99c94d739b7574e7e22573d76e",
+  "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "docs/implementation/runtime/DV-04_root_adoption.json": "54329d3f668fbed3df8ce2dc7698a44bedf73b7b383fc3021c9712ef1b5e5302",
+  "docs/implementation/reviews/DV-04-review-2-corrected.json": "bd607fc162eea1f35c7a62dd13cfd08e4f8c6d3c3dcb8744cf43f01e862d9a3a",
+  "Temp/mc_review/MC-01/review1/independent_mc01_recompute.py": "2b972971561fc751abde65ab1db9003ac61233259aeb3ec0e5df64e3980aa69f",
+  "Temp/mc_review/MC-01/review1/independent_mc01_recompute.json": "f3885c35d5b83d1767c1f6f43b614a3aa67f2b8b3ef89e9bd745195206a6f08a",
+  "Temp/mc_review/MC-01/review1/diff_attribution.py": "d49669d914064a5464284d1733f82a1b36091eabda41d630b86e275cfcc5ba84",
+  "Temp/mc_review/MC-01/review1/diff_attribution.json": "cff7f257ba0c6b19a2e5b1878677ef529927349211d365daf2d6637132542204"
+ }
+}

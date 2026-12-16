@@ -1,0 +1,30 @@
+{
+ "artifact": "metric_wiring_matrix",
+ "stage": "MC-07A/revision2",
+ "target_provider": "services/unified_metric_surface.py（新）→三后端：core8=CandClient(services/sql/cand/*.sql DV-02 已签模板)；11=engine v5；M19=m19_query",
+ "result_contract": "{metric_id,spec_code,window,group,value_rows[{dimension,value}],provenance{parent_db=commerce_dw_cand_g514423729791,parent_data_version=514423…,parent_manifest_sha256=bba39105…,sql_sha256,params,backend,empty_convention}}——注意父库字面量含 g（首轮 §4 漏 g 为笔误，旧件不改）",
+ "rows": [
+  {"code": "M01", "family": "core8", "backend": "CandClient cand 模板（月销额 delivered）", "caliber": "delivered+有效明细；全期 delivered 合计 13221498.11（monthly_analysis.py:40 已批注记）", "grain": "scalar/month", "dims": ["month"], "output": "金额 BRL", "work": "cand_db=commerce_dw_cand_g514423729791+manifest bba39105… 身份注入（SQL 零改）+等价验收", "accept": "与 8772 旧值等价（DV-02 同法）"},
+  {"code": "M02", "family": "core8", "backend": "CandClient（有效已交付订单数；SUM(dws_sales_monthly.orders)=96478 口径注记 ma:41）", "caliber": "delivered 有效订单", "grain": "scalar/month", "dims": ["month"], "output": "count", "work": "同 M01", "accept": "同上"},
+  {"code": "M04", "family": "core8", "backend": "CandClient（avg_order_value 原始比值；展示精度 2 位 137.04，oracle 137.041586 ma:45）", "caliber": "delivered 均单值", "grain": "scalar/month", "dims": ["month"], "output": "BRL/单", "work": "同 M01", "accept": "同上"},
+  {"code": "M10", "family": "core8", "backend": "CandClient（环比 mom_pct；policy=comparability-policy-v2-conservative-tail ma:44：可比=相邻两侧 delivered 月行且两侧≥30 单且 full_in_sample；非可比 mom_pct=NULL）", "caliber": "delivered 环比", "grain": "month", "dims": ["month"], "output": "pct|NULL", "work": "同 M01", "accept": "同上+NULL 约定"},
+  {"code": "M11", "family": "core8", "backend": "CandClient（品类月表 category/month_total/share；share 分母=视图内 month_total）", "caliber": "delivered+price_valid 经去重 category 桥；UNKNOWN/未译 PT 保留（ma:39）", "grain": "month", "dims": ["month", "category"], "output": "share", "work": "同 M01", "accept": "同上"},
+  {"code": "M13", "family": "core8", "backend": "CandClient（迟交率 naturaldays；base=delivered+有效明细+双日期 96470；排除 8 单=签收日期缺失 ma:41-42）", "caliber": "natural days 迟交", "grain": "scalar/month", "dims": ["month"], "output": "rate", "work": "同 M01", "accept": "同上"},
+  {"code": "M15", "family": "core8", "backend": "CandClient（m4_m15_global 模板全平台率）", "caliber": "已批 M15 范围与排除", "grain": "scalar", "dims": [], "output": "rate", "work": "同 M01", "accept": "同上"},
+  {"code": "M16", "family": "core8", "backend": "CandClient（m4_stats_global_all→m16_overall 块 s1:151）", "caliber": "已批 M16 总体率", "grain": "scalar", "dims": [], "output": "rate", "work": "同 M01", "accept": "同上"},
+  {"code": "M03", "family": "signed11", "backend": "engine v1-v5（m03_goods_unit_sales_delivered）", "caliber": "delivered 件数", "grain": "scalar/month", "dims": ["month"], "output": "count", "work": "v5 注册+surface 路由", "accept": "CLI 同参数值一致"},
+  {"code": "M05", "family": "signed11", "backend": "engine（m05_payment_value_sum）", "caliber": "--status-scope delivered|all_status（别名/语义不动）", "grain": "scalar/month", "dims": ["month", "status_scope"], "output": "BRL", "work": "同 M03", "accept": "同上"},
+  {"code": "M06", "family": "signed11", "backend": "engine（m06_freight_amount_delivered）", "caliber": "--freight-caliber order_freight|item_freight", "grain": "scalar/month", "dims": ["month", "freight_caliber"], "output": "BRL", "work": "同 M03", "accept": "同上"},
+  {"code": "M07", "family": "signed11", "backend": "engine v2（state_customer3）", "caliber": "固定 DV 514", "grain": "scalar/month", "dims": ["month"], "output": "state 分布", "work": "同 M03", "accept": "同上"},
+  {"code": "M08", "family": "signed11", "backend": "engine v2", "caliber": "固定 DV", "grain": "scalar/month", "dims": ["month"], "output": "按已签合同", "work": "同 M03", "accept": "同上"},
+  {"code": "M09", "family": "signed11", "backend": "engine v2", "caliber": "固定 DV", "grain": "scalar/month", "dims": ["month"], "output": "按已签合同", "work": "同 M03", "accept": "同上"},
+  {"code": "M12", "family": "signed11", "backend": "engine v3（m12 时长）", "caliber": "--duration-caliber ts_precise|natural_day（原始秒整数+Decimal 日换算——已签语义）", "grain": "scalar/month", "dims": ["month", "duration_caliber"], "output": "seconds|days", "work": "同 M03", "accept": "同上"},
+  {"code": "M14", "family": "signed11", "backend": "engine v3", "caliber": "已签", "grain": "scalar/month", "dims": ["month"], "output": "按已签合同", "work": "同 M03", "accept": "同上"},
+  {"code": "M17", "family": "signed11", "backend": "engine v3", "caliber": "已签", "grain": "scalar/month", "dims": ["month"], "output": "按已签合同", "work": "同 M03", "accept": "同上"},
+  {"code": "M18", "family": "signed11", "backend": "engine v4（pay/tot 双 CTE；分母=窗口+status_scope 总额不按支付类型切）", "caliber": "已签 v4", "grain": "scalar/month", "dims": ["month", "status_scope", "payment_type"], "output": "share", "work": "v5 沿 v4", "accept": "同上"},
+  {"code": "M20", "family": "signed11", "backend": "engine v3/v4（m20 文本资格）", "caliber": "--text-caliber body_text|any_text（primary=body_text：score_valid=1+正文非空 TRIM）", "grain": "scalar/month", "dims": ["month", "text_caliber"], "output": "count/rate 按合同", "work": "同 M03", "accept": "同上"},
+  {"code": "M19", "family": "m19_new", "backend": "m19_query（新）→commerce_dw_cand_g514423729791_m19v1.dwd_rt_rc2_0b5eedc0ffee（绑定 67078697…；不 glob READY/不用 0dd/模拟）", "caliber": "share=各主题 DISTINCT 键÷同窗同 source 已分类 DISTINCT（多标签和可>100%）；coverage=已分类/全部资格单列；月分母=窗口∩当月；提交日 review_creation_date", "grain": "scalar/month", "dims": ["month", "theme"], "output": "share；coverage 另报", "empty": "资格 0→coverage NULL；已分类 0→share 零行+coverage 0.0", "work": "模块+注册+工具面+条形/表展示（禁归一化饼图）", "accept": "full=5391 对/5079 键/8 主题精确（3279/1196/344/149/114/42/199/68）；June 1428/139/147；rowset 17979475…（SHA 锚复用）"}
+ ],
+ "not_default_complete_clause": "20 项全部经默认聊天（commerce knowledge 工具）与 GET /api/unified/metrics 真实路由出结果+SQL 溯源才算 20/20；仅元数据列表或独立 CLI 不算",
+ "exclusions": ["Marketing Funnel", "持续外部补采", "生产 DNS/HA/复杂前端", "人工金标（须真实人员）"]
+}

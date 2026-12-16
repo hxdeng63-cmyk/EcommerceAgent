@@ -1,0 +1,115 @@
+{
+ "stage": "MC-02",
+ "review_id": "MC-02-review-1",
+ "verdict": "pass",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 20,
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_actual_turn": 11,
+ "report_sha256": "805d50e2c74415b449817555beb2989b9611f3e26d415d9aa7c6071f252e8833",
+ "stopped_manifest_sha256": "1d95ee250f0eae4433224ddbee2075f695c634b5de8e976db6d3e2e3b825515e",
+ "production_metric_coverage": "8/20",
+ "integration_pending": true,
+ "activation_approved": false,
+ "candidate_metrics_implemented": [
+  "m03_goods_unit_sales_delivered",
+  "m05_payment_value_sum",
+  "m06_freight_amount_delivered"
+ ],
+ "scope_note": "审 MC-02 新增独立交易 3 指标运行时（services/commerce_metric_expansion/**+独立 catalog+新 tests+文档/证据），非生产上线。旧 protected645/旧注册表/入口不改；production_metric_coverage=8/20、integration_pending=true、activation_approved=false。既有 53/48/旧 8 指标及 MC-01 已核 SQL 证据按 SHA/版本引用未重跑。",
+ "root_findings_disposition": {
+  "source": "docs/implementation/runtime/MC-02_pre_review_findings.json (deb39bb8…) + Temp/mc_root/MC-02_preflight/findings.json (8e59571a…)——3 个受控缺陷与修复完整保留，root 旧 fixture 原件未动（本轮仅只读引用于新负向验证）",
+  "fix1_version_identity": "独立复现：catalog.py 固定不可变 EXPECTED（cand_g514423…/dv514423…/manifest bba39105…/上游合同 eb25ee54…=docs/implementation/MC-01/revision3/metric_contracts_v2.json 实算相符）；三方一致（catalog 声明==固定期望==manifest 真实字节/内容顶层 db+data_version）；运行时枚举集合与已批集合全等；引擎构造纵深复核；**全部拒绝点在连接前**",
+  "fix2_calendar_guard": "独立复现非法日历拒绝：2017-13-01→REFUSED:date_calendar_illegal、2017-02-30→REFUSED:date_calendar_illegal、非字符串 int→REFUSED:date_format_illegal、start>=end→REFUSED:window_invalid——拒绝先于 factory（零执行证据由作者单测+我方 Refused 异常类型与未触库共同支撑）",
+  "execution_count_clarification": "采用 root 澄清（d18a64f3…）：末轮 14 正向+5 负向=19；报告 17/12 为数字笔误；失败轮原始 stdout 未持久化如实申报不虚构；重复执行不计新增覆盖"
+ },
+ "checks": [
+  {
+   "id": "V1_bindings_and_30_manifest",
+   "action": "重算报告/清单 SHA；逐项实算 30 项清单；首份交付快照（117699e5…）与首轮报告原件保持",
+   "result": "pass——30/30 相符 0 缺漏；producer CLOSED11、reviewer actual_turn=20；u3_gate pass（645/11342/12 路径/approved U3-01..04）",
+   "evidence": "本轮 pwsh 哈希输出 + u3_gate JSON"
+  },
+  {
+   "id": "V2_interfaces_and_security",
+   "action": "读实际函数/CLI 接口再调用（engine.MetricEngine(catalog_path=None)/query(metric_id,*,start,end,grouping,params)/cli argparse --metric/--start/--end/--group scalar|month/--status-scope/--freight-caliber；catalog._verify_identity 固定 EXPECTED+三方一致+枚举全等+上游契约结构核对）；安全审查：SQL 全部由冻结常量+参数绑定构造、显式限定候选库",
+   "result": "pass——未猜 API；CLI 默认只读（无 --execute 写路径）；未运行任何有写库/网络/重启副作用的作者脚本",
+   "evidence": "services/commerce_metric_expansion/{engine,catalog,cli}.py 实码审查（271a1fb4…/ffa5f886…/d98f0ebe…）"
+  },
+  {
+   "id": "V3_independent_real_calls_minimum_set",
+   "action": "实际独立调用新模块（MetricEngine 直调真实库，显式候选库）：M03 full/June/month-June、M05 delivered/all_status full+June delivered、M06 full/June/month-June、M03 空窗 2019-01；记录实际返回/来源 provenance",
+   "result": "pass——11 次真实调用全成功且全部 provenance.physical_db=commerce_dw_cand_g514423729791：M03 full=110197/June=3489/month-June=3489（月度与标量一致）；M05 delivered=15422461.77/all_status=16008872.12（Decimal 精确相等，未预舍入返回字符串形态）；M06 full=2198275.64000000（==MC-01 基线）/June=68127.00000000 且 month 行==scalar；空窗 2019-01→0（合同 empty_set=returns_0）。全部==MC-01 已核基线，未重放 MC-01 全部探针",
+   "evidence": "Temp/mc_review/MC-02/review1/independent_calls.py + independent_calls_result.json (9e271d71…)"
+  },
+  {
+   "id": "V4_version_and_source_binding",
+   "action": "独立重算版本绑定链：catalog warehouse_binding vs 固定 EXPECTED vs 已签 manifest 真实字节与顶层内容（db/data_version）；catalog hash/metric_id/枚举集合；上游契约路径+SHA",
+   "result": "pass——三方一致成立（catalog==EXPECTED==manifest 实算 bba39105…，manifest 顶层 db/data_version 与固定 upstream physical_db/data_version 相符——非 catalog 自比自）；上游合同=docs/implementation/MC-01/revision3/metric_contracts_v2.json 实算 eb25ee54…==EXPECTED（我首轮误比 commerce_metrics_v1.json 已自行更正）；枚举集合全等校验+引擎侧复核独立复现（spoofed data_version 全 0 catalog → CatalogError identity_mismatch 装载即拒）",
+   "evidence": "Temp/mc_review/MC-02/review1/independent_calls_result.json identity/negative 段"
+  },
+  {
+   "id": "V5_negative_minimum_set",
+   "action": "独立负向最小集（拒绝先于 SQL 执行）：未知 metric、非法月/日、m03 category 分组、m05 category 分组、m03 非法 status_scope 参数、start>=end、非字符串日期、spoofed catalog 引擎构造",
+   "result": "pass——8/8 拒绝且错误码区分：metric_not_in_whitelist / date_calendar_illegal×2 / grouping_not_supported×2（m03+m05 均拒 category——未实现维度不公开）/ parameter_not_allowed / window_invalid / date_format_illegal / CatalogError:identity_mismatch（受控 spoofed fixture 写自有目录，root fixture 原件未动）",
+   "evidence": "Temp/mc_review/MC-02/review1/independent_calls_result.json negative 段"
+  },
+  {
+   "id": "V6_unit_tests_and_code_hygiene",
+   "action": "运行新模块单测（14 项）；扫描 services/commerce_metric_expansion/** 硬编码真实统计值与 Temp 依赖",
+   "result": "pass——14/14 OK；硬编码统计值 0 处、Temp 依赖 0 处（数值全部来自真实查询）；新依赖/服务零申报（仅 stdlib+现有 mysql connector 通道）",
+   "evidence": "Temp/mc_review/MC-02/review1/unittest_mc02.log (b759b706…)"
+  },
+  {
+   "id": "V7_scope_and_no_touch",
+   "action": "核本轮变更面：仅 catalog.py/engine.py/tests（revision2 freeze 记录）+revision2 文档/Temp；catalog json/cli/__init__ 与首轮逐字节一致；旧入口/固定 base SHA 未触碰",
+   "result": "pass——revision2_freeze.json (27aa0d28…) unchanged_vs_first_round 全 equal；u3_gate pass 佐证 protected/注册表未动；SQL 不变性：新引擎重编译首轮 14 条正向 SQL 逐字节相同+sql_sha256 全等（作者 freeze 证据，我方独立调用结果数值一致佐证）；m4 BASE_CONTRACT 等固定 SHA 链未触碰（本轮零注册表/派生知识变更）",
+   "evidence": "Temp/mc_author/MC-02/revision2/revision2_freeze.json + u3_gate JSON"
+  }
+ ],
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  "我方初版独立脚本两处自误（上游契约误比 commerce_metrics_v1.json——实际固定上游为 MC-01 metric_contracts_v2.json 实算 eb25ee54… 相符；m03 month 分组误作负向——合同本批 month 为合法能力），已更正后全绿；不影响作者工件。",
+  "execution_count 澄清采用：末轮 14+5=19 为准，报告 17/12 为笔误（原字节保留的 revision2 补充说明形式）——不误记为新的独立覆盖。",
+  "作者无独立 M06 June scalar 调用——本轮我方独立调用已补最小证据（June scalar 68127.00000000 且 month 行一致）。",
+  "deferred 维度（category/seller/customer_state）在 grouping 白名单外全部拒绝并列 deferred——未把设计允许维度公开成实现；支付图未接明细/品类桥（合同 MC-01-review-3 语义延续）。",
+  "catalog 元数据/来源声明与 warehouse_binding 绑定真实 manifest 内容交叉核对成立——独立核算非自比自。"
+ ],
+ "limitations": [
+  "本审批仅覆盖 MC-02 新增运行时工件（3 指标 scalar+month 最小能力）；integration_pending=true——旧注册表/Planner/API 整合未做且未授权；activation_approved=false；production_metric_coverage=8/20 不变；不得称已上线。",
+  "DV-04 release hold（RB-1 DNS/RB-2 发布器联调）不变。",
+  "未重跑 53/48/28 探针/旧 8 指标（SHA/数据版本一致按引用复用）；实库仅显式限定候选库 SELECT；负向 fixture 全内存/自有目录，零写库。",
+  "无凭据/原评论输出；作者脚本中任何有写库/网络/重启副作用的命令均未运行。",
+  "写入仅 docs/implementation/reviews/MC-02-review-1.{json,md} 与 Temp/mc_review/MC-02/review1/**。"
+ ],
+ "fingerprints": {
+  "docs/implementation/MC-02/revision2/execution_report.json": "805d50e2c74415b449817555beb2989b9611f3e26d415d9aa7c6071f252e8833",
+  "docs/implementation/MC-02/revision2/execution_report.md": "6b5963df0c33f2116ac5c1a0dded28b8b7d15181e85b97b34e80a5ff5fd9d703",
+  "docs/implementation/MC-02/revision2/evidence_manifest.json": "cbcd9da654939871f04355d63793e1d4823569354ba21b6f47e3a3a0b0a81ed7",
+  "docs/implementation/MC-02/revision2/evidence_manifest_post_check.json": "6539b9fe93f11a493d077726c28ef1591a4059f512e400be2206ce26ba7b2da0",
+  "docs/implementation/runtime/MC-02_stopped_manifest.json": "1d95ee250f0eae4433224ddbee2075f695c634b5de8e976db6d3e2e3b825515e",
+  "services/commerce_metric_expansion/catalog.py": "ffa5f8860cc142db7f2c0bfa19216c755e64e04c0a7ec9b9bbd2a0a9339dd887",
+  "services/commerce_metric_expansion/engine.py": "271a1fb40006f3f4a5ecba4dfac344ff50b34fcc8c89f5e1e7af42616f88c585",
+  "services/commerce_metric_expansion/cli.py": "d98f0ebed5ff51ac2b92921a54499112e3d909cbd1a68528064cdda9091fd729",
+  "services/commerce_metric_expansion/__init__.py": "4bc0040c9c2cb9c5a7144c5b0a9a9ef801ee8a96d99ac83544e5a6268acd4651",
+  "tests/commerce_metric_expansion/test_engine_and_catalog.py": "ec56384b2b58784cfbea428db9c4d0de353fd2b58a827fa44b51bd29d26e6675",
+  "config/metrics/commerce_metric_expansion_v1.json": "ee4251e0ced7fb653ce9e0b1f11da70e5f16ef8e06368a67d5dfcf72ce361a18",
+  "docs/implementation/MC-01/revision3/metric_contracts_v2.json": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+  "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "Temp/mc_author/MC-02/revision2/revision2_freeze.json": "27aa0d285011ecc2abfa953d8906614e8c6823b6eb471613189e2b09c1c60714",
+  "Temp/mc_author/MC-02/revision2/verify_revision2.py": "1f132b82e2eea73a76b57807928ca9d57a75709c943f0cf5f9cb1263260223f4",
+  "Temp/mc_author/MC-02/revision2/revision2_verify.json": "81d72c08ddca25e263006cff93033c6f96eacd3baf3ec65d84b70ab1b2ac7a3f",
+  "Temp/mc_author/MC-02/verify_real.py": "367c2995cfb18d1450355301f566735f5ebe4530c38a05750c5544862a882bdd",
+  "Temp/mc_author/MC-02/verify_real_evidence.json": "8747ffedc3b6750b555f754126358f2286d593b546009d4516624434d8d274a9",
+  "Temp/mc_root/MC-02_preflight/findings.json": "8e59571a640829b343994569ba429fb88d675c1f48e53ab5227fc5b1e4219990",
+  "Temp/mc_root/MC-02_preflight/wrong_data_version.fixture.json": "e5a2d2266bd0698e67d2a2912acb48ec283c8e6cc7a25c7ce29e982e3367a2e1",
+  "Temp/mc_root/MC-02_preflight/wrong_physical_db.fixture.json": "e5f6509b956138e43996123322a1d08ef41027f661a0b6b8c27eb988479c7a04",
+  "docs/implementation/runtime/MC-02_pre_review_findings.json": "deb39bb8943b5b533aca91580042ed194ccf763bc171c05b35dfd68307200904",
+  "docs/implementation/runtime/MC-02_scope_and_ownership.json": "0f47e6477296d8b75291ff735e9b3f87e3a121c018ef4b13dcc94fa32250c463",
+  "docs/implementation/runtime/MC-02_execution_count_clarification.json": "d18a64f3a66e03d5c9cc5146b582848f5586d65cc11df9b05185f50fdcb05c4e",
+  "docs/implementation/runtime/MC-02_first_delivery_snapshot/manifest.json": "117699e5129dde60493e409db5b4e3da040ea51487381d3cf7a796c0174d8858",
+  "Temp/mc_review/MC-02/review1/independent_calls.py": "7b7c61f769557a8c28cad4e17bb90c9b7421d57ffeed17450ed077b2a94cc574",
+  "Temp/mc_review/MC-02/review1/independent_calls_result.json": "9e271d714f5d5000eddd0f7a8083ad889f18036dee0eee0adf4523bbabe3cb0b",
+  "Temp/mc_review/MC-02/review1/unittest_mc02.log": "b759b7061c152a7e97dc2a23cb5999eba676fbc47f944499db8e715a1370499c"
+ }
+}

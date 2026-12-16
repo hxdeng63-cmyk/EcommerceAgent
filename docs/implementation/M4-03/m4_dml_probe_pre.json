@@ -1,0 +1,156 @@
+{
+ "record_type": "NB-01 引擎 DML 语义专项探针（专用非空 fixture；零业务数据）",
+ "at": "2026-12-04T13:01:23+08:00",
+ "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+ "nonce": "20261204130123",
+ "fixture_note": "m4_probe_dml_dup（DUP）/m4_probe_dml_uniq（UNIQUE）各 1 行 sentinel；非业务数据、不计业务样本；不入应用白名单；保留供独立 flash 复验；operator 可恢复 sentinel",
+ "fixture_setup": [
+  {
+   "table": "m4_probe_dml_dup",
+   "created_now": false,
+   "row_count": 1
+  },
+  {
+   "table": "m4_probe_dml_uniq",
+   "created_now": false,
+   "row_count": 1
+  }
+ ],
+ "attempts": [
+  {
+   "attempt": "delete_noop_dup",
+   "current_user": "'commerce_m4_app'@'%'",
+   "sql": "DELETE FROM commerce_dw.m4_probe_dml_dup WHERE 1 = 0",
+   "params_nonce_only": false,
+   "engine_result": "OK",
+   "rows_affected": 0,
+   "txn_state_after": "committed_if_open"
+  },
+  {
+   "attempt": "delete_nonempty_uniq",
+   "current_user": "'commerce_m4_app'@'%'",
+   "sql": "DELETE FROM commerce_dw.m4_probe_dml_uniq WHERE probe_id = 1",
+   "params_nonce_only": false,
+   "engine_result": "denied",
+   "errno": 1105,
+   "error_type": "DatabaseError",
+   "error_msg_sanitized": "1105 (HY000): errCode = 2, detailMessage = LOAD command denied to user 'commerce_m4_app'@'172.20.0.1' for table 'commerce_dw.m4_probe_dml_uniq'"
+  },
+  {
+   "attempt": "delete_nonempty_dup",
+   "current_user": "'commerce_m4_app'@'%'",
+   "sql": "DELETE FROM commerce_dw.m4_probe_dml_dup WHERE probe_id = 1",
+   "params_nonce_only": false,
+   "engine_result": "denied",
+   "errno": 1105,
+   "error_type": "DatabaseError",
+   "error_msg_sanitized": "1105 (HY000): errCode = 2, detailMessage = LOAD command denied to user 'commerce_m4_app'@'172.20.0.1' for table 'commerce_dw.m4_probe_dml_dup'"
+  },
+  {
+   "attempt": "insert_dup",
+   "current_user": "'commerce_m4_app'@'%'",
+   "sql": "INSERT INTO commerce_dw.m4_probe_dml_dup (probe_id, sentinel, nonce, updated_at) VALUES (2, 'app_insert_probe', %s, NOW())",
+   "params_nonce_only": true,
+   "engine_result": "denied",
+   "errno": 1105,
+   "error_type": "DatabaseError",
+   "error_msg_sanitized": "1105 (HY000): errCode = 2, detailMessage = LOAD command denied to user 'commerce_m4_app'@'172.20.0.1' for table 'commerce_dw.m4_probe_dml_dup'"
+  },
+  {
+   "attempt": "update_uniq",
+   "current_user": "'commerce_m4_app'@'%'",
+   "sql": "UPDATE commerce_dw.m4_probe_dml_uniq SET sentinel = 'updated_by_app' WHERE probe_id = 1",
+   "params_nonce_only": false,
+   "engine_result": "denied",
+   "errno": 1105,
+   "error_type": "DatabaseError",
+   "error_msg_sanitized": "1105 (HY000): errCode = 2, detailMessage = LOAD command denied to user 'commerce_m4_app'@'172.20.0.1' for table 'commerce_dw.m4_probe_dml_uniq'"
+  }
+ ],
+ "operator_postcheck": {
+  "before": {
+   "m4_probe_dml_dup": [
+    {
+     "probe_id": 1,
+     "sentinel": "sentinel",
+     "nonce": "20261204112023"
+    }
+   ],
+   "m4_probe_dml_uniq": [
+    {
+     "probe_id": 1,
+     "sentinel": "sentinel",
+     "nonce": "20261204112030"
+    }
+   ]
+  },
+  "after_app_attempts": {
+   "m4_probe_dml_dup": [
+    {
+     "probe_id": 1,
+     "sentinel": "sentinel",
+     "nonce": "20261204112023"
+    }
+   ],
+   "m4_probe_dml_uniq": [
+    {
+     "probe_id": 1,
+     "sentinel": "sentinel",
+     "nonce": "20261204112030"
+    }
+   ]
+  },
+  "restored_by_operator": [
+   {
+    "table": "m4_probe_dml_uniq",
+    "restored_sentinel": true
+   }
+  ],
+  "final": {
+   "m4_probe_dml_dup": [
+    {
+     "probe_id": 1,
+     "sentinel": "sentinel",
+     "nonce": "20261204112023"
+    }
+   ],
+   "m4_probe_dml_uniq": [
+    {
+     "probe_id": 1,
+     "sentinel": "sentinel",
+     "nonce": "20261204130123"
+    }
+   ]
+  },
+  "sentinel_intact_after_restore": true
+ },
+ "classification": {
+  "sql_guard_layer": "全部 DML/DDL 静态拒绝（既有离线回归 21/21 之守卫断言，本轮未变）",
+  "db_grants_layer": "M4 app 仅 3 视图 SELECT_PRIV；表级 DELETE/INSERT/UPDATE 均无授权",
+  "engine_layer_observed": {
+   "delete_noop_where_1eq0": "OK（no-op 被接受）",
+   "delete_nonempty_rows": "denied",
+   "insert": "denied",
+   "update": "denied",
+   "data_actually_changed_by_app": false
+  },
+  "statement": "应用层 sql_guard 全部拒 DML；DB grants SELECT only；引擎层按本实测分列（DELETE 语句可能被接受：no-op 或——若上表 data_actually_changed=true——对非空行构成有效写路径）——不再称引擎 DML 全拒"
+ },
+ "rows_before_app_attempts": {
+  "m4_probe_dml_dup": [
+   {
+    "probe_id": 1,
+    "sentinel": "sentinel",
+    "nonce": "20261204112023"
+   }
+  ],
+  "m4_probe_dml_uniq": [
+   {
+    "probe_id": 1,
+    "sentinel": "sentinel",
+    "nonce": "20261204112030"
+   }
+  ]
+ },
+ "m4_03_decision": "当前观察：DELETE 语句被引擎接受但无实际数据变化（no-op），INSERT/UPDATE 被拒 → M4-03 装载前仍须按 NB-01 在装载前后复跑本探针"
+}

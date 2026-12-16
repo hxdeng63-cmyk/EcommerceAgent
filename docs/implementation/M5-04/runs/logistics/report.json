@@ -1,0 +1,247 @@
+{
+ "contract": "commerce_m5/report_chart@1",
+ "task_id": "ct_m504finallo0001",
+ "chain": "logistics_bad_review",
+ "generated_at_utc": "2026-12-05T07:51:17+00:00",
+ "status": "complete_verified",
+ "data_versions": {
+  "kb_version": "commerce-m5-kb-v1",
+  "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+  "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+  "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+  "kb_release_seq": 4,
+  "kb_manifest_sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7"
+ },
+ "sql_refs": [
+  {
+   "ref": "SELECT COUNT(*) AS eligible_orders,\n       SUM(o.score_rated) AS rated_orders,\n       SUM(1 - o.score_rated) AS unrated_orders,\n       SUM(CASE WHEN o.rep_review_score_d04 BETWEEN 1 AND 2 THEN 1 ELSE 0 END) AS bad_1_2_orders,\n       AVG(o.rep_review_score_d04) AS avg_rep_score_raw,\n       SUM(o.m13_eligible) AS m13_eligible_orders,\n       SUM(CASE WHEN o.late_group = 'late' THEN 1 ELSE 0 END) AS late_orders_full,\n       SUM(CASE WHEN o.late_group = 'on_time' THEN 1 ELSE 0 END) AS on_time_orders_full,\n       SUM(CASE WHEN o.late_group = 'late' THEN 1 ELSE 0 END)\n         - SUM(CASE WHEN o.late_group = 'late' AND o.score_rated = 1 THEN 1 ELSE 0 END) AS late_unrated,\n       SUM(CASE WHEN o.late_group = 'on_time' THEN 1 ELSE 0 END)\n         - SUM(CASE WHEN o.late_group = 'on_time' AND o.score_rated = 1 THEN 1 ELSE 0 END) AS on_time_unrated,\n       SUM(CASE WHEN o.late_group = 'late' AND o.score_rated = 1 THEN 1 ELSE 0 END) AS late_rated,\n       SUM(CASE WHEN o.late_group = 'on_time' AND o.score_rated = 1 THEN 1 ELSE 0 END) AS on_time_rated,\n       SUM(CASE WHEN o.late_group = 'late' AND o.rep_review_score_d04 BETWEEN 1 AND 2 THEN 1 ELSE 0 END) AS late_bad,\n       SUM(CASE WHEN o.late_group = 'on_time' AND o.rep_review_score_d04 BETWEEN 1 AND 2 THEN 1 ELSE 0 END) AS on_time_bad\nFROM commerce_dw.m4_v_order_scope o\nWHERE o.is_delivered = 1\n\n  AND o.purchase_ym = '2018-07'\n  AND o.customer_state IN ('SP')\n  AND o.purchase_ts >= '2018-07-01 00:00:00'\n  AND o.purchase_ts < '2018-08-01 00:00:00';",
+   "sha256": "c8c15bd16539af01629b9965334d13d51b009eb2f2286c71091db1901164d035",
+   "template": "m4_stats_cohort.sql"
+  }
+ ],
+ "stats": {
+  "_filters": {
+   "requested": {
+    "months": [
+     "2018-07"
+    ],
+    "states": [
+     "SP"
+    ],
+    "categories": [],
+    "window": {
+     "start": "2018-07-01",
+     "end_exclusive": "2018-08-01"
+    },
+    "compare_groups": [
+     "late",
+     "on_time"
+    ]
+   },
+   "applied": {
+    "months": [
+     "2018-07"
+    ],
+    "states": [
+     "SP"
+    ],
+    "categories": [],
+    "logistics_groups": [
+     "late",
+     "on_time"
+    ],
+    "window": {
+     "start": "2018-07-01",
+     "end_exclusive": "2018-08-01"
+    }
+   },
+   "rejected": []
+  },
+  "late": {
+   "bad_review_rate_m16_d04": {
+    "value": 0.4742,
+    "numerator": 46,
+    "denominator": 97,
+    "rate_4dp": "0.4742",
+    "unrated": 3,
+    "exploratory": false,
+    "unit": "ratio"
+   }
+  },
+  "on_time": {
+   "bad_review_rate_m16_d04": {
+    "value": 0.0801,
+    "numerator": 208,
+    "denominator": 2597,
+    "rate_4dp": "0.0801",
+    "unrated": 15,
+    "exploratory": false,
+    "unit": "ratio"
+   }
+  },
+  "delta": {
+   "percentage_points_late_minus_on_time": {
+    "value": 39.4134,
+    "unit": "percentage_points"
+   }
+  },
+  "orders": {
+   "late_orders_full": {
+    "value": 100,
+    "unit": "count"
+   },
+   "on_time_orders_full": {
+    "value": 2612,
+    "unit": "count"
+   }
+  }
+ },
+ "evidence": {
+  "review_citations": [
+   {
+    "review_key": "rk_012b61c7593e34f5_012231",
+    "order_id": "01cce1175ac3c4a450e3a0f856d02734",
+    "raw_review_score": 2,
+    "doc_id": "062090cb3b1a4c28af1c4b50abca98fb",
+    "chunk_id": "0007f28e5586e2ea",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "source_data_version": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+    "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+    "content_sha256": "6f0543998b7e24c217e87d5529df62b679b1d491c88c824ae041c0c877b55214",
+    "text_pt": "Recebi só metade dos prod\nRecebi metade dos produtos",
+    "similarity": 0.23612820065986803,
+    "vector_similarity": 0.787094,
+    "term_similarity": 9.426686579326656e-10
+   },
+   {
+    "review_key": "rk_012b61c7593e34f5_062365",
+    "order_id": "4d800ff31c8c5d493ba7137dbf5b45b7",
+    "raw_review_score": 5,
+    "doc_id": "f12fdc1b111c46e6a20c268be1e0b551",
+    "chunk_id": "b258a7594bfa0d26",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "source_data_version": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+    "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+    "content_sha256": "432b89e081462c4b49064d0333126a12df3527526eb20c4b119fa0280bc7b882",
+    "text_pt": "recomendo\nchegou antes do prazo",
+    "similarity": 0.23584431065986805,
+    "vector_similarity": 0.7861477,
+    "term_similarity": 9.426686579326656e-10
+   },
+   {
+    "review_key": "rk_012b61c7593e34f5_014079",
+    "order_id": "c1fccaa7401a0afd72cf89d7c2f806df",
+    "raw_review_score": 3,
+    "doc_id": "79e2bb42e79b44d9b1bfde4e8358b912",
+    "chunk_id": "899ba18570e0c126",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "source_data_version": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+    "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+    "content_sha256": "c78779ffd40ade86a37d9c3da656ae6829fdf22c7754e6b2d0c5f280d98e91ed",
+    "text_pt": "entrega demorada\nrecebi dentro do prazo e correto, porem poderia ser mais rápido este atendimento.\ndo resto ok",
+    "similarity": 0.23526388565986806,
+    "vector_similarity": 0.78421295,
+    "term_similarity": 9.426686579326656e-10
+   },
+   {
+    "review_key": "rk_012b61c7593e34f5_071254",
+    "order_id": "e66785759d87e2a80e8cc70ddd861f36",
+    "raw_review_score": 5,
+    "doc_id": "848d1afe14074fed996d95a89ce726ee",
+    "chunk_id": "60e38de9beea9ecf",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "source_data_version": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+    "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+    "content_sha256": "6559b956fd0d5e5fc1706be5abce1e7736ef5db9d4d5ac6633f0e09518994707",
+    "text_pt": "otimo\nrecebi ate antes do prazo previsto ! e de acordo com o produto comprado , obrigado e Deus abençoe , ok ?",
+    "similarity": 0.23310697865986804,
+    "vector_similarity": 0.77702326,
+    "term_similarity": 9.426686579326656e-10
+   },
+   {
+    "review_key": "rk_012b61c7593e34f5_071878",
+    "order_id": "851ca56d98d52355e12410122fe07fa6",
+    "raw_review_score": 1,
+    "doc_id": "1d17b8edda8e4d32aedc8731fac052eb",
+    "chunk_id": "1185a104ddbf0320",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "source_data_version": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+    "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+    "content_sha256": "566aa17170806c5f222984e322f508bc82b3efa69f80f8d0b49272ecca23fa52",
+    "text_pt": "Não recebi\nAinda não recebi",
+    "similarity": 0.23197975265986803,
+    "vector_similarity": 0.77326584,
+    "term_similarity": 9.426686579326656e-10
+   },
+   {
+    "review_key": "rk_012b61c7593e34f5_083922",
+    "order_id": "ab75125adb0d56e4a58e073b90b7b6c6",
+    "raw_review_score": 3,
+    "doc_id": "4305a1e06cb14d4ab49c0566edbd8acc",
+    "chunk_id": "e4baaa393b758b27",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "source_data_version": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+    "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+    "content_sha256": "51077da1898bf76e2086b8f89f066da8789107af928365f8172232365da972f8",
+    "text_pt": "Excelente\nAtendimento de acordo",
+    "similarity": 0.23012614865986802,
+    "vector_similarity": 0.76708716,
+    "term_similarity": 9.426686579326656e-10
+   },
+   {
+    "review_key": "rk_012b61c7593e34f5_055577",
+    "order_id": "167d27116a1c2e0290a505e98f352c3c",
+    "raw_review_score": 5,
+    "doc_id": "6793a9d11fec4167bb3cbcaa824dd8f5",
+    "chunk_id": "e179e22ad2bbfe18",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "source_data_version": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+    "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+    "content_sha256": "0dfaac60308a2b4a5a1e1a6eeec5825e65d25ff420d9ba58ed5a97e4ca7684d6",
+    "text_pt": "Muito bom perfeito\nA minha entrega chegou antes do prazo estabelecido o relógio foi do meu agrado muito obrigada estou muito feliz bjs.",
+    "similarity": 0.22937802065986804,
+    "vector_similarity": 0.7645934,
+    "term_similarity": 9.426686579326656e-10
+   },
+   {
+    "review_key": "rk_012b61c7593e34f5_083447",
+    "order_id": "7e9c655f89ac314e5a2d5fe87c63df1d",
+    "raw_review_score": 5,
+    "doc_id": "acd8f6a577be444487ab854d60cc7b24",
+    "chunk_id": "f6e33ed09218285e",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "source_data_version": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+    "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+    "content_sha256": "429658becc87336a1eb98dda00b424e157c09e24190b0fa2024b10fb12664c26",
+    "text_pt": "Muito legal\nProduto ótimo entrega antes do esperado",
+    "similarity": 0.22886373965986803,
+    "vector_similarity": 0.76287913,
+    "term_similarity": 9.426686579326656e-10
+   }
+  ],
+  "coverage": {
+   "candidates_total_incl_empty_text": 2703,
+   "indexed_candidates": 18,
+   "coverage_ratio_raw": "0.006659267480577136514983351831",
+   "loaded_sanitized_nonempty": 18,
+   "full_source_nonempty_count": null
+  }
+ },
+ "limitations": [
+  "M16 为订单级 D04 代表评分口径；观察关联非因果",
+  "评论证据仅 ≤800 已索引候选；覆盖率分列",
+  "全量原文非空 flag 未投影（full_source_nonempty_count=null）"
+ ],
+ "markdown_ref": "Temp\\m5_04_runs\\final_logistics\\report.md",
+ "chart_dataset_refs": [
+  "Temp\\m5_04_runs\\final_logistics\\charts.json"
+ ]
+}

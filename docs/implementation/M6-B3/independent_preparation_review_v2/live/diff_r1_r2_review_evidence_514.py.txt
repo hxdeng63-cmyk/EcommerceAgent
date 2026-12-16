@@ -1,0 +1,24 @@
+--- r1_archived/services/review_evidence_514.py
++++ r2/services/review_evidence_514.py
+@@ -370,13 +370,18 @@
+         if pages >= max_pages:
+             raise EvidenceRefused("PAGINATION_CAP", str(max_pages))
++    # RC5/B-5：map 行必须在 adapter 内按 (index_version, corpus_version) 等值过滤后再 keyset 分页（iv 作为参数**显式**传入）；
++    # 本函数再逐行断言两版本都等于 pin（adapter 若未过滤 → cross_version_row 拒绝），同一 review_key 出现两条 map 行 → 拒绝（绝不静默覆盖）。
+     after, pages = "", 0
+-    n_map = 0
++    n_map, seen_map = 0, set()
+     while True:
+         got = map_reader(iv, cv, after, page_size)
+         pages += 1
+         for r in got:
++            k = str(r.get("review_key"))
+             if r.get("corpus_version") != cv or r.get("index_version") != iv:
+-                raise EvidenceRefused("CROSS_VERSION_ROW", _masked(str(r.get("review_key"))))
+-            k = str(r["review_key"])
++                raise EvidenceRefused("CROSS_VERSION_ROW", _masked(k))
++            if k in seen_map:
++                raise EvidenceRefused("MAP_ROW_DUPLICATE", _masked(k))
++            seen_map.add(k)
+             if k in rows:
+                 rows[k].update({"index_doc_id": r.get("doc_id"), "index_chunk_id": r.get("chunk_id"), "index_version": iv,

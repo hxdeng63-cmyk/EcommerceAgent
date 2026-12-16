@@ -1,0 +1,5 @@
+你是 DV-01 同一 DSH-pro。本回合做定点设计补充。阅读本任务末尾绑定的 DV-01-review-2。其唯一阻断是引用不存在的 ReleaseExecutor；先前三项阻断已在修订3设计层关闭。保留 revision3 及既有证据原字节。不要重写整份设计或重跑数据。在 docs/implementation/DV-01/revision4/ 只交付 design_addendum.json、execution_report.json/.md、evidence_manifest.json。
+
+1. 将修订3的 release_ext 小节替换为明确的新编排与实有复用点。读取 etl/d06_release.py，核对实际签名；实有可考虑 RealAdapter、plan_new_defs、build_journal、plan_release、check_dependency_graph_consistency、atomic_write_json、gate_write、restore_from_journal 及 _classify 等。列每个可复用函数的旧约束及新编排的分叉。旧 run_publish/recover/rollback 是受旧身份、五视图和内部开门时序约束的入口，不能对扩展 manifest 调用或依赖不存在的注入机制。新协调器负责扩展校验和跨依赖切换、journal 与故障恢复。回退先在门关闭时核验旧定义/字节与 SQL，再开门做业务入口复验，失败立即重新关闭。计划覆盖 v2 视图、语料索引/KB 的真实依赖及备份。未实施/未演练部分列为发布阻断，DV-02 仅隔离构建。
+2. Root 决定候选专用只读客户端及模板可作为新增文件。将会改变物理数据的 loader/转换及实际渲染输入纳入扩展身份。独立实现清单取实际 SHA 与整套预期键逐项相等，九源表名和源 SHA 必须精确全量，不能把键存在当字节相符。保持旧源、immutable 报告和仓库不变，不增任意代次。语料索引的重绑定通过实际组合演练前不得激活。
+3. 用已核实的数字和 SHA 引用 revision3、前两轮审批与补证。引用具体文件和实际函数签名即可，无需新增 SQL，无须实现候选。保持首次和第二次负面审批不变。execution_report.json 含 producer_session、actual_turn、ready_for_review、blocking_findings。evidence_manifest.json 继续用 evidence_files/read_only_inputs_fingerprinted，记录 path、bytes、sha256。只写 revision4 目录，报告写完停写并结束。

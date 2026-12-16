@@ -1,0 +1,98 @@
+{
+ "record_type": "m6_b3_preparation_contract",
+ "stage": "M6-B3",
+ "phase": "preparation",
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "actual_turn": 5,
+ "candidate": {
+  "acceptance_rule": "m6-accept-v1",
+  "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+  "chunk_spec": "m6-chunk-v1: content = header('review_key=<k>|order_id=<o>|review_score=<s>|sanitized_version=<v>') + '\\n' + sanitized_text; one review per chunk; doc_name = 'm6r_' + review_key",
+  "metadata_rule": "m6-metadata-v1",
+  "pointer_version": "m6-release-pointer-v2 (candidate m4_release m6 section)",
+  "pin_namespace": "kb514_reviews"
+ },
+ "review_id_key_duplicate_policy": {
+  "same_key_duplicate": "keep first by source_ordinal; others excluded+counted",
+  "same_key_conflict": "whole key excluded+counted",
+  "review_id_shared": "kept (independent review events); flagged+counted; never merged",
+  "identical_content": "kept; flagged content_duplicate_of=group anchor; counted"
+ },
+ "text_rules": [
+  "empty_text (title & message empty) excluded",
+  "placeholder_only (only mask tokens after de-masking) excluded",
+  "residual_pii (DS02 regex residual >0) excluded",
+  "DS02/m4_corpus_common sanitizer immutable; sanitized_version m4san1_* unchanged"
+ ],
+ "association": "review_key ↔ DW514 m4_v_review_evidence via existing readonly factory + existing sql_guard (f92 ten, explicit allowed_views + app_db); review_id/order_id/score/timestamps must match; not_in_dw / association_mismatch excluded+counted",
+ "identity_separation": {
+  "raw_source": "Olist CSV sha 012b61c7… (review_key prefix) + DS02 JSONL shas",
+  "dw_parent": "registry20.parent_514 (db/data_version/manifest sha) — DV 514",
+  "corpus": "content-addressed corpus_version",
+  "index": "content-addressed (plan.index_version)",
+  "legacy_800_d6": "b1bc516f… preserved as-is (not rewritten to 514); all 800 legacy keys are inside the accepted set"
+ },
+ "api": {
+  "corpus": [
+   "build_corpus(repo, out_dir, *, connection_factory, guard, dw_parent, batch_size)",
+   "independent_rebuild(repo, corpus_dir, *, dw_rows)",
+   "evaluate(...)",
+   "plan_batches(...)",
+   "guard_f92(...)"
+  ],
+  "metadata": [
+   "parent_identity(dw_parent)",
+   "index_identity(...)",
+   "planned_statements()",
+   "Grant.load/require",
+   "load_m6_profile",
+   "make_reader_factory/make_writer_factory",
+   "read_version_rows",
+   "plan_load",
+   "apply_load",
+   "plan_index_actions"
+  ],
+  "release (candidate m4_release m6 section)": [
+   "issue_authority",
+   "verify_authority",
+   "write_version",
+   "read_version",
+   "read_version_with_authority",
+   "read_current",
+   "move_current",
+   "before_after_drift"
+  ],
+  "reader": [
+   "load_corpus_v2_pinned(version_state, text_reader, map_reader, ...)"
+  ],
+  "selector": [
+   "reviews_pin(...)",
+   "PIN_NAMESPACES += kb514_reviews"
+  ],
+  "cli": [
+   "m6_reviews_cli build-corpus|plan|apply|index|read",
+   "m4_corpus_load main (dry-run)",
+   "m4_build_index main (plan/refuse)",
+   "m4_corpus_sample main (--build-full-corpus only)"
+  ]
+ },
+ "acceptance_contract_mapping": {
+  "A1": "review_key is the canonical stable identity; review_id non-uniqueness must not silently merge different reviews. Distinguish exact same-key duplicate, same-key conflicting payload, and identical content under different keys/orders. Deterministic documented policy and exclusion/conflict counts.",
+  "A2": "Explicit normalization, PII masking and after-mask nonempty/placeholder-only rule; m4_corpus_common and DS02 sanitizer remain immutable; if new rules needed use a new rule version in candidate source. No raw unsanitized text in logs/artifacts. Store source and sanitized hashes distinctly.",
+  "A3": "accepted_keys equals actual normalized/deduplicated/associated/sanitized acceptance set, not42687/42697/40968 by assumption. Reconcile all raw/eligible/rejected/duplicate/conflict counts. Persist sorted accepted_keys, manifest identity, per-batch2000 key/chunk-body mapping and SHA.",
+  "A4": "Index content identity separate from later server-assigned dataset/doc/chunk IDs; never fabricate public IDs. Actual new metadata/index population remains zero/unapplied in this phase.",
+  "A5": "New metadata tables keyed by corpus_version/review_key and index identity, with independent reader/writer identities and exact object privileges; f92 unchanged. Plan preflight rejects foreign existing account/schema/dataset or wrong host/parent. Admin initialization only in a later separately reviewed root grant, never a fallback application factory.",
+  "A6": "No old sanitized_text DELETE, old index_map replacement, old dataset mutation, old global gate/pointer movement. New canonical/version directories only named in future plan, not written now. All candidate releases/tests in assigned output/scratch.",
+  "A7": "Version-specific pointer/manifest/binding and approved authority chain; explicit old/new pin verification independent of mutable global pointer. Reject forged unapproved self-consistent version tuple, bad parent, wrong corpus/index/dataset, corruption, path escape or cross-version metadata rows.",
+  "A8": "Preserve actual approved legacy800 source/D6 identity and DW514–KB53–index800 compatibility chain; do not assume all legacy source_data_version fields equal current parent. Distinguish raw source identity, DW parent, corpus/index identity.",
+  "A9": "Test old pin and new candidate pin coexistence when fixture global pointer moves; old version stays readable; new failed batches never become published/default. All fixture pin/SQLite/release trees isolated, never output/unified or canonical runtime pins.",
+  "A10": "Bounded pagination and deterministic per2000-key recovery; one review per chunk with correct header/body/source SHA, exact batch mapping and public count verification specified for next phase. Failed attempts retained; no overwrite of earlier published state. Plan actual >=2% and>=40 privacy/content/mapping sample after real indexing.",
+  "A11": "Do not use KB53 publisher for comments. Copy/evolve actual DS02/common->sample->corpus_load->build_index pipeline. Candidate API imports and explicit repo/release parameters must run in own process; never alter live app sys.path/modules.",
+  "A12": "New execution entry defaults to dry-run/refusal absent exact root grant, before any admin/RF connection or mutation. Fixture tests prove zero calls without grant and deny legacy-target operations. No embedded secrets, broad root SQL, automatic old-table cleanup or silent profile fallback."
+ },
+ "execution_flags": {
+  "execution_approved": false,
+  "metadata_execution_approved": false,
+  "ragflow_execution_approved": false
+ }
+}

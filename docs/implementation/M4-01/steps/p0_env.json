@@ -1,0 +1,68 @@
+{
+ "stage": "P0_env_and_transport",
+ "at": "2026-12-04T09:14:56+08:00",
+ "llm_config": {
+  "env_files_parsed": [
+   "E:\\python\\code\\MultiAgent\\deploy\\doris\\.env.local",
+   "E:\\python\\code\\MultiAgent\\.env"
+  ],
+  "env_key_names_found": [
+   "DORIS_APP_PASSWORD",
+   "DORIS_APP_USER",
+   "DORIS_BE_HTTP_PORT",
+   "DORIS_ETL_PASSWORD",
+   "DORIS_ETL_USER",
+   "DORIS_HOST",
+   "DORIS_HTTP_PORT",
+   "DORIS_PROJECT",
+   "DORIS_QUERY_PORT",
+   "DORIS_ROOT_PASSWORD",
+   "LLM_QWEN_MAX",
+   "MYSQL_CHARSET",
+   "MYSQL_DATABASE",
+   "MYSQL_HOST",
+   "MYSQL_PASSWORD",
+   "MYSQL_PORT",
+   "MYSQL_TIMEOUT",
+   "MYSQL_USER",
+   "OPENAI_API_KEY",
+   "OPENAI_BASE_URL",
+   "RAGFLOW_API_KEY",
+   "RAGFLOW_API_URL",
+   "TAVILY_API_KEY"
+  ],
+  "openai_api_key_present": true,
+  "openai_base_url_in_env_files": "https://axonhub.yijingcv.cn/v1",
+  "llm_model_in_env_files": "glm-5.3-flash",
+  "resolved_base_url": "https://axonhub.yijingcv.cn/v1",
+  "resolved_base_url_source": "env files OPENAI_BASE_URL",
+  "resolved_model": "glm-5.3-flash",
+  "resolved_model_source": "env files LLM_QWEN_MAX"
+ },
+ "env_files_mtime_note": "键值不记录；仅键名。文件 mtime 见 execution_report 命令实录",
+ "process_proxy_env_vars": {},
+ "reachability_probe": {
+  "host": "axonhub.yijingcv.cn",
+  "port": 443,
+  "tcp_direct": {
+   "ok": true,
+   "latency_ms": 0
+  },
+  "urllib_default_proxy_path": {
+   "ok": false,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1000)>",
+   "url_path": "/models"
+  },
+  "urllib_forced_direct": {
+   "ok": false,
+   "error": "HTTPError: HTTP Error 401: Unauthorized",
+   "url_path": "/models"
+  },
+  "urllib_getproxies": {
+   "http": "http://127.0.0.1:7897",
+   "https": "http://127.0.0.1:7897",
+   "ftp": "http://127.0.0.1:7897"
+  }
+ },
+ "d07_repro_note": "monthly_query.run_nl_eval 仅读 deploy/doris/.env.local + .env；本阶段逐字复刻其解析逻辑。已实测 .env=32 行 bare-LF(0x0A×32, 0x0D×0)、13 个 kv 键（含 OPENAI_BASE_URL/LLM_QWEN_MAX/RAGFLOW_API_URL/TAVILY_API_KEY）；PowerShell5.1 Get-Content(ANSI 解码)只见 27 行/8 键——对 .env 的 PS 审计会漏键，Python(dotenv/splitlines)视图为准。冻结 nl_intent_eval.json(model_configured=true) 与此一致：配置一直在，失败在传输层（注册表代理）"
+}

@@ -1,0 +1,126 @@
+--- snapshot/agent/unified/conversation.py
++++ agent/unified/conversation.py
+@@ -51,5 +51,6 @@
+                  *, capability: CommerceAnalysisCapability | None = None,
+                  knowledge_factory=None, model_name: str | None = None,
+-                 dispatcher=None, recover: bool = True):
++                 dispatcher=None, recover: bool = True,
++                 orchestrator=None):
+         self.root = Path(conversations_root)
+         self.conversation_id = validate_conversation_id(
+@@ -65,4 +66,8 @@
+         self.knowledge_factory = knowledge_factory
+         self.model_name = model_name
++        # U3-01 默认入口编排钩子：orchestrator(session, ctx, budget, deadline) -> out
++        # （context.resolve_turn 判为 mixed/research 的轮次经此进入既有能力组合；
++        # 同一轮 owner 预算/同一绝对 deadline；None=未接线，诚实回执）
++        self.orchestrator = orchestrator
+         self._init_turns()
+ 
+@@ -144,4 +149,9 @@
+         ctx = resolve_turn(history, user_text, force_action=force_action)
+         out: dict = {"context": ctx.as_dict(), "conversation_id": self.conversation_id}
++        # ---- U3-01 默认入口：能力组合轮次（mixed=两阶段 Supervisor；research=研究
++        # 子层）仍先经持久历史→resolve_turn，再交编排钩子；原话/补全问题/条件/任务
++        # 状态/已验证引用逐 turn 持久化（不绕过 resolve_turn、不靠 UI 伪装多轮） ----
++        if ctx.action in ("mixed", "research"):
++            return self._ask_orchestrated(ctx, out, budget, deadline)
+         if ctx.action == "unsupported":
+             self._persist(ctx)
+@@ -243,4 +253,96 @@
+         return out
+ 
++    # ---- U3-01 能力组合轮次 ----
++    def _ask_orchestrated(self, ctx: TurnContext, out: dict, budget, deadline) -> dict:
++        """mixed/research 轮：编排钩子以本轮 owner 预算/截止执行，结果回填并持久化。
++
++        编排一旦开始，其后任意异常（编排本身/结果处理/最终落库/失败落库再失败）
++        一律标记 orchestrated_turn：运行时不得整轮自动重试、不得再次调用编排或
++        submit（U3-01-PRE-03）。错误原样上抛（不吞错、不假成功）；已产生的子任务
++        与引用留在各自持久库，异常对象携带其 child_task_id 供回执透出。"""
++        if self.orchestrator is None:
++            self._persist(ctx, state="failed")
++            out.update({"action": ctx.action, "state": "failed",
++                        "task_id": None, "error": "ORCHESTRATOR_MISSING"})
++            return out
++        try:
++            return self._ask_orchestrated_inner(ctx, out, budget, deadline)
++        except Exception as e:  # noqa: BLE001 — 编排开始后任何异常均禁止整轮重试
++            e.orchestrated_turn = True
++            raise
++
++    def _ask_orchestrated_inner(self, ctx: TurnContext, out: dict, budget,
++                                deadline) -> dict:
++        try:
++            res = self.orchestrator(self, ctx, budget, deadline) or {}
++        except Exception as e:  # noqa: BLE001 — 失败轮同样落库（落库失败不掩盖原错）
++            ctx.detail = {**ctx.detail, "orchestrator_error":
++                          str(getattr(e, "code", None) or type(e).__name__)[:64]}
++            try:
++                self._persist(ctx, state="failed")
++            except Exception as pe:  # noqa: BLE001
++                ctx.detail = {**ctx.detail, "failed_turn_persist_error":
++                              f"{type(pe).__name__}: {str(pe)[:120]}"}
++            raise
++        res = {k: v for k, v in res.items() if k != "context"}
++        summary = res.get("commerce_summary") or {}
++        task_id = summary.get("task_id")
++        state = summary.get("state")
++        if summary.get("verified") and summary.get("result_ref"):
++            ctx.verified_result_refs = [{
++                "child_task_id": task_id,
++                "result_ref": summary.get("result_ref"),
++                "report_sha256": summary.get("report_sha256"),
++                "state": state, "owner_turn_id": summary.get("budget_owner"),
++                "capability": "commerce_analysis_agent",
++                "outcome": summary.get("outcome")}]
++        elif task_id:
++            # 未验证/未成功的真实子任务引用同样保留（可续接、可核状态）
++            ctx.verified_result_refs = [{
++                "child_task_id": task_id, "result_ref": summary.get("result_ref"),
++                "report_sha256": summary.get("report_sha256"), "state": state,
++                "owner_turn_id": summary.get("budget_owner"),
++                "capability": "commerce_analysis_agent",
++                "outcome": summary.get("outcome"), "verified": False}]
++        sources = []
++        for s in (res.get("sources") or [])[:6]:
++            if isinstance(s, dict):
++                sources.append({k: s.get(k) for k in (
++                    "kind", "doc_id", "publisher", "original_url", "archive_url",
++                    "url", "title", "published_at", "published_date",
++                    "event_period", "retrieved_at", "content_sha256") if s.get(k)})
++        ctx.detail = {**ctx.detail, "routed": res.get("routed"),
++                      "research_sources": sources,
++                      "guard_status": (res.get("guard") or {}).get("status")}
++        if state == "awaiting_clarification":
++            # U3-01-PRE-02：真实子任务澄清态 → 持久 pending + 原混合意图挂起
++            # （下一轮仅补月份即恢复 mixed；不只保存 state 字段）
++            ctx.clarify_pending = True
++            ctx.pending_clarification = {
++                "topic": "mixed",
++                "code": str(summary.get("error_code") or "MISSING_MONTH"),
++                "message": "经营分析子任务等待补充统计月份",
++                "deferred_question": (ctx.resolved_question if ctx.resolved_question
++                                      != ctx.raw_question else ctx.raw_question),
++                "resolved_question": ctx.resolved_question,
++                "needs": list((ctx.detail or {}).get("needs") or []),
++                "child_task_id": task_id, "state": state}
++        try:
++            self._persist(ctx, task_id=task_id, state=state)
++        except Exception as pe:  # noqa: BLE001 — 已执行子任务不得因落库失败被重跑
++            pe.orchestrated_child_task_id = task_id
++            raise
++        out.update(res)
++        out["action"] = ctx.action
++        out["entry_route"] = "conversation_orchestrated"
++        out["task_id"] = task_id
++        out["state"] = state
++        if ctx.clarify_pending:
++            out.update({"clarified": True,
++                        "clarification": ctx.pending_clarification,
++                        "clarification_message":
++                            "缺少统计月份，请补充要查看的年月（例如：2018年6月）。"})
++        return out
++
+     def shutdown(self) -> None:
+         dispatcher = getattr(self.capability, "dispatcher", None)

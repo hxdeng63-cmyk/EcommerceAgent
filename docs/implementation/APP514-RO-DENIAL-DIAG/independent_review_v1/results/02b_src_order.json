@@ -1,0 +1,36 @@
+{
+  "C1_delete_L175_200": [
+    "DeleteFromCommand L175:         try {",
+    "DeleteFromCommand L176:             planner.plan(logicalPlanAdapter, ctx.getSessionVariable().toThrift());",
+    "DeleteFromCommand L177:         } finally {",
+    "DeleteFromCommand L178:             ctx.setSkipAuth(originalIsSkipAuth);",
+    "DeleteFromCommand L179:         }",
+    "DeleteFromCommand L180:         executor.setPlanner(planner);",
+    "DeleteFromCommand L181:         executor.checkBlockRules();",
+    "DeleteFromCommand L182:         // if fe could do fold constant to get delete will do nothing for table, just return.",
+    "DeleteFromCommand L183:         if (planner.getPhysicalPlan() instanceof PhysicalEmptyRelation) {",
+    "DeleteFromCommand L184:             Env.getCurrentEnv()",
+    "DeleteFromCommand L185:                     .getDeleteHandler().processEmptyRelation(ctx.getState());",
+    "DeleteFromCommand L186:             return;",
+    "DeleteFromCommand L187:         }",
+    "DeleteFromCommand L188:         OlapTable olapTable = getTargetTable(ctx);",
+    "DeleteFromCommand L189: ",
+    "DeleteFromCommand L190:         // check auth",
+    "DeleteFromCommand L191:         if (!Env.getCurrentEnv().getAccessManager()",
+    "DeleteFromCommand L192:                 .checkTblPriv(ConnectContext.get(), olapTable.getDatabase().getCatalog().getName(),",
+    "DeleteFromCommand L193:                         olapTable.getDatabase().getFullName(), olapTable.getName(), PrivPredicate.LOAD)) {",
+    "DeleteFromCommand L194:             ErrorReport.reportAnalysisException(ErrorCode.ERR_TABLEACCESS_DENIED_ERROR, \"LOAD\",",
+    "DeleteFromCommand L195:                     ConnectContext.get().getQualifiedUser(), ConnectContext.get().getRemoteIP(),",
+    "DeleteFromCommand L196:                     olapTable.getDatabase().getFullName() + \".\" + Util.getTempTableDisplayName(olapTable.getName()));",
+    "DeleteFromCommand L197:         }",
+    "DeleteFromCommand L198: ",
+    "DeleteFromCommand L199:         Optional<PhysicalFilter<?>> optFilter = (planner.getPhysicalPlan()",
+    "DeleteFromCommand L200:                 .<PhysicalFilter<?>>collect(PhysicalFilter.class::isInstance)).stream()"
+  ],
+  "C2_unique_checktable_hits": [],
+  "C2_method_markers": [
+    "L247: public AbstractInsertExecutor initPlan(ConnectContext ctx, StmtExecutor executor) throws E",
+    "L259: public AbstractInsertExecutor initPlan(ConnectContext ctx, StmtExecutor stmtExecutor,",
+    "L354: private BuildInsertExecutorResult initPlanOnce(ConnectContext ctx,"
+  ]
+}

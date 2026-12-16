@@ -1,0 +1,12 @@
+你是独立 DSH-flash。审核 DV-02 停写的新代码、候选装载及真实 Doris 对账。以本任务末尾绑定的作者 CLOSED 回合、报告和停写清单为准。候选未激活，审批不覆盖生产切换。
+
+遵循用户已确认的 技术文档/CommerceAgent_V1.0_必做范围与精简执行约定_2026-12-13.md。本轮聚焦真实候选和受影响的负向路径。DV-01 已核原件通过指纹引用，不重复跑无变化的旧业务或完整 48 例。沿用实际审批标准，避免为字段小修新增无关流程。
+
+1. 审代码及运行边界。实算各文件 SHA 及完整扩展身份，验证九源、所有会改变数据的输入、实际候选库和 manifest 一致。复跑相关离线边界测试（新输出目录），检查 active、主库、其它旧库、假身份/缺键、同名前缀、故障重入均拒绝或可控恢复。生产权限、旧源与运行态不得变化。检查新版代码不会经过绑定旧版本后补标签的 CLI。
+2. 用独立真实 Doris 只读 SQL 核对候选 23 张物理表、订单/评论唯一性、同源落表、候选 DWD 最新有效评分与 D04 的差异为 0、诊断 MAX 与旧事实列的差异为 0。复算现有八项指标关键分子/分母或至少按粒度逐项核对实际查询结果，核查 14,494/98,673、98,673/4.0864、6,534/96,470。验证 113 笔旧差异均迁移至正确取值，保留核验 SQL、结果、输入版本和时间。将受控故障测试与真实构建分开。不得以 mock、旧 run 或仅跑 Python 代替真实 Doris 对账。
+3. 核对构建前后活动版本、release pointer/gate/journal、活跃视图与注册表、应用访问边界。可参考 root 已捕获的 Temp/dv_root/DV-02_prebuild_live/live_ddl.json（9 个线上视图，18 个旧候选库），只读重新核对。核验 U3 门禁与 DV-01 原始审批。不得写库、不改既有输出、不得重放任何会写入的候选构建命令。不得起停服务、修改 git 或输出凭据与敏感信息。
+4. 只写 docs/implementation/reviews/DV-02-review-1.json/.md 和 Temp/dv_review/DV-02/review1/**。JSON 记录 stage、review_id、verdict、reviewer_session、actual_turn、producer_session、producer_actual_turn、report_sha256、stopped_manifest_sha256、blocking_findings、checks、fingerprints。指纹为路径映射至实算 SHA256，覆盖全部作者停写工件与独立复算材料。遇实际验证阻断给 fail，保留具体证据。写完正常关闭。
+
+root 在开发阶段看到的待核查点，以最终停写文件为准。曾有 rounds>1 分支直接生成 Label Already Exists/FINISHED 响应，须确认最终实现会向 FE 真查询事务与实际行数，并按每轮单列结果，不能伪造服务器回执。幂等 label 应同时关联候选目标和 chunk SHA，检查同源不同转换/代次的 label 是否有冲突。INSTALL 的目标头、连接默认库、SHOW CREATE 均须限定候选，生产视图对照旧 root prebuild 字节。批次事件不能为空冒充完成，九源和真实对象须完整对齐。查 events/loaded/sourceLogicalRows 与一次真实装载结果的一致性，包括被拒的真实失败均应保留。
+
+首轮 load_run1 因旧 DDL 缺 source_row_no 失败，后续改从主库 live SHOW CREATE 取得另外 22 张表。核验最终身份、manifest 或强校验链如何绑定这些实际 DDL，不能只绑定旧文件而使用未校验的新定义。候选 order_scope 的 rep_review_score_dwd_max 必须读新诊断列 rep_review_score_max，防止同一新字段自比较掩盖差异。DWD 对 D04 的核验应包含独立从原始有效评论排序复算和无评分的 NULL 安全比较，订单全集及唯一性要完整。

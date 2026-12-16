@@ -1,0 +1,48 @@
+{
+ "stage": "DV-01",
+ "title": "Doris 代表评分基线实测与数据版本方案（设计）",
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer": {"name": "lead", "tier": "pro", "model": "glm-5.4", "provider": "yijing"},
+ "actual_turn": {"value": 14, "basis": "DV_ROOT_NEXT.json producer_turn=14；会话公开采样「Time sampled while preparing turn 14」。最终以 root 公开 CLOSED 回合核验为准。"},
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "full_project_complete": false,
+ "u3_not_rerun": "U3 已签收（U3-04_root_adoption.json）；本回合未重跑 U3，未触碰其证据。",
+ "environment_vs_controlled": {
+  "real": "真实 Doris 只读实测（13 条 SELECT；M4 app 只读账户；operator 路径 services/m4_doris_client.execute_m4）；读前后 active pointer/gate/journal/D06 文件/M4 视图 SQL SHA 全部一致",
+  "controlled_or_not_executed": "design_proposal.json 为设计提案，未执行：未构建候选库、未发布、未写库、未改任何源/视图/active 版本"
+ },
+ "blocking_findings": [],
+ "observations_summary": {
+  "active": "active_data_version=b1bc516f5a49…8aa37；physical_db=commerce_dw_cand_gb1bc516f5a49_r01；gate=open；batch b_8f61fb4d2d721259_ebecf682；released 2026-12-04T01:21:53+08:00",
+  "baseline": "订单 99,441；rated 98,673 / unrated 768（和=总）；D04 差评 1–2 分子 14,494；均分 4.0864（与 D06 记录 M15 98,673/4.0864 完全一致）",
+  "reviews": "有效 1–5 分评论 99,224，覆盖 98,673 单；多评论订单 547（最多 3 条/单，共 1,098 条）；答复时间为空的评论 0（NULL-last 分支在本数据上未触发）",
+  "uniqueness": "review_key 唯一 99,224；review_id 非唯一（distinct 98,410，与 D04 记录的 789 重复组一致）；order_id 唯一 99,441",
+  "tie_break": "D04 规则=score_valid=1 → NULL-answer-last → answer DESC → review_key DESC（services/sql/m4_order_scope.sql 与 etl/d06_transform_dq.py L240-244 已批实现）；在视图列上独立复算：98,673/98,673 全匹配。D04 旧参考 SQL 用 review_answer_timestamp DESC, review_id DESC（无 NULL-last，键=非唯一的 review_id）；现行为 review_key，更稳。",
+  "rep_vs_dwd_max": "DWD dwd_fact_order.rep_review_score = MAX(review_score)（L634），非 D04：113 单不同（全部 rep<MAX；Δ -1:45/-2:25/-3:21/-4:22），M16 分子差 57（14,494 vs 14,437），率 0.1469 vs 0.1463（分母同 98,673），均分差 0.0025；bad_max_good_d04=0（MAX 从不把 D04 的差评标为好）",
+  "controls": "2018-06 月：6,167 单，rep_ne_max=0，bad 662；watches_gifts（全部状态）：5,624 单，rep_ne_max=3，bad 848 vs 847。U3 的 watches 口径为 is_delivered=1（5495/5454/747/0.1370），范围不同非矛盾。",
+  "what_is_already_correct": "稳定视图 m4_v_order_scope.rep_review_score_d04 已是 D04；M16/M15/M13 端点均读该视图，业务数字未受 DWD MAX 缺陷影响；DWD MAX 仅作诊断列透传且已标注。"
+ },
+ "design_summary": "见 design_proposal.json：data_version=sha256(12 项 identity_inputs)（非仅源 CSV）；DWD 修正落在 transform/ddl → transform_semantic/ddl_template 哈希变 → 新 dv 天然不碰撞；残余碰撞风险（只改视图层不改 transform）用规则 A–D 封堵（新增 dwd_semantic_sha256 identity 输入）；候选库 commerce_dw_cand_g{dv16}_r01 隔离构建；发布/回退全复用 etl/d06_release.py + release_journal.old_view_defs；激活依赖：候选 M4 视图/注册表 → 对账 → 切 5 视图+pointer → 重生成 active 侧 m4/d07/KB 版本字段 → U3 抽样回归；拒绝条件含 must-equal（M16 98,673/14,494/0.1469、M15 98,673/4.0864、M13/M01/M02/M04/M10/M11 不变）与 must-change（DWD vs D04 diff 113→0；MAX 列原样保留）。",
+ "boundaries": {
+  "not_done": ["未执行任何候选构建/发布/写库", "未改 D06/D07/M4/M5/U1/U2/U3 证据、代码、SQL、稳定视图、active 版本", "未起停服务", "未提交 git", "未重跑会原地覆盖历史结果的脚本"],
+  "not_claimed": ["不宣称新版已发布", "不宣称 DWD 已修正", "不扩大 8/20 指标覆盖"],
+  "blocked": "无。SHOW CREATE VIEW 被 guard 正确拒绝（仅 SELECT），视图定义以仓库 services/sql/m4_*.sql 原件 SHA 为准，非阻断。"
+ },
+ "open_questions_for_root": [
+  "identity 新增键 dwd_semantic_sha256 的确定序列化范围（仅 transform 片段 or 含 DDL 文本）",
+  "M4 视图是否应纳入 D06 发布 5 视图统一切换（当前独立安装、按 active pointer 派生）",
+  "d07/KB 注册表重生成是否属 DV-02"
+ ],
+ "recompute_sql_locations": "每项合计的 SQL 原文与原始行在 docs/implementation/DV-01/doris_observation/doris_observation.json（键=order_totals_from_scope / review_fanout / multi_review_orders / uniqueness / order_uniqueness / rep_vs_max_diff / rep_vs_max_delta_hist / m16_num_denom_rep_vs_max / control_month_2018_06 / control_category_watches_gifts / tiebreak_recompute_vs_view）；脚本 Temp/dv_author/DV-01/observe_doris.py（只读；可复跑到新目录）",
+ "evidence_manifest": "docs/implementation/DV-01/evidence_manifest.json（SHA-256；不含本报告）",
+ "limitations": [
+  "m4_v_review_evidence 无 score_valid 列，有效分以 review_score BETWEEN 1 AND 5 表示（与 D04 评分域一致；若视图 score_valid 另有语义需 root 确认）",
+  "tie-break 复算在视图列上进行（非 DWD 原表），review_key 在视图内唯一，结果与视图 rep_review_score_d04 全匹配",
+  "答复时间为空的评论为 0：NULL-last 分支在当前数据上未被实际触发，其正确性只由代码审查与已批实现保证",
+  "对照品类为全部状态（非 U3 的 is_delivered 口径）",
+  "设计为提案；所有 must-equal/must-change 数值来自本回合单次真实读取"
+ ],
+ "handoff": "写完即停写；无服务启停、无数据库写入、无 git 提交。等待 root 核对实际 CLOSED 回合并绑定独立 Flash。"
+}

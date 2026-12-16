@@ -1,0 +1,117 @@
+# HANDOFF — 电商分析智能体（Olist → Doris）
+
+> 会话目标：基于 MultiAgent-Search 骨架 + Olist 巴西电商数据集，构建电商分析智能体。
+> 架构基线（**用户明确确认的仅两条**）：**Apache Doris 为最终数仓目标；本轮 MySQL 仅作临时验证阶段**。旧会话"MySQL + NL2SQL = 最终架构"的表述作废。
+> 完整技术基线：[CommerceAgent 技术方案 V1.0](技术文档/CommerceAgent_技术方案_V1.0.md)，2020 行、18 个技术章节已逐章读取；详见[技术方案同步记录](技术文档/技术方案同步记录.md)。原共享会话：<https://chatgpt.com/share/6b0f8951-f97c-83e8-9530-c9e805f65ba4>。
+> 后续数据源调研结论：[调研原文](docs/research/olist_data_sources_research_2026-12-02.txt)，已原样保存；作为完整 V1.0 的数据来源与业务扩展补充。
+> 当前执行：用户授权的十项资料当前版本均已实际取得并独立 pass，2017 投诉完整版本补采亦经 DS-09-review-3 通过。dsh-pro 执行，独立审批优先 dsh-flash、不可用时按用户授权由不同 dsh-pro 会话审批，root 负责分派/跟进/门禁与文档同步。详见[执行及审批清单](docs/data_sources/checklist.md)、[目录与审批汇总](docs/data_sources/catalog.json)。资料准备通过不等于 Doris/Agent 系统验收。
+> 当前实施（2026-12-06，北京时间）：D01—D07 7/7、M4 6/6、M3核心知识/M5双场景Web MVP 8/8均已独立通过。最终M5-07-review-3由同一原生DSH-flash终审pass；r4业务23/24（门槛22）、负向8/8、故障8/8、错误成功0；L-12模型不可用真实失败仍计分母。Doris真实只读链路、Graph/API/持久任务/UI已在本批范围内验证；人工金标/原V1完整G5/六库全量/剩12原件指标/Funnel入仓/生产集群仍未完成。详见[实际交付与技术同步](技术文档/CommerceAgent_M3-M5_实际交付与技术同步_V1.0.md)及[本批清单](docs/implementation/M5_checklist.md)。
+> 最后更新：当前生产变体cohort_v3，本地入口[http://127.0.0.1:8772/static/commerce/index.html](http://127.0.0.1:8772/static/commerce/index.html)已激活并核HTTP/资源字节；[激活记录](docs/implementation/runtime/M5_demo_cohort_v3_activation.json)。最新完整执行与审批见[报告](docs/implementation/M5-07/execution_report.json)/[审批](docs/implementation/reviews/M5-07_review.md)。历史进度文字按原时点保留，当前状态以本段、M5清单和动态台账为准。
+
+实施中的定点修复与跨阶段派发补充已归档于[指令补充索引](docs/implementation/runtime/dispatch_supplements/index.json)。该目录是root协调记录，不是独立审批；实时门禁仍以实施清单及reviews为准。
+
+## 已完成
+
+### A. 初版真实验证（v1，真实 MySQL 实测，仍然有效的事实）
+
+- **环境验证 5/5**：`.env` 全链路实测通过 — LLM（glm-5.3-flash 经 AxonHub 中转站 `axonhub.yijingcv.cn/v1`）、MySQL（root@127.0.0.1:3306，RAGFlow Docker 栈）、RAGFlow（`http://127.0.0.1`，知识库"电商"+助手"电商助手"）、Tavily、api/server.py import 链。
+- **Olist 入库 MySQL（临时验证阶段产物，非最终架构）**：[big_data/load_olist_to_mysql.py](big_data/load_olist_to_mysql.py) 初版将 9 张源表中的 8 张导入 `deep_search` 库，精确 COUNT 对账 8/8 与 CSV 一致：customers/orders 99441、order_items 112650、payments 103886、reviews 99224、products 32951、sellers 3095、translation 71。geolocation 阶段性跳过，九张源 CSV 全部保留在 [big_data/](big_data)。
+- **演示表处理**：原 demo `orders` 表改名 `demo_orders_backup`（未删除）。
+- **SQL 工具链冒烟 5/5（基于初版 db_tools）**：无 LIMIT 大表查询截断 200 行 ✓ / 自带 LIMIT 不重复包装 ✓ / 2017 年三表 join Top3 品类 ✓ / 表列表 ✓ / 表预览 ✓。
+- **未验证（与上条严格区分，至今未变）**：真实 LLM → PDF 端到端全链路（server 启动 + POST /api/task + 报告生成）**从未跑通过验证**。
+
+### B. 本轮协作修正（v2，离线回归通过；**新发布路径尚未实库回归，不得记为已实测**）
+
+- **[tools/db_tools.py](tools/db_tools.py) LIMIT 识别重写**：纯 stdlib 词法 + 括号层级识别**外层** LIMIT，修复初版可被字符串/注释/子查询绕过的问题，覆盖 CTE/UNION 等形态；仅在缺少显式外层 LIMIT 时补 200；显式外层 LIMIT（即使 >200）保留原语义——**不是所有查询统一硬上限**。
+- **[big_data/load_olist_to_mysql.py](big_data/load_olist_to_mysql.py) 发布路径重构**：先对八 CSV 做结构/非空预检 → 导暂存表并精确 COUNT + JOIN 冒烟 → 全部成功后**一次 RENAME 原子发布**（适用 MySQL8/InnoDB），demo 备份在同次发布完成；已有表保留为 `_olist_backup_<batch>_<table>`；切换前失败仅清理本轮暂存表、原表不动。批次备份待后续按需管理，本轮不删除。
+- **新增离线回归**：[tests/test_db_query_limit.py](tests/test_db_query_limit.py) + [tests/test_olist_loader.py](tests/test_olist_loader.py)。验证命令：`.\.venv\Scripts\python.exe -m unittest discover -s tests -v`；**15 项全部通过**（SQL 5 组、loader 10 项）；四文件 AST 语法检查与 `git diff --check` 通过；真实八 CSV 只读结构/非空预检及行数与初版报告一致。
+- **回归边界（如实记录）**：新增回归**未连接真实 MySQL 或 LLM、未重跑 ETL、未启动服务**。因此初版"真实八表入库 8/8 + 冒烟 5/5"与修正版"15 项离线回归"是两份独立证据，**不能混为新路径已实测**。
+- **现有集成与本轮 prompt 修改**：[agent/llm.py](agent/llm.py)、[api/server.py](api/server.py)、[tools/ragflow_tools.py](tools/ragflow_tools.py) 的既有工作区修改不归因本轮；它们与 [prompt/prompts.yml](prompt/prompts.yml) 的真实服务联调仍未完成。
+
+### C. 完整技术方案与调研同步
+
+- 用户已提供完整 V1.0 原件，18 个技术章节及结论已读取。新增[技术方案同步记录](技术文档/技术方案同步记录.md)，登记章节索引、设计契约、M0–M7/G0–G6、当前实现差距及后续调研扩展；原技术方案保持原样。
+- 当前 D01/D02 的 G0 开发范围、D03 画像与 D04 首批语义 G1 范围均已独立通过。D04 注册9个 metric_id，映射7个已实现的第7章编码，其余13个编码明确未实现；不声称全部20项指标已完成。临时 MySQL 历史验证与本轮 Doris 实施保留独立证据。
+
+### D. 十项数据采集执行与独立审批
+
+- 用户最新分工：dsh-pro 负责采集、网上检索和退修，独立审批优先 dsh-flash；flash 不可用时已明确授权另一个独立 dsh-pro 会话审批继续，无需再次确认。root 分派、跟进和放行。第 02 项由 native flash `session-cb29e111-7926-459f-96d0-f8ee600fce68` 最终通过；第 01 项既有独立审批历史保留。
+- 十项资料及实施前段的历史执行会话为原生 ds-pro/pro 的 `session-82c25d25-4600-4dba-af08-0bef6fad90ec`，沿用用户既有 pro 模型绑定 yijing/glm-5.3-flash；通过 dsh_session_prompt 派发单项及退修任务。原项目交接会话 `session-d2823714-8344-4ff4-8905-0c45b63cb328` 仅协调记忆，避免重复采集。
+- 第 01 项真实 ZIP/两 CSV 已落盘；独立 subagent 验证官方重下载逐字节一致，8,000/842 行、380 家匹配商家、5,044 条明细及 4,512 笔订单重算一致。退修后获最终 pass，匹配率 380/842=45.1306%，原商家覆盖 380/3095=12.2779%。详见[第 01 项审批历史](docs/data_sources/reviews/01_marketing_funnel_review.md)。
+- 第 02 项已获 dsh-flash 最终 pass（DS-02-review-2），99,224 条评论及上下文已核验。第 03 项经独立 pro `session-1521a1f7-f45f-4a2f-8dd8-a864c8430e24` 获最终 pass（DS-03-review-2），保留初审 fail；7 篇官方文章与修正卡片已核验。采集和审批会话不同，未改全局模型配置；当前后续项进度以清单与下方新记录为准。
+- 用户已确认第 08 项先依据现有 MySQL 临时验证库与真实 SQL 结果生成 Schema、指标文档，明确标注 Doris 待实施；不以设计 DDL 冒充已建结果。
+
+- 第 04 项已完成 DS-04-review-1/2/3 三轮独立 pro 核验与元数据收尾，最终 pass。5 份原始来源/8 篇语料/新版本地 FTS 真实且可检索；RAGFlow 原索引 8 docs/9 chunks 真实，新元数据语料待同步。查询侧曾因 embedding EOF 失败、后单次重测恢复，时点和版本均单列，不能声称全时可用或旧索引已是新版。4.072 亿 BRL 损失数字仍待证。
+- 第 05 项已获独立 pro DS-05-review-2 最终 pass，保留初审 fail；两册原 PDF、10 条指标及统计期/单位/口径/出版关系/引用/目录均核验。第 06 项经 DS-06-review-1/2/3 fail 后修正，DS-06-review-4 最终 pass；14 条款卡/21 主题索引及分条历史适用真实核验，原历史和来源证据保留。两项可读 MD 头部均已同步最终 pass。
+- 第 07 项经独立 pro `session-f4a379c5-ffc8-4b05-8c58-ff095fd86970` 四轮审批后 DS-07-review-4 最终 pass；2018 年官方微数据、字典、问卷、方法及发布指标页真实核验。巴西小数逗号权重解析、分母、问卷变量与发布指标编号映射、跨文件标签已闭环；JSON/MD 同步，保留三轮 fail。
+- 第 08 项经独立 pro `session-2352c7a9-c289-46c5-83e8-dd8a5506e467` DS-08-review-1 pass；实库 MySQL 8.0.40/deep_search 的 8 表精确计数、DDL/字段与 7 条指标 SQL 均真实复现，备份排除、geolocation 未建、无声明 FK。注册表空字段、清单陈旧自引用 hash/重复条目和数量笔误等非阻断问题保留在审批记录；不据此声称清单全条目一致。Doris/Agent 目标语义层仍未部署。
+- 第 09 项经独立 pro `session-4c69c48c-6fe2-4b15-acc1-7cb9ad0daae5` DS-09-review-3 最终 pass，保留 review-1 fail、review-2 首批 pass。turn-15 已补取后续官方完整 2017：524,499 条/38 列/全年 12 个月/零残行与无效日期，CDX 摘要、全部聚合、文档范围、隐私许可及 2018H2 未变均独立核验。旧 22,788 完整记录加 1 残片的截断件/收据保留为 excluded/forensic，不作分母。2018H2 活跃范围仍为 348,544 条；许可完整 deed unknown、无共同 Olist order_id 等边界保留。
+- 第 10 项由独立 pro `session-e33fb52a-6725-4847-988d-b7f08e651911` DS-10-review-1 初审 pass；经营与物流评价案例在真实 MySQL 重跑，漏斗案例在 SQLite 对已批 CSV 重跑并以 MySQL 核对卖家存在性，三案例及独立替代计算均一致。SQL/结构化结果/中文报告与证据卡已落盘，具体非阻断报告与工程备注见审批。Reports_KB/Analysis_KB 接入及 Agent 在线生成链路仍待实施。
+- 第 05–10 项已授权按预定逐项任务与固定独立审批模板顺序推进；采集会话可原生派发不同 pro 审查者，root 继续监控真实 job/result、维护交接与清单。执行状态记录为 `docs/data_sources/runtime/sequential_05_10_status.json`（非审批）；真实放行以对应 reviews JSON 的 pass 和审批回合结束为准。若同 cwd writer 原生硬门禁拒绝审查派发，采集者须结束回合，由 root 派审，不能绕过。
+
+## 目标方案（完整 V1.0 设计基线与后续调研扩展）
+
+- **数仓终态**：Apache Doris 分层 ODS / DWD / DIM / DWS / ADS；ETL 用 Python/Pandas/SQL。开发期1FE/1BE已部署，D05最小模型28个对象（23表+5视图）及8单小样已独立通过；全量ETL/DQ在D06实施，不宣称生产高可用能力。
+- **八层目标架构**（共享方案建议）：九张 CSV 与公开资料 → ETL 及质量/发布 → Doris 分层数仓 → 指标语义层、Schema-RAG、RAGFlow、评论检索 → LangChain/LangGraph/MultiAgent 与 Text-to-SQL → RFM/Cohort/ABC、履约及差评分析 → FastAPI/WebSocket/ECharts → 评估（SQL 准确率、RAG Recall@K、任务完成率、性能）。
+- **源表九类**：orders、order_items、customers、products、sellers、order_payments、order_reviews、geolocation、product_category_name_translation。geolocation 邮编不唯一，关联前须先聚合或去重；所有源文件保留。
+- **粒度纪律**（共享方案建议）：客户统计/RFM 用 `customer_unique_id`；orders/order_items/payments/reviews 粒度不同，JOIN 前先聚合，防止金额和计数膨胀。
+- **RAG 六类目标库**（共享方案建议）：Schema_KB、Metrics_KB、Business_KB、Analysis_KB、Reviews_KB、Reports_KB。结构化数字一律由 SQL 计算，不用九 CSV 整体向量化替代数仓；评论保留关系表+向量检索两份，以 order_id 等元数据关联；葡语→中文召回待验证。
+- **业务编排**（V1.0 第 9 章）：结构化 Planner、SQL/RAG 子图、确定性 Analysis、Evidence Validator、Report；Search 为可选路径。目标为显式 StateGraph，当前 `create_deep_agent` 骨架不等于该业务图已实现。
+- **指标语义**（V1.0 第 7 章）：[首批注册表](config/metrics/commerce_metrics_v1.json)与生成文档已获D04-review-5通过，旧MySQL编号与原件编码分列。M10采用policy-v2覆盖/cohort门禁，2018-08金额保留而正式环比NULL；D07可选2018-06/07样本内观察月对，不宣称企业全量。D04基线9个metric IDs覆盖7个原件编码；M4-02另增M16后当前覆盖8/20，剩余12个原件编码及默认Agent prompt完整接入尚未完成。
+- **查询与证据契约**（V1.0 第 8–10 章）：稳定 review_key、评论索引映射和版本核验；SQL 候选范围约束检索；只读账户、AST/白名单、粒度/超时/并发控制及结构化结果。当前 LIMIT 修正仅是部分基础，设计的聚合默认 500/明细默认 100 尚未配置实施。
+- **MVP 范围**（V1.0 第 16 章）：先月度经营、再物流差评，两条纵向链路；Schema/核心 Metrics、物流评价方法和 500–1000 条评论起步，再扩展六库及全量索引。核心报告交付为 Markdown，PDF 兼容链路另行验证，不作为新增的原方案 MVP 退出门槛。
+- **能力边界**：九表支持销售、客户、履约、满意度分析；缺成本、库存、曝光点击、广告归因和明确退款记录，不能据此承诺利润、库存周转、营销 ROI、购物车漏斗或退款率。
+- **补充数据原则（用户明确要求）**：先联网调研与九表有关联、符合业务故事的数据；实在无合适数据再生成合成数据。业务故事：商家招商 → 入驻商品经营 → 订单支付 → 履约 → 评价投诉 → 经营诊断。
+
+## 建议实施顺序（V1.0 里程碑加后续调研准备任务）
+
+1. 依据用户补充调研建立真实数据源清单（Data Source Catalog），逐项核对来源、可访问性、文件范围、关联方式、使用许可与目标归属。
+2. 对通过核验的首批数据做小样下载与关联验证，优先验证 Marketing Funnel 两表及现有订单评论；实测 `mql_id`、`seller_id` 的关联覆盖率和时间一致性。
+3. 补齐 M0 环境与版本基线并推进 M1：原九表 manifest、EDA、候选键/关联、字典及指标注册表；新增两表按验证结果扩展，不阻塞原九表 MVP。
+4. M2 建最小 Doris 数仓与 DQ，M3 接 Schema/核心 Metrics、只读适配和 SQL Guard，先完成月度经营问答。
+5. M4 用小批真实评论验证候选过滤、跨语言检索、映射和版本，完成物流差评联合链路；M5 落地显式业务图、任务/事件、受控图表和 Markdown 报告。
+6. M6 按场景扩展其余知识库、RFM/商家/品类与经核验的营销漏斗；M7 完成独立评估、消融、引擎对照及交付。阶段退出条件按 V1.0 第 16.3 节 G0–G6 验收。
+
+## 补充调研的设计范围与证据边界
+
+- **结构化源数据扩展**：原九表加 `olist_marketing_qualified_leads_dataset.csv`、`olist_closed_deals_dataset.csv`，目标由 9 类扩展为 11 类。两张真实 CSV 已经 DS-01 独立审批，8,000 条 MQL / 842 条成交，380/842 家成交商家可匹配原 3,095 家商家（45.1306%，原商家覆盖 12.2779%）。`mql_id`、`seller_id` 的实测覆盖及时间边界见 DS-01；Doris 导入仍待实施。
+- **实际资料范围**：Marketing Funnel、99,224 条原始评论及上下文、7 篇官方帮助文章、罢工专题、两册 Webshoppers、法规条款、TIC 2018 调查、现有 MySQL Schema/指标及政府投诉首批均已取得独立 pass，具体期间与使用边界见各项审批。央行支付、IBGE 人口等新增来源仍按场景核验，不能由本轮通过自动推定可用。
+- **关联等级**：S 为实体键直接关联，A 为时间/地区/品类/事件关联，B 为流程/规则/分析方法，C 为通用行业背景，D 为真实资料不足时明确标记的模拟资料；采用建议以 S/A 为主、B 为辅。
+- **五条候选业务故事**：物流危机与客户满意度诊断；商家获客到经营绩效；商品销售与差评分析；平台经营与行业市场对照；客户投诉与服务风险诊断。具体首个实现范围尚未逐项确认。
+- **六库归属**：Schema_KB 来自实际 DDL/字段与 ETL 文档；Metrics_KB 来自项目指标定义及统计口径；Business_KB 来自官方流程与适用法规；Analysis_KB 来自分析方法；Reviews_KB 来自真实评论及订单上下文；Reports_KB 来自同期报告、事件资料及经 SQL 核验的自有分析报告。
+- **证据约束**：外部事件只作背景，不预设其导致某笔订单延迟；现代帮助文档不能当作 2018 年的内部制度；外部投诉不能当作 Olist 订单工单。知识元数据需区分实体/时间/地域/品类/指标关联，保留来源、版本、适用时间、证据等级及是否合成。
+- **当前状态与证据**：调研后的实际采集及审批以十项清单、catalog 和 reviews 为准；来源文件/收据/实际计算已落盘，目标 Doris 导入、六库统一发布和 Agent 服务接入仍待实施。基于真实结构生成字典、指标定义、翻译、分类与分析报告属于知识加工，不生成虚构交易或工单。
+
+## 当前下一步
+
+1. 本轮D01—D07已经7/7独立通过。可运行 `.\.venv\Scripts\python.exe scripts/smoke/monthly_query.py --question compare_2018_06_07 --out <自选报告路径>`，也可用 `--list` 查看12个受控问题；现有[六月/七月比较报告](docs/implementation/D07/reports/compare_2018_06_07.md)保留SQL、版本与排除说明。原默认MySQL Agent/API入口未接线，不能据此宣称全链迁移。
+2. M4六步已全部独立审批通过并由root放行（6/6）：01-review-2、02-review-2、03-review-1、04-review-3、05-review-2、06-review-2。见[本轮交付汇总](docs/implementation/M4_delivery_summary.md)、[物流业务报告](docs/implementation/M4-05/m4_05_analysis_report.md)、[当前评测](docs/implementation/M4-06/m4_06_eval_report.md)。800条真实评论索引、SQL候选硬过滤、原文/ID/hash/版本关联，18/18真实SQL对照及147测试已核。20题代理辅助回归宏Recall@5=85.92%、微=85.00%(51/60)、MRR=1.00；中文宏81.33%/微80%，葡语宏90.50%/微90%，独立第二实现复算一致。非人工金标/非未见过heldout：05已用10个中文query，原件人工80%目标仍未验收。原件编码当前8/20剩12，完整Agent/API/UI尚未接线。
+3. 已完成用户授权的[M3核心知识接入与M5双场景Web MVP八阶段方案](技术文档/CommerceAgent_M3-M5_DSH推进方案_V1.0.md)，独立通过8/8（最终M5-07-review-3）。当前[r4结果](docs/implementation/M5-07/formal_round4_results_and_ops.md)：业务23/24、负向8/8、故障8/8、零错误成功；单项模型不可用失败保留，输入/期望/源/前3轮结果均未改。当前[技术同步文档](技术文档/CommerceAgent_M3-M5_实际交付与技术同步_V1.0.md)、[实际入口](http://127.0.0.1:8772/static/commerce/index.html)、[运行台账](docs/implementation/runtime/m5_status.json)已更新。本批不再重复派发00..07；下一完整V1范围仍有人工金标、六库扩展、12指标及Funnel入仓等待推进，不能把MVP通过当全项目完成。
+4. D06非阻断后续按[下游证据政策](docs/implementation/runtime/D06_downstream_evidence_policy.json)跟进：模拟round2不得作为FE响应，真实幂等证据run_99850d6c5a8a/txn20364/VISIBLE；后续若新ETL/视图变更须新版本审批。D07元数据默认权限/管理侧DDL校验/命令逐轮来源注记边界保留于审批记录。
+5. 原协调会话session-d2823714-8344-4ff4-8905-0c45b63cb328已完成M4事实记忆同步（closed turn18，公开工具调用0；见runtime同步收据），未自动开始M5。本轮M4执行者session-da2c37a1-8b36-4e57-91d3-f82b45f0edfc已closed turn11。旧D01—D07执行者session-d51472b8-38a8-4c2d-af53-d91cbf630cad closed turn6、session-82 closed48和冷恢复失去工具的session-c84均只保留历史，不恢复并行写入。
+- 再次运行MySQL导入前，v2 loader原子发布路径仍需实库回归；LLM→PDF全链路也未验证。本轮Doris受控CLI不替代这些验证。
+
+## 待核验项
+
+- **新增仓内字段治理项 DW-REP-SCORE-001**：M4-02独立flash已确认当前D6事实表rep_review_score存储MAX，不能作已批代表评分；M4新视图按D04排序独立重算，原MAX仅诊断。见[字段例外记录](docs/implementation/runtime/M4_warehouse_field_exceptions.json)。修正基础存储须新数仓版本；不追溯篡改既有审批或静默改activeB。
+
+- **资料与目标集成的区别**：第01–10项当前资料已独立通过；Doris最小模型与小样已独立通过，D06全量与真实B回退已按D06-review-2独立通过G2；D07受控G3已按D07-review-3通过；M4评论小样RAG已通过；完整Agent/API仍待实施。六库统一发布、DS04新元数据语料向RAGFlow同步及完整Agent在线接入尚待实施，许可未知部分、时效与样本限制保留。
+- **Marketing Funnel by Olist 数据集**：资料采集及关联验证已独立审批通过；Doris 导入仍未执行。
+- **Doris 1 FE + 1 BE 部署**：D02-review-4 已独立通过；root/admin 空口令、固定单BE地址等开发环境非阻断边界保留，正式部署需另行处理。
+- **V1.0 设计契约的版本级验证**：完整原件已读取；示例 DDL/SQL、接口、StateGraph、模型维度、部署参数与评估阈值仍需按实际环境逐项实施验证。
+- **v2 loader 原子发布路径实库回归**：未做（15 项为离线回归）。
+- **现有 LLM/RAG/API 与本轮数据库工具、prompt 的真实服务联调**：未做；`agent/llm.py`、`api/server.py`、`tools/ragflow_tools.py` 的既有工作区修改不归因于本轮。
+- **`_olist_backup_<batch>_<table>` 批次备份管理**：待按需处理，本轮不删。
+- **葡语评论 → 中文检索召回**：M4已通过20题代理辅助回归（中文10/葡语10）与独立复算；中文宏Recall@5=81.33%，葡语90.50%。人工金标、未见过测试集与完整自然语言意图链仍待，不把固定过滤条件的检索成绩当完整问答准确率。
+- **LLM → PDF 端到端全链路**：未验证。
+- **geolocation 关联口径**：D03已验证完整文件与分片等价并唯一选完整文件；zip_prefix+state规范维度候选方案及冲突统计已批，具体清洗契约与物理建模分别在D04/D05落实。
+- 小项：README 端口写 8000，实际 api/server.py 是 8001；RAGFlow 知识库"电商"内的原始 CSV 尚未移出（移出属后续轮次）。
+
+## 新踩的坑（含协作修复对应的教训）
+
+- **初版 LIMIT 检测可被绕过**：字符串字面量/注释/子查询里的 LIMIT 会骗过简单的正则判断（v1 实现），已由 v2 词法+括号层级识别修复——防上下文撑爆的防护必须按"最外层语句"判定。
+- **非原子发布风险**：逐表 DROP+CREATE 遇中断会留下半发布状态；v2 改为暂存表 + 单次 RENAME 原子切换（MySQL8/InnoDB），切换前失败仅清本轮暂存、原表不动。
+- **Docker Desktop 不自启**：RAGFlow 整栈（mysql/es01/ragflow-cpu/nats/kvrocks/minio）随关机退出后不会自动回来，需手动 `docker start docker-mysql-1 docker-es01-1 docker-ragflow-cpu-1 docker-nats-1 docker-kvrocks-1 docker-minio-1`。ragflow-cpu 起初重启循环是等 es01 健康检查，MySQL 就绪即可入库。
+- **DSH db_connect 隧道误判**：对本机 `127.0.0.1:3306` 默认走 SSH 隧道导致握手失败，需 `via_ssh='no'` 强制直连。
+- **pandas → MySQL 类型**：全列 `dtype=str` 传参最稳，避免 numpy 标量被 mysql-connector 拒绝；空字段转 None 由 MySQL 做类型转换。
+- **行数对账**：`information_schema.table_rows` 是 InnoDB 估算值（误差可达 20%），精确对账必须 `SELECT COUNT(*)`。

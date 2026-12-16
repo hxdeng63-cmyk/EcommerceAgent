@@ -1,0 +1,80 @@
+{
+ "metadata": {
+  "purpose": "D06 transform 冻结版（turn43）集成前窄域只读审计",
+  "status": "supporting audit, NOT D06/G2 approval; 未运行 transform/loader/测试；未连库写入",
+  "audited": ["etl/d06_transform_dq.py（428 行冻结版）", "etl/identity_d06.py（146 行 v3）", "identity_d06.resolve_loaded_target", "docs/implementation/runtime/D06_D04_oracle_map.json（实际被消费副本）", "docs/implementation/D06/d06_results.json（2026-12-03T22:27:44 现存）"],
+  "baseline": "oracle_map=D04-review-5 绑定（本助手 turn4 定位，repo runtime 副本路径已核对）"
+ },
+ "verdict_summary": {
+  "implemented_real": ["identity/manifest 绑定链（真检查，非注释）", "DQ01/02/03 真比较", "geo_multiset_exact 方法本体", "policy-v2 可比链 SQL 派生（旧跑 18 月链正确）"],
+  "definite_blockers": ["oracle json_path 描述性伪路径 → jp() ValueError 必崩（4 个 metric）", "m10 无 'oracle' 键 → KeyError", "gate 只含 m01/m02/m04", "publish_allowed 未含 dq10_pending（与注释矛盾）"],
+  "grain_conflation": ["M15 用了 x01 粒度（全评价行均值）；x01 用了订单数", "dwd_fact_order.rep_review_score=MAX(score) 非批准代表排序"],
+  "old_results_disclaimer": "现存 d06_results.json 为 oracle_map 之前的旧版代码产物（结构不同、provisional=true）；冻结版从未完整跑通——集成前必须先修再跑"
+ },
+ "findings": [
+  {"id": "A1", "file": "etl/d06_transform_dq.py", "lines": "304-313 + 360", "class": "definite-runtime-error",
+   "condition": "runtime/D06_D04_oracle_map.json 的 mysql json_path 为描述性伪路径：m01_monthly='…[0..22]（ym/goods_revenue_brl/orders）'、m13='…[0]（late_orders=…）'、m15='…[0]（avg=…）'（L92/120/131 等）。jp() 对 '[' 分支做 int(rest.rstrip(']'))，字符串以'）'结尾→rstrip 无效→ValueError",
+   "impact": "metrics 循环第 4 项（m01_monthly）即崩，m11/m13/m15 永不执行；d06_results 不落盘。冻结版从未端到端成功",
+   "fix": "runtime map 路径改为机器可解析：'$.v1.m01_monthly_goods_revenue_delivered_brl'（返回数组，L374 分支已支持）、'$.v1.m13_delivery_late_rate_strict[0]'、'$.v1.m15_representative_ds08_rule[0]'、'$.v1.x01_review_score_full_record_avg[0]'；或 jp() 在'（'处截断"},
+  {"id": "A2", "file": "etl/d06_transform_dq.py", "lines": "360", "class": "definite-runtime-error",
+   "condition": "m10 条目无 'oracle' 键（map 用 oracle_current/oracle_superseded 结构）→ me['oracle'] KeyError（修 A1 后必现）",
+   "impact": "m10 对账崩溃",
+   "fix": "map m10 补 'oracle': {'mysql': m10_policy_v2_results.json 的 $.key_rows（policy-v2 当前件）}；禁止用 superseded 的 $.v1.m10_sales_mom_pct_comparable（其路径尾部'（policy-v1）'也是伪路径）"},
+  {"id": "A3", "file": "etl/d06_transform_dq.py", "lines": "337-355 + 385-396", "class": "hardcoded-fake-pass",
+   "condition": "doris_for() 无 m10 分支→dor=None；oracle 解析失败为 None→str(None)==str(None)→match=True",
+   "impact": "M10（政策核心）被记为 match=true 而零比较",
+   "fix": "m10 分支：比较可比链（doris comparable_set vs policy-v2 key_rows comparable=true 的 mom 4dp）+ 2018-08 NULL/838576.64 保留；oracle 不得为 None 时走 str 相等"},
+  {"id": "A4", "file": "etl/d06_transform_dq.py", "lines": "334-335", "class": "grain-conflation（确定）",
+   "condition": "m15=AVG(review_score) over dwd_fact_review（=x01 定义粒度）；x01=COUNT(*) FROM dwd_fact_order（订单数，与定义无关）",
+   "impact": "M15 若 match 属数值巧合（≈4.0864 同值）且粒度错误；x01 必不匹配；违反 oracle_map anti_confusion 第 2 条",
+   "fix": "m15=按批准排序（answer DESC→review_key DESC）逐单代表分均值（98,673 单）；x01=AVG(review_score) 全 99,224 行（即现 L334 表达式）"},
+  {"id": "A5", "file": "etl/d06_transform_dq.py", "lines": "160（rev.rep=MAX(review_score)）", "class": "grain-conflation（潜在）",
+   "condition": "DWD 代表分实现为每单 MAX(review_score)，非 V1.0 代表排序；下游任何 M15 对账若用 rep_review_score 均为第三种粒度",
+   "impact": "rep_review_score 列语义≠批准规则（L407 labels 声称'代表（V1.0 规则）'与实现不符）",
+   "fix": "或改 rep 计算=批准排序代表分；或显式改名 max_review_score 并把 M15 对账独立按排序子查询实现"},
+  {"id": "A6", "file": "etl/d06_transform_dq.py", "lines": "362-373", "class": "shape-mismatch（修 A1 后必现错比）",
+   "condition": "oracle m11 行键为 ym/category/cat_rev/share/share_prev/delta_share_pp（v1_mysql L299 起，ym×category 多行）；代码按 r.get('goods_revenue_brl'/amount)、('contribution'/'contrib') 取值→全 None；dict-by-category 吞掉按月行→与 Doris 全期粒度不等",
+   "impact": "M11 74 类必然 match=False 或全 None 对 None",
+   "fix": "om 按 category 对 cat_rev 跨月 Decimal 求和（按分）→ 全期每类金额；Doris 侧（L324-327 全期 per category）同粒度比较；键名用 cat_rev/share"},
+  {"id": "A7", "file": "etl/d06_transform_dq.py", "lines": "389-395", "class": "record-not-compared",
+   "condition": "map m13 无 'value' 键（用 value_summary）→ me.get('value')=None→match=None；note 文案声称'6534/96470/0.0677/8/0/0 逐项核对'未发生",
+   "impact": "M13 记录式假核对（DQ06 现跑明细 8/96470/6534 与 D04 一致，但代码未断言）",
+   "fix": "oracle 取 $.v1.m13_delivery_late_rate_strict[0] 六字段逐项 Decimal/int 相等；match 布尔"},
+  {"id": "A8", "file": "etl/d06_transform_dq.py", "lines": "413 + 360 循环覆盖", "class": "gate-gap（确定）",
+   "condition": "recon_ok 仅 m01/m02/m04；m01_monthly/m10/m11/m13/m15/x01 不进 gate",
+   "impact": "9 metric 对账 6 项失败也不禁发布（配合 A3 假 pass 更危险）",
+   "fix": "recon_ok=全部 omap metrics match==True（含 m10 链、m11 按分类、m13 六数、m15/x01 分粒度）"},
+  {"id": "A9", "file": "etl/d06_transform_dq.py", "lines": "416", "class": "gate-contradiction（确定，现存产物已复现）",
+   "condition": "publish_allowed=all_dq_ok and recon_ok，未含 dq10_pending；注释称'DQ10 pending 仍禁发布'。现存 d06_results.json gate.publish_allowed=true 且 dq10_pending=true",
+   "impact": "若按 gate 判定可直接进入发布——与 root 语义冲突",
+   "fix": "publish_allowed = all_dq_ok and recon_ok and (not dq10_pending)；新 release/dq10 pro 的发布器应独立复核 dq10 状态而非信任该字段"},
+  {"id": "A10", "file": "etl/d06_transform_dq.py", "lines": "256/259/266/295", "class": "hardcoded-pass（4 项）",
+   "condition": "DQ04/DQ05/DQ06/DQ07 首参硬编码 True。DQ05 记录 c,k 但从不比较相等；DQ06 记录排除计数无期望断言；DQ04 note 引用 reconciliation.monthly_vs_dws——冻结版 rep_oracle 已不生成该键（现存结果文件是旧版才有）；DQ07 按定义为分布报告（True 可容），但 DQ04/05/06 是无比较假门",
+   "impact": "all_dq_ok 7 项中 4 项恒真，门禁值下降（DQ01/02/03 为真比较）",
+   "fix": "DQ05 逐 dim 断言 c==k；DQ06 断言排除合计/late/base 与 m13 recon 联动；DQ04 实做 dws vs monthly 逐月比较或删 note；DQ07 保持记录型但 ok 语义注明 informational"},
+  {"id": "A11", "file": "etl/d06_transform_dq.py", "lines": "31/44/115/121/129", "class": "lineage-inconsistency（轻微但确定）",
+   "condition": "BATCH_LOADER=manifest.batch_id 赋值后从未使用；dwd 三表 batch_id 写 cand_{dv[:12]}，而 loader manifest batch=b_{raw16}_{etl8}",
+   "impact": "dwd 行级批次身份与装载批次身份脱钩，追踪链断裂",
+   "fix": "batch_id 列写 BATCH_LOADER（或同时记录两值）"}
+ ],
+ "q2_identity_manifest": {
+  "verdict": "真检查（代码实现，非注释/非 mtime）",
+  "evidence": [
+   "identity_d06.py L95-101：无显式 --manifest/D06_MANIFEST 即 SystemExit——拒绝 mtime 猜测/旧数据+新身份",
+   "L103-108：db 必须等于当前派生 commerce_dw_cand_g{dv12}（L86-92 candidate_db），manifest.data_version 必须等于当前派生 dv——旧物理+新身份拒绝",
+   "L109-111：九源 big_data CSV 实算 sha256 对 data/manifests/table_manifests.json（L56-73）逐文件匹配",
+   "L112-115：manifest.identity_inputs 与当前 semantic_inputs（L27-44：metrics 契约/coverage_status/oracle_map/m13_guidance/DDL/loader/transform/transport/identity+release/dq10）逐键比对；键缺失跳过由 dv 全等补偿（dv 即这些输入的 sha256）",
+   "写保护条件：transform 连接的 DB 只能来自 resolve_loaded_target 返回的派生候选名（L30/69/77），无任何路径返回主库 commerce_dw——主库/active 结构性不可写"
+  ],
+  "notes": ["dv 盐含 transform_semantic_sha256 且 transform 已冻结→身份稳定；但修 A1-A11 后 transform/oracle_map 变更→dv 变→新候选代次，旧 cand_g7d71e57c32d0 数据作废需重载（resolve_loaded_target 语义使然，非缺陷）", "现存 d06_results（db=commerce_dw_cand_g7d71e57c32d0）由 oracle_map 引入前的旧代码产生"]
+ },
+ "q3_geo_t12": {
+  "geo_multiset_exact": "已实现非骨架（identity_d06.py L119-146）：源 CSV Counter(Decimal 归一) vs Doris CAST(CAST(DOUBLE AS DECIMAL(20,15)) AS CHAR) 分组计数，diffs+extra+exact_decimal_equal。缺口=transform/DQ 链未调用（d06_progress L87 '方法待跑'）；DECIMAL(20,15) 换算边界（>15 位小数舍入）曾有 norm9 边界 2 组记录（_load_verify_tmp.json geo_multiset_norm9/norm6）——终验时需沿用该归一口径",
+  "t12": "接口存在：candidate_db/precheck_sources/resolve_loaded_target/geo_multiset_exact 均可导入；tests/etl/test_transport_security.py L279 有 T12 fixture 段；d06_progress L103/L108 明记 'T12 identity fixture pending（下回合修）'——即实现已交付、fixture 未闭环（implemented-but-pending-test，非占位代码）"
+ },
+ "integration_notes_for_main_pro": [
+  "先修 A1/A2（runtime map 路径+m10 oracle 键）才可能首跑；A3-A9 决定对账可信度与门禁语义；修后 dv 变更→新候选重载是预期成本",
+  "新 release/dq10 pro：发布器不得信任 transform 的 publish_allowed（A9），应独立断言 dq10 两遍实测+9 metric gate",
+  "现存 d06_results.json 是旧代码产物（provisional=true 自认）——集成后应整档重写而非增量修补"
+ ]
+}

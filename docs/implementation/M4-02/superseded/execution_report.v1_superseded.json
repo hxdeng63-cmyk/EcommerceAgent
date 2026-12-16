@@ -1,0 +1,292 @@
+{
+ "stage": "M4-02 口径契约与受控读视图",
+ "report_version": 1,
+ "generated_at": "2026-12-04T10:29:47+08:00",
+ "executor": {
+  "role": "原生 DSH pro 执行者（root 领导；spawn 身份 hub-25-mx8a2531 / session-c84bced9-ff45-408c-9e1b-6e0cfebc419c 仅代表 turn1，后续回合同会话延续不虚构新 job——以 root 保存的 dispatch 收据为准）"
+ },
+ "ready_for_review": true,
+ "review_status": "awaiting root 派独立 flash（fresh）；NOT self-approved",
+ "preflight": {
+  "m4_01_release": {
+   "review": "M4-01-review-2 独立 pass",
+   "release_marker": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_security_release.json",
+    "sha256": "a78ef14b93d35951a0b1892e70e47900c7797b75a865d7d91297b694f870be3c",
+    "bytes": 1040
+   },
+   "note": "旧 M4_security_hold.json 因被 review 指纹绑定字节不变；存在性不判 active；权威=release marker（绑定 review2 hash 9c50bca2… 与报告 hash cd5e9a2b…）+ root ledger security_hold=false"
+  },
+  "m4_01_route_inherited": {
+   "execution_report": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\execution_report.json",
+    "sha256": "cd5e9a2bfc15eed595028a9b522109d67d249235b4b5879783acdcd977867393"
+   },
+   "route": "一评一doc + document_ids 候选硬过滤 + 1024 存储向量（verified）；metadata_condition inconclusive；reranker 未配置——本阶段不使用它们冒称成功"
+  }
+ },
+ "deliverables": {
+  "m4_contract": {
+   "path": "E:\\python\\code\\MultiAgent\\config\\metrics\\commerce_metrics_m4_v1.json",
+   "sha256": "9399d2066b3e24a79b1f69fd3e29a85bd47e6b3287afdb0dd92fa64179a512b4",
+   "base_contract_binding": {
+    "path": "config/metrics/commerce_metrics_v1.json",
+    "sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4",
+    "policy": "base 零改动（D6/D7 绑定其 hash）；M4 契约引用 base sha，base 漂移 → fail-closed"
+   },
+   "frozen": [
+    "M16：bad=代表评分1-2；分母=指定合格订单群内有效代表评分订单数；显示 eligible/rated/unrated/bad；代表排序沿 D04（NULL-last→answer DESC→review_key DESC，同 d06_transform L240-244 已批实现）；禁 MAX(score)、禁把 M15 平均分当差评率",
+    "M13：自然日超时继承已批口径；missing_actual/missing_estimated/时间异常排除并显示；late/on_time=观察关联非因果",
+    "多品类 EXISTS/先去重（C08 实证并集 14139=5495+8647-3）；窗口半开区间；n<30 exploratory 标记（项目规则）",
+    "M4 index_version 独立字段（m4-index-not-loaded），不假装纳入 D6 核心 DV"
+   ]
+  },
+  "m4_client": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\m4_doris_client.py",
+   "sha256": "47a4fb1b3c312e7e360f35ac84d22c9a079023a9e9bfdbd1324df131e0af5bb3",
+   "bytes": 14470
+  },
+  "m4_sql_templates": {
+   "m4_category_member.sql": "0bf4ed25451ea5c4540395f1757b3195591fb8e9baa4227c217aedc29feffb4e",
+   "m4_m13_global.sql": "c2dcda0b120fd9d7d64f366e8f3188b923a5142fe96f1d123c8825b08c9ab687",
+   "m4_m15_global.sql": "4826dff8524122489eb82f3c4b02baa3cb2ad79b4c89ee67f8fcbaa78add56ae",
+   "m4_order_scope.sql": "e9134a789178db23941be49f2612ea7e65a5fcd302dbd59bb62a0dbcb0634cec",
+   "m4_review_evidence.sql": "3a6b9a892126e1ae0eb5308935f8162eb23c530411a450bd2d5d69160942c225",
+   "m4_review_evidence_by_order.sql": "83c4d63ef978940a142038681795857d2ff0df6a0c88ed493240af16da8c3b7f",
+   "m4_stats_by_month.sql": "3892af94a0f77ff358cfd6f01bb01c7d47f7787126d62b17f80e74a241ca1c65",
+   "m4_stats_cohort.sql": "6983bc85f36c4d2f80bbb77183d63826b7e8a3e775f65b5112a8087f276a7e65",
+   "m4_stats_delivered_valid.sql": "e91dcf6932ceed54d97b4bc3df5e297f0df4ede26da40d048266a12fcb98869a",
+   "m4_stats_global_all.sql": "635dc72f8f3979def0378cd2672c1f4694989568091a33f88752e046bcf9298d",
+   "m4_stats_m13_split.sql": "204f23fb914e94badc6fd4f6ef8a1b63542c533d310502110b2844977c53463d",
+   "m4_tables.sql": "fbcafd97095848accb06afe87702ab62f3aef2465f3907134e47eccefe7e0ff0"
+  },
+  "install_script": {
+   "path": "E:\\python\\code\\MultiAgent\\scripts\\smoke\\m4_install_views.py",
+   "sha256": "f76c8ca306e9fc20ab0061cdce198dc5af278f58f2bfa571dd39bfadb4ceb7a0",
+   "bytes": 22308
+  },
+  "oracle_crosscheck_runner": {
+   "path": "E:\\python\\code\\MultiAgent\\scripts\\smoke\\m4_oracle_crosscheck.py",
+   "sha256": "8b4b48f18b803e59c3713827dc190293cc8685cf7622bacff58bb9cfee119374",
+   "bytes": 13336
+  },
+  "tests": {
+   "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "test_readonly_contract.py": "eb15d6bc54c06d05ca3694d82d87cae076688a3ddff536767f5de193d1235c81",
+   "test_readonly_guard.py": "73bc55f1ae085b756a2c0b9fc7e54f12290a33cb4f8b1ccf7ac8757d6f61374a",
+   "test_readonly_registry.py": "82de693abfe5e9914e56fda95a79ab8cb514f8b7ef3b31a02ba58192b2c863bc"
+  }
+ },
+ "m4_objects_installed": {
+  "app_db": "commerce_dw",
+  "views": [
+   "m4_v_order_scope（一订单一行；D04 代表评分 rep_review_score_d04 + M13 合格/late_group + 州/月 + 诊断列 rep_review_score_dwd_max）",
+   "m4_v_category_member（(order,category) DISTINCT 去重成员；应用不授 bridge 基表）",
+   "m4_v_review_evidence（review_key 级证据；不暴露 D6 原文列；index/text 本阶段 NOT READY=0）"
+  ],
+  "tables_operator_write_empty": [
+   "m4_review_index_map",
+   "m4_review_sanitized_text"
+  ],
+  "account": {
+   "user": "commerce_m4_app",
+   "grants": "仅 3 个 m4 视图 SELECT_PRIV；基表/候选库/DDL/DML/管理权拒绝；原 commerce_app 六端点权限零改动",
+   "secret_location": "repo 外本机私有 ACL 配置 C:\\Users\\Administrator\\.m4_secrets\\m4_doris_m4app.local.env（icacls 去继承仅 Administrator+SYSTEM；值零打印零入 repo/artifact）"
+  },
+  "base_objects_unchanged": "原 5/6 views + 23 基表零改动（64 项保护指纹复检零漂移，见 protection_verification）",
+  "install_evidence": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-02\\m4_view_install.json",
+   "sha256": "ddef65a3afc81cbd383bd17307596a1a08fbbe23db365eed4f910c8d045f1644",
+   "bytes": 1734
+  },
+  "registries": {
+   "schema": {
+    "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\m4_schema_registry.json",
+    "sha256": "e61464c546947a56d1f949f6ead37d933556c2c9b5809ad18a85429c3ee14379",
+    "version": "m4-schema-registry-v1",
+    "m4_index_version": "m4-index-not-loaded"
+   },
+   "metrics": {
+    "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\m4_metrics_registry.json",
+    "sha256": "3b6b27ac7dcd864af389d500c92668b68c602d7289915479b2d2be9246b0f6c4",
+    "version": "m4-metrics-registry-v1",
+    "m4_contract_sha256": "9399d2066b3e24a79b1f69fd3e29a85bd47e6b3287afdb0dd92fa64179a512b4",
+    "base_contract_sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4"
+   }
+  }
+ },
+ "key_finding": {
+  "name": "D6 事实列 rep_review_score 与 D04 代表规则的偏差（发现+契约处理，不改 D6）",
+  "finding": "dwd_fact_order.rep_review_score 由 D6 transform 以 MAX(review_score) 落列（etl/d06_transform_dq.py L630），与已批 D04 代表规则（L240-244 的 score_valid=1 + NULL-last→answer DESC→review_key DESC）在多评价订单上不一致：全局 bad 14437/avg 4.0889（MAX 口径） vs 14494/4.0864（D04 口径，oracle 一致）",
+  "handling": "M4 视图不改 D6：m4_v_order_scope 按 D04 规则从 dwd_fact_review（score_valid=1）重算 rep_review_score_d04 用于 M16/M15；MAX 口径列改名 rep_review_score_dwd_max 仅作诊断透传；跨评价订单的口径差如实记录，D6 事实列修正属后续轮次（须 root 统筹）",
+  "numbers": {
+   "max_based": {
+    "bad": 14437,
+    "avg_4dp": "4.0889"
+   },
+   "d04_based": {
+    "bad": 14494,
+    "avg_4dp": "4.0864",
+    "oracle_match": true
+   }
+  }
+ },
+ "oracle_crosscheck": {
+  "result_file": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-02\\m4_oracle_crosscheck.json",
+   "sha256": "9b53706c7b629c8b7a1549c8633266fcfb2755b750c9c4e111029244e4c40256"
+  },
+  "expected_source": {
+   "dir": "docs/implementation/runtime/M4_independent_oracles/",
+   "session": "session-86b6899c-b980-44b9-a3c4-14d926e65792 turn9 closed（辅助源计算者，非本阶段审批者）",
+   "files_sha256": {
+    "source_oracles.py": "69b8e10f4fa859121174d198c8e5074d3ea55931e658a1612743636385b18866",
+    "oracles.json": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+    "brief.md": "4442fc6745f0d291f6a5ed52ed4ba8da22aecf372c8a6ec74007388e02bdf627"
+   },
+   "provenance": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_oracle_support.json",
+    "sha256": "458a92a6863a762e9ecd0998412ac8323296df42b4477288d5f098132ff4cbb1",
+    "bytes": 1044
+   },
+   "handling": "只读消费；未在 root 副本目录原地执行；expected 未导入模板；先验源计算非已批口径，按本阶段冻结契约精度归一（oracle 高精度串=Decimal 默认 28 位有效数字除法语义，已对齐）"
+  },
+  "results": "18/18 ok（原始计数全等；高精度比率按 28 位 Decimal 除法语义相等；avg 4dp 相等；C05 真实零月/低 n 月/多类去重/窗口/州过滤全部一致）",
+  "headline_matches": {
+   "M13": "late 6534 / base 96470（rate 0.0677）",
+   "M15": "98673 单代表 / avg 4.0864",
+   "M16_global": "bad 14494 / rated 98673（0.1468892199487195078694273003…）",
+   "C08_union_dedup": "14139 = 5495 + 8647 − 3"
+  }
+ },
+ "verify_probes": {
+  "result_file": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-02\\m4_verify_probes.json",
+   "sha256": "454cf04e6531be2ab194a556a75ddf8f18284c96a0b57195fd28747af84f7316"
+  },
+  "all_match": true,
+  "probe_count": 16,
+  "positive": "M4 账户三视图 SELECT 全通（99441/99470/99224 行级 COUNT）；",
+  "denied": [
+   "基表 dwd_fact_order/bridge_order_category",
+   "原 D7 端点视图",
+   "CREATE/INSERT（DDL/DML）",
+   "commerce_app 访问 m4 视图被拒（原权不扩大）"
+  ],
+  "information_schema": "Doris 虚拟视图可读但按权限过滤：恰 33 列=3 个 m4 视图自身元数据（17+3+13），无基表元数据外泄（非提权）",
+  "d7_original_rights": "6 个旧 D7 端点经 commerce_app 逐一 SELECT 仍通（原权完好）",
+  "governance": "错版/closedgate 拒绝由 tests/m4（fixture 注入）离线实证：M4_SCHEMA_VERSION_MISMATCH / M4_SCHEMA_DB_MISMATCH / M4_VIEWSET_MISMATCH / BASE_CONTRACT_MISMATCH / GATE_NOT_OPEN·RELEASE_STATE_BLOCKED 全部 fail-closed；真实 gate 未改动"
+ },
+ "offline_tests": {
+  "suite": "tests/m4：test_readonly_contract(6) + test_readonly_guard(9) + test_readonly_registry(6)",
+  "result": "21/21 OK",
+  "coverage": [
+   "契约加载/base 绑定/M16 字段/继承不动/index_version 独立/白名单最小化",
+   "守卫 M4 白名单通过与拒绝（基表/D7 视图/候选库/DDL/DML/多语句）+ 渲染参数严格校验 + EXISTS 无 fanout + 代表评分非 MAX",
+   "注册表装载 fail-closed（错版/错库/视图集不符/gate 关闭/base 漂移）"
+  ]
+ },
+ "protection_verification": {
+  "result_file": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-02\\protection_verification.json",
+   "sha256": "d83392986deded8c00652602fbb7a1d0801f42f0b3897bcde9c626b9eff0a32c"
+  },
+  "total_checked": 64,
+  "mismatch": 0,
+  "missing": 0,
+  "all_ok": true
+ },
+ "executed_real_commands": {
+  "this_round_new_runs": [
+   {
+    "cmd": "python -X utf8 -m py_compile（6 个 M4-02 新文件）",
+    "exit_code": 0
+   },
+   {
+    "cmd": ".venv/Scripts/python.exe -X utf8 scripts/smoke/m4_install_views.py --plan",
+    "exit_code": 0,
+    "purpose": "只读预检：gate open/pointer/对象占用空/账户不存在"
+   },
+   {
+    "cmd": ".venv/Scripts/python.exe -X utf8 scripts/smoke/m4_install_views.py --install",
+    "exit_code": "迭代 1×4（Doris 无 ESCAPE 子句/视图先于表的依赖序/所有权核对从文本比对升级为 AST 指纹）→ 0",
+    "result": {
+     "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-02\\m4_view_install.json",
+     "sha256": "ddef65a3afc81cbd383bd17307596a1a08fbbe23db365eed4f910c8d045f1644",
+     "bytes": 1734
+    }
+   },
+   {
+    "cmd": ".venv/Scripts/python.exe -X utf8 scripts/smoke/m4_install_views.py --capture",
+    "exit_code": "1（注册表文件名未导入 NameError）→ 0",
+    "result": {
+     "schema": "e61464c546947a56d1f949f6ead37d933556c2c9b5809ad18a85429c3ee14379",
+     "metrics": "3b6b27ac7dcd864af389d500c92668b68c602d7289915479b2d2be9246b0f6c4"
+    }
+   },
+   {
+    "cmd": ".venv/Scripts/python.exe -X utf8 scripts/smoke/m4_install_views.py --verify",
+    "exit_code": "4（information_schema 语义修正：权限过滤非提权）→ 0（16/16）",
+    "result": {
+     "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-02\\m4_verify_probes.json",
+     "sha256": "454cf04e6531be2ab194a556a75ddf8f18284c96a0b57195fd28747af84f7316",
+     "bytes": 4507
+    }
+   },
+   {
+    "cmd": "python -X utf8 -m unittest discover -s tests/m4 -t .",
+    "exit_code": "迭代（测试自身引用 bug 修正：refs 规范化/契约断言词/fixture 默认值/门禁码并列）→ 21/21 OK"
+   },
+   {
+    "cmd": ".venv/Scripts/python.exe -X utf8 scripts/smoke/m4_oracle_crosscheck.py",
+    "exit_code": "4（比率精度语义：oracle=Decimal 默认 28 位除法；零 cohort 行处理）→ 0（18/18）",
+    "result": {
+     "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-02\\m4_oracle_crosscheck.json",
+     "sha256": "9b53706c7b629c8b7a1549c8633266fcfb2755b750c9c4e111029244e4c40256",
+     "bytes": 12437
+    }
+   },
+   {
+    "cmd": "python 内联：m4_review_evidence_by_order 真实探针（order c45bac21… → review_key rk_…_001298，index_ready=0/text_ready=0）",
+    "exit_code": 0,
+    "purpose": "证据视图 NOT READY 如实实证（G4 未放行）"
+   },
+   {
+    "cmd": "python 全量校验 64 保护指纹（M4-02 回合复检）",
+    "exit_code": 0,
+    "result": {
+     "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-02\\protection_verification.json",
+     "sha256": "d83392986deded8c00652602fbb7a1d0801f42f0b3897bcde9c626b9eff0a32c",
+     "bytes": 188
+    }
+   },
+   {
+    "cmd": "Temp/m4_02_inspect_schema.py + m4_02_calibrate*.py（admin 只读 information_schema/SELECT 校准）",
+    "exit_code": 0,
+    "purpose": "实际字段核查与口径校准（delivered=96478/m13=96470/late=6534/rep=98673 全对齐 oracle）"
+   }
+  ],
+  "reused_not_rerun": [
+   "D6 发布状态/pointer/gate（经 assert_queryable/snapshot_versions 只读复用，零改动）",
+   "sql_guard.validate_sql（allowed_views=M4 白名单参数化复用）",
+   "oracle 三件套（只读消费；未在 root 副本目录执行；expected 未导入模板）",
+   "M4-01 全部产物与 probe KB（2 doc/3 chunks 原样保留）"
+  ]
+ },
+ "external_sources": [
+  {
+   "url": "docs/implementation/runtime/M4_independent_oracles/{brief.md,oracles.json,source_oracles.py}",
+   "accessed_at": "2026-12-04 10:09+08:00",
+   "observation": "root 持久副本只读消费；上游指纹保留（见 oracle_crosscheck.expected_source.files_sha256）"
+  }
+ ],
+ "boundaries_not_executed": [
+  "G4 未放行：不输出带评论证据的综合结论；m4_v_review_evidence text/index 本阶段 NOT READY（空表，03 才加载小样），不靠空值冒称索引完成",
+  "未改 base commerce_metrics_v1.json（D6/D7 绑定其 hash）；未重跑 D6 ETL/重载 activeB/改 release pointer/gate",
+  "未扩大原 commerce_app 权限；未改原 5/6 视图与 23 基表；原 MySQL/旧 KB 零触碰",
+  "metadata_condition inconclusive 与 reranker 未配置的现状不冒称成功（本阶段亦未使用）",
+  "D6 事实列 rep_review_score 的 MAX 口径偏差仅记录，修正属后续轮次（root 统筹），本阶段经 M4 视图按 D04 规则重算",
+  "统计全量=Doris 受控 SQL；检索小样覆盖率（M4-01 18 case）另列，不与全量统计混算",
+  "不自审；不开始 M4-03+；不写 reviews/global HANDOFF/catalog"
+ ]
+}

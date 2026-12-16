@@ -1,0 +1,190 @@
+{
+ "stage": "P4_filter_granularity",
+ "at": "2026-12-04T09:23:37+08:00",
+ "T1_baseline_no_filter": {
+  "query_zh": {
+   "ok": true,
+   "n": 3,
+   "chunks": [
+    {
+     "chunk_id": "b87e60e5f6130c32",
+     "document_id": "3a7f6db0a3754ce89c04c23c7182c7ef",
+     "similarity": 0.26515102564540804,
+     "vector_similarity": 0.88383675,
+     "term_similarity": 9.220115008754155e-10,
+     "content_head": "review_key: rk_012b61c7593e34f5_001298 | order_id: c45bac21efb8f0856af311a0f8d67695 | score: 1\nENTREGA MUITO DEMORADA, C"
+    },
+    {
+     "chunk_id": "39198cc52114f1ac",
+     "document_id": "61387766d02d453281ba0882cda44eb2",
+     "similarity": 0.24077511064540805,
+     "vector_similarity": 0.8025837,
+     "term_similarity": 9.220115008754155e-10,
+     "content_head": "review_key: rk_012b61c7593e34f5_002236 | order_id: 556689f3e30f4662d3ec219bdc556b93 | score: 1\nAINDA NAO RECEBI MINHA MA"
+    },
+    {
+     "chunk_id": "06e3be8f0ea1c24d",
+     "document_id": "3a7f6db0a3754ce89c04c23c7182c7ef",
+     "similarity": 0.23082492064540805,
+     "vector_similarity": 0.7694164,
+     "term_similarity": 9.220115008754155e-10,
+     "content_head": "review_key: rk_012b61c7593e34f5_000574 | order_id: 3cde8944e2cad2f0494cf3f146b4081b | score: 4\nMUITO BOM! CHEGOU DENTRO "
+    }
+   ],
+   "latency_ms": 657
+  },
+  "query_pt_fallback": null,
+  "cross_language_zh_hit": true
+ },
+ "T2_doc_ids_positive_doc1": {
+  "ok": true,
+  "n": 2,
+  "chunks": [
+   {
+    "chunk_id": "b87e60e5f6130c32",
+    "document_id": "3a7f6db0a3754ce89c04c23c7182c7ef",
+    "similarity": 0.26518324564540807,
+    "vector_similarity": 0.88394415,
+    "term_similarity": 9.220115008754155e-10,
+    "content_head": "review_key: rk_012b61c7593e34f5_001298 | order_id: c45bac21efb8f0856af311a0f8d67695 | score: 1\nENTREGA MUITO DEMORADA, C"
+   },
+   {
+    "chunk_id": "06e3be8f0ea1c24d",
+    "document_id": "3a7f6db0a3754ce89c04c23c7182c7ef",
+    "similarity": 0.23087874064540806,
+    "vector_similarity": 0.7695958,
+    "term_similarity": 9.220115008754155e-10,
+    "content_head": "review_key: rk_012b61c7593e34f5_000574 | order_id: 3cde8944e2cad2f0494cf3f146b4081b | score: 4\nMUITO BOM! CHEGOU DENTRO "
+   }
+  ],
+  "latency_ms": 687,
+  "document_ids": [
+   "3a7f6db0a3754ce89c04c23c7182c7ef"
+  ]
+ },
+ "T3_doc_ids_negative_for_A_via_doc2": {
+  "ok": true,
+  "n": 1,
+  "chunks": [
+   {
+    "chunk_id": "39198cc52114f1ac",
+    "document_id": "61387766d02d453281ba0882cda44eb2",
+    "similarity": 0.24079048564540803,
+    "vector_similarity": 0.80263495,
+    "term_similarity": 9.220115008754155e-10,
+    "content_head": "review_key: rk_012b61c7593e34f5_002236 | order_id: 556689f3e30f4662d3ec219bdc556b93 | score: 1\nAINDA NAO RECEBI MINHA MA"
+   }
+  ],
+  "latency_ms": 641,
+  "document_ids": [
+   "61387766d02d453281ba0882cda44eb2"
+  ]
+ },
+ "T4_metadata_condition": {
+  "note": "doc1.meta_fields.review_key=A（文档级）；先验证 meta 持久化，再注入 chunk 级 meta（chunkA=review_key）测试条件是否按 chunk 生效；负控制 B/C（无 meta）应 0 命中",
+  "attempts": [
+   {
+    "kind": "doc_level_meta_only",
+    "cond_keyA": {
+     "ok": true,
+     "n": 0,
+     "chunks": [],
+     "latency_ms": 594,
+     "metadata_condition": {
+      "conditions": [
+       {
+        "name": "review_key",
+        "op": "=",
+        "value": "rk_012b61c7593e34f5_001298"
+       }
+      ],
+      "logic": "and"
+     }
+    },
+    "cond_keyB_negative": {
+     "ok": true,
+     "n": 0,
+     "chunks": [],
+     "latency_ms": 625,
+     "metadata_condition": {
+      "conditions": [
+       {
+        "name": "review_key",
+        "op": "=",
+        "value": "rk_012b61c7593e34f5_000574"
+       }
+      ],
+      "logic": "and"
+     }
+    }
+   },
+   {
+    "kind": "chunk_level_meta",
+    "chunkA_update": "ChunkUpdateError: Update field 'meta_fields' is not supported. Updatable fields: content, important_keywords, questions, available, positions, image_base64, image_update_mode, tag_kwd, tag_feas, expec",
+    "chunkA_chunk_id": "b87e60e5f6130c32",
+    "cond_keyA_after": null,
+    "cond_keyC_negative": null,
+    "cond_keyB_negative": null
+   }
+  ],
+  "doc1_meta_fields_after_update": {
+   "rag": {
+    "user_key": "***MASKED***",
+    "api_url": "http://127.0.0.1/api/v1",
+    "authorization_header": {
+     "Authorization": "Bearer ***MASKED***"
+    }
+   },
+   "probe_role": "two different review_keys in ONE document",
+   "review_key": "rk_012b61c7593e34f5_001298",
+   "review_keys_doc": "[\"rk_012b61c7593e34f5_001298\", \"rk_012b61c7593e34f5_000574\"]"
+  },
+  "verdict": "metadata_condition_not_functional_for_review_level_hard_filter（schema 被接受但文档级正探针 0 命中；chunk 级 meta 注入结果见 attempts）"
+ },
+ "T5_embedding_actual_dim": {
+  "base": "http://127.0.0.1:1200 (docker es01 9200)",
+  "auth_source": "ELASTIC_PASSWORD from ragflow deploy private config (in-memory only)",
+  "index_names_sample_small_first": [
+   {
+    "index": "ragflow_doc_meta_7c7f29339b2f426486df3b63e71760b7",
+    "docs": "2",
+    "store": "41.8kb"
+   },
+   {
+    "index": "ragflow_7c7f29339b2f426486df3b63e71760b7",
+    "docs": "217081",
+    "store": "4.9gb"
+   }
+  ],
+  "es_indices_matched": [
+   "ragflow_7c7f29339b2f426486df3b63e71760b7",
+   "ragflow_doc_meta_7c7f29339b2f426486df3b63e71760b7"
+  ],
+  "dense_vector_fields": [
+   {
+    "index": "ragflow_7c7f29339b2f426486df3b63e71760b7",
+    "field": "q_1024_vec",
+    "dim": 1024,
+    "similarity": "cosine"
+   }
+  ]
+ },
+ "T6_reranker_reachability": {
+  "candidates": [
+   {
+    "ok": false,
+    "error": "Exception: failed to get rerank model by rerank_id: model configuration unavailable: model \"BAAI/bge-reranker-v2-m3\" has no saved model row or valid composite name: provider name missing in model name: BAAI/bge-reranker-v2-m3",
+    "latency_ms": 16,
+    "rerank_id": "BAAI/bge-reranker-v2-m3",
+    "top_k": 24
+   },
+   {
+    "ok": false,
+    "error": "Exception: failed to get rerank model by rerank_id: model configuration unavailable: model \"BAAI/bge-reranker-large\" has no saved model row or valid composite name: provider name missing in model name: BAAI/bge-reranker-large",
+    "latency_ms": 15,
+    "rerank_id": "BAAI/bge-reranker-large",
+    "top_k": 24
+   }
+  ]
+ }
+}

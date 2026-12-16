@@ -1,0 +1,141 @@
+{
+ "stage": "KB514-PLAN-REPAIR",
+ "review_id": "KB514-plan-review-3",
+ "verdict": "pass",
+ "verdict_note": "纯pass：修复后方案按root路线可执行（新命名空间、不动645/旧live-slot/旧9视图/legacy-v2），5项前轮阻断全部按计划口径闭合且有实证；800评论索引行级对账由审阅方以自有SQL独立复现（22/22），与作者12/12完全一致。通过仅限可执行方案+800实证，不批准未来产品代码实现/运行时兼容/KB发布。",
+ "reviewer_session": "session-f52127e1-da7c-4943-83d0-507080af42eb",
+ "actual_turn": 3,
+ "native_tier": "flash",
+ "provider": null,
+ "model": null,
+ "identity_note": "provider/model审阅方不可自核置null；root独立job补证=yijing/glm-5.3-flash（见root在案记录）。",
+ "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+ "producer_actual_turn": 2,
+ "stopped_manifest_sha256": "ff2f4862dd9dd0f0faf6277c03a33a79c8ded829ddcaaca17f90476497eba872",
+ "stopped_manifest_path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\KB514_plan_revision2_stopped_manifest.json",
+ "planning_only": true,
+ "runtime_compatibility_approved": false,
+ "local_release_approved": false,
+ "full_project_complete": false,
+ "components": {
+  "fact_inventory": "pass",
+  "fact_inventory_basis": "前轮28条事实已root有限签收（KB514_fact_inventory_limited_root_adoption.json 41ca92d8...，字节核过）并复用；本轮新增800实证由审阅方独立复现。冻结：新9/9、旧10/10、两轮评审6件未变。",
+  "implementation_plan": "pass",
+  "implementation_plan_basis": "按root KB514_versioned_plan_repair_decision（37ca79a3...）取new_path路线：knowledge/generated/commerce_kb_514/新命名空间+新reader/publisher/selector（全部PLANNED，仓库无伪造既有接口）；受管接缝24件台账=15实存SHA全对+9计划件sha=null不伪造；旧live-slot三件+journal、U1 645基线、旧9视图、legacy-v2字节未动；现有链路签名10/10行号坐实；会话bundle钉住/恢复/切换/回退基于真实持久层设计，新schema/selector标PLANNED；20行接线矩阵数值面全部指514候选库/m19v1，无ADS指向；M07取消率真值源=已签MC-01 contracts_v2(eb25ee54...)+expansion v2(cbca7334...)，MC07A错误行原件保持；registry20/query facade/新20docs如实未签并以G2为门槛；legacy-v2旧专用，provider 16列映射与review_index判据列一致、缺列fail-closed可实施；G1-G6执行门如实开放。作者离线evidence_manifest 17/17、审阅方计划侧32/32全过。",
+  "runtime_compatibility": "not_approved",
+  "runtime_compatibility_basis": "11条REUSE_EXACT仍仅正文chunk原字节；DV-04未激活；G3受管入口演进/G4候选库应用只读凭据面/G5真实embedding+检索验收+重启恢复与回滚演练/G6 DEV-INTEGRATION-01全部未执行；候选v1证据视图混合主库已钉索引元数据（SHOW CREATE VIEW实证），已准确标注非全原生514。"
+ },
+ "inputs_verified_bytes": {
+  "fact_adoption": "docs/implementation/runtime/KB514_fact_inventory_limited_root_adoption.json @41ca92d894db7f583f1a6d4fa68ec64d8bacacfc3b64b38dca287fb25ac09fcd MATCH",
+  "repair_decision": "docs/implementation/runtime/KB514_versioned_plan_repair_decision.json @37ca79a3e386e3eed846fa4cd81504741cf6ef92534860ee455f8dbd2a9617e3 MATCH（readonly_database_scope=本轮授权三库一致）",
+  "review_revision2": "review/revision2/review.json @fd3217b3158ae9e6fd9d783ffa7cbc0f136e8046e49a017c628ed36b40217ee6 MATCH"
+ },
+ "block_confirmations": [
+  {
+   "id": "BLK-AUTH-645",
+   "confirmed_closed_as_plan": true,
+   "note": "新命名空间在645外、不写旧live slot（字节实证未变）；受管入口演进留G3需source_evolution_authorization，未冒称已闭合。"
+  },
+  {
+   "id": "BLK-RUNTIME-DV04",
+   "confirmed_closed_as_plan": true,
+   "note": "计划口径改为规则集+G1/G5门；runtime_compatibility_approved=false保持。"
+  },
+  {
+   "id": "BLK-M07-TRUTH",
+   "confirmed_closed": true,
+   "note": "wiring_matrix20派生行引用已签合同且sha实测一致；MC07A错误原件不可变保持。"
+  },
+  {
+   "id": "BLK-113-RETRIEVAL-PENDING",
+   "confirmed_closed_for_800_keys": true,
+   "note": "800键行级对账作者12/12+审阅方独立22/22一致（raw rowset 4d382de7...、index_map fcfb686f...）；结论严格限这800键，不外推扩容/真实检索。"
+  },
+  {
+   "id": "BLK-V2-VIEW-MIXED",
+   "confirmed_closed_as_plan": true,
+   "note": "legacy-v2旧专用不动；provider16列实测映射+缺列fail-closed路径可实施；运行期凭据面留G4。"
+  }
+ ],
+ "checks": {
+  "own_scripts": [
+   "review/revision3/verify800.py（自有SQL只读；固定授权三库；800键有界；行帽1000；仅聚合/哈希/≤5掩码ID）",
+   "review/revision3/verify_plan.py（冻结/台账/签名/接线聚合，纯stdlib）"
+  ],
+  "verify_result": "review/revision3/verify_result.json（800=22/22 + plan=32/32，共54/54全过）",
+  "independent_800": {
+   "statements": "11条固定只读（DESCRIBE×2/SELECT×7/SHOW CREATE VIEW/SHOW FULL TABLES）",
+   "keys": "800唯一rk_键（corpus__9b660bc6 manifest 575822ec...）",
+   "old_vs_new_514": "800/800 raw title/message/score哈希逐键相等；rowset sha两侧同为4d382de7...",
+   "vs_manifest": "exact规范化 title/message/score 各800/800（old与new同）；strip不等=manifest定义精确规范化，两侧一致",
+   "index_map": "live行集==本地备份==pointer/binding（fcfb686f...，与作者claim相同）",
+   "sanitized_text": "sha256(text)==manifest 800/800；版本与DS02来源hash单一",
+   "representative": "797订单 rep_review_score_d04==索引评分 797/797",
+   "cand_v1_mixing": "候选v1视图引用主库已钉索引元数据表（实测SHOW CREATE VIEW）；候选库无本地m4_review%表；index/text列源自legacy钉定索引——混合已如实标注，非全原生514",
+   "legacy_v2": "800行 ready 800/800，版本单一",
+   "db_errors": "none"
+  },
+  "author_evidence_reproduced": "作者index800_check 12/12（含hypothesis_refuted：DV-02报告称候选视图index_ready=0，实测800/800）与作者离线evidence_manifest 17/17"
+ },
+ "blocking_findings": [],
+ "blocking_note": "逐5block核对未发现事实或接口错误，无新blocking。通过不等于任何门已闭合。",
+ "non_blocking_findings": [
+  {
+   "id": "NB-G1-CITATION-STALE",
+   "finding": "execution_gates[0]引用『MC-07B2/revision2』为作者时点旧引用；root已于2026-12-14T23:40:31+08采纳MC-07B2 revision3（MC-07B2_root_adoption.json @b874b19f...，verdict=pass，备审MC-07B2-review-recovery-r2.json @5dce96e3... 24/24过，producer/reviewer为不同会话）。",
+   "correction": "G1闭门时应引用revision3采纳件及其r3 stopped manifest（92ef5dc3...）；core8 8行接线保持sha=null+IN_FINAL_ISO_REVIEW标注，作者冻结件不改、不要求重跑旧数值；该引用不向施工注入错误字节，不构成fail。"
+  },
+  {
+   "id": "NB-VIEW-REF-ARTIFACTS",
+   "finding": "SHOW CREATE VIEW文本正则解析的引用表清单含 commerce_dw.m/.t 与 <cand>.r 等片段化伪条目（正则捕获别名所致）；两个真实引用（m4_review_index_map/m4_review_sanitized_text）均存在，结论不受影响。"
+  },
+  {
+   "id": "NB-REGISTRY20-PENDING",
+   "finding": "registry20/query facade刚冻结独立审批中，不当已签；新20docs生成以G2签收+数值facade为门，默认入口8/20。"
+  },
+  {
+   "id": "NB-CAND-V1-MIX",
+   "finding": "候选v1证据视图为主库已钉索引元数据+候选行混合（作者已标注、审阅方独立实证）；provider按16列判据消费并fail-closed，不得宣称全原生514。"
+  },
+  {
+   "id": "NB-GATES-OPEN",
+   "finding": "G2(registry20/facade+数值facade)/G3(受管入口授权)/G4(候选库应用只读凭据面)/G5(真实embedding/检索验收+重启恢复与回滚演练)/G6(DEV-INTEGRATION-01)全部未闭合，属后续执行条件，不在本轮通过范围。"
+  }
+ ],
+ "limitations": [
+  "800行级结论仅限该800键；未扫9CSV/99,224行，不外推扩容、真实embedding/检索或生产表现。",
+  "本轮未执行任何DDL/DML/HTTP/模型API/服务网络/git/KB发布/embedding；SELECT/DESCRIBE/SHOW仅限三授权库，经已有工厂read_cfg（凭据零打印）。",
+  "core8代码（bc70c72d...现值）未读未冻结核验，采纳范围由root闭门确认；作者G1旧引用按NB-G1-CITATION-STALE处理。",
+  "计划新增6模块/命名空间文件均为PLANNED不存在于仓库；其可实施性基于接口设计审查，非实现验收。",
+  "provider/model身份审阅方不可自核（null，root补证）。"
+ ],
+ "fingerprints": {
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514_compat_inventory_v1\\revision2\\evidence_manifest.json": "bc356590c082706d07f373ae4f32d35b14e5352825c9695392232e4478438a97",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514_compat_inventory_v1\\revision2\\execution_report.json": "884560d1c80909768a8764ef537f2c516be7a5b8289c3760592e49ab2e5bfd16",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514_compat_inventory_v1\\revision2\\execution_report.md": "a31e4a486ec882a8f0097e7b28a9ec88fb0783004110605761fb346cc2cf533e",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514_compat_inventory_v1\\revision2\\implementation_plan.json": "fb6bbfd46ae04acaaba33c0f515047c16e0efebe0f5ca529bc8cc26cbbd2d452",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514_compat_inventory_v1\\revision2\\implementation_plan.md": "b8f205571b908ad09407eaa91fe7a03e6c1946eb080e425a7c51f4700851c2b2",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514_compat_inventory_v1\\revision2\\index800_check.json": "df688e16847ec45c653aef3a1c09abe6cca208627bed97a8f4691d635e46f5c3",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514_compat_inventory_v1\\revision2\\index800_check.py": "ac4986295483c7483f9015c6be8ef2a25827a28519f7f3291e9015cc51c2601a",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514_compat_inventory_v1\\revision2\\plan_verify.py": "f1efe497da3795af519a3ee038d1161b6a54ca8794479ab9fa66eaf4ac1f57db",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514_compat_inventory_v1\\revision2\\wiring_matrix20.json": "250a4f3700565ef9102264231e746cb2e5782c38f157a0d45ba73bcd3d311719",
+  "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\KB514_plan_revision2_stopped_manifest.json": "ff2f4862dd9dd0f0faf6277c03a33a79c8ded829ddcaaca17f90476497eba872",
+  "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\KB514_inventory_stopped_manifest.json": "80d83bf8f2c023f98da49225fcf054081439cc9f733ade4d007acaa7d2f4b863",
+  "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\KB514_fact_inventory_limited_root_adoption.json": "41ca92d894db7f583f1a6d4fa68ec64d8bacacfc3b64b38dca287fb25ac09fcd",
+  "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\KB514_versioned_plan_repair_decision.json": "37ca79a3e386e3eed846fa4cd81504741cf6ef92534860ee455f8dbd2a9617e3",
+  "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07B2_root_adoption.json": "b874b19f096e1f315709c2e45e574ae1352d983ada3040848d4c5b5d637a412a",
+  "E:\\python\\code\\MultiAgent\\docs\\implementation\\reviews\\MC-07B2-review-recovery-r2.json": "5dce96e3002ab414b7ff6857fe83a7937113beffb91a3d698bd08d66f1fa9917",
+  "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\manifests\\corpus__9b660bc6.json": "575822ec5910f8496dba510985e3dfd17e4a8d33e83946e67713540f7782f6ad",
+  "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\index_pointer.json": "1dd2efcd2bcba47293c0b4ed420a7903ab7cc7f727c7e1235705b13913c284f1",
+  "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\manifests\\index__b80e9cc0.json": "daf24bbc79b8b4ed525721f450eade008ca9b797c4e667b9c27a6355394762fc",
+  "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\binding\\index__b80e9cc0.binding.json": "57ab2c07305f604a5bc7bfdbe92cdaef7a7423e898e32353b0b1c3b1158d3b73",
+  "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\backups\\index-00000002\\m4_review_index_map.json": "cf154aea0f9223193a3a927e8b972ff5aec64cc3151cb44ca97355b5a1bb56f5",
+  "E:\\python\\code\\MultiAgent\\services\\m4_doris_client_cand.py": "a586e43cb0cf7cc2245e4f9e2adb06bdfb9645b0754c238425c63c5faaad59de",
+  "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\U1_pre_dispatch_snapshot\\manifest.json": "4966030349bb292df76c1750782f447e4ae14350c1ad00dabdee49fa9ea73da6",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514_compat_inventory_v1\\review\\revision3\\verify800.py": "825f223d6746e4876dd85570ea39ff932a7a7a0fabed62061d029cca98ff0563",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514_compat_inventory_v1\\review\\revision3\\verify_plan.py": "5da1b691bc2dbf8ad0bac5b2190f998cc91d843b9f5b0a5c291cd2b513c370d7",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514_compat_inventory_v1\\review\\revision3\\verify_result.json": "2336037e7816f2d883eabcd8d5555b69aadb415ca611201e74be8b5fb2ed5ba3",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514_compat_inventory_v1\\review\\revision3\\review.md": "5511abcfcc31c0aa0a60932a12714849577d17122fd6e6d4103fa2e029788311"
+ },
+ "fingerprints_note": "纯真实绝对路径->64hex字典（26项），无任何文字占位；不含本JSON自引用；本MD真实SHA已入字典；本JSON真实SHA由root停写后核验。"
+}

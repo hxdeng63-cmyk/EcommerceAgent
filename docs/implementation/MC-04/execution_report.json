@@ -1,0 +1,85 @@
+{
+ "stage": "MC-04",
+ "revision": 1,
+ "title": "MC-04 物流评价 4 指标（M12/M14/M17/M20）：profile v3 新增独立实现与真实验证",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 13,
+  "basis": "本会话第 13 个实际回合（DV-04=1-6；MC-01=7-9；MC-02=10-11；MC-03=12；本轮=13）。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "gate": {
+  "mc03_adoption": "docs/implementation/runtime/MC-03_final_root_adoption.json（41258de6… 复验一致）",
+  "mc03_review_supplement": "docs/implementation/reviews/MC-03-review-1-supplement.json（0c71c5e8… 复验一致）",
+  "pre_dispatch": "docs/implementation/runtime/MC-04_pre_dispatch_source/manifest.json（66402791… 复验一致——4 文件旧字节见证）",
+  "originals_unchanged": "v1 catalog（ee4251e0…）/v2 catalog（cbca7334…）/A 测试（ec56384b…）/B 测试（c30ac539…）及 MC-01/02/03 全部报告脚本证据字节复验不变"
+ },
+ "coverage": {
+  "new_candidate_metrics": ["m12_avg_delivery_duration", "m14_ontime_delivery_rate",
+                             "m17_review_record_bad_rate", "m20_review_comment_coverage"],
+  "cumulative_candidate_metrics": "A3+B3+C4=10 项独立候选（v3 profile）",
+  "production_metric_coverage": "8/20",
+  "coverage_statement": "候选 profile v3 实现≠生产上线；不称正式 18/20；M18/M19 另批；DNS（RB-1）等 release hold 保持",
+  "integration_pending": true,
+  "activation_approved": false,
+  "candidate_activated": false,
+  "full_project_complete": false
+ },
+ "implementation": {
+  "catalog_v3": "config/metrics/commerce_metric_expansion_v3.json——A3+B3+C4 十指标；固定身份不变；batch_c_rules 机器可判（M12 空集/诊断变体排除、M14 同分母、M17/M20 提交日、M20 三重区分、比率零分母）；枚举键按版本分级校验（v1/v2=m05/m06；v3 另需 m12/m20）",
+  "profiles": "v1/v2 公共行为字节保持（A/B 28 测试零改动全过）；profile 隔离先于连接——C 指标经 v1/v2 请求即 metric_not_in_whitelist",
+  "m12": "delivered AND 送达日非空 AND delivered>=purchase（负时长/NULL 排除）；窗口=购买日；duration_caliber∈{ts_precise,natural_day} 默认 ts_precise；输出 value(均值)+n(样本数)+total_days(总量)——跨月须 Σ(total)/Σ(n) 加权重聚合；AVG 空集 value=NULL（不 coalesce）；全状态预计算列（12.4973…/n=96476）不入正式主值（单测断言 SQL 不含 delivery_duration_days）",
+  "m14": "与 M13 同分母同源（late_flag/m13_excluded_reason IS NULL），不换分母；late_flag=0 分子",
+  "m17": "评价行粒 score_valid=1，review_score<=2；提交日窗口 r.review_creation_date（单测断言 SQL 不含 order_purchase_timestamp）；无 join 防扇出；review_id 不入 SQL（review_key 唯一键语义）",
+  "m20": "text_caliber∈{body_text,any_text} 默认 body_text；受控谓词片段（TRIM 防御）；≠DS02 语料资格(42687)≠索引(800)≠M19 分类",
+  "guard": "终局守卫放行受控只读 SELECT/CTE；五表限定校验（新增 dwd_fact_review）"
+ },
+ "defects_found_and_fixed": [
+  "catalog 枚举键校验初版一刀切要求四键——v1/v2 catalog 无 m12/m20 键合法，改为按版本分级（v3 才要求），A/B 28 测试恢复全绿",
+  "引擎侧 m12/m20 身份复核同因按 profile 条件化（v1/v2 不检查不存在键）",
+  "验证脚本对 MC-03 attempt 中 call_99 探针记录（无 exit 键）KeyError——过滤非 CLI 记录（收集器层，attempt 保留）",
+  "C 测试两处篡改 fixture 路径 mkdir 顺序缺陷（字母序先跑的用例目录未建）——两处均补 mkdir",
+  "M12 月度加权重聚合判定初用绝对容差 1e-9——实测双精度月累计舍入差 1.19e-8（相对 9.5e-10），改相对容差 1e-8 并在证据中记录成因与 abs_diff（非静默放宽）"
+ ],
+ "verification": {
+  "unit": "unittest 44/44（A14+B14+C16：profile 隔离/参数枚举/跨指标参数/维度/SQL 形状（M12 人群与双口径、M14 同分母、M17 提交日无 join 无 review_id、M20 双口径谓词）/M12 装配（空集 NULL、加权≠简单平均 fixture）/身份与指标集篡改）",
+  "ab_invariance_and_smoke": {
+   "ab_sql_invariance": "26 条（MC-02 A 证据 14 + MC-03 B 末轮 12）在对应 profile 引擎下重编译与已签 provenance.sql 逐字节全等——A/B 真值证据复用（同 SQL+参数+DV）",
+   "ab_m03_smoke": "1 次真实 M03（2017-06）=3489 ✓"
+  },
+  "c_baseline_reconciliation": {
+   "m12_full_ts": "12.558217098051976 / n=96470 ✓（容差 1e-12 内精确命中）",
+   "m12_full_natural_day": "12.496848761272934 / n=96470 ✓",
+   "m14_full": "89936/96470 ✓ 且 value==1−6534/96470（同窗与 M13 互补实测）",
+   "m17_jun": "452/3440 ✓",
+   "m20_full_body": "40968/99224 ✓；full_any: 42697/99224 ✓；jun_body: 1428/3440 ✓"
+  },
+  "c_new_values_not_baseline": {
+   "m17_full": "14575/99224（新批真值；分母==全量有效评价 99224、分子>0 内部一致）",
+   "m12_full_ts_total_days": "1211491.2034（可复算支撑：total/n=均值）"
+  },
+  "month_correctness": {
+   "m12_weighted_reaggregation": "23 月行 Σ(total)/Σ(n)=12.558217086140769… vs scalar 12.558217098051976——abs_diff 1.19e-8（相对 9.5e-10，双精度月累计舍入；相对容差 1e-8 记录在案）；与跨月简单平均差 O(1) 量级——加权语义成立",
+   "m14_month_partition_additive": "Σ月分子 89936==scalar 分子（同窗口月划分一一归属）",
+   "m17_month_partition_additive": "Σ月分子 14575==scalar 分子"
+  },
+  "attribution_consistency": "M17 与 M20 June 分母同为 3440（同提交日总体）✓",
+  "empty_window_semantics": "真实空窗 2019-01：M12 value=NULL/n=0 ✓；M14/M17/M20=0/0/value NULL/zero_flag ✓",
+  "cli_negatives": "6/6（v2 请求 C=v1 请求 C/未知 profile v4/M12 非法单位 hours/M14 状态变体/维度 category）——argparse 或 engine 层先于连接；单测另有零连接矩阵",
+  "runs_disclosure": "3 个 attempt 保留：①收集器 KeyError（未执行任何 CLI）；②全组执行后仅加权容差判定失败（过严，业务值本身全绿）；③容差修正后全组重跑 19/19——②→③ 为同一命令集重复执行（判定修正触发），如实披露不称新增覆盖"
+ },
+ "scope_compliance": {
+  "changed": ["services/commerce_metric_expansion/{catalog,engine,cli}.py（归档 4 文件内演进；__init__.py 未动）", "config/metrics/commerce_metric_expansion_v3.json（新）", "tests/commerce_metric_expansion/test_logistics_reviews.py（新）", "docs/implementation/MC-04/**", "Temp/mc_author/MC-04/**"],
+  "not_changed": ["v1/v2 catalog、A/B 全部测试（字节复验）", "protected645/旧入口/主注册表/Planner/API", "Doris/active/GRANT/KB/网络（零写零重启零重嵌）", "未 git commit/push；未重放 53/48/MC01 探针"],
+  "others_changes_untouched": true
+ },
+ "blocking_findings": [],
+ "evidence_manifest": "docs/implementation/MC-04/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停；交原 Flash 下一实际回合独立审；未通过不推进 M18/M19 另批。"
+}

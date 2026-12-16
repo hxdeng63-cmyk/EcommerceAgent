@@ -1,0 +1,58 @@
+# M5-00 执行报告（M5-00 契约与基线）
+
+- 报告版本：**1**（由 JSON report_version 渲染；权威=execution_report.json，本 MD 同源机械生成）；generated_at_utc=2026-12-04T18:27:02+00:00
+- ready_for_review=**True**；awaiting root 派新会话 flash 独立审批 M5-00；NOT self-approved；未开始 M5-01
+- 执行者：origin `hub-2-mx8hm9eq` / session `session-da2c37a1-8b36-4e57-91d3-f82b45f0edfc` / pro/glm-5.3-flash/yijing（主 pro A 续办）
+- 所有权核验：{"docs/implementation/M5-00": "本批创建前不存在（无占用）", "config/contracts/commerce_m5": "本批创建前不存在（无占用）", "production_code_changed": false}
+
+## 前置（已核验）
+
+- M4 六阶段全 pass；delivery summary authorized_scope_complete=true（full_project_complete=false 如实）
+- D01-D07 保护基线 64 项零漂移；**原 V1 完整性：当前 SHA == delivery summary 声明原件 SHA（未动）**；第 9 章/16.2-16.3 为设计与 G5 依据
+
+## 能力清单（本批范围）
+
+- **月度经营链**：D07 catalog 实际 12 键（compare_2018_06_07 … compare_2018_05_06，含 8 intent）+ MonthlyAnalyzer.answer；受控目录 ≠ 任意 NL SQL
+- **物流差评链**：M4 可参数化接口（EvidenceFilterSpec/cohort_stats/evidence_counts/candidate_keys/ReviewRetriever/六重引用审计/18 oracle 对照）；统计全量 D04 口径，证据 ≤800 索引切片，覆盖分列
+- **frozen labels 不作路由**：M4_semantic_label_support/cases.json（f3d58527…）与 relevant/ju…
+
+## 契约（可解析 + 样例一致）
+
+- query_plan / task_event / report_chart 三契约 + 6 样例（ok/clarify/unsupported 齐备）；验证器 **exit 0**（9 件全过）
+- 白名单/缺参澄清/超范围拒绝/cohort 与 raw 证据分离固化为 evidence_policy 常量
+
+## 基线与入口方案（矛盾表述明令禁止）
+
+- 五件既有修改文件当前 SHA 快照入 baseline_manifest；**本批零生产代码改动**
+- 入口方案：M5-05 新增独立 api/commerce_app.py（五件不动）；若将来挂入旧 server.py → 单列 include_router 补丁+前后字节+diff，届时不得再称五件 SHA 不变
+- 原技术方案 V1.0 当前 SHA == 原件声明（true）
+
+## LangGraph 现装探针（真实运行）
+
+- 版本：LangGraph 1.0.9 / checkpoint 4.0.0 / checkpoint-sqlite 3.0.3 / DeepAgents 0.4.3 / FastAPI 0.129.2 / Pydantic 2.12.5（**不升级整环境**）
+- 编译+astream：updates 事件 [['a'], ['b']]；stream_mode 支持 updates/values
+- AsyncSqliteSaver：生命周期 ok；同 thread 状态持久 ok；db 文件创建 ok
+- 1.0.9 API 事实：现装 1.0.9 实测：路径函数必须模块级定义（get_type_hints 推断要求状态类型全局可见）；闭包内定义会 NameError
+
+## 后续阶段接口/所有权/依赖/验收
+
+| 阶段 | Owner | 接口/文件所有权 | 依赖 | 验收要点 |
+|---|---|---|---|---|
+| M5-01 | pro B | `services/commerce_knowledge.py + knowledge/generated/commerce_m5/（Schema/Metrics/方法知识；新 KB 命名空间）` | M5-00 契约 | KB 与实际 Schema/Metric/DataVersion 一致；检索引用回源；错版拒绝；旧 KB/评论索引不混入 |
+| M5-02 | pro A | `services/commerce_facade.py/commerce_reports.py + tests/commerce/` | M5-01 | 结构化请求出真实经营/物流报告；金额不因 join 放大；全量/索引覆盖分列；零月/低n/错版/越界拒绝正确 |
+| M5-03 | pro A | `agent/commerce/planner.py/schemas.py + 独立连接器/prompt + CLI` | M5-02 | 真模型尝试/响应/有效计划分列；无效 JSON/超时不假成功；无任意 SQL；规则快捷不算模型成绩 |
+| M5-04 | pro A | `agent/commerce/graph.py/nodes.py + services/commerce_evidence.py + 图表契约` | M5-03 | 真实节点事件可追踪；数字/引用 100% 可核；失败不出完整报告 |
+| M5-05 | pro A | `api/commerce_app.py/commerce_router.py + services/commerce_tasks.py/commerce_events.py（独立 SQLite）` | M5-04 | 幂等提交/事件回放/取消/重启恢复语义按契约；五件若动须单列补丁+前后字节 |
+| M5-06 | pro B | `api/static/commerce/（不重构旧 index.html）` | M5-05 | 真实状态/失败/澄清/覆盖率可见；图表与报告同源；断线恢复不重发 |
+| M5-07 | A 执行 + 独立 flash 验收 | `evaluation/commerce/ + tests/commerce/ + 证据/README` | M5-06 | 24 业务题 ≥90% 目标（计划值）+ 8 澄清/超范围 + 8 故障生命周期；G5 退出条件有证据；每指标标来源/分母/新跑复用 |
+
+## 边界与残留风险
+
+- 本批零生产代码改动（五件/17 服务/服务启动/依赖版本全未动）；未开始 M5-01
+- 不重跑 ETL/不改 activeB/pointer/权限；frozen cases/labels 未作路由
+- astream_events API 未探测（M5-04 按需）；旧模型 600s/8 重试未动（Planner 独立连接器 M5-03 冻结）
+- 认证配置未读取（本任务不需要）；无凭据输出
+- 1.0.9 与官方最新示例存在 API 差异（条件边模块级/astream_events 未探）——已按现装实测记录
+- D07 catalog 能力有限（12 键）+ 物流链指标白名单有限——超范围问题按契约拒绝
+- D6 MAX 字段隔离维持；base 修复需另一数仓版本（不变更）
+

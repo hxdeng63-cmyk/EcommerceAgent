@@ -1,0 +1,518 @@
+{
+ "stage": "P5_aggregate",
+ "at": "2026-12-04T09:57:45+08:00",
+ "p0_env": {
+  "stage": "P0_env_and_transport",
+  "at": "2026-12-04T09:14:56+08:00",
+  "llm_config": {
+   "env_files_parsed": [
+    "E:\\python\\code\\MultiAgent\\deploy\\doris\\.env.local",
+    "E:\\python\\code\\MultiAgent\\.env"
+   ],
+   "env_key_names_found": [
+    "DORIS_APP_PASSWORD",
+    "DORIS_APP_USER",
+    "DORIS_BE_HTTP_PORT",
+    "DORIS_ETL_PASSWORD",
+    "DORIS_ETL_USER",
+    "DORIS_HOST",
+    "DORIS_HTTP_PORT",
+    "DORIS_PROJECT",
+    "DORIS_QUERY_PORT",
+    "DORIS_ROOT_PASSWORD",
+    "LLM_QWEN_MAX",
+    "MYSQL_CHARSET",
+    "MYSQL_DATABASE",
+    "MYSQL_HOST",
+    "MYSQL_PASSWORD",
+    "MYSQL_PORT",
+    "MYSQL_TIMEOUT",
+    "MYSQL_USER",
+    "OPENAI_API_KEY",
+    "OPENAI_BASE_URL",
+    "RAGFLOW_API_KEY",
+    "RAGFLOW_API_URL",
+    "TAVILY_API_KEY"
+   ],
+   "openai_base_url_in_env_files": "https://axonhub.yijingcv.cn/v1",
+   "llm_model_in_env_files": "glm-5.3-flash",
+   "resolved_base_url": "https://axonhub.yijingcv.cn/v1",
+   "resolved_base_url_source": "env files OPENAI_BASE_URL",
+   "resolved_model": "glm-5.3-flash",
+   "resolved_model_source": "env files LLM_QWEN_MAX"
+  },
+  "env_files_mtime_note": "键值不记录；仅键名。文件 mtime 见 execution_report 命令实录",
+  "process_proxy_env_vars": {},
+  "reachability_probe": {
+   "host": "axonhub.yijingcv.cn",
+   "port": 443,
+   "tcp_direct": {
+    "ok": true,
+    "latency_ms": 0
+   },
+   "urllib_default_proxy_path": {
+    "ok": false,
+    "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1000)>",
+    "url_path": "/models"
+   },
+   "urllib_forced_direct": {
+    "ok": false,
+    "error": "HTTPError: HTTP Error 401: Unauthorized",
+    "url_path": "/models"
+   },
+   "urllib_getproxies": {
+    "http": "http://127.0.0.1:7897",
+    "https": "http://127.0.0.1:7897",
+    "ftp": "http://127.0.0.1:7897"
+   }
+  },
+  "d07_repro_note": "monthly_query.run_nl_eval 仅读 deploy/doris/.env.local + .env；本阶段逐字复刻其解析逻辑。已实测 .env=32 行 bare-LF(0x0A×32, 0x0D×0)、13 个 kv 键（含 OPENAI_BASE_URL/LLM_QWEN_MAX/RAGFLOW_API_URL/TAVILY_API_KEY）；PowerShell5.1 Get-Content(ANSI 解码)只见 27 行/8 键——对 .env 的 PS 审计会漏键，Python(dotenv/splitlines)视图为准。冻结 nl_intent_eval.json(model_configured=true) 与此一致：配置一直在，失败在传输层（注册表代理）"
+ },
+ "p1_llm": {
+  "stage": "P1_llm_intent",
+  "at": "2026-12-04T09:15:08+08:00",
+  "config_used": {
+   "base_url_source": "env files OPENAI_BASE_URL",
+   "model_source": "env files LLM_QWEN_MAX",
+   "model": "glm-5.3-flash"
+  },
+  "request_count": 1,
+  "ok": true,
+  "attempts": [
+   {
+    "attempt": 1,
+    "http_status": 200,
+    "latency_ms": 1563,
+    "content": "{\"intent\": \"compare_2018_06_07\"}",
+    "finish_reason": "stop",
+    "usage": {},
+    "model_returned": "glm-5.3-flash",
+    "response_id_present": true
+   }
+  ],
+  "intent_question": "compare_2018_06_07：比较 2018-06 与 2018-07 的月度经营表现（含环比）",
+  "intent_expected": "compare_2018_06_07",
+  "intent_parsed": "compare_2018_06_07",
+  "intent_match": true,
+  "usage": {},
+  "latency_total_ms": 1563,
+  "model_connected": true
+ },
+ "p2_inventory": {
+  "stage": "P2_ragflow_inventory",
+  "at": "2026-12-04T09:26:19+08:00",
+  "list_datasets": {
+   "base_url": "http://127.0.0.1（实际可用）",
+   "api_path": "/api/v1",
+   "env_ragflow_api_url_present": true,
+   "env_value_matches_probe_base": true,
+   "note": "env 值不打印；仅记录与 probe 实际 base 的一致性",
+   "ok": true,
+   "count": 4,
+   "datasets": [
+    {
+     "id": "a284fa558ffa4c198d244a57cd4af1f4",
+     "name": "m4_01_capability_probe_20261204",
+     "embedding_model": "BAAI/bge-m3@yijd@SILICONFLOW",
+     "chunk_method": "naive",
+     "doc_count": 2,
+     "chunk_count": 3,
+     "permission": "me"
+    },
+    {
+     "id": "f3c22511f1f64a8e8eaf15af3e238c14",
+     "name": "d01_smoke_test_ds12030901",
+     "embedding_model": "BAAI/bge-m3@yijd@SILICONFLOW",
+     "chunk_method": "naive",
+     "doc_count": 1,
+     "chunk_count": 1,
+     "permission": "me"
+    },
+    {
+     "id": "34b4f25aaef9463fb0dd4dcaab37b4be",
+     "name": "ds04_br_truck_strike_2018",
+     "embedding_model": "BAAI/bge-m3@yijd@SILICONFLOW",
+     "chunk_method": "naive",
+     "doc_count": 8,
+     "chunk_count": 9,
+     "permission": "me"
+    },
+    {
+     "id": "7836b6b89b2045be93f7d01bc4a9c937",
+     "name": "电商",
+     "embedding_model": "BAAI/bge-m3@yijd@SILICONFLOW",
+     "chunk_method": "naive",
+     "doc_count": 13,
+     "chunk_count": 217068,
+     "permission": "me"
+    }
+   ]
+  },
+  "list_chats": {
+   "ok": true,
+   "count": 1,
+   "chats": [
+    {
+     "id": "56d56150cb1240dd8bbdd3042da56987",
+     "name": "电商助手",
+     "llm_id": "glm-5.3-flash@axonhub@OpenAI-API-Compatible",
+     "dataset_ids": [
+      "7836b6b89b2045be93f7d01bc4a9c937"
+     ]
+    }
+   ]
+  },
+  "internal_model_catalog_note": "RAGFlow 内部 MySQL rag_flow.tenant_llm 只读查询（仅选 llm_factory/llm_name/model_type 三列，不读 api_key/api_base）；由独立 docker exec 命令完成，实录见 execution_report"
+ },
+ "p3_create": {
+  "stage": "P3_probe_kb_create",
+  "at": "2026-12-04T09:19:41+08:00",
+  "embedding_model_chosen": {
+   "value": "BAAI/bge-m3@yijd@SILICONFLOW",
+   "source": "first existing dataset's embedding_model (read-only)"
+  },
+  "source_provenance": {
+   "source_csv": "big_data/olist_order_reviews_dataset.csv",
+   "source_csv_sha256_current_machine": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+   "review_key_prefix_is_source_hash_prefix": "012b61c7593e34f5",
+   "processing_note": "reviews_context.jsonl 为 DS-02 已批规则脱敏版本（PII/url 已规则脱敏）",
+   "reviews": {
+    "A_delay_doc1": {
+     "review_key": "rk_012b61c7593e34f5_001298",
+     "order_id": "c45bac21efb8f0856af311a0f8d67695",
+     "review_id": "9b52da774798f2756b5f90da0150e546",
+     "score": 1,
+     "message_pt": "ENTREGA MUITO DEMORADA, COMPREI EM 26/03/2018 E ATÉ AGORA NÃO RECEBI OS PRODUTOS",
+     "source_ordinal_ref": "review_key_source_map.jsonl"
+    },
+    "B_ontime_doc1": {
+     "review_key": "rk_012b61c7593e34f5_000574",
+     "order_id": "3cde8944e2cad2f0494cf3f146b4081b",
+     "review_id": "18abfe82de3995ac67d737ecc8189a31",
+     "score": 4,
+     "message_pt": "MUITO BOM! CHEGOU DENTRO DO PRAZO.",
+     "source_ordinal_ref": "review_key_source_map.jsonl"
+    },
+    "C_delay_doc2": {
+     "review_key": "rk_012b61c7593e34f5_002236",
+     "order_id": "556689f3e30f4662d3ec219bdc556b93",
+     "review_id": "0e1bd87b6b5bd2b1413ef0691ca0dbc4",
+     "score": 1,
+     "message_pt": "AINDA NAO RECEBI MINHA MAQUINA DE SOLDA",
+     "source_ordinal_ref": "review_key_source_map.jsonl"
+    }
+   }
+  },
+  "dataset": {
+   "action": "reused",
+   "id": "a284fa558ffa4c198d244a57cd4af1f4",
+   "name": "m4_01_capability_probe_20261204"
+  },
+  "documents": [
+   {
+    "file": "m4_01_probe_doc1_two_keys.md",
+    "doc_action": "reused",
+    "doc_id": "3a7f6db0a3754ce89c04c23c7182c7ef",
+    "meta_fields": {
+     "review_key": "rk_012b61c7593e34f5_001298",
+     "review_keys_doc": [
+      "rk_012b61c7593e34f5_001298",
+      "rk_012b61c7593e34f5_000574"
+     ],
+     "probe_role": "two different review_keys in ONE document"
+    },
+    "chunks_added": [
+     {
+      "chunk_id": "b87e60e5f6130c32",
+      "slot": null,
+      "content_head": "review_key: rk_012b61c7593e34f5_001298 | order_id: c45bac21efb8f0856af311a0f8d67"
+     },
+     {
+      "chunk_id": "06e3be8f0ea1c24d",
+      "slot": null,
+      "content_head": "review_key: rk_012b61c7593e34f5_000574 | order_id: 3cde8944e2cad2f0494cf3f146b40"
+     }
+    ]
+   },
+   {
+    "file": "m4_01_probe_doc2_single.md",
+    "doc_action": "reused",
+    "doc_id": "61387766d02d453281ba0882cda44eb2",
+    "meta_fields": {
+     "review_key": "rk_012b61c7593e34f5_002236",
+     "review_keys_doc": [
+      "rk_012b61c7593e34f5_002236"
+     ],
+     "probe_role": "single review_key document (control)"
+    },
+    "chunks_added": [
+     {
+      "chunk_id": "39198cc52114f1ac",
+      "slot": null,
+      "content_head": "review_key: rk_012b61c7593e34f5_002236 | order_id: 556689f3e30f4662d3ec219bdc556"
+     }
+    ]
+   }
+  ],
+  "dataset_final": {
+   "id": "a284fa558ffa4c198d244a57cd4af1f4",
+   "chunk_count": 3,
+   "document_count": 2,
+   "embedding_model": "BAAI/bge-m3@yijd@SILICONFLOW"
+  }
+ },
+ "p4_filter": {
+  "stage": "P4_filter_granularity",
+  "at": "2026-12-04T09:34:32+08:00",
+  "T1_baseline_no_filter": {
+   "query_zh": {
+    "ok": true,
+    "n": 3,
+    "chunks": [
+     {
+      "chunk_id": "b87e60e5f6130c32",
+      "document_id": "3a7f6db0a3754ce89c04c23c7182c7ef",
+      "similarity": 0.26516518564540803,
+      "vector_similarity": 0.88388395,
+      "term_similarity": 9.220115008754155e-10,
+      "content_head": "review_key: rk_012b61c7593e34f5_001298 | order_id: c45bac21efb8f0856af311a0f8d67695 | score: 1\nENTREGA MUITO DEMORADA, C"
+     },
+     {
+      "chunk_id": "39198cc52114f1ac",
+      "document_id": "61387766d02d453281ba0882cda44eb2",
+      "similarity": 0.24078351064540807,
+      "vector_similarity": 0.8026117,
+      "term_similarity": 9.220115008754155e-10,
+      "content_head": "review_key: rk_012b61c7593e34f5_002236 | order_id: 556689f3e30f4662d3ec219bdc556b93 | score: 1\nAINDA NAO RECEBI MINHA MA"
+     },
+     {
+      "chunk_id": "06e3be8f0ea1c24d",
+      "document_id": "3a7f6db0a3754ce89c04c23c7182c7ef",
+      "similarity": 0.23082525064540804,
+      "vector_similarity": 0.7694175,
+      "term_similarity": 9.220115008754155e-10,
+      "content_head": "review_key: rk_012b61c7593e34f5_000574 | order_id: 3cde8944e2cad2f0494cf3f146b4081b | score: 4\nMUITO BOM! CHEGOU DENTRO "
+     }
+    ],
+    "latency_ms": 688
+   },
+   "query_pt_fallback": null,
+   "cross_language_zh_hit": true
+  },
+  "T2_doc_ids_positive_doc1": {
+   "ok": true,
+   "n": 2,
+   "chunks": [
+    {
+     "chunk_id": "b87e60e5f6130c32",
+     "document_id": "3a7f6db0a3754ce89c04c23c7182c7ef",
+     "similarity": 0.26519481064540806,
+     "vector_similarity": 0.8839827,
+     "term_similarity": 9.220115008754155e-10,
+     "content_head": "review_key: rk_012b61c7593e34f5_001298 | order_id: c45bac21efb8f0856af311a0f8d67695 | score: 1\nENTREGA MUITO DEMORADA, C"
+    },
+    {
+     "chunk_id": "06e3be8f0ea1c24d",
+     "document_id": "3a7f6db0a3754ce89c04c23c7182c7ef",
+     "similarity": 0.23083122964540803,
+     "vector_similarity": 0.76943743,
+     "term_similarity": 9.220115008754155e-10,
+     "content_head": "review_key: rk_012b61c7593e34f5_000574 | order_id: 3cde8944e2cad2f0494cf3f146b4081b | score: 4\nMUITO BOM! CHEGOU DENTRO "
+    }
+   ],
+   "latency_ms": 656,
+   "document_ids": [
+    "3a7f6db0a3754ce89c04c23c7182c7ef"
+   ]
+  },
+  "T3_doc_ids_negative_for_A_via_doc2": {
+   "ok": true,
+   "n": 1,
+   "chunks": [
+    {
+     "chunk_id": "39198cc52114f1ac",
+     "document_id": "61387766d02d453281ba0882cda44eb2",
+     "similarity": 0.24078351064540807,
+     "vector_similarity": 0.8026117,
+     "term_similarity": 9.220115008754155e-10,
+     "content_head": "review_key: rk_012b61c7593e34f5_002236 | order_id: 556689f3e30f4662d3ec219bdc556b93 | score: 1\nAINDA NAO RECEBI MINHA MA"
+    }
+   ],
+   "latency_ms": 655,
+   "document_ids": [
+    "61387766d02d453281ba0882cda44eb2"
+   ]
+  },
+  "T4_metadata_condition": {
+   "note": "doc1.meta_fields.review_key=A（文档级）；先验证 meta 持久化，再注入 chunk 级 meta（chunkA=review_key）测试条件是否按 chunk 生效；负控制 B/C（无 meta）应 0 命中",
+   "attempts": [
+    {
+     "kind": "doc_level_meta_only",
+     "cond_keyA": {
+      "ok": true,
+      "n": 0,
+      "chunks": [],
+      "latency_ms": 719,
+      "metadata_condition": {
+       "conditions": [
+        {
+         "name": "review_key",
+         "op": "=",
+         "value": "rk_012b61c7593e34f5_001298"
+        }
+       ],
+       "logic": "and"
+      }
+     },
+     "cond_keyB_negative": {
+      "ok": true,
+      "n": 0,
+      "chunks": [],
+      "latency_ms": 639,
+      "metadata_condition": {
+       "conditions": [
+        {
+         "name": "review_key",
+         "op": "=",
+         "value": "rk_012b61c7593e34f5_000574"
+        }
+       ],
+       "logic": "and"
+      }
+     }
+    },
+    {
+     "kind": "chunk_level_meta",
+     "chunkA_update": "ChunkUpdateError: Update field 'meta_fields' is not supported. Updatable fields: content, important_keywords, questions, available, positions, image_base64, image_update_mode, tag_kwd, tag_feas, expec",
+     "chunkA_chunk_id": "b87e60e5f6130c32",
+     "cond_keyA_after": null,
+     "cond_keyC_negative": null,
+     "cond_keyB_negative": null
+    }
+   ],
+   "doc1_meta_fields_after_update": {
+    "probe_role": "two different review_keys in ONE document",
+    "review_key": "rk_012b61c7593e34f5_001298",
+    "review_keys_doc": "[\"rk_012b61c7593e34f5_001298\", \"rk_012b61c7593e34f5_000574\"]"
+   },
+   "verdict": "metadata_condition_not_functional_for_review_level_hard_filter（schema 被接受但文档级正探针 0 命中；chunk 级 meta 注入结果见 attempts）"
+  },
+  "T5_embedding_actual_dim": {
+   "base": "http://127.0.0.1:1200 (docker es01 9200)",
+   "auth_source": "ELASTIC_PASSWORD from ragflow deploy private config (in-memory only)",
+   "index_names_sample_small_first": [
+    {
+     "index": "ragflow_doc_meta_7c7f29339b2f426486df3b63e71760b7",
+     "docs": "2",
+     "store": "42.4kb"
+    },
+    {
+     "index": "ragflow_7c7f29339b2f426486df3b63e71760b7",
+     "docs": "217081",
+     "store": "4.9gb"
+    }
+   ],
+   "es_indices_matched": [
+    "ragflow_7c7f29339b2f426486df3b63e71760b7",
+    "ragflow_doc_meta_7c7f29339b2f426486df3b63e71760b7"
+   ],
+   "dense_vector_fields": [
+    {
+     "index": "ragflow_7c7f29339b2f426486df3b63e71760b7",
+     "field": "q_1024_vec",
+     "dim": 1024,
+     "similarity": "cosine"
+    }
+   ],
+   "T5b_stored_vector": {
+    "method": "ES _doc/_search _source 向量字段长度（只取 len）",
+    "chunk_id": "b87e60e5f6130c32",
+    "index": "ragflow_7c7f29339b2f426486df3b63e71760b7",
+    "field": "q_1024_vec",
+    "actual_stored_vector_length": 1024,
+    "evidence_class": "actual_stored_vector_length",
+    "dimension_evidence_classes": {
+     "model_catalog_claim": "BAAI/bge-m3 官方声明 1024 维（目录级，非本机证据）",
+     "observed_mapping_dim": 1024,
+     "actual_stored_vector_length": 1024
+    }
+   }
+  },
+  "T6_reranker_reachability": {
+   "candidates": [
+    {
+     "ok": false,
+     "error": "Exception: failed to get rerank model by rerank_id: model configuration unavailable: model \"BAAI/bge-reranker-v2-m3\" has no saved model row or valid composite name: provider name missing in model name: BAAI/bge-reranker-v2-m3",
+     "latency_ms": 16,
+     "rerank_id": "BAAI/bge-reranker-v2-m3",
+     "top_k": 24
+    },
+    {
+     "ok": false,
+     "error": "Exception: failed to get rerank model by rerank_id: model configuration unavailable: model \"BAAI/bge-reranker-large\" has no saved model row or valid composite name: provider name missing in model name: BAAI/bge-reranker-large",
+     "latency_ms": 16,
+     "rerank_id": "BAAI/bge-reranker-large",
+     "top_k": 24
+    }
+   ]
+  }
+ },
+ "selftest": {
+  "stage": "selftest_offline_serialization_masking",
+  "at": "2026-12-04T09:57:45+08:00",
+  "network": "none（纯离线断言）",
+  "checks": [
+   {
+    "check": "unknown_object_placeholder_no_repr_str",
+    "passed": true,
+    "sanitized": "«omitted-nonprimitive:ReprSpy»"
+   },
+   {
+    "check": "sensitive_keys_removed_required_fields_kept",
+    "passed": true
+   },
+   {
+    "check": "basic_auth_backstop",
+    "passed": true
+   },
+   {
+    "check": "cookie_backstop",
+    "passed": true
+   },
+   {
+    "check": "registered_exact_value_masked",
+    "passed": true
+   },
+   {
+    "check": "nb06_registry_precision_noncredential_excluded",
+    "passed": true,
+    "registered_keys": [
+     "ACCESS_TOKEN",
+     "FAKE_API_KEY",
+     "FAKE_PASSWORD",
+     "SERVICE_TOKEN"
+    ],
+    "excluded_keys": [
+     "DB_HOST",
+     "DB_PORT",
+     "DB_USER",
+     "MAX_TOKENS",
+     "OPENAI_BASE_URL",
+     "RERANK_TOKEN_LIMIT_MODE"
+    ],
+    "fixture_note": "全假值 fixture；注册后已从内存移除该批假值以外的干扰为零（假值仅测试期存在）"
+   },
+   {
+    "check": "argv_contains_no_registered_credential",
+    "passed": true,
+    "count": 0
+   },
+   {
+    "check": "existing_public_artifacts_credential_count",
+    "passed": true,
+    "count": 0
+   }
+  ],
+  "all_pass": true
+ }
+}

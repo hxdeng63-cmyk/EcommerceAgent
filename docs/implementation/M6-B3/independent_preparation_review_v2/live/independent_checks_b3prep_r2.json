@@ -1,0 +1,661 @@
+{
+ "reviewer": "session-cc8eb927-dd3c-4f36-b519-df74dcfee266",
+ "stage": "M6-B3",
+ "phase": "preparation",
+ "revision": 2,
+ "actual_turn": 6,
+ "checks": [
+  {
+   "id": "production_trust_is_the_pinned_empty_policy",
+   "ok": true
+  },
+  {
+   "id": "production_trust_refuses_caller_substituted_path_or_hash",
+   "ok": true
+  },
+  {
+   "id": "production_trust_missing_policy_refuses",
+   "ok": true
+  },
+  {
+   "id": "author_writable_policy_replacement_with_self_approvals_refuses_drift",
+   "ok": true
+  },
+  {
+   "id": "root_labelled_draft_is_not_trusted_by_production_policy",
+   "ok": true,
+   "observed": "authority_not_trusted"
+  },
+  {
+   "id": "verify_authority_without_trust_refuses",
+   "ok": true
+  },
+  {
+   "id": "write_version_with_forged_root_labelled_authority_refused_and_no_dir_created",
+   "ok": true,
+   "observed": [
+    "authority_not_trusted",
+    "trusted_root_required"
+   ]
+  },
+  {
+   "id": "fixture_trust_positive_authority_passes_and_is_labelled_fixture",
+   "ok": true
+  },
+  {
+   "id": "cli_never_constructs_fixture_trust_and_always_uses_production_trust",
+   "ok": true,
+   "clauses": {
+    "no_FixtureTrust_construction": true,
+    "n_production_trust": 2,
+    "has_authority_arg": true,
+    "uses_read_version_with_authority": true,
+    "no_bare_read_version": true
+   }
+  },
+  {
+   "id": "record_mutation_after_approval_refused_by_hash_membership_before_tuple",
+   "ok": true,
+   "note": "any tuple field edit changes the record sha, so hash membership fails first; the tuple check guards a policy record whose stored tuple disagrees with a same-sha record"
+  },
+  {
+   "id": "policy_record_tuple_disagreeing_with_same_sha_record_refused_tuple_mismatch",
+   "ok": true
+  },
+  {
+   "id": "record_mutation_expiry_field_changes_sha_and_is_not_trusted",
+   "ok": true
+  },
+  {
+   "id": "verify_authority_wrong_kind_cv_iv_dataset_target_refused",
+   "ok": true,
+   "kind": "authority_version_mismatch",
+   "cv": "authority_version_mismatch",
+   "iv": "authority_version_mismatch",
+   "dataset": "authority_dataset_mismatch",
+   "target": "authority_target_mismatch"
+  },
+  {
+   "id": "authority_expiry_missing_empty_naive_malformed_refused_and_aware_forms_accepted",
+   "ok": true,
+   "note": "'missing' is refused at the shape layer (REQUIRED_GRANT_FIELDS) before trust; 'zulu' record has a different expires_at string than the approved record, so its record sha is not the approved one (authority_not_trusted) — the offset form equals the approved record exactly",
+   "missing": "expires_at_missing",
+   "empty": "expires_at_missing",
+   "naive": "expires_at_malformed",
+   "malformed": "expires_at_malformed",
+   "offset": "ACCEPTED",
+   "zulu": "authority_not_trusted",
+   "zulu_anchored": "ACCEPTED"
+  },
+  {
+   "id": "authority_now_equals_expiry_refused_one_microsecond_before_accepted_after_refused",
+   "ok": true,
+   "eq": "expired",
+   "before": "ACCEPTED",
+   "after": "expired"
+  },
+  {
+   "id": "naive_injected_clock_refused",
+   "ok": true
+  },
+  {
+   "id": "legacy_nonexpiring_requires_explicit_policy_listing",
+   "ok": true
+  },
+  {
+   "id": "fixture_flow_write_read_move_ok_and_forged_or_expired_authority_refused",
+   "ok": true,
+   "forged": "authority_forged",
+   "move_forged": "authority_forged",
+   "move_expired": "expired"
+  },
+  {
+   "id": "no_grant_or_no_trust_or_untrusted_grant_refused_zero_connection",
+   "ok": true,
+   "observed": [
+    [
+     "grant_required",
+     0
+    ],
+    [
+     "trusted_root_required",
+     0
+    ],
+    [
+     "grant_not_trusted",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "trusted_fixture_grant_passes_trust_and_reaches_the_injected_writer_factory",
+   "ok": true,
+   "observed": [
+    "AssertionError",
+    1
+   ],
+   "note": "with a directly injected callable writer factory the trusted grant proceeds to the connection point (expected: trust passed); production supplies make_writer_factory() which validates the profile first"
+  },
+  {
+   "id": "grant_expiry_matrix_refused_before_connection",
+   "ok": true,
+   "missing": "grant_invalid",
+   "naive": "expires_at_malformed",
+   "malformed": "expires_at_malformed",
+   "expired_2000": "expired",
+   "now_eq": "expired",
+   "wrong_plan": "grant_plan_mismatch",
+   "wrong_cv": "grant_version_mismatch",
+   "wrong_iv": "AssertionError",
+   "wrong_dataset": "grant_dataset_mismatch",
+   "wrong_target": "grant_target_mismatch",
+   "broad_action": "grant_action_forbidden",
+   "self_label": "AssertionError",
+   "now_eq_before": "AssertionError"
+  },
+  {
+   "id": "grant_tuple_mismatch_wrong_plan_cv_dataset_target_action_refused",
+   "ok": true,
+   "wrong_plan": "grant_plan_mismatch",
+   "wrong_cv": "grant_version_mismatch",
+   "wrong_dataset": "grant_dataset_mismatch",
+   "wrong_target": "grant_target_mismatch",
+   "broad_action": "grant_action_forbidden",
+   "note": "shape-layer codes (grant_plan_mismatch / grant_version_mismatch / ...) fire before the trust tuple check; wrong_plan and wrong_cv records were anchored by the fixture so the refusal comes from the shape layer, not from trust"
+  },
+  {
+   "id": "apply_load_caller_cannot_bind_index_version_finding_recorded",
+   "ok": true,
+   "observed_for_wrong_iv": "AssertionError",
+   "meaning": "apply_load compares the grant's own index_version with itself; the trust layer correctly approves the anchored record; caller-side IV binding is absent"
+  },
+  {
+   "id": "grant_authority_label_is_not_trust_by_design_recorded",
+   "ok": true,
+   "observed": "AssertionError",
+   "meaning": "by design: trust = anchored record membership; the 'authority' string is neither required nor consulted; an anchored record labelled 'self' is trusted (fixture-anchored here). Production policy anchors nothing."
+  },
+  {
+   "id": "grant_load_is_shape_only_trust_decided_in_require",
+   "ok": true
+  },
+  {
+   "id": "grant_record_type_confusion_refused",
+   "ok": true
+  },
+  {
+   "id": "cli_all_production_paths_refused_zero_connection",
+   "ok": true,
+   "read_without_authority": "pin_or_authority_required",
+   "read_with_forged_authority": "authority_forged",
+   "read_live_release_dir": "PATH_FORBIDDEN",
+   "apply_no_grant": "grant_required",
+   "apply_forged_grant": "grant_not_trusted",
+   "index_forged_grant": "grant_action_forbidden",
+   "build_corpus_live_path": "PATH_FORBIDDEN",
+   "plan_live_path": "PATH_FORBIDDEN"
+  },
+  {
+   "id": "cli_forged_grant_and_authority_report_not_trusted_not_phase_refused",
+   "ok": true
+  },
+  {
+   "id": "map_page_sql_filters_index_and_corpus_before_keyset",
+   "ok": true,
+   "sql": "SELECT * FROM `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` WHERE index_version = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' AND corpus_version = '8da92c5398564fcfc6044ae0f122374c0b9da9ca5e4180cc03acd714f463389e' AND review_key > '' ORDER BY review_key LIMIT 2000"
+  },
+  {
+   "id": "text_page_sql_stays_corpus_scoped",
+   "ok": true
+  },
+  {
+   "id": "map_reader_requires_index_version",
+   "ok": true
+  },
+  {
+   "id": "same_corpus_two_index_versions_paged_fully_and_separately",
+   "ok": true,
+   "n1": 4500,
+   "n2": 4500
+  },
+  {
+   "id": "map_rows_keyed_by_index_version_and_review_key",
+   "ok": true
+  },
+  {
+   "id": "adapter_leak_of_other_index_version_refused",
+   "ok": true
+  },
+  {
+   "id": "duplicate_review_key_within_page_refused_not_overwritten",
+   "ok": true,
+   "observed": "pagination_duplicate_key"
+  },
+  {
+   "id": "evidence_adapter_passes_index_version_and_refuses_duplicate_map_rows",
+   "ok": true
+  },
+  {
+   "id": "load_corpus_v2_pinned_signature_unchanged_public_surface",
+   "ok": true
+  },
+  {
+   "id": "ddl_map_key_is_a_leading_three_column_prefix",
+   "ok": true,
+   "map_columns": [
+    "index_version",
+    "corpus_version",
+    "review_key",
+    "order_id",
+    "doc_id",
+    "chunk_id",
+    "dataset_id",
+    "status",
+    "updated_at"
+   ],
+   "map_key": [
+    "index_version",
+    "corpus_version",
+    "review_key"
+   ],
+   "text_columns": [
+    "corpus_version",
+    "review_key",
+    "sanitized_text",
+    "sanitized_version",
+    "text_sha256",
+    "source_data_version",
+    "dw_parent_data_version",
+    "batch_index",
+    "updated_at"
+   ],
+   "text_key": [
+    "corpus_version",
+    "review_key"
+   ],
+   "official": "https://doris.apache.org/docs/4.x/key-features/data-model/"
+  },
+  {
+   "id": "ddl_text_key_is_a_leading_prefix",
+   "ok": true
+  },
+  {
+   "id": "grants_use_canonical_doris_privilege_names_only",
+   "ok": true,
+   "tokens": [
+    "LOAD_PRIV",
+    "SELECT_PRIV"
+   ],
+   "forbidden": [
+    "CREATE_PRIV",
+    "DROP_PRIV",
+    "ALTER_PRIV",
+    "GRANT_PRIV",
+    "ADMIN_PRIV",
+    "NODE_PRIV",
+    "EXPORT_PRIV",
+    "OPERATOR",
+    "*"
+   ],
+   "official": "https://doris.apache.org/docs/4.x/sql-manual/sql-statements/account-management/GRANT-TO/ ; https://doris.apache.org/docs/4.x/admin-manual/auth/authorization/internal/"
+  },
+  {
+   "id": "reader_select_only_writer_load_only_on_exactly_the_two_tables",
+   "ok": true
+  },
+  {
+   "id": "show_grants_readback_in_plan_before_load",
+   "ok": true
+  },
+  {
+   "id": "text_is_string_alias_kept_not_misreported",
+   "ok": true
+  },
+  {
+   "id": "initialization_phases_preflight_create_verify_rollback_present_with_foreign_object_rule",
+   "ok": true
+  },
+  {
+   "id": "parser_config_and_doc_naming_in_index_identity_deterministic",
+   "ok": true
+  },
+  {
+   "id": "pagination_rules_list_only_short_page_dedup_and_refuse_unstable",
+   "ok": true
+  },
+  {
+   "id": "counting_rules_batch_subset_and_cumulative_and_chunk_enumeration",
+   "ok": true
+  },
+  {
+   "id": "bounded_probe_gate_is_future_conditional_and_server_unverified_flag_false",
+   "ok": true
+  },
+  {
+   "id": "index_steps_first_probe_before_any_batch_and_create_requires_trusted_grant",
+   "ok": true
+  },
+  {
+   "id": "plan_every_mutating_step_names_a_grant_requirement",
+   "ok": false,
+   "seqs": [
+    12,
+    112,
+    212,
+    312,
+    412,
+    512,
+    612,
+    712,
+    812,
+    912,
+    1012,
+    1112,
+    1212,
+    1312,
+    1412,
+    1512,
+    1612,
+    1712,
+    1812,
+    1912,
+    2012,
+    2112
+   ],
+   "actions": [
+    "ds.async_parse_documents(doc_ids) in gro"
+   ],
+   "note": "parse steps (async_parse_documents) are mutation=True without a 'requires' grant action; the CLI phase gate still blocks the whole index path in preparation"
+  },
+  {
+   "id": "execution_plan_sha_is_exact_file_bytes_in_a_sidecar_receipt_no_self_reference",
+   "ok": true
+  },
+  {
+   "id": "plan_flags_preparation_only_and_no_deletes",
+   "ok": true
+  },
+  {
+   "id": "plan_corpus_reuse_is_r1_byte_identical_corpus",
+   "ok": true
+  },
+  {
+   "id": "sdk_0_26_signatures_match_plan_and_list_only_returns_confirmed",
+   "ok": true,
+   "version": "0.26.0"
+  },
+  {
+   "id": "paginate_list_fixture_dedup_short_page_completion_and_cap",
+   "ok": true,
+   "synthetic": true,
+   "a": {
+    "n": 102,
+    "pages": 2,
+    "complete": true
+   },
+   "b": {
+    "n": 102,
+    "duplicates_across_pages": 99,
+    "complete": true
+   },
+   "c": "pagination_cap"
+  },
+  {
+   "id": "paginate_list_refuses_non_list_shape",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "new_modules_and_cli_insert_no_sys_path",
+   "ok": true,
+   "__init__.py": 0,
+   "commerce_knowledge_v2.py": 0,
+   "knowledge_bundle_selector.py": 0,
+   "m4_release.py": 2,
+   "m6_authority_v2.py": 0,
+   "m6_corpus_v2.py": 0,
+   "m6_review_metadata_v2.py": 0,
+   "review_evidence_514.py": 1,
+   "ops/reviews/m6_reviews_cli.py": 0
+  },
+  {
+   "id": "sys_path_residues_confined_to_legacy_compat_sections_recorded",
+   "ok": true,
+   "note": "README r2 says the sys.path claims were corrected; these two evolved copies still insert live paths in legacy sections (NB-3 partially repaired)"
+  },
+  {
+   "id": "readme_revision2_claims_match_code",
+   "ok": true
+  },
+  {
+   "id": "selector_binds_live_repo_explicitly_and_keeps_legacy_strong_checks",
+   "ok": true
+  },
+  {
+   "id": "commerce_knowledge_requires_explicit_repo_no_implicit_root",
+   "ok": true
+  },
+  {
+   "id": "legacy_delete_sites_still_only_inside_live_reference_functions",
+   "ok": true
+  },
+  {
+   "id": "load_candidate_path_passes_trust_from_production_trust",
+   "ok": true
+  }
+ ],
+ "facts": [
+  {
+   "production_trust": {
+    "origin": "production:pinned-policy",
+    "n_authorities": 0,
+    "n_grants": 0,
+    "legacy_nonexpiring": [],
+    "fixture_allowed": false
+   }
+  },
+  {
+   "authority_expiry_matrix": {
+    "missing": "expires_at_missing",
+    "empty": "expires_at_missing",
+    "naive": "expires_at_malformed",
+    "malformed": "expires_at_malformed",
+    "offset": "ACCEPTED",
+    "zulu": "authority_not_trusted",
+    "zulu_anchored": "ACCEPTED"
+   }
+  },
+  {
+   "grant_matrix": {
+    "missing": "grant_invalid",
+    "naive": "expires_at_malformed",
+    "malformed": "expires_at_malformed",
+    "expired_2000": "expired",
+    "now_eq": "expired",
+    "wrong_plan": "grant_plan_mismatch",
+    "wrong_cv": "grant_version_mismatch",
+    "wrong_iv": "AssertionError",
+    "wrong_dataset": "grant_dataset_mismatch",
+    "wrong_target": "grant_target_mismatch",
+    "broad_action": "grant_action_forbidden",
+    "self_label": "AssertionError",
+    "now_eq_before": "AssertionError"
+   }
+  },
+  {
+   "apply_load_index_version_self_comparison": {
+    "observed_for_wrong_iv": "AssertionError",
+    "meaning": "apply_load compares the grant's own index_version with itself; the trust layer correctly approves the anchored record; caller-side IV binding is absent"
+   }
+  },
+  {
+   "grant_authority_label_not_consulted": {
+    "observed": "AssertionError",
+    "meaning": "by design: trust = anchored record membership; the 'authority' string is neither required nor consulted; an anchored record labelled 'self' is trusted (fixture-anchored here). Production policy anchors nothing."
+   }
+  },
+  {
+   "cli_probes": {
+    "read_without_authority": {
+     "exit": 2,
+     "refused": true,
+     "code_field": "pin_or_authority_required",
+     "stdout_head": "{\"record_type\": \"M6-B3 candidate CLI\", \"phase\": \"preparation\", \"producer_session\": \"session-c77b0dfa-e892-458b-9dc0-ae5e717486b6\", \"actual_turn\": 6, \"revision\":"
+    },
+    "read_with_forged_authority": {
+     "exit": 2,
+     "refused": true,
+     "code_field": "authority_forged",
+     "stdout_head": "{\"record_type\": \"M6-B3 candidate CLI\", \"phase\": \"preparation\", \"producer_session\": \"session-c77b0dfa-e892-458b-9dc0-ae5e717486b6\", \"actual_turn\": 6, \"revision\":"
+    },
+    "read_live_release_dir": {
+     "exit": "json-exit",
+     "refused": true,
+     "code_field": "PATH_FORBIDDEN",
+     "stdout_head": "{\"cli\": \"REFUSED\", \"code\": \"PATH_FORBIDDEN\", \"what\": \"release_dir\", \"matched\": \"knowledge/generated/m4/release\"}"
+    },
+    "apply_no_grant": {
+     "exit": 2,
+     "refused": true,
+     "code_field": "grant_required",
+     "stdout_head": "{\"record_type\": \"M6-B3 candidate CLI\", \"phase\": \"preparation\", \"producer_session\": \"session-c77b0dfa-e892-458b-9dc0-ae5e717486b6\", \"actual_turn\": 6, \"revision\":"
+    },
+    "apply_forged_grant": {
+     "exit": 2,
+     "refused": true,
+     "code_field": "grant_not_trusted",
+     "stdout_head": "{\"record_type\": \"M6-B3 candidate CLI\", \"phase\": \"preparation\", \"producer_session\": \"session-c77b0dfa-e892-458b-9dc0-ae5e717486b6\", \"actual_turn\": 6, \"revision\":"
+    },
+    "index_forged_grant": {
+     "exit": 2,
+     "refused": true,
+     "code_field": "grant_action_forbidden",
+     "stdout_head": "{\"record_type\": \"M6-B3 candidate CLI\", \"phase\": \"preparation\", \"producer_session\": \"session-c77b0dfa-e892-458b-9dc0-ae5e717486b6\", \"actual_turn\": 6, \"revision\":"
+    },
+    "build_corpus_live_path": {
+     "exit": "json-exit",
+     "refused": true,
+     "code_field": "PATH_FORBIDDEN",
+     "stdout_head": "{\"cli\": \"REFUSED\", \"code\": \"PATH_FORBIDDEN\", \"what\": \"out_dir\", \"matched\": \"knowledge/generated/m4/release\"}"
+    },
+    "plan_live_path": {
+     "exit": "json-exit",
+     "refused": true,
+     "code_field": "PATH_FORBIDDEN",
+     "stdout_head": "{\"cli\": \"REFUSED\", \"code\": \"PATH_FORBIDDEN\", \"what\": \"out_dir\", \"matched\": \"/output/\"}"
+    }
+   }
+  },
+  {
+   "ddl": {
+    "map_columns": [
+     "index_version",
+     "corpus_version",
+     "review_key",
+     "order_id",
+     "doc_id",
+     "chunk_id",
+     "dataset_id",
+     "status",
+     "updated_at"
+    ],
+    "map_key": [
+     "index_version",
+     "corpus_version",
+     "review_key"
+    ],
+    "text_columns": [
+     "corpus_version",
+     "review_key",
+     "sanitized_text",
+     "sanitized_version",
+     "text_sha256",
+     "source_data_version",
+     "dw_parent_data_version",
+     "batch_index",
+     "updated_at"
+    ],
+    "text_key": [
+     "corpus_version",
+     "review_key"
+    ]
+   }
+  },
+  {
+   "grants": {
+    "tokens": [
+     "LOAD_PRIV",
+     "SELECT_PRIV"
+    ],
+    "forbidden": [
+     "CREATE_PRIV",
+     "DROP_PRIV",
+     "ALTER_PRIV",
+     "GRANT_PRIV",
+     "ADMIN_PRIV",
+     "NODE_PRIV",
+     "EXPORT_PRIV",
+     "OPERATOR",
+     "*"
+    ]
+   }
+  },
+  {
+   "plan_mutating_steps_without_grant_requirement": {
+    "seqs": [
+     12,
+     112,
+     212,
+     312,
+     412,
+     512,
+     612,
+     712,
+     812,
+     912,
+     1012,
+     1112,
+     1212,
+     1312,
+     1412,
+     1512,
+     1612,
+     1712,
+     1812,
+     1912,
+     2012,
+     2112
+    ],
+    "actions": [
+     "ds.async_parse_documents(doc_ids) in gro"
+    ]
+   }
+  },
+  {
+   "sys_path_inserts": {
+    "__init__.py": 0,
+    "commerce_knowledge_v2.py": 0,
+    "knowledge_bundle_selector.py": 0,
+    "m4_release.py": 2,
+    "m6_authority_v2.py": 0,
+    "m6_corpus_v2.py": 0,
+    "m6_review_metadata_v2.py": 0,
+    "review_evidence_514.py": 1,
+    "ops/reviews/m6_reviews_cli.py": 0
+   }
+  },
+  {
+   "sys_path_residues": {
+    "m4_release.py": "2 inserts inside assert_corpus_readable/assert_index_readable (legacy live-compat D6 snapshot paths; not in the m6 section, not reachable from the CLI)",
+    "review_evidence_514.py": "1 module-level insert of REPO/services, REPO/etl, REPO at import (r1 copy unchanged in r2; load_verified_corpus_514 legacy path)"
+   }
+  }
+ ],
+ "n_checks": 63,
+ "n_failed": 1,
+ "failed_ids": [
+  "plan_every_mutating_step_names_a_grant_requirement"
+ ],
+ "n_synthetic": 2,
+ "reviewer_sql_executed_real_dw": []
+}

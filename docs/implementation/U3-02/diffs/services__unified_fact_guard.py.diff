@@ -1,0 +1,130 @@
+--- u3_02_snapshot/services/unified_fact_guard.py
++++ services/unified_fact_guard.py
+@@ -53,4 +53,6 @@
+                                      # HTTP 面携带身份；篡改仍由 value/period/SHA 拒）
+     claim_type: str = "data_fact"    # data_fact | background_correlation | causal_conclusion
++    component: str = ""              # U3-02：统计组件类型（M16 的 numerator/denominator；
++                                     # 空=完整指标）。组件绑定受 COHORT_BINDINGS 强约束。
+ 
+     def as_dict(self) -> dict:
+@@ -60,5 +62,5 @@
+                  "report_sha": self.report_sha, "report_path": self.report_path,
+                  "display": self.display, "category": self.category,
+-                 "claim_type": self.claim_type}
++                 "claim_type": self.claim_type, "component": self.component}
+ 
+ 
+@@ -98,5 +100,82 @@
+     "unrated_orders": {"count", "单"},
+     "coverage_indexed_over_total": {"ratio"},
++    # U3-02（MT-04）：内部计数指标（非原 20 编码；不增加编码覆盖进度）
++    "cohort_delivered_valid_orders": {"count"},
+ }
++
++# ---------------------------------------------------------------------------
++# U3-02（MT-04）：cohort（stats.cohort.*）绑定的强约束白名单。
++# 凡 source_field 落在 stats.cohort.* 的 FactRef 必须（metric_id, component, unit,
++# source_field）四元组逐项命中；M16 组件只允许具体字段，ratio 不得放宽为 count。
++# ---------------------------------------------------------------------------
++COHORT_BINDINGS: dict[tuple, tuple] = {
++    ("cohort_delivered_valid_orders", ""): ("stats.cohort.delivered_valid_orders", "count"),
++    ("rated_orders", ""): ("stats.cohort.rated_orders", "count"),
++    ("unrated_orders", ""): ("stats.cohort.unrated_orders", "count"),
++    ("m16_order_bad_review_rate", "numerator"): ("stats.cohort.bad_1_2_orders", "count"),
++    ("m16_order_bad_review_rate", "denominator"): ("stats.cohort.rated_orders", "count"),
++    ("m16_order_bad_review_rate", ""): ("stats.cohort.m16_overall.rate_4dp", "ratio"),
++}
++
++
++def _verify_cohort_binding(rep: dict, ref: "FactRef", checks: list):
++    """stats.cohort.* 绑定核验：白名单四元组 + M16 分子/分母守恒。失败返回
++    VerifyResult；不涉及 cohort 定位返回 None（既有校验继续）。"""
++    if not ref.source_field.startswith("stats.cohort."):
++        if ref.component:
++            return VerifyResult(False, "COMPONENT_BINDING_TAMPERED",
++                                 f"component={ref.component!r} 仅允许绑定 stats.cohort.* "
++                                 f"白名单字段（source_field={ref.source_field}）",
++                                 checks=checks)
++        return None
++    want_loc, want_unit = COHORT_BINDINGS.get((ref.metric_id, ref.component or ""),
++                                              (None, None))
++    if want_loc is None or ref.source_field != want_loc or ref.unit != want_unit:
++        return VerifyResult(False, "COHORT_BINDING_TAMPERED",
++                             f"(metric_id={ref.metric_id}, component={ref.component!r}, "
++                             f"unit={ref.unit}, source_field={ref.source_field}) 不在 "
++                             f"cohort 绑定白名单（M16 分子/分母=具体 count 字段；率=ratio；"
++                             f"计数与率不可互换）", checks=checks)
++    checks.append({"check": "cohort_binding_whitelist", "ok": True,
++                   "component": ref.component or None})
++    # U3-02：scope 完整性——cohort 统计实际应用的全部限定必须完整出现（拒绝缺项/
++    # 清空/多项；不做"声明子集即通过"）。只核对统计 SQL 条件轴，不含 logistics_groups。
++    plan_p = Path(ref.report_path).parent / "plan.json"
++    try:
++        plan_doc = json.loads(plan_p.read_text(encoding="utf-8")) if plan_p.is_file() else None
++    except ValueError:
++        plan_doc = None
++    eff_scope = {k: v for k, v in _effective_filters(rep, str(rep.get("chain") or ""),
++                                                     plan_doc).items()
++                 if k in ("categories", "states", "period", "window")}
++    if json.dumps(ref.filters, sort_keys=True, ensure_ascii=False) != \
++            json.dumps(eff_scope, sort_keys=True, ensure_ascii=False):
++        return VerifyResult(False, "COHORT_SCOPE_INCOMPLETE",
++                             f"declared scope={ref.filters} != report applied statistical "
++                             f"scope={eff_scope}（缺项/多项/清空均拒绝）", checks=checks)
++    checks.append({"check": "cohort_scope_complete", "ok": True, "scope": eff_scope})
++    cohort = ((rep.get("stats") or {}).get("cohort") or {})
++    ov = cohort.get("m16_overall") or {}
++    try:
++        from decimal import ROUND_HALF_UP
++        bad = Decimal(str(cohort.get("bad_1_2_orders")))
++        rated = Decimal(str(cohort.get("rated_orders")))
++        unrated = Decimal(str(cohort.get("unrated_orders")))
++        pop = Decimal(str(cohort.get("delivered_valid_orders")))
++        conserved = (Decimal(str(ov.get("bad"))) == bad
++                     and Decimal(str(ov.get("rated"))) == rated
++                     and (rated + unrated) == pop
++                     and str(ov.get("rate_4dp")) == str(
++                         (bad / rated).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)))
++    except (InvalidOperation, ValueError, ZeroDivisionError, KeyError, TypeError) as e:
++        return VerifyResult(False, "M16_CONSERVATION_UNVERIFIABLE",
++                             f"cohort 字段不可解析: {type(e).__name__}", checks=checks)
++    if not conserved:
++        return VerifyResult(False, "M16_CONSERVATION_FAILED",
++                             "cohort 分子/分母/总体/率不守恒（bad==m16.bad、"
++                             "rated==m16.rated、rated+unrated==population、"
++                             "rate_4dp==round(bad/rated,4)）", checks=checks)
++    checks.append({"check": "m16_numerator_denominator_conservation", "ok": True})
++    return None
+ # monthly 链 metric_id → 报告列名
+ MONTHLY_COLUMN = {
+@@ -181,5 +260,11 @@
+     applied = ((stats.get("_filters") or {}).get("applied") or {})
+     months = sorted(applied.get("months") or [])
+-    return months[-1] if months else "full_period"
++    if months:
++        return months[-1]
++    # U3-02：仅有半开窗口的 cohort 事实不标 full_period（窗口=实际作用的期间限定）
++    w = applied.get("window") or {}
++    if w.get("start") or w.get("end_exclusive"):
++        return f"window[{w.get('start')},{w.get('end_exclusive')})"   # 半开 [start,end)
++    return "full_period"
+ 
+ 
+@@ -280,4 +365,9 @@
+     checks.append({"check": "value_field_match", "ok": True,
+                     "locator": ref.source_field})
++
++    # ---- U3-02：cohort 绑定白名单 + M16 分子/分母守恒 ----
++    cohort_check = _verify_cohort_binding(rep, ref, checks)
++    if cohort_check is not None:
++        return cohort_check
+ 
+     # ---- 定位行解析（U2-02-R2：unit绑定/category身份/行级时期共用） ----
+@@ -364,4 +454,7 @@
+     else:
+         allowed = CANONICAL_UNITS.get(ref.metric_id)
++        # U3-02：统计组件（component）的单位已由 COHORT_BINDINGS 白名单逐项核定
++        if ref.component and (ref.metric_id, ref.component) in COHORT_BINDINGS:
++            allowed = {ref.unit}
+         if allowed is None or ref.unit not in allowed:
+             return VerifyResult(False, "UNIT_TAMPERED",

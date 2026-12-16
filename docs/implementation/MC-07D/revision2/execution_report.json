@@ -1,0 +1,84 @@
+{
+  "stage": "MC-07D/revision2",
+  "revision": 2,
+  "parent_stage": "MC-07D",
+  "artifact": "execution_report",
+  "authority": "producer (native DSH-pro author; same session as MC-07D turn4)",
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "actual_turn": 5,
+  "producer_route": {"provider": "yijing", "model": "glm-5.4", "tier": "pro",
+                     "source": "per formal revision2 task statement (nativePro yijing/glm-5.4); not verifiable in-kernel — root native job/modelSelection to confirm"},
+  "self_approved": false,
+  "ready_for_review": true,
+  "stopped_writing": true,
+  "closes": "ROOT-DESC-01（MC-07D_description_root_rejection ade26264…）：validate_metric_surface 现对 surface.m19/m10/m11 描述块按 env.params + raw provenance + 签收常量衍生并精确守恒",
+  "scope_verified": [
+    {"path": "docs/implementation/runtime/MC-07D_revision2_scope_and_ownership.json", "sha256": "0c5037e28a9731d84e13f3c467657eed3855804f0ee57e8fc25eb176f9c2a8ea", "match": true},
+    {"path": "docs/implementation/runtime/MC-07D_description_root_rejection.json", "sha256": "ade2626435ec4af9527ae568b275ce40fbe421a632350f9172d5385a1713763c", "match": true},
+    {"path": "docs/implementation/runtime/MC-07D_revision2_source/manifest.json", "sha256": "7f70458a7346970163ad911d0fa560f08ad8f01a07a1fd5926555d05c22c370a", "match": true, "archived_bytes_equal_pre_edit_live": true}
+  ],
+  "write_scope": {
+    "modified_existing_files": ["agent/commerce/metric_graph.py（仅 validate_metric_surface 函数体）", "tests/test_metric_chain_integration.py（FIXTURE 重定向 revision2 + 新增 copy/validate_metric_surface 导入 + ARCHIVED_TASKS 常量 + TestDescriptionBlockConservation）"],
+    "new_files_only_under": ["docs/implementation/MC-07D/revision2/", "Temp/mc_author/MC-07D/revision2/"],
+    "immutable_witnesses_verified": 562, "immutable_witnesses_all_unchanged": true, "immutable_witnesses_drift": [],
+    "read_only_untouched": ["SQL/后端/registry20/query20/core8/m19_query/engine/catalog", "metric_contracts/metric_planner/bridge/projection/专用 guard", "旧 graph/nodes/planner/schemas/adapter/worker/fact_guard", "原 MC-07D 301 工件（含原报告/独立报告/失败 history）", "KB/READY/journal/root ledgers"],
+    "ast_proof": {"script": "Temp/mc_author/MC-07D/revision2/ast_proof.py", "result": "Temp/mc_author/MC-07D/revision2/ast_proof.json", "verdict": "pass",
+                  "metric_graph": "旧（归档 68b62d63…）→新：18 命名顶层节点不增不减，仅 validate_metric_surface AST 变化；匿名节点/import 零增删；SQL 字符串常量集合不变；463→552 行",
+                  "tests": "旧（归档 5e666679…）→新：全部旧命名节点 AST 原样（无改无删）；匿名节点仅旧 FIXTURE 常量移除 + 新 FIXTURE（revision2/testfixture_chain）与 ARCHIVED_TASKS 增入；import 仅增 copy 与 validate_metric_surface；新增唯一类 TestDescriptionBlockConservation；410→482 行"},
+    "forbidden_actions_taken": "none（无回滚他人改动；无旧 75/48/9CSV/全 20 图链重跑；无服务/配置/hosts/proxy/外部搜索/KB/git；无 live fixture 写入——fixture 只在 revision2 隔离副本，tearDown 删除，实测无残留）",
+    "application_model_http": "none（真实 BoundedChargedCommerceModel 仅零 HTTP 构造；显式请求确定性规划→charged_attempts=0）"
+  },
+  "new_sources_sha256": {
+    "agent/commerce/metric_graph.py": "598d7ec8510cd91242eb7ba843f7aefea0570eb6da418e40820e9ec7c9771d33",
+    "tests/test_metric_chain_integration.py": "b1b0d32b0a676b386d9428528d421e4a3dc12fad5c8a5b51d3135018b40bd3eb"
+  },
+  "fix_design": {
+    "principle": "期望描述块从 env.params、raw_backend_result.provenance 与签收常量**衍生**（绝不从 surface 复读），与 surface.m19/m10/m11 逐键严格比对；原始 provenance 先与签收常量核对，再作为衍生源",
+    "m19": {"derived_from": "env.params（measure/theme/source）+ 已签 M19_ADOPTED_FACT_BINDING_V1.json（文件 SHA 复核后读取 classification_source.rules_sha256 / materialized_target.run_id；themes 集合校验 theme）+ m19_query.ALLOWED_SOURCE/MEASURES 常量 + 本模块 M19_POLICY",
+            "raw_identity_check": "params.source==prov.source=='rules_v2' ∧ measure∈MEASURES ∧ (theme is None ∨ theme∈binding themes) ∧ prov.rules_sha256/run_id/binding_sha256 与绑定文件一致 ∧ prov.multi_label_sum_may_exceed_one is True → 否则 M19_PROVENANCE_IDENTITY_INVALID；绑定文件缺失/SHA 不符 → M19_BINDING_DRIFT",
+            "keys": ["measure", "theme", "source", "rules_sha256", "run_id", "binding_sha256", "multi_label_sum_may_exceed_one", "statement"]},
+    "m10": {"derived_from": "窗口派生：base_period_ym=起月上月（1 月→上年 12）；series_window={base_ym-01, end, right_open}；签收 core8_cand_adapter.M10_POLICY / M10_MIN_ORDERS 常量（与本模块 policy 文字交叉核对）",
+            "raw_identity_check": "prov.policy/base_period_ym/series_window/min_orders_both_sides 与衍生值逐项相等 → 否则 M10_PROVENANCE_IDENTITY_INVALID",
+            "keys": ["policy", "base_period_ym", "series_window", "min_orders_both_sides"]},
+    "m11": {"derived_from": "签收 services/sql/d07_category_monthly.sql 实际字节 SHA + prov.d07_reference 路径；denominator=prov.denominator（不拓新口径）",
+            "raw_identity_check": "prov.d07_reference=='services/sql/d07_category_monthly.sql' ∧ prov.d07_reference_sha256==实际 SHA → 否则 M11_PROVENANCE_IDENTITY_INVALID",
+            "keys": ["denominator", "d07_reference_sha256"]},
+    "rejection_codes": {"DESC_BLOCK_MISSING": "对应 metric 缺描述块 / 为 None / 非 dict", "DESC_BLOCK_MISSING_KEY": "块缺必需键", "DESC_BLOCK_UNKNOWN_KEY": "块含未知多余键", "DESC_BLOCK_MISMATCH": "任一键值不符（严格：None≠值；bool≠int，True→1 即拒；'30'≠30；dict/list 递归逐键，series_window.right_open True→1 即拒；int/float 数值等价允许）", "DESC_BLOCK_NOT_ALLOWED_FOR_METRIC": "非对应 metric 伪注入描述块（如 M01 带 m19/m10、M19 带 m11）", "M19_PROVENANCE_IDENTITY_INVALID / M10_PROVENANCE_IDENTITY_INVALID / M11_PROVENANCE_IDENTITY_INVALID": "原始 provenance 与签收常量/窗口派生不符（env 与 surface 同时深改仍拒）", "M19_BINDING_DRIFT": "M19 绑定文件缺失/SHA 不符"},
+    "no_query_change": "查询/公式/后端/registry 零改动；validate 节点 fail-closed 语义不变（任一 problem → validate_fail → 无 report）"
+  },
+  "tests": {
+    "static_check_before_run": "测试文件写操作仅 revision2/testfixture_chain（隔离副本，tearDown rmtree）；零真实 DB（合成 DB-API 替身）；零 HTTP（真实 BoundedChargedCommerceModel 仅替换 agent.unified.model.httpx.Client）；描述块回归对 Temp/mc_author/MC-07D/tasks 归档真实报告只读深拷贝后调用 actual validate_metric_surface（不复制 validator）",
+    "command": ".venv\\Scripts\\python.exe -B -m unittest tests.test_metric_chain_integration -v",
+    "total": 21, "original_kept": 15, "new_regression": 6, "result": "OK",
+    "new_regression_cases": ["正常 M10/M19 theme_share/M19 coverage/M19 theme/M11/M01 零问题", "validator 不改输入（env/surface 深相等）", "M19 逐字段：source human_gold|rules_v1、measure、theme ''|None、rules_sha、run_id、binding_sha、multi_label True→1|False、statement → DESC_BLOCK_MISMATCH；extra key → DESC_BLOCK_UNKNOWN_KEY；missing key → DESC_BLOCK_MISSING_KEY；块 None/缺 → DESC_BLOCK_MISSING；env+surface 同改 rules_v1 → M19_PROVENANCE_IDENTITY_INVALID", "M10 逐字段：policy、base_period_ym、series_window、min_orders 10/'30' → DESC_BLOCK_MISMATCH；series_window.right_open→1 拒；30.0 数值等价通过；块 None → DESC_BLOCK_MISSING", "M11 denominator/d07 sha 篡改；M01 伪 m10/m19、M19 伪 m11 → DESC_BLOCK_NOT_ALLOWED_FOR_METRIC", "原始 provenance 篡改（M19 rules_sha / M10 policy）→ *_PROVENANCE_IDENTITY_INVALID"],
+    "smoke_matrix": "Temp/mc_author/MC-07D/revision2/smoke_desc.py → smoke_desc_codes.json（36 用例：6 正常全 []；30 篡改均得明确码）",
+    "evidence": "Temp/mc_author/MC-07D/revision2/unittest_run.txt（sha 9e57c2d7…）"
+  },
+  "new_real_measurements": {
+    "probe": {"script": "Temp/mc_author/MC-07D/revision2/real_desc_probe.py", "sha256": "8fe1c23429ccca6e49861ec926c4a091719a313130f7dac41711b961fae32f27",
+              "result": "Temp/mc_author/MC-07D/revision2/real_desc_probe.json", "result_sha256": "40cb1a92bae8002878b81169d6f6a2941acaddc31c38089cc42dc463b0923b5d",
+              "connection": "真 Doris 候选 514 只读（已签 engine.default_connection_factory，计数包装）；模型=真实 BoundedChargedCommerceModel（charged_attempts=0，remaining=12）",
+              "runs": 3, "complete_verified": 3, "nodes": "planner,sql,analysis,validate,report（各 1 连接）", "facts_total": 30, "facts_ok_by_dedicated_guard": 30, "checks_ok": 4,
+              "per_run": "actual validate_metric_surface 零问题；report.json 投影+专用 guard 全过；report.md 含对应 statement/policy 文字；checkpoint 重开 report_id 一致；新篡改（深拷贝真实报告）全部拒绝"},
+    "M10": {"task": "rev2_m10_0", "value": -0.12425706082041116, "prev_ym": "2018-05", "comparability": "comparable", "desc": {"policy": "comparability-policy-v2-conservative-tail", "base_period_ym": "2018-05", "series_window": {"start": "2018-05-01", "end": "2018-07-01", "right_open": true}, "min_orders_both_sides": 30}, "tamper": [["DESC_BLOCK_MISMATCH"], ["DESC_BLOCK_MISMATCH"]]},
+    "M19_theme_share": {"task": "rev2_m19_1", "rows": 8, "facts": 24, "desc": {"measure": "theme_share", "theme": null, "source": "rules_v2", "rules_sha256": "2127d8d5…", "run_id": "0b5eedc0ffee", "binding_sha256": "67078697…", "multi_label_sum_may_exceed_one": true}, "tamper": [["DESC_BLOCK_MISMATCH"], ["DESC_BLOCK_MISMATCH"], ["M19_PROVENANCE_IDENTITY_INVALID", "PROVENANCE_NOT_CONSERVED"]]},
+    "M19_coverage": {"task": "rev2_m19_2", "rows": 0, "facts": 3, "coverage": "278/2672=0.10404191616766467", "tamper": [["DESC_BLOCK_MISMATCH"], ["DESC_BLOCK_MISMATCH"], ["M19_PROVENANCE_IDENTITY_INVALID", "PROVENANCE_NOT_CONSERVED"]]}
+  },
+  "reused_not_remeasured": {
+    "numeric_truth": "MC-07D 作者4 的 22 测试/29 真实图链/304 事实与独立 Flash3 真实业务实测（independent_original_verdict=pass）按原 SHA 复用；本轮未重跑旧 75/48/9CSV/全部 20 图链",
+    "justification": "SQL/后端/registry/bridge/planner/projection/guard 与 metric_graph 其余函数 AST 不变（ast_proof pass），查询结果与数值真值不受 validate 函数体变更影响；本轮仅新实测 3 个真实图链调用验证描述块守恒在真实报告上通过且篡改被拒"
+  },
+  "self_identified_non_blocking_disclosures": [
+    "M19 期望 theme 允许 None 或绑定文件 themes 集合内值；绑定文件 themes 为签收固定集合，新增主题需 binding 演进（本批不拓）",
+    "M10 series_window.end 取 env.window.end（与后端 provenance 同源）；若后端日后改变序列窗合同，validate 将 fail-closed（按设计）",
+    "M11 denominator 仍以 prov.denominator 为衍生源（原始 provenance 已先核 d07 引用 SHA）；未新增分母口径校验",
+    "描述块回归使用 MC-07D 原 tasks 归档真实报告（只读）作为 fixture；若未来归档目录移动，ARCHIVED_TASKS 常量需同步（显式失败而非静默跳过）",
+    "本轮 smoke_desc.py 为开发期冒烟，正式证据以 unittest_run.txt / real_desc_probe.json / ast_proof.json 为准"
+  ],
+  "blocking_findings": [],
+  "pending": "root 交同一独立 Flash（session-3e229c1a…）下一 actual 4 定点复审后再签；作者不派任务",
+  "default_entry_state": {"default_chat20_implemented": false, "local_default_metric_coverage": "8/20", "runtime_compatibility_approved": false, "local_release_approved": false, "full_project_complete": false,
+                          "managed_guard_modified": false, "compose_response_wired": false, "production_deployment_required": false},
+  "evidence_manifest": "docs/implementation/MC-07D/revision2/evidence_manifest.json",
+  "generated_at": "2026-12-15T01:58:07+08:00"
+}

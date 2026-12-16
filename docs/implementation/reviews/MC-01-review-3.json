@@ -1,0 +1,118 @@
+{
+ "stage": "MC-01",
+ "review_id": "MC-01-review-3",
+ "verdict": "pass",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 19,
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_actual_turn": 9,
+ "report_sha256": "e02b30af9d061b4efe9bfd49b2f46039efa276c36c5fcbda210b36536620f4be",
+ "stopped_manifest_sha256": "405131aaacca31c4ae3a9affea92d936fca2d9b193b2b19c3808b2e2cadc73a6",
+ "implemented_metric_coverage": "8/20",
+ "activation_approved": false,
+ "scope_note": "第三审仅核 root 新增合同质量整改（ROOT-CONTRACT-1/2）：revision2→revision3 metric_contracts_v2 差异、独立维度/关联语义、静态 validator 与负向 fixture。首审/二审判定与全部数值证据按 SHA 引用不重算（数值不争议）；不跑 53/48/28 探针；不改源/注册表/运行态；activation_approved=false；DV-04 release hold 不变。**validator 为静态结构校验，不构成任意 SQL 语义证明——能力边界保留**。",
+ "prior_reviews_preserved": {
+  "review1": "docs/implementation/reviews/MC-01-review-1.json=335336386e5814da25bc4868ad52e463c0fbd5d0f27d92b9003097dc72eb9845（fail，保留）",
+  "review2_numeric": "docs/implementation/reviews/MC-01-review-2.json=4c1c73f08feb234ceca65853e1dd8eff0c055aeb60d3e6f4db64865270d47fb6（pass，数值文书原字节保留不改写）",
+  "root_rejections": "review2_root_rejection 在档；review2_root_contract_findings=1e5a259d44eabcd2b8afc2c94dd1679bdfd1f531c9349cb03ba6654b17fcb1d1（ROOT-CONTRACT-1/2）"
+ },
+ "checks": [
+  {
+   "id": "V1_bindings_and_34_manifest",
+   "action": "重算 revision3 报告/清单 SHA；逐项实算 34 项清单；旧 25 项与全部旧报告保持",
+   "result": "pass——34/34 相符 0 缺漏；producer CLOSED9、reviewer actual_turn=19；root 拒收（5811fd12… 作者复验，我方以清单内原件哈希核对）与 contract findings 在档",
+   "evidence": "本轮 pwsh 哈希输出"
+  },
+  {
+   "id": "V2_relations_registry_selfcontained",
+   "action": "独立比对 8 个 relation 的全列型与 schema_probe.describe 逐表逐列；FUTURE 关系唯一性",
+   "result": "pass——7 个 REAL relation（rel_order/rel_item/rel_payment/rel_review/rel_customer/rel_product/rel_bridge_cat）列型与 schema_probe 逐列相等零漂移；FUTURE 仅 rel_review_theme（availability=FUTURE_SCHEMA，proposed_columns 与真实列显式区别）——自包含源关系/列型成立，杜绝手抄漂移（generator 直读 schema_probe）",
+   "evidence": "Temp/mc_review/MC-01/review3/contract_checks.py + contract_checks.json (280e10fa…) A 组"
+  },
+  {
+   "id": "V3_payment_graph_reject_category_seller",
+   "action": "核 M05/M18 source_relations 不含 rel_item/rel_bridge_cat；supported 不含 category/seller；unsupported 显式拒绝条目与理由",
+   "result": "pass——支付 graph 仅 p→rel_order（N:1），无明细/品类桥；category/seller 显式 unsupported（理由：按行扇出重复金额且无已批分摊规则，未偷偷改定义为『关联品类支付额』）；supported 仅 month/customer_state（+M18 payment_type 自有列）",
+   "evidence": "contract_checks.json B 组 + metric_contracts_v2.json (420f950c→52c6… 实算见 fingerprints) M05/M18"
+  },
+  {
+   "id": "V4_m06_caliber_and_order_grain",
+   "action": "核 M06 category/seller 仅 item_freight 口径（requires_caliber 机器可判）、order_freight 禁接品类桥；订单粒 M07/M12/M14/M17/M20 白名单不含 category/seller",
+   "result": "pass——requires_caliber=item_freight 在档；订单粒五项 supported 均无 category/seller（N:M 无归属设计，白名单不承诺不成立组合；designed/deferred 显式标注不偷换）",
+   "evidence": "contract_checks.json C/D 组"
+  },
+  {
+   "id": "V5_dedup_and_nonadditivity",
+   "action": "核 M08/M09 distinct_key=customer_unique_id、M08 category/seller 不可加声明；M17 review_key 粒度与提交日；M14 与 M13 同分母",
+   "result": "pass——M08/M09 distinct_key=customer_unique_id 且 non_additive 含 category/seller/month；M17 review_key 粒+review_creation_date（继承 revision2 已核合同）；M14 population_override 与 M13 同分母保持",
+   "evidence": "contract_checks.json E 组 + metric_contracts_v2.json"
+  },
+  {
+   "id": "V6_m18_partition_consistency",
+   "action": "核 M18 可选 month/customer_state 分组时分母分区与 payment_type 展示筛选一致性",
+   "result": "pass——分母=窗口+status_scope 全总体（不按 payment_type partition）；payment_type 仅展示筛选语义已声明；支付粒度和=100%、订单粒可重叠>100% 分列保持",
+   "evidence": "contract_checks.json G 组 + metric_contracts_v2.json M18"
+  },
+  {
+   "id": "V7_m19_real_vs_future",
+   "action": "核 M19 真实/FUTURE 区别：population.availability=FUTURE_UNAVAILABLE、去重分母、future_source_relation 与真实列区别",
+   "result": "pass——M19 为唯一 FUTURE 契约；share 分母 COUNT(DISTINCT t.review_key)（去重非展开行数）；rel_review_theme proposed_columns/proposed_primary_key 不假称已存在；data_construction_prerequisites 沿用 revision2（root 另批）",
+   "evidence": "contract_checks.json F 组 + metric_contracts_v2.json M19"
+  },
+  {
+   "id": "V8_validator_and_negative_fixtures",
+   "action": "运行作者 validate_contracts.py（仅读本地工件零库连接）+ 我方独立 17 项结构核查（含把 category 注入 M05 supported 的内存负向变体）",
+   "result": "pass——作者 48 项全过（all_ok=true）；我方独立 17/17 全过（A 真实关系列型零漂移/FUTURE 唯一、B 支付图拒绝、C caliber、D 订单粒、E 去重不可加、F M19 FUTURE、G partition、H 枚举纯净、I v1 缺 source_columns=8 项实数（ROOT 发现确认）+v2 全自包含关系可解析、J 注入可检出）；**能力边界如实保留：静态结构校验不证明任意 SQL 语义，数值正确性依赖 revision2 与 Flash18 已核证据**",
+   "evidence": "Temp/mc_review/MC-01/review3/contract_checks.py + contract_checks.json (280e10fa…) + Temp/mc_author/MC-01/revision3/validator_receipt.json (5cca734b…)"
+  }
+ ],
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  "canonical map 31 条目与 revision2 数值证据全部按 SHA 引用未重算（数值不争议，root 已核）。",
+  "实施计划更新：root 后续排序（先新增模块承载交易 3 指标、最后集中一次整合旧注册表避免重复触动固定 SHA 链）与集中整合前置（旧字节见证+registry_version/data_version 递增+m4 BASE_CONTRACT 同批+d07/KB 派生重生成）如实记录——实施仍须 root 精确授权，本审批不授权演进。",
+  "validator 覆盖为结构面：聚合语义正确性（如分母窗口边界）依赖已核数值与后续单测——建议实施批次验收时以 canonical SQL 基线复算兜底（计划已含）。",
+  "M19 数据建设前置沿用（分类来源决策→dwd_fact_review_theme DDL→覆盖率首报，root 另批）。"
+ ],
+ "data_construction_prerequisites": [
+  {
+   "metric": "M19 投诉主题占比",
+   "gap": "无可信分类事实（首审+revision2 双重实证；rel_review_theme=FUTURE_SCHEMA 不假称已存在）",
+   "required_before_m19": "主题分类来源决策（themes_v1 受控规则集或人工金标，root 另批）→ dwd_fact_review_theme 建设（DDL 另批；主键 (review_key,theme)）→ 覆盖率首报（按 source 分列）",
+   "contract_status": "v2 合同定义/分母/fixture 反例已完备且通过独立结构核查——批准合同/SQL 基线/计划工件不含 M19 可执行交付"
+  }
+ ],
+ "limitations": [
+  "本 pass 仅覆盖合同/SQL 基线/计划工件；生产激活/DNS hold/完整 V1.0 不在授权内；implemented_metric_coverage=8/20 不变。",
+  "本轮零新真实 SQL、零库连接（validator 仅读本地工件；我方核查同为本地静态）；28/53/48/既有 8 指标未重跑。",
+  "validator/我方核查均为静态结构校验——不执行 SQL、不做全量笛卡尔校验、不证明任意 SQL 语义（能力边界保留）。",
+  "未改任何旧源码/注册表/运行态/数仓；未开始 MC-02；无原评论/个人信息/凭据输出。",
+  "写入仅 docs/implementation/reviews/MC-01-review-3.{json,md} 与 Temp/mc_review/MC-01/review3/**。"
+ ],
+ "fingerprints": {
+  "docs/implementation/MC-01/revision3/execution_report.json": "e02b30af9d061b4efe9bfd49b2f46039efa276c36c5fcbda210b36536620f4be",
+  "docs/implementation/MC-01/revision3/execution_report.md": "91c9c1ca43b3def3134f674b87ccdded1914d42c64694850f5d0389a8061983e",
+  "docs/implementation/MC-01/revision3/metric_contracts_v2.json": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+  "docs/implementation/MC-01/revision3/evidence_manifest.json": "fba4aab12070fbb61ea1efe3c23e0049f00d1f855f8d892926da9da176f39e18",
+  "docs/implementation/MC-01/revision3/evidence_manifest_post_check.json": "09169becacddcbb55be34585d27382513bf8e85e1dac19b2e47cef29e9aa76df",
+  "docs/implementation/runtime/MC-01_stopped_manifest_r3.json": "405131aaacca31c4ae3a9affea92d936fca2d9b193b2b19c3808b2e2cadc73a6",
+  "docs/implementation/runtime/MC-01_review2_root_rejection.json": "5811fd125cf6819968cc1ef7b5d9e3f1dc51c9824c6506a838f56a5017be762d",
+  "docs/implementation/runtime/MC-01_review2_root_contract_findings.json": "1e5a259d44eabcd2b8afc2c94dd1679bdfd1f531c9349cb03ba6654b17fcb1d1",
+  "docs/implementation/runtime/MC-01_stopped_manifest_r2.json": "e339c87ae930592e7da8ea804b306c43d822cf0413771cbeefd70b1d4edc8286",
+  "docs/implementation/reviews/MC-01-review-2.json": "4c1c73f08feb234ceca65853e1dd8eff0c055aeb60d3e6f4db64865270d47fb6",
+  "docs/implementation/reviews/MC-01-review-1.json": "335336386e5814da25bc4868ad52e463c0fbd5d0f27d92b9003097dc72eb9845",
+  "Temp/mc_author/MC-01/revision3/gen_contracts.py": "be7aaaad7fdd088a6825f81d6e05e0e1c010f73f1dbd5f7de90ec4bc896cdc84",
+  "Temp/mc_author/MC-01/revision3/validate_contracts.py": "e4f27c224f3aa02f025fadf20fbca9d3fbc8698a495c89325f4f56a61bda5b94",
+  "Temp/mc_author/MC-01/revision3/validator_receipt.json": "5cca734b72db128ac0b9b614117b988630e3460fb393634a6e49ab9ee2f1b33d",
+  "docs/implementation/MC-01/revision2/canonical_sql_map.json": "52c6ddd2358448bbaf5c88f6ba718f3e926cabd5125866ed9df095288c374e2d",
+  "Temp/mc_author/MC-01/revision2/targeted_verify.json": "58f791674eed81e6c06172fe6dff2d9c8b555f74333a9f1ebdcbe35a2dc76e2f",
+  "docs/implementation/MC-01/revision2/metric_contracts.json": "420f950c0911e5217d3ca5aa73f9397aac3a320979776279a99f309155abd71c",
+  "Temp/mc_author/MC-01/schema_probe.json": "30d9ea83a4421f9a1df19291f79fe680396ce9c4a331bbff7b991434abeb0537",
+  "config/metrics/commerce_metrics_v1.json": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4",
+  "docs/implementation/runtime/DV-04_root_adoption.json": "54329d3f668fbed3df8ce2dc7698a44bedf73b7b383fc3021c9712ef1b5e5302",
+  "docs/implementation/reviews/DV-04-review-2-corrected.json": "bd607fc162eea1f35c7a62dd13cfd08e4f8c6d3c3dcb8744cf43f01e862d9a3a",
+  "Temp/mc_review/MC-01/review1/independent_mc01_recompute.json": "f3885c35d5b83d1767c1f6f43b614a3aa67f2b8b3ef89e9bd745195206a6f08a",
+  "Temp/mc_review/MC-01/review2/independent_spot_recheck.json": "db472f0582b50ed4ff458bcbab5667bf0f54ce6c58f82355ae9192dae0c5ceca",
+  "Temp/mc_review/MC-01/review3/contract_checks.py": "9f7016ef24ccceee9958c1cb9c796c918d67c5b3c902ba4e076db72b5c281187",
+  "Temp/mc_review/MC-01/review3/contract_checks.json": "280e10fa3b2c686ae6b4e7d542b78a5f29956b46c7461664f97fbaa4f0467a0f"
+ }
+}

@@ -1,0 +1,337 @@
+{
+ "stage": "U3-02",
+ "candidate": 3,
+ "title": "MT-04 多品类并集、类型正确的报告/API 和幂等",
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer": {
+  "name": "lead",
+  "tier": "pro",
+  "model": "glm-5.4",
+  "provider": "yijing"
+ },
+ "actual_turn": {
+  "value": 6,
+  "basis": "会话公开时间采样「Time sampled while preparing turn 6」；上一回合 root 核验 CLOSED5。最终以 root 公开回合核验为准。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "retained_first_candidate": {
+  "actual_turn": 4,
+  "status": "superseded_after_root_boundary_precheck",
+  "report_sha256_root_binding": "da018dc3e428fe12574274504d42831a65bd285ac956f72a3e8844bd5ffac2df",
+  "stopped_manifest": "docs/implementation/runtime/U3-02_candidate1_stopped_snapshot/manifest.json",
+  "stopped_manifest_sha256": "1fe496f88bf10a2548f026c1306ac0485f3debbe530f5bb12b66e5f794fafd87",
+  "originals": "docs/implementation/U3-02/real_attempt1/**、diffs 旧版已重生成（首版 diff 以 stopped snapshot 为准）、output/u3_02/real|conversations|offline/**（未覆盖）",
+  "first_version_limitations_retained": [
+   "冻结 MT-04 fact_binding 静态形状类型不一致（计数绑在 ratio 指标上），fail 保留",
+   "cohort 投影不含 late/on_time 分组与全平台参照",
+   "小样本、未跑 full48",
+   "首版投影只携带 categories（本版已修，见下）"
+  ]
+ },
+ "root_boundary_precheck": {
+  "findings": "docs/implementation/runtime/U3-02_early_readonly_findings.json（4 项）",
+  "failing_evidence": "Temp/u3_root/u3_02_boundaries_20261213T002150.json（sha256 c8a5a…见 root 绑定 c8c5aa11…）",
+  "after_fix": "docs/implementation/U3-02/v2/root_boundaries.json：3/3 pass（U3-02-PRE-SCOPE-STATE / -WINDOW / CANONICAL）；第 4 项 PLANNER-BOUNDARY 为静态评审项，修复见下",
+  "controlled_data_note": "root 检查的 count10/rated8/bad2 仅为控制性契约数据，不是业务结果"
+ },
+ "repairs": [
+  {
+   "id": "U3-02-PRE-SCOPE-STATE / -WINDOW",
+   "files": [
+    "services/unified_report_projection.py",
+    "services/unified_fact_guard.py"
+   ],
+   "what": "cohort 投影完整携带实际作用于统计 SQL 的全部限定（依据 m4_stats_cohort.sql 的 CATEGORY_EXISTS_CLAUSE 与 EXTRA_CLAUSE：categories / months→period / states / 半开 window）；仅评论检索的选项与只作用于 late/on_time 分列的 logistics_groups 不写入 filters。守卫新增 COHORT_SCOPE_INCOMPLETE：声明的 scope 必须与报告 applied 统计 scope 完全相等，缺任一项、清空、多项均拒绝。仅有半开窗口的时期标签为 window[start,end)，不再标 full_period（_effective_period 与投影同口径）。源字段/component/unit 白名单与旧 metric 规则未放宽。"
+  },
+  {
+   "id": "U3-02-PRE-CANONICAL",
+   "files": [
+    "agent/unified/context.py"
+   ],
+   "what": "同一轮追加的多个品类按代码排序=规范顺序，输入顺序不同得到同一 resolved_question/去重键；基线顺序优先（冻结 MT-04 T2 逐字不变）；追加成员已在基线集合内时保留原基线问句（复用既有任务）；原话、期间、source_turn 等条件不删。"
+  },
+  {
+   "id": "U3-02-PRE-PLANNER-BOUNDARY",
+   "files": [
+    "services/unified_commerce_adapter.py"
+   ],
+   "what": "能力提示收窄为 v2：只更正既有 M16/物流 cohort 统计对合法多品类集合的错误拒绝；明确不支持的指标（利润、ROI 等）、不支持的筛选条件或比较轴、品类不合法、超过 8 个仍按原规则 clarify/unsupported，不得改为 ready。未加入任何把 unsupported 程序化改 ready 的逻辑。"
+  }
+ ],
+ "changed_files": [
+  {
+   "path": "services/unified_commerce_adapter.py",
+   "sha256": "aef17efc910d…",
+   "vs_pre_dispatch": "+39/-3"
+  },
+  {
+   "path": "agent/unified/context.py",
+   "sha256": "53610fb7bf10…",
+   "vs_pre_dispatch": "+87/-14"
+  },
+  {
+   "path": "services/unified_fact_guard.py",
+   "sha256": "e192eda29300dfbc407b6d59359a2b0b8a81cacb9b8e2264757f8c7809042865",
+   "vs_pre_dispatch": "+95/-2",
+   "candidate3_note": "候选3 更新"
+  },
+  {
+   "path": "services/unified_report_projection.py",
+   "sha256": "ee669ff06181…",
+   "vs_pre_dispatch": "+120/-0"
+  },
+  {
+   "path": "services/unified_runtime.py",
+   "sha256": "e6decc9ae2f3…",
+   "vs_pre_dispatch": "+33/-0",
+   "note": "本回合未再改"
+  },
+  {
+   "path": "static/unified/app.js",
+   "sha256": "7ac48aca2121…",
+   "vs_pre_dispatch": "+43/-1",
+   "note": "本回合未再改"
+  },
+  {
+   "path": "agent/unified/catalog_ext.py",
+   "changed": false
+  },
+  {
+   "path": "tests/test_u3_02_category_union.py",
+   "sha256": "a5aae37b1b4c5d20861be7f021b721d1ab3bd77c3b5f6f7d0285a92c25bea298",
+   "status": "new（本回合新增 5 项边界回归）",
+   "candidate3_note": "候选3 新增 1 项回归"
+  },
+  {
+   "path": "evaluation/unified/u3_02_real_e2e.py",
+   "sha256": "e7fb4982cc8a…",
+   "status": "new（本回合：新增限定轮 S1、显式新建会话、核验取最新 page 目录）"
+  },
+  {
+   "path": "evaluation/unified/u3_02_guard_revalidation.py",
+   "sha256": "2eda3075fc799ec0fe1546fa272fe7cb7328bdae61a17f7114f537ee07a816e8",
+   "status": "new（候选3）"
+  }
+ ],
+ "sha256_authority": "docs/implementation/U3-02/evidence_manifest.json",
+ "diffs": "docs/implementation/U3-02/diffs/*.diff",
+ "files_outside_authorization_modified": [],
+ "integrity_gate": {
+  "command": ".venv/Scripts/python.exe -B -X utf8 ops/dsh/u3_gate.py",
+  "pass": true,
+  "protected_files": 645,
+  "strict_legacy_bindings": 11343,
+  "current_stage": "U3-02"
+ },
+ "test_results": {
+  "controlled_offline": {
+   "u3_02_unittest": {
+    "ran": 15,
+    "ok": true,
+    "log": "docs/implementation/U3-02/v3/unittest_all.log（与 U3-01 合跑共 35 项）",
+    "kind": "controlled fixture；非实库成绩",
+    "new_boundaries": [
+     "states=['SP'] 完整携带；删 states、清空 filters、改成 RJ 均拒绝",
+     "半开 window 完整携带且 period=window[2018-04-30,2018-05-08)（非 full_period）；删 window、清空、改窗口端点均拒绝",
+     "months→period 携带；多声明未应用的 states 拒绝；logistics_groups 不进 filters",
+     "同一轮 [health_beauty,toys] 与反序输入 → 同一 resolved_question/explicit_filters；原话各自保真；source_turn 保留；重复追加保留原问句；冻结 MT-04 T2 逐字不变",
+     "Planner 提示已收窄（含利润/ROI 仍拒绝、无「仅当品类…才可 unsupported」）"
+    ],
+    "still_rejected": "M16 ratio/count 形状互换、组件错 source_field、借用 M02、改分类集合、改数、改期、任意 cohort 字段"
+   },
+   "u3_01_regression": {
+    "ran": 20,
+    "ok": true
+   },
+   "root_checks": {
+    "u3_01_known_risks": "all pass",
+    "u3_02_boundaries": "3/3 pass"
+   },
+   "resolver_compat_vs_pre_dispatch": {
+    "runs": 144,
+    "turn_diff_total": 10,
+    "same_set_as_u3_01": true
+   }
+  },
+  "real_end_to_end": {
+   "data_plane": "output/u3_02/v2/**（独立于首版）",
+   "service": {
+    "pid": 58132,
+    "port": 8774,
+    "model": "glm-5.4（进程参数）",
+    "fresh_restart_loading_fixed_source": true,
+    "start": "docs/implementation/U3-02/v2/start_receipt.json",
+    "stop": "docs/implementation/U3-02/v2/stop_receipt.json",
+    "active_business_at_stop": 0,
+    "legacy_8772_pid_untouched": "33352"
+   },
+   "planner_model_calls": 9,
+   "requests_all_http_200": true,
+   "api": {
+    "A1": {
+     "task": "ct_dbd53426fbe14687",
+     "population": "5495",
+     "rated": "5454",
+     "bad": "747",
+     "m16": "0.1370"
+    },
+    "A2": {
+     "task": "ct_fa09e212689a4ade",
+     "categories": [
+      "watches_gifts",
+      "health_beauty"
+     ],
+     "population": "14139",
+     "rated": "14052",
+     "bad": "1730",
+     "m16": "0.1231"
+    },
+    "A3_same_semantic": {
+     "task": "ct_fa09e212689a4ade",
+     "outcome": "dedup_existing",
+     "latency_s": 0.037,
+     "new_tasks": 0
+    },
+    "A4_third": {
+     "task": "ct_60deabf7276947c7",
+     "population": "20436",
+     "rated": "20303",
+     "bad": "2688",
+     "m16": "0.1324"
+    },
+    "B1_B2_swapped_order": {
+     "tasks": [
+      "ct_dab3a767d81945c2",
+      "ct_c1c8a9f2bf774695"
+     ],
+     "B2": "14139 / 14052 / 1730 / 0.1231（与 A2 相同）",
+     "isolated": true
+    },
+    "S1_existing_state_month_scope": {
+     "query": "钟表礼品类（watches_gifts）在圣保罗州（SP）2018年6月的订单差评率是多少？",
+     "task": "ct_fb8f2b9cfaf54b32",
+     "plan": "ready（既有物流链能力，非新增支持）",
+     "filters_on_all_core_rows": {
+      "categories": [
+       "watches_gifts"
+      ],
+      "states": [
+       "SP"
+      ],
+      "period": "2018-06"
+     },
+     "population": "167",
+     "rated": "167",
+     "bad": "20",
+     "m16": "0.1198",
+     "guard": "published"
+    }
+   },
+   "default_page": {
+    "tool": "系统 Python312 Playwright chromium headless",
+    "defaults": {
+     "capability": "auto",
+     "mode": "conversation"
+    },
+    "selects_touched": false,
+    "new_conv_clicked": true,
+    "dir": "v2/real_attempt1/page2",
+    "turn1": "品类并集订单样本（已送达）5495 / 有评分 5454 / 无评分 41 / 差评 747 / M16 0.1370（full_period）",
+    "turn2": "品类并集订单样本（已送达）14139 / 有评分 14052 / 无评分 87 / 差评 1730 / M16 0.1231（health_beauty+watches_gifts，full_period）",
+    "tasks": [
+     "ct_bc2ee8c7409f4491",
+     "ct_17ef095074fe4c09"
+    ],
+    "numbers_equal_api": true
+   },
+   "retained_partial_attempt": {
+    "dir": "v2/real_attempt1/page",
+    "what": "首次页面尝试未点「新建会话」，页面自动选中了服务端最近会话（含 2018-06 月份基线），两轮按既有继承得到 444 / 1234（2018-06）。属正确的多轮继承行为且 scope 完整显示 period=2018-06，但不是本项要取证的全期两轮原题；已保留，未覆盖。"
+   },
+   "independent_sql": {
+    "entry": "m4_doris_client.execute_m4（只读 app 账户；写法与生产模板不同）",
+    "observed_at_utc": "2026-12-12T16:28:37Z",
+    "results": {
+     "watches_gifts": "5495/5454/747",
+     "health_beauty": "8647/8601/985",
+     "union": "14139/14052/1730",
+     "three": "20436/20303/2688",
+     "intersection": "3"
+    },
+    "identity": "5495+8647−3=14139",
+    "not_independently_recomputed": "S1（州+月限定）只经报告字段绑定与守卫 scope 校验，未另写独立 SQL"
+   },
+   "recomputed_checks": {
+    "file": "docs/implementation/U3-02/v2/real_attempt1/verify2/verify.result.json",
+    "count": 17,
+    "all_ok": true
+   },
+   "sql_fingerprints": {
+    "cohort_report_sql_text": "report.sql_refs[0].ref 即完整语句文本；original_report_sql_token == sha256(文本)（七任务及页面两任务全部相等）",
+    "template_sha256": "6983bc85f36c4d2f80bbb77183d63826b7e8a3e775f65b5112a8087f276a7e65",
+    "tokens": {
+     "single": "7dd488a06cef…",
+     "two_categories": "d401be672f26…（A2=B2）",
+     "three": "06148829d812…",
+     "state_month_scoped": "5ec12444a88b…"
+    },
+    "other_sql_refs": "sql_refs[1..2] 为模板指纹 token（非语句文本），分列标注",
+    "independent_statements": "verify.result.json statements_actually_sent（cur.execute 处记录，无绑定参数）",
+    "no_double_hash": true
+   },
+   "source_binding": "v2/real_attempt1/bind2/source_bind.json；生产 6 文件 before/after/final 三方 SHA 相等（运行期未变）；服务启动后只改过取证脚本与测试文件"
+  },
+  "frozen_mt04_and_full48": {
+   "original_scorer_not_modified": true,
+   "full48_not_run": true,
+   "static_fact_binding_shape": "仍类型不一致（计数绑 ratio），fail 保留，不为分数放宽"
+  }
+ },
+ "evidence_manifest": {
+  "index": "docs/implementation/U3-02/evidence_manifest.json",
+  "real_attempt1": "docs/implementation/U3-02/v2/real_attempt1/**",
+  "production_source_unchanged_during_real_runs": true
+ },
+ "limitations": [
+  "候选3 仅收紧守卫：未重跑真实模型/SQL/浏览器；v2 真实运行使用的是 guard 旧版，新版 guard 以同批 54 行真实工件重验通过。",
+  "Planner 是否稳定输出 ready 取决于真实模型对（收窄后的）能力说明的遵循；本次 9 次均 ready，无隐藏重试。",
+  "S1（州+月限定）未另写独立 SQL 复算；其数值仅由报告字段绑定、守卫 scope 完整性与守恒校验保证。",
+  "半开 window 的 scope 携带只有控制性验证（真实 Planner 未演练窗口请求）。",
+  "规范顺序=基线顺序优先+同一轮新增成员排序；跨轮交换起始品类（美妆先 vs 钟表先）仍是不同问句/不同任务（SQL 因渲染器排序而相同），属既有语义，未强行合并。",
+  "cohort 投影只覆盖 population/rated/unrated/M16；late/on_time 分组与全平台参照数字仍未进核心数字区。",
+  "小样本串行实测，未跑 full48；超限与非法代码仅解析层控制性验证。"
+ ],
+ "blocking_findings": [],
+ "handoff": "8774 已停止（pid 58132 退出、端口释放），8772 pid 33352 未触碰，无残留进程。未自批，未推进 U3-03，未改 root 台账。",
+ "candidate2": {
+  "actual_turn": 5,
+  "status": "superseded_after_root_noncohort_source_domain_finding",
+  "report_sha256_root_binding": "1a6a35f0f7ec11a8603444b3a3b83ae9e59a77000a51dea10f3ac61fc3e1885c",
+  "stopped_manifest": "docs/implementation/runtime/U3-02_candidate2_stopped_snapshot/manifest.json",
+  "stopped_manifest_sha256": "1a05c88677b79f9916a014776860729021bce93b6bc9d04169e52e093bbb2cab",
+  "originals": "docs/implementation/U3-02/v2/** 与 output/u3_02/v2/**（未覆盖）"
+ },
+ "candidate3_guard_tightening": {
+  "root_finding": "U3-02 来源域绕过（Temp/u3_root/u3_02_noncohort_source_20261213T035205.json，sha256 4ef2c48d…）：_verify_cohort_binding 以 source_field 前缀决定是否检查；cohort 专属计数 ID 与 M16 ratio 改指 stats.decoy.* 并改值后回落通用验证返回 OK",
+  "fix": "入口判定改为按 (metric_id, component) 是否属 COHORT_BINDINGS：cohort 专属身份无论指向何处都进入白名单核验；source_field 不在 stats.cohort.* 即拒绝 COHORT_SOURCE_DOMAIN_TAMPERED，不回落通用验证。白名单、单位/值/期间/完整 scope/守恒与其它指标合法路径均未改；未新增任何 legacy 放行特例",
+  "only_production_change": "services/unified_fact_guard.py（_verify_cohort_binding，相对候选2 +13/-1）",
+  "guard_sha256_current": "e192eda29300dfbc407b6d59359a2b0b8a81cacb9b8e2264757f8c7809042865",
+  "unchanged_proof": "evidence_manifest.json candidate3.source_vs_candidate2 → docs/implementation/U3-02/v3/source_vs_candidate2.json：Planner 提示(adapter)、context、projection、runtime、app.js、catalog_ext、m4_stats_cohort.sql、m4_doris_client.py、planner.py、planner_system_v3.md 与候选2 SHA 逐一相等",
+  "verification": {
+   "root_noncohort": "6 种正确引用均通过、6 种改指非 cohort 来源均拒绝（COHORT_SOURCE_DOMAIN_TAMPERED）——v3/root_noncohort.json",
+   "root_scope_canonical_rerun": "3/3 pass——v3/root_boundaries.json",
+   "u3_01_root_checks": "all pass",
+   "unittest": "U3-02 15 项 + U3-01 20 项共 35 通过（v3/unittest_all.log）；新增 test_noncohort_source_domain_rejected_for_cohort_identities：六类身份改指 stats.decoy.* 与真实非 cohort 字段均拒绝、带 component 的非 cohort 指标拒绝、既有 monthly m01 合法路径仍通过",
+   "real_artifact_revalidation": "evaluation/unified/u3_02_guard_revalidation.py → v3/guard_revalidation/guard_revalidation.json：用当前生产 verify_fact 读取 v2 真实 report.json 原件与 SHA（未 mock load_report）逐项重验 API 7 轮 + 页面 2 轮共 54 行核心数字，全部通过；同批引用改指非 cohort 来源全部拒绝。覆盖两类并集 14139/14052/1730/0.1231 与 SP/月限定 167/167/20/0.1198（完整 scope）"
+  },
+  "honesty": "v2 的真实页面/API 运行于 guard 旧版；本候选未重跑模型/SQL/浏览器，只以同批真实工件在当前 guard 下重验。不声称 v2 运行的是新版 guard。",
+  "not_rerun": [
+   "真实 Planner 模型请求",
+   "真实 SQL/独立复算",
+   "默认页面浏览器运行",
+   "full48"
+  ]
+ }
+}

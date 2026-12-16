@@ -1,0 +1,81 @@
+身份：原生 DSH-pro 实施者 A。该任务文件仅为待派发计划；收到 root 明确派发后才能实施当前阶段，不能自行推进下一阶段。
+你不是唯一在仓库工作的 Agent；不得回滚、覆盖他人的修改，需兼容既有成果。本阶段只拥有下述新增模块与阶段报告；原始技术方案、旧5dirty、冻结179、M5已批指纹一律不改。
+旧5dirty=agent/llm.py、api/server.py、prompt/prompts.yml、tools/db_tools.py、tools/ragflow_tools.py。agent/main_agent.py不属这五件，但本批同样不改。不得修改全局模型配置、依赖版本、密钥、旧服务8772及共享Doris/RAGFlow。
+复用现有已验证Commerce生产组合v3与持久TaskStore/Worker，不复制统计结果、不允许自由SQL、不按turn换namespace/nonce绕过同题去重。
+范围：当前U1阶段；新增U1文件可以后续合法演进，但须归档变更前后SHA、影响和新审查覆盖；历史审批不得被默默失效。冻结旧件需要改时先报告具体必要性，当前任务不能直接改。
+交付 docs/implementation/<阶段>/execution_report.json 和同目录说明：实际session/turn、changed_files、具体命令、退出码、证据原始路径及SHA、真实/fixture/历史复用分类、失败、未完成项、所有权、ready_for_review。
+不能仅靠成功截图/手写dict/自报pass；执行真实集成边界并保留失败分母。没有实际调用就写未调用；不读取/输出密钥与私有思维链，不把DSH施工会话当产品Agent。
+完成后停止写入并结束实际回合，等不同会话独立审批；失败仅按原审查者发现定点修复。不得提交git/push、清空数据、重启旧服务或在本阶段之外施工。
+
+U1-00正式用例采用后，本阶段报告须回填 docs/implementation/runtime/U1_case_freeze_adoption.json 与 evaluation/unified/cases/freeze_manifest.json 的SHA及文件/逐例比对；正式48例/判据不可因结果修改，dev单列。
+当前阶段：U1-01 业务能力桥接与持久任务
+所有权：新增 services/unified_commerce_adapter.py、services/unified_dispatcher.py、services/unified_tasks.py；docs/implementation/U1-01/
+任务：
+把现有production_runner_v3经TaskStore/CommerceWorker封装为commerce_analysis_agent能力：submit/get/cancel/verified_result_ref；不直接在API事件循环运行Graph，不调用自由SQL。
+父层存user_utterance与resolved_question；后者传入旧Graph question_raw。父子映射写入conversation_id、turn_id、parent_task_id、child_task_id、capability_call_id；子结果保留原task_id和Report。
+每conversation独占持久TaskStore SQLite，namespace=构造期专属SQLite路径，会话生命周期/重启不变，绝不per-turn换库；同题全部状态只在同一conversation内复用。旧M5库只并存回退，不迁移/借用旧行；现有create_or_reuse库内三步语义不改。
+各会话Worker绑定各自store，新全局Dispatcher在worker.submit前拿共享容量2、终态真实释放并防许可泄漏，同会话turn FIFO；惰性创建/闲置释放，不按turn改namespace。单进程部署，多实例max_workers不作全局上限证据。
+实测(a)两会话同规范化问句得到不同task_id、各自绑定本task_id的报告/路径/report_sha，事实值可相同；(b)同会话重复resolved_question同task_id且无新SQL；(c)固定store路径/生命周期及与旧M5并存关系；(d)竞争下全局Graph活跃<=2、FIFO、许可不泄漏；所有任务访问检查会话归属。
+实测真实提交到Graph/Report、同题复用、两会话隔离、竞争/FIFO/并发、取消与interrupted。对已存在任务按真实复用记录，不能当新SQL执行。
+验收门槛：真实桥接成功；ID可追溯；全局并发/FIFO/同题去重与隔离经实际调度验证；无绕开持久层。
+
+本补充仅在U1-00当前独立审批pass且root核实际CLOSED/当前SHA后随正式U1-01任务派发；准备文件不是已开始施工。
+执行者沿用接替A真实live会话session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07。以批准任务包U1-01_execute.txt的services/unified_commerce_adapter.py、services/unified_dispatcher.py、services/unified_tasks.py及docs/implementation/U1-01/为所有权依据；U1-00说明中的bridge*.py仅为类别描述，不必并造两套桥接实现。你不是唯一作者，不回滚/覆盖他人改动。
+必须承接两个已修问题及独立C的N5/R2-N7：直接从agent.unified.contract导入PermitReleaseRule/EXECUTION_SETTLED即可，不需要为包级便捷导出改变U1-00已批源。TaskStore.create_or_reuse是去重唯一权威，辅助hash不能另起一套判断；同会话全状态复用，跨会话同题必须不同任务和报告归属。
+全局容量2在worker.submit前获取，真实执行收口和持久状态双条件确认才释放。awaiting_clarification不是逻辑终态，但执行已收口必须释放；仍在runner/Worker收尾的awaiting或cancelled不能提前释放。真实Dispatcher下做两个澄清收口任务后仍可继续提交的回归；同会话FIFO不被挂起澄清锁死。失败/取消/提交异常路径不能泄漏或双释放。旧状态机和TERMINAL四态保持，禁止靠自动cancel挂起来做假收口。
+每会话tasks+events SQLite固定同_system目录；AtomicStore附加事件库使用其实际约定路径，不能再发生探针曾遇到的ev.sqlite与commerce_events.sqlite不匹配。重启queued/running标interrupted不重放；completed上下文重启属于U1-03，不冒称本轮已完成整个多轮功能。
+既有CommerceWorker无按task返回future的公开方法；你需在新模块内实现可审计真实收口观测，不改冻结Worker，不能仅观察数据库终态或runner回调就假称整个Worker退出。竞争/取消/澄清证据至少对照实际线程/future收尾。
+预留U1-02可注入Planner/model的正确接缝，复用现有build_v3_planner(model=...)与production_runner_v3(planner=...)；不得新增一层未计费Commerce聊天代理。此阶段不提前实现Supervisor/模型预算等U1-02范围。现有真实SQL/RAG/模型调用与fixture调度机制分类，真实失败留分母，不以fixture代替真实Graph成功。
+正式冻结用例、645保护件、旧8772及所有既有报告不改；有必要演进已批准新U1文件时先列具体路径给root授权归档，再修改。零git commit/push、全局配置/依赖变更、服务终止或旧服务重启。仅启动本阶段自有可停止测试资源。
+
+root actual bindings:
+{
+  "stage": "U1-01",
+  "actual_executor_session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+  "expected_actual_turn": 3,
+  "prior_approval": "docs/implementation/reviews/U1-00_review.json",
+  "prior_approval_sha256": "edfee454cabbc024f6b0dfd3f5ac6e7968ac7be811e51741ac9da3c34c6ee224",
+  "prior_execution_report_sha256": "6a9a4d94887e060061426dbb890a2e130b54417154d900515c85c349179df5ae",
+  "case_adoption": "docs/implementation/runtime/U1_case_freeze_adoption.json",
+  "case_adoption_sha256": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b",
+  "new_source_ownership": [
+    "services/unified_commerce_adapter.py",
+    "services/unified_dispatcher.py",
+    "services/unified_tasks.py"
+  ],
+  "source_evolution_authorizations": [],
+  "unchanged_prior_source_bindings": {
+    "agent/unified/contract.py": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+    "agent/unified/contract_legacy_compat.py": "abf325e8ba00fcdcbbd54f1cd4f8cc6ee5a0e89bc7b94e5c854452d8223593d0",
+    "agent/unified/__init__.py": "2aab9914290ba6051dca06f766401dcc8d23ff6d9ce5c39dc1bec5f08c028cc2",
+    "docs/implementation/U1-00/selected_binding.json": "a8a6c578a1043165c86727c4ed9f995f31d5661c2df63d4e8e5c99e93b55e65b",
+    "docs/implementation/U1-00/ownership_and_budget_seams.md": "4844210497d423b1527940c6c1a0a1c73475087c1916292d09919db0c22a8215",
+    "docs/implementation/U1-00/probes/verify_baseline_fingerprints.py": "995464cd2c314eef2cd76779b851fc8549cbb9c2137a199c90a8a7366f6c165e",
+    "docs/implementation/U1-00/probes/probe_deepagents_mechanics.py": "2900feb140688f458327d1b552d68364f30be2fbba057f8ffd2dabff63fb9d7b",
+    "docs/implementation/U1-00/probes/probe_seams.py": "2c02b08dd8f1cdbdb470d387fd75b8e9de3939fc5e6f1615bdd41d626439834b",
+    "docs/implementation/U1-00/probes/probe_contract_selfcheck.py": "30fc042772031982bb7ec5216589a0a85eb87417d695f4179a0bcd8d9ea78958",
+    "docs/implementation/U1-00/probes/probe_worker_lifecycle_permit.py": "f53329b44176fb989fef2fd20f2b7956b694dc97096ec48039e20482a7263b4f",
+    "docs/implementation/U1-00/probes/evidence/baseline_fingerprints_result.json": "ed849e7a6e069000f943f01d25057b28fe4c59b293734f83a226c7414e1e865b",
+    "docs/implementation/U1-00/probes/evidence/validate_round4_rerun_stdout.txt": "955500eb84089965c9118320fda7de54a59fa4f40c255c59f7adf15a3c515c8f",
+    "docs/implementation/U1-00/probes/evidence/deepagents_mechanics_result.json": "04b208905f0fa7e6429bcc9aead718882bb20218b87655d70c22c177b5bfa10b",
+    "docs/implementation/U1-00/probes/evidence/seams_probe_result.json": "d57bf43aa3c228dafc66fb89dce69a96f522fdbcb4f7a54483a7e011c9ed9d6f",
+    "docs/implementation/U1-00/probes/evidence/contract_selfcheck_result.json": "2fb04567434ed7a41298c8f3f267f2a4d36992a921738cd775a09f971c8994ea",
+    "docs/implementation/U1-00/probes/evidence/port_binding_survey.json": "f29883763a30a3b2c358eede63a7b30675a93fc77439a4ded45def316e203eb7",
+    "docs/implementation/U1-00/probes/evidence/seams_probe_result.rev2.json": "abf627df3cc825e8ed746ff44e99cc157033bd3fec9d02cf2b159ec1ed309596",
+    "docs/implementation/U1-00/probes/evidence/contract_selfcheck_result.rev2.json": "b3933979d0346b5420e484be66c347072c50c68eb1e5938a250f8b65038f750f",
+    "docs/implementation/U1-00/probes/evidence/worker_lifecycle_permit_result.json": "54495feea367b55cb32fa030acbd448264a6ca7039dd22de13d37d0b320742ff",
+    "docs/implementation/U1-00/execution_report.json": "6a9a4d94887e060061426dbb890a2e130b54417154d900515c85c349179df5ae",
+    "docs/implementation/U1-00/execution_report.md": "f68c0330e650fe7471da1280e8450fd645214420d18a8098cca352edfe89aac3",
+    "docs/implementation/U1-00/execution_report.rev3.json": "6a9a4d94887e060061426dbb890a2e130b54417154d900515c85c349179df5ae",
+    "docs/implementation/U1-00/execution_report.rev3.md": "f68c0330e650fe7471da1280e8450fd645214420d18a8098cca352edfe89aac3",
+    "docs/implementation/runtime/U1_case_freeze_adoption.json": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b",
+    "evaluation/unified/cases/freeze_manifest.json": "55def0f67d34be1d596fc33af032d860885cd0892e215cf2e446eea4861b22d3",
+    "evaluation/unified/cases/cases.json": "8fa0cedea3a71e642a630877172c9ff81d43622469d0fcc47fb5d6b76f5c3add",
+    "evaluation/unified/validation/validate_cases.py": "89aef7efe470fd98e4fa47cd42d98e110b9516e9952767d12a47d42edbd24f04",
+    "docs/implementation/runtime/u1_review_record_rejections/U1-00_review_1/root_rejection.json": "231353e5ecf512cbeb58f62a52d4d83f1d2a7f9f02b9303a6d6f7132b7a47ebd",
+    "docs/implementation/reviews/U1-00-review-1.json": "46b95cc4a69d3bddb30d5bb0afcc825273307ed99421c982a1d469aabcbc1ebc",
+    "Temp/u1_review_recovery/U1-00/stage_review_evidence/byte_reverify_turn4_result.json": "081feb4fee77e54d457a8f4c6b0be74c005f283d90ef5edb5303c1eae63ffb79"
+  },
+  "at_utc": "2026-12-07T02:10:35.772237+00:00"
+}
+报告正文尽量简明，原始命令结果/事件/报告另存文件并绑定真SHA。报告体积只是建议，完整字段/证据优先；不要为字数省略实际changed_files或失败。pwsh工具提交层曾对中文弯引号敏感，写文件优先write或小Python脚本，时间和SHA都实测。完成停写结束本轮，不能越到U1-02。

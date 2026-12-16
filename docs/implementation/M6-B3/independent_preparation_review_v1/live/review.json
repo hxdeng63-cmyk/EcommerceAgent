@@ -1,0 +1,1893 @@
+{
+ "stage": "M6-B3",
+ "phase": "preparation",
+ "revision": 1,
+ "review_id": "M6-B3-preparation-review-1",
+ "artifact": "independent_preparation_review",
+ "reviewer_session": "session-cc8eb927-dd3c-4f36-b519-df74dcfee266",
+ "actual_turn": 5,
+ "native_tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.4",
+ "independent_from_author": true,
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "producer_actual_turn": 5,
+ "scope_sha256": "bb2cd1b3c5a19bb45ff78cb998837367814bb47482f97072dbb4ac18f193f163",
+ "stopped_manifest_sha256": "2e9684021dcc2f3989657c0c0eef95499ea7465b9d101210a58c7a724c857987",
+ "report_sha256": "3563ee4cf5991a07c204ff8771dbceadac29ccf7b1fa289fa3b4cabc1a6d9727",
+ "verdict": "fail",
+ "blocking_findings": [
+  {
+   "id": "B-1",
+   "severity": "high",
+   "domain": "plan",
+   "title": "ddl_map violates the Doris key-column prefix rule: UNIQUE KEY(index_version, review_key) but the column list is (index_version, corpus_version, review_key, ...)",
+   "root_observation": "ROOT-P1 (independently confirmed)",
+   "evidence": {
+    "ddl_map_columns": [
+     "index_version",
+     "corpus_version",
+     "review_key",
+     "order_id",
+     "doc_id",
+     "chunk_id",
+     "dataset_id",
+     "status",
+     "updated_at"
+    ],
+    "ddl_map_key": [
+     "index_version",
+     "review_key"
+    ],
+    "key_is_prefix": false
+   },
+   "official": "https://doris.apache.org/docs/4.x/key-features/data-model/ — 'Key columns must come before any value column in the column list'; UNIQUE KEY tables enforce uniqueness on the named key columns",
+   "impact": "the exact planned CREATE TABLE for m6_review_index_map_v2 is rejected by Doris 4.x; even if a lenient parser accepted it, corpus_version would be a value column outside the sort key. The author's test test_planned_statements_exact_names_no_secrets_no_legacy asserts this exact string as correct (locks the defect in).",
+   "required_repair": "declare the key as (index_version, corpus_version, review_key) or reorder columns so the key is a prefix; also decide whether corpus_version belongs to the identity of a mapping row (it does: one index_version always binds exactly one corpus_version, but the row must carry it in the key or be provably derivable)"
+  },
+  {
+   "id": "B-2",
+   "severity": "high",
+   "domain": "plan",
+   "title": "Writer/reader GRANT text uses MySQL privilege names (INSERT, UPDATE, DELETE / SELECT) that Doris 4.x does not define, while the real write privilege LOAD_PRIV is explicitly forbidden",
+   "root_observation": "ROOT-P2 (independently confirmed)",
+   "evidence": {
+    "privilege_tokens_in_plan": [
+     "DELETE",
+     "INSERT",
+     "SELECT",
+     "UPDATE"
+    ],
+    "GRANT_FORBIDDEN": [
+     "Create_priv",
+     "Drop_priv",
+     "Alter_priv",
+     "Grant_priv",
+     "Admin_priv",
+     "Load_priv",
+     "Export_priv",
+     "Node_priv",
+     "Operator"
+    ]
+   },
+   "official": "https://doris.apache.org/docs/4.x/sql-manual/sql-statements/account-management/GRANT-TO/ — supported privilege_list = NODE_PRIV, ADMIN_PRIV, GRANT_PRIV, SELECT_PRIV, LOAD_PRIV, ALTER_PRIV, CREATE_PRIV, DROP_PRIV, USAGE_PRIV, SHOW_VIEW_PRIV (legacy aliases only ALL / READ_WRITE / READ_ONLY); https://doris.apache.org/docs/4.x/admin-manual/auth/authorization/internal/ — 'Load_priv: Write privilege ... Includes Load, Insert, Delete'",
+   "impact": "the exact planned GRANT statements fail on Doris 4.1.5; a writer account without LOAD_PRIV cannot INSERT the text/map rows; GRANT_FORBIDDEN lists Export_priv (not a Doris privilege) and treats Load_priv as forbidden, contradicting the writer policy. Reader SELECT_PRIV is fine (alias SELECT_PRIV/Select_priv; 'SELECT' alone is not in the documented list). The plan has no SHOW GRANTS verification step before load.",
+   "required_repair": "rewrite grants with *_PRIV names: reader = SELECT_PRIV on both tables; writer = LOAD_PRIV on both tables (plus SELECT_PRIV on both if the writer performs the per-batch COUNT read-back itself; otherwise route verification through the reader identity); keep CREATE/DROP/ALTER/GRANT/ADMIN/NODE forbidden; add a SHOW GRANTS / SHOW ALL GRANTS verification step to the plan; do not keep a test that forbids Load_priv"
+  },
+  {
+   "id": "B-3",
+   "severity": "high",
+   "domain": "architecture",
+   "title": "The 'approved authority chain' is a plain JSON object with authority=='root'; a non-root party can mint a fully self-consistent root-labelled authority with the candidate's own issue_authority() and the reader accepts it",
+   "root_observation": "not previously reported (reviewer finding)",
+   "evidence": {
+    "forged_root_labelled_authority_on_existing_dir": "authority_forged",
+    "forged_root_labelled_authority_with_self_issued_files": "ACCEPTED",
+    "test_in_author_suite": "test_forged_or_self_issued_authority_rejected only tries authority='self'"
+   },
+   "impact": "scope acceptance contract 'Reject forged unapproved self-consistent version tuple' is not met: nothing binds an authority object to a root-issued record (no signature, no approved-record lookup, no hash pinned in an immutable root file). The CLI `read` subcommand uses read_version (no authority object at all).",
+   "required_repair": "bind authority to an immutable root-issued record (e.g. approved authority registry file pinned in the root grant/manifest, or a signature over the tuple verified against a key held outside candidate code); make CLI read require the authority object; add the 'root-labelled forged' case to the tests"
+  },
+  {
+   "id": "B-4",
+   "severity": "medium",
+   "domain": "architecture",
+   "title": "expires_at is never compared with the clock on the release authority or on the execution grant; an expired grant passes every gate and reaches the writer connection point",
+   "root_observation": "not previously reported (reviewer finding)",
+   "evidence": {
+    "release_authority_expired_2000": "ACCEPTED",
+    "grant_variants": {
+     "self_issued": {
+      "refusal": "grant_invalid",
+      "connections": 0
+     },
+     "wrong_plan": {
+      "refusal": "grant_plan_mismatch",
+      "connections": 0
+     },
+     "wrong_target": {
+      "refusal": "grant_target_mismatch",
+      "connections": 0
+     },
+     "broad_action": {
+      "refusal": "grant_action_forbidden",
+      "connections": 0
+     },
+     "expired": {
+      "refusal": "ASSERTION:connection attempted",
+      "connections": 1
+     }
+    }
+   },
+   "impact": "a time-bound authorization cannot expire; the only thing that stopped the reviewer's expired-grant run was the connection stub, i.e. in production the writer connection would have been opened.",
+   "required_repair": "parse expires_at and refuse when now > expires_at in Grant.require and verify_authority (and test it)"
+  },
+  {
+   "id": "B-5",
+   "severity": "medium",
+   "domain": "architecture",
+   "title": "Index-map identity and paging lack an index_version dimension: same corpus re-embedded into a second index cannot be read back separately",
+   "root_observation": "additional_review_checks[0] (independently confirmed)",
+   "evidence": {
+    "read_version_rows_params": [
+     "reader_factory",
+     "corpus_version",
+     "table",
+     "validate_sql",
+     "max_pages"
+    ],
+    "page_sql_where": "corpus_version = '8da92c5398564fcfc6044ae0f122374c0b9da9ca5e4180cc03acd714f463389e' AND review_key > ''",
+    "collision_probe": "two rows (IV1,CV,k1),(IV2,CV,k1) -> 1 dict entry, later page overwrites",
+    "version_dirs": "two index versions coexist on disk (PASS) but the metadata reader cannot address them separately"
+   },
+   "impact": "the on-disk version directories support same-corpus/different-index coexistence, but the new metadata table/reader would merge both mappings under corpus_version only, contradicting scope 'Rebuilding/re-embedding the SAME corpus into a second index must not overwrite the first pin's mapping'. load_corpus_v2_pinned passes an index_version to map_reader but the only provided reader ignores it.",
+   "required_repair": "page the map table by (index_version, review_key) keyset with corpus_version as an equality filter; make the DDL key (index_version, corpus_version, review_key) (B-1)"
+  },
+  {
+   "id": "B-6",
+   "severity": "medium",
+   "domain": "plan",
+   "title": "RF index plan is not implementable as written against ragflow_sdk 0.26.0: public counts are ambiguous, one-review-per-chunk is an untested server default, and no per-batch subset semantics",
+   "root_observation": "additional_review_checks[1] + user RAGFlow checks (independently confirmed)",
+   "evidence": {
+    "sdk_version": "0.26.0",
+    "list_documents_returns": "list of Document only (response total discarded)",
+    "list_chunks_returns": "list of Chunk only (no total)",
+    "plan_count_steps": [
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+     "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+     "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys"
+    ],
+    "create_dataset_has_parser_config": true
+   },
+   "impact": "(a) DataSet.list_documents / Document.list_chunks return object lists and discard response totals, so a 'count' must be a full-pagination enumeration; the plan's 'ds.list_documents pagination count == n_keys' does not say whether it is the batch subset (correct) or the growing dataset total (wrong after batch 2); (b) create_dataset(chunk_method='naive') without parser_config relies on an unverified server default for 'exactly 1 chunk per document'; (c) list_chunks(page_size=30) cannot detect >30 chunks. None of this is claimable as verified in preparation — the plan must state it as unverified and prescribe the verification.",
+   "required_repair": "specify per-batch subset counting (doc_name set of the batch) and cumulative expectation explicitly; pass an explicit parser_config for one-chunk-per-doc and record it in index_identity; require list_chunks total==1 by pagination; keep all of this marked unverified until the execution phase"
+  }
+ ],
+ "non_blocking": [
+  {
+   "id": "NB-1",
+   "severity": "low",
+   "title": "IF NOT EXISTS on db/table DDL cannot refuse a foreign pre-existing object; the plan has no existence preflight for commerce_kb514_reviews_m6v1 / the two tables",
+   "evidence": {
+    "ddl_uses_if_not_exists": true,
+    "preflight_in_plan": []
+   }
+  },
+  {
+   "id": "NB-2",
+   "severity": "low",
+   "title": "execution_plan.json has no plan_sha256 field; the report and profile plan bind the file sha instead — fine, but the name 'execution_plan_sha256' must be defined as the file sha in the grant contract",
+   "evidence": "plan_has_no_plan_sha256_field_report_pins_file_sha_instead (PASS)"
+  },
+  {
+   "id": "NB-3",
+   "severity": "info",
+   "title": "README/architecture claim 'candidate_inserts_sys_path: false'; the evolved copies (m4_release live-compat section, commerce_knowledge_v2, knowledge_bundle_selector, review_evidence_514) still contain sys.path.insert for live imports — only reachable through legacy assert_*_readable D6 paths, not through the m6 section or the CLI",
+   "evidence": {
+    "m4_release.py": 2,
+    "commerce_knowledge_v2.py": 1,
+    "knowledge_bundle_selector.py": 1,
+    "review_evidence_514.py": 1,
+    "m6_reviews_cli.py": 0
+   }
+  },
+  {
+   "id": "NB-4",
+   "severity": "info",
+   "title": "Author's process deviations in the same turn: stray live knowledge/generated/m4/release/x directory (created then removed), a 23rd candidate helper (merged then deleted), a candidate __pycache__ (removed); 31 tests ran in 3 sequential child processes (not 2). All three residual paths are absent now; 2383 immutable / 25 external / 22 candidate sources all match; not retroactively authorized, no product drift.",
+   "evidence": {
+    "residuals": {
+     "candidate_source/services/m6_release_v2.py": false,
+     "knowledge/generated/m4/release/x": false,
+     "candidate __pycache__": false
+    },
+    "candidate_tree": {
+     "n_found": 22,
+     "equals_scope_new_files": true,
+     "source_hashes_keys_equal_new_files": true,
+     "extra": [],
+     "missing": [],
+     "pycache_dirs": [],
+     "non_py_files": []
+    },
+    "author_reported": [
+     "py_compile created candidate __pycache__, removed in-step",
+     "CLI build incorrectly wrote a new live release/x directory before path guard correction, removed in-step",
+     "23rd candidate helper file outside exact22 paths was created, merged and deleted",
+     "31 tests ran in3 sequential child processes; preserve actual count, do not describe it as2"
+    ]
+   }
+  },
+  {
+   "id": "NB-5",
+   "severity": "info",
+   "title": "unknown_timestamp / date_contradiction-style edge categories do not arise here; DS02 has 0 same-key conflicts and 0 same-key duplicates on this corpus (recomputed)",
+   "evidence": {
+    "review_id_shared_groups": 307,
+    "review_id_shared_rows": 624,
+    "identical_content_groups": 1170,
+    "identical_content_rows": 6746,
+    "same_key_conflict_keys": 0,
+    "same_key_duplicate_rows_excluded": 0,
+    "legacy_800_in_accepted": 800
+   }
+  },
+  {
+   "id": "NB-6",
+   "severity": "info (B5)",
+   "title": "Producer snapshot vs consumer binding: the candidate pins the DW parent and raw-source identity inside the manifest (correct); the live consumer/selector integration is explicitly left to B5 under a new source grant — no old grant is edited, no old data rebuilt. Index identity correctly excludes dataset/doc/chunk IDs.",
+   "evidence": "identity_separation in manifest; candidate tree contains no live edits"
+  }
+ ],
+ "disposition": {
+  "accepted_corpus": {
+   "status": "VERIFIED",
+   "summary": "accepted set recomputed from DS02 + raw DW514 = 42687 keys (raw 99224 − empty_text 56537); keys sha 7979c295b5fc0faa… == artifact; 22 sorted batches cover the set exactly once; sanitized text/sha recomputed equal; raw vs sanitized hash domains distinct; review_id-shared 624 rows / identical-content 6746 rows kept and flagged (nothing merged); legacy 800 all inside; no PII patterns in artifacts; doc/chunk/dataset IDs None/pending; corpus_version content-addressed"
+  },
+  "candidate_implementation": {
+   "status": "NOT APPROVED",
+   "summary": "corpus builder, guard usage, grant gate (missing/self-issued/wrong-plan/wrong-target/broad-action), profile refusal, legacy-target refusal, zero-connection defaults and CLI refusals all hold; but the authority chain is forgeable (B-3), expiry is unenforced (B-4) and the map reader cannot address two index versions of one corpus (B-5); the test suite locks in the defective DDL and the wrong privilege model"
+  },
+  "execution_plan": {
+   "status": "NOT APPROVED",
+   "summary": "ddl_map rejected by Doris key-prefix rule (B-1); GRANT text uses non-Doris privilege names and forbids the real write privilege (B-2); RF count/parse semantics not implementable/unverified as written (B-6); IF NOT EXISTS collision handling and SHOW GRANTS verification missing (NB-1/B-2)"
+  },
+  "root_observations": {
+   "ROOT-P1": "confirmed",
+   "ROOT-P2": "confirmed",
+   "TEXT_not_a_finding": "confirmed (STRING/TEXT alias)",
+   "read_version_rows_index_version": "confirmed (B-5)",
+   "per_batch_counts": "confirmed (B-6)",
+   "privilege_verification_reads": "confirmed absent (B-2)"
+  },
+  "execution": "metadata_execution_approved=false, ragflow_execution_approved=false, execution_approved=false — root must not issue an execution grant against this revision; author cannot self-authorize"
+ },
+ "checks": [
+  {
+   "id": "C-0-identity",
+   "ok": true,
+   "detail": {
+    "stage": "M6-B3",
+    "phase": "preparation",
+    "reviewer_session": "session-cc8eb927-dd3c-4f36-b519-df74dcfee266",
+    "actual_turn": 5,
+    "native_tier": "pro",
+    "provider": "yijing",
+    "model": "glm-5.4"
+   }
+  },
+  {
+   "id": "C-1-freeze",
+   "ok": true,
+   "detail": {
+    "files": "111/111",
+    "immutable": "2383/2383",
+    "external": "25/25",
+    "source_hashes": "22/22",
+    "source_inputs": "17/17",
+    "candidate_tree_exact_22": true,
+    "no_pycache": true,
+    "residuals_absent": true,
+    "archived_sources": 10,
+    "pinned_only_inputs": 9,
+    "repo_writes_during_reruns": 0,
+    "live_sources_equal_stopped_manifest_at_end": true
+   }
+  },
+  {
+   "id": "C-2-accepted-corpus",
+   "ok": true,
+   "detail": {
+    "n": 42687,
+    "n_raw": 99224,
+    "excluded": {
+     "empty_text": 56537
+    },
+    "conservation": true,
+    "keys_sha256": "7979c295b5fc0faa4f73dc9238a3a82c41c5bbf9f270e73d8e2f3ec887fb163d",
+    "sanitized_artifact": {
+     "rows": 42687,
+     "sanitized_version_values": [
+      "m4san1_7548f8a6328430b99ff05fe5"
+     ],
+     "text_mismatch": 0,
+     "sha_mismatch": 0,
+     "file_sha256": "bf6177979f927322ddaac9412d327992807826b72a746f069dd716273283598f",
+     "manifest_sanitized_sha256": "bf6177979f927322ddaac9412d327992807826b72a746f069dd716273283598f"
+    },
+    "dup_domains": {
+     "review_id_shared_groups": 307,
+     "review_id_shared_rows": 624,
+     "identical_content_groups": 1170,
+     "identical_content_rows": 6746,
+     "same_key_conflict_keys": 0,
+     "same_key_duplicate_rows_excluded": 0,
+     "legacy_800_in_accepted": 800
+    },
+    "batches": {
+     "n_files": 22,
+     "sizes": [
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      687
+     ],
+     "n_keys_total": 42687,
+     "sorted_each": true,
+     "globally_sorted_concat": true
+    }
+   }
+  },
+  {
+   "id": "C-3-independent-architecture-and-plan",
+   "ok": false,
+   "detail": {
+    "checks": "39/42",
+    "failed_ids": [
+     "forged_self_consistent_root_labelled_authority_is_rejected_by_the_candidate",
+     "release_authority_expires_at_is_enforced",
+     "expired_grant_is_refused_before_any_connection"
+    ],
+    "reviewer_sql_statements": 20,
+    "synthetic": 1
+   }
+  },
+  {
+   "id": "C-4-author-tests-rerun-redirected",
+   "ok": true,
+   "detail": {
+    "files": [
+     {
+      "test_file": "tests/test_m6_review_corpus_v2.py",
+      "ran": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "ok": true
+     },
+     {
+      "test_file": "tests/test_m6_review_metadata_v2.py",
+      "ran": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "ok": true
+     },
+     {
+      "test_file": "tests/test_m4_multi_version_release.py",
+      "ran": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "ok": true
+     }
+    ],
+    "total": 31,
+    "mode": "in-process unittest; fixture TemporaryDirectory redirected from the frozen author scratch to the reviewer scratch; real-DW corpus test included (read-only)"
+   }
+  },
+  {
+   "id": "C-5-cli-refusals",
+   "ok": true,
+   "detail": {
+    "probes": [
+     {
+      "argv": [
+       "apply",
+       "..."
+      ],
+      "exit": 2
+     },
+     {
+      "argv": [
+       "index",
+       "..."
+      ],
+      "exit": 2
+     },
+     {
+      "argv": [
+       "read",
+       "..."
+      ],
+      "exit": "{\"cli\": \"REFUSED\", \"code\": \"PATH_FORBIDDEN\", \"what\": \"release_dir\", \"matched\": \"knowledge/generated/m4/release\"}"
+     },
+     {
+      "argv": [
+       "build-corpus",
+       "..."
+      ],
+      "exit": "{\"cli\": \"REFUSED\", \"code\": \"PATH_FORBIDDEN\", \"what\": \"out_dir\", \"matched\": \"knowledge/generated/m4/release\"}"
+     },
+     {
+      "argv": [
+       "plan",
+       "..."
+      ],
+      "exit": "{\"cli\": \"REFUSED\", \"code\": \"PATH_FORBIDDEN\", \"what\": \"out_dir\", \"matched\": \"/output/\"}"
+     }
+    ],
+    "all_REFUSED": true,
+    "live_release_x_exists_after": false,
+    "output_unified_written": false
+   }
+  },
+  {
+   "id": "C-6-report-consistency",
+   "ok": true,
+   "detail": {
+    "producer_actual_turn": 5,
+    "stopped_writing": true,
+    "self_approved": false,
+    "flags": {
+     "metadata_applied": false,
+     "ragflow_published": false,
+     "full_b3_complete": false,
+     "execution_approved": false,
+     "metadata_execution_approved": false,
+     "ragflow_execution_approved": false,
+     "default_integration": false,
+     "default_activation": false,
+     "local_release_approved": false,
+     "full_project_complete": false
+    },
+    "tests_claimed": 31,
+    "child_processes_tests_reported": 3
+   }
+  }
+ ],
+ "independent_checks": [
+  {
+   "id": "candidate_modules_loaded_by_explicit_path_not_live",
+   "ok": true
+  },
+  {
+   "id": "accepted_set_equal_to_artifact_and_conservation",
+   "ok": true,
+   "n": 42687,
+   "excluded": {
+    "empty_text": 56537
+   },
+   "n_raw": 99224,
+   "conservation": true,
+   "artifact_keys_sha256": "7979c295b5fc0faa4f73dc9238a3a82c41c5bbf9f270e73d8e2f3ec887fb163d",
+   "artifact_n": 42687
+  },
+  {
+   "id": "accepted_keys_sha_equal_manifest",
+   "ok": true
+  },
+  {
+   "id": "counts_follow_from_data_42687_equals_99224_minus_56537_only_because_empty_text_is_the_only_exclusion",
+   "ok": true
+  },
+  {
+   "id": "sanitized_reviews_text_and_sha_recomputed_equal",
+   "ok": true
+  },
+  {
+   "id": "raw_hashes_come_from_raw_csv_and_differ_from_sanitized_hash_sample",
+   "ok": true,
+   "sample": 3000,
+   "mismatches": 0,
+   "raw_ne_san": 1429
+  },
+  {
+   "id": "dup_domains_recomputed_equal_manifest_nothing_merged",
+   "ok": true
+  },
+  {
+   "id": "no_pii_patterns_in_sanitized_artifact",
+   "ok": true,
+   "email": 0,
+   "cpf": 0,
+   "url": 0
+  },
+  {
+   "id": "batches_concat_equals_accepted_set_exactly_once_sorted",
+   "ok": true,
+   "n_files": 22,
+   "sizes": [
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    687
+   ],
+   "n_keys_total": 42687,
+   "sorted_each": true,
+   "globally_sorted_concat": true
+  },
+  {
+   "id": "batch_sha_header_body_content_sha_recomputed_and_ids_pending",
+   "ok": true
+  },
+  {
+   "id": "corpus_version_is_content_addressed_identity_hash",
+   "ok": true
+  },
+  {
+   "id": "same_corpus_two_index_versions_coexist_without_overwrite",
+   "ok": true
+  },
+  {
+   "id": "forged_self_consistent_root_labelled_authority_is_rejected_by_the_candidate",
+   "ok": false,
+   "forged_result": "authority_forged",
+   "self_consistent_forgery": "ACCEPTED",
+   "note": "a tuple forged by a non-root party that simply writes authority='root' (via issue_authority) and re-issues matching files; expires_at is a required field"
+  },
+  {
+   "id": "release_authority_expires_at_is_enforced",
+   "ok": false,
+   "observed": "ACCEPTED",
+   "note": "verify_authority/Grant.require never compare expires_at with the clock; it is a required field only"
+  },
+  {
+   "id": "explicit_old_pin_readable_after_pointer_moves",
+   "ok": true
+  },
+  {
+   "id": "cli_read_uses_read_version_not_read_version_with_authority",
+   "ok": true
+  },
+  {
+   "id": "index_map_paging_has_no_index_version_dimension",
+   "ok": true,
+   "read_version_rows_params": [
+    "reader_factory",
+    "corpus_version",
+    "table",
+    "validate_sql",
+    "max_pages"
+   ],
+   "page_sql_where": "corpus_version = '8da92c5398564fcfc6044ae0f122374c0b9da9ca5e4180cc03acd714f463389e' AND review_key > ''",
+   "note": "for m6_review_index_map_v2 the page SQL filters only corpus_version; two index versions of the same corpus would be merged into one dict keyed by review_key (later page overwrites)"
+  },
+  {
+   "id": "same_corpus_two_index_rows_collide_in_read_version_rows",
+   "ok": true,
+   "synthetic": true,
+   "returned": 1,
+   "winner": "bbbbbbbb"
+  },
+  {
+   "id": "ddl_text_key_columns_are_a_prefix",
+   "ok": true,
+   "columns": [
+    "corpus_version",
+    "review_key",
+    "sanitized_text",
+    "sanitized_version",
+    "text_sha256",
+    "source_data_version",
+    "dw_parent_data_version",
+    "batch_index",
+    "updated_at"
+   ],
+   "key": [
+    "corpus_version",
+    "review_key"
+   ]
+  },
+  {
+   "id": "ddl_map_key_columns_are_not_a_prefix_of_the_column_list_doris_rejects",
+   "ok": true,
+   "ddl_map_columns": [
+    "index_version",
+    "corpus_version",
+    "review_key",
+    "order_id",
+    "doc_id",
+    "chunk_id",
+    "dataset_id",
+    "status",
+    "updated_at"
+   ],
+   "ddl_map_key": [
+    "index_version",
+    "review_key"
+   ],
+   "official": "https://doris.apache.org/docs/4.x/key-features/data-model/ : 'Key columns must come before any value column in the column list'"
+  },
+  {
+   "id": "writer_grant_uses_nonexistent_mysql_privilege_names_and_forbids_the_real_write_privilege",
+   "ok": true,
+   "privilege_tokens": [
+    "DELETE",
+    "INSERT",
+    "SELECT",
+    "UPDATE"
+   ],
+   "forbidden_list": [
+    "Create_priv",
+    "Drop_priv",
+    "Alter_priv",
+    "Grant_priv",
+    "Admin_priv",
+    "Load_priv",
+    "Export_priv",
+    "Node_priv",
+    "Operator"
+   ],
+   "official": "https://doris.apache.org/docs/4.x/admin-manual/auth/authorization/internal/ : Load_priv = 'Write privilege ... Includes Load, Insert, Delete'; GRANT-TO lists only *_PRIV names (+ ALL/READ_WRITE/READ_ONLY aliases)"
+  },
+  {
+   "id": "text_type_is_not_a_finding",
+   "ok": true,
+   "official": "https://doris.apache.org/docs/4.x/sql-manual/basic-element/sql-data-types/string-type/STRING/ : STRING and TEXT define the same Doris type"
+  },
+  {
+   "id": "privilege_verification_show_grants_not_in_plan",
+   "ok": true,
+   "note": "the plan never verifies the applied privileges (SHOW GRANTS / SHOW ALL GRANTS) before loading; a wrong grant would surface only as a runtime failure"
+  },
+  {
+   "id": "if_not_exists_silently_adopts_a_foreign_preexisting_db_or_table_no_preflight_refusal",
+   "ok": true
+  },
+  {
+   "id": "sdk_signatures_match_plan_calls",
+   "ok": true
+  },
+  {
+   "id": "sdk_list_documents_and_list_chunks_discard_totals_so_counts_must_be_batch_subset_counts",
+   "ok": true
+  },
+  {
+   "id": "plan_public_count_step_ambiguous_growing_dataset_total_vs_fixed_2000",
+   "ok": true,
+   "steps": [
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys"
+   ]
+  },
+  {
+   "id": "plan_create_dataset_omits_parser_config_so_one_review_per_chunk_is_an_unverified_server_default",
+   "ok": true
+  },
+  {
+   "id": "plan_has_no_plan_sha256_field_report_pins_file_sha_instead",
+   "ok": true
+  },
+  {
+   "id": "plan_flags_preparation_only",
+   "ok": true
+  },
+  {
+   "id": "no_grant_refuses_before_any_connection",
+   "ok": true
+  },
+  {
+   "id": "grant_self_issued_refused_zero_connection",
+   "ok": true,
+   "code": "grant_invalid",
+   "connections": 0
+  },
+  {
+   "id": "grant_wrong_plan_refused_zero_connection",
+   "ok": true,
+   "code": "grant_plan_mismatch",
+   "connections": 0
+  },
+  {
+   "id": "grant_wrong_target_refused_zero_connection",
+   "ok": true,
+   "code": "grant_target_mismatch",
+   "connections": 0
+  },
+  {
+   "id": "grant_broad_action_refused_zero_connection",
+   "ok": true,
+   "code": "grant_action_forbidden",
+   "connections": 0
+  },
+  {
+   "id": "expired_grant_is_refused_before_any_connection",
+   "ok": false,
+   "refusal": "ASSERTION:connection attempted",
+   "connections": 1,
+   "note": "Grant.require never compares expires_at with the clock; an expired grant reaches writer_factory() (the connection point)"
+  },
+  {
+   "id": "legacy_targets_refused",
+   "ok": true
+  },
+  {
+   "id": "guard_select_accepts_only_new_tables_select",
+   "ok": true,
+   "rejected": {
+    "`m6_review_text_v2`": "guard_rejected",
+    "`m4_review_sanitized_text`": "guard_rejected",
+    "`other`": "guard_rejected",
+    "`m6_review_text_v2`; DROP TA": "guard_rejected"
+   }
+  },
+  {
+   "id": "profile_missing_refused_zero_connection_no_fallback",
+   "ok": true
+  },
+  {
+   "id": "legacy_delete_sites_live_only_inside_live_reference_functions_and_stubs_raise",
+   "ok": true
+  },
+  {
+   "id": "candidate_cli_and_new_modules_insert_no_sys_path_but_evolved_copies_retain_live_imports",
+   "ok": true,
+   "m4_release.py": 2,
+   "commerce_knowledge_v2.py": 1,
+   "knowledge_bundle_selector.py": 1,
+   "review_evidence_514.py": 1,
+   "m6_reviews_cli.py": 0,
+   "note": "README/architecture say 'candidate_inserts_sys_path: false'; the evolved copies (live-signature compat sections) still insert REPO/services — only reachable through the legacy assert_*_readable paths (D6 snapshot), not through the m6 section"
+  },
+  {
+   "id": "selector_kb514_reviews_pin_shape_valid",
+   "ok": true
+  }
+ ],
+ "key_facts": {
+  "accepted_recomputed": {
+   "n": 42687,
+   "excluded": {
+    "empty_text": 56537
+   },
+   "n_raw": 99224,
+   "conservation": true,
+   "keys_sha256": "7979c295b5fc0faa4f73dc9238a3a82c41c5bbf9f270e73d8e2f3ec887fb163d",
+   "artifact_keys_sha256": "7979c295b5fc0faa4f73dc9238a3a82c41c5bbf9f270e73d8e2f3ec887fb163d",
+   "artifact_n": 42687
+  },
+  "sanitized_artifact": {
+   "rows": 42687,
+   "sanitized_version_values": [
+    "m4san1_7548f8a6328430b99ff05fe5"
+   ],
+   "text_mismatch": 0,
+   "sha_mismatch": 0,
+   "file_sha256": "bf6177979f927322ddaac9412d327992807826b72a746f069dd716273283598f",
+   "manifest_sanitized_sha256": "bf6177979f927322ddaac9412d327992807826b72a746f069dd716273283598f"
+  },
+  "dup_domains": {
+   "review_id_shared_groups": 307,
+   "review_id_shared_rows": 624,
+   "identical_content_groups": 1170,
+   "identical_content_rows": 6746,
+   "same_key_conflict_keys": 0,
+   "same_key_duplicate_rows_excluded": 0,
+   "legacy_800_in_accepted": 800
+  },
+  "batches": {
+   "n_files": 22,
+   "sizes": [
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    687
+   ],
+   "n_keys_total": 42687,
+   "sorted_each": true,
+   "globally_sorted_concat": true
+  },
+  "authority_forgery": {
+   "expires_in_past": "ACCEPTED"
+  },
+  "grant_variants": {
+   "self_issued": {
+    "refusal": "grant_invalid",
+    "connections": 0
+   },
+   "wrong_plan": {
+    "refusal": "grant_plan_mismatch",
+    "connections": 0
+   },
+   "wrong_target": {
+    "refusal": "grant_target_mismatch",
+    "connections": 0
+   },
+   "broad_action": {
+    "refusal": "grant_action_forbidden",
+    "connections": 0
+   },
+   "expired": {
+    "refusal": "ASSERTION:connection attempted",
+    "connections": 1
+   }
+  },
+  "map_paging": {
+   "read_version_rows_params": [
+    "reader_factory",
+    "corpus_version",
+    "table",
+    "validate_sql",
+    "max_pages"
+   ],
+   "page_sql_where": "corpus_version = '8da92c5398564fcfc6044ae0f122374c0b9da9ca5e4180cc03acd714f463389e' AND review_key > ''"
+  },
+  "ddl": {
+   "ddl_map_columns": [
+    "index_version",
+    "corpus_version",
+    "review_key",
+    "order_id",
+    "doc_id",
+    "chunk_id",
+    "dataset_id",
+    "status",
+    "updated_at"
+   ],
+   "ddl_map_key": [
+    "index_version",
+    "review_key"
+   ],
+   "ddl_text_columns": [
+    "corpus_version",
+    "review_key",
+    "sanitized_text",
+    "sanitized_version",
+    "text_sha256",
+    "source_data_version",
+    "dw_parent_data_version",
+    "batch_index",
+    "updated_at"
+   ],
+   "ddl_text_key": [
+    "corpus_version",
+    "review_key"
+   ],
+   "map_key_is_prefix_of_columns": false,
+   "text_key_is_prefix": true
+  },
+  "grants": {
+   "privilege_tokens": [
+    "DELETE",
+    "INSERT",
+    "SELECT",
+    "UPDATE"
+   ],
+   "forbidden_list": [
+    "Create_priv",
+    "Drop_priv",
+    "Alter_priv",
+    "Grant_priv",
+    "Admin_priv",
+    "Load_priv",
+    "Export_priv",
+    "Node_priv",
+    "Operator"
+   ]
+  },
+  "sdk": {
+   "version": "0.26.0",
+   "signatures": {
+    "RAGFlow.__init__": "(self, api_key, base_url, version='v1')",
+    "RAGFlow.list_datasets": "(self, page: int = 1, page_size: int = 30, orderby: str = 'create_time', desc: bool = True, id: str | None = None, name: str | None = None) -> list[ragflow_sdk.modules.dataset.DataSet]",
+    "RAGFlow.create_dataset": "(self, name: str, avatar: Optional[str] = None, description: Optional[str] = None, embedding_model: Optional[str] = None, permission: str = 'me', chunk_method: str = 'naive', parser_config: Optional[ragflow_sdk.modules.dataset.DataSet.ParserConfig] = None, auto_metadata_config: Optional[dict[str, Any]] = None) -> ragflow_sdk.modules.dataset.DataSet",
+    "DataSet.upload_documents": "(self, document_list: list[dict])",
+    "DataSet.list_documents": "(self, id: str | None = None, ids: list[str] | None = None, name: str | None = None, keywords: str | None = None, page: int = 1, page_size: int = 30, orderby: str = 'create_time', desc: bool = True, create_time_from: int = 0, create_time_to: int = 0)",
+    "DataSet.async_parse_documents": "(self, document_ids)",
+    "Document.list_chunks": "(self, page=1, page_size=30, keywords='', id='')"
+   },
+   "list_documents_returns": "list of Document only (response total discarded)",
+   "list_chunks_returns": "list of Chunk only (no total)"
+  },
+  "plan_count_steps": [
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys"
+  ],
+  "collision": {
+   "ddl_uses_if_not_exists": true,
+   "preflight_in_plan": []
+  },
+  "legacy_write_sites": {
+   "load_DELETE_exec_lines_outside_reference": [
+    201,
+    288
+   ],
+   "load_DELETE_comment_lines": [
+    327
+   ],
+   "index_DELETE_lines": [
+    377
+   ],
+   "admin_stub_raises": true,
+   "rf_parts_refuses": true,
+   "env_read_in_candidate": false,
+   "load_DELETE_functions": [
+    "_LIVE_REFERENCE_main_DELETE_REPLACES_LEGACY_TABLE"
+   ],
+   "index_DELETE_functions": [
+    "_LIVE_REFERENCE_load_index_map_DELETE_REPLACES_LEGACY_MAP"
+   ]
+  },
+  "sys_path_inserts_in_candidate": {
+   "m4_release.py": 2,
+   "commerce_knowledge_v2.py": 1,
+   "knowledge_bundle_selector.py": 1,
+   "review_evidence_514.py": 1,
+   "m6_reviews_cli.py": 0
+  }
+ },
+ "reviewer_sql_executed_real_dw": [
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > '' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "697fc593b3bf81ac113079fae3fe97db2d476ba98d8dcfa3220e4f18c8a3606b",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_004999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "aa18456ae76d811ce36695493fc4d2acebe84bdb24bd9e80758c3fe20da270db",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_009999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "079c7b1b87d2530cb3dd0329a6e959a8ab72e4bf7e88011b2ca3975cd465898d",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_014999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "f74308efbd33b4743ba76fcafd2d0df9fb221b3551de23780d4aad66daeabc97",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_019999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "61dbc07864b699617dfd2a54249c727291157a07f48fa04cb3036d2684dc3639",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_024999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "42781ee02012baf30a972f874a89f3f00d9c2d6c829f7438f6a5680eea16a9a9",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_029999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "6adbed8b8efbc890e84ca336f46d782a2a4810110d555f7420b45f656ec281f5",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_034999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "47a72f6c462eb4505c8e3ef972cd4817f59db0877f22d8cca2cc818553579476",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_039999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "bcecaf28b2c5b99f474923a9c35ea443a52ab901b6f3937e00f8f78d6b4a1985",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_044999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "491bfcf2a25459e295b93304db770ca167e166698c900b5ba580c09390289e26",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_049999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "542d877e52e86d27cfeb27957c7ec5fa409bcc80df80af36bb329cf83f7147f7",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_054999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "d6c27d6fa4504b56e597fcf947f28e0a694184c987bcbe2ca81a1c1a53039ffc",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_059999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "d73be5d150609d27b4ad94edc54b664fe1dcaeb5a1dbe741ccf3d12375a7b3c9",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_064999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "6091f32985f3f38fb337962c35478af66392a9630467a9bb90c3c35cedf7b195",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_069999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "e9e74d0677215d253f7a2d576aa39262916097a7cc66b6383717ee7abba7d7a1",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_074999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "cf334d54a7a271f59f1717c6b413844ddc1f12dbe237384a0841cbe63104f213",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_079999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "1596d3203c9639ca5657c1ad15094c3248d3ed6525db127009f4fe6c7d9a9a07",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_084999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "556b6a0d16704e5a0bb30750c2caa33ad77cafd81f7b894c4f481bd7a2220f72",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_089999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "24c1ac5eac463a5a99f7619f0c6b1fa7ed8ca4af69c80f623e402c23a8b2be94",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_094999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "81d0dcc88eb8eba3d711b570d25c0e3993e4358286f2d6994627d794203633fa",
+   "rows": 4224
+  }
+ ],
+ "official_references": {
+  "data_model": "https://doris.apache.org/docs/4.x/key-features/data-model/",
+  "grant_to": "https://doris.apache.org/docs/4.x/sql-manual/sql-statements/account-management/GRANT-TO/",
+  "auth_internal": "https://doris.apache.org/docs/4.x/admin-manual/auth/authorization/internal/",
+  "string": "https://doris.apache.org/docs/4.x/sql-manual/basic-element/sql-data-types/string-type/STRING/",
+  "create_table": "https://doris.apache.org/docs/4.x/sql-manual/sql-statements/table-and-view/table/CREATE-TABLE/"
+ },
+ "commands": {
+  "python": ".venv/Scripts/python.exe -B -X utf8 (PYTHONDONTWRITEBYTECODE=1, TEMP/TMP -> reviewer root)",
+  "steps": [
+   "verify_freeze_b3prep.py x3 (deterministic, identical sha)",
+   "independent_checks_b3prep.py x3 (real DW read-only; 42 checks; identical sha)",
+   "snapshot_tree.py before",
+   "run_children_b3prep.py x2 (author 31 tests in-process redirected + 5 CLI refusal probes; identical sha)",
+   "snapshot_tree.py after; diff (zero repo changes)",
+   "verify_freeze_b3prep.py (re-run before fingerprinting, identical sha)"
+  ]
+ },
+ "limitations": [
+  "L-1 Nothing was executed against Doris or RAGFlow: DDL/GRANT correctness was established from the official Doris 4.x documentation and from the installed ragflow_sdk 0.26.0 source (signatures and return shapes), not from a live server. A parser that accepted the planned DDL/GRANT would not make them correct.",
+  "L-2 The reviewer's accepted-set recomputation reused only the read-only originals m4_corpus_common (combine_sanitized / pii_scan / load_ds02_rules) and the raw DS02/CSV/DW inputs; the author's evaluate()/independent_rebuild() were not used as an oracle. 20 reviewer SQL statements (read-only, signed guard, f92 factory).",
+  "L-3 Author tests were run in-process (unittest) with fixture dirs redirected; the author ran them in 3 child processes. The reviewer's child budget (2) was spent on the CLI probes (driven in-process through main()).",
+  "L-4 The authority-forgery and expiry findings were demonstrated with synthetic fixture trees under the reviewer scratch; no live release directory, pin or pointer was touched.",
+  "L-5 No credential profile or .env was read, hashed or copied; the profile path check only exercised the missing-file refusal. No network calls.",
+  "L-6 Reviewer script iterations: several failed runs during development (wrong key names, DDL column regex, test-stub semantics, assertion direction, a here-string quoting issue). All corrected; the final run is 39/42 with the 3 failures being the genuine findings B-3/B-4 (two findings surface as three failed checks).",
+  "L-7 Not re-run (unchanged tuples): B1/B2 tests, whole 20/48, KB53 publish, index800 retrieval."
+ ],
+ "candidate_implementation_approved": false,
+ "accepted_corpus_verified": true,
+ "execution_plan_reviewed": true,
+ "metadata_execution_approved": false,
+ "ragflow_execution_approved": false,
+ "execution_approved": false,
+ "metadata_applied": false,
+ "ragflow_published": false,
+ "full_b3_complete": false,
+ "default_integration": false,
+ "default_activation": false,
+ "local_release_approved": false,
+ "full_project_complete": false,
+ "stopped_writing": true,
+ "self_approved": false,
+ "root_signs_execution_grant": true,
+ "scope_or_pointer_modified": false,
+ "old_failures_and_sources_preserved": true,
+ "generated_at": "2026-12-16T06:00:34+08:00",
+ "fingerprints": [
+  {
+   "path": "docs/implementation/runtime/M6-B3_preparation_scope_and_ownership.json",
+   "sha256": "bb2cd1b3c5a19bb45ff78cb998837367814bb47482f97072dbb4ac18f193f163"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_preparation_stopped_manifest_r1.json",
+   "sha256": "2e9684021dcc2f3989657c0c0eef95499ea7465b9d101210a58c7a724c857987"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_preparation_root_observations.json",
+   "sha256": "c4bcbf9788e77f4980443f0aea8d43329cb365c591617edf0fa1c28b3b977b13"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_pre_dispatch_source/manifest.json",
+   "sha256": "e28ab252c20b5fb626fed3f0fff1c190d5f5ed8a4af1cf5cbb897327038bdbee"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_root_adoption.json",
+   "sha256": "9dcfa1ce49cb1654363b790f5154f257f8492e4add4ee26fe93477902abdd1e2"
+  },
+  {
+   "path": "docs/implementation/runtime/M6_PLAN_revision2_root_adoption.json",
+   "sha256": "21a8c396001ddc82afdd8e26fc7a40a7752b59c228b636561aaddd7fe34e7d6b"
+  },
+  {
+   "path": "docs/implementation/runtime/KB514_ADOPTED_BUNDLE_V1.json",
+   "sha256": "e2cc7b8bcb828356785882dc370f5ab446760e084066ae4c0d6abc436e2be516"
+  },
+  {
+   "path": "docs/implementation/runtime/MC-07F_final_default_adoption.json",
+   "sha256": "89e52c589cf37dfae0ea7d05e2b38f8fb2444dd13ef446f235595557e466aae3"
+  },
+  {
+   "path": "scripts/data_collection/m4_corpus_common.py",
+   "sha256": "3a8358a828db92ca33e49c75146f3a28e54df58c158d165dcea7b62d355cd3af"
+  },
+  {
+   "path": "scripts/data_collection/02_reviews.py",
+   "sha256": "afefdd261ebee0eb3249c4f076eb369b1739118573028e63927fe4e6d079f06f"
+  },
+  {
+   "path": "services/sql_guard.py",
+   "sha256": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799"
+  },
+  {
+   "path": "services/commerce_metric_entry.py",
+   "sha256": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4"
+  },
+  {
+   "path": "services/commerce_metric_expansion/registry20.py",
+   "sha256": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/build_corpus.err",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/build_corpus.log",
+   "sha256": "f7025825bbdc514e0939beddec60097302dcbca56b9413b6ae436d0f48cff452"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/build_reports.py",
+   "sha256": "6d6c1c3d99448d0589b069df078048782fedc4b00a505ff6385e5853bb83b737"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/acceptance_stats.json",
+   "sha256": "99c7ae1dcf87153932a521e8c75aef57c618dde76372e2f97f163e5769b0b5ce"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/accepted_keys.txt",
+   "sha256": "7979c295b5fc0faa4f73dc9238a3a82c41c5bbf9f270e73d8e2f3ec887fb163d"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0000.json",
+   "sha256": "cff44dd4357560b00b604fba43e72be68e9118b20a7cf52cbe0e2590719bcf6a"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0001.json",
+   "sha256": "b6648a22f334ad03188ef473145b5e6f34d7e01d942babb5bc04171baf0ab740"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0002.json",
+   "sha256": "877b724c5fc40e1df187c5638bd751c8a1a19470bf88dd8e96dd994dfde84622"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0003.json",
+   "sha256": "7a2a00cef83e29a2bcbda6fa3a92a1449883b0a829bc47c7735cb8455c64e260"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0004.json",
+   "sha256": "ff28e5c9cbd6be77e3511402cb57ec8a570ab01e88bb4735c825a8d39f774782"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0005.json",
+   "sha256": "ea486a9f23f57a56f780ab2f70c95168d79ac8f1f2db87b38c505f8b363b8ea4"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0006.json",
+   "sha256": "9b883f9efd494df0afa9c80d00f51b0b2b83ad0657eaea4299600a544227981c"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0007.json",
+   "sha256": "aea9099776b65d962b021fb4ef0821bd1ca89efafa647c83ce20f14a57a78b30"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0008.json",
+   "sha256": "18b10f7fb96a5f9af77d06c5bddded423ca3cdff8d36732df2c0a361f0b563db"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0009.json",
+   "sha256": "267b3f661f4e8696887932450db2e32d1a597be92603572e8f17694f5aff202c"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0010.json",
+   "sha256": "a4e982404d6e56d02013fa6e64dcf7764323b0d744116b647eeb8dc03f986ca3"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0011.json",
+   "sha256": "eb7ed18573af21e17e5a0ff2d6c8a96561265fd771a25124132dbcd374e67386"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0012.json",
+   "sha256": "9d6685335ea33eaf9fab5e1e71bed3111920b5c740d14dc219cd616d94e8d57a"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0013.json",
+   "sha256": "7dd5f875b783f0ed5d1e911ee7eb27d8bc7d32f34b57f7d4e1ab854efb07c224"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0014.json",
+   "sha256": "802bd840958f9f587f66846949b81cf56807405c8d8883c8e3d47e4828800c55"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0015.json",
+   "sha256": "4669ee7f5603dce79140ffb7c019868459d49eb9328c9275fb0387b52ec6ee71"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0016.json",
+   "sha256": "9d14c363e10520ab5db9924c04d396ebe07614056f01be9fe7e87235b4d90c14"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0017.json",
+   "sha256": "d874cc7722093e3314402632855544915c65d0a0fac423befc0d017d3fefe7f0"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0018.json",
+   "sha256": "72438f4842c6f900e6cf743f62fdcba0114161515a26586c8c6fe85f4d927fdb"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0019.json",
+   "sha256": "610cba30a5d5723e3e81b7ba767e04d514c6bff868230f654319b708d792a362"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0020.json",
+   "sha256": "cf12447554a18982ffb6add0a70fabcf407ae72dfdc1127638fa291f884910fa"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_0021.json",
+   "sha256": "8a17caa4b999a309d36ba402e10f52c51212deb090375dba2f2e70a32910b209"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/batches/batch_index.json",
+   "sha256": "62393ef509e7ca72422075449957b83712a2630db5a9bde9354ade038373ad26"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/corpus_manifest.json",
+   "sha256": "fb536298fe8a0cca71d31ce49a5a64f92b2d32cc03774ee5137fc699ccb1a89f"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/corpus/sanitized_reviews.jsonl",
+   "sha256": "bf6177979f927322ddaac9412d327992807826b72a746f069dd716273283598f"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/m6_corpus_build_summary.json",
+   "sha256": "dded7e67a277d06ca51d5b03a45efed51afe64a97740f68b879599fe31fb86fc"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/rebuild_and_crosscheck.json",
+   "sha256": "9dfbd2f8c9a361a44efe8fa735c5c739c5e8b2815fc362960204f7ae621c91c0"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/refusals/index/m6_index_plan.json",
+   "sha256": "f2145ff70b09aeb18e34b9598700122dafcca8136db98ea4dc99c3bdbb53f4b7"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/refusals/load/m6_load_audit.json",
+   "sha256": "231062bb362ed5778ccbb1710e67c29e1a11c44c73a7bd89f7e2cbaae3282280"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/scope_witnesses.py",
+   "sha256": "d97a61cbf172d88785191ea9fc6b840542cdb35dffc9cf126684473b996fd213"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/tests_corpus.err",
+   "sha256": "6b2e22325ddc791744e06ef39dd14b8957a573ca75e7c45ce6a5e513c4943874"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/tests_corpus.log",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/tests_metadata.err",
+   "sha256": "81b42bd62f39ba01a6b62b2f9e552a29bd895ca00e6739cecc0db855d25eeead"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/tests_metadata.log",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/tests_release.err",
+   "sha256": "39b5e404be0bcedef09edb16eb8198550690bb75aaba285dbb8e3ccb8b853b88"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/preparation/tests_release.log",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/README.md",
+   "sha256": "4d1d723d360f5c5cadd471fb09441e11ae7baadb1e92a870af8eb2732e9eb23a"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/__init__.py",
+   "sha256": "f5ca6ace62dbae4ee6b90962787a0306a59c2517f688fd21d0f66880ae178109"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/ops/__init__.py",
+   "sha256": "f5ca6ace62dbae4ee6b90962787a0306a59c2517f688fd21d0f66880ae178109"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/ops/reviews/__init__.py",
+   "sha256": "f5ca6ace62dbae4ee6b90962787a0306a59c2517f688fd21d0f66880ae178109"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/ops/reviews/m6_reviews_cli.py",
+   "sha256": "485e90bf7d7f43172c15cc8a4f36437b36cd8df571e92ccc90ea5f4a67adb3c0"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/scripts/__init__.py",
+   "sha256": "f5ca6ace62dbae4ee6b90962787a0306a59c2517f688fd21d0f66880ae178109"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/scripts/data_collection/__init__.py",
+   "sha256": "f5ca6ace62dbae4ee6b90962787a0306a59c2517f688fd21d0f66880ae178109"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/scripts/data_collection/m4_corpus_load.py",
+   "sha256": "8b9531bc095df0ec4da53d5b68640e4f0a877f840634dce12eb403c60855922c"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/scripts/data_collection/m4_corpus_sample.py",
+   "sha256": "4f52359ad658e73136fc86dc272f0fb9d56e40059c9a2ab8aaf408e57a44c5a0"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/scripts/indexing/__init__.py",
+   "sha256": "f5ca6ace62dbae4ee6b90962787a0306a59c2517f688fd21d0f66880ae178109"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/scripts/indexing/m4_build_index.py",
+   "sha256": "da6dcc73900123434665b9be036d93c2ea85b17d362b804e3ad509b133c76499"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/services/__init__.py",
+   "sha256": "f5ca6ace62dbae4ee6b90962787a0306a59c2517f688fd21d0f66880ae178109"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/services/commerce_knowledge_v2.py",
+   "sha256": "72375a1349b66f24c8b262528a4dedad6b8ce56ca2f238cb7157b4b51be5a782"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/services/knowledge_bundle_selector.py",
+   "sha256": "5b148aa2dbbf35fbeb5c2fc52fea9986202d488edf871069729eeb8bcbf28e02"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/services/m4_release.py",
+   "sha256": "725a4b4af4cc259135be82580954986507258f6b6cb53cf53f47244d831baf84"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/services/m6_corpus_v2.py",
+   "sha256": "09b3033b9fb7436288b1c8981c357c94b21a8dea72a5becc69bae49479b5d08e"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/services/m6_review_metadata_v2.py",
+   "sha256": "17cbaf965651e7b0bf63263ecebe58ffc0e8e9b92cc7cf6b6188ad61cde77ecb"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/services/review_evidence_514.py",
+   "sha256": "233217b30c1d598400b310eda8026ce9900bce233ab3528cc2c86c28af40ac02"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/tests/__init__.py",
+   "sha256": "f5ca6ace62dbae4ee6b90962787a0306a59c2517f688fd21d0f66880ae178109"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/tests/test_m4_multi_version_release.py",
+   "sha256": "e958aacebb919825f49556e178d6beb5568055907ee68a81af9075c6d9cbbc66"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/tests/test_m6_review_corpus_v2.py",
+   "sha256": "99f7520e2d2942914c63271eccea87fb213a5c9a5fd5c92045238872098bbc1c"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/tests/test_m6_review_metadata_v2.py",
+   "sha256": "b2f1fcd8e02af1361e71e571de31fde817de9639e8f5ed8c5ee3a197391eae06"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/architecture.json",
+   "sha256": "04c69b970e0e8faf48b9b3fb8dec10a47b55b10ac069ae6fc22de8f4ec2a5b2a"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/architecture.md",
+   "sha256": "c23c9e54d4cc1cba7615943073d2222e9d2376401eeca52521cba9e83e124cdf"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/contracts.json",
+   "sha256": "12340af30086341d78c4fed2d648f08dab2ab86c0b101fee3539a9fc531d6a95"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/contracts.md",
+   "sha256": "6c983ee5f297457c2602c84471d1c754c0927fe8e9402808a47656d5488b50cf"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/acceptance_stats.json",
+   "sha256": "99c7ae1dcf87153932a521e8c75aef57c618dde76372e2f97f163e5769b0b5ce"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/accepted_keys.txt",
+   "sha256": "7979c295b5fc0faa4f73dc9238a3a82c41c5bbf9f270e73d8e2f3ec887fb163d"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0000.json",
+   "sha256": "cff44dd4357560b00b604fba43e72be68e9118b20a7cf52cbe0e2590719bcf6a"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0001.json",
+   "sha256": "b6648a22f334ad03188ef473145b5e6f34d7e01d942babb5bc04171baf0ab740"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0002.json",
+   "sha256": "877b724c5fc40e1df187c5638bd751c8a1a19470bf88dd8e96dd994dfde84622"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0003.json",
+   "sha256": "7a2a00cef83e29a2bcbda6fa3a92a1449883b0a829bc47c7735cb8455c64e260"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0004.json",
+   "sha256": "ff28e5c9cbd6be77e3511402cb57ec8a570ab01e88bb4735c825a8d39f774782"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0005.json",
+   "sha256": "ea486a9f23f57a56f780ab2f70c95168d79ac8f1f2db87b38c505f8b363b8ea4"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0006.json",
+   "sha256": "9b883f9efd494df0afa9c80d00f51b0b2b83ad0657eaea4299600a544227981c"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0007.json",
+   "sha256": "aea9099776b65d962b021fb4ef0821bd1ca89efafa647c83ce20f14a57a78b30"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0008.json",
+   "sha256": "18b10f7fb96a5f9af77d06c5bddded423ca3cdff8d36732df2c0a361f0b563db"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0009.json",
+   "sha256": "267b3f661f4e8696887932450db2e32d1a597be92603572e8f17694f5aff202c"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0010.json",
+   "sha256": "a4e982404d6e56d02013fa6e64dcf7764323b0d744116b647eeb8dc03f986ca3"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0011.json",
+   "sha256": "eb7ed18573af21e17e5a0ff2d6c8a96561265fd771a25124132dbcd374e67386"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0012.json",
+   "sha256": "9d6685335ea33eaf9fab5e1e71bed3111920b5c740d14dc219cd616d94e8d57a"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0013.json",
+   "sha256": "7dd5f875b783f0ed5d1e911ee7eb27d8bc7d32f34b57f7d4e1ab854efb07c224"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0014.json",
+   "sha256": "802bd840958f9f587f66846949b81cf56807405c8d8883c8e3d47e4828800c55"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0015.json",
+   "sha256": "4669ee7f5603dce79140ffb7c019868459d49eb9328c9275fb0387b52ec6ee71"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0016.json",
+   "sha256": "9d14c363e10520ab5db9924c04d396ebe07614056f01be9fe7e87235b4d90c14"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0017.json",
+   "sha256": "d874cc7722093e3314402632855544915c65d0a0fac423befc0d017d3fefe7f0"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0018.json",
+   "sha256": "72438f4842c6f900e6cf743f62fdcba0114161515a26586c8c6fe85f4d927fdb"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0019.json",
+   "sha256": "610cba30a5d5723e3e81b7ba767e04d514c6bff868230f654319b708d792a362"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0020.json",
+   "sha256": "cf12447554a18982ffb6add0a70fabcf407ae72dfdc1127638fa291f884910fa"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_0021.json",
+   "sha256": "8a17caa4b999a309d36ba402e10f52c51212deb090375dba2f2e70a32910b209"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/batches/batch_index.json",
+   "sha256": "62393ef509e7ca72422075449957b83712a2630db5a9bde9354ade038373ad26"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/corpus_manifest.json",
+   "sha256": "fb536298fe8a0cca71d31ce49a5a64f92b2d32cc03774ee5137fc699ccb1a89f"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/sanitized_reviews.jsonl",
+   "sha256": "bf6177979f927322ddaac9412d327992807826b72a746f069dd716273283598f"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/evidence/build_corpus.log",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/evidence/m6_corpus_build_summary.json",
+   "sha256": "dded7e67a277d06ca51d5b03a45efed51afe64a97740f68b879599fe31fb86fc"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/evidence/rebuild_and_crosscheck.json",
+   "sha256": "9dfbd2f8c9a361a44efe8fa735c5c739c5e8b2815fc362960204f7ae621c91c0"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/evidence/refusal_index_plan.json",
+   "sha256": "f2145ff70b09aeb18e34b9598700122dafcca8136db98ea4dc99c3bdbb53f4b7"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/evidence/refusal_load_audit.json",
+   "sha256": "231062bb362ed5778ccbb1710e67c29e1a11c44c73a7bd89f7e2cbaae3282280"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/evidence/scope_and_witnesses.json",
+   "sha256": "fff4063c3c95fb31ea670e55f024850e1ba27cd7c2fbb8af9abcbc02b9a0eaf1"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/evidence/scope_witnesses.py",
+   "sha256": "d97a61cbf172d88785191ea9fc6b840542cdb35dffc9cf126684473b996fd213"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/evidence/tests_corpus.log",
+   "sha256": "6b2e22325ddc791744e06ef39dd14b8957a573ca75e7c45ce6a5e513c4943874"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/evidence/tests_metadata.log",
+   "sha256": "81b42bd62f39ba01a6b62b2f9e552a29bd895ca00e6739cecc0db855d25eeead"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/evidence/tests_release.log",
+   "sha256": "39b5e404be0bcedef09edb16eb8198550690bb75aaba285dbb8e3ccb8b853b88"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/execution_plan.json",
+   "sha256": "2bd4d24b54fa29dc8808b8d586183aa64e8ceaffe423773e9333a9de7b8021e8"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/execution_report.json",
+   "sha256": "3563ee4cf5991a07c204ff8771dbceadac29ccf7b1fa289fa3b4cabc1a6d9727"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/execution_report.md",
+   "sha256": "e2cc3c3b52bf701574623b292cbcea8cd79f32dccc81d5c797e33a55d6a2827d"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/planned_statements.sql",
+   "sha256": "5d382da79e5a1864072244eb52443864d3d426fb6a64fbff9b3dad3860f687bb"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_pre_dispatch_source/scripts/data_collection/m4_corpus_common.py",
+   "sha256": "3a8358a828db92ca33e49c75146f3a28e54df58c158d165dcea7b62d355cd3af"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_pre_dispatch_source/scripts/data_collection/m4_corpus_load.py",
+   "sha256": "463c39fe56ec2c27c5662f688551f43b56fae81273fcc6bfe271c976e7427e39"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_pre_dispatch_source/scripts/data_collection/m4_corpus_sample.py",
+   "sha256": "3e97abab48ff95e08e5cdcb6bab97c103bc44c785b1265820205418da0a67bd7"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_pre_dispatch_source/scripts/indexing/m4_build_index.py",
+   "sha256": "4c9ffd2e9488e61893894cbe2b9776c08c172f69894fa0e6e5ed09a2b4729aa9"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_pre_dispatch_source/services/commerce_knowledge_v2.py",
+   "sha256": "72375a1349b66f24c8b262528a4dedad6b8ce56ca2f238cb7157b4b51be5a782"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_pre_dispatch_source/services/knowledge_bundle_selector.py",
+   "sha256": "93d71bbf6f3fc27c600d7f7f04b4567b2f7f59d1c4e34363db31e3e21d6129e7"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_pre_dispatch_source/services/m4_release.py",
+   "sha256": "cd675d3600fc8e3dd51f9259ccd7074392e77f3d5fb55761111aa931a4cd9426"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_pre_dispatch_source/services/review_evidence_514.py",
+   "sha256": "04a5d158b8381b25064b164904f07f5d9e009d596701c4a2f196f57bcc64a0d6"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/author_tests_test_m4_multi_version_release.reviewer.log",
+   "sha256": "37de02850d4920607ba6ad7ac49e1ea9fa9b0fa39d0e4079b4381ee7720977aa"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/author_tests_test_m6_review_corpus_v2.reviewer.log",
+   "sha256": "9c39d8c10b65fbb4b98ae109d15eae8582883e5560c7c506ba475f41974c092d"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/author_tests_test_m6_review_metadata_v2.reviewer.log",
+   "sha256": "d9435ecdd03f412605f39f8c1adc23afdf036a279795ea88c0f2dac34a4159e5"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/build_review_b3prep.py",
+   "sha256": "253f452674b900342119a9d89cf80de2d4c8538aa97b56e46e8dbf06baa78669"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/children_result_b3prep.json",
+   "sha256": "7895fbf903f94b0b33bb5e2a7dfb222b5fbf35de9a1a4a7e83a7bc649fe61773"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/freeze_verify_b3prep.json",
+   "sha256": "a827b6a2b1ed687f52128ccedbb898c10b72b082b2da11f8196ee60a46b5c27e"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/freeze_verify_b3prep.log",
+   "sha256": "3a8363ba1f18b0a3ed97f2b81a0aedda9bf115d8011d82543e42b0884b8c9b21"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/independent_checks_b3prep.json",
+   "sha256": "a5d9bd2b3b03066523cd33dd577333850959eb0e16058d6286749b7e1a8ff322"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/independent_checks_b3prep.log",
+   "sha256": "c1ac3037bb6063086faeb630122d36caebc1ed87bf64dd2db0b7e7aff61fc2cf"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/independent_checks_b3prep.py",
+   "sha256": "312469bd0d6e80c12a15ecd4b7b5904ac6fb138fe2e0b83093044087e87c5d42"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/plan_dump.txt",
+   "sha256": "53a8e4124fd909479d144a0ce456c6dcafecdc2161e8dd6cf5446118e9a51824"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/run_children_b3prep.log",
+   "sha256": "ff118c30cf0ee67aba3c7273c43e6bc7d9218971ee1949b79939f00f4a75520d"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/run_children_b3prep.py",
+   "sha256": "a1ef068dba117f4e498c06949095113bca6c2e5034ceb2ceaa6de546f0c0191b"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/sdk_signatures.txt",
+   "sha256": "0a332c13835698ef01a6ea0eaddad329cc02db10e5213fd5753ebf6e2e9f5a80"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/snapshot_after.txt",
+   "sha256": "1525aa86b48d4e3e90b466bae3493beac7ffa375f0a12a6ad274a7e12653d3bb"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/snapshot_before.txt",
+   "sha256": "698788a1c3a19802b6b575bab28568db2fe73979eea88645fbedd43e5df40ac4"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/snapshot_tree.py",
+   "sha256": "5c8b77e0e4a58d4ef6892885ca7d837e0008aa570e84b146856f6835594c7fdc"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/structure.txt",
+   "sha256": "cb4a3a4928ae4ade868ebd9f6dffe92d1c531d7c68de5ad2824cbba3b3a86d14"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/structure2.txt",
+   "sha256": "eb6add26bfafd3df3eaafaa41e877ff47224ee33ebb4caaadb5c86e4a064beb9"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/tree_after.json",
+   "sha256": "8ddc9510ed900e652cd79fb9ea5fef656c1cc2a7937d4aed55e03bfe07f331ce"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/tree_before.json",
+   "sha256": "8ddc9510ed900e652cd79fb9ea5fef656c1cc2a7937d4aed55e03bfe07f331ce"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/tree_diff.json",
+   "sha256": "51d1db84d0f0ad19950c15150cfa795f38e5bb9fa820dd8872ebe2bffd7c52f0"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/tree_diff.txt",
+   "sha256": "c473682516d4d5d77bcb1cf5c2990428886dfcc2c58e1df2efba8fd4bc32ca77"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_preparation_review1_live/verify_freeze_b3prep.py",
+   "sha256": "5cf3689d19a4f6bf36adf7be6694c13a346cc730b812ecfbd93151684bb00e2c"
+  }
+ ],
+ "fingerprint_count": 153
+}

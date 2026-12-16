@@ -1,0 +1,39 @@
+{
+ "artifact": "source_ownership_proposal",
+ "stage": "MC-07A/revision3",
+ "statement": "严格 existing_files（path+64hex SHA+分类+依据+范围）/new_files（path/purpose 分离）。SHA=本轮实算；root 归档后 Pro27 方可实施",
+ "existing_files": [
+  {"path": "services/unified_commerce_adapter.py", "sha256": "aef17efc910debbf9ff9eff7b33be40e2db99ad1cc497b504bb6ad464f164599", "classification": "U1 统一面受管源（U1-02 接缝预留 runner/planner 注入）", "authority_reference": "docs/implementation/U1-02 系列签收+advisory 第 5 条（显式装配点）", "change_scope": "_build_planner 返回处包 MetricPlannerRouter（同一 planner/预算链）+ _run 分支改调 commerce_metric_bridge.run_metric_enabled（透传 task_id/**kw）；self.runner 自定义分支不动"},
+  {"path": "services/unified_runtime.py", "sha256": "d001f0faa897c53745ead1b666dd1ed122648dd025ef481d69b793b4e90cd4e9", "classification": "U1 统一面受管源", "authority_reference": "U1-03/05 系列签收", "change_scope": "_with_guard 新增 metric 来源域投影分支（委托 unified_metric_projection；旧字段投影零改；拒绝/会话隔离纪律不变）"},
+  {"path": "services/unified_fact_guard.py", "sha256": "38a2ebb6f04fc154038ef55a12bb9d37241c4c3cf984d1e2cd9c98d92caf4db6", "classification": "U1 统一面受管源", "authority_reference": "U1 系列签收（数值证据治理）", "change_scope": "verify_fact 新增 metric_surface_v1 来源域+metric FactRef 单位/时期/filters 校验（白名单扩展；旧 ID/域零改）"},
+  {"path": "services/commerce_metric_expansion/engine.py", "sha256": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5", "classification": "MC-owned（MC-02 起受管，非原 645/managed12）", "authority_reference": "MC-02/03/04/05 root adoptions", "change_scope": "v5 分发（core8 适配器+M19 委托 m19_query）；SELECT-only/日历/参数白名单守卫零弱化"},
+  {"path": "services/commerce_metric_expansion/catalog.py", "sha256": "3e7fd7b5f56c183e60f70f2da51737e5a9347efc07921a626f7f5eb0f6abd684", "classification": "MC-owned", "authority_reference": "同上", "change_scope": "v5 profile（20 指标；v1-v4 行为零改）"},
+  {"path": "services/commerce_metric_expansion/cli.py", "sha256": "4409f00825b5ae55ef7d97d6de7a2a3320035b0166143bdaece5bf0abb77d138", "classification": "MC-owned", "authority_reference": "同上", "change_scope": "--profile v5+新 metric id；仍只读"},
+  {"path": "api/unified_router.py", "sha256": "ab6450d6f248b0f289c64c429685ac981c36b66811141afb5f0b91e541e91c5f", "classification": "U1 统一面受管源", "authority_reference": "U1-00 selected_binding+U1-05 app 签收", "change_scope": "追加一条只读 GET /api/unified/metrics（页面 20 卡数据源；不动 ask/task/ws/healthz）"}
+ ],
+ "new_files": [
+  {"path": "agent/commerce/metric_contracts.py", "purpose": "metric_query_v1 契约+validate_metric_query_plan（独立 schema——不改旧 schemas.py）"},
+  {"path": "agent/commerce/metric_planner.py", "purpose": "MetricPlannerRouter：同一 owner 计费模型包装；metric 意图→新契约；其余委托原 planner（旧 gate 零改）"},
+  {"path": "agent/commerce/metric_graph.py", "purpose": "metric 执行节点（sql/analysis/verify/report）——经 run_commerce_graph fns 注入；旧意图走原默认节点"},
+  {"path": "services/commerce_metric_bridge.py", "purpose": "run_metric_enabled：planner+fns+checkpointer/observer/cancel/out_dir 装配；snapshot 绑候选 manifest bba39105…+M19 fact binding 67078697…"},
+  {"path": "services/unified_metric_projection.py", "purpose": "metric FactRef 投影（fact_id/组件/定位器/单位/窗口/filters/来源域 metric_surface_v1/数据版本）"},
+  {"path": "services/commerce_metric_expansion/m19_query.py", "purpose": "M19 运行查询（S1-S4+空约定+溯源+非 gold 声明；绑定校验连接前拒绝）"},
+  {"path": "services/commerce_metric_expansion/core8_cand_adapter.py", "purpose": "core8 候选只读适配：M13/M15/M16=CandClient cand 模板直用；M01/M02/M04/M10/M11=以 d07_category_monthly.sql（c424b0f0…）等已签 D07/M4 定义为基准的 514 基表只读映射 SQL+等价验收（不发明口径）"},
+  {"path": "config/metrics/commerce_metric_expansion_v5.json", "purpose": "v5 catalog：20 指标注册+后端标注（core8_cand/engine/m19_query）"},
+  {"path": "tests/commerce_metric_expansion/test_m19_query.py", "purpose": "M19 负向/空集/多标签/月分母/溯源"},
+  {"path": "tests/commerce_metric_expansion/test_core8_cand_equivalence.py", "purpose": "core8 对 514 与 8772 旧值逐指标等价（含六月窗）"},
+  {"path": "tests/test_metric_chain_integration.py", "purpose": "Router 契约/桥/graph 节点/投影/guard 端到端（含取消/恢复/数值失败路径；FakeDb+真实只读分层）"},
+  {"path": "docs/implementation/MC-07B/**", "purpose": "实施批报告（Pro27）"},
+  {"path": "Temp/mc_author/MC-07B/**", "purpose": "实施批证据"}
+ ],
+ "unchanged_references": [
+  {"path": "agent/commerce/schemas.py", "sha256": "883c44ef5586ef4c2438849350d7b8b4aa76e92fc17f25479a890fa592768022", "reason": "冻结双链契约——不改（新契约独立模块）"},
+  {"path": "agent/commerce/graph.py", "sha256": "6565899fe6191786395d00ae6c46b5f50dd4f97104d536570cd3d18d7156305d", "reason": "冻结图入口——不改（经 fns/planner 注入）"},
+  {"path": "services/commerce_facade.py", "sha256": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8", "reason": "冻结——不改"},
+  {"path": "services/commerce_knowledge.py", "sha256": "58a8c674bdd289192067f47e9720246258ad9d28ea1300e2ec00dbeae3351143", "reason": "rev3 设计不再触碰（rev2 方案作废）——KB 按现状 load_state 消费"},
+  {"path": "services/m19_rules.py|services/m19_rules_build.py|services/m19_bootstrap.py", "sha256": "0c7604cf…|e9446528…|a1df3cce…", "reason": "as-built 证据零改（接线不改构建器）"},
+  {"path": "tests/commerce_metric_expansion/test_m19_rules_build.py", "reason": "零改——32 例按 SHA 复用（不列拟演进）"}
+ ],
+ "ddl_fallback_disclosure": "若 M01/M02/M04/M10/M11 只读映射在等价验收失败且需 D07 视图物化——单独 DDL 提案+root 授权另批，本方案不执行任何 DDL",
+ "governance": "治理/签名门禁归 root；本清单不构成修改权限"
+}

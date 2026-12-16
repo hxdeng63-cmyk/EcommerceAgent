@@ -1,0 +1,121 @@
+{
+ "stage": "U3-03",
+ "review_id": "U3-03-review-1",
+ "verdict": "fail",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 5,
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer_actual_turn": 7,
+ "report_sha256": "25bf8227c08e5a56d8fd61e332de47f27ee38b0cfa24868d7e97127035b6c84a",
+ "stopped_manifest_sha256": "1b7ad53a0d57e40d0e9cb7b85783869f6c6bda55a7d254326f7a345671d1d72a",
+ "binding_check": {
+  "report_sha256_match": true,
+  "stopped_manifest_match": true,
+  "all_changed_sources_match_stopped_manifest": true,
+  "u3_gate": "pass（protected_files=645, strict_legacy_bindings=11342, managed_source_paths=12, current_stage=U3-03）",
+  "unittest_rerun": "U3-03 10 项 + U3-02 15 项 + U3-01 20 项 = 45 项 OK"
+ },
+ "checks": [
+  {
+   "id": "C1_bindings_and_regression",
+   "action": "重算报告/停写清单/7 演进源+2 新工具/v3 证据 SHA 并与停写清单比对；运行 u3_gate.py；复跑三套 unittest",
+   "result": "pass（绑定一致、gate 通过、45/45 回归 OK）",
+   "evidence": "本轮 pwsh 哈希输出 + Temp/u3_review/U3-03（unittest 输出见会话记录）"
+  },
+  {
+   "id": "C2_root_concern_1_m13_nonmonthly",
+   "action": "独立复现疑点1：读 unified_fact_guard.py L177-184/L240-241；构造 FactRef(m13_delivery_late_rate_naturaldays, 无 component, unit=ratio) 指向非 monthly 路径",
+   "result": "确认违规——(a) 基线 monthly 路径 OK；(b) 指向 stats.decoy.rate（字段不存在）仅因定位失败以 WRONG_SOURCE_FIELD 拒绝（若字段存在且值匹配即通过）；(c) 强构造：在含 cohort 块的 U3-02 真实报告上，M13 无 component ratio 值=0.1231 指向 stats.cohort.m16_overall.rate_4dp → verify_fact 返回 **OK**（真旁路）。_verify_m13_binding 对『无 component 且 source 非 stats.monthly.*』直接 return None 回落通用校验，_verify_cohort_binding 又对 M13 身份整体跳过",
+   "evidence": "Temp/u3_review/U3-03/root_concern_reproduction.json + Temp/u3_review/U3-03/m13_bypass_strong.json"
+  },
+  {
+   "id": "C3_root_concern_2_full_period_block",
+   "action": "独立复现疑点2：以合成块直接调用 is_full_period_category_block",
+   "result": "确认违规——fixed_params={n:10} → true（正确）；但 {n:10, states:['SP']} → **true**、{n:10, window_start:'2018-04-30', window_end:'2018-05-08'} → **true**（10 字符日期不命中 7 字符 YYYY-MM 检查）；fixed_params 缺失 → false（正确）。含额外过滤/日期范围的执行块被误判全期",
+   "evidence": "Temp/u3_review/U3-03/root_concern_reproduction.json"
+  },
+  {
+   "id": "C4_root_concern_3_mixed_research_delivery",
+   "action": "读 A3 混合轮真实响应：主答复文本、sources fact 行、model_narrative_draft",
+   "result": "未见阻断性违规——主文保留已验证研究事实（每来源带 fact 值/日期/事件期间/时间适用范围，非仅贴链接），明确标注与经营数字相互独立、不作因果；错误模型草稿（假路径/『未附带数值』）已降级 model_narrative_draft 未发布，作者如实申报叙述正文未入主文。判为诚实降级，与任务第 3 条不构成『仅贴链接冒充已交付』",
+   "evidence": "docs/implementation/U3-03/real_attempt1/api/api.A3_mixed.response.raw.json (e28a6ae5…)"
+  },
+  {
+   "id": "C5_independent_doris_recompute",
+   "action": "自有 SQL 经 doris_client.execute_approved 只读复算：ads_v_category_monthly_d07 全期 GROUP BY Top11、总数、M13",
+   "result": "数字面 pass——Top10 与 API 逐一相等（top1 health_beauty 1233131.72）；总额 13221498.11；top1 share=0.0933（分母=完整总体非 Top-N 之和）；M13 2017-11 = 904/7288/0.1240395170→0.1240；**1273 = COUNT(*) 月表行数（品类×月份），去重品类数=74**——作者报告 independent_sql『全部品类 1273 个』为语义错误",
+   "evidence": "Temp/u3_review/U3-03/independent_doris_results.json"
+  },
+  {
+   "id": "C6_real_evidence_chain",
+   "action": "读 start/stop receipt、api.result、page.result、verify4、A4 幂等",
+   "result": "pass——8774 pid 23668 已停、8772 未触碰；A4 dedup 复用任务；生产源 before/after 绑定一致；失败/部分尝试（verify/verify2/verify3 错误件）保留未覆盖",
+   "evidence": "docs/implementation/U3-03/{start,stop}_receipt.json + real_attempt1/**"
+  }
+ ],
+ "blocking_findings": [
+  {
+   "id": "U3-03-BLOCK-1",
+   "title": "M13 无 component 的非 monthly 来源旁路（按身份来源域校验未闭环）",
+   "location": "services/unified_fact_guard.py L183-184（_verify_m13_binding 直接 return None 回落通用校验）与 L240-241（_verify_cohort_binding 对 M13 身份整体跳过）",
+   "proof": "FactRef(metric_id=m13_delivery_late_rate_naturaldays, 无 component, unit=ratio, value=0.1231, source_field=stats.cohort.m16_overall.rate_4dp) 在真实 U3-02 报告工件上 verify_fact=OK",
+   "violates": "执行任务关键边界第 11 条（按身份进入严格来源域校验，不依赖 source 前缀，改指任意非白名字段必须拒绝）与本审批任务第 2 条（无 component 的 M13 ratio 改指 stats.decoy.rate 或 stats.cohort.m16_overall.rate_4dp 也必须拒绝；守卫不可因『不在当前生产输出面』退回通用校验）",
+   "required_fix": "M13 身份（metric_id=M13）无论 component 与 source_field 指向何处都必须进入 M13 白名单核验：非 stats.monthly.executions[*].rows[r].<白名字段> 的定位一律显式拒绝（M13_SOURCE_DOMAIN_TAMPERED 或同等码），不得回落通用校验；补回归：无 component 改指 decoy/cohort 字段（含值恰好匹配）必须拒绝"
+  },
+  {
+   "id": "U3-03-BLOCK-2",
+   "title": "is_full_period_category_block 不排除额外过滤/日期范围，含过滤块被误判全期",
+   "location": "services/unified_fact_guard.py L121-135",
+   "proof": "fixed_params={n:10, states:['SP']} 与 {n:10, window_start:'2018-04-30', window_end:'2018-05-08'} 均返回 true（10 字符日期不命中 7 字符 YYYY-MM 检查）",
+   "violates": "审批任务第 1 条（额外日期范围/过滤/嵌套月份时的行为必须正确；不能因缺月即判全期）",
+   "required_fix": "全期品类块判定收窄为 fixed_params 恰为文档化全期参数集（当前仅整数 n，无任何其它键）；出现任何额外键（states/window/品类/月份形态等）即不判全期，走诚实不可验证路径；补回归覆盖 states/window/嵌套月份三种形态"
+  },
+  {
+   "id": "U3-03-BLOCK-3",
+   "title": "执行报告证据语义错误：『全部品类 1273 个』实为月表行数",
+   "location": "docs/implementation/U3-03/execution_report.json independent_sql 段（及 .md 同文）",
+   "proof": "独立复算 ads_v_category_monthly_d07：COUNT(*)=1273（品类×月份行），COUNT(DISTINCT category)=74",
+   "violates": "审批任务第 1 条（报告称 1273 个品类，须核实是否 COUNT(*) 月表行数——确为行数，作者文档表述错误）",
+   "required_fix": "仅订正作者执行报告该句表述（品类去重数=74、1273 为品类月行数），不改旧原件其它内容；该错误未进入交付答文（A1 答文无 1273）"
+  }
+ ],
+ "non_blocking_findings": [
+  "混合轮研究叙述正文未入主答复（已验证事实+URL/日期/时间范围保留在结构化来源；错误草稿降级诊断字段）——如实披露，建议后续从已验证 fact 行确定性合成研究段落，本项不阻断。",
+  "冻结 RT-03 fact_binding unit 字面与值类型不一致仍 fail 保留（作者未放宽，符合要求）。",
+  "ads_v_category_ranking 视图总体与报告口径不同（top1 金额不同）——报告与 SQL_CATEGORY_FULL 月表聚合一致，口径选择正确。"
+ ],
+ "limitations": [
+  "本回合未重发模型/页面请求：作者页面/API 原件完整一致，数字面已由独立 Doris 复算覆盖；fail 判定基于守卫级缺陷实证，无需重复真实运行。",
+  "零分母/部分交付等分支仅控制性验证（作者已申报）。",
+  "审批写入仅 docs/implementation/reviews/U3-03-review-1.{json,md} 与 Temp/u3_review/U3-03/**；未改生产/作者报告/旧审批/645/48/root 台账；未起停服务；Doris 仅只读。"
+ ],
+ "remediation_note": "交作者退修（保持同一审批者后续复核；不得更换模型逃避否决）。修复后按作者流程以新 namespace 重新交付，root 再派 actual6 复审；复审将重验 BLOCK-1/2 的负向构造与 BLOCK-3 文档订正。",
+ "fingerprints": {
+  "docs/implementation/U3-03/execution_report.json": "25bf8227c08e5a56d8fd61e332de47f27ee38b0cfa24868d7e97127035b6c84a",
+  "docs/implementation/runtime/U3-03_review_stopped_candidate1/manifest.json": "1b7ad53a0d57e40d0e9cb7b85783869f6c6bda55a7d254326f7a345671d1d72a",
+  "services/unified_fact_guard.py": "5b0fc39b9fd9638e122f4841ba93781ba54d06ece21cfd2a2a3b5647623c2d9e",
+  "services/unified_report_projection.py": "0e4989c630b394a2f50c9dde5b57f9713fb243e212a1a45676c987fd835f00ec",
+  "services/unified_runtime.py": "ca5d1cfabddffd37d4d1572422e19970187ba7cbf951067f5511fbe80e874040",
+  "services/unified_response.py": "8688ca4919e440a18d4130e163fcba7efb78561785dcabfad3486be194cf0d5a",
+  "static/unified/app.js": "126b53aa3bcb9dbbecdcf0547c5bc743370d67e1fc3d8c0723f93845ecdcf211",
+  "agent/unified/catalog_ext.py": "5ea0c8e1de13c5782c320ead7c6a92f9981a9ebb1233f05638aa3d2614595995",
+  "services/unified_commerce_adapter.py": "aef17efc910debbf9ff9eff7b33be40e2db99ad1cc497b504bb6ad464f164599",
+  "tests/test_u3_03_rt03_rt10.py": "2604e9f533da18cef3b7bea38e6a70a7441fdb03c2d3659e2b43a36b26c2e71f",
+  "evaluation/unified/u3_03_real_e2e.py": "612236513adca361c92f94d91eaa0f8ad0becd2fc5abcf190039c4bf3d6ab0e5",
+  "docs/implementation/U3-03/evidence_manifest.json": "5ceddf17b64e6aa64a108fc2a9628391529498a7e11ee20562e3d5cc9a186869",
+  "docs/implementation/U3-03/real_attempt1/verify4/verify.result.json": "407379e75796b66ebf37167fda92b59015293e1dbecdac7d7c1f7757ff71547a",
+  "docs/implementation/U3-03/real_attempt1/api/api.result.json": "265ff5e8086ccc4d7586384cfe68d3b035685a8e30b98fc5898f5fd3fc5a696f",
+  "docs/implementation/U3-03/real_attempt1/api/api.A1_top10.response.raw.json": "1b184cc1c11072b7ad79f84cf944fa6898eccbf988498aa741d160cc89475e69",
+  "docs/implementation/U3-03/real_attempt1/api/api.A3_mixed.response.raw.json": "e28a6ae5dd66850cf39e84739a85d2a12767b9e30821d90dee555b4136d1b606",
+  "docs/implementation/U3-03/real_attempt1/page/page.result.json": "fdd04d4b4ea7e56bd0bc578614890b388c06378be3ea6da031c5280808516f97",
+  "output/u3_03/conversations/conv_04bb59e59bee4924a2e13e0cf5490161/tasks/ct_d0f9e60413554b82/report.json": "见停写清单 A1.report.json 副本 c8db59eabb76552851011fd82479e83f5172923e423b8e87ef331ce4ecd26473",
+  "Temp/u3_review/U3-03/check_root_concerns.py": "dc558a57aff0efd4ce7e7dd89d87a8ce7cab29b615d0cf177b7479f09471577d",
+  "Temp/u3_review/U3-03/root_concern_reproduction.json": "9ccf85f7948f323fd7ce01851690528c7f404b43c89d5250bb7b527138aa5dd9",
+  "Temp/u3_review/U3-03/check_m13_bypass_strong.py": "244c8de37653907e9a420a687985c74bbe791e19d2ca195bdfb601acd82811d5",
+  "Temp/u3_review/U3-03/m13_bypass_strong.json": "2fa8a91a8cbcb4c2a1b1cf331732cedc6a52e21d2d9eb8dd5ec42d2e5b61f158",
+  "Temp/u3_review/U3-03/independent_topn_m13_recompute.py": "cd83dbade4c20307f3ad22388814d18b4ba44985f4ce01fce0da83349c394bd3",
+  "Temp/u3_review/U3-03/independent_doris_results.json": "e3409b9ccceb27ba625b11056c149e14f0d223d54a6b5bf857e86643bacc29bc"
+ },
+ "closed": true,
+ "closed_at": "2026-12-13T05:00:00+08:00"
+}

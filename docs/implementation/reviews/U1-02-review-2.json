@@ -1,0 +1,158 @@
+{
+ "review_id": "U1-02-review-2",
+ "verdict": "fail",
+ "stage": "U1-02",
+ "review_scope": "U1-02 stage gate re-review after turn6 code repairs + turn7/8/9 real Supervisor E2E runs (zero code changes in 7/8/9). All nine U1-02-review-1 findings re-verified against current bytes. U1-03/04/05/07 not judged.",
+ "reviewer_session": "session-39801f0a-6649-41a9-829c-9761c8871f5c",
+ "reviewer_tier": "flash",
+ "actual_review_turn": 9,
+ "turn_boundary_evidence": "turnBoundary={openTurnStartSeq=1488, lastTurn=9} (measured)",
+ "execution_session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+ "execution_closed_turn": 9,
+ "execution_report": "docs/implementation/U1-02/execution_report.json",
+ "execution_report_sha256": "3bbcb9a2b006180dd1de1e5546291a2cda2ffd161fd11581be471be6650171f9",
+ "execution_report_bytes": 18928,
+ "prior_review_1": {
+  "sha256": "e372bcbe40b0c3a47a4028f648931329b4bb56f83679eb39211f139072dc47f7",
+  "verdict": "fail",
+  "bytes_preserved": true,
+  "all_findings_dispositioned": true
+ },
+ "review1_findings_reverification": {
+  "U1-02-R1-B1": "FIXED_AND_VERIFIED - probe exit 0: explicit-owner submit kwargs bill the owning budget (t1 charges all on B1); alias dedup_existing sends ZERO charges to the alias budget (no stealing across turns); missing budget with require_turn_budget=True fails closed AT SUBMIT ENTRY (ValueError, no task created, zero scheduling); provider-based global closure deprecated (adapter turn_budget_provider=None)",
+  "U1-02-R1-NF1": "FIXED_AND_VERIFIED - parent/child middleware charges charge_tool_call per allowed call (12 charged then 12/12 executed; 13th rejected pre-handler zero IO); task entry charges capability_submit (Commerce2/K1/R1 - second K/R rejected at entry); explicit allowed_tools whitelist: non-allowlisted registered canary rejected pre-handler with ZERO real IO; factory passes explicit StateBackend (turn6 probe M2 + reviewer re-run)",
+  "U1-02-R1-NF2": "FIXED_AND_VERIFIED - BoundedChargedCommerceModel now owns its HTTP seam: single attempt, connect<=5, read<=30 converging to remaining (read=min(30, max(0.5, remaining))), per-attempt persisted logs incl. failures; unified chat unchanged 30/5 single attempt",
+  "U1-02-R1-NF3": "FIXED_AND_VERIFIED - factory-default shared 180s TurnDeadline (constructor rejects >180); middleware deadline gate: post-expiry task/tool/search/fetch/new-HTTP rejected zero-IO; commerce wait converges to remaining (no 5s floor; cooperative cancel at <=0); in-flight truthfully labeled (worker_future_done/released/cutoff in summary)",
+  "U1-02-R1-NF4": "FIXED_AND_VERIFIED - class-level per-attempt registries (ALL_HTTP_ATTEMPTS/ALL_ATTEMPT_LOGS) + full charges persisted into run JSONs (verified present in real run files)",
+  "U1-02-R1-NF5": "FIXED_AND_VERIFIED - reviewer probe: caller capability_call_id IS the persistent links id (SQLite read-only check)",
+  "U1-02-R1-NF6": "FIXED_AND_VERIFIED - model.to_openai_messages full protocol serialization (assistant.tool_calls id/type/function; tool tool_call_id+name+content); real request payloads captured in repair M5",
+  "item7_allowed_fetch": "FIXED_AND_VERIFIED (code rev2 + M3) - urljoin relative redirects, per-hop public revalidation, streaming 1MB cap, content-type whitelist, read converging to remaining; no live private/admin fetch probe issued (none authorized)"
+ },
+ "regression_and_drift": {
+  "U1-01_regression": "no degradation - u1_regression_core 27 checks ok, closure rerun 11 checks ok (both bound in changed_files)",
+  "baseline_645": "pass - u1_gate.py baseline exit 0 this turn (read-only)",
+  "authorized_evolution": "tasks fa153479 unchanged; dispatcher 1d876f7e unchanged; adapter d2ec8bff->1b599fa9 under authorization (owner-binding + require_turn_budget + seams); contract 7e4b untouched"
+ },
+ "stage_gate": {
+  "three_capabilities_truly_callable": "NOT CURRENTLY DEMONSTRABLE for commerce - knowledge green (real semantic search in run 121759; degraded-mode green in others), research green (real Tavily+HTML fetch in runs 121759/124808), commerce dispatched/executed machinery works (owner-bound charge, 9-file tree persisted for ct_d32336dac5d34349) but the real planner call FAILED TODAY: 2x30.3s ReadTimeout then 429 rate-limit (AxonHub upstream) - retained as real business failure",
+  "allowlist_gp_overreach": "pass (verified above)",
+  "budgets_pre_request": "pass at code/mechanism level (verified above); in today's real failing run the pre-send semantics held on the failure path too (charged/started/logs persisted before timeout)",
+  "no_hidden_retries_route_honesty": "pass (attempts=1; failures retained; run 124808 failures list names commerce explicitly)"
+ },
+ "blocking_findings": [],
+ "external_blocker_no_code_defect": {
+  "title": "commerce real E2E currently blocked by external upstream (AxonHub): 9.1k-char planner prompt 2x30.3s ReadTimeout + 429 rate limit",
+  "classification": "external dependency degradation, NOT a code defect in the reviewed batch: designed bounds (single attempt, read<=30, no hidden retry) held on the failure path with per-attempt persisted logs; 12-07 same real chain succeeded twice at 14-20s (archived evidence)",
+  "denominator_treatment": "today's failures retained as real business failures in the runs' denominators and checks (run 124808: 5/7 passed, 2 failures named E2E_commerce_*); NOT removed, NOT reclassified",
+  "statistical_limitation": "verified-complete real runs this stage: 12-07 x2 (archived) + today knowledge/research greens; commerce real-green under CURRENT bytes remains OUTSTANDING until upstream recovers"
+ },
+ "non_blocking_findings": [
+  {
+   "id": "U1-02-R2-NF1",
+   "title": "knowledge semantic search currently degraded (local DNS fake-ip 198.18.0.63 for api.siliconflow.cn -> embedding unavailable)",
+   "assessment": "environmental; honest degraded-mode green (registry+manifest verifiable surface) retained with limitation labels",
+   "direction": "U1-05/environment watch; re-run when DNS/upstream recovers"
+  },
+  {
+   "id": "U1-02-R2-NF2",
+   "title": "tavily SDK lacks timeout parameter",
+   "assessment": "cooperative remaining-convergent wait + cannot-force-stop boundary truthfully labeled"
+  }
+ ],
+ "verified_facts": [
+  "rev2 report 18928B sha=3bbcb9a2 matches dispatch; 24 changed_files verified (22 real + 2 report paths computed); 3 evolution paths verified (tasks/dispatcher unchanged, adapter authorized change)",
+  "6 real Supervisor E2E run JSONs present and hash-bound; per-run denominators disclosed (dispatches 7 total, completions 6, business_failures 0 as classified, transport_failures 8 attempt/turn-level, early-run unknowns 2+2 preserved); run 124808 commerce failure = upstream 429 after 2x30.3s ReadTimeout, retained as 2 named check failures",
+  "reviewer probe exit 0 (10 checks): B1 owner-binding/alias-no-steal/fail-closed, NF1 12-then-reject + canary zero-IO + charge_tool_call wired, NF5 caller id == links id",
+  "U1-01 regression reruns green (27+11 checks); 645 baseline pass this turn",
+  "review-1 bytes preserved (e372bcbe); both facts kept: review-1 fail documented AND all its findings now verified fixed"
+ ],
+ "fingerprints": {
+  "agent/unified/budget.py": "50fac867aa023e55825ad5a4512446f3077af596eb85a0bdcc9414920da4179e",
+  "agent/unified/model.py": "471393d19992fdedc13b50dd5b92607177a8be0e99eae3e58d8293a53debff53",
+  "agent/unified/tool_policy.py": "fe00cf440149d6ec448611492eae8eb18065a07e613b486bd4ac6306bc7703e1",
+  "agent/unified/specialists.py": "06c285b182b8119eb0fd6fc3a3f247c75fc5bd9e45c91a83e23f0c41cd85fd43",
+  "agent/unified/supervisor.py": "c90cbebd4433bffa76d28ce63cff39a09773e067c7e797b558019bf4376c40e9",
+  "services/unified_tasks.py": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a",
+  "services/unified_dispatcher.py": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73",
+  "services/unified_commerce_adapter.py": "1b599fa9751611e201667e55fe407f89fb8c769e77765d6094747a4dd76a7766",
+  "docs/implementation/U1-02/probes/probe_u1_02_repair_mechanism.py": "f1bbc6eba26ef42b94b54d24e8b5c7e65448e220d51fb42edb3cf6cadf865ff0",
+  "docs/implementation/U1-02/probes/probe_u1_02_real_supervisor_e2e.py": "cef7ef6eac01b503dd7030d3795df9b9e12612bd483e578b36087bf7a5b38d67",
+  "docs/implementation/U1-02/probes/probe_u1_01_core_rerun.py": "73cd6de7c52b752a69fa823f8cf348b48757557297be8a7c17df289f1f836b30",
+  "docs/implementation/U1-02/probes/probe_u1_01_closure_rerun.py": "0fd6296ca657947ca284cdc1ea955ca12a99213fdd127d8655d6d4d38edabc78",
+  "docs/implementation/U1-02/probes/evidence/repair_mechanism_result.json": "1f2472b45a6a33ee6fa36e06c25f46e604c406c8e7825389fcc94ca46ba61c19",
+  "docs/implementation/U1-02/probes/evidence/u1_regression_core_result.json": "4bc6e1aca4e8bf1c2c25e988fa6974166b454ae749bd99a029e4b34a9310d080",
+  "docs/implementation/U1-02/probes/evidence/u1_regression_closure_result.json": "ca21c874a7fcc5c6ffb8bf81a1837b23d57c320a7d7fdb2a9051504bc9ecea4a",
+  "docs/implementation/U1-02/probes/evidence/real_supervisor_e2e/20261209T103829/real_supervisor_e2e_result.json": "b1275ed1bc3a4acd5dad1fbba81e83ff5993d8a6a3298173670bc530deb62ffe",
+  "docs/implementation/U1-02/probes/evidence/real_supervisor_e2e/20261209T104243/real_supervisor_e2e_result.json": "81fc4fb5f2e4c1f5a5d35ace22c94e52486275b2368121cb418cc15eb7d77cc5",
+  "docs/implementation/U1-02/probes/evidence/real_supervisor_e2e/20261209T104608/real_supervisor_e2e_result.json": "6ae28e3ce8171688918e56e676b86f90c92442a0ec3326b6bd8fff26bdadcf8a",
+  "docs/implementation/U1-02/execution_report.rev1.json": "b9a3cc8f4d877c047970e6714c34570cfefbbecd4c5b2ae543e57629a3d7b619",
+  "docs/implementation/U1-02/execution_report.rev1.md": "9c70f621a8215d088263b2d9cadeacca1231131504c5270fd87fd254ea703839",
+  "docs/implementation/U1-02/execution_report.json": "3bbcb9a2b006180dd1de1e5546291a2cda2ffd161fd11581be471be6650171f9",
+  "docs/implementation/U1-02/execution_report.md": "5973fb4564ba8fed8663b793dd74b513ae5ab94d3e48f5b0b907388e1f3d3f52",
+  "docs/implementation/U1-02/execution_report.rev2.json": "3bbcb9a2b006180dd1de1e5546291a2cda2ffd161fd11581be471be6650171f9",
+  "docs/implementation/U1-02/execution_report.rev2.md": "5973fb4564ba8fed8663b793dd74b513ae5ab94d3e48f5b0b907388e1f3d3f52",
+  "docs/implementation/U1-02/probes/evidence/real_supervisor_e2e/20261209T112948/real_supervisor_e2e_result.json": "284ab6115c8d6a28908fac8cd8fa5fc21f7ee87f44eac31328fb1bd1a372dd84",
+  "docs/implementation/U1-02/probes/evidence/real_supervisor_e2e/20261209T121759/real_supervisor_e2e_result.json": "6551dd0ba838a7fb0f0c6a73ab52b4dd6ba1df8751b2bbf86aac8818429f71ca",
+  "docs/implementation/U1-02/probes/evidence/real_supervisor_e2e/20261209T124808/real_supervisor_e2e_result.json": "60d128d6ca9dd6d3b1b295f95b3876e0be96bb4e504829453126b6eb14be9197",
+  "docs/implementation/U1-02/probes/evidence/real_e2e/20261207T113449/real_e2e_result.json": "78623ba705f0a2d57bbd89438f7f4e07223613afbca0c57ac47973d0bd0be311",
+  "docs/implementation/U1-02/probes/evidence/policy_budget_result.json": "cfc3b75e821602a3f192c14d078d1ccaff9725a0b696154c072ddabff0d5b5ab",
+  "docs/implementation/reviews/U1-02-review-1.json": "e372bcbe40b0c3a47a4028f648931329b4bb56f83679eb39211f139072dc47f7",
+  "docs/implementation/runtime/U1-02_root_review_observations.json": "a2d2ba23eda5ee927cbb83dad5d87218ce93e32e2e94b2f8b9c6f380eaa44a44",
+  "docs/implementation/runtime/U1-02_pre_review_source_snapshot/manifest.json": "899a09aa1dc7a82b53c775ebf6876651fe87127ff071a18112cf9ec975bf40d2",
+  "docs/implementation/runtime/U1-02_support_contracts_adoption.json": "2656c97515de139c45e8fedae4e7e1f79831e381dde21eccfaced1ea54f906a0",
+  "docs/implementation/runtime/U1_case_freeze_adoption.json": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b",
+  "evaluation/unified/cases/freeze_manifest.json": "55def0f67d34be1d596fc33af032d860885cd0892e215cf2e446eea4861b22d3",
+  "docs/implementation/runtime/U1-01_statistical_scope_addendum.json": "a61f312509203567b1082af290d25a89d1f3866ad5ba030b0443c3f9aba45616",
+  "agent/unified/contract.py": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+  "services/commerce_worker.py": "7fcc463ecdf9d43dd6294dc0cef6e6ca8c6619986bc2d07ebfbb7ba36de854a1",
+  "services/commerce_tx.py": "b8a9d8e5d2cf90955909cbff95d2b1ed81729be6857350e6b081122fd5752ec9",
+  "Temp/u1_support/U1-02/knowledge_sources/source_map.json": "1a53af2c0b459246fa0a170861ca19bfba866554b79f6fb3c75d1c44124dbaa0",
+  "Temp/u1_review_recovery/U1-02/review2/probe_turn9_b1_nf1_nf5.py": "b49511abbf34da7e8291c28b735ce6d627251e24902e0c1755056d861a20bb54",
+  "Temp/u1_review_recovery/U1-02/review2/evidence/probe_turn9_b1_nf1_nf5_result.json": "a9b4ea3a523d3e1f712d39c26c3c2bdcc1a3b85b657a263bd9dd9418c7336bf6",
+  "Temp/u1_review_recovery/U1-02/review2/evidence/turn9_bytes_verify.json": "c64d8b3709ce4a5a78faa2d30ec6524ac9122b0a77cf1b95daa6e2d569e4c7ad"
+ },
+ "independent_commands_and_results": [
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-02/review2/verify_turn9_bytes.py",
+   "exit": 0,
+   "result": "24 changed_files + 3 evolution + 6 run JSONs"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-02/review2/probe_turn9_b1_nf1_nf5.py",
+   "exit": 0,
+   "result": "10 checks ok (B1/NF1/NF5)"
+  },
+  {
+   "cmd": "python -X utf8 ops/dsh/u1_gate.py baseline",
+   "exit": 0,
+   "result": "pass 645 (read-only)"
+  }
+ ],
+ "evidence_reused_by_sha_no_rerun": "repair_mechanism_result 1f2472b4 (M1-M5); policy_budget_result cfc3b75e; real_e2e 78623ba7+115c369b (12-07 commerce real success history); source_map 1a53af2c; U1-01 archived chain",
+ "limitations": [
+  "verdict fail is scoped to: commerce real E2E under CURRENT bytes is blocked by external upstream and therefore the stage-gate criterion three-capabilities-truly-callable is not fully demonstrable today; reviewer found NO remaining code defect from review-1 (all nine findings verified fixed)",
+  "zero business LLM/SQL/Tavily calls re-issued by reviewer (commerce failure evidence reused by SHA; knowledge/research greens verified from run JSONs)",
+  "reviewer probes process-local fixtures, explicitly labeled; intermediate failing reruns of reviewer probe had fixture bugs (missing import/stray line) - disclosed, final run authoritative",
+  "no HANDOFF/COMMANDER/U1_checklist/u1_status fingerprints bound (per dispatch)"
+ ],
+ "review_outcome_note": "U1-02 stage gate is NOT yet passable: commerce real-green under current bytes is outstanding due to external AxonHub degradation (author ready_for_review=false consistent). All code-level review-1 findings verified fixed with current bytes. Recommended path: re-run the real Supervisor commerce E2E when upstream recovers and return to this same reviewer session for U1-02-review-3; no code changes required for the nine previously-blocked findings.",
+ "written_at_local": "2026-12-09T13:09:56+08:00",
+ "reviewer_closing": "Reviewer C - session-39801f0a-6649-41a9-829c-9761c8871f5c - flash - actual_review_turn=9 - writing stops, actual turn ends",
+ "pending_root_record_action": {
+  "checker_command": "python -X utf8 ops/dsh/u1_review_record_check.py U1-02",
+  "checker_exit_code": 1,
+  "checker_failure": "Wrong review_id (read-only checker validates against root ledger u1_status.json)",
+  "ledger_current_values": {
+   "expected_review_id": "U1-02-review-1",
+   "minimum_review_turn": 8,
+   "execution_report_sha256": "b9a3cc8f4d877c047970e6714c34570cfefbbecd4c5b2ae543e57629a3d7b619"
+  },
+  "dispatch_binding_values": {
+   "expected_review_id": "U1-02-review-2",
+   "actual_review_turn": 9,
+   "execution_report_sha256": "3bbcb9a2b006180dd1de1e5546291a2cda2ffd161fd11581be471be6650171f9"
+  },
+  "reviewer_action_taken": "review-2 record written per THIS dispatch binding; root ledger NOT touched (forbidden); checker failure stderr preserved in reviewer evidence",
+  "required_root_step": "root updates ledger U1-02 entry to review-2 binding (expected_review_id/minimum_review_turn=9/execution_report_sha256=3bbcb9a2), then the same read-only checker command passes with exit 0"
+ }
+}

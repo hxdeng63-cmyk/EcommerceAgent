@@ -1,0 +1,541 @@
+{
+ "contract": "analysis_surface_v1",
+ "surface_version": "analysis_surface@1",
+ "rule_version": "analysis_rules_v2",
+ "tool": "logistics_compare",
+ "stage": "M6-B2",
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "status": "ok",
+ "refusal": null,
+ "default_integration": false,
+ "default_activation": false,
+ "sql_executed": [
+  {
+   "stmt": "log_groups",
+   "sql": "WITH rep AS ( SELECT t.order_id, t.review_score FROM (SELECT r.order_id, r.review_score, ROW_NUMBER() OVER (PARTITION BY r.order_id ORDER BY CASE WHEN r.review_answer_timestamp IS NULL THEN 1 ELSE 0 END ASC, r.review_answer_timestamp DESC, r.review_key DESC) AS rn FROM `commerce_dw_cand_g514423729791`.dwd_fact_review r WHERE r.score_valid = 1 AND r.review_creation_date IS NOT NULL AND r.review_answer_timestamp IS NOT NULL AND r.review_creation_date <= r.review_answer_timestamp AND r.review_creation_date < '2018-12-01 00:00:00' AND r.review_answer_timestamp < '2018-12-01 00:00:00') t WHERE t.rn = 1 ) SELECT s.late_group AS late_group, COUNT(DISTINCT s.order_id) AS orders_total, COUNT(DISTINCT rep.order_id) AS rated_orders, COUNT(DISTINCT CASE WHEN rep.review_score BETWEEN 1 AND 2 THEN s.order_id END) AS bad_1_2_orders FROM `commerce_dw_cand_g514423729791`.m4_v_order_scope s JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = s.order_id LEFT JOIN rep ON rep.order_id = s.order_id WHERE s.m13_eligible = 1 AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND s.purchase_ts >= '2016-09-01 00:00:00' AND s.purchase_ts < '2018-12-01 00:00:00' GROUP BY s.late_group",
+   "sql_sha256": "15e6f95bde7790c9d06359e6cadfea1db3f32db69b0d38e8e38db4747e746068",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.dwd_fact_review",
+     "commerce_dw_cand_g514423729791.m4_v_order_scope"
+    ],
+    "cte_names": [
+     "rep",
+     "(scope)t",
+     "(scope)rep"
+    ]
+   },
+   "rows": 2,
+   "rows_sha256": "18db06f84e0b415aafef3813ed9d150fcefdb8f87c4fd70ce2893d651a938e2d"
+  },
+  {
+   "stmt": "log_control",
+   "sql": "WITH delivered AS ( SELECT o.order_id, DATE(o.order_delivered_customer_date) AS ddate, DATE(o.order_estimated_delivery_date) AS edate FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-09-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' AND o.order_estimated_delivery_date IS NOT NULL AND o.order_purchase_timestamp IS NOT NULL AND o.order_delivered_customer_date >= o.order_purchase_timestamp ), ev AS ( SELECT r.order_id, r.review_score, r.review_answer_timestamp, r.review_key FROM `commerce_dw_cand_g514423729791`.dwd_fact_review r WHERE r.score_valid = 1 AND r.review_creation_date IS NOT NULL AND r.review_answer_timestamp IS NOT NULL AND r.review_creation_date <= r.review_answer_timestamp AND r.review_creation_date < '2018-12-01 00:00:00' AND r.review_answer_timestamp < '2018-12-01 00:00:00' ), rep AS ( SELECT e.order_id, e.review_score FROM ev e JOIN delivered d ON d.order_id = e.order_id WHERE NOT EXISTS (SELECT 1 FROM ev e2 WHERE e2.order_id = e.order_id AND (e2.review_answer_timestamp > e.review_answer_timestamp OR (e2.review_answer_timestamp = e.review_answer_timestamp AND e2.review_key > e.review_key))) ) SELECT CASE WHEN d.ddate > d.edate THEN 'late' ELSE 'on_time' END AS late_group, COUNT(DISTINCT d.order_id) AS orders_total, COUNT(DISTINCT rep.order_id) AS rated_orders, COUNT(DISTINCT CASE WHEN rep.review_score BETWEEN 1 AND 2 THEN d.order_id END) AS bad_1_2_orders FROM delivered d LEFT JOIN rep ON rep.order_id = d.order_id GROUP BY CASE WHEN d.ddate > d.edate THEN 'late' ELSE 'on_time' END",
+   "sql_sha256": "acaedb7a4758e5c0580f8138abb46039b50ec7dda7afc21d7711af095c5497a3",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.dwd_fact_review"
+    ],
+    "cte_names": [
+     "delivered",
+     "ev",
+     "rep",
+     "(scope)e2",
+     "(scope)e",
+     "(scope)d",
+     "(scope)d",
+     "(scope)rep"
+    ]
+   },
+   "rows": 2,
+   "rows_sha256": "18db06f84e0b415aafef3813ed9d150fcefdb8f87c4fd70ce2893d651a938e2d"
+  },
+  {
+   "stmt": "log_exclusions",
+   "sql": "SELECT CASE WHEN s.m13_excluded_reason IS NULL THEN 'eligible' ELSE s.m13_excluded_reason END AS reason, s.is_delivered AS is_delivered, COUNT(DISTINCT s.order_id) AS n FROM `commerce_dw_cand_g514423729791`.m4_v_order_scope s JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = s.order_id WHERE o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND s.purchase_ts >= '2016-09-01 00:00:00' AND s.purchase_ts < '2018-12-01 00:00:00' AND s.order_status = 'delivered' GROUP BY CASE WHEN s.m13_excluded_reason IS NULL THEN 'eligible' ELSE s.m13_excluded_reason END, s.is_delivered",
+   "sql_sha256": "cd56bbfa89dc8bff782d54369be073e0e419f922ebc36731b1325921389cd1c6",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.m4_v_order_scope"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "5400653d52fe367c9376b3d608fdb26ad924fcac42565bebfc56aee73e41c6e6"
+  },
+  {
+   "stmt": "log_time_travel",
+   "sql": "SELECT COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date IS NULL THEN o.order_id END) AS n_delivered_missing_ts, COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date >= '2018-12-01 00:00:00' THEN o.order_id END) AS n_delivered_on_or_after_asof, MIN(CASE WHEN o.order_delivered_customer_date >= '2018-12-01 00:00:00' THEN o.order_delivered_customer_date END) AS first_delivered_on_or_after_asof FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2016-09-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+   "sql_sha256": "6328b0b38b0c902bd13ca14579d70b13b2b370b4842ca02ba04a97eb9741d090",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "fb9912811914d5423ba2df74953f9a6c1c320e236bf6ced119d4c312c3a0d4ce"
+  },
+  {
+   "stmt": "log_review_exclusions",
+   "sql": "SELECT CASE WHEN r.review_creation_date IS NULL OR r.review_answer_timestamp IS NULL THEN 'unknown_timestamp' WHEN r.review_creation_date > r.review_answer_timestamp THEN 'date_contradiction' WHEN r.review_creation_date >= '2018-12-01 00:00:00' OR r.review_answer_timestamp >= '2018-12-01 00:00:00' THEN 'future_event' ELSE 'observed' END AS event_status, CASE WHEN r.score_valid = 1 THEN 'valid_score' ELSE 'invalid_score' END AS score_class, COUNT(*) AS n_review_rows, COUNT(DISTINCT r.order_id) AS n_orders FROM `commerce_dw_cand_g514423729791`.dwd_fact_review r JOIN `commerce_dw_cand_g514423729791`.m4_v_order_scope s ON s.order_id = r.order_id JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = s.order_id WHERE s.m13_eligible = 1 AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND s.purchase_ts >= '2016-09-01 00:00:00' AND s.purchase_ts < '2018-12-01 00:00:00' GROUP BY CASE WHEN r.review_creation_date IS NULL OR r.review_answer_timestamp IS NULL THEN 'unknown_timestamp' WHEN r.review_creation_date > r.review_answer_timestamp THEN 'date_contradiction' WHEN r.review_creation_date >= '2018-12-01 00:00:00' OR r.review_answer_timestamp >= '2018-12-01 00:00:00' THEN 'future_event' ELSE 'observed' END, CASE WHEN r.score_valid = 1 THEN 'valid_score' ELSE 'invalid_score' END",
+   "sql_sha256": "dbd50b57fc3f59924cf263ec73cda534b0832fc4a72b4fd201e1c246acadb727",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.dwd_fact_review",
+     "commerce_dw_cand_g514423729791.m4_v_order_scope"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "7ae6263d6386b2f201ad290130992ab77ed9977f54d4275f845e9cceea2dace6"
+  },
+  {
+   "stmt": "log_review_boundary",
+   "sql": "SELECT SUM(CASE WHEN r.review_creation_date = '2018-12-01 00:00:00' THEN 1 ELSE 0 END) AS n_creation_eq_asof, SUM(CASE WHEN r.review_answer_timestamp = '2018-12-01 00:00:00' THEN 1 ELSE 0 END) AS n_answer_eq_asof, SUM(CASE WHEN r.review_creation_date = CAST(r.review_creation_date AS DATE) THEN 1 ELSE 0 END) AS n_creation_date_granular, COUNT(*) AS n_review_rows_known, MAX(CASE WHEN r.review_answer_timestamp < '2018-12-01 00:00:00' THEN r.review_answer_timestamp END) AS max_observable_answer, MIN(CASE WHEN r.review_answer_timestamp >= '2018-12-01 00:00:00' THEN r.review_answer_timestamp END) AS min_future_answer FROM `commerce_dw_cand_g514423729791`.dwd_fact_review r WHERE r.review_answer_timestamp IS NOT NULL AND r.review_creation_date IS NOT NULL",
+   "sql_sha256": "923a7779d0f8536434bd6c96f6607a3bdc122a80377701874d8b3cc97bb60523",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_review"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "2cf81c236c305acd4b65404dcd33ddd550d3cbe5af790b108f82708755ed00a1"
+  }
+ ],
+ "connection_opened": true,
+ "provenance": {
+  "connection_factory_injected": false,
+  "provenance_source": "commerce_metric_entry.readonly_factory():REAL_DW",
+  "parent_db": "commerce_dw_cand_g514423729791",
+  "parent_data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+  "parent_manifest_path": "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json",
+  "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "fact_binding_sha256": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32",
+  "parent_access": "readonly",
+  "dependency_sha256": {
+   "services/commerce_metric_entry.py": {
+    "sha256": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4",
+    "expected": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4",
+    "match": true
+   },
+   "services/commerce_runtime_readonly.py": {
+    "sha256": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "expected": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "match": true
+   },
+   "services/sql_guard.py": {
+    "sha256": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799",
+    "expected": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799",
+    "match": true
+   },
+   "services/commerce_metric_expansion/registry20.py": {
+    "sha256": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
+    "expected": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
+    "match": true
+   },
+   "ops/doris/prepare_readonly_514.py": {
+    "sha256": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "expected": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "match": true
+   },
+   "etl/d06_transform_dq.py": {
+    "sha256": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+    "expected": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+    "match": true
+   },
+   "services/sql/cand/m4_order_scope.sql": {
+    "sha256": "d53174eebb7924dd9524357fcbe8cdb18cb5a2fa23e24004e86d57690d8a40b8",
+    "expected": "d53174eebb7924dd9524357fcbe8cdb18cb5a2fa23e24004e86d57690d8a40b8",
+    "match": true
+   }
+  },
+  "template": {
+   "path": "services/sql/analysis_logistics_compare.sql",
+   "sha256": "1a2f292a3a01c74c2eccb728577b20f8c4e8f050f4524652f2f8b723328850ce"
+  },
+  "readonly_factory": "services.commerce_metric_entry.readonly_factory()",
+  "sql_guard": "services.sql_guard.validate_sql",
+  "allowed_objects": [
+   "bridge_order_category",
+   "dim_customer",
+   "dwd_fact_order",
+   "dwd_fact_order_item",
+   "dwd_fact_payment",
+   "dwd_fact_review",
+   "m4_v_order_scope"
+  ],
+  "sql_execution_policy": "guard before execute (every statement)",
+  "plan_sha256": "f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33",
+  "factory_public_status": {
+   "ready": true,
+   "code": "OK",
+   "user": "commerce_dev514_ro",
+   "network_host": "127.0.0.1",
+   "port": 9030,
+   "plan_sha256": "f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33",
+   "target": {
+    "db": "commerce_dw_cand_g514423729791",
+    "m19_db": "commerce_dw_cand_g514423729791_m19v1",
+    "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0"
+   },
+   "available": true
+  },
+  "sql": [
+   {
+    "stmt": "log_groups",
+    "sql": "WITH rep AS ( SELECT t.order_id, t.review_score FROM (SELECT r.order_id, r.review_score, ROW_NUMBER() OVER (PARTITION BY r.order_id ORDER BY CASE WHEN r.review_answer_timestamp IS NULL THEN 1 ELSE 0 END ASC, r.review_answer_timestamp DESC, r.review_key DESC) AS rn FROM `commerce_dw_cand_g514423729791`.dwd_fact_review r WHERE r.score_valid = 1 AND r.review_creation_date IS NOT NULL AND r.review_answer_timestamp IS NOT NULL AND r.review_creation_date <= r.review_answer_timestamp AND r.review_creation_date < '2018-12-01 00:00:00' AND r.review_answer_timestamp < '2018-12-01 00:00:00') t WHERE t.rn = 1 ) SELECT s.late_group AS late_group, COUNT(DISTINCT s.order_id) AS orders_total, COUNT(DISTINCT rep.order_id) AS rated_orders, COUNT(DISTINCT CASE WHEN rep.review_score BETWEEN 1 AND 2 THEN s.order_id END) AS bad_1_2_orders FROM `commerce_dw_cand_g514423729791`.m4_v_order_scope s JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = s.order_id LEFT JOIN rep ON rep.order_id = s.order_id WHERE s.m13_eligible = 1 AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND s.purchase_ts >= '2016-09-01 00:00:00' AND s.purchase_ts < '2018-12-01 00:00:00' GROUP BY s.late_group",
+    "sql_sha256": "15e6f95bde7790c9d06359e6cadfea1db3f32db69b0d38e8e38db4747e746068",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order",
+      "commerce_dw_cand_g514423729791.dwd_fact_review",
+      "commerce_dw_cand_g514423729791.m4_v_order_scope"
+     ],
+     "cte_names": [
+      "rep",
+      "(scope)t",
+      "(scope)rep"
+     ]
+    },
+    "rows": 2,
+    "rows_sha256": "18db06f84e0b415aafef3813ed9d150fcefdb8f87c4fd70ce2893d651a938e2d"
+   },
+   {
+    "stmt": "log_control",
+    "sql": "WITH delivered AS ( SELECT o.order_id, DATE(o.order_delivered_customer_date) AS ddate, DATE(o.order_estimated_delivery_date) AS edate FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-09-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' AND o.order_estimated_delivery_date IS NOT NULL AND o.order_purchase_timestamp IS NOT NULL AND o.order_delivered_customer_date >= o.order_purchase_timestamp ), ev AS ( SELECT r.order_id, r.review_score, r.review_answer_timestamp, r.review_key FROM `commerce_dw_cand_g514423729791`.dwd_fact_review r WHERE r.score_valid = 1 AND r.review_creation_date IS NOT NULL AND r.review_answer_timestamp IS NOT NULL AND r.review_creation_date <= r.review_answer_timestamp AND r.review_creation_date < '2018-12-01 00:00:00' AND r.review_answer_timestamp < '2018-12-01 00:00:00' ), rep AS ( SELECT e.order_id, e.review_score FROM ev e JOIN delivered d ON d.order_id = e.order_id WHERE NOT EXISTS (SELECT 1 FROM ev e2 WHERE e2.order_id = e.order_id AND (e2.review_answer_timestamp > e.review_answer_timestamp OR (e2.review_answer_timestamp = e.review_answer_timestamp AND e2.review_key > e.review_key))) ) SELECT CASE WHEN d.ddate > d.edate THEN 'late' ELSE 'on_time' END AS late_group, COUNT(DISTINCT d.order_id) AS orders_total, COUNT(DISTINCT rep.order_id) AS rated_orders, COUNT(DISTINCT CASE WHEN rep.review_score BETWEEN 1 AND 2 THEN d.order_id END) AS bad_1_2_orders FROM delivered d LEFT JOIN rep ON rep.order_id = d.order_id GROUP BY CASE WHEN d.ddate > d.edate THEN 'late' ELSE 'on_time' END",
+    "sql_sha256": "acaedb7a4758e5c0580f8138abb46039b50ec7dda7afc21d7711af095c5497a3",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order",
+      "commerce_dw_cand_g514423729791.dwd_fact_review"
+     ],
+     "cte_names": [
+      "delivered",
+      "ev",
+      "rep",
+      "(scope)e2",
+      "(scope)e",
+      "(scope)d",
+      "(scope)d",
+      "(scope)rep"
+     ]
+    },
+    "rows": 2,
+    "rows_sha256": "18db06f84e0b415aafef3813ed9d150fcefdb8f87c4fd70ce2893d651a938e2d"
+   },
+   {
+    "stmt": "log_exclusions",
+    "sql": "SELECT CASE WHEN s.m13_excluded_reason IS NULL THEN 'eligible' ELSE s.m13_excluded_reason END AS reason, s.is_delivered AS is_delivered, COUNT(DISTINCT s.order_id) AS n FROM `commerce_dw_cand_g514423729791`.m4_v_order_scope s JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = s.order_id WHERE o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND s.purchase_ts >= '2016-09-01 00:00:00' AND s.purchase_ts < '2018-12-01 00:00:00' AND s.order_status = 'delivered' GROUP BY CASE WHEN s.m13_excluded_reason IS NULL THEN 'eligible' ELSE s.m13_excluded_reason END, s.is_delivered",
+    "sql_sha256": "cd56bbfa89dc8bff782d54369be073e0e419f922ebc36731b1325921389cd1c6",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order",
+      "commerce_dw_cand_g514423729791.m4_v_order_scope"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "5400653d52fe367c9376b3d608fdb26ad924fcac42565bebfc56aee73e41c6e6"
+   },
+   {
+    "stmt": "log_time_travel",
+    "sql": "SELECT COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date IS NULL THEN o.order_id END) AS n_delivered_missing_ts, COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date >= '2018-12-01 00:00:00' THEN o.order_id END) AS n_delivered_on_or_after_asof, MIN(CASE WHEN o.order_delivered_customer_date >= '2018-12-01 00:00:00' THEN o.order_delivered_customer_date END) AS first_delivered_on_or_after_asof FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2016-09-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+    "sql_sha256": "6328b0b38b0c902bd13ca14579d70b13b2b370b4842ca02ba04a97eb9741d090",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "fb9912811914d5423ba2df74953f9a6c1c320e236bf6ced119d4c312c3a0d4ce"
+   },
+   {
+    "stmt": "log_review_exclusions",
+    "sql": "SELECT CASE WHEN r.review_creation_date IS NULL OR r.review_answer_timestamp IS NULL THEN 'unknown_timestamp' WHEN r.review_creation_date > r.review_answer_timestamp THEN 'date_contradiction' WHEN r.review_creation_date >= '2018-12-01 00:00:00' OR r.review_answer_timestamp >= '2018-12-01 00:00:00' THEN 'future_event' ELSE 'observed' END AS event_status, CASE WHEN r.score_valid = 1 THEN 'valid_score' ELSE 'invalid_score' END AS score_class, COUNT(*) AS n_review_rows, COUNT(DISTINCT r.order_id) AS n_orders FROM `commerce_dw_cand_g514423729791`.dwd_fact_review r JOIN `commerce_dw_cand_g514423729791`.m4_v_order_scope s ON s.order_id = r.order_id JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = s.order_id WHERE s.m13_eligible = 1 AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND s.purchase_ts >= '2016-09-01 00:00:00' AND s.purchase_ts < '2018-12-01 00:00:00' GROUP BY CASE WHEN r.review_creation_date IS NULL OR r.review_answer_timestamp IS NULL THEN 'unknown_timestamp' WHEN r.review_creation_date > r.review_answer_timestamp THEN 'date_contradiction' WHEN r.review_creation_date >= '2018-12-01 00:00:00' OR r.review_answer_timestamp >= '2018-12-01 00:00:00' THEN 'future_event' ELSE 'observed' END, CASE WHEN r.score_valid = 1 THEN 'valid_score' ELSE 'invalid_score' END",
+    "sql_sha256": "dbd50b57fc3f59924cf263ec73cda534b0832fc4a72b4fd201e1c246acadb727",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order",
+      "commerce_dw_cand_g514423729791.dwd_fact_review",
+      "commerce_dw_cand_g514423729791.m4_v_order_scope"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "7ae6263d6386b2f201ad290130992ab77ed9977f54d4275f845e9cceea2dace6"
+   },
+   {
+    "stmt": "log_review_boundary",
+    "sql": "SELECT SUM(CASE WHEN r.review_creation_date = '2018-12-01 00:00:00' THEN 1 ELSE 0 END) AS n_creation_eq_asof, SUM(CASE WHEN r.review_answer_timestamp = '2018-12-01 00:00:00' THEN 1 ELSE 0 END) AS n_answer_eq_asof, SUM(CASE WHEN r.review_creation_date = CAST(r.review_creation_date AS DATE) THEN 1 ELSE 0 END) AS n_creation_date_granular, COUNT(*) AS n_review_rows_known, MAX(CASE WHEN r.review_answer_timestamp < '2018-12-01 00:00:00' THEN r.review_answer_timestamp END) AS max_observable_answer, MIN(CASE WHEN r.review_answer_timestamp >= '2018-12-01 00:00:00' THEN r.review_answer_timestamp END) AS min_future_answer FROM `commerce_dw_cand_g514423729791`.dwd_fact_review r WHERE r.review_answer_timestamp IS NOT NULL AND r.review_creation_date IS NOT NULL",
+    "sql_sha256": "923a7779d0f8536434bd6c96f6607a3bdc122a80377701874d8b3cc97bb60523",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_review"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "2cf81c236c305acd4b65404dcd33ddd550d3cbe5af790b108f82708755ed00a1"
+   }
+  ]
+ },
+ "data_provenance": "readonly_factory:REAL_DW",
+ "params": {
+  "interval": "wilson_95",
+  "low_n": 30,
+  "start": "2016-09-01",
+  "as_of": "2018-12-01"
+ },
+ "as_of": "2018-12-01",
+ "as_of_ts": "2018-12-01 00:00:00",
+ "window": {
+  "end_exclusive": "2018-12-01",
+  "right_open": true,
+  "cutoff_convention": "order_delivered_customer_date < as_of 00:00:00 (actual TIMESTAMP, half-open)",
+  "requested_start": "2016-09-01",
+  "effective_start": "2016-09-01",
+  "interval": "wilson_95",
+  "low_n_rule": {
+   "rule": "low_n_rule_v1",
+   "min_rated": 30,
+   "source": "config/metrics/commerce_metrics_m4_v1.json cohort_rules.low_n_rule"
+  },
+  "group_rule": "late/on_time per signed m4_v_order_scope.late_group (m13_eligible date-validity rule; natural-day comparison)",
+  "review_event_policy": "review_event_v1",
+  "no_future_leakage": "purchase_ts < as_of AND delivered_ts < as_of AND review creation & answer both < as_of (half-open)",
+  "causality": "observational association only; no causal claim"
+ },
+ "populations": {
+  "on_time": {
+   "orders_total": 89936,
+   "rated_orders": 89443,
+   "unrated_orders": 493
+  },
+  "late": {
+   "orders_total": 6534,
+   "rated_orders": 6381,
+   "unrated_orders": 153
+  }
+ },
+ "exclusions": {
+  "m13_exclusion_reasons_is_delivered": {
+   "eligible": {
+    "1": 96470
+   }
+  },
+  "n_delivered_on_or_after_asof": 0,
+  "n_delivered_missing_ts": 8,
+  "first_delivered_on_or_after_asof": null,
+  "review_event_exclusions": {
+   "observed/valid_score": {
+    "n_review_rows": 96353,
+    "n_orders": 95824
+   }
+  },
+  "note": "groups are m13_eligible; review events: unknown_timestamp / date_contradiction / future_event are counted, never silently dropped; only observed valid-score events feed the D04 representative"
+ },
+ "review_event_policy": {
+  "version": "review_event_v1",
+  "observed_iff": "review_creation_date AND review_answer_timestamp both known AND creation <= answer AND both strictly < as_of 00:00:00",
+  "known_time": "the score/comment is observed at the RESPONSE (answer) event time; questionnaire creation time alone is NOT a known time for the score",
+  "exclusions": [
+   "unknown_timestamp (creation or answer NULL)",
+   "date_contradiction (creation > answer)",
+   "future_event (creation or answer on/after as_of)"
+  ],
+  "no_fallback": "no fallback invents a known response time; excluded events are counted, never silently dropped",
+  "ordering": "eligibility applied BEFORE the signed D04 ordering (score_valid=1, nonnull-answer priority, answer DESC, review_key DESC); an earlier eligible answer survives a later ineligible future answer",
+  "view_usage": "m4_v_order_scope used only for order/logistics dimensions; its whole-history score fields are never read as an as_of rating source"
+ },
+ "review_boundary": {
+  "n_creation_eq_asof": 0,
+  "n_answer_eq_asof": 0,
+  "n_creation_date_granular": 99139,
+  "n_review_rows_known": 99224,
+  "max_observable_answer": "2018-10-29 12:27:35",
+  "min_future_answer": null,
+  "note": "events with creation or answer EXACTLY at as_of 00:00:00 are excluded by the strict '<'; creation timestamps are date-granular (== midnight) in this DW, so a real exact-midnight instance exists only for creation; an answer exactly at midnight has no real instance (synthetic fixture only)"
+ },
+ "groups": {
+  "on_time": {
+   "numerator": 8289,
+   "denominator": 89443,
+   "rate": "0.09267354628087161656026743289",
+   "wilson_lo": 0.09079064560152939,
+   "wilson_hi": 0.09459143372493403,
+   "orders_total": 89936,
+   "unrated_orders": 493,
+   "bad_rate_pp": "9.267354628087161656026743289"
+  },
+  "late": {
+   "numerator": 3983,
+   "denominator": 6381,
+   "rate": "0.6241968343519824478921799091",
+   "wilson_lo": 0.612241941899808,
+   "wilson_hi": 0.6360022800158849,
+   "orders_total": 6534,
+   "unrated_orders": 153,
+   "bad_rate_pp": "62.41968343519824478921799091"
+  }
+ },
+ "bad_rate_difference_pp": "53.15232880711108313319124762",
+ "interval": {
+  "method": "wilson_score_95",
+  "z": 1.959963984540054,
+  "note": "single-group intervals only; no interval for the difference is computed"
+ },
+ "low_n_rule": {
+  "rule": "low_n_rule_v1",
+  "min_rated": 30,
+  "source": "config/metrics/commerce_metrics_m4_v1.json cohort_rules.low_n_rule",
+  "exploratory": false,
+  "groups_below_min": []
+ },
+ "causality": "observational association between delivery lateness and bad-review rate; no causal claim",
+ "verification": [
+  {
+   "check": "on_time_orders_match_independent_control",
+   "ok": true,
+   "view": 89936,
+   "control": 89936
+  },
+  {
+   "check": "on_time_rated_match_independent_control",
+   "ok": true,
+   "view": 89443,
+   "control": 89443
+  },
+  {
+   "check": "on_time_bad_match_independent_control",
+   "ok": true,
+   "view": 8289,
+   "control": 8289
+  },
+  {
+   "check": "late_orders_match_independent_control",
+   "ok": true,
+   "view": 6534,
+   "control": 6534
+  },
+  {
+   "check": "late_rated_match_independent_control",
+   "ok": true,
+   "view": 6381,
+   "control": 6381
+  },
+  {
+   "check": "late_bad_match_independent_control",
+   "ok": true,
+   "view": 3983,
+   "control": 3983
+  },
+  {
+   "check": "groups_partition_eligible",
+   "ok": true,
+   "groups_total": 96470,
+   "eligible_exclusions": 96470
+  },
+  {
+   "check": "rated_within_total",
+   "ok": true
+  },
+  {
+   "check": "bad_within_rated",
+   "ok": true
+  },
+  {
+   "check": "observed_valid_score_orders_equal_sum_rated",
+   "ok": true,
+   "observed_valid_score_orders": 95824,
+   "sum_rated": 95824
+  },
+  {
+   "check": "review_event_rows_partition",
+   "ok": true
+  }
+ ],
+ "source_facts": {
+  "log_exclusions": [
+   {
+    "reason": "eligible",
+    "is_delivered": 1,
+    "n": 96470
+   }
+  ],
+  "log_time_travel": {
+   "n_delivered_missing_ts": 8,
+   "n_delivered_on_or_after_asof": 0,
+   "first_delivered_on_or_after_asof": null
+  },
+  "log_review_exclusions": [
+   {
+    "event_status": "observed",
+    "score_class": "valid_score",
+    "n_review_rows": 96353,
+    "n_orders": 95824
+   }
+  ],
+  "log_review_boundary": {
+   "n_creation_eq_asof": 0,
+   "n_answer_eq_asof": 0,
+   "n_creation_date_granular": 99139,
+   "n_review_rows_known": 99224,
+   "max_observable_answer": "2018-10-29 12:27:35",
+   "min_future_answer": null
+  }
+ },
+ "rows": [
+  {
+   "late_group": "late",
+   "orders_total": 6534,
+   "rated_orders": 6381,
+   "bad_1_2_orders": 3983
+  },
+  {
+   "late_group": "on_time",
+   "orders_total": 89936,
+   "rated_orders": 89443,
+   "bad_1_2_orders": 8289
+  }
+ ],
+ "_cli": {
+  "argv": [
+   "--tool",
+   "logistics_compare",
+   "--start",
+   "2016-09-01",
+   "--as-of",
+   "2018-12-01"
+  ],
+  "tool": "logistics_compare",
+  "params": {
+   "start": "2016-09-01",
+   "as_of": "2018-12-01"
+  },
+  "exit_code": 0,
+  "mode": "stdout",
+  "rows_in_result": 2,
+  "rows_written": null,
+  "rows_truncated": false,
+  "out_file": null
+ }
+}

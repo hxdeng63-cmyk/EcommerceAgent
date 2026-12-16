@@ -1,0 +1,20 @@
+身份：原生 DSH-pro 实施者 A。该任务文件仅为待派发计划；收到 root 明确派发后才能实施当前阶段，不能自行推进下一阶段。
+你不是唯一在仓库工作的 Agent；不得回滚、覆盖他人的修改，需兼容既有成果。本阶段只拥有下述新增模块与阶段报告；原始技术方案、旧5dirty、冻结179、M5已批指纹一律不改。
+旧5dirty=agent/llm.py、api/server.py、prompt/prompts.yml、tools/db_tools.py、tools/ragflow_tools.py。agent/main_agent.py不属这五件，但本批同样不改。不得修改全局模型配置、依赖版本、密钥、旧服务8772及共享Doris/RAGFlow。
+复用现有已验证Commerce生产组合v3与持久TaskStore/Worker，不复制统计结果、不允许自由SQL、不按turn换namespace/nonce绕过同题去重。
+范围：当前U1阶段；新增U1文件可以后续合法演进，但须归档变更前后SHA、影响和新审查覆盖；历史审批不得被默默失效。冻结旧件需要改时先报告具体必要性，当前任务不能直接改。
+交付 docs/implementation/<阶段>/execution_report.json 和同目录说明：实际session/turn、changed_files、具体命令、退出码、证据原始路径及SHA、真实/fixture/历史复用分类、失败、未完成项、所有权、ready_for_review。
+不能仅靠成功截图/手写dict/自报pass；执行真实集成边界并保留失败分母。没有实际调用就写未调用；不读取/输出密钥与私有思维链，不把DSH施工会话当产品Agent。
+完成后停止写入并结束实际回合，等不同会话独立审批；失败仅按原审查者发现定点修复。不得提交git/push、清空数据、重启旧服务或在本阶段之外施工。
+
+U1-00正式用例采用后，本阶段报告须回填 docs/implementation/runtime/U1_case_freeze_adoption.json 与 evaluation/unified/cases/freeze_manifest.json 的SHA及文件/逐例比对；正式48例/判据不可因结果修改，dev单列。
+当前阶段：U1-02 统一Supervisor与三个专业能力
+所有权：新增 agent/unified/supervisor.py、specialists.py、tool_policy.py、model.py、budget.py；必要只读knowledge/search适配；docs/implementation/U1-02/
+任务：
+新增可注入create_deep_agent工厂，沿用旧骨架主Agent+3专家模式，不能调用旧get_main_agent硬编码工具表。
+三能力=commerce_analysis_agent/现有Graph、business_knowledge_agent/现有核心3类28条与registry只读、web_research_agent/Tavily只读搜索与允许抓取。
+模型用独立有界BaseChatModel，沿用现有provider/model/秘密读取方式，不复用600s多层重试旧实例；CommerceModel不能作bind_tools模型。hidden retries关闭；请求发送前共享预算扣账。通过现有model/planner注入接缝使用本批新有界Commerce传输适配；统一BaseChatModel和既有Commerce Planner路径都在实际HTTP前扣同一个turn预算（跨线程安全），含失败/重试。新适配可复用draft/repair流程并覆盖单次传输；不改旧模型/连接器或做全局monkeypatch。
+父层与每个显式子agent分别挂自动ToolPolicy。task仅允许3个指定subagent_type，general-purpose运行前硬拒；专家层不允许再次task扩散。默认虚拟文件工具如保留必须限StateBackend，禁execute/真实文件副作用/自由SQL/RAG管理工具。包括同步异步以及同响应多toolcall均验证，不能用prompt代替。
+回合上限：Commerce<=2次、knowledge<=1、research<=1；框架toolcall总<=12；实际chat请求总<=12，子限额supervisor4/knowledge2/research2/Commerce每子任务2；以实际底层尝试计数、含失败。状态轮询不耗LLM但仍有轮询频率/总时限。
+connect<=5s、read<=30s、回合180s截止后停止新请求与等待并协作取消；在途远端未被强制终止必须如实标记和追踪。运行资源不进checkpoint。
+验收门槛：三能力均真可调用；允许名单父子全覆盖、GP不可达、越权无真实IO；预算在请求前生效，无隐藏重试；路由失败不伪装成功。

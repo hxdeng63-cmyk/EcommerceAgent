@@ -1,0 +1,10 @@
+当前仅M5-02双业务适配层，执行者A。先读M5_common_execute、本批方案、00最终契约/能力清单与01最终知识接口/独立pass。你不是唯一参与者，不撤销他人修改。前置未pass不得动本阶段。
+所有权新services/commerce_facade.py、commerce_reports.py、commerce_contracts.py（与00 JSON契约一致的业务验证/模型，不改00原件）、必要本前缀分步组件、scripts/smoke/commerce_plan_query.py、tests/commerce/test_facade_*、docs/implementation/M5-02/。不得改D07/M4已批代码、旧Agent/API/五userdirty/已有view或注册表、数据库数据与权限。
+实现结构化合法QueryPlan→两业务链：monthly按实际catalog键精确路由MonthlyAnalyzer，条件与question_key固有范围一致，不把不支持月份套到相近模板；logistics复用公共cohort/evidence_count/candidates/retriever/版本与引用校验，输入来自用户参数，严禁load_frozen_cases/run_case/run_boundaries/run_report或oracles作为生产路由。runtime只用受控只读客户端，不import db_tools、不root/MySQL回退，不接任意SQL字段。
+monthly不能静默忽略用户给的州/品类/window/metrics等条件：只有实际catalog模板支持且完全匹配才执行；否则clarify/unsupported或明确拒绝，不能给全量结果却标成SP/某品类结果。参数月份只映射到真实支持键；intent必须与键实际intent一致，不能只看enum合法。真实开发负例应覆盖这些忽略参数风险。
+必须同时提供可给后续Graph复用的分步协议/函数：能力解析、SQL统计、评论候选、范围内RAG、确定性分析、证据/快照校验、报告/图表数据生成；facade顺序调用它们构成CLI链。不能把全部逻辑封死成一个黑盒，后续Graph不得执行完后伪造分阶段进度。分步输入输出安全可序列化；连接/凭据/SDK对象不进报告/state。资源工厂/观察回调/取消检查可通过独立runtime context传入，不侵入已批模块。
+全量订单统计与raw评论筛选分开；M16按D04代表评分，不能MAX。多品类EXISTS去重；零月合法COUNT0/SUMNULL归零与SQL错误区分、率NULL、任一组rated<30探索；全量raw评论/loaded_sanitized_nonempty/<=800 indexed分列，不伪造全量正文非空数；无评论证据不能标完整物流已核。报告级开始/结束D6+corpus/index+知识版本快照一致，引用逐条key/order/doc/chunk/源正文/hash/版本有效，失败不出成功报告。
+Report/ChartDataset遵00契约。金额BRL/数量/比例/百分点单位明确，图表只用同一已核数字源；不LLM重算，不绘未经支持预测/利润等。PT原文不假译，引用/SQL/过滤/分母/版本/覆盖/局限齐备。输出新目录，默认不覆写已冻报告。
+用独立源oracle/已批正确数值核真实月度与物流CLI（至少两链、零月、低n、州/月份/品类及多品类边界），expected不是被测模板生成；未变已有证明按SHA引用，不重复ETL。本阶段不做生成LLM规划，说明结构化入口成功非NL准确率。只读开发用例目录（若准备好），不得读Temp/m5_independent_cases/acceptance作开发调参。
+正式采用的开发输入是evaluation/commerce/cases/development/cases.json，根采用记录runtime/M5_case_adoption.json；禁止读取evaluation/commerce/cases/acceptance及其24题期望作调参。Temp旧草案不是当前契约输入。你已完成Temp/m5_facade_preflight/preflight.json/.md，可核SHA复用；单月/多月/月份window兼容策略据实际公共接口明确拒绝或确定性支持，不静默扩范围。原M4公开源oracle可做相关开发数字校验，不能加载验收case路由。
+有意义的字段/拒绝/全链引用/版本与结果测试；源码稳定后真实跑并生成当前索引，旧件改前存档，报告ready结束由root独立审批，不开始03。

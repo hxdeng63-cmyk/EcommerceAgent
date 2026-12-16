@@ -1,0 +1,46 @@
+--- r1_archived/services/knowledge_bundle_selector.py
++++ r2/services/knowledge_bundle_selector.py
+@@ -34,10 +34,30 @@
+ from pathlib import Path
+ 
+-REPO = Path(__file__).resolve().parents[1]
+-for _p in (str(REPO),):
+-    if _p not in sys.path:
+-        sys.path.insert(0, _p)
+-
+-from agent.unified.contract import conversation_tasks_db_path, validate_conversation_id  # noqa: E402 — 既有 ID/路径规则
++# RC8/NB-3（revision2）：live 原件用 REPO = parents[1] 并把 live 仓库根插入 sys.path 以导入 agent.unified.contract。
++# 候选副本**绝不**把 candidate_source 根（或任何目录）插入 sys.path；live 只读契约模块按文件路径 importlib 装载，
++# live 仓库根由调用方**显式**传入（kb514_reviews 命名空间之外的行为与 live 原件逐字一致；legacy/kb514 校验未削弱）。
++REPO = None   # candidate: no implicit live root
++
++
++def _bind_live_repo(repo) -> Path:
++    """显式绑定 live 仓库根（只读契约模块来源）；调用方未显式给出 → 拒绝（不按本文件位置推断）。"""
++    global REPO, conversation_tasks_db_path, validate_conversation_id
++    rp = Path(repo).resolve(strict=True)
++    if not (rp / "agent" / "unified" / "contract.py").is_file():
++        raise PinRefused("LIVE_REPO_INVALID", "agent/unified/contract.py not found under the explicit repo")
++    import importlib.util as _ilu
++    name = "m6_candidate_agent_unified_contract"
++    spec = _ilu.spec_from_file_location(name, str(rp / "agent/unified/contract.py"))
++    mod = _ilu.module_from_spec(spec)
++    sys.modules[name] = mod                      # dataclass/frozen requires the module be registered under its __name__ before exec
++    spec.loader.exec_module(mod)
++    conversation_tasks_db_path = mod.conversation_tasks_db_path
++    validate_conversation_id = mod.validate_conversation_id
++    REPO = rp
++    return rp
++
++
++conversation_tasks_db_path = None
++validate_conversation_id = None
+ 
+ TURNS_DB_NAME = "unified_turns.sqlite"
+@@ -159,4 +179,6 @@
+ 
+ def _db(conversations_root: str | Path, conversation_id: str, *, create: bool) -> tuple[sqlite3.Connection, Path]:
++    if validate_conversation_id is None or conversation_tasks_db_path is None:
++        raise PinRefused("LIVE_REPO_NOT_BOUND", "call _bind_live_repo(<explicit live repo>) first; candidate never inserts a path into sys.path")
+     cid = validate_conversation_id(conversation_id)              # 非法 conv id → IdFormatError（不产生副作用）
+     root = Path(conversations_root).resolve()

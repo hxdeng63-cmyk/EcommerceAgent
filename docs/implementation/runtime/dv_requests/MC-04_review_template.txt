@@ -1,0 +1,19 @@
+你是同一原独立原生DSH-flash，独立审MC-04候选v3的M12/M14/M17/M20四指标，非最终版本发布。先读真实API/CLI/源码/报告再调用，不猜符号。你与别人共享仓库，不改/回滚他人文件，不改作者源码/catalog/测试/报告及历史审批。只写docs/implementation/reviews/MC-04-review-1.json/.md和Temp/mc_review/MC-04/review1/**。禁止DDL/DML/active/GRANT/KB/网络变更/服务重启/重嵌，只读显式限定候选库，不输出凭据/原评论。
+
+用户最新范围是开发机可用V1.0.0，先读技术文档/CommerceAgent_V1.0.0_开发机交付与验收约定_2026-12-14.md及runtime/DEV_V1_RELEASE_SCOPE_20261214.json（末尾绑定）。生产部署/DNS长期韧性不是本机版本前置，不为此否决本批候选模块。后续本机默认入口20/20、真实检索、版本组合与回退仍必做；当前local_default_metric_coverage=8/20，legacy production_metric_coverage=8/20，integration_pending=true、production_deployment_required=false、local_release_approved=false、activation_approved=false。只批准本批真实实现，不称本机已经18/20或全项目完成。
+
+版本与历史：固定commerce_dw_cand_g514423729791、完整DV514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0，manifest bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2，上游MC01 revision3合同eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd；独立catalog SHA重算，不能只是catalog自比自。4源演进精确旧字节见runtime/MC-04_pre_dispatch_source/manifest.json SHA664027915e3595031dea2d1a590fb9084c4c4358fcfb798c0e9abe50f1bf0675，MC03历史指纹仅这4路径用归档满足，其余核当前字节。root verify_mc04.py已绑定原链。旧v1/v2 catalog与全部A/B测试原字节保留，defaultv1 A3、v2 A+B、v3 A+B+C=10，profile隔离先于连接；新增review来源及CTE都必须真正限定候选库，受控只读。
+
+1) M12配送时长：delivered、两时间有效且非负，按下单日窗口；duration_caliber ts_precise默认/ natural_day，分别TIMESTAMPDIFF SECOND/86400.0与DATEDIFF，输出days且有效样本数/总量可复算。全窗同总体n96470：ts12.558217098051976、natural12.496848761272934（按真实DB精度使用合理明确容差）；不要用全状态宽总体12.497336125046644/n96476代替。空集AVG=NULL；核month加权聚合，不平均月均值。
+root源码预读关注：作者把M12月加权差异归为“双精度累计舍入”，但SQL是SUM(整数秒)/86400.0，可能是Doris DECIMAL除法的固定scale截断；独立核实际SQL返回类型/精确整数总秒对照，不凭宽容差和自报成因直接认可。明确支撑总量是否精确、误差上界/输出说明，必要时建议返回整数总秒或显式高精度表达式。另query的AVG分支在value=NULL时设置raw_null=true，最终却输出empty_set_coalesced_per_contract=true；实际M12并未coalesce，需判定该provenance标记的真实性。正常列缺陷，不抹掉实际通过的业务数值。
+2) M14准时：delivered且m13_excluded_reason IS NULL，与M13同late_flag同分母；全窗89936/96470、迟到6534互补。零分母value=NULL，不得含8条日期缺失记录；核同窗month/标量/分子分母。
+3) M17差评：score_valid评价行，review_score<=2，按review_creation_date提交日，唯一键review_key不能用review_id随意去重；June452/3440，核full；不要按订单购买日或联接造成扇出。
+4) M20评论覆盖：同有效评价行、提交日；body_text默认，message非NULL且TRIM非空，any_text可含非空标题。full body40968/99224、any42697/99224，June body1428/3440；与DS02资格42687/800索引/M19分类覆盖分列。零分母NULL；对仅标题/空白用受控fixture或只读聚合，勿输出原文本。
+
+独立实测C4最小正向集：full/June、M12双口径和样本量、M20双口径、每类必要month和真实空窗；相关月重聚合/互补/提交日对照，避免全组冗余。真实输出即时持久化，必须含rows、SQL/hash、绑定窗口参数、完整db/DV/catalog/manifest/upstream SHA及实际错误。不要再出现局部calls列表未写out导致结果calls=[]。尝试失败保留原件，不覆盖。M12可比较总秒数/总自然天/有效n，M14/17/20分子分母和单位fraction全精度。
+
+复用已过旧A/B真实SQL数值；无DB重编译原签收14条A准确参数/窗口并对已签SQL逐字节核等，再核B既有已签SQL不变。只1个旧指标真实smoke即可。只运行相关A/B/C测试，不重跑旧53/48/MC01全探针。历史M09 NULL组潜在缺陷已按固定DV空键0限制，本批不许谎称通用NULL排除。受控fixture应经真实query/_ratio_row/真实装配路径，不能复制算法作为唯一验证。
+
+负向最小集实际计算factory调用次数：v1/v2请求C、未知profile、非法日历/窗口/枚举、C指标非法参数、未实现维度、注入/目标库/任意SQL参数、错warehouse身份。可复用未变旧证据并明确不新计覆盖；新增profile/新参数安全必须实测，不拿没有执行的项目计pass。每个case结果独立记录，case数与factory计数区分。不可暴露catalog设计允许但尚未实现维度，不按多品类扇出支付/订单粒度。
+
+JSON唯一key：stage MC-04/review_id MC-04-review-1/verdict、真实reviewer_session/actual_turn23/producer_session/producer_actual_turn13、report_sha256/stopped_manifest_sha256、local_default_metric_coverage=8/20、production_metric_coverage=8/20、production_deployment_required=false、integration_pending=true/local_release_approved=false/activation_approved=false、candidate_metrics_implemented仅本批M12/M14/M17/M20、checks/blocking_findings/non_blocking_findings/limitations/fingerprints。自有独立验证脚本、每份实际结果JSON、停写清单、范围决定绑定SHA；逐项实算不编造。判定缺陷正常fail最小修复，原作者改后你复核。写完停写，root签收后才下一批。

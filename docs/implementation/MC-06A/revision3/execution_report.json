@@ -1,0 +1,76 @@
+{
+ "stage": "MC-06A",
+ "revision": 3,
+ "title": "MC-06A revision3：review-1 三阻断闭合——先观测后写/权威执行目录/测试 scratch 隔离",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 19,
+  "basis": "本会话第 19 个实际回合（…MC-06A=17-18；本轮=19）。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "gate": {
+  "review1_fail": "docs/implementation/reviews/MC-06A-review-1.json（f52acb23… 复验一致——Flash actual28 正式 fail；探针 27）",
+  "root_rejection": "docs/implementation/runtime/MC-06A_review1_root_rejection.json（891fe982… 复验一致——澄清优先：禁 --confirm-replay；ABORTED 不自动重导；NONE≠首次；网络错误≠不存在；R5 SQL 哈希重算≠产品已实现逐条校验【本轮已产品实现】）",
+  "source_authorization": "docs/implementation/runtime/MC-06A_revision3_source/manifest.json（e2b2573b…——两源演进授权：m19_rules_build.py/test_m19_rules_build.py）",
+  "incident_respect": "两 mock fixture（journal.jsonl/ready_aaaabbbbcccc.json）审批期间变更按 root incident 双哈希披露保留——本轮不假装修复旧 SHA、不触碰；m19_rules.py 与两 config（2127d8d5…/2729b705…）字节不变（复验）"
+ },
+ "block_dispositions": {
+  "BLOCK-1_blind_replay": {
+    "fix": "先观测后写状态机（产品实现，非 --confirm-replay 绕过）：precheck SHOW TRANSACTION（观测异常→OBSERVATION_FAILED 零写返回；PREPARE/COMMITTED/UNKNOWN_FORMAT→仅观测 NOT_READY 零 CREATE/INSERT；ABORTED→FAILED 零写·不自动重导【重建须另 root 批准新 run/label】）；VISIBLE→只读恢复验证绝不重发 INSERT；NONE→须【journal 无既往写尝试 AND 目标表不存在】才执行一次（任一不满足→NONE_WITH_PRIOR/NONE_TABLE_PRESENT 零写）；执行后观测：ABORTED→FAILED；非 VISIBLE→NOT_READY；VISIBLE→完整验证→READY",
+    "tests": "PREPARE/COMMITTED/UNKNOWN_FORMAT/ABORTED/观测异常/表存在无事务/NONE+既往尝试→全部零写（writes==[] 断言）；fresh→恰 1 INSERT+2 CREATE→READY；VISIBLE 恢复→零 INSERT；post-insert ABORTED→FAILED 无 READY"
+  },
+  "BLOCK-2_ready_dir_binding": {
+    "fix": "权威执行目录=固定公式 Temp/mc_author/MC-06A/exec/run_<run12>（唯一位置）：--journal-dir 非 canonical→execution_dir_not_canonical 连接前拒；指向冻结区（revision1/2/3）→execution_dir_frozen_area 拒；grant 增列 execution_output_dir 逐项比对；READY 查表以权威目录（不随 --journal-dir 漂移）；verify 真实性核验=实际父 manifest 字节+内容/规则 SHA/契约 SHA/代码 map（非计划自报）+语句 SHA 逐条重算与 grant 比对；READY 发布须 root 执行授权收据（--grant）——无收据只读核验返回 VERIFIED_UNAUTHORIZED_NO_READY 不冒充已授权构建；verify 零 DML/DDL",
+    "tests": "换目录同 run/冻结区/改 grant 输出/READY 重写→具体拒绝码；verify 无收据不发布/有收据发布/坏数据 VERIFICATION_FAILED；SQL SHA 篡改→grant_binding_mismatch"
+  },
+  "BLOCK-3_fixture_isolation": {
+    "fix": "测试 scratch 迁至专用非冻结根 Temp/mc_author/MC-06A/scratch/<TestClass>（函数 DI 局部根，setUp 建/tearDown 清）；不再写 revision2/testfixtures；双跑验证：全套运行后两冻结 mock 文件 SHA 不变（测试内断言+独立双跑实测 True）；无 --skip-auth/无全局后门（DI 仅 _connect_fn 参数）"
+  }
+ },
+ "real_readonly_dryrun": {
+  "run_id": "0c0ffee06a06（合法 12 hex）",
+  "results": "full 40968/5079/5391；June 1428/139/147；SQL/Python 等价 true（root 52c69545 权威基线全中）",
+  "invariant": "rowset_hash=17979475d27d314bea305b29cc510afc977ffa397e3cbdb07e73b79b116f222d（与 17/18 轮一致——规则/父数据未变；未重扫语料：完整业务值按同 SQL+DV+规则 SHA 复用）",
+  "plan": {"file": "Temp/mc_author/MC-06A/revision3/m19_execution_plan_0c0ffee06a06.json",
+            "plan_sha256_canonical": "ef106fbd4f212b13091359cfcc8c2a068fee245926ddd7a324ae27a644d5be9f",
+            "grant_fields_now": "增 execution_output_dir（canonical 公式）——其余绑定面沿 revision2"},
+  "cli_real_probes": "verify→NOT_BUILT（真实目标未建）；execute 无 grant→execute_requires_grant exit2 零触库；Doris 4.1.5+官方事务研究按原 SHA 引用"
+ },
+ "tests": {
+  "stage_only": "25/25（test_m19_rules_build 单模块——未重跑旧 67 全家）；FakeDb=受控模拟声明（SHOW TRANSACTION 实际列 TransactionStatus；canned 行集/可配置状态/观测异常）——非真实 Doris",
+  "frozen_invariance": "双跑测试→revision2 两冻结 mock SHA 不变（真实实测）"
+ },
+ "process_defects_fixed": [
+  "_target_exists 库级误判→表级 _target_table_exists（fresh 判定失真根因）",
+  "执行后 ABORTED 分支缺失（落 NOT_READY）→显式 FAILED rc4",
+  "冻结区标记 Windows 反斜杠不匹配→分隔符归一",
+  "FakeDb June 分支反引段取错（split[1]→[3]）；测试 PREPARE/ABORTED 语义误用 insert_txn_status→precheck_txn"
+ ],
+ "mock_incident_position": "两 mock fixture 变更为 root 在档 incident（含审查方 actual27 触发链，如实）；本轮测试零触碰；不伪造恢复",
+ "coverage": {
+  "m19_implemented": false,
+  "m19_ddl_executed": false,
+  "database_write_grant_issued": false,
+  "signed_candidate_metrics_unchanged": 11,
+  "local_default_metric_coverage": "8/20",
+  "legacy_production_metric_coverage": "8/20",
+  "production_deployment_required": false,
+  "local_release_approved": false,
+  "activation_approved": false,
+  "full_project_complete": false
+ },
+ "scope_compliance": {
+  "changed": ["services/commerce_metric_expansion/m19_rules_build.py（授权演进）", "tests/commerce_metric_expansion/test_m19_rules_build.py（授权演进：scratch 迁移+新状态/目录用例）", "docs/implementation/MC-06A/revision3/**", "Temp/mc_author/MC-06A/revision3/**（含 scratch 一次性清理区）"],
+  "not_changed": ["m19_rules.py（字节复验）/两 config（2127d8d5…·2729b705…）", "engine/catalog/cli/init/四 catalog/旧 67 测试", "首轮 39/revision2 报告·真实 dryrun·计划·日志·失败探针（含两 mock 现状）", "Doris/KB/active/GRANT/网络（零写零重启）；未 git commit/push"],
+  "others_changes_untouched": true
+ },
+ "blocking_findings": [],
+ "evidence_manifest": "docs/implementation/MC-06A/revision3/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停；交同 Flash 实际 29 复审（三阻断差异）；通过+root 签收后才发真实执行 grant（MC-06B）。"
+}

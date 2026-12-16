@@ -1,0 +1,89 @@
+{
+ "stage": "MC-01",
+ "revision": 3,
+ "title": "MC-01 revision3：合同工件根因修复——自包含机器可判合同 v2 + 独立维度/关联语义 + 本轮工件验证器",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 9,
+  "basis": "本会话第 9 个实际回合（DV-04=1-6；MC-01 rev1=7/rev2=8；本轮=9）。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "implemented_metric_coverage": "8/20",
+ "trigger": {
+  "root_findings": "docs/implementation/runtime/MC-01_review2_root_contract_findings.json（MC-01-ROOT-CONTRACT-1/2）",
+  "root_rejection": "docs/implementation/runtime/MC-01_review2_root_rejection.json（5811fd12… 复验一致）",
+  "numeric_review_untouched": "docs/implementation/reviews/MC-01-review-2.json（4c1c73f0… 复验一致，independent verdict=pass——Flash 18 数值文书原字节保留，结论不改；root 数值不争议已核）",
+  "originals_untouched": "原 25 停写文件（MC-01_stopped_manifest_r2.json e339c87a… 复验一致）与全部旧报告/SQL/审批/源代码不动"
+ },
+ "revision2_deficiencies_stated": {
+  "root_cause_fields": [
+   "defaults 继承合并后 M06/M08/M09/M14/M17/M18/M19/M20 共 8 项缺 source_columns",
+   "M09/M14/M19 无 source_relation；M06 的 source_relation 混列名与中文说明；M08 为嵌入 JOIN 的文字",
+   "M05 参数枚举值含中文说明后缀（『delivered（默认主口径）』）非稳定机器值",
+   "M05/M18 继承 defaults 的 category/seller 白名单与通用订单→明细/品类 join——支付行会被扇出重复金额且无分摊口径（ROOT-CONTRACT-1）",
+   "M06 order 口径运费无法经 N:M 品类桥分组；订单粒指标（M07/M12/M14/M17/M20）白名单含 category 属订单↔品类多对多未设计"
+  ],
+  "not_masked": "以上为 revision2 合同工件的真实缺口（root 补核发现），旧报告原字节保留不改写"
+ },
+ "contract_v2": {
+  "artifact": "docs/implementation/MC-01/revision3/metric_contracts_v2.json（schema_version=mc01-contract-v2）",
+  "generator": "Temp/mc_author/MC-01/revision3/gen_contracts.py——从 Temp/mc_author/MC-01/schema_probe.json 真实列型组装（杜绝手抄类型漂移）",
+  "relations_registry": "8 个稳定 relation_id（rel_order/rel_item/rel_payment/rel_review/rel_customer/rel_product/rel_bridge_cat/rel_review_theme）；7 个 REAL（表名+全列型直读 schema_probe）+1 个 FUTURE_SCHEMA（rel_review_theme：availability=FUTURE_SCHEMA，proposed_columns/proposed_primary_key 与真实列显式区别，不假称已存在）",
+  "per_contract": "12 项逐一显式 source_relations(alias/role)+joins(left/right 键/基数/用途)+aggregation(function/argument/grain/distinct_key/calibers)+population(predicates)+date_attribution(field+窗口)+validity+unit+zero_denominator+empty_set+parameters(enum 稳定机器值)+supported_dimensions+unsupported_dimensions+non_additive_dimensions+canonical_sql——不靠人脑从 SQL 推断缺字段；说明文字只存 notes/semantics，机器标识符与枚举满足 ^[a-z0-9_]+$",
+  "m19": "population.availability=FUTURE_UNAVAILABLE；拟建列类型标 proposed_type_not_in_schema 语义（relations 侧 proposed_columns）；数据建设前置保持"
+ },
+ "dimension_join_semantics": {
+  "M05_M18_payment": {
+   "rejected": ["category", "seller"],
+   "reject_reason": "支付行无明细/品类归属——join 订单→明细/桥将按行扇出重复金额，且无已批分摊规则；不重新定义为『关联品类支付额』偷偷改指标",
+   "supported": {"month": "p→o.order_purchase_timestamp（N:1，支付行粒保持无重复计金额）", "customer_state": "p→o→c（N:1）", "payment_type(M18)": "自有列分组维；支付粒度和=100%"},
+   "m18_partition": "分母=窗口+status_scope 全总体（不按 payment_type partition）；payment_type 仅展示筛选语义"
+  },
+  "M06_freight": {
+   "rule": "category/seller 仅 item_freight 口径（i.freight_value 明细粒，1:1 join rel_product/seller_id）；order_freight 口径禁止接品类桥（N:M 复制）——supported_dimensions.category.requires_caliber=item_freight 机器可判"
+  },
+  "M03": "category/seller 经明细粒归属（i.product_id→rel_product 1:1；i.seller_id 自有列）——不把订单桥接明细",
+  "M08": "category/seller 支持但仅分组 COUNT(DISTINCT customer_unique_id)+不可加（每组去重键 customer_unique_id；跨组重叠 Σ95789>93358）；customer_state 标 unsupported/deferred（customer_unique_id 跨州归属规则未设计）",
+  "order_grain_M07_M12_M14_M17_M20": "category/seller 全部 unsupported（订单↔品类/商家多对多无归属设计，白名单不承诺不成立组合）；M20 维度同 M17（评价→订单 N:1 后再 N:M 不成立）",
+  "designed_vs_promise": "规划可保留 designed/deferred 维度（显式 requires_caliber/deferred 标注），但白名单只承诺已成立组合——无偷换定义"
+ },
+ "validator": {
+  "script": "Temp/mc_author/MC-01/revision3/validate_contracts.py（仅读 Temp/docs 工件，不触生产，不连库）",
+  "receipt": "Temp/mc_author/MC-01/revision3/validator_receipt.json",
+  "positive": "48 项检查全过：12 项齐全+必填字段完整（A）/relation 可解析+真实表在 schema_probe（B）/join 列真实存在按 alias（C）/枚举机器值纯净（D）/支付类显式拒绝 category/seller+白名单不含（E）/M06 caliber 约束（E）/订单粒无品类（E）/FUTURE 只准 M19（F+G）/聚合列引用交叉核真实列型（H）",
+  "negative_fixtures": [
+   "N1 移除 rel_item.freight_value 真实列→拒绝（H_agg_col[M06]）",
+   "N2 M18 白名单塞 category+桥 join→拒绝（E_payment_reject/whitelist）",
+   "N3 M05 枚举混中文说明→拒绝（D_enum）",
+   "N4 M19 关系谎称 REAL 且表不存在→拒绝（B_real_table+G_m19_future）"
+  ],
+  "fixtures_note": "负向变体仅内存构造（未写库未写文件），非真实订单数据",
+  "capability_boundary": "静态结构校验（字段/标识/列型/FUTURE 范围/枚举/维度-关联一致性）；不执行 SQL、不做全量笛卡尔校验、不证明任意 SQL 语义；数值正确性依赖 revision2 与 Flash 复审已核证据"
+ },
+ "evidence_reuse_no_new_sql": {
+  "statement": "本轮零新真实 SQL——复用 schema_probe/canonical SQL/Flash18 的 8/8 定点结果；28/53/48/旧 8 指标未重跑",
+  "cited": ["revision2 canonical_sql_map（30 条目）与 targeted_verify（M12 三总体+Decimal 分解）", "revision2 metric_contracts 的 M19 distinct 分母/150% 受控反例/M20 双口径与 DS02 区分（全部沿用，无变化不重验）", "Flash18 independent verdict=pass（4c1c73f0…）"]
+ },
+ "implementation_plan_update": {
+  "per_file_list_retained": "revision2 报告的 9 接入点逐文件影响清单保留（引用不复制）",
+  "not_authorized": "当前未授权改动受保护 645 文件（含 config/metrics/commerce_metrics_v1.json 及全部已签链）——本轮零仓库/注册表/KB/网络/active/GRANT 变更",
+  "root_sequencing": "root 后续计划（按本轮任务书）：先在新增模块实现交易 3 指标（M03/M05/M06：新文件承载合同与查询，不动旧注册表）；其余批次同样先增后并；最后集中一次整合旧注册表/派生知识版本（避免每批重复触动固定 SHA 链与 m4 BASE_CONTRACT 钉死重签）",
+  "integration_prereq": "集中整合时须：旧字节见证+registry_version/data_version 递增+m4_doris_client BASE_CONTRACT 同批+d07/KB 派生重生成——届时按逐文件清单执行"
+ },
+ "blocking_findings": [],
+ "blocking_note": "本轮已闭合 ROOT-CONTRACT-1（维度/关联语义）与 ROOT-CONTRACT-2（机器可读完整度+验证器）；M19 数据建设前置不变（非合同质量缺陷）。root 签收尚未发生——若 Flash19/root 复核发现新合同结构问题，按新 blocking 处理。",
+ "data_construction_prerequisites_inherited": "M19 同 revision2（分类来源决策→dwd_fact_review_theme 建设→覆盖率首报；root 另批）",
+ "scope_compliance": {
+  "changed": ["仅 docs/implementation/MC-01/revision3/** 与 Temp/mc_author/MC-01/revision3/**（新文件）"],
+  "not_changed": ["原 25 停写文件/旧报告/SQL/审批/源代码（字节不动）", "仓库/注册表/KB/网络/active/GRANT（零变更）", "未开始 MC-02；无新真实 SQL"],
+  "others_changes_untouched": true
+ },
+ "evidence_manifest": "docs/implementation/MC-01/revision3/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停；交原 Flash actual19（只核新合同结构/维度/validator，不重算已核业务数值）；root 签收后再派实施。"
+}

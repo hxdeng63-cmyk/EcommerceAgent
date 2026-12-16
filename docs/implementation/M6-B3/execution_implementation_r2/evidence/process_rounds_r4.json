@@ -1,0 +1,73 @@
+{
+ "record_type": "m6_b3_r4_process_rounds",
+ "stage": "M6-B3",
+ "phase": "execution_implementation",
+ "revision": 4,
+ "producer_session": "session-97d04c99-5270-4a8a-b1b7-a1de45995953",
+ "actual_turn": 2,
+ "budget": {"max_verification_test_cli_probe_processes": 6, "serial_max_active": 1, "deadline_s_per_process": 600, "used": 6, "remaining": 0},
+ "counting_rule": "Counted = every explicitly launched source-verification / test / CLI / probe child process (the addendum's prospective budget for this author actual2). NOT counted (disclosed below anyway): file-edit tool hosts, read-only input inventory/SHA inspection scripts that execute no product code, the byte copy of the 29 sources, and the final PowerShell hashing step that writes evidence_manifest.json (no product code executed). No nested subprocess was started by any test (icacls mocked; RealDwCorpusTests excluded). Rounds #1-#6 were launched before the runner kept an append-only ledger, so their rows are reconstructed from the session transcript (PIDs as printed by the runner; start times are host-clock approximations, Asia/Shanghai); the runner-written process_log.json on disk is the last round's (#6). Future rounds are appended by combined_runner_r4.py.",
+ "rounds": [
+  {"round": 1, "kind": "source-verification", "argv": [".venv/Scripts/python.exe", "-B", "-  (stdin: ast.parse of all r4 .py files + import-by-path of 10 service modules + copy_only SHA re-check)"],
+   "pid": null, "pid_capture": "not captured (python stdin via pwsh host)", "start_local_approx": "2026-12-16T10:53+08:00", "elapsed_s": 0, "exit_code": 0, "deadline_s": 120, "deadline_hit": false,
+   "result": "29 files parsed (0 syntax errors); 10 service modules imported by path (no sys.path change); copy_only 11/11 identical", "code_change_before": "first full draft of the service modules", "genuine_previous_failure": false},
+  {"round": 2, "kind": "combined-runner (7 unittest suites in-process + production CLI probes + plan generation)", "argv": [".venv/Scripts/python.exe", "-B", "docs/implementation/M6-B3/execution_implementation_r2/evidence/combined_runner_r4.py"],
+   "pid": 56960, "start_local_approx": "2026-12-16T11:14+08:00", "elapsed_s": 3.44, "exit_code": 1, "deadline_s": 600, "deadline_hit": false,
+   "unittest": {"ran": 72, "failures": 1, "errors": 38, "skipped": 0, "ok": false}, "cli_probes_ok": false, "ok": false,
+   "failures": "runner temp-dir guard passed dir both positionally and by keyword (TypeError in every TemporaryDirectory user: 36 of the errors); metadata test lacked `import tempfile` (2 errors); `CANICAL` typo in m6_reviews_cli.build_plan (runner exception); one wrong slice assertion in the metadata test (1 failure)",
+   "code_change_before": "runner guard, import, typo, assertion", "genuine_previous_failure": true},
+  {"round": 3, "kind": "combined-runner", "argv": [".venv/Scripts/python.exe", "-B", "docs/implementation/M6-B3/execution_implementation_r2/evidence/combined_runner_r4.py"],
+   "pid": 38392, "start_local_approx": "2026-12-16T11:20+08:00", "elapsed_s": 6.088, "exit_code": 1, "deadline_s": 600, "deadline_hit": false,
+   "unittest": {"ran": 72, "failures": 2, "errors": 6, "skipped": 0, "ok": false}, "cli_probes_ok": false, "ok": false,
+   "failures": "provisioning digest() on a str (AttributeError); Adapters.monotonic default_factory evaluated to a float; execution-test resume fixture lacked sanitized_version; CLI test expected grant_required where the registry gate (null) correctly fires first; Operator.load returned failed states instead of a controlled refusal; release test built a second permit not listed in the registry; CLI probe expectation for the path-guard JSON (no status key)",
+   "code_change_before": "product + test fixes", "genuine_previous_failure": true},
+  {"round": 4, "kind": "combined-runner", "argv": [".venv/Scripts/python.exe", "-B", "docs/implementation/M6-B3/execution_implementation_r2/evidence/combined_runner_r4.py"],
+   "pid": 3220, "start_local_approx": "2026-12-16T11:24+08:00", "elapsed_s": 6.036, "exit_code": 1, "deadline_s": 600, "deadline_hit": false,
+   "unittest": {"ran": 72, "failures": 3, "errors": 3, "skipped": 0, "ok": false}, "cli_probes_ok": true, "ok": false,
+   "failures": "prove_one_chunk indexed SDK Chunk objects as dicts (added id_of); _receipt consumed the injected expiry clock (receipts now use the wall clock); provisioning test compared list vs tuple; operator test reused a fake admin that already had calls",
+   "code_change_before": "product + test fixes", "genuine_previous_failure": true},
+  {"round": 5, "kind": "combined-runner", "argv": [".venv/Scripts/python.exe", "-B", "docs/implementation/M6-B3/execution_implementation_r2/evidence/combined_runner_r4.py"],
+   "pid": 7872, "start_local_approx": "2026-12-16T11:27+08:00", "elapsed_s": 6.277, "exit_code": 1, "deadline_s": 600, "deadline_hit": false,
+   "unittest": {"ran": 72, "failures": 1, "errors": 2, "skipped": 0, "ok": false}, "cli_probes_ok": true, "ok": false,
+   "failures": "foreign-receipt probe used a permit without RF actions; fake RF lacked a chunks entry for the planted foreign doc; doc_chunked receipts carried no dataset_id (release KeyError) — product now records dataset_id on every chunk receipt",
+   "code_change_before": "product + test fixes", "genuine_previous_failure": true},
+  {"round": 6, "kind": "combined-runner (LAST EXECUTED)", "argv": [".venv/Scripts/python.exe", "-B", "docs/implementation/M6-B3/execution_implementation_r2/evidence/combined_runner_r4.py"],
+   "pid": 44956, "start_local_approx": "2026-12-16T11:31+08:00", "elapsed_s": 6.212, "exit_code": 1, "deadline_s": 600, "deadline_hit": false,
+   "unittest": {"ran": 72, "failures": 1, "errors": 0, "skipped": 0, "ok": false}, "cli_probes_ok": true, "ok": false,
+   "failures": "ReleaseAndSpotCheckTests.test_release_positive_idempotent_and_replays: the expired-authority sub-case used a fresh Adapters (empty receipts) so 'receipts_incomplete' fired before the expiry check — a fixture error, fixed after this round by sharing the receipts (dataclasses.replace) — NOT re-executed",
+   "scope": {"r4_files": 31, "exact_paths": true, "copy_only_identical": "11/11", "sys_path_unchanged": true, "pycache_dirs": 0},
+   "plan_generated": {"execution_plan_sha256": "52dc802f1406f65e84358f959de98c2d334997ea19db42a55470089e479a2b7b", "index_version": "8a31199bb3ef87d98ef2c91dd545177d663e4f1371c6fa910455f0df4c76ee70"},
+   "code_change_before": "product + test fixes", "genuine_previous_failure": true}
+ ],
+ "after_last_round_not_executed": {
+  "reason": "budget exhausted (6/6); root updated the prior_review_receipt at 11:17:13 (native review8 verdict fail, B-1..B-5) and instructed this author to incorporate the findings",
+  "product_changes": [
+   "m6_review_execution_v2.apply_load: the single per-batch guard and EVERY writer/reader adapter call now run inside one guarded block; a guard refusal or adapter exception yields a controlled state with receipts (stopped_<code> / failed_batch, error_type, mutation_attempted) — review8 B-5",
+   "m6_review_execution_v2.apply_index_map: same guarded-block discipline (controlled ExecutionRefused carrying the attempt state) — review8 B-5",
+   "m6_review_operator_v2.Operator.index: persists an index_map_attempt_failed receipt before the controlled refusal propagates — review8 B-5"
+  ],
+  "test_changes": [
+   "test_m6_review_execution_v2: test_b5_adapter_exception_in_later_batch_is_controlled_with_receipts (writer failure in batch 1; reader failure on batch 1 pre-read)",
+   "test_m6_review_operator_v2: test_b3_provisioned_file_profile_feeds_reader_and_writer_factories_with_injected_connector (FileProfileStore + mock ACL → actual make_reader_factory/make_writer_factory; r3 target shape → TARGET_INVALID)",
+   "test_m6_review_operator_v2: B-5 operator-level case (writer failure in a later batch → OperatorRefused failed_batch with both receipts retained)",
+   "test_m6_review_operator_v2: expired-authority sub-case now shares the receipts (dataclasses.replace) — the one failing test of round #6"
+  ],
+  "consequence": "the delivered tree's final state (4 files changed after round #6) is NOT verified by execution; execution_plan.json candidate_source_witnesses are stale for those 4 files. Before review9 / any grant: ONE combined-runner rerun (≈7 s) and ONE plan regeneration (m6_reviews_cli plan) are required."
+ },
+ "non_test_child_launches_disclosed": [
+  {"n": 1, "purpose": "SHA256 verification of addendum / parent scope / replacement brief (input inspection; no product code)", "exit": 0},
+  {"n": 2, "purpose": "inventory: 29 source SHAs, output dirs, runtime files, scope top-level keys (input inspection)", "exit": 0},
+  {"n": 3, "purpose": "scope condition text / readonly_access / witness counts (input inspection)", "exit": 0},
+  {"n": 4, "purpose": "static ast inspection of the installed ragflow_sdk 0.26 / mysql.connector 9.6 shapes (read-only; no import of product code)", "exit": 0},
+  {"n": 5, "purpose": "listing of prior r2/r3 outputs, briefings, probe scripts, review dirs (input inspection)", "exit": 0},
+  {"n": 6, "purpose": "r3 deliverable structures (input inspection)", "exit": 0},
+  {"n": 7, "purpose": "byte copy of the 29 sources into candidate_source_r4 + SHA re-check + frozen-corpus facts (the copy itself; read-only otherwise)", "exit": 0},
+  {"n": 8, "purpose": "edit host: run_provisioning documentary timestamps → wall clock (included one ast.parse of that file)", "exit": 0},
+  {"n": 9, "purpose": "edit host: CANICAL typo sweep over r4 .py files", "exit": 0},
+  {"n": 10, "purpose": "edit host: operator test line patch (included one ast.parse of the test file)", "exit": 0},
+  {"n": 11, "purpose": "classification of round-#2 failure causes from evidence/combined_summary.json (read-only)", "exit": 0},
+  {"n": 12, "purpose": "PowerShell Get-FileHash → evidence_manifest.json (artifact hashing; no product code executed)", "exit": 0}
+ ],
+ "real_connections": {"admin": 0, "db": 0, "rf": 0, "profile_env_reads": 0, "icacls_calls": 0, "nested_subprocesses_in_tests": 0},
+ "excluded_from_execution": {"RealDwCorpusTests (5 tests, copy_only test_m6_review_corpus_v2.py)": "would open the real f92 DW SELECT connection and create a temp dir under the old author's preparation tree — r4 forbids real DB connections and writes outside the author's scope; frozen accepted-corpus evidence (42687 / 22 batches / legacy-800 reconciliation) is reused, not rebuilt"}
+}

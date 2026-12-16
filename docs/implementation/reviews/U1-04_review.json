@@ -1,0 +1,123 @@
+{
+ "review_id": "U1-04-review-1",
+ "verdict": "pass",
+ "stage": "U1-04",
+ "review_scope": "U1-04 stage gate: real-result conservation (field-level binding to real disk commerce reports), tamper rejection (number/filter/unit/period/reference), mixed-request partial failure accuracy, background-vs-data-fact separation. U1-05+ not judged.",
+ "reviewer_session": "session-39801f0a-6649-41a9-829c-9761c8871f5c",
+ "reviewer_tier": "flash",
+ "actual_review_turn": 13,
+ "turn_boundary_evidence": "turnBoundary={openTurnStartSeq=1919, lastTurn=13} (measured)",
+ "execution_session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+ "execution_closed_turn": 14,
+ "execution_report": "docs/implementation/U1-04/execution_report.json",
+ "execution_report_sha256": "f51cab3a9dcc8ac14921cb305c48c940473c8d7a36ef023475ba7f7180e27e86",
+ "execution_report_bytes": 9129,
+ "author_evidence_verified": {
+  "real_integration_result.json": {
+   "sha256": "5019d29389d7c8a3...",
+   "ok": true,
+   "checks": "14/14",
+   "content_read": true
+  },
+  "fault_injection_result.json": {
+   "sha256": "1dabde18...",
+   "ok": true,
+   "checks": "12/12",
+   "content_read": true
+  }
+ },
+ "reviewer_adversarial_probe": {
+  "probe": "probe_adversarial.py exit 0 (30 checks) against REAL disk commerce report (140844 run, sha 1e380464..., chain monthly_ops, period 2018-06)",
+  "clean_binding": "m01/BRL/2018-06/source_field stats.monthly.executions[0].rows[0].revenue -> OK (Decimal exact + raw/4dp/pct same-source forms)",
+  "tamper_battery_9_exact_codes": [
+   "VALUE_TAMPERED (one digit)",
+   "UNIT_TAMPERED (BRL->count)",
+   "PERIOD_TAMPERED (2018-06->2018-07)",
+   "FILTER_TAMPERED (period mismatch)",
+   "FILTER_KEY_NOT_IN_REPORT (extra states)",
+   "REPORT_SHA_MISMATCH (one hex)",
+   "TASK_ID_MISMATCH (wrong child)",
+   "WRONG_SOURCE_FIELD (bad locator)",
+   "MISSING_SOURCE_FIELD (no data-face source)"
+  ],
+  "sql_fail_web_fill": "unlocatable source field -> WRONG_SOURCE_FIELD; compose_response verification_failed with numbers region EMPTY even with web evidence present; verify_response holds",
+  "mixed_request": "clean + tampered facts + kb part -> partial_failure; available_parts excludes commerce_part and includes kb_part; verified rows contain ONLY the clean value; NOT packaged as full success",
+  "narrative_scan": "unauthorized metric-adjacent number intercepted (UNAUTHORIZED_NUMBER_IN_NARRATIVE); causal verb without causal evidence intercepted; year-mention exception works; clean narrative publishes",
+  "evidence_separation": "KB and web saved as independent kinds (kb_version/entry_id vs title/url/retrieved_at/fetched_at/status); era classification distinguishes 2017-2018 contemporaneous archive from modern page; claim_type validation enforced; causal assertion passes only WITH causal evidence",
+  "published_end_check": "clean compose publishes with verified row; verify_response consistency holds"
+ },
+ "stage_gate": {
+  "real_result_conservation": "pass - field-level relational binding to real disk report (locator-resolved values, Decimal exact, same-source display forms), not string containment",
+  "tamper_rejected": "pass - 9/9 tamper classes rejected with exact mechanical codes (reviewer battery) + author fault-injection 12/12",
+  "mixed_partial_failure_accurate": "pass - partial_failure with per-part availability; failed commerce part NOT wrapped into success; verify_response consistency",
+  "background_vs_data_distinguishable": "pass - KB/web independent evidence records with era classification and claim_type enforcement; web numbers can never enter the numbers region"
+ },
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  {
+   "id": "U1-04-R1-NF1",
+   "severity": "non_blocking",
+   "title": "UNIT canonical table covers the monthly/logistics metrics in current use; new metrics require table extension (documented constant, by design)"
+  }
+ ],
+ "verified_facts": [
+  "rev1 report 9129B sha=f51cab3a matches dispatch; ready_for_review=true",
+  "author evidence verified on disk: real_integration 14/14, fault_injection 12/12",
+  "reviewer adversarial probe exit 0 (30 checks) against a REAL disk commerce report (140844 run): clean binding OK; 9 tamper classes rejected with exact codes; verification_failed keeps numbers region empty (web evidence present but never used as fill); mixed partial_failure accurate; narrative scans working; KB/web separation + era + claim_type enforced; published end-check consistent",
+  "prior-stage production modules byte-unchanged vs U1-02 rev3 bindings (model/tool_policy/specialists/supervisor/unified_tasks/dispatcher/adapter)",
+  "baseline 645 protected files pass via .venv-commerce this turn (exit 0)"
+ ],
+ "fingerprints": {
+  "services/unified_fact_guard.py": "2b5488271135f7b642336eb399de59eb55e8b184fc47713b99215e876c8a8628",
+  "services/unified_response.py": "dc61c57f5fda024f547a8dbe1555e95ce9b08938263598bc5b8c61504922cafa",
+  "docs/implementation/U1-04/probes/probe_u1_04_fault_injection.py": "251dab88ead986687c8e131cd942ec48c30bf3ed56f50362b3de672cf5671244",
+  "docs/implementation/U1-04/probes/probe_u1_04_real_integration.py": "e5c7fab08ec698683bf9170649800e9bcfc04fb5d8c92fe1345c3c3bb05c0204",
+  "docs/implementation/U1-04/probes/evidence/fault_injection_result.json": "1dabde182d6e0411154219a87d051282afeb281af98b135609d23f5d3f6342fb",
+  "docs/implementation/U1-04/probes/evidence/real_integration_result.json": "5019d29389d7c8a3d5af9e757d4307b47b523f72496a1a88640dd4243dfc5cbf",
+  "docs/implementation/U1-04/execution_report.json": "f51cab3a9dcc8ac14921cb305c48c940473c8d7a36ef023475ba7f7180e27e86",
+  "docs/implementation/U1-04/execution_report.md": "995db435ea8ad6deec59398309e9cac28fc8c69f27162a7eb30bbd038a58c92d",
+  "docs/implementation/U1-02/probes/evidence/real_supervisor_e2e/20261209T140844/conversations/conv_a5c9fffa0cab68694f7a3199feeda868/tasks/ct_174d527bd1634266/report.json": "1e3804644a8d1c6f20ab0f2c565e0c20f7983624dbf454010daa7401d2c75802",
+  "docs/implementation/U1-02/probes/evidence/real_supervisor_e2e/20261209T140844/conversations/conv_a5c9fffa0cab68694f7a3199feeda868/tasks/ct_174d527bd1634266/plan.json": "f3b745e44f63c50df9a00c4e8058de533d2e42b39a13fcb8b88b81513ab77af0",
+  "docs/implementation/runtime/U1_case_freeze_adoption.json": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b",
+  "evaluation/unified/cases/freeze_manifest.json": "55def0f67d34be1d596fc33af032d860885cd0892e215cf2e446eea4861b22d3",
+  "evaluation/unified/cases/cases.json": "8fa0cedea3a71e642a630877172c9ff81d43622469d0fcc47fb5d6b76f5c3add",
+  "agent/unified/contract.py": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+  "Temp/u1_review_recovery/U1-04/review1/probe_adversarial.py": "fd793411269ac95faaa85489112b8de85a65cf2b61e9798d714dce60d134c8b7",
+  "Temp/u1_review_recovery/U1-04/review1/evidence/probe_adversarial_result.json": "b2816cca98f840499494505d303e934d634d4e89238320bc300b6ffff946f0c4",
+  "Temp/u1_review_recovery/U1-04/review1/evidence/baseline_turn13.txt": "1b2bb5ff09138a64b39fff5454f1381272539978f10974eafe4212ee38e08de7",
+  "agent/unified/model.py": "a89da4b0886367efbf105292f6d54316a74fc44a7234be4c73e37217baa35049",
+  "agent/unified/tool_policy.py": "108bfa0b559324c1a3a63c0372175d9a595ba808628a795308a117a5aff78581",
+  "agent/unified/specialists.py": "1a62866832217f51c6db79380dba7ccccd06c60607c8abd9fcb5bf9b47773d93",
+  "agent/unified/supervisor.py": "adf25db1fded729fe96676e8619f61b8557ad00e9a3d44dd9ae8e4280e2bc1d9",
+  "services/unified_tasks.py": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a",
+  "services/unified_dispatcher.py": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73",
+  "services/unified_commerce_adapter.py": "7630e371e48ec1f3d6703f0354b6a8868ef9b98ab35e5152aea4255845ce7aa6"
+ },
+ "independent_commands_and_results": [
+  {
+   "cmd": ".venv-commerce/Scripts/python.exe -X utf8 ops/dsh/u1_gate.py baseline",
+   "exit": 0,
+   "result": "pass 645 (this turn)"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-04/review1/probe_adversarial.py",
+   "exit": 0,
+   "result": "30 checks ok: clean binding + 9-class tamper battery + verification_failed-empty-numbers + mixed partial_failure + narrative scans + evidence separation + published end-check"
+  }
+ ],
+ "evidence_reused_by_sha_no_rerun": "U1-02/U1-03 chain evidence as archived; real report under test reused read-only from 140844 evidence tree",
+ "limitations": [
+  "U1-04 gate only; U1-05 API surfacing / U1-06 chat page / U1-07 formal 48-case acceptance remain future stages",
+  "reviewer probe used the real 140844 commerce report read-only; zero business LLM/SQL/network calls issued"
+ ],
+ "review_outcome_note": "U1-04 stage gate PASSES. U1-05+ require root dispatch and independent approval each. Root finish-review required before next stage.",
+ "written_at_local": "2026-12-09T17:57:52+08:00",
+ "reviewer_closing": "Reviewer C - session-39801f0a-6649-41a9-829c-9761c8871f5c - flash - actual_review_turn=13 - writing stops, actual turn ends",
+ "pending_root_record_action": {
+  "checker_command": "python -X utf8 ops/dsh/u1_review_record_check.py U1-04",
+  "checker_exit_code": 1,
+  "checker_failure": "KeyError: expected_review_id - root ledger u1_status.json U1-04 entry has no expected_review_id field yet (root-side record setup pending)",
+  "reviewer_action_taken": "review-1 record written per THIS dispatch binding (review_id=U1-04-review-1, actual_review_turn=13, execution_report_sha256=f51cab3a...); root ledger NOT touched (forbidden); checker failure preserved in reviewer evidence",
+  "required_root_step": "root populates ledger U1-04 entry (expected_review_id=U1-04-review-1, review_session, minimum_review_turn=13, execution_report_sha256=f51cab3a...) then the same read-only checker passes with exit 0"
+ }
+}

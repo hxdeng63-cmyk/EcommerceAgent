@@ -1,0 +1,67 @@
+{
+  "item": "D01_environment_baseline",
+  "phase": "M0 前半",
+  "status": "ready_for_review",
+  "generated_at": "2026-12-03T09:12+08:00 (Asia/Shanghai)",
+  "precondition_check": {
+    "ten_items_approved": true,
+    "evidence": "catalog.json approval_summary.approved_count=10/10；reviews 顶层全 pass（04 r3/05 r2/06 r4/07 r4/08 r1/09 r3/10 r1）",
+    "no_redownload_of_approved_data": true
+  },
+  "actual_commands_and_results": [
+    {"cmd": "git status --porcelain=v1 / rev-parse HEAD / branch --show-current", "result": "只读快照入 environment_report.git；13 行；未 reset/stash/commit", "file": "docs/implementation/D01/environment_report.json"},
+    {"cmd": "python d01_base.py（sha256 全量）", "result": "big_data 14 CSV + 扩展 12 关键文件 hash 录入；5 个既有修改文件逐个 hash", "file": "docs/implementation/D01/input_sources.json"},
+    {"cmd": "docker info/ps/images/inspect；docker system df；wsl -l -v；netstat", "result": "17 容器运行、47 TCP 监听、images 13.93GB；RAGFlow imageID sha256:7b19d2fa2327…（nightly tag 锁定，未替换）；真实数据盘=C 盘 WSL ext4.vhdx（28.4GB）", "file": "docs/implementation/D01/environment_report_docker_supplement.json"},
+    {"cmd": "python -m venv .venv-commerce; pip install --no-input pandas==3.0.1 requests==2.32.5 mysql-connector-python==9.6.0 openpyxl==3.1.5 pypdf==6.7.2", "result": "exit 0", "file": ".venv-commerce/"},
+    {"cmd": "pip freeze > requirements-commerce.lock.txt", "result": "16 行全量冻结（无凭据）", "file": "requirements-commerce.lock.txt"},
+    {"cmd": "pip check", "result": "No broken requirements found.（exit 0）", "file": "docs/implementation/D01/venv_commerce_install_log.json"},
+    {"cmd": ".venv-commerce python -c 'import pandas,requests,mysql.connector,openpyxl,pypdf,sqlite3'", "result": "exit 0；版本全对锚点", "file": "同上"},
+    {"cmd": ".venv-commerce python scripts/smoke/upstream_smoke.py", "result": "success=True；HTTP 200；content 74 字；usage 在案", "file": "docs/implementation/D01/upstream_smoke_result.md + upstream_smoke_log.json"},
+    {"cmd": "RAGFlow smoke（datasets/documents/chunks/retrieval API 闭环）", "result": "dataset d01_smoke_test_ds12030901=f3c22511f1f64a8e8eaf15af3e238c14；doc=419c2d9c…；chunk_count=1/progress=1；检索命中唯一标记 D01SMOKE-7391；success=True", "file": "docs/implementation/D01/ragflow_smoke_result.json + ragflow_test_doc.md"},
+    {"cmd": "重哈希比对 input_sources（26 项）+ git porcelain 复读", "result": "mismatch=[]；git 13→16 行（+3 均为本项新增顶层条目 ops/、.venv-commerce/、requirements-commerce.lock.txt；5 个 M 文件为他人既有修改未动）", "file": "docs/implementation/D01/integrity_verification.json"},
+    {"cmd": "Copy-Item call.mjs → ops/dsh/ + README", "result": "副本 sha256 F9E561F5… 与源逐字节一致", "file": "ops/dsh/call.mjs + ops/dsh/README.md"}
+  ],
+  "failures_and_fixes_process_notes": [
+    "基线采集/装锁脚本两次自身笔误（run() 返回类型、freeze 截断）——属 D01 工具脚本，未触碰业务代码；已修复并以最终输出为准",
+    "上游首跑 content 空：上游为推理型模型，max_tokens=300 被推理耗尽（finish=length）→ 调至 800 真实产出（调用参数事实记录于 upstream_smoke_log.model_note）",
+    "RAGFlow 文档状态字段本版本为 chunk_count/progress（run 为空）→ 按进度>=1 判完成；检索命中独立证实",
+    "RAGFlow 首次建测试 dataset 因取 id 笔误中断，遗留同名 dataset 已删除（清理记录于 ragflow_smoke_result.cleaned_leftover_test_datasets）"
+  ],
+  "not_executed_or_not_applicable": [
+    "PDF 链路：按任务声明不作为本项新增强制门禁，未执行",
+    "Doris/G0：不在本阶段（D02 验证）",
+    "DSH执行任务/D01_execute.txt 模板：文件不存在（目录缺失）——以 root 派发文本为准",
+    "全局 HANDOFF/catalog/reviews/模型绑定：按纪律未改（root 负责）"
+  ],
+  "artifacts": {
+    "environment_report": "docs/implementation/D01/environment_report.json",
+    "docker_supplement": "docs/implementation/D01/environment_report_docker_supplement.json",
+    "input_sources": "docs/implementation/D01/input_sources.json",
+    "integrity_verification": "docs/implementation/D01/integrity_verification.json",
+    "baseline_md": "docs/implementation/D01/baseline.md",
+    "dependency_lock": "requirements-commerce.lock.txt",
+    "venv_install_log": "docs/implementation/D01/venv_commerce_install_log.json",
+    "isolated_env": ".venv-commerce/",
+    "upstream_smoke": ["scripts/smoke/upstream_smoke.py", "docs/implementation/D01/upstream_smoke_result.md", "docs/implementation/D01/upstream_smoke_log.json"],
+    "ragflow_smoke": ["docs/implementation/D01/ragflow_smoke_result.json", "docs/implementation/D01/ragflow_test_doc.md"],
+    "ops_dsh": ["ops/dsh/call.mjs", "ops/dsh/README.md"]
+  },
+  "key_versions": {
+    "python_venv_commerce": "3.12.2",
+    "pandas": "3.0.1",
+    "requests": "2.32.5",
+    "mysql_connector": "9.6.0",
+    "openpyxl": "3.1.5",
+    "pypdf": "6.7.2",
+    "sqlite3_local": "3.41.2",
+    "ragflow_image_id": "sha256:7b19d2fa2327bd4e5d9a313b48ae3023fac8703d67592a4031d3979cda9551d5",
+    "ragflow_image_tag": "infiniflow/ragflow:nightly（现状记录，未替换）"
+  },
+  "resource_notes_for_D02": {
+    "docker_storage_budget": "容器真实数据盘=C 盘 WSL ext4.vhdx（现占约 26.46 GiB）；容量预算随 C 盘余量，不能用 E 盘 330GB 代替",
+    "host_disks": "见 environment_report.disks_host（E 盘为工作区）",
+    "port_snapshot": "47 TCP 监听摘要与 17 容器映射在 environment_report_docker_supplement/environment_report"
+  },
+  "boundary": "未宣告 G0；不改全局 HANDOFF/catalog/reviews/模型绑定；不自批；本回合结束后停等 root 派独立审批",
+  "approval": {"status": "ready_for_review", "reviewer_dispatch": "由 root 派发（独立会话，与本执行会话分离）"}
+}

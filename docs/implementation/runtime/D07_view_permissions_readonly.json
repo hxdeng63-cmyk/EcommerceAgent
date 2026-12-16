@@ -1,0 +1,81 @@
+{
+ "metadata": {
+  "purpose": "D07 前置：确认 pinned Doris 4.1.5 对跨 DB 视图的最小只读权限边界，防止错误放宽 app 权限",
+  "scope": "primary-source/read-only research; NOT G2/D07 approval; 未改 GRANT/用户/配置/数据/源码/reviews/global",
+  "generated_at": "2026-12-04T00:2x+08:00",
+  "live_probe_preconditions": {
+   "gate_source": "docs/implementation/D06/release_gate.json（发布器实际状态文件）",
+   "gate_state_observed": "open（reason=released）",
+   "pointer_source": "docs/implementation/D06/active_data_version.json",
+   "physical_db_pointer": "commerce_dw_cand_gd6028d621936（读自 pointer，非猜测）",
+   "active_data_version_prefix": "d6028d621936",
+   "batch_id": "b_8f61fb4d2d721259_cb416a07",
+   "released_at": "2026-12-03T23:55:53+08:00",
+   "credential_handling": "仅取 DORIS_HOST/DORIS_QUERY_PORT/DORIS_APP_USER/DORIS_APP_PASSWORD 四键进进程内存；零打印值/零整文件/零命令回显；探针进程结束即弃"
+  },
+  "engine_version": {
+   "pinned_image": "apache/doris:fe-4.1.5 / be-4.1.5（deploy/doris/docker-compose.yml L10/30，D02 执行报告 digest 锁）",
+   "compat_string_observed": "SELECT VERSION() = '5.7.99'（MySQL 协议兼容串——明确不是引擎版本）"
+  }
+ },
+ "official_primary_sources": [
+  {
+   "url": "https://doris.apache.org/docs/3.x/admin-manual/auth/authorization/internal/",
+   "title": "Built-in Authorization（官方现行授权文档；站点 4.x 导航存在、auth 章节内容在 3.x 路径下维护）",
+   "facts": [
+    "Select_priv：Global/Catalog/Db/Table/Column 级，'Allows querying data'",
+    "Show_view_priv：独立权限（Global/Catalog/Db/Table 级），定义原文 'Execute SHOW CREATE VIEW permission' —— 与 Select_priv 分列，非自动附带",
+    "Create_priv/Drop_priv 描述均把 views 与 tables 并列（视图是受权对象）"
+   ]
+  },
+  {
+   "url": "https://doris.apache.org/docs/3.x/admin-manual/auth/authorization/data/",
+   "title": "Data Access Control",
+   "facts": ["行策略/列权限（Select_priv 列级）/Ranger 掩码——与视图语义无关，未涉视图 definer/invoker 表述"]
+  }
+ ],
+ "official_status_of_core_question": "视图查询是否需要底层表权限（definer/展开语义）：本次抓取的官方页面未显式陈述；4.1.5 对应 FE 源文件路径已迁移（mysql/privilege/PrivilegeChecker.java 在 branch-4.1/master 均 404，auth 框架重构）——官方语义未逐字取证，由 pinned 实例只读探针实证（见下），D07 正式授权后须复验",
+ "live_probe_results": {
+  "identity": "DORIS_APP_USER（app 身份；历史授权=commerce_dw.*，root 前提+行为一致，实际 SHOW GRANTS 内容本轮未能取得——见 limitations）",
+  "probes": [
+   {"id": "P1", "sql": "SELECT COUNT(*) FROM commerce_dw.dws_sales_monthly", "allowed": true, "note": "稳定 DWS 视图可查"},
+   {"id": "P2", "sql": "SELECT COUNT(*) FROM commerce_dw_cand_gd6028d621936.dwd_fact_order（released 物理基表对照）", "allowed": false, "errno": 1105, "sqlstate": "HY000", "msg_prefix": "errCode = 2, detailMessage = Access denied; you need (at least ..."},
+   {"id": "P3", "sql": "SHOW CREATE VIEW commerce_dw.dws_sales_monthly", "allowed": false, "errno": 1105, "msg_prefix": "SHOW CREATE TABLE command denied（与官方 Show_view_priv 独立权限一致）"},
+   {"id": "P4", "sql": "SHOW FULL COLUMNS FROM commerce_dw.dws_sales_monthly", "allowed": true, "column_meta_rows": 7},
+   {"id": "P5", "sql": "SELECT COUNT(*) FROM commerce_dw.ads_v_sales_overview（视图套视图）", "allowed": true},
+   {"id": "P6", "sql": "SELECT VERSION()", "result": "5.7.99（兼容串，非引擎版本）"},
+   {"id": "P7", "sql": "SHOW FULL COLUMNS FROM commerce_dw.dwd_fact_order（基表列元数据）", "allowed": true, "column_meta_rows": 20},
+   {"id": "P8", "sql": "SHOW GRANTS（当前用户）", "allowed": true, "content_note": "语句允许但内容取得为 None——实际授权清单本轮不可证"}
+  ],
+  "output_discipline": "仅 allowed/denied/errno/计数/布尔/hash 级记录；零行数据、零凭据值、零整段 DDL"
+ },
+ "answers": {
+  "q1_min_grant_for_views": {
+   "answer": "对 pinned 4.1.5 实例：app 仅授 commerce_dw 批准视图的 SELECT 即可查询；对 released 物理库 commerce_dw_cand_g*（以及任何底层物理表）无需额外 grant——实证：P1/P5 视图查询放行，而同会话对底层所在 released 物理库基表直接 SELECT 被拒（P2 errno 1105）",
+   "basis": "实际观察（pinned 实例只读探针）+ 发布生命周期契约（视图切换完成后才写 active pointer——故 commerce_dw 稳定视图定义指向 released 物理库，此点为推断：P3 被拒无法直读 DDL 验证跨库引用）",
+   "d07_guard": "D07 正式收窄授权（REVOKE commerce_dw.* → GRANT 视图级 SELECT）后必须复验本结论；若届时视图查询出现 1044/1105 即说明该实例语义与观察不符，回退方案=对视图所属库授 SELECT（仍不得授 candidate 物理库）"
+  },
+  "q2_show_create_view": {
+   "answer": "SELECT-only app 不可执行 SHOW CREATE VIEW——官方 Show_view_priv 为独立权限，实探被拒（P3）。D07 不应向 app 授 Show_view_priv；视图 DDL/依赖核验属 ETL/管理侧凭据职责",
+   "basis": "官方权限表 + pinned 实例实测一致"
+  },
+  "q3_safe_metadata_queries": {
+   "answer": "SHOW FULL COLUMNS（视图与基表）仅凭 SELECT 即可（P4/P7）——app 可获得列名/类型元数据；DDL 不可见。information_schema 自省表本轮未探——D07 如需以 information_schema.tables/views 做安全查询，须先以 app 身份实测（未验证项）",
+   "basis": "实际观察"
+  }
+ },
+ "narrowing_status_honest": "app 历史授权仍为 commerce_dw.*（尚未收窄）——本轮所有'允许'结果都在宽授权下取得，不能声称最小授权已验证；P2 的拒绝仅证明 candidate 物理库不在授权内。最终结论须 D07 正式 GRANT/REVOKE 后复验",
+ "recommendations_for_d07": [
+  "GRANT Select_priv 仅限 commerce_dw 的 17 个批准稳定视图（或最小集合），显式不含 commerce_dw_cand_g*；不授 Show_view_priv/任何 Load/Alter/Create/Drop",
+  "发布回退切换视图指向新物理库时，app 无需任何新授权（视图边界不变即持续可用）——这正是视图边界方案的安全收益",
+  "app 元数据面：SHOW FULL COLUMNS 可用；如需列表清单用 SHOW TABLES/SHOW VIEWS 需在收窄后实测（未验证）",
+  "禁止把 SELECT VERSION() 输出当引擎版本：固定引用 image pin 4.1.5",
+  "对 app 保持 denied-by-default 的 candidate 物理库访问（P2 现状即安全态），并在 D07 验收中把 P2 形态的拒绝作为断言"
+ ],
+ "limitations": [
+   "视图跨库引用（指向 released 物理库）为生命周期推断，app 身份不可读 DDL（P3 被拒）——管理侧凭据可在 D07 前一条 SHOW CREATE VIEW 直接闭环",
+   "SHOW GRANTS 内容取得为 None → app 实际授权清单未取证（root 前提 commerce_dw.* 与 P1/P4/P7 放行、P2 拒绝行为一致）",
+   "官方文档未显式陈述视图 definer/invoker 语义；FE 源文件在 4.1 分支路径已迁移未能定位——结论以 pinned 实例实测为准并限定了复验条件",
+   "information_schema 自省、SHOW TABLES/SHOW VIEWS 未探"
+ ]
+}

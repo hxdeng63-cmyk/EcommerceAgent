@@ -1,0 +1,118 @@
+{
+  "stage": "MC-07B2/revision3",
+  "artifact": "execution_report",
+  "authority": "producer (native DSH-pro recovery author, same session as revision2)",
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "actual_turn": 2,
+  "producer_route": {"provider": "yijing", "model": "glm-5.4", "tier": null,
+                     "source": "provider/model taken from root rejection record producer_native_model (root-verified); tier not observable in-session"},
+  "self_approved": false,
+  "ready_for_review": true,
+  "stopped_writing": true,
+  "independent_reviewer_expected": {"session": "session-cb43a812-8eb3-4d34-9993-3f1dd86506cc", "actual_turn": 2, "tier": "pro", "scope": "窄复审：_validate 与新增回归；探针修正断言"},
+  "scope_verified": [
+    {"path": "docs/implementation/reviews/MC-07B2-review-recovery.json", "sha256": "e36763711d42bff8d4a97de2e98f229e45475a024c0eb7376a010dadc55b0f39", "match": true},
+    {"path": "docs/implementation/runtime/MC-07B2_recovery_review_root_rejection.json", "sha256": "2c5ccbac49e81b41cf22c78309c37fde34923de1648889b4b74655eb34fe1c6e", "match": true},
+    {"path": "docs/implementation/runtime/MC-07B2_revision3_scope_and_ownership.json", "sha256": "21dcc8b52e3a234088b3edc85de26e894eb96bcd761a1ae72feb87989c0099f8", "match": true},
+    {"path": "docs/implementation/runtime/MC-07B2_revision3_source/manifest.json", "sha256": "2c1301d5ef8fabf700002f23acbe3d4efddb88bb5ee9ab7750b9b3c4c82f68ba", "match": true}
+  ],
+  "write_scope": {
+    "edited_existing": ["services/commerce_metric_expansion/core8_cand_adapter.py", "tests/commerce_metric_expansion/test_core8_cand_equivalence.py"],
+    "new_dirs": ["docs/implementation/MC-07B2/revision3/", "Temp/mc_author/MC-07B2/revision3/"],
+    "stopped_manifest_36": {"edited_this_revision": 2, "must_be_unchanged_verified": 34},
+    "revision2_frozen_untouched": ["Temp/mc_author/MC-07B2/revision2/real_probe.py", "Temp/mc_author/MC-07B2/revision2/real_probe.json", "docs/implementation/MC-07B2/revision2/execution_report.json"],
+    "no_rollback_of_others": true,
+    "forbidden_actions_taken": "none (no DB write/execute/service/network/KB/activation/git; no self-dispatched review; omd panel/memory untouched)",
+    "disclosed_slip": "一次预跑单测输出短暂写到 Temp/mc_author/_unittest_r3_pre.txt（越出 revision3 目录）并立即删除，净零残留；其后所有输出只进 revision3"
+  },
+  "failure_history": [
+    {"revision": 2, "reviewer_session": "session-cb43a812-8eb3-4d34-9993-3f1dd86506cc", "verdict": "fail",
+     "basis": "125 检查 124 过；唯一失败 NEG_window_format_guard_must_refuse_noncanonical_iso_forms_before_sql",
+     "blocking_finding": "B1 WINDOW_FORMAT_GUARD_FAIL_OPEN：_validate 仅 date.fromisoformat（Py>=3.11 接受 YYYYMMDD/星期日期），原始串拼入 SQL；星期日期 Doris 不可转换→谓词 NULL→静默 NULL/空集；2018-W01-1(=月初) 绕过月对齐→M10 泄漏 ValueError、M11 空集",
+     "root_rejection": "root_adopted=false；remediation_scope=Strict canonical YYYY-MM-DD guard in _validate only; targeted tests and new revision3 probe corrections, no numeric SQL/aggregation/lineage changes",
+     "non_blocking": "N1 作者 revision2 探针两条断言对真实数据过约束（六月无 translated_flag=0；share scale10 的 65 行残差 3.1e-9 > 1e-9）"},
+    {"revision": 3, "this_batch": "B1 定点修 + 回归 + 探针修正版真实执行；见 exact_changes / tests / new_measurements"}
+  ],
+  "exact_changes": {
+    "services/commerce_metric_expansion/core8_cand_adapter.py": {
+      "before_sha256": "9a0f6ef8cf0ae1b948f23f19a588f7debc0f63f4c5748ebfebc9a75170bd9575",
+      "after_sha256": "bc70c72d0dc3201538105cc0c352a75b8b115eefc0db1f4ccb02708d4eff7268",
+      "only_function_changed": "_validate",
+      "diff": [
+        "在 date.fromisoformat 之前增加：if re.fullmatch(r\"[0-9]{4}-[0-9]{2}-[0-9]{2}\", v) is None: raise Core8Refused(\"window_invalid\", f\"{name}={v!r}\")",
+        "_validate 增加 docstring 说明 fail-open 面与拒绝理由（允许的 doc 说明）",
+        "re 为既有模块级导入，无新 import；SQL 生成器（_win/_build_sql/_m10_series_sql/_template_sql）零改动；fromisoformat 真实日历校验与 start<end（calendar_invalid）、月对齐（window_not_month_aligned）、错误码全部保留"
+      ]
+    },
+    "tests/commerce_metric_expansion/test_core8_cand_equivalence.py": {
+      "before_sha256": "8174c64730d6b52e06a63441ed2703f58849ffc96531bcb208434a086fc6d1b6",
+      "after_sha256": "7f5a0e1c9cd2d9ecee4385258ff9992b64720a01edda2acf94910461a9145e9f",
+      "diff": [
+        "新增 4 测试（TestParamGuards）：test_window_noncanonical_iso_refused_factory0（审查复现 20180601/2018-W23/2018-W23-1/2018-W01-1 + 时间戳/空白/序数日/None/int/bytes 作 start 与 end；保留 2018-02-30→window_invalid、start==end→calendar_invalid）；test_window_noncanonical_refused_for_m10_m11_month_before_alignment（M10/M11 合法 group=month 下 window_invalid，非偶然 window_not_month_aligned/ValueError）；test_canonical_dates_pass_guard_and_reach_factory（规范日期 M01 scalar/month、M10、M11+category、M13、全窗 到达工厂恰 1 次）；test_cli_noncanonical_date_exit2_refused",
+        "新增 Reached/ReachFactory 正常对照哨兵；模块 docstring 路由更新；TestIdentityGuardIsolated.FIXTURE 重定向 revision3/testfixture_identity",
+        "原 25 测试与断言零改动"
+      ]
+    },
+    "new_files": ["Temp/mc_author/MC-07B2/revision3/ast_proof.py", "Temp/mc_author/MC-07B2/revision3/ast_proof.json",
+                  "Temp/mc_author/MC-07B2/revision3/unittest_run.txt", "Temp/mc_author/MC-07B2/revision3/real_probe_r3.py",
+                  "Temp/mc_author/MC-07B2/revision3/real_probe_r3.json", "Temp/mc_author/MC-07B2/revision3/probe_r3_dryrun.py",
+                  "Temp/mc_author/MC-07B2/revision3/probe_r3_dryrun_result.json", "Temp/mc_author/MC-07B2/revision3/gen_evidence_manifest_r3.py",
+                  "docs/implementation/MC-07B2/revision3/execution_report.json", "docs/implementation/MC-07B2/revision3/execution_report.md",
+                  "docs/implementation/MC-07B2/revision3/evidence_manifest.json", "docs/implementation/MC-07B2/revision3/evidence_manifest_post_check.json"]
+  },
+  "AST_unchanged": {
+    "proof": "Temp/mc_author/MC-07B2/revision3/ast_proof.py → ast_proof.json",
+    "baseline": "docs/implementation/runtime/MC-07B2_revision3_source（root 归档旧字节，manifest 2c1301d5…）",
+    "adapter_module_level_nodes": {"total": 38, "changed": ["FunctionDef:_validate"], "unchanged": 37, "added": [], "removed": []},
+    "result": "除 _validate 外所有函数/常量/import（含 _repo_rel/_verified_parent/_prev_ym/_win/_month_expr/_build_sql/_m10_series_sql/_template_sql/_run/_num/_coverage_status/_m10_rows/_shape/query_core8/main 与 CORE8_OBJECTS/M4_TEMPLATES/M10_POLICY 等）AST 逐字相同",
+    "test_file": {"changed": ["ClassDef:TestParamGuards", "ClassDef:TestIdentityGuardIsolated", "ModuleDocstring"], "added": ["ClassDef:Reached", "ClassDef:ReachFactory"], "unchanged_nodes": 15}
+  },
+  "tests": {
+    "static_check_before_run": "零网络/零 live DB：无 _real_connect/mysql/socket/requests/subprocess；所有 query_core8 注入 connect_fn；唯一写路径=revision3/testfixture_identity（tearDown rmtree，实测无残留）",
+    "command": ".venv\\Scripts\\python.exe -B -m unittest tests.commerce_metric_expansion.test_core8_cand_equivalence -v",
+    "total": 29, "existing_pass": 25, "new_pass": 4, "result": "OK",
+    "evidence": "Temp/mc_author/MC-07B2/revision3/unittest_run.txt",
+    "sha256": "0b1d7e2e4eab886ce4d3661322e6793d8d2dc381602240547e67528ce35dca94"
+  },
+  "reuse_basis": {
+    "principle": "除 _validate 外适配器 AST 不变（见 AST_unchanged）→ 备审真实验证的数值/口径/元数据/身份/参数/SQL 守卫结论复用，不重跑大矩阵/旧 32/67/48/M19；不把对方验数说成本轮新实测",
+    "reused_source": "docs/implementation/reviews/MC-07B2-review-recovery.json（e3676371…）checks 124/125 与 verified_values",
+    "reused_conclusions": ["full/June 八指标数值与 ODS 层 oracle、已签锚逐字相等（M01 13221498.11/96478/137.0415857501192；M13 96470/96478/6534/8；M15 98673/4.086386346822333；M16 99441/98673/768/14494 D04 rep 口径非旧 max 14437）",
+                            "M10：python policy 复算/参考策略 SQL 字面执行/已签 dws_sales_monthly_v1 三 oracle 零差；三态实测；六月单查五月基期；部分窗基期通用",
+                            "M11：六月 65 行与全窗 1273 行 == 基表桥 oracle；== 已签 d07 视图 SQL 逐行精确；类目过滤分母不缩；不存在类目空集；live 类目白名单 74 零违规",
+                            "空窗 NULL 约定；半开加性；右开边界；SQL 守卫 13 例零 execute；身份负向 12×8 factory0；CLI smoke"],
+    "m10_precision_disclosure_reused_not_remeasured": "备审 N2：参考策略 SQL 字面在 Doris 执行的除法为 DECIMAL scale 6（截断）；已签 dws_sales_monthly_v1 为 decimal(38,10)；产品 mom_pct 为 Python float，与已签 DWS 逐月 10 位相等（审查 M10_full_eq_signed_dws_sales_monthly_v1 diffs=[]），与字面 scale-6 值最大差 9.44e-07——该差来自字面 SQL 的 scale-6 截断，不称其为高精度对比，也不强迫产品降精度；产品未改。numerator 二进制噪声为展示层现象，未改"
+  },
+  "new_measurements": {
+    "probe": {"script": "Temp/mc_author/MC-07B2/revision3/real_probe_r3.py", "sha256": "7a1b1599cc32ad5a82d9ece979c6252fdf97d19180ae89918481c2122aa526de",
+              "result": "Temp/mc_author/MC-07B2/revision3/real_probe_r3.json", "result_sha256": "ca5722b826068fd8fdbdac29bf5d8b0e2d4159d6ccc38257dfb19b4922f0c4b7",
+              "mode": "focused（默认；--full 可选未跑）", "exit_code": 0, "parent_db": "commerce_dw_cand_g514423729791", "parent_dv": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+              "origin": "revision2 real_probe.py 的复制修正版（原字节冻结 a33567cf… 未动）"},
+    "1_noncanonical_iso_refused_factory0": {"cases": 37, "all_refused_before_connection": true,
+              "non_canonical_forms": ["20180601", "2018-W23", "2018-W23-1", "2018-W01-1", "2018-06-01T00:00:00", " 2018-06-01", "None", "20180601 (int)", "b'2018-06-01' (bytes)"],
+              "each_form_against": ["M01", "M10 month", "M11 month"], "code": "window_invalid", "plus": ["M13/M15 星期串→window_invalid", "2018-02-30→window_invalid（真实日历保留）", "start==end→calendar_invalid", "原 8 条负向（metric/group/月对齐/category）"],
+              "no_uncaught_value_error": true},
+    "2_canonical_date_real_m01_june": {"call": "query_core8('M01','2018-06-01','2018-07-01','month')", "rows": 1, "ym": "2018-06", "value": 856077.86, "orders": 6099,
+              "equals_reviewer_signed_value": true, "sql_sha256_prefix": "c542716dbac843bc", "meaning": "规范日期未被误拒，真实查询可达"},
+    "3_corrected_probe_assertions_executed_live": {
+              "M11_june": {"rows": 65, "eq_signed_d07_view_sql_rows_exact": true, "month_total_eq_M01_june": 856077.86, "UNKNOWN_kept_flag_-1": true,
+                           "untranslated_pt": "absent（如实；审查 N1 ①）", "share_scale_observed": 10, "bound_n_x_10^-scale": "65×1e-10=6.5E-9", "residual_oracle": "3.1E-9", "residual_adapter": "3.1E-9"},
+              "M11_apr2017": {"rows": 58, "eq_signed_d07_view_sql_rows_exact": true, "month_total_eq_M01_month": 340669.68, "UNKNOWN_kept_flag_-1": true,
+                              "untranslated_pt": [["pc_gamer", 259.98, "translated_flag=0"]], "share_scale_observed": 10, "bound_n_x_10^-scale": "58×1e-10=5.8E-9", "residual_oracle": "2.7E-9", "residual_adapter": "2.7E-9",
+                              "category_filter_keeps_denominator": "pc_gamer"},
+              "d07_body_sha256_prefix": "b28269e36873f07c",
+              "tolerance_rationale": "share 为 Doris DECIMAL 除法，实测 scale=10 → 每行误差上界 10^-10，n 行求和上界 n×10^-10；不再固定 1e-9 或 =1",
+              "checks_passed": "13/13"},
+    "probe_self_validation": {"script": "Temp/mc_author/MC-07B2/revision3/probe_r3_dryrun.py", "result": "--full 路径合成 sqlite 干跑 28 检查无 Python 级错误（失败项均为合成数据≠锚，预期）；干跑抓出并修正探针空窗 IndexError 健壮性缺陷", "is_evidence_of_real_equivalence": false}
+  },
+  "blocking_findings": [],
+  "pending": "同独立 Pro 备审 actual2 定点复核；未通过前不推进 registry20",
+  "default_entry_state": {
+    "local_default_metric_coverage": "8/20", "catalog_registered_metrics": 11, "m19_new_queries_signed": 12, "m19_wired_to_engine": false,
+    "local_release_approved": false, "production_deployment_required": false, "full_project_release": false,
+    "core8_candidate_adapter_independent_approval_pending": true, "engine_catalog_cli_adapter_touched": false, "registry20_advanced": false
+  },
+  "evidence_manifest": "docs/implementation/MC-07B2/revision3/evidence_manifest.json",
+  "evidence_manifest_post_check": "docs/implementation/MC-07B2/revision3/evidence_manifest_post_check.json",
+  "generated_at": "2026-12-14T23:18:18+08:00"
+}

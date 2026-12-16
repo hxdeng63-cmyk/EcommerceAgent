@@ -1,0 +1,770 @@
+{
+ "item_id": "D04",
+ "item_title": "统一指标与清洗契约（M1 语义基线 + G1）",
+ "review_id": "D04-review-5",
+ "round": 5,
+ "verdict": "pass",
+ "verdict_reason": "上一轮唯一阻断 B-06 已闭环：执行报告 key_results.m10_comparability 与 MD 重建为 policy-v2 唯一当前结论（可比链 2017-02..2018-07 共 18 个月、2018-08=cur_tail_coverage_unverified/comparable=false/原额 838,576.64 保留、monthly_comparability_full 23 行与源侧 0 处差异、四件当前结果指针、机器重建来源声明），旧 policy-v1 结果在两份历史结果文件中加按指标 _metadata.m10_superseded 标记且原值原样保留（深比对仅新增 _metadata、零数值改动），并新增 review4_pre_supersession/ 字节快照与 superseded_marker.json（其 pre 哈希与本轮 round-4 指纹逐字一致）。policy-v2 功能层（SQL/源计算/月状态工件/测试）本轮字节未变，review-4 的 14 项检查、23 月双侧 coverage 重算与 24 项测试复用成立；M11 百分比精算订正为约 0.0396%（差额/金额/类数不变）。本轮 10 项增量检查全部通过，残留仅元数据/文案/格式级非阻断项，无实质阻断。",
+ "verdict_scope_note": "仅审 D04；未修改任何执行产物；未启动 D05；G1 由 root 宣告；未对整个项目上线作任何判断。",
+ "stage_acceptance": [
+  {
+   "criterion": "核心指标每项都有可执行定义及真实结果",
+   "result": "pass",
+   "note": "9 项定义与结果齐备；M10 policy-v2 的 SQL + 源侧 + 月状态工件 + 唯一当前指针四件套在案"
+  },
+  {
+   "criterion": "数量和金额对账成立",
+   "result": "pass",
+   "note": "M01=13,221,498.11；M02=96,478；M04=137.04；23 月 Σ=M01；M13=6,534/96,470（排除 8）；M11 74 类/UNKNOWN 170,726.63；M10 policy-v2 两侧 23/23 一致、18 月可比链"
+  },
+  {
+   "criterion": "口径变化有定量说明",
+   "result": "pass",
+   "note": "policy-v2 边界逐月定量（18 full_in_sample / 2 tail / 3 sparse）；旧 policy-v1 结果显式标作废并留档；M11 Δ5,240.58≈0.0396%（精算）"
+  },
+  {
+   "criterion": "完整月份与评价排序无隐式假设",
+   "result": "pass",
+   "note": "23 月显式；2016-11 真实缺月；2018-08 尾部月显式排除且原额保留；代表排序两规则并列、review_key 全序经 99,224 行独立复算成立"
+  },
+  {
+   "criterion": "结合 D03 粒度/字典确定后通过G1",
+   "result": "pass",
+   "note": "data_version 64 位绑定 D03 已批值并复算一致；has_items/未知类别/稀疏月/尾部月/尺寸缺失均引 D03 实测；第7章编码锚定、authority、M10 覆盖策略与 M11 归集规则定义↔实现均无分叉 → G1 可由 root 宣告"
+  }
+ ],
+ "reviewer": {
+  "role": "独立DSH审批子Agent（未参与执行，非主root；不修改执行产物）",
+  "channel": "native flash（root 经 DSH MCP 直派）——与 round-1~4 同一审批会话",
+  "job_id": "hub-16-mx78jcl9",
+  "session_id": "session-c698a220-0fbe-4b46-b22e-c284e0b30eac",
+  "tier": "flash",
+  "provider": "yijing",
+  "model": "MiniMax-M3.1-Flash",
+  "identity_source": "docs/implementation/runtime/D04_flash_review_dispatch.json（sha256 75afe0b18949ec6a0ddc4ce8cdb1a063e193d75d2bd43f94b6477c283f6e29a2；id=hub-16-mx78jcl9，sessionId=session-c698a220-0fbe-4b46-b22e-c284e0b30eac，tier=flash，provider=yijing，model=MiniMax-M3.1-Flash）——同一收据，五轮未变",
+  "identity_cross_check": "D04_pro_review_dispatch.json 不存在 → 非 pro 通道；模型名按原生收据记 MiniMax-M3.1-Flash；sequential_status.stages.D04 与收据一致",
+  "started_at": "2026-12-03T17:33+08:00",
+  "finished_at": "2026-12-03T17:42+08:00",
+  "independent_recompute": "先以 round-4 指纹定改动面（改 5 / 新 5 / 删 0 / 未变 33；功能层 SQL/注册表/源工件/测试字节未变）→ 复用 review-4 的 14 项检查与 23 月双侧重算；再按本轮改动面增量核验：(a) 历史结果文件与 pre-B06 快照深比对（仅新增 _metadata、零数值改动）；(b) 当前 M10 指针唯一性与 policy-v2 链、2018-08 结论（与源侧 23 行 0 处差异、链与我独立推导的 18 月完全相同）；(c) superseded_marker.json 的 pre 字节哈希与 round-4 指纹比对；(d) 全 scope 旧表述/旧指针扫描；(e) M11 百分比独立精算（0.039636809…%）；(f) validate + 临时目录重生成 diff + 34 项交付指纹 + 回归测试 -X utf8 24/24。按 root 指示未连库、未重算源侧、未重做 D03 或 Doris 环境。",
+  "scope": "仅审 D04；未修改任何执行产物（评审前后指纹漂移 0）；未启动 D05；未宣告 G1；未修改 root 的 sequential_status.json",
+  "temp_scripts": "C:/Users/Administrator/AppData/Local/Temp/d04_review/*.py（全部核验脚本与中间结果均在系统临时目录）"
+ },
+ "reviewed_artifact_version": {
+  "reviewed_at": "2026-12-03T17:42+08:00",
+  "dataset_version": "b3fefce7bcb20ab2ce120d69140747c887d34f5f157e73893627f46d6da12ff3",
+  "dataset_version_note": "注册表 64 位完整绑定；与 D03 已批值一致（round-1/2 已独立复算，本轮未变）",
+  "execution_report_json": {
+   "path": "docs/implementation/D04/execution_report.json",
+   "sha256": "d435b3e92393a161645113b4abdca4a4def2be9644e01e6a718e3a30162e5a55",
+   "bytes": 17214,
+   "declared_generated_at": "2026-12-03T17:29:23+08:00",
+   "declared_status": "ready_for_review",
+   "declared_round": 5
+  },
+  "execution_report_md": {
+   "path": "docs/implementation/D04/execution_report.md",
+   "sha256": "f56c2282d551a9d72d4d66ffad44771c90d6cdf17d91ba640f90e760e41d8f63",
+   "bytes": 5063
+  },
+  "registry": {
+   "path": "config/metrics/commerce_metrics_v1.json",
+   "sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4",
+   "bytes": 22257,
+   "namespace": "commerce_metrics_v1",
+   "metric_count": 9,
+   "changed_this_round": false
+  },
+  "m10_policy_version": "comparability-policy-v2-conservative-tail（2026-12-03，功能层本轮字节未变）",
+  "declared_deliverables_count": 34,
+  "declared_deliverables_all_hash_matched": true,
+  "change_surface_vs_round4": {
+   "changed": 5,
+   "new": 5,
+   "gone": 0,
+   "unchanged": 33
+  },
+  "hash_binding_note": "本轮判定与下列 fingerprints 逐文件绑定；执行产物任一文件变更后本轮 pass 不自动沿用，须重新独立核验"
+ },
+ "fingerprints": {
+  "config/metrics/commerce_metrics_v1.json": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4",
+  "docs/implementation/D04/cleaning_diagnostics.json": "e1b22ac9c3e0f4a3e1b63bf2e3e17b1dd65e52983f8bb7cd0afcf2149528e358",
+  "docs/implementation/D04/difference_report.json": "3198386ad01902fd6e403fdb4071bca411a5d7cce8655ba23c61ee42b3327565",
+  "docs/implementation/D04/execution_report.json": "d435b3e92393a161645113b4abdca4a4def2be9644e01e6a718e3a30162e5a55",
+  "docs/implementation/D04/execution_report.md": "f56c2282d551a9d72d4d66ffad44771c90d6cdf17d91ba640f90e760e41d8f63",
+  "docs/implementation/D04/legacy_control_rerun.json": "a63df0a32c8e41c1ced6d9aba5381ca976f8ca59ffd626d2e857e532c0a4c7f9",
+  "docs/implementation/D04/legacy_vs_v1_mapping_quantified.json": "4b9d380b383c110bd59a9c3542b8c6a0b4764c4da8860160e35721ada12d6940",
+  "docs/implementation/D04/m10_policy_v2_results.json": "ec57749e9bd7bd7a0bc4cad402fd2fc17ffb71a241934db4d7bc8ff37e04f779",
+  "docs/implementation/D04/monthly_coverage_status.json": "29a27a5f5fd2e308960917bfceb2b239e7305015fcf0ecdce2337f019127e7fe",
+  "docs/implementation/D04/precondition_d03_gate.json": "94c3e681b5e4016c248810f57d2c1c4fd4479902aa477b19555391108c347eda",
+  "docs/implementation/D04/reconciliation.json": "9df9871fb281a18222132bc1029237b300a5a5b4c476001c6f17d287b5ff599c",
+  "docs/implementation/D04/review4_pre_supersession/execution_report.round4_pre_b06.json": "ff3ac98e274e902f69b96738d752c1e9015ffc0c2b80d3fa36edd8d2d4ce04f1",
+  "docs/implementation/D04/review4_pre_supersession/execution_report.round4_pre_b06.md": "3f7a911da07394659c29a24872d96372cbd221e5e10ce7ce39f556abf4f608af",
+  "docs/implementation/D04/review4_pre_supersession/superseded_marker.json": "5ad08afcb8a0baaaef4b2bbb17981ecc21fdebc36ff43e3c8b0f39f8fc4f5b1f",
+  "docs/implementation/D04/review4_pre_supersession/v1_mysql_results.pre_m10_meta.json": "1bd023ac40ec8f5e55537cb0d9ebae31757bc48856b71217908345bb8ba7461b",
+  "docs/implementation/D04/review4_pre_supersession/v1_source_independent.pre_m10_meta.json": "3b148572254bdcb189ebcfacda30b90c4dd5bd6b2aaf4a756218a4b86ead554c",
+  "docs/implementation/D04/review_order_diff.json": "0d2a806cd8aea9a96d87e2454fcd5435e2a0a8c533f628ea9f734f0fbddba1d2",
+  "docs/implementation/D04/shipping_two_predicates.json": "6f82326f27c0ad979e26dc8abdee99d8a1d9320f99e9ece6cb610271d003a145",
+  "docs/implementation/D04/v1_mysql_results.json": "3b052155b74b14ef2be98a97ad974d664f6e0085045cb60a805753ba6bfea663",
+  "docs/implementation/D04/v1_source_independent.json": "a98b6be54f61212a2f7890344cde988159802974c77f8d40d546939ed0a2420b",
+  "docs/implementation/D04/v1_source_m10.json": "d1dc6dcd8dc32f5ab3c1746c62f05d0cab4911c54e4b4d330c49d8ce33a4f429",
+  "docs/implementation/runtime/D04_flash_review_dispatch.json": "75afe0b18949ec6a0ddc4ce8cdb1a063e193d75d2bd43f94b6477c283f6e29a2",
+  "docs/implementation/runtime/D04_review_key_supporting_audit.json": "daa411de5de66b01ceae99a83098996e89e6bca89191bf353c9dc0c847b55eff",
+  "knowledge/generated/commerce_metrics_v1/metrics_doc.md": "7f1f990a0cc8b748191e1b71db1c97a6dde7b9ffd90303c9a8caff8313459809",
+  "knowledge/generated/commerce_metrics_v1/registry.json": "ff5d8f0ceb48cbc84bd5217196c7a1a87c3dcb683c179f37358761fa0d49c248",
+  "services/metrics_registry.py": "ec2eff1eb1e29b34ee0513abfa8cb0ba44d199131127f5308c0b611ece752f40",
+  "tests/metrics/test_metrics_v1.py": "33d093b4c91c204ed0b3d1c4e809022d853a37585a22641afd2b76f7ac6642c8",
+  "warehouse/sql/reference_mysql/legacy_control/M01_delivered_orders.sql": "ac1a43d36fcf91a785e9828173f7b063dadca6d5a4849a093dadd95d2b4fca40",
+  "warehouse/sql/reference_mysql/legacy_control/M02_revenue_items_delivered_brl.sql": "842ba2115aab8bb27bee5dd24f5672eb6919cfe3bc4de4bf5bf164b1af3cc080",
+  "warehouse/sql/reference_mysql/legacy_control/M03_avg_ticket_delivered.sql": "1beb75af61a19240c62fbeac18170e656f82b443e2cd6fb2449fdc8915ebe8e7",
+  "warehouse/sql/reference_mysql/legacy_control/M04_monthly_revenue_delivered.sql": "8f4afecb4a20b1ba250d5e5e024bd05d4df6579d2a74cb125dc669b56a86429e",
+  "warehouse/sql/reference_mysql/legacy_control/M05_delivery_late_rate_naturaldays.sql": "eee91fc889157f5c8fff203da88324dfb1a2b84d10d1103afe2931c01a009d19",
+  "warehouse/sql/reference_mysql/legacy_control/M06a_reviews_full_record.sql": "c3370e6fe436523e2025a73bacddada9a79e330e6494da1fae917407e7324632",
+  "warehouse/sql/reference_mysql/legacy_control/M06b_reviews_representative_per_order.sql": "2d5f6ad3c9e21ef7529a956fbe924e3f0cc5aa704344691a35b52cf8645cf89d",
+  "warehouse/sql/reference_mysql/v1/m01_goods_revenue_delivered_brl.sql": "15341f36687a72b223a33541c8f6e4ee64669fcc8fe566b49672dd258330fe29",
+  "warehouse/sql/reference_mysql/v1/m01_monthly_goods_revenue_delivered_brl.sql": "727f4b39a2ff0e55a2d75220ca5e3139f4ade59866732adca11be5eaa93caf61",
+  "warehouse/sql/reference_mysql/v1/m02_valid_delivered_orders.sql": "88281b8b815afb808e8f96957900bf156c145180d72bd4530b21bbf9bc3e7386",
+  "warehouse/sql/reference_mysql/v1/m04_avg_order_value_delivered_brl.sql": "908c1c81e5abe44fc42976b3fdfa791a8cccd86a9f276a7ec1d5b48b878e1299",
+  "warehouse/sql/reference_mysql/v1/m10_sales_mom_pct_comparable.sql": "a864accdb03df6ca24cfe46fd8090e537c3178d76a15f276d1b99a8e91fbc112",
+  "warehouse/sql/reference_mysql/v1/m11_category_sales_contribution.sql": "988a8680ca3632ce92ce3ea90101bffeef29897819c18b4b9d68f0df767b8951",
+  "warehouse/sql/reference_mysql/v1/m13_delivery_late_rate_strict.sql": "d650bb256590c3f9e63630015ad35808cf052f9f35ee216a53b20b40aed1426b",
+  "warehouse/sql/reference_mysql/v1/m15_representative_ds08_rule.sql": "6a47a6bd18fa101b606399adcc1edcc462694fe1ef0243eda05e8ef94f514c24",
+  "warehouse/sql/reference_mysql/v1/x01_review_score_full_record_avg.sql": "26336ed33f9df351596ce0ab035218d601b92b6a016f702cce7b3e599a5ac532"
+ },
+ "checks": [
+  {
+   "check_id": "D04R5-C-01",
+   "area": "身份收据（同一独立审批会话，第 5 轮）",
+   "expected": "沿用 round-1~4 原生收据；真实 job/session/tier/provider/model 不变",
+   "actual": {
+    "receipt_sha256": "75afe0b18949ec6a0ddc4ce8cdb1a063e193d75d2bd43f94b6477c283f6e29a2",
+    "id": "hub-16-mx78jcl9",
+    "sessionId": "session-c698a220-0fbe-4b46-b22e-c284e0b30eac",
+    "tier": "flash",
+    "provider": "yijing",
+    "model": "MiniMax-M3.1-Flash",
+    "D04_pro_review_dispatch_exists": false
+   },
+   "result": "pass",
+   "evidence": "docs/implementation/runtime/D04_flash_review_dispatch.json",
+   "independently_recomputed": true
+  },
+  {
+   "check_id": "D04R5-C-02",
+   "area": "改动面（先比对 round-4 指纹）——功能层零改动，复用 review-4 的 14 项检查",
+   "expected": "先以 round-4 fingerprints 逐文件 sha256 比对；功能件未变则复用已通过证据",
+   "actual": {
+    "changed": 5,
+    "new": 5,
+    "gone": 0,
+    "unchanged": 33,
+    "changed_files": [
+     "docs/implementation/D04/execution_report.json",
+     "docs/implementation/D04/execution_report.md",
+     "docs/implementation/D04/difference_report.json",
+     "docs/implementation/D04/v1_mysql_results.json",
+     "docs/implementation/D04/v1_source_independent.json"
+    ],
+    "new_files": [
+     "docs/implementation/D04/review4_pre_supersession/×5（round4 报告与两结果文件的 pre-B06 字节快照 + superseded_marker.json）"
+    ],
+    "function_artifacts_unchanged": [
+     "warehouse/sql/reference_mysql/v1/×9",
+     "legacy_control/×7",
+     "config/metrics/commerce_metrics_v1.json",
+     "services/metrics_registry.py",
+     "tests/metrics/test_metrics_v1.py",
+     "monthly_coverage_status.json",
+     "m10_policy_v2_results.json",
+     "v1_source_m10.json",
+     "reconciliation.json",
+     "knowledge/generated/commerce_metrics_v1/×2"
+    ],
+    "reused_from_round4": "review-4 的 14 项通过检查（含 23 月双侧 coverage 重算 0 处不一致、2018-08 逐日实测、policy-v2 门禁落 SQL、M10/M13/M11 与 B-05/N-02 证据）"
+   },
+   "result": "pass",
+   "evidence": "Temp\\d04_review\\r5_surface.py；docs/implementation/reviews/D04_review.json.fingerprints（round-4）",
+   "independently_recomputed": false,
+   "evidence_reused_from_earlier_round": true
+  },
+  {
+   "check_id": "D04R5-C-03",
+   "area": "B-06 闭环：唯一当前 M10 指针",
+   "expected": "报告与历史结果文件须给出唯一当前 M10 结论指针，旧 policy-v1 仅作历史且显式 superseded",
+   "actual": {
+    "current_pointer_ER_json": "key_results.m10_comparability.current_results_pointer → formal_results=m10_policy_v2_results.json / monthly_status=monthly_coverage_status.json / source_side_rows=v1_source_m10.json / sql=m10_sales_mom_pct_comparable.sql",
+    "current_pointer_ER_md": "『M10（唯一当前结论·policy-v2）』+ 四件指针",
+    "current_pointer_registry": "metrics[m10].monthly_comparability.monthly_status_artifact → monthly_coverage_status.json（注册表本轮字节未变）",
+    "historical_marker_v1_mysql": "_metadata.m10_superseded{policy_version:'policy-v1（superseded by comparability-policy-v2-conservative-tail）', affected_key:'v1.m10_sales_mom_pct_comparable', current_results{...}}",
+    "historical_marker_v1_source": "_metadata.m10_superseded{affected_key:'m10', current_results{path:v1_source_m10.json}}",
+    "superseded_marker_json": "记录 round4 报告与两结果文件 pre-B06 字节 sha256（与本轮 round-4 指纹逐字一致）",
+    "ambiguity_remaining": 0
+   },
+   "result": "pass",
+   "evidence": "docs/implementation/D04/execution_report.json.key_results.m10_comparability.current_results_pointer；docs/implementation/D04/execution_report.md『M10（唯一当前结论·policy-v2）』；docs/implementation/D04/v1_mysql_results.json._metadata；docs/implementation/D04/v1_source_independent.json._metadata；docs/implementation/D04/review4_pre_supersession/superseded_marker.json",
+   "independently_recomputed": true
+  },
+  {
+   "check_id": "D04R5-C-04",
+   "area": "可比链 2017-02..2018-07（18 个月）与 2018-08 排除",
+   "expected": "policy-v2 唯一可比链须为 2017-02..2018-07（18 月），2017-01 不可比、2018-08 已排除",
+   "actual": {
+    "chain_in_ER": [
+     "2017-02",
+     "2017-03",
+     "2017-04",
+     "2017-05",
+     "2017-06",
+     "2017-07",
+     "2018-01",
+     "2018-07"
+    ],
+    "chain_months": 18,
+    "chain_first": "2017-02",
+    "chain_last": "2018-07",
+    "includes_2017-01": false,
+    "includes_2018-08": false,
+    "my_independent_derivation": "由 v1_source_m10.json 逐行 comparability=='comparable' 推导 = 18 月且与 ER 链完全相同",
+    "monthly_comparability_full_vs_source_rows": "23/23 0 处差异",
+    "aug_2018": {
+     "revenue_retained_brl": "838576.64",
+     "comparability": "cur_tail_coverage_unverified",
+     "comparable": false,
+     "mom_pct": null
+    }
+   },
+   "result": "pass",
+   "evidence": "docs/implementation/D04/execution_report.json.key_results.m10_comparability；docs/implementation/D04/v1_source_m10.json；Temp\\d04_review\\r5_arith.py",
+   "independently_recomputed": true
+  },
+  {
+   "check_id": "D04R5-C-05",
+   "area": "旧 policy-v1 结果：仅历史且数值未变（metadata 之外零改动）",
+   "expected": "历史留档须原值保留，仅加 superseded 元数据，不得改写数值",
+   "actual": {
+    "v1_mysql_results_deep_diff_vs_pre_snapshot": "仅 1 处差异：新增 /_metadata；其余全部键值逐字相同（0 处数值改动）",
+    "v1_source_independent_deep_diff_vs_pre_snapshot": "仅 1 处差异：新增 /_metadata；其余 0 处数值改动",
+    "pre_snapshot_hashes_match_round4_fingerprints": true,
+    "historical_rows_retained": "v1.m10_sales_mom_pct_comparable 的 2018-08 comparable=true / mom_pct=-0.033846 / 19 可比月 原样保留，并标为历史留档、不作现行口径"
+   },
+   "result": "pass",
+   "evidence": "Temp\\d04_review\\r5_diff.py（pre-B06 快照 vs 现行文件深比对）；docs/implementation/D04/review4_pre_supersession/",
+   "independently_recomputed": true
+  },
+  {
+   "check_id": "D04R5-C-06",
+   "area": "其他指标与已批证据未变",
+   "expected": "M01/M02/M04/月度/M11/M13/M15/x01 的结果、口径与 B-05/N-02 结论须未变",
+   "actual": {
+    "ER_key_results_values_unchanged": true,
+    "ER_b05_fix_unchanged": true,
+    "ER_m10_policy_v2_unchanged_except_added_flag": true,
+    "registry_and_all_sql_byte_unchanged": true,
+    "reconciliation_byte_unchanged": true,
+    "B05_and_N02_unchanged": true,
+    "ds02_ds03_touched": false
+   },
+   "result": "pass",
+   "evidence": "Temp\\d04_review\\r5_erdiff.py；本轮 fingerprints 与 round-4 比对",
+   "independently_recomputed": false,
+   "evidence_reused_from_earlier_round": true
+  },
+  {
+   "check_id": "D04R5-C-07",
+   "area": "M11 诊断百分比算术订正（不改归集/金额）",
+   "expected": "Δ/M01 须精算且展示值正确；差额、金额、类数不变",
+   "actual": {
+    "delta_brl": "5240.58",
+    "m01_brl": "13221498.11",
+    "my_exact": "5240.58/13221498.11×100 = 0.039636809…% → 0.039637（6dp）/ 0.0396（4dp）",
+    "ER_json_pct_precise": "0.039637（与我的精算一致）",
+    "display": "约 0.0396%（正确；round3 的 0.0397% 为未精算近似，已订正）",
+    "difference_report_note": "写『Decimal 精算 0.039643%』——小数位笔误（正确为 0.039637%），显示值 0.0396% 与差额/类数不受影响",
+    "bucketing_and_amounts_unchanged": true
+   },
+   "result": "pass",
+   "evidence": "docs/implementation/D04/execution_report.json.m11_unknown_convention_pct_check；docs/implementation/D04/difference_report.json.m11_unknown_convention；Temp\\d04_review\\r5_arith.py",
+   "independently_recomputed": true,
+   "note": "difference_report 注释的小数位笔误列 N-16（非阻断，不影响任何口径/金额/类数）。"
+  },
+  {
+   "check_id": "D04R5-C-08",
+   "area": "注册表可执行校验与生成物可复现（本轮注册表未变）",
+   "expected": "validate PASS；生成文档可由注册表重复生成",
+   "actual": {
+    "validate_ok": true,
+    "issues": [],
+    "metric_count": 9,
+    "regen_diff": "仅 validated_at / 生成时间戳两行",
+    "repro_drift": 0
+   },
+   "result": "pass",
+   "evidence": "Temp\\d04_review\\r5_val.py",
+   "independently_recomputed": true
+  },
+  {
+   "check_id": "D04R5-C-09",
+   "area": "交付指纹与回归测试",
+   "expected": "交付声明项与磁盘一致；回归测试真实通过",
+   "actual": {
+    "deliverables_declared": 34,
+    "hash_match": 34,
+    "bytes_match": 34,
+    "mismatch": 0,
+    "missing": 0,
+    "new_files_not_in_deliverables": "5（review4_pre_supersession/ 全部历史留档文件未列）",
+    "tests": "python -X utf8 tests/metrics/test_metrics_v1.py → 24/24 PASS, exit 0"
+   },
+   "result": "pass",
+   "evidence": "Temp\\d04_review\\r5_val.py；tests/metrics/test_metrics_v1.py",
+   "independently_recomputed": true
+  },
+  {
+   "check_id": "D04R5-C-10",
+   "area": "本轮执行报告自洽性（残留项）",
+   "expected": "报告内不得残留自相矛盾或与当前口径冲突的陈述",
+   "actual": {
+    "key_results_vs_policy_v2": "一致（monthly_comparability_full 与源侧 23 行 0 处差异；aug_2018 一致）",
+    "residual_prior_review_pointer": "ER.prior_review.review_id 仍为 D04-review-3 / verdict=pass，实际上一轮为 D04-review-4 / fail（this_round 已正确写明本轮为 B-06 订正）",
+    "residual_ER_md_repetition": "M11 条目中同一句『归集差额 5,240.58 BRL ≈ 0.0396%（Decimal 精算）』重复 4 次",
+    "residual_historical_banner": "ER.md round3 历史 banner 仍写 0.0397%（difference_report 已加精算订正说明，性质为历史轮次陈述）",
+    "substantive_impact": "无——不涉及任何指标数值、定义、口径或 policy-v2 工件"
+   },
+   "result": "pass",
+   "evidence": "docs/implementation/D04/execution_report.json.prior_review；docs/implementation/D04/execution_report.md；Temp\\d04_review\\r5_scan.py",
+   "independently_recomputed": true,
+   "note": "三项残留均为元数据/文案/格式级，列 N-14/N-15/N-16/N-17（非阻断）。"
+  }
+ ],
+ "checks_summary": {
+  "total": 10,
+  "pass": 10,
+  "fail": 0,
+  "reused": [
+   "review-4 的 14 项通过检查（含 23 月双侧 coverage 重算 0 处不一致、2018-08 逐日实测、policy-v2 门禁落 SQL）",
+   "M01/M02/M04/月度/M11/M13/M15/x01 数值与口径",
+   "B-05 UNKNOWN 规则",
+   "N-02 review_key 唯一性复算结论"
+  ],
+  "note": "10 项增量检查全通过，0 fail"
+ },
+ "blocking_findings": [],
+ "blocking_summary": "0 项 —— B-01..B-06 全部闭环",
+ "closed_findings": [
+  {
+   "id": "B-01",
+   "title": "口径变化未如实声明（shipping 234 vs D03 已批 239）",
+   "status": "closed",
+   "resolution": "两谓词并存各定量：日期截断差 234（主口径）/时间戳级差 239（D03-review-2 基线口径），行级差 5、边界语义与基线关系均写入 cleaning_contract 与 difference_report；『239 不可由自然口径复现』表述已删除。我的独立复算：234/239/112650 行完全一致。",
+   "evidence": "config/metrics/commerce_metrics_v1.json.cleaning_contract.shipping_limit_date_lag_diagnostic.two_predicates_declared；docs/implementation/D04/shipping_two_predicates.json；docs/implementation/D04/difference_report.json.shipping_threshold_two_predicates；Temp\\d04_review\\r2_sqlchk.py"
+  },
+  {
+   "id": "B-02",
+   "title": "清洗契约证据引用悬空",
+   "status": "closed",
+   "resolution": "evidence_ref 改为 docs/implementation/D04/cleaning_diagnostics.json → shipping_lag，该文件确有 shipping_lag 且含两谓词实测与计数；悬空引用消除。",
+   "evidence": "config/metrics/commerce_metrics_v1.json.cleaning_contract.shipping_limit_date_lag_diagnostic.evidence_ref；docs/implementation/D04/cleaning_diagnostics.json"
+  },
+  {
+   "id": "B-03",
+   "title": "缺 V1.0 第7章编码 ↔ 新 metric_id 显式映射；新 id 与第7章同号异义",
+   "status": "closed",
+   "resolution": "注册表新增 v1_0_chapter7_mapping（M01–M20 全枚举、7 项 implemented、13 项显式本轮未实现、2 个扩展项单列），metric_id 改为语义化命名并附 spec_code；生成文档拆为『本命名空间 metric_id+spec_code』『第7章编码↔本命名空间』『legacy↔本命名空间』三表，第7章编码不再与本命名空间 id 混列。",
+   "evidence": "config/metrics/commerce_metrics_v1.json.v1_0_chapter7_mapping；knowledge/generated/commerce_metrics_v1/metrics_doc.md"
+  },
+  {
+   "id": "B-04",
+   "title": "注册表 authority 指向的文件/章节无业务定义",
+   "status": "closed",
+   "resolution": "authority 改为 技术文档/CommerceAgent_技术方案_V1.0.md §7.1/§7.2/§7.3，并附 statement 声明唯一事实源与禁止按编号对齐；生成文档抬头同步。",
+   "evidence": "config/metrics/commerce_metrics_v1.json.authority；knowledge/generated/commerce_metrics_v1/metrics_doc.md 抬头"
+  },
+  {
+   "id": "B-05",
+   "title": "M11 UNKNOWN 归集规则：注册定义与参照实现不一致",
+   "status": "closed",
+   "closed_round": 3,
+   "resolution": "采纳 root 选项 (b)：注册表 grain_conventions.unknown_category 与 m11.definition 改为『UNKNOWN 仅含空品类；未译 2 类保留葡语原名、不并入 UNKNOWN、不虚构译名（D07 展示：原名+未翻译标志）』，与既有参照 SQL/源侧实现（原名 CASE）一致；生成文档清洗契约摘要同步；difference_report 新增 m11_unknown_convention 留档两规则定量（74 类/UNKNOWN 170,726.63 ↔ 73 类/175,967.21，Δ5,240.58 BRL=0.0397% M01，仅类别归集、不影响 M01 总额）与 D07 消费说明；M11 SQL、实测 results、源计算三者字节未变。全部 scope 文件扫描『未译…归 UNKNOWN』旧表述命中 0，声明唯一。",
+   "evidence": "config/metrics/commerce_metrics_v1.json.grain_conventions.unknown_category 与 metrics[m11].definition；knowledge/generated/commerce_metrics_v1/metrics_doc.md；docs/implementation/D04/difference_report.json.m11_unknown_convention；docs/implementation/D04/execution_report.json.b05_fix"
+  },
+  {
+   "id": "B-06",
+   "title": "round-4 执行报告摘要/正文仍发布被取代的 policy-v1 M10 可比结论",
+   "status": "closed",
+   "closed_round": 5,
+   "resolution": "执行报告 key_results.m10_comparability 重建为 policy-v2 结构（policy_version + comparable_chain 2017-02..2018-07（18 月）+ chain_note + aug_2018{金额保留/cur_tail_coverage_unverified/comparable=false/mom_pct=null} + monthly_comparability_full 23 行 + current_results_pointer 四件指针 + 机器重建来源声明）；ER.md『M10（唯一当前结论·policy-v2）』同步；两份历史结果文件加按指标 _metadata.m10_superseded 标记（policy-v1 原值原样保留、数值零改动）并新增 review4_pre_supersession/ 字节快照与 superseded_marker.json；M11 百分比精算订正为约 0.0396%。",
+   "evidence": "docs/implementation/D04/execution_report.json.key_results.m10_comparability；docs/implementation/D04/execution_report.md；docs/implementation/D04/v1_mysql_results.json._metadata；docs/implementation/D04/v1_source_independent.json._metadata；docs/implementation/D04/review4_pre_supersession/superseded_marker.json"
+  }
+ ],
+ "closed_summary": "6 项：B-01（两谓词 234/239 并存定量）、B-02（证据引用可达）、B-03（第7章 M01–M20 显式映射）、B-04（authority 指向 技术方案 §7.1/7.2/7.3）、B-05（M11 UNKNOWN 归集规则定义↔实现一致 + 两规则定量）、B-06（报告与历史结果改为 policy-v2 唯一当前结论 + 旧 policy-v1 显式 superseded 留档）",
+ "non_blocking_findings": [
+  {
+   "id": "N-01",
+   "area": "m02 exclusions 表述",
+   "status": "closed（round-2 已订正）",
+   "resolution": "改为『orders_without_items 全状态=775，其中 delivered=0——本轮 delivered 无明细实测为 0，数值巧合但不改变口径差异』。",
+   "evidence": "config/metrics/commerce_metrics_v1.json.metrics[m02].exclusions"
+  },
+  {
+   "id": "N-02",
+   "area": "m06b/m15『review_key 唯一性』——round-1 审查脚本投影错误",
+   "status": "withdrawn_and_corrected",
+   "resolution": "经按 source_ordinal/真实逻辑行索引独立复算全部 99,224 行：mapping 文件 99,224 行、distinct source_ordinal=99,224、distinct review_key=99,224、ordinal==逻辑行号 99,224/99,224、expected rk_{sha16}_{index:06d} 逐行一致、duplicate ordinal/key=0；789 组重复 review_id（2 行×764 + 3 行×25，共 1603 行、额外 814 行）各自真实 ordinal 互异（共用同 ordinal 的组数=0）。round-1 所述『789 个 review_id 共用同 ordinal / 814 行非全序』系我用 setdefault(review_id) 压扁后反投影所致，属审查方脚本错误，非 DS02/D03/执行器实现问题。DS02/D03/执行器实现正确，保持不变；注册表『源行序号唯一→全序无并列』表述成立，无需修改。",
+   "evidence": "Temp\\d04_review\\r2_n02.py；data/processed/olist_reviews/review_key_source_map.jsonl；big_data/olist_order_reviews_dataset.csv；docs/implementation/runtime/D04_review_key_supporting_audit.json"
+  },
+  {
+   "id": "N-03",
+   "area": "m15 非表依赖未入 source_artifacts",
+   "status": "closed（round-2 已登记）",
+   "resolution": "新增 source_artifacts 段，登记 review_key_source_map.jsonl 及其角色与 used_by。",
+   "evidence": "config/metrics/commerce_metrics_v1.json.source_artifacts"
+  },
+  {
+   "id": "N-04",
+   "area": "m15 DS08 参照 SQL 用 GROUP_CONCAT 回连，对同订单内重复 review_id 不稳健",
+   "status": "open（非阻断）",
+   "detail": "m15_representative_ds08_rule.sql 仍用 GROUP_CONCAT 取代表 review_id 后按 (order_id, review_id) 回连；实测同订单内重复 review_id 组数=0，当前结果 4.0864 正确，属稳健性而非正确性缺陷。",
+   "recommendation": "改用 ROW_NUMBER() 窗口，或在 SQL 注释写明依赖『同订单内 review_id 唯一』这一已实测前提。",
+   "evidence": "warehouse/sql/reference_mysql/v1/m15_representative_ds08_rule.sql"
+  },
+  {
+   "id": "N-05",
+   "area": "data_version.method 复述不精确",
+   "status": "closed（round-2 改为指向原文）",
+   "resolution": "algorithm_reference 改为指向 table_manifests.json → dataset_version_block.method 原文（含九类输入/字典序/无尾分隔符）。",
+   "evidence": "config/metrics/commerce_metrics_v1.json.data_version.algorithm_reference"
+  },
+  {
+   "id": "N-06",
+   "area": "data_version 只存 16 位前缀",
+   "status": "closed（round-2 存 64 位完整值）",
+   "resolution": "改为 d03_dataset_version_full64 = b3fefce7bcb20ab2ce120d69140747c887d34f5f157e73893627f46d6da12ff3。",
+   "evidence": "config/metrics/commerce_metrics_v1.json.data_version"
+  },
+  {
+   "id": "N-07",
+   "area": "交付清单漏列 scope 内产物",
+   "status": "closed（round-2 全覆盖）",
+   "resolution": "deliverables_files 声明 31 项，hash/bytes 31/31 相符，scope 内漏列 0。",
+   "evidence": "docs/implementation/D04/execution_report.json.deliverables_files"
+  },
+  {
+   "id": "N-08",
+   "area": "commands_executed 非字面命令",
+   "status": "closed（round-2 已给字面）",
+   "resolution": "补入字面 MySQL 连接命令（认证以占位符表示、凭据零落盘）。",
+   "evidence": "docs/implementation/D04/execution_report.json.commands_executed"
+  },
+  {
+   "id": "N-09",
+   "area": "answer NULL 分支未被数据覆盖",
+   "status": "closed（round-2 已分列声明）",
+   "resolution": "cleaning_contract.review_answer_null_sort 改为『answer NULL 显式排最后（防御规则）；源实测 answer NULL=0 行（防御与实测分列）』；我独立复算亦为 0 行。",
+   "evidence": "config/metrics/commerce_metrics_v1.json.cleaning_contract.review_answer_null_sort"
+  },
+  {
+   "id": "N-10",
+   "area": "交付的回归测试在项目默认 Windows GBK 控制台下崩溃",
+   "status": "mitigated（非阻断残留）",
+   "detail": "tests/metrics/test_metrics_v1.py 用 print 输出含『↔』等非 GBK 字符；默认控制台编码下在 T14 处抛 UnicodeEncodeError 退出码 1；设 PYTHONIOENCODING=utf-8 后 20/20 PASS、exit 0。测试逻辑无缺陷，属交付测试的编码鲁棒性缺口。",
+   "recommendation": "测试脚本内统一 reconfigure(encoding='utf-8', errors='replace') 或避免非 ASCII 输出字符，使默认环境下可直接运行。",
+   "evidence": "tests/metrics/test_metrics_v1.py（两种编码环境实跑）",
+   "resolution": "执行报告已给出可运行命令 `python -X utf8 tests/metrics/test_metrics_v1.py`，本轮实测 20/20 PASS、exit 0；测试脚本字节未改，裸跑（无 -X utf8）仍会 UnicodeEncodeError——建议后续在脚本内固定 UTF-8 输出。"
+  },
+  {
+   "id": "N-11",
+   "area": "legacy_control_rerun.json 证据粒度较 round-1 下降",
+   "status": "open（非阻断，新）",
+   "detail": "round-2 版本只保留 7 条 metric + match_value_semantic，未保留 round-1 的 rerun_rows / snapshot_rows 明细。legacy SQL 文件 hash 未变，round-1 的逐字比对与 7/7 值语义一致结论仍可复用，但本轮证据文件本身不再自带可比对明细。",
+   "recommendation": "保留 rerun_rows/snapshot_rows（或显式指向 round-1 证据文件），使控制重跑自带可核验明细。",
+   "evidence": "docs/implementation/D04/legacy_control_rerun.json；warehouse/sql/reference_mysql/legacy_control/（7 项 hash 未变）"
+  },
+  {
+   "id": "N-12",
+   "area": "M13 参照 SQL 的 unparsable 分支为结构性常量 0",
+   "status": "open（非阻断，新）",
+   "detail": "m13_delivery_late_rate_strict.sql 的 CASE 只含 missing_date 与 time_anomaly 两个分支，excluded_unparsable_date 在 MySQL 侧恒为 0（列为类型化 DATETIME，不可能不可解析）；真正的解析校验在源侧执行并实测 0 行。注册表已声明该规则，数值不虚。",
+   "recommendation": "在 SQL 注释中写明『MySQL 侧为类型化列 ⇒ unparsable 结构性为 0；解析校验在源侧执行』，避免下游误读为未实现。",
+   "evidence": "warehouse/sql/reference_mysql/v1/m13_delivery_late_rate_strict.sql；Temp\\d04_review\\r2_src13.py"
+  },
+  {
+   "id": "N-13",
+   "area": "v1_0_chapter7_mapping.coverage_statement 计数措辞",
+   "status": "closed（round-3 已订正）",
+   "detail": "coverage_statement 写『本轮实现 8 项（M01/M02/M04/M10/M11/M13/M15 + M01 月度扩展 + 扩展 x01）』——实为 7 个第7章编码 + 2 个扩展 = 9 项指标（mapping 中 implemented=true 为 7；执行报告 acceptance 写的是 9 指标，二者不一致）。",
+   "recommendation": "改为『本轮实现 7 项第7章编码 + 2 个扩展项 = 9 项指标』。",
+   "evidence": "config/metrics/commerce_metrics_v1.json.v1_0_chapter7_mapping.coverage_statement；docs/implementation/D04/execution_report.json.acceptance",
+   "resolution": "coverage_statement 已由『8 项』改为『9 个 metric_id（7 项对应第7章编码 + 2 扩展 ID）』，与注册表 9 指标一致。"
+  },
+  {
+   "id": "N-14",
+   "area": "执行报告 prior_review 指针滞后一轮",
+   "status": "open（非阻断，新）",
+   "detail": "docs/implementation/D04/execution_report.json 的 prior_review.review_id 仍为 D04-review-3、verdict=pass（沿用上一轮报告的同一对象），实际紧邻上一轮为 D04-review-4（fail，B-06）。同对象内 this_round 已正确写明本轮为『B-06 纯报告订正』，故不影响本轮结论识别；权威轮次历史以 sequential_status.json 与本审批记录为准。",
+   "recommendation": "prior_review 指向紧邻上一轮 review_id/verdict（review-4 / fail），或删除该字段以免与审批记录产生两个来源。",
+   "evidence": "docs/implementation/D04/execution_report.json.prior_review"
+  },
+  {
+   "id": "N-15",
+   "area": "交付清单未覆盖本轮新增的历史留档文件",
+   "status": "open（非阻断，新）",
+   "detail": "本轮新增的 docs/implementation/D04/review4_pre_supersession/ 下 5 个文件（round4 报告 JSON/MD、两结果文件 pre-B06 快照、superseded_marker.json）均未列入 execution_report.deliverables_files（声明 34 项、指纹 34/34 相符）。与 round-1 的 N-07 同类：文件在案且被 superseded_marker.json 引用，但指纹面未覆盖。",
+   "recommendation": "把这 5 个文件补列进 deliverables_files 及其 sha256/bytes，使指纹面覆盖完整。",
+   "evidence": "docs/implementation/D04/execution_report.json.deliverables_files；Temp\\d04_review\\r5_val.py"
+  },
+  {
+   "id": "N-16",
+   "area": "M11 百分比精算注释的小数位笔误",
+   "status": "open（非阻断，新）",
+   "detail": "difference_report.json.m11_unknown_convention.pct_correction_note 写『Decimal 精算 0.039643%』；独立精算 5240.58/13221498.11×100 = 0.039636809…%，正确应为 0.039637%。ER.json 的 pct_precise=0.039637 与展示『约 0.0396%』均正确；差额 5,240.58 BRL、两种 UNKNOWN 金额、74/73 类数均不变。另 ER.md 的 round3 历史 banner 仍写 0.0397%（历史轮次陈述，已由 difference_report 的订正说明覆盖）。",
+   "recommendation": "把 pct_correction_note 的 0.039643% 改为 0.039637%；若希望历史 banner 同步，可一并标注或订正。",
+   "evidence": "docs/implementation/D04/difference_report.json.m11_unknown_convention.pct_correction_note；Temp\\d04_review\\r5_arith.py"
+  },
+  {
+   "id": "N-17",
+   "area": "执行报告 MD 同一句重复 4 次",
+   "status": "open（非阻断，新）",
+   "detail": "execution_report.md 的 M11 条目中『归集差额 5,240.58 BRL ≈ 0.0396%（Decimal 精算）』连续重复 4 次（复制粘贴痕迹）。数值与措辞正确，仅冗余。",
+   "recommendation": "去重为一句。",
+   "evidence": "docs/implementation/D04/execution_report.md（Temp\\d04_review\\r5_scan.py 计次=4）"
+  }
+ ],
+ "non_blocking_summary": "17 项：N-01/N-03/N-05/N-06/N-07/N-08/N-09/N-13 已闭环；N-02 撤回订正（审查方脚本错误）；N-04/N-11/N-12 仍未修（非阻断）；N-10 已缓解（-X utf8 命令实测通过）；新增 N-14（prior_review 指针滞后一轮）、N-15（5 个历史留档文件未入 deliverables）、N-16（pct 注释 0.039643 小数位笔误）、N-17（MD 同句重复 4 次）",
+ "history_corrections": [
+  {
+   "target": "D04-review-1 / N-02",
+   "corrected_at": "2026-12-03T16:40+08:00",
+   "correction_type": "撤回并订正审查方自身错误",
+   "wrong_claim": "『review_key 对 distinct review_id 唯一；789 个 review_id 各 2 行共用同 ordinal；814 行不具严格全序』",
+   "correct_fact": "mapping 文件 99,224 行，distinct source_ordinal=99,224、distinct review_key=99,224、duplicate ordinal/key=0；ordinal==逻辑行号 99,224/99,224；expected rk_{源sha16前16}_{index:06d} 逐行一致；789 组重复 review_id（2 行×764 + 3 行×25，共 1603 行、额外 814 行）各自真实 ordinal 互异（共用同 ordinal 组数=0）",
+   "root_cause": "round-1 审查脚本以非唯一 review_id 作 dict 键（setdefault）压扁源行，再反投影制造 814 条假差异；错误在审查方，不在 DS02/D03/执行器",
+   "impact_on_stage": "无——B-01..B-04 与 N-02 无关；DS02/D03 已批实现保持不变，本轮不修改任何已批资料",
+   "evidence": "Temp\\d04_review\\r2_n02.py；docs/implementation/runtime/D04_review_key_supporting_audit.json"
+  }
+ ],
+ "history": [
+  {
+   "round": 1,
+   "review_id": "D04-review-1",
+   "reviewed_at": "2026-12-03T16:05+08:00",
+   "verdict": "fail",
+   "verdict_reason": "4 项阻断（B-01..B-04）；核心指标取值与对账经独立重算全部成立，问题集中在 shipping 口径变化未如实声明、证据引用悬空、V1.0 第7章编码锚定缺失与 authority 指错",
+   "blocking_count": 4,
+   "non_blocking_count": 9,
+   "checks_total": 26,
+   "checks_pass": 22,
+   "checks_fail": 4,
+   "blocking_ids": [
+    "B-01",
+    "B-02",
+    "B-03",
+    "B-04"
+   ],
+   "non_blocking_ids": [
+    "N-01",
+    "N-02",
+    "N-03",
+    "N-04",
+    "N-05",
+    "N-06",
+    "N-07",
+    "N-08",
+    "N-09"
+   ],
+   "bound_artifact_sha256": {
+    "docs/implementation/D04/execution_report.json": "225412df697e068c73609bad57956ad0d71934acf6d9c2563237284696649c88",
+    "docs/implementation/D04/execution_report.md": "3fdf0c31b4def2d5d31d63806202a64cdb7ce36a95fafa2df222b302fd77eb65",
+    "config/metrics/commerce_metrics_v1.json": "07a0da339ac2550b4c2311d9fb30a8974d911d7e0b36b9da2c17475466bf9500",
+    "knowledge/generated/commerce_metrics_v1/metrics_doc.md": "56e5c2f4f175678cde4af4f001b6ffe89d4a1ff2b7fbbbb01b4c95944fd948eb",
+    "knowledge/generated/commerce_metrics_v1/registry.json": "627e62f7dc4ece157aa22c263ceacefb348fd30c24db0682a683d2037fc349b7",
+    "docs/implementation/D04/difference_report.json": "39e45262416817a1ce11865dd165d105a00497f44ebd79262c0c4e92182d4041",
+    "docs/implementation/D04/cleaning_diagnostics.json": "309d88c4c964f5f0cc9103bd91336cad610474828adc417af24316adc743123d",
+    "docs/implementation/D04/reconciliation.json": "9df8436ec174dcd5276952b77a2b85c40e438cfc5236656047ea12511025d937"
+   },
+   "next_stage": "fail → 退修（只修 B-01..B-04 具体阻断项并保存差异），由同一独立审查者复审；G1 未放行，未进入 D05",
+   "note": "round-1 原条目保留不改；其 N-02 判定由本轮 history_corrections 订正（审查方脚本投影错误，非执行产物问题）"
+  },
+  {
+   "round": 2,
+   "review_id": "D04-review-2",
+   "reviewed_at": "2026-12-03T16:40+08:00",
+   "verdict": "fail",
+   "verdict_reason": "B-01..B-04 全部闭环、N-02 经独立复算后撤回订正、核心指标取值回归一致；剩余 1 项实质阻断 B-05（M11 UNKNOWN 归集规则：注册定义声明未译 2 类归 UNKNOWN，参照 SQL/源侧实现保留原名——74 类 vs 73 类、UNKNOWN 170,726.63 vs 175,967.21，差 5,240.58 BRL，且下游按注册定义实现将无法复现已发布对账）。",
+   "blocking_count": 1,
+   "non_blocking_count": 4,
+   "new_non_blocking_count": 4,
+   "closed_blocking_count": 4,
+   "checks_total": 20,
+   "checks_pass": 19,
+   "checks_fail": 1,
+   "blocking_ids": [
+    "B-05"
+   ],
+   "closed_blocking_ids": [
+    "B-01",
+    "B-02",
+    "B-03",
+    "B-04"
+   ],
+   "non_blocking_ids": [
+    "N-10",
+    "N-11",
+    "N-12",
+    "N-13"
+   ],
+   "bound_artifact_sha256": {
+    "docs/implementation/D04/execution_report.json": "8fc81f8d69c0721d2843c1180dbb3e4e7c0e962ab84529448d8152df2464159b",
+    "docs/implementation/D04/execution_report.md": "1621383ab147d783ab3aca87e3ab6bb5d20141b2f9f815143e94c217e03923a8",
+    "config/metrics/commerce_metrics_v1.json": "6dd950b3d823135aeeef7457307709dd40d76b011884c6a58dd0bb35acf401c0",
+    "knowledge/generated/commerce_metrics_v1/metrics_doc.md": "bb49cd6694aa7f9a84332ec1aa3040069cc4c25062db75b569f0edc47854a230",
+    "knowledge/generated/commerce_metrics_v1/registry.json": "8d78085b459dcd071873cbe1e6181a8301e89ceaf8c36e3edbf9c5aef56442d5",
+    "docs/implementation/D04/difference_report.json": "20886ad38883d7758acdf545dca0cee2b52512a263841b0c276d24e6f51c6254",
+    "docs/implementation/D04/cleaning_diagnostics.json": "e1b22ac9c3e0f4a3e1b63bf2e3e17b1dd65e52983f8bb7cd0afcf2149528e358",
+    "docs/implementation/D04/reconciliation.json": "9df9871fb281a18222132bc1029237b300a5a5b4c476001c6f17d287b5ff599c",
+    "docs/implementation/D04/v1_mysql_results.json": "1bd023ac40ec8f5e55537cb0d9ebae31757bc48856b71217908345bb8ba7461b"
+   },
+   "next_stage": "fail → 仅需修 B-05（二选一并保持注册定义与参照实现一致，定量留档）→ 交同一独立审查者复审；G1 仍未放行，未进入 D05"
+  },
+  {
+   "round": 3,
+   "review_id": "D04-review-3",
+   "reviewed_at": "2026-12-03T16:45+08:00",
+   "verdict": "pass",
+   "verdict_reason": "B-05 按 root 选项 (b) 闭环：注册定义与参照实现一致、两规则定量留档、旧表述零残留；改动面为纯定义/文档（7 文件），M11 SQL/实测/源计算字节不变，round-2 已通过的 M10/M13/M11/N-02 证据复用；本轮 11 项增量检查全通过，无实质阻断。",
+   "blocking_count": 0,
+   "non_blocking_count": 4,
+   "checks_total": 11,
+   "checks_pass": 11,
+   "checks_fail": 0,
+   "blocking_ids": [],
+   "closed_blocking_ids": [
+    "B-01",
+    "B-02",
+    "B-03",
+    "B-04",
+    "B-05"
+   ],
+   "bound_artifact_sha256": {
+    "docs/implementation/D04/execution_report.json": "1ff5cca2753f75e5f25b9e736d2cf3f46e1f0df5bfb5c90432e0265bef824a9e",
+    "docs/implementation/D04/execution_report.md": "1d773f204e8c63a2c4df67f8e1bf2d46e8d03939c77af254c22a88f9d7b54712",
+    "config/metrics/commerce_metrics_v1.json": "082726f51b41338788dff935f7c9446902861e0e1c4ae1408512fac2ef0828ac",
+    "knowledge/generated/commerce_metrics_v1/metrics_doc.md": "7a6136b444181948b728252477825ec05a6aaa5ae327253f0d8e5319890881a7",
+    "knowledge/generated/commerce_metrics_v1/registry.json": "a7a67cfc5557e030d1b543194cc20030b437190e6762dac07be0e164b54232b9",
+    "docs/implementation/D04/difference_report.json": "9d8a8f2c732b4543708947aef5ee69c0d4818a9d0f6d8f136a64708035042990",
+    "services/metrics_registry.py": "ec2eff1eb1e29b34ee0513abfa8cb0ba44d199131127f5308c0b611ece752f40"
+   },
+   "next_stage": "pass → D04 阶段验收通过；G1 由 root 宣告后进入 D05（不由本审批启动）"
+  },
+  {
+   "round": 4,
+   "review_id": "D04-review-4",
+   "reviewed_at": "2026-12-03T17:20+08:00",
+   "verdict": "fail",
+   "verdict_reason": "policy-v2 覆盖/成熟度策略本身正确落地（SQL v1.2 + 源侧同规则 + 月状态工件，23 月双侧独立复算 0 处不一致；2018-08=tail→M10=NULL/原额保留、06/07 可用但≠企业全量、≥30 仅样本量条件、政策版本与边界理由齐备、其余指标字节未变、B-05/N-02 复用）；但本轮执行报告 key_results 与 md 正文仍发布被取代的 policy-v1 可比结论（2018-08=comparable、可比链=2017-01..2018-08），且两份保留的历史结果文件未标作废——属『实际执行与声称不符 / 旧口径被当成新口径金标』，判定 fail。",
+   "blocking_count": 1,
+   "checks_total": 15,
+   "checks_pass": 14,
+   "checks_fail": 1,
+   "blocking_ids": [
+    "B-06"
+   ],
+   "closed_blocking_ids": [
+    "B-01",
+    "B-02",
+    "B-03",
+    "B-04",
+    "B-05"
+   ],
+   "bound_artifact_sha256": {
+    "docs/implementation/D04/execution_report.json": "ff3ac98e274e902f69b96738d752c1e9015ffc0c2b80d3fa36edd8d2d4ce04f1",
+    "docs/implementation/D04/execution_report.md": "3f7a911da07394659c29a24872d96372cbd221e5e10ce7ce39f556abf4f608af",
+    "config/metrics/commerce_metrics_v1.json": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4",
+    "knowledge/generated/commerce_metrics_v1/metrics_doc.md": "7f1f990a0cc8b748191e1b71db1c97a6dde7b9ffd90303c9a8caff8313459809",
+    "warehouse/sql/reference_mysql/v1/m10_sales_mom_pct_comparable.sql": "a864accdb03df6ca24cfe46fd8090e537c3178d76a15f276d1b99a8e91fbc112",
+    "docs/implementation/D04/monthly_coverage_status.json": "29a27a5f5fd2e308960917bfceb2b239e7305015fcf0ecdce2337f019127e7fe",
+    "docs/implementation/D04/m10_policy_v2_results.json": "ec57749e9bd7bd7a0bc4cad402fd2fc17ffb71a241934db4d7bc8ff37e04f779",
+    "docs/implementation/D04/v1_source_m10.json": "d1dc6dcd8dc32f5ab3c1746c62f05d0cab4911c54e4b4d330c49d8ce33a4f429",
+    "docs/implementation/D04/v1_mysql_results.json": "1bd023ac40ec8f5e55537cb0d9ebae31757bc48856b71217908345bb8ba7461b"
+   },
+   "next_stage": "fail → 仅修 B-06（执行报告摘要/正文改为 policy-v2 结论 + 历史结果加作废标记）→ 交同一独立审查者复审；G1 未放行，未进入 D05"
+  },
+  {
+   "round": 5,
+   "review_id": "D04-review-5",
+   "reviewed_at": "2026-12-03T17:40+08:00",
+   "verdict": "pass",
+   "verdict_reason": "B-06 闭环：执行报告 key_results/MD 重建为 policy-v2 唯一当前结论（链=2017-02..2018-07 共 18 月、2018-08 不可比且原额 838,576.64 保留、四件当前指针、历史 policy-v1 结果加按指标 superseded 元数据且数值零改动、pre-B06 字节快照与 superseded_marker 留档）；policy-v2 功能层字节未变，review-4 的 14 项检查、23 月双侧重算、24 项测试复用成立；本轮 10 项增量检查全通过，残留仅为元数据/文案/格式级非阻断项 → 无实质阻断。",
+   "blocking_count": 0,
+   "checks_total": 10,
+   "checks_pass": 10,
+   "checks_fail": 0,
+   "blocking_ids": [],
+   "closed_blocking_ids": [
+    "B-01",
+    "B-02",
+    "B-03",
+    "B-04",
+    "B-05",
+    "B-06"
+   ],
+   "bound_artifact_sha256": {
+    "docs/implementation/D04/execution_report.json": "d435b3e92393a161645113b4abdca4a4def2be9644e01e6a718e3a30162e5a55",
+    "docs/implementation/D04/execution_report.md": "f56c2282d551a9d72d4d66ffad44771c90d6cdf17d91ba640f90e760e41d8f63",
+    "docs/implementation/D04/difference_report.json": "3198386ad01902fd6e403fdb4071bca411a5d7cce8655ba23c61ee42b3327565",
+    "docs/implementation/D04/v1_mysql_results.json": "3b052155b74b14ef2be98a97ad974d664f6e0085045cb60a805753ba6bfea663",
+    "docs/implementation/D04/v1_source_independent.json": "a98b6be54f61212a2f7890344cde988159802974c77f8d40d546939ed0a2420b",
+    "docs/implementation/D04/review4_pre_supersession/superseded_marker.json": "5ad08afcb8a0baaaef4b2bbb17981ecc21fdebc36ff43e3c8b0f39f8fc4f5b1f",
+    "config/metrics/commerce_metrics_v1.json": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4",
+    "warehouse/sql/reference_mysql/v1/m10_sales_mom_pct_comparable.sql": "a864accdb03df6ca24cfe46fd8090e537c3178d76a15f276d1b99a8e91fbc112"
+   },
+   "next_stage": "pass → D04 阶段验收通过；G1 由 root 宣告后进入 D05（不由本审批启动）"
+  }
+ ],
+ "executor_declared_iteration_history": [
+  "round1：ch7 对照缺失/authority 指错/证据键悬空/shipping 单谓词——全修",
+  "round2 对账初版跨精度比较误报 M10——按注册精度 q4 归一（值一致）",
+  "round2 复核 814 假差异（审查脚本 setdefault(review_id) 压扁）；执行器/D03 实现正确保持",
+  "执行器两处笔误（键名/walrus）修复重跑",
+  "round3：仅 B-05 纯文档/注册表订正（root 选 b）——UNKNOWN 只含空品类；未译 2 类保留原名+未翻译标志；M11 SQL/实测/源计算字节不变",
+  "round4：M10 引入 policy-v2-conservative-tail 覆盖/履约 cohort 策略（SQL v1.2 + 源侧同规则 + 月状态工件）；初版 cohort 域错配（签收日）已订正为下单月域并留痕",
+  "round5：B-06 纯报告订正——key_results.m10_comparability 由 policy-v2 工件机器重建（唯一当前结论）；历史结果文件加按指标 supersession 元数据；MD 可比链同步；0.0397→0.0396 精算。计算/策略/SQL/源代码零改动、零重跑"
+ ],
+ "next_round_requirements": [
+  "D04 阶段验收通过；G1 由 root 宣告后进入 D05（不由本审批启动）",
+  "非阻断残留（N-04/N-10/N-11/N-12/N-14/N-15/N-16/N-17）可在 D05/D06 消化，不阻断本阶段",
+  "D05 建模型与 D06 导入须以本注册表为口径来源；M10 一律读 policy-v2 工件；M11 展示须带『未翻译』标志"
+ ],
+ "scope_boundaries": [
+  "未修改任何 D04 执行产物（config/metrics/、services/metrics_registry.py、warehouse/sql/、knowledge/generated/、docs/implementation/D04/、tests/metrics/ 全部零改动，本轮 fingerprints 与评审开始时一致）",
+  "未修改任何已批 DS02/D03 资料；本轮按 root 指示未连数据库、未重算源侧、未重做 D03、未触碰 Doris 环境",
+  "未触碰原 MySQL / RAGFlow / Dify；未执行 DDL/写操作/服务重启/写权限探针",
+  "临时核验脚本与中间结果全部写在系统临时目录 C:/Users/Administrator/AppData/Local/Temp/d04_review/",
+  "仅写 docs/implementation/reviews/D04_review.json 与 D04_review.md；未修改 root 的 sequential_status.json、HANDOFF.md、catalog.json",
+  "未启动 D05；未宣告 G1；未对整个项目上线作任何声明"
+ ],
+ "evidence_paths": [
+  "docs/implementation/D04/execution_report.json",
+  "docs/implementation/D04/execution_report.md",
+  "docs/implementation/D04/difference_report.json",
+  "docs/implementation/D04/monthly_coverage_status.json",
+  "docs/implementation/D04/m10_policy_v2_results.json",
+  "docs/implementation/D04/v1_source_m10.json",
+  "docs/implementation/D04/v1_mysql_results.json",
+  "docs/implementation/D04/v1_source_independent.json",
+  "docs/implementation/D04/review4_pre_supersession/superseded_marker.json",
+  "docs/implementation/D04/review4_pre_supersession/execution_report.round4_pre_b06.json",
+  "docs/implementation/D04/review4_pre_supersession/execution_report.round4_pre_b06.md",
+  "docs/implementation/D04/reconciliation.json",
+  "docs/implementation/D04/cleaning_diagnostics.json",
+  "docs/implementation/D04/shipping_two_predicates.json",
+  "docs/implementation/D04/review_order_diff.json",
+  "config/metrics/commerce_metrics_v1.json",
+  "services/metrics_registry.py",
+  "knowledge/generated/commerce_metrics_v1/registry.json",
+  "knowledge/generated/commerce_metrics_v1/metrics_doc.md",
+  "tests/metrics/test_metrics_v1.py",
+  "warehouse/sql/reference_mysql/v1/（9）",
+  "warehouse/sql/reference_mysql/legacy_control/（7）",
+  "docs/implementation/runtime/D04_review_key_supporting_audit.json",
+  "docs/implementation/runtime/D04_flash_review_dispatch.json"
+ ]
+}

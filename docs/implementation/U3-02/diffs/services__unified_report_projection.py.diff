@@ -1,0 +1,125 @@
+--- u3_02_snapshot/services/unified_report_projection.py
++++ services/unified_report_projection.py
+@@ -206,2 +206,122 @@
+     p.months_bound = bind_months
+     return p
++
++# ---------------------------------------------------------------------------
++# U3-02（MT-04）：cohort（delivered_valid 订单总体）真实结果投影
++# ---------------------------------------------------------------------------
++from decimal import ROUND_HALF_UP  # noqa: E402
++
++_COHORT_POP = "cohort_delivered_valid_orders"     # 内部计数指标（非原 20 编码）
++_M16 = "m16_order_bad_review_rate"
++
++
++@dataclass
++class CohortProjection:
++    core: list = field(default_factory=list)
++    extraction_ok: bool = False
++    conservation_ok: bool | None = None
++    conservation_detail: dict = field(default_factory=dict)
++    categories: list = field(default_factory=list)
++    period: str = "full_period"
++    note: str = ""
++
++
++SCOPE_KEYS = ("categories", "states", "period", "window")
++
++
++def cohort_period_label(applied: dict) -> str:
++    """cohort 事实的时期标签：有月份=末月；仅有半开窗口=窗口标签（不标 full_period）；
++    二者皆无=full_period。与 unified_fact_guard._effective_period 同口径。"""
++    months = applied.get("months") or []
++    if months:
++        return months[-1]
++    w = applied.get("window") or {}
++    if w.get("start") or w.get("end_exclusive"):
++        return f"window[{w.get('start')},{w.get('end_exclusive')})"
++    return "full_period"
++
++
++def cohort_scope_filters(applied: dict) -> dict:
++    """cohort 总体统计实际应用的筛选（与 unified_fact_guard._effective_filters 的
++    键和取值同口径）：categories/states 排序列表、months→period（末月）、
++    半开 window（start/end_exclusive 任一非空才出现）。空轴不写入。"""
++    out: dict = {}
++    if applied.get("categories"):
++        out["categories"] = sorted(applied["categories"])
++    if applied.get("states"):
++        out["states"] = sorted(applied["states"])
++    months = applied.get("months") or []
++    if months:
++        out["period"] = months[-1]
++    w = applied.get("window") or {}
++    if w.get("start") or w.get("end_exclusive"):
++        out["window"] = dict(w)      # 原样携带（与守卫 _effective_filters 同值）
++    return out
++
++
++def project_cohort_factrefs(rep: dict, *, child_task_id: str, report_sha: str,
++                            report_path: str) -> CohortProjection:
++    """把 report.stats.cohort 的真实字段绑定为 FactRef：
++    - 品类并集订单样本（已送达）= delivered_valid_orders（内部 count 指标；非 M02，
++      M02 定义另含 has_valid_items；非 M16 分母）；
++    - 有评分/无评分订单数；M16 分子（差评订单）/分母（有评分订单）以 component
++      显式声明；M16 率 = m16_overall.rate_4dp（ratio）。
++    守恒：bad==m16.bad、rated==m16.rated、rated+unrated==population、
++    rate_4dp==round(bad/rated,4)。任一不成立 → 不发布任何 cohort 行（诚实失败）。"""
++    cp = CohortProjection()
++    cohort = ((rep.get("stats") or {}).get("cohort") or {})
++    applied = (((rep.get("stats") or {}).get("_filters") or {}).get("applied") or {})
++    cp.categories = sorted(applied.get("categories") or [])
++    cp.period = cohort_period_label(applied)
++    ov = cohort.get("m16_overall") or {}
++
++    def _int(key):
++        v = _dec(cohort.get(key))
++        return v if v is not None and v == v.to_integral_value() else None
++
++    pop, rated, unrated, bad = (_int("delivered_valid_orders"), _int("rated_orders"),
++                                _int("unrated_orders"), _int("bad_1_2_orders"))
++    checks = {
++        "population_present": pop is not None,
++        "rated_present": rated is not None and rated > 0,
++        "unrated_present": unrated is not None,
++        "bad_present": bad is not None,
++        "m16_bad_equals_bad": _dec(ov.get("bad")) == bad,
++        "m16_rated_equals_rated": _dec(ov.get("rated")) == rated,
++        "population_partition": None if None in (pop, rated, unrated)
++        else (rated + unrated == pop),
++        "rate_4dp_conserved": None if None in (bad, rated)
++        else str(ov.get("rate_4dp")) == str((bad / rated).quantize(
++            Decimal("0.0001"), rounding=ROUND_HALF_UP)),
++    }
++    cp.conservation_detail = {"checks": checks,
++                              "population": str(pop), "rated": str(rated),
++                              "unrated": str(unrated), "bad": str(bad),
++                              "rate_4dp": ov.get("rate_4dp")}
++    cp.conservation_ok = all(v is True for v in checks.values())
++    if not cp.conservation_ok:
++        cp.note = "cohort 字段缺失或 M16 分子/分母守恒不成立；不发布 cohort 行"
++        return cp
++    # 实际作用于 cohort 统计 SQL 的全部业务限定必须完整携带：categories / months /
++    # states / 半开 window（m4_stats_cohort.sql 的 CATEGORY_EXISTS_CLAUSE 与
++    # EXTRA_CLAUSE）；logistics_groups 只作用于 late/on_time 分列统计，不属于总体
++    # cohort 的 scope，评论检索选项亦不是统计 SQL 条件，均不写入 filters。
++    filters = cohort_scope_filters(applied)
++
++    def _ref(mid, value, unit, locator, component="", display="raw"):
++        return FactRef(metric_id=mid, value=value, unit=unit, period=cp.period,
++                       filters=dict(filters), source_field=locator,
++                       child_task_id=child_task_id, report_sha=report_sha,
++                       report_path=report_path, display=display, component=component)
++
++    cp.core = [
++        _ref(_COHORT_POP, str(pop), "count", "stats.cohort.delivered_valid_orders"),
++        _ref("rated_orders", str(rated), "count", "stats.cohort.rated_orders"),
++        _ref("unrated_orders", str(unrated), "count", "stats.cohort.unrated_orders"),
++        _ref(_M16, str(bad), "count", "stats.cohort.bad_1_2_orders", component="numerator"),
++        _ref(_M16, str(rated), "count", "stats.cohort.rated_orders", component="denominator"),
++        _ref(_M16, str(ov.get("rate_4dp")), "ratio", "stats.cohort.m16_overall.rate_4dp",
++             display="dp4"),
++    ]
++    cp.extraction_ok = True
++    return cp

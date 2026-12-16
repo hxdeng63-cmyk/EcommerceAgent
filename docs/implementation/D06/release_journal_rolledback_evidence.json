@@ -1,0 +1,118 @@
+{
+ "state": "rolled_back",
+ "started_at": "2026-12-04T01:21:06+08:00",
+ "updated_at": "2026-12-04T01:21:20+08:00",
+ "old_view_defs": {
+  "dws_sales_monthly": {
+   "definition": "CREATE VIEW `dws_sales_monthly`\n(`ym`,`revenue`,`orders`,`coverage_status`,`comparable`,`mom_pct`,`policy_version`)\n AS SELECT `internal`.`commerce_dw_cand_gd6028d621936`.`dws_sales_monthly_v1`.`ym` AS `ym`, `internal`.`commerce_dw_cand_gd6028d621936`.`dws_sales_monthly_v1`.`revenue` AS `revenue`, `internal`.`commerce_dw_cand_gd6028d621936`.`dws_sales_monthly_v1`.`orders` AS `orders`, `internal`.`commerce_dw_cand_gd6028d621936`.`dws_sales_monthly_v1`.`coverage_status` AS `coverage_status`, `internal`.`commerce_dw_cand_gd6028d621936`.`dws_sales_monthly_v1`.`comparable` AS `comparable`, `internal`.`commerce_dw_cand_gd6028d621936`.`dws_sales_monthly_v1`.`mom_pct` AS `mom_pct`, `internal`.`commerce_dw_cand_gd6028d621936`.`dws_sales_monthly_v1`.`policy_version` AS `policy_version`\n        FROM `internal`.`commerce_dw_cand_gd6028d621936`.`dws_sales_monthly_v1`;",
+   "sha256": "bfe113f7e3f07b95e6c8cb25bf1afd90a5a2d9ad60d711ed07142a7f7dfc0364"
+  },
+  "dws_logistics_monthly": {
+   "definition": "CREATE VIEW `dws_logistics_monthly`\n(`ym`,`late_orders`,`base_orders`,`late_rate_raw`)\n AS SELECT `internal`.`commerce_dw_cand_gd6028d621936`.`dws_logistics_monthly_v1`.`ym` AS `ym`, `internal`.`commerce_dw_cand_gd6028d621936`.`dws_logistics_monthly_v1`.`late_orders` AS `late_orders`, `internal`.`commerce_dw_cand_gd6028d621936`.`dws_logistics_monthly_v1`.`base_orders` AS `base_orders`, `internal`.`commerce_dw_cand_gd6028d621936`.`dws_logistics_monthly_v1`.`late_rate_raw` AS `late_rate_raw` FROM `internal`.`commerce_dw_cand_gd6028d621936`.`dws_logistics_monthly_v1`;",
+   "sha256": "63ea31130e41e9545867e2a195bc8d6c15ab825f198bcd2f578fdaa58be08a50"
+  },
+  "v_order_logistics": {
+   "definition": "CREATE VIEW `v_order_logistics`\n(`order_id`,`actual_date`,`estimated_date`,`lag_days`)\n AS SELECT `internal`.`commerce_dw_cand_gd6028d621936`.`dwd_fact_order`.`order_id` AS `order_id`, DATE(`internal`.`commerce_dw_cand_gd6028d621936`.`dwd_fact_order`.`order_delivered_customer_date`) AS `actual_date`, `internal`.`commerce_dw_cand_gd6028d621936`.`dwd_fact_order`.`order_estimated_delivery_date` AS `estimated_date`, DATEDIFF(DATE(`internal`.`commerce_dw_cand_gd6028d621936`.`dwd_fact_order`.`order_delivered_customer_date`), `internal`.`commerce_dw_cand_gd6028d621936`.`dwd_fact_order`.`order_estimated_delivery_date`) AS `lag_days`\n    FROM `internal`.`commerce_dw_cand_gd6028d621936`.`dwd_fact_order`\n    WHERE `internal`.`commerce_dw_cand_gd6028d621936`.`dwd_fact_order`.`order_delivered_customer_date` IS NOT NULL AND `internal`.`commerce_dw_cand_gd6028d621936`.`dwd_fact_order`.`order_estimated_delivery_date` IS NOT NULL;",
+   "sha256": "0cfb4165d457ddc0e30717fba58958015436329906ebb14852df4f69f20e0511"
+  },
+  "ads_v_category_ranking": {
+   "definition": "CREATE VIEW `ads_v_category_ranking`\n(`category`,`amount`,`share`,`rnk`)\n AS SELECT `internal`.`commerce_dw_cand_gd6028d621936`.`bridge_order_category`.`category` AS `category`, SUM(`internal`.`commerce_dw_cand_gd6028d621936`.`bridge_order_category`.`item_amount`) AS `amount`, SUM(`internal`.`commerce_dw_cand_gd6028d621936`.`bridge_order_category`.`item_amount`) / NULLIF(SUM(SUM(`internal`.`commerce_dw_cand_gd6028d621936`.`bridge_order_category`.`item_amount`)) OVER (), 0) AS `share`, RANK() OVER (ORDER BY SUM(`internal`.`commerce_dw_cand_gd6028d621936`.`bridge_order_category`.`item_amount`) DESC) AS `rnk`\n    FROM `internal`.`commerce_dw_cand_gd6028d621936`.`bridge_order_category`\n    GROUP BY `internal`.`commerce_dw_cand_gd6028d621936`.`bridge_order_category`.`category` ORDER BY `rnk`;",
+   "sha256": "4cd0f9071ddddbf73e32b55cafc96d3da7323eb05b9525ff75e714b559c839b1"
+  },
+  "ads_v_sales_overview": {
+   "definition": "CREATE VIEW `ads_v_sales_overview`\n(`ym`,`revenue`,`orders`,`coverage_status`,`comparable`,`m10_mom_pct`,`policy_version`,`avg_order_value`)\n AS SELECT `internal`.`commerce_dw`.`dws_sales_monthly`.`ym`, `internal`.`commerce_dw`.`dws_sales_monthly`.`revenue`, `internal`.`commerce_dw`.`dws_sales_monthly`.`orders`, `internal`.`commerce_dw`.`dws_sales_monthly`.`coverage_status`, `internal`.`commerce_dw`.`dws_sales_monthly`.`comparable`, `internal`.`commerce_dw`.`dws_sales_monthly`.`mom_pct` AS `m10_mom_pct`, `internal`.`commerce_dw`.`dws_sales_monthly`.`policy_version`,\n               `internal`.`commerce_dw`.`dws_sales_monthly`.`revenue` / NULLIF(`internal`.`commerce_dw`.`dws_sales_monthly`.`orders`, 0) AS `avg_order_value`\n        FROM `internal`.`commerce_dw`.`dws_sales_monthly`\n        ORDER BY `internal`.`commerce_dw`.`dws_sales_monthly`.`ym`;",
+   "sha256": "b51c9a51b0c5ebb147f40a6bc72d4f5c56b6d9919d6be7efdb9d04bbb9c212a3"
+  }
+ },
+ "old_pointer": {
+  "active_data_version": "d6028d62193639501fd38ff2f3cd1bd8981a22d167947f5ffbeb7091e8cc3428",
+  "physical_db": "commerce_dw_cand_gd6028d621936",
+  "batch_id": "b_8f61fb4d2d721259_cb416a07",
+  "released_at": "2026-12-03T23:55:53+08:00",
+  "journal": "release_journal.json"
+ },
+ "steps_done": [
+  {
+   "step": "view:dws_sales_monthly",
+   "at": "2026-12-04T01:21:06+08:00",
+   "sha256": "058aa8cecced852290fbf802e5d97728df67c57353d292016463726681ba5dec"
+  },
+  {
+   "step": "view:dws_logistics_monthly",
+   "at": "2026-12-04T01:21:06+08:00",
+   "sha256": "0cd63fe75438493100f32e0c5b333b53b1400fcbdc8c8e28d1b5e0986252d214"
+  },
+  {
+   "step": "view:v_order_logistics",
+   "at": "2026-12-04T01:21:06+08:00",
+   "sha256": "d747795da4d67ca16a8386d9bbf88d19befdb653414b0f70a143f52c94b018db"
+  },
+  {
+   "step": "view:ads_v_category_ranking",
+   "at": "2026-12-04T01:21:06+08:00",
+   "sha256": "6be584823777abaaad58f8bd890da6e4a0f70231e3a8327a95702e7346658483"
+  },
+  {
+   "step": "graph_verify",
+   "at": "2026-12-04T01:21:06+08:00"
+  },
+  {
+   "step": "pointer_write",
+   "at": "2026-12-04T01:21:06+08:00"
+  },
+  {
+   "step": "recover_restore:ads_v_category_ranking",
+   "at": "2026-12-04T01:21:20+08:00"
+  },
+  {
+   "step": "recover_restore:v_order_logistics",
+   "at": "2026-12-04T01:21:20+08:00"
+  },
+  {
+   "step": "recover_restore:dws_logistics_monthly",
+   "at": "2026-12-04T01:21:20+08:00"
+  },
+  {
+   "step": "recover_restore:dws_sales_monthly",
+   "at": "2026-12-04T01:21:20+08:00"
+  },
+  {
+   "step": "pointer_restored",
+   "at": "2026-12-04T01:21:20+08:00"
+  }
+ ],
+ "new_view_defs": {
+  "dws_sales_monthly": {
+   "definition": "CREATE VIEW `dws_sales_monthly`\n(`ym`,`revenue`,`orders`,`coverage_status`,`comparable`,`mom_pct`,`policy_version`)\n AS SELECT `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_sales_monthly_v1`.`ym` AS `ym`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_sales_monthly_v1`.`revenue` AS `revenue`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_sales_monthly_v1`.`orders` AS `orders`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_sales_monthly_v1`.`coverage_status` AS `coverage_status`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_sales_monthly_v1`.`comparable` AS `comparable`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_sales_monthly_v1`.`mom_pct` AS `mom_pct`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_sales_monthly_v1`.`policy_version` AS `policy_version`\n        FROM `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_sales_monthly_v1`;",
+   "sha256": "058aa8cecced852290fbf802e5d97728df67c57353d292016463726681ba5dec",
+   "switch": true
+  },
+  "dws_logistics_monthly": {
+   "definition": "CREATE VIEW `dws_logistics_monthly`\n(`ym`,`late_orders`,`base_orders`,`late_rate_raw`)\n AS SELECT `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_logistics_monthly_v1`.`ym` AS `ym`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_logistics_monthly_v1`.`late_orders` AS `late_orders`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_logistics_monthly_v1`.`base_orders` AS `base_orders`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_logistics_monthly_v1`.`late_rate_raw` AS `late_rate_raw` FROM `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dws_logistics_monthly_v1`;",
+   "sha256": "0cd63fe75438493100f32e0c5b333b53b1400fcbdc8c8e28d1b5e0986252d214",
+   "switch": true
+  },
+  "v_order_logistics": {
+   "definition": "CREATE VIEW `v_order_logistics`\n(`order_id`,`actual_date`,`estimated_date`,`lag_days`)\n AS SELECT `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order`.`order_id` AS `order_id`, DATE(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order`.`order_delivered_customer_date`) AS `actual_date`, `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order`.`order_estimated_delivery_date` AS `estimated_date`, DATEDIFF(DATE(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order`.`order_delivered_customer_date`), `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order`.`order_estimated_delivery_date`) AS `lag_days`\n    FROM `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order`\n    WHERE `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order`.`order_delivered_customer_date` IS NOT NULL AND `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`dwd_fact_order`.`order_estimated_delivery_date` IS NOT NULL;",
+   "sha256": "d747795da4d67ca16a8386d9bbf88d19befdb653414b0f70a143f52c94b018db",
+   "switch": true
+  },
+  "ads_v_category_ranking": {
+   "definition": "CREATE VIEW `ads_v_category_ranking`\n(`category`,`amount`,`share`,`rnk`)\n AS SELECT `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`.`category` AS `category`, SUM(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`.`item_amount`) AS `amount`, SUM(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`.`item_amount`) / NULLIF(SUM(SUM(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`.`item_amount`)) OVER (), 0) AS `share`, RANK() OVER (ORDER BY SUM(`internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`.`item_amount`) DESC) AS `rnk`\n    FROM `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`\n    GROUP BY `internal`.`commerce_dw_cand_gb1bc516f5a49_r01`.`bridge_order_category`.`category` ORDER BY `rnk`;",
+   "sha256": "6be584823777abaaad58f8bd890da6e4a0f70231e3a8327a95702e7346658483",
+   "switch": true
+  },
+  "ads_v_sales_overview": {
+   "definition": "CREATE VIEW `ads_v_sales_overview`\n(`ym`,`revenue`,`orders`,`coverage_status`,`comparable`,`m10_mom_pct`,`policy_version`,`avg_order_value`)\n AS SELECT `internal`.`commerce_dw`.`dws_sales_monthly`.`ym`, `internal`.`commerce_dw`.`dws_sales_monthly`.`revenue`, `internal`.`commerce_dw`.`dws_sales_monthly`.`orders`, `internal`.`commerce_dw`.`dws_sales_monthly`.`coverage_status`, `internal`.`commerce_dw`.`dws_sales_monthly`.`comparable`, `internal`.`commerce_dw`.`dws_sales_monthly`.`mom_pct` AS `m10_mom_pct`, `internal`.`commerce_dw`.`dws_sales_monthly`.`policy_version`,\n               `internal`.`commerce_dw`.`dws_sales_monthly`.`revenue` / NULLIF(`internal`.`commerce_dw`.`dws_sales_monthly`.`orders`, 0) AS `avg_order_value`\n        FROM `internal`.`commerce_dw`.`dws_sales_monthly`\n        ORDER BY `internal`.`commerce_dw`.`dws_sales_monthly`.`ym`;",
+   "sha256": "b51c9a51b0c5ebb147f40a6bc72d4f5c56b6d9919d6be7efdb9d04bbb9c212a3",
+   "switch": false
+  }
+ },
+ "db": "commerce_dw_cand_gb1bc516f5a49_r01",
+ "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+ "batch_id": "b_8f61fb4d2d721259_ebecf682",
+ "manifest_path": "data\\warehouse_runs\\b_8f61fb4d2d721259_ebecf682\\run_f336828313cc\\manifest.json",
+ "results_path": "docs\\implementation\\D06\\d06_results.json",
+ "rehearsal": false,
+ "fail_after": null
+}

@@ -1,0 +1,17 @@
+{
+  "name": "dsh_session_prompt",
+  "arguments": {
+    "session": "session-82c25d25-4600-4dba-af08-0bef6fad90ec",
+    "task": "继续完整D06，turn46 A真实published已确认，仍缺B演练与最终报告。先修一个确定真实保护缺口，再执行剩余流程，不要在未保护状态运行任何primary重跑/transform。你是唯一共享源码执行者；不改global/reviews/原CSV/已批D01-D05/5个M文件/其他服务，不自批、不进D07。\n只读explorer已核对真实状态：D06/release_gate.json gate_state=open，D06/active_data_version.json physical_db=commerce_dw_cand_gd6028d621936。当前loader只有PROTECTED={commerce_dw}，不读实际active；transform读可缺失的runtime/D06_release_state.json，字段state/active_db与真实发布器gate_state/physical_db不一致，CLI调用check_active_protection(REPO,DB,DB)候选比较恒相等，随后TRUNCATE。因此不能只凭旧35项纯函数fixture说CLI保护了active。\n第一项（必须先闭环）：统一真实状态读取，loader和transform在任何连接/GRANT/DDL/写入之前都按发布器实际D06/release_gate.json与active_data_version.json检查physical_db；目标等于已active物理库即拒绝（不依赖该snapshot DV是否恰为当前代码），原commerce_dw也拒。损坏/相互矛盾状态、journal半切换/rollback_failed等不稳定状态fail-closed，不将缺失镜像当“无人发布”。从未发布且pointer/gate/journal均无可允许bootstrap；不要建另一份镜像绕过实际状态。可做共享辅助函数避免两套字段走偏。\n测试真实CLI默认路径接线：Temp repo中用发布器相同文件名/字段创建pointer+gate，调用真main并mock所有I/O/assert若mysql连接或docker触发则失败；证明activeA拒绝且未写、未active B可继续到受控mock、损坏/半切换拒。对当前真实pointer做安全纯保护检查并存非零拒绝证据；不要用真正TRUNCATE试错，也不要只版本不符就算active检查。修后相关57/83/35及generation边界回归通过，所有源漂移/9metric/geo/DQ10门禁不降。\n代码改会变DV，这是正常。旧activeA保持不可变，保存A当前5view定义hash、完整pointer、23物理对象只读内容摘要作为baseline（readonly摘要不需要当旧manifest符合新代码才可读，可用可信pointer限定目标）。后续同源B可为新代码派生的rehearsal_b/base_r01，逻辑DV如因保护实现变化与A不同要如实记录，不硬称同DV；physical_generation_id与logical DV仍分列，禁止改注释制造新版本。这样无需重建旧activeA。若想新primaryC/B同DV演练也可，但不要为形式反复返工；真实A->新候选B失败恢复即可满足核心目标，最终active选当前已验证B。\n第二项：在空、非active、当前派生rehearsal_b目标真实load/transform/完整9metric/geo/DQ01-07/DQ10两遍23对象内容；ledger标签归属按物理DB/generation，不可把A相同label成功视为空B已装。A baseline在整个B构建前后必须实测完全不变；保存A/B独立manifest/results/dq10文件别互相覆盖。\n第三项：B发布半途failpoint（如第2个view）+--rehearsal真实非零，确认自动恢复完整old5view定义/hash+old_pointer.physical_db=A；新进程recover读磁盘收敛（若只是对已rolledback状态幂等核验要如实，别声称已验证进程被kill的半切换恢复）。再合法发布B、实际显式rollback到A、最后按合法发布路径选择一个已通过快照open，建议B（当前版本，A保持历史可回）。如果A->A no-op不算演练。任何恢复失败必须closed且不能假rolled_back；不直接手改gate/json来伪造可用。\n第四项：最终canonical d06_results/current_manifest/active pointer的physical db与DV一致，真实8基础断言+9metric+DQ10+geo全pass，5view全图一致，old版/cand混装/错误Decimal法/provisional明确superseded。源追溯metadata据实写位置（manifest/chunk ledger与物理source_row_no列不可混称9表全有列）。执行报告JSON/MD从机器事实生成，真实完整命令和SHA、实际故障/恢复/发布/rollback、未实测边界明确；DQ08/完整DQ09/完整M3自然语言链不声称通过。只完成后ready_for_review停等fresh flash。\nroot资源采样第一段runtime/D06_runtime_live_root.json已固化120样本，覆盖turn45/46部分真实负载，重启计数0；第二段D06_runtime_live_root_segment2.json正在追加，原19容器状态与FE/BE进程RSS/容器usage都有，结束root停并固化hash；不修改它们。引用真实时间范围，不冒称全程峰值。优先完成实际剩余工作，不再只给“下一回合再做”的新计划；如真实错误明确修或报告不能修的具体点，不得假通过。",
+    "wait_seconds": 120,
+    "handoff": false
+  },
+  "timeout_ms": 180000,
+  "output_fields": [
+    "sessionId",
+    "delivered",
+    "done",
+    "waitedSeconds",
+    "error"
+  ]
+}

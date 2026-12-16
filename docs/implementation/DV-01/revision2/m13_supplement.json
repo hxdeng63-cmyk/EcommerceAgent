@@ -1,0 +1,251 @@
+{
+ "kind": "dv01_revision2_readonly_supplement_m13",
+ "environment": "REAL Doris（只读）",
+ "note": "补证；原 13 条基线与独立复算结果复用，未重跑",
+ "before": {
+  "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+  "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+  "gate_state": "open",
+  "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+  "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+ },
+ "after": {
+  "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+  "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+  "gate_state": "open",
+  "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+  "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+ },
+ "drift": false,
+ "results": {
+  "m13_m4_eligible_split": {
+   "sql": "SELECT o.late_group, COUNT(*) AS eligible_orders, SUM(o.score_rated) AS rated_orders, SUM(1 - o.score_rated) AS unrated_orders, SUM(CASE WHEN o.rep_review_score_d04 BETWEEN 1 AND 2 THEN 1 ELSE 0 END) AS bad_1_2_orders FROM commerce_dw.m4_v_order_scope o WHERE o.m13_eligible = 1 GROUP BY o.late_group ORDER BY o.late_group",
+   "columns": [
+    "late_group",
+    "eligible_orders",
+    "rated_orders",
+    "unrated_orders",
+    "bad_1_2_orders"
+   ],
+   "rows": [
+    [
+     "late",
+     "6534",
+     "6381",
+     "153",
+     "3983"
+    ],
+    [
+     "on_time",
+     "89936",
+     "89443",
+     "493",
+     "8289"
+    ]
+   ],
+   "elapsed_ms": 62,
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw.m4_v_order_scope"
+    ],
+    "cte_names": [],
+    "has_limit": false
+   },
+   "versions": {
+    "before": {
+     "gate_state": "open",
+     "journal_state": "released",
+     "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+     "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+     "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+    },
+    "after": {
+     "gate_state": "open",
+     "journal_state": "released",
+     "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+     "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+     "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+    }
+   }
+  },
+  "m13_m4_eligible_total": {
+   "sql": "SELECT COUNT(*) AS eligible_orders, SUM(CASE WHEN o.late_group = 'late' THEN 1 ELSE 0 END) AS late_orders, SUM(CASE WHEN o.late_group = 'on_time' THEN 1 ELSE 0 END) AS on_time_orders, SUM(CASE WHEN o.late_group IS NULL THEN 1 ELSE 0 END) AS null_group_orders FROM commerce_dw.m4_v_order_scope o WHERE o.m13_eligible = 1",
+   "columns": [
+    "eligible_orders",
+    "late_orders",
+    "on_time_orders",
+    "null_group_orders"
+   ],
+   "rows": [
+    [
+     "96470",
+     "6534",
+     "89936",
+     "0"
+    ]
+   ],
+   "elapsed_ms": 15,
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw.m4_v_order_scope"
+    ],
+    "cte_names": [],
+    "has_limit": false
+   },
+   "versions": {
+    "before": {
+     "gate_state": "open",
+     "journal_state": "released",
+     "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+     "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+     "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+    },
+    "after": {
+     "gate_state": "open",
+     "journal_state": "released",
+     "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+     "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+     "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+    }
+   }
+  },
+  "m13_m4_eligible_month_2017_11": {
+   "sql": "SELECT COUNT(*) AS eligible_orders, SUM(CASE WHEN o.late_group = 'late' THEN 1 ELSE 0 END) AS late_orders FROM commerce_dw.m4_v_order_scope o WHERE o.m13_eligible = 1 AND o.purchase_ym = '2017-11'",
+   "columns": [
+    "eligible_orders",
+    "late_orders"
+   ],
+   "rows": [
+    [
+     "7288",
+     "904"
+    ]
+   ],
+   "elapsed_ms": 16,
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw.m4_v_order_scope"
+    ],
+    "cte_names": [],
+    "has_limit": false
+   },
+   "versions": {
+    "before": {
+     "gate_state": "open",
+     "journal_state": "released",
+     "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+     "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+     "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+    },
+    "after": {
+     "gate_state": "open",
+     "journal_state": "released",
+     "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+     "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+     "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+    }
+   }
+  },
+  "dws_logistics_columns": {
+   "sql": "SELECT * FROM commerce_dw.dws_logistics_monthly LIMIT 1",
+   "columns": [
+    "ym",
+    "late_orders",
+    "base_orders",
+    "late_rate_raw"
+   ],
+   "rows": [
+    [
+     "2016-10",
+     "2",
+     "265",
+     "0.0075471698"
+    ]
+   ],
+   "elapsed_ms": 14,
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw.dws_logistics_monthly"
+    ],
+    "cte_names": [],
+    "has_limit": true,
+    "guard_version": "30.37.0"
+   },
+   "versions": {
+    "before": {
+     "gate_state": "open",
+     "journal_state": "released",
+     "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+     "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+     "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+    },
+    "after": {
+     "gate_state": "open",
+     "journal_state": "released",
+     "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+     "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+     "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+    }
+   }
+  },
+  "dws_logistics_month_2017_11": {
+   "sql": "SELECT * FROM commerce_dw.dws_logistics_monthly WHERE ym = '2017-11' LIMIT 2",
+   "columns": [
+    "ym",
+    "late_orders",
+    "base_orders",
+    "late_rate_raw"
+   ],
+   "rows": [
+    [
+     "2017-11",
+     "904",
+     "7288",
+     "0.1240395170"
+    ]
+   ],
+   "elapsed_ms": 16,
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw.dws_logistics_monthly"
+    ],
+    "cte_names": [],
+    "has_limit": true,
+    "guard_version": "30.37.0"
+   },
+   "versions": {
+    "before": {
+     "gate_state": "open",
+     "journal_state": "released",
+     "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+     "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+     "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+    },
+    "after": {
+     "gate_state": "open",
+     "journal_state": "released",
+     "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+     "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+     "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+    }
+   }
+  }
+ },
+ "errors": {},
+ "taken_utc": "2026-12-13T05:30:02Z"
+}

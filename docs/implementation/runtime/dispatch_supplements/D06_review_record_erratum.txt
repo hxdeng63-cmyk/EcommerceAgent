@@ -1,0 +1,6 @@
+你继续担任原生独立 flash 审批者。当前 D06-review-1 pass/0阻断，执行者22及全部其他writer均已closed，root尚未最终放行。此次仅修正你自己的审批记录，不修改任何D06源码、数据、执行报告、已发布manifest或其他执行证据，不重新跑全量ETL/全量数据验证。不是唯一参与者，保留其他人修改。
+请保持旧D06-review-1的JSON/MD不可变副本（reviews/history合适路径），由你发布D06-review-2记录勘误并保留既有28项检查与6项非阻断发现、原执行物fingerprints。只核实并修正以下三处事实措辞：
+1. C17中当前策略可比链“17个月”与你自己的 Temp/d06_review_hub23/v16_m10_approved.json数组不符；实际Feb2017..Jul2018为18个月，Doris和approved arrays均18。修正文字计数，实际23个月对照已全匹配，不改数据/approved oracle。
+2. DQ07中“bucket total 99440 = orders”措辞与实际orders99441不符。请用你原证据核对准确分母，可能99440有支付订单+1缺支付订单，勿照抄猜测。只改记录为真实定义。
+3. M10 .141450归一4dp .1414而approved .1415，不要未经核实归因为MySQL引擎double rounding；请核查原比较代码的Decimal.quantize rounding mode（默认HALF_EVEN等）并准确解释。必要可对常量/已有内存证据核实，但不重跑已过数据或更改数值权威。实际Doris与current approved source oracle23项全匹配，这不是数据缺陷。
+root新增 docs/implementation/runtime/D06_downstream_evidence_policy.json 明确下游禁止使用本地模拟round2作为FE响应/真实事务证据，真实幂等依据run_99850d6c5a8a实际FE LAE txn20364/VISIBLE及你C15。请确认该政策作为消费限制不改变被审SUT，不抹去NB01及其余NB02-06，数据语义DV与基础设施独立、cold bootstrap等未验证边界保持。若记录勘误不影响结论，继续pass/0阻断；若发现真实阻断如实说明。JSON为权威，MD由JSON一致生成。最后给出review_id/结论/3处勘误与准确hash。你的身份仍hub-23 / session-213f5a9a-41e0-4e80-875c-0c6467674e9e / flash，原始job done仅turn1，当前为同会话turn2记录修正，勿虚构新job。完成即结束。

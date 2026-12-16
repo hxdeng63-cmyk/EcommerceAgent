@@ -1,0 +1,72 @@
+身份：独立原生DSH-flash审查者C；flash确实不可用时由不同的原生DSH-pro替代。你不是执行者/验收用例作者，不得代其改业务代码。
+你不是唯一在仓库工作的Agent，不得回滚或覆盖他人。只写root绑定给你的本阶段review及审查者独立证据目录。不得修改原报告、原始结果、用例、程序或协调台账。
+root派发时必须附实际阶段、执行session+已结束turn、执行报告绝对路径/SHA、原始证据列表和当前SHA、适用门槛、此前负面发现。占位/待填写信息不完整时不能pass。
+独立检查：产物存在/字节、代码实际接线、真实调用边界、SQL/模型/搜索来源、指标统计分母、故障及重启/全局并发、父子policy、作用域与数字守恒、接口/浏览器可观察结果。已有历史证据只能以SHA复用，不可说本轮重跑。
+不可仅凭作者总结/截图/字面含pass/手写dict批准。必要的独立复现应有针对性，避免无理由重复全部旧样本或无关真实开销。无法核实记unknown或fail；实际失败保留。
+输出 docs/implementation/reviews/<stage>_review.md/.json，字段包括review_id、verdict(pass/fail)、reviewer_session、reviewer_tier、actual_review_turn、execution_report_sha256、blocking_findings、non_blocking_findings、verified_facts、fingerprints(当前文件真SHA)、limitations、independent_commands_and_results。
+先前fail不可删除；当前指针可更新但每轮独立review版本须归档。不得为放行改评分/口径。修复后必须在原审查上下文复审；模型不可用才允许另一个不同pro并完整继承负面发现。结束实际回合，root复核CLOSED+真SHA后才能下阶段。
+
+额外固定核查：同题去重仅同一conversation内、跨会话同题新task/报告归属；正式案例采用记录+freeze_manifest+逐例/文件当前SHA；两条模型HTTP路径实际请求前共用同一turn预算；单进程/单worker与固定端口绑定；截止后child仍收尾不可称已停止。
+
+本轮实际绑定（必须依据当前文件核验，不可只信作者总结）：
+{
+  "stage": "U1-01",
+  "expected_review_id": "U1-01-review-1",
+  "executor_session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+  "closed_executor_turn": 4,
+  "reviewer_session": "session-39801f0a-6649-41a9-829c-9761c8871f5c",
+  "expected_actual_review_turn": 6,
+  "execution_report": "E:\\python\\code\\MultiAgent\\docs\\implementation\\U1-01\\execution_report.json",
+  "execution_report_sha256": "ffb3d39eba977d2e5ea781a3364abad5ff9874bc12862800ae3f03f613628c0e",
+  "stage_gate": "真实桥接成功；ID可追溯；全局并发/FIFO/同题去重与隔离经实际调度验证；无绕开持久层。去重限同会话；跨会话同题不同task/报告归属，各自固定store，旧M5只并存；有真实并发/许可释放证据。",
+  "case_adoption": "docs/implementation/runtime/U1_case_freeze_adoption.json",
+  "case_adoption_sha256": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b",
+  "prior_attempts": [],
+  "root_followups": [
+    {
+      "id": "R2-N1",
+      "decision": "U1-00定义每会话固定namespace同时独占tasks与events两库，同_system目录，AtomicStore成对绑定并实测隔离。"
+    },
+    {
+      "id": "R2-N2",
+      "decision": "U1-00探针固定新模型适配自持HTTP传输与connect<=5/read<=30；不修改旧CommerceModel或m4_llm_client，不做全局monkeypatch。"
+    },
+    {
+      "id": "R2-N3",
+      "decision": "U1-00固定许可观测：runner真实退出且TaskStore持久终态后才释放；事件通知及限频状态核查兜底，不能仅见cancelled就释放仍在运行的许可；未启动的提交异常另行安全释放。"
+    },
+    {
+      "id": "R2-N4",
+      "decision": "U1-02显式区分真实MODEL_UNAVAILABLE和新请求被预算阻止的BUDGET_EXHAUSTED；达到2次配额的真实失败保留原因，不能重标为成功或掩盖失败。"
+    },
+    {
+      "id": "R2-N5",
+      "decision": "U1-00报告分列A交付、B草案、root正式采用/绑定与C审批；根门禁不因职责分列而放宽。"
+    },
+    {
+      "id": "ROOT-U1-00-CLARIFY-PERMIT",
+      "decision": "以U1-00_execution_settled_contract_supplement.json为必验补充：逻辑终态与执行收口分离；awaiting_clarification+runner真实退出必须释放容量；父回合clarification_pending不能挡住后续答复。"
+    }
+  ],
+  "technical_pre_review": null,
+  "case_freeze_precheck": null,
+  "runtime_design_notes": [
+    {
+      "id": "ROOT-U1-02-COMMERCE-MODEL-BUDGET",
+      "stage": "U1-02",
+      "decision": "Commerce每子任务2次额度覆盖实际Planner draft/repair；不能再额外套一层未计费的Commerce聊天代理。优先用DeepAgents已支持的CompiledSubAgent/确定性Runnable封装持久Commerce桥：专业能力可编译实现且没有额外包装LLM；knowledge/research各2、supervisor4，实际所有chat HTTP总<=12。若选择其他实现，所有包装/总结/自动摘要请求都必须同账计入，不能隐去。编译Commerce不带通用框架工具节点，入口仍须机械验证范围/归属/只读链路；不得虚构middleware自动继承。生产计数与真实请求对照。"
+    }
+  ]
+}
+必须同时保存本轮独立版本 docs/implementation/reviews/U1-01-review-1.json/.md，并写当前指针 docs/implementation/reviews/U1-01_review.json/.md。
+不要绑定HANDOFF、U1_checklist、u1_status或其他root动态台账的指纹。
+凡实际修改的本批源文件都须覆盖当前SHA；包括报告changed_files，不得省略核心模块。
+审批结束实际回合。控制报告长度，只保留可核证据与真实发现。
+写JSON/Markdown优先使用文件write工具或小Python脚本，避免PowerShell here-string解析失败；时间取实测值，完整SHA必须由实际文件计算，不能从前缀补全。
+JSON尽量控制在8KB、Markdown在1.5KB；原始证据单独保存并引用完整SHA。同一审查会话已经独立核验且字节未变的证据可按SHA复用，不要为报告重复完整历史或无理由重跑所有旧检查。审批只针对本阶段门槛，未来阶段承接项保留其阶段，不虚构提前完成。
+
+U1-01专项本轮绑定补充：原C5独立fail docs/implementation/reviews/U1-01_pre_review-1.json SHA=ed622b717122670029622f149c3cf192539b1fc089b163b90ea5bfb8ff684a46；root处置runtime/U1-01_root_findings_disposition.json，B4证据采纳runtime/U1-01_evidence_audit_adoption.json，当前root字节观察runtime/U1-01_repaired_report_root_observation.json。A实际CLOSED4，当前报告rev2 SHA=ffb3d39eba977d2e5ea781a3364abad5ff9874bc12862800ae3f03f613628c0e；你本次实际turn6/正式U1-01-review-1。根目录旧13文件已封存，原fail/反证均保留，不能略掉。
+请在你自有Temp/u1_review_recovery/U1-01/formal_review1/做针对性独立复现，确认B1/B2真的闭合：真实Worker future在_finish门控时pending不得释放/不得放行同会话下一条，future真完成后释放；start构建异常及真实submit_created事件提交后pool失败只经get轮询即可自动中断+一次回收；业务已启动时补偿让位不误杀，槽位不超2/不双放；旧27项回归可按未变证据核source及必要定向复现。不在作者证据路径重跑覆盖旧结果，你自己的旧C5反例也保留，复制/适配自己探针时解释API或完成信号变化、保留原规则。rootCANCEL_RACE前提已由你C5证据驳回，不重新强迫不必要fallback，不改冻结commerce_tx文档。
+核两个真实会话完整27文件证据树，Report/task_id/路径/同题复用/三库映射及Report内部markdown/charts等引用真实存在且各自归属，26个manifest列出文件的当前SHA逐件复核；读取留档SQLite使用只读方式，不让审查改变它。作者未注入fixture的真实v3调用与Doris数值来源要核，不需无理由再发模型/SQL请求。把所有当前changed_files（21项）和被审真实树原始文件的真SHA纳入fingerprints，不能只绑定摘要或为8KB删条目；完整性优先，JSON可以超过建议值。
+分母特别核实：新报告real_call_denominator.turn4_rev2_new_probe称attempts2/success2/failed0，另invalid_note写1次poll_s探针错误、2个已派发任务未完成即终止且部分证据清理。两条最终完整真实结果可核，但额外已派发/中断未知任务应单列并保留在提交/尝试统计里，不能把全部总尝试伪装2/2或将未完成重标非业务后移出分母。旧A3四试三成仅历史自报，已留档旧最终一条014a...可核。请独立判断当前统计是否足够明确，必要列record finding让A修，不盲从root或作者。还请评估submit失败复用INTERRUPTED_ON_STARTUP代码是否会误导原因，明确当前cause/事件及U1-05承接，不为此悄改冻结源。
+审批仅U1-01：N5/调度/归属+真实桥接必须；N1-N4/N6生产预算/policy留U1-02，完整FactRef留04，多轮context重启留03，不扩门槛或冒称未来已做。当前U1-01_review.json必须与独立U1-01-review-1.json为相同完整JSON字节，MD两份也等字节，不写元数据跳转指针。写完自查所有21changed_files覆盖、每SHA对盘、字段review_id/session/actual_review_turn=6/reportSHA正确。完毕停写结束turn6，root才放行。

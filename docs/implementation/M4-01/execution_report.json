@@ -1,0 +1,685 @@
+{
+ "stage": "M4-01 服务与检索能力核验",
+ "report_version": 3,
+ "report_version_note": "v3=M4-01-review-1 PASS 后 NB01-07 定点收口（root turn3 指令；仍仅 M4-01；M4_security_hold 维持至本次元数据整改复审）。NB-08 固有限制保留，不宣称消除。v1/v2 报告明确 superseded；全部模型/RAG/ES 能力证据复用原文件 hash，未重建 dataset/doc/chunk、未重跑 LLM/服务探针",
+ "generated_at": "2026-12-04T09:57:51+08:00",
+ "executor": {
+  "role": "原生 DSH pro 执行者（root 领导；spawn 身份 hub-25-mx8a2531 / session-c84bced9-ff45-408c-9e1b-6e0cfebc419c 仅代表 turn1，turn2/turn3 为同一会话延续，不虚构新 job——身份以 root 保存的 dispatch 收据为准）"
+ },
+ "ready_for_review": true,
+ "review_status": "awaiting root 派同一独立 flash 做 NB 收口增量复审；NOT self-approved；不自解 M4_security_hold、不放行 M4-02",
+ "review_response": {
+  "review_id": "M4-01-review-1",
+  "review_verdict": "pass / 0 blocking / NB01-07 open + NB08 accepted-boundary",
+  "nb01_publication_order": "已改为两遍式无自指链：pre 扫描固定集（固定运行产物+源码+全部自有 Temp 工具，Temp glob m4_01_*.py 含生成器各版与扫描脚本自身）→ security_scan.json 固定 → 报告 v3 引用其真实 sha256+files_scanned（取自文件单一来源）→ post 独立扫最终报告 → publication_scan.json（含报告真实 sha256 供独立绑定；不反写报告，报告只写路径）。pre 扫描执行时报告尚不存在，如实声明不含最终报告",
+  "nb02_count_single_source": "报告内 files_scanned/findings_count 直接取自 security_scan.json 文件内容，无手写常量",
+  "nb03_temp_glob": "扫描目标含 TEMP.glob('m4_01_*.py')（覆盖 gen_report v1/v2/v3 与扫描脚本自身）+ m4_*.sql",
+  "nb04_attempts_evidence": "F3 重写：严格按 steps/p1_llm.json 可核字段（request_count=1）计本轮保留证据尝试=1；开发历史中另一次早期尝试（max_tokens=100 截断）产物已被同阶段重跑原地覆盖、无独立留存，不计入 attempts、不补跑不虚构；D07 calls=0=成功计数≠无尝试的限定保留",
+  "nb05_terminology": "_sanitize 表述改为『JSON 类型约束 + string 键限定 + 敏感键名黑名单整键删除 + 未知对象固定占位』；正向字段提取为调用方逐字段显式实现（调用方白名单位点逐个标注：p2 盘点字段、p3 文档/chunk 字段、p4 doc-meta 已知键 getattr、_chunks_brief 检索字段）；安全实现未放宽",
+  "nb06_registry_precision": "SECRET_NAMED_KEY_RE 增配 NON_CREDENTIAL_KEY_RE 排除（limit/mode/timeout/budget/count/max_tokens/interval）——RERANK_TOKEN_LIMIT_MODE/MAX_TOKENS 不再注册；ACCESS_TOKEN/SERVICE_TOKEN/API_KEY/PASSWORD 等凭据词位仍注册；selftest 新增第 8 项针对性回归（全假值 fixture 实测）",
+  "nb07_binary_grep_diagnostic": "服务端二进制 grep 计数降级为诊断性观察（非能力权威），逐条给出命令原文与本方观测数，并并列记录审批者独立口径（9/23/36，NB-07）；权威版本证据=容器 VERSION 文件+image RepoDigest+live API 行为",
+  "nb08_boundary_kept": "凭据扫描固有限制原样保留（accepted-boundary），不宣称消除"
+ },
+ "security_remediation": {
+  "publication_scan_chain": {
+   "step1_pre_scan": {
+    "file": {
+     "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\security_scan.json",
+     "sha256": "1cb3727f509349b08a7ecf58eb6ace2f39d0188afc07ad360f017db76b305016",
+     "bytes": 3278
+    },
+    "phase": "pre_publication_fixed_set",
+    "scanned_at": "2026-12-04T09:57:50+08:00",
+    "files_scanned": 20,
+    "registered_categories": [
+     "CLICKHOUSE_PASSWORD",
+     "DORIS_APP_PASSWORD",
+     "DORIS_ETL_PASSWORD",
+     "ELASTIC_PASSWORD",
+     "MINIO_PASSWORD",
+     "MYSQL_PASSWORD",
+     "OB_SYS_PASSWORD",
+     "OB_TENANT_PASSWORD",
+     "OCEANBASE_PASSWORD",
+     "OPENAI_API_KEY",
+     "OPENSEARCH_PASSWORD",
+     "RAGFLOW_API_KEY",
+     "REDIS_PASSWORD",
+     "SEEKDB_PASSWORD",
+     "SERENEDB_PASSWORD",
+     "TAVILY_API_KEY",
+     "VB_PASSWORD"
+    ],
+    "registered_count": 17,
+    "forms_checked": [
+     "raw",
+     "json_escaped",
+     "url_quoted",
+     "base64",
+     "basic64_user_pass(elastic:/root:)"
+    ],
+    "findings_count": 0,
+    "verdict": "no_actual_credential_match_in_pre_publication_fixed_set",
+    "target_files": [
+     "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\probe_results.json",
+     "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\probe_manifest.json",
+     "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\protection_verification.json",
+     "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\p0_env.json",
+     "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\p1_llm.json",
+     "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\p2_inventory.json",
+     "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\p3_create.json",
+     "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\p4_filter_run2.json",
+     "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\selftest.json",
+     "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\superseded\\p4_filter_run1_pre_security_fix.json",
+     "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\superseded\\selftest_v1_pre_nb06.json",
+     "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\superseded\\superseded_index.json",
+     "E:\\python\\code\\MultiAgent\\scripts\\smoke\\m4_capability_probe.py",
+     "E:\\python\\code\\MultiAgent\\services\\m4_llm_client.py",
+     "C:\\Users\\Administrator\\AppData\\Local\\Temp\\m4_01_gen_report.py",
+     "C:\\Users\\Administrator\\AppData\\Local\\Temp\\m4_01_gen_report_v2.py",
+     "C:\\Users\\Administrator\\AppData\\Local\\Temp\\m4_01_gen_report_v3.py",
+     "C:\\Users\\Administrator\\AppData\\Local\\Temp\\m4_01_security_scan.py",
+     "C:\\Users\\Administrator\\AppData\\Local\\Temp\\m4_tables.sql",
+     "C:\\Users\\Administrator\\AppData\\Local\\Temp\\m4_tenant_llm.sql"
+    ],
+    "covers_final_report": false,
+    "covers_final_report_note": "pre 扫描时最终报告尚未生成（如实声明）；最终报告由 post 独立覆盖"
+   },
+   "step2_report_v3": "本报告：内嵌 step1 文件的真实 sha256/files_scanned（单一来源）",
+   "step3_post_scan": {
+    "file_path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\publication_scan.json",
+    "status_at_report_generation": "本报告生成后立即独立执行",
+    "covers": [
+     "docs/implementation/M4-01/execution_report.json",
+     "docs/implementation/M4-01/execution_report.md"
+    ],
+    "embed_hash_in_report": false,
+    "no_self_reference_note": "post-scan 的 hash 不反写本报告；本报告只出现其路径；publication_scan.json 内含本报告两文件的真实 sha256，独立 review 可据其绑定『报告↔post-scan』"
+   },
+   "consistency_rule": "报告内嵌的 scan hash 与 count 永远取自已固定的 security_scan.json，二者实际一致；最终报告 0 匹配由 post 扫描独立验证"
+  },
+  "code_fixes_v3": [
+   {
+    "file": "services/m4_llm_client.py",
+    "change": "NB-06：新增 NON_CREDENTIAL_KEY_RE（limit/mode/timeout/budget/count/max_tokens/interval）；is_secret_named_key=凭据词位命中且无非凭据限定词；RERANK_TOKEN_LIMIT_MODE/MAX_TOKENS 不再注册，ACCESS_TOKEN/SERVICE_TOKEN/API_KEY/PASSWORD 仍注册"
+   },
+   {
+    "file": "scripts/smoke/m4_capability_probe.py",
+    "change": "selftest 新增第 8 项 NB-06 回归（假值 fixture：非凭据键不注册、凭据假 canary 注册且可脱敏）"
+   }
+  ],
+  "sanitize_layer_exact_statement": "_sanitize=JSON 类型约束（已知 primitives 放行，str 经注册精确值+补防线 mask）+ dict 仅接受 string 键 + 敏感键名黑名单整键删除 + 未知对象固定占位（禁 __dict__/vars/repr/str，零用户代码调用）；非『序列化层全面正向字段白名单』——正向提取由调用方逐字段显式实现，调用方白名单位点：p2_inventory 数据集/助手字段、p3_create 文档/chunk 字段、p4_filter_run2 doc-meta 已知键 getattr、_chunks_brief 检索字段五项（如实，未放宽实现）",
+  "selftest_offline_regression": {
+   "result_file": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\selftest.json",
+    "sha256": "afc08ad352479525efdd7c59d083679b54eb0055e6b108993f563174326031be",
+    "bytes": 1307
+   },
+   "all_pass": true,
+   "checks": [
+    {
+     "check": "unknown_object_placeholder_no_repr_str",
+     "passed": true
+    },
+    {
+     "check": "sensitive_keys_removed_required_fields_kept",
+     "passed": true
+    },
+    {
+     "check": "basic_auth_backstop",
+     "passed": true
+    },
+    {
+     "check": "cookie_backstop",
+     "passed": true
+    },
+    {
+     "check": "registered_exact_value_masked",
+     "passed": true
+    },
+    {
+     "check": "nb06_registry_precision_noncredential_excluded",
+     "passed": true,
+     "registered_keys": [
+      "ACCESS_TOKEN",
+      "FAKE_API_KEY",
+      "FAKE_PASSWORD",
+      "SERVICE_TOKEN"
+     ],
+     "excluded_keys": [
+      "DB_HOST",
+      "DB_PORT",
+      "DB_USER",
+      "MAX_TOKENS",
+      "OPENAI_BASE_URL",
+      "RERANK_TOKEN_LIMIT_MODE"
+     ]
+    },
+    {
+     "check": "argv_contains_no_registered_credential",
+     "passed": true,
+     "count": 0
+    },
+    {
+     "check": "existing_public_artifacts_credential_count",
+     "passed": true,
+     "count": 0
+    }
+   ],
+   "fixture_rule": "全部假 canary/假 fixture；未使用真实 secret；未触碰真实配置值",
+   "superseded_prior": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\superseded\\selftest_v1_pre_nb06.json",
+    "sha256": "a4f99ae3ec04f3b1e8e3d7f28c9bcb2bab860e9d4cc99b470358d992d3df4a44"
+   }
+  },
+  "precise_credential_scan": {
+   "result_file": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\security_scan.json",
+    "sha256": "1cb3727f509349b08a7ecf58eb6ace2f39d0188afc07ad360f017db76b305016",
+    "files_scanned": 20,
+    "findings_count": 0,
+    "scanned_at": "2026-12-04T09:57:50+08:00"
+   },
+   "verdict": "no_actual_credential_match_in_pre_publication_fixed_set",
+   "registered_categories": [
+    "CLICKHOUSE_PASSWORD",
+    "DORIS_APP_PASSWORD",
+    "DORIS_ETL_PASSWORD",
+    "ELASTIC_PASSWORD",
+    "MINIO_PASSWORD",
+    "MYSQL_PASSWORD",
+    "OB_SYS_PASSWORD",
+    "OB_TENANT_PASSWORD",
+    "OCEANBASE_PASSWORD",
+    "OPENAI_API_KEY",
+    "OPENSEARCH_PASSWORD",
+    "RAGFLOW_API_KEY",
+    "REDIS_PASSWORD",
+    "SEEKDB_PASSWORD",
+    "SERENEDB_PASSWORD",
+    "TAVILY_API_KEY",
+    "VB_PASSWORD"
+   ],
+   "scope_and_limits": "仅覆盖上列固定集与 3 个私有配置源当前值；不代表全系统/历史会话/DSH 私有 analysis/认证日志；不覆盖未来新凭据版本（NB-08 固有限制）"
+  },
+  "protection_verification": {
+   "total_checked": 64,
+   "mismatch": 0,
+   "missing": 0,
+   "all_ok": true,
+   "result_file": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\protection_verification.json",
+    "sha256": "2df5ea3fe874875a9faabdded638a074653dca03e424b9f8545375d766556df6",
+    "bytes": 173
+   },
+   "note": "v3 回合未改动任何受保护对象，复用 turn2 复检结果（64/64 all_ok）"
+  },
+  "superseded_reports": {
+   "v2": [
+    {
+     "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\superseded\\execution_report.v2_superseded.json",
+     "sha256": "b2f906732a5a6b10765ecb9d05368aa3e82c11121ef1de9d110a483abac4e65a"
+    },
+    {
+     "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\superseded\\execution_report.v2_superseded.md",
+     "sha256": "894655a8f7bd338ac41464788dc4ca87f0b22e424270f482f4620cc53f1b505d"
+    }
+   ],
+   "v1_honest_note": "v1 报告在 turn2 整改时被 v2 生成器原地覆盖（当时未建立报告归档惯例），字节级原件已不存在；其 lineage 由 Temp/m4_01_gen_report.py（hash 见 artifacts）与 M4-01-review-1 退修历史回合记录佐证；不作不实重建",
+   "selftest_v1": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\superseded\\selftest_v1_pre_nb06.json",
+    "sha256": "a4f99ae3ec04f3b1e8e3d7f28c9bcb2bab860e9d4cc99b470358d992d3df4a44"
+   },
+   "index_file": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\superseded\\superseded_index.json",
+    "sha256": "501f77f3b1f7ca4cf9fd724f0c1389e224ccbdbf3750644502b8eb59ed54985b"
+   }
+  }
+ },
+ "findings": {
+  "F1_D07_URLError_root_cause": {
+   "conclusion": "D07 nl_intent_eval 失败为传输层问题：Windows 注册表系统代理(WinINET, 127.0.0.1:7897) 拦截 urllib 致 TLS 握手中断（SSL: UNEXPECTED_EOF_WHILE_READING）；端点/模型/认证未被证伪",
+   "evidence_file": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\p0_env.json",
+    "sha256": "d39f8fcbacea69d8a8ed3e35462b37f7b84b9afd7f6d3f06d39604beb8a8a21a",
+    "bytes": 2425
+   },
+   "observation_vs_inference": "观察=三路径实测；推断=03:51 当时代理状态不可回溯，但当前该机制稳定复现 URLError，且为唯一可复现失败路径"
+  },
+  "F2_env_parsing_pitfall": {
+   "conclusion": ".env=32 行 bare-LF/13 kv 键（含 OPENAI_BASE_URL/LLM_QWEN_MAX/RAGFLOW_API_URL）；PS5.1 Get-Content(ANSI)只见 27 行/8 键——PS 审计漏键坑；python(dotenv/splitlines)视图为准（审批者 R4-C04 独立复现一致）"
+  },
+  "F3_llm_connectivity": {
+   "status": "connected_probe_only（连通探针；非完整 NL 评测）",
+   "retained_evidence_attempt": {
+    "count": 1,
+    "evidence_file": {
+     "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\p1_llm.json",
+     "sha256": "2a0d56f8c5cfcff8c3c7f48bd94bd6115968631cc6de809177a498112b66aacd",
+     "bytes": 1484
+    },
+    "fields": {
+     "request_count": 1,
+     "http_status": 200,
+     "finish_reason": "stop",
+     "intent_match": true,
+     "usage_total_tokens": 250,
+     "latency_ms": 1563
+    },
+    "statement": "本轮保留证据中的真实尝试=1 次（request_count=1），HTTP 200，意图 JSON 匹配"
+   },
+   "unretained_dev_history": "开发历史中另有 1 次早期尝试（max_tokens=100 被推理耗尽，finish_reason=length）发生在同阶段重跑前，其步骤产物文件已被原地覆盖、无独立留存——按 NB-04 不计入 attempts、不推测计数、不补跑 API",
+   "d07_frozen_caveat": "D07 nl_intent_eval.json calls=0 为成功计数而非未尝试（attempts≥1，URLError 来自真实尝试）；本限定保留"
+  },
+  "F4_ragflow_version_and_sdk": {
+   "image": "infiniflow/ragflow:nightly",
+   "repo_digest": "infiniflow/ragflow@sha256:7b19d2fa2327bd4e5d9a313b48ae3023fac8703d67592a4031d3979cda9551d5",
+   "image_created": "2026-11-29T13:14:54Z",
+   "container_version_file": "v1.0.0-484-g70ed4c95d",
+   "authoritative_version_evidence": "容器 VERSION 文件 cat 实测 + docker image inspect RepoDigest + live API 行为——服务能力的权威证据（NB-07）",
+   "binary_grep_diagnostic_only": {
+    "classification": "诊断性观察，非能力权威（NB-07 收口）",
+    "per_command": [
+     {
+      "cmd": "docker exec docker-ragflow-cpu-1 grep -c 'metadata_condition' /ragflow/bin/ragflow_server",
+      "observed_count_this_executor": 8,
+      "counting_semantics": "grep -c 匹配行计数"
+     },
+     {
+      "cmd": "docker exec docker-ragflow-cpu-1 grep -c 'document_ids' /ragflow/bin/ragflow_server",
+      "observed_count_this_executor": 23,
+      "counting_semantics": "grep -c 匹配行计数"
+     },
+     {
+      "cmd": "docker exec docker-ragflow-cpu-1 grep -c 'rerank_id' /ragflow/bin/ragflow_server",
+      "observed_count_this_executor": 23,
+      "counting_semantics": "grep -c 匹配行计数"
+     }
+    ],
+    "reviewer_independent_counts": {
+     "source": "M4-01-review-1 R4-C11/NB-07",
+     "values": {
+      "metadata_condition": 9,
+      "document_ids": 23,
+      "rerank_id": 36
+     },
+     "note": "口径不同；两个口径并列记录，均仅证『三参数字符串存在于服务端二进制』"
+    },
+    "aggregate_total_claim": "已删除（无意义的跨参数总数断言不再使用）"
+   },
+   "client_sdk": "ragflow-sdk 0.26.0（.venv 实装）",
+   "sdk_vs_nightly_differences_and_failures": [
+    "SDK create_dataset 强制 avatar → 服务端 101 extra inputs 拒绝",
+    "服务端建库最小 schema 探明：parse_type(int,1=BuiltIn 需 parser_id / 2=Pipeline 需 pipeline_id)；chunk_method/description 被拒，permission 可用",
+    "list_documents(name=…) 服务端误报 you don't own the document → 整表拉取本地过滤绕行",
+    "chunk.update meta_fields → 服务端 ChunkUpdateError（白名单字段无 meta_fields）"
+   ],
+   "minimal_create_payload_verified": "{name, parse_type:1, parser_id:'naive', permission:'me', embedding_model}"
+  },
+  "F5_embedding_dimension_three_classes": {
+   "model_binding": "既有 3 库与本 probe 库同一模型：DB embd_id=8bbdd3f1b0b741c2a74562c0e21b4721，API 显示 BAAI/bge-m3@yijd@SILICONFLOW；未换模型/维度/升级服务",
+   "model_catalog_claim": "BAAI/bge-m3 官方声明 1024 维（目录级声明，非本机证据）",
+   "observed_mapping_dim": {
+    "source": "ES _mapping（ragflow_7c7f2933… 索引）",
+    "field": "q_1024_vec",
+    "dims": 1024,
+    "similarity": "cosine"
+   },
+   "actual_stored_vector_length": {
+    "source": "T5b：指定 probe chunk（A=b87e60e5f6130c32）实际存储向量 _source 取回后仅输出 len，未 dump 向量本体",
+    "value": 1024
+   },
+   "evidence_file": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\p4_filter_run2.json",
+    "sha256": "6d930eadb3c8965f671bab1394a70612d94dd9c6b3bc2dbed844a82c622c1720",
+    "bytes": 6776
+   },
+   "cross_language_zh_to_pt": {
+    "verified": true,
+    "ranking": "中文查询排序=延迟差评A(0.884)>延迟差评C(0.803)>准时好评B(0.769)，语义正确；term_similarity≈1e-10 → 纯向量语义命中，非 FTS/BM25"
+   },
+   "es_storage": "单租户共享索引 ragflow_7c7f2933…（217081 docs）+ doc_meta 索引（2 docs=probe 文档 meta）"
+  },
+  "F6_reranker_not_executed": {
+   "status": "not_configured_not_executed（optional，不编成功）",
+   "evidence": {
+    "dialog_config": "电商助手 dialog.rerank_id 空串、meta_data_filter={}",
+    "live_probes_rejected": true,
+    "server_message_type": "model configuration unavailable / no saved model row or valid composite name"
+   }
+  },
+  "F7_filter_granularity": {
+   "document_ids": {
+    "granularity": "doc 级，真实有效（run2；审批者 R4-C05 独立复现一致）",
+    "positive": {
+     "n": 2,
+     "all_chunks_from_doc1": true
+    },
+    "negative": {
+     "n": 1,
+     "review_A_excluded": true
+    }
+   },
+   "metadata_condition": {
+    "verdict": "inconclusive/not functional for review-level hard filter（本 build；审批者 R4-C08 进一步给出根因定位）",
+    "doc_meta_persisted": {
+     "probe_role": "two different review_keys in ONE document",
+     "review_key": "rk_012b61c7593e34f5_001298",
+     "review_keys_doc": "[\"rk_012b61c7593e34f5_001298\", \"rk_012b61c7593e34f5_000574\"]"
+    },
+    "doc_meta_condition_hits": {
+     "keyA_positive": 0,
+     "keyB_negative_control": 0
+    },
+    "chunk_level_meta": "服务端 ChunkUpdateError 拒绝（不可存在 chunk 级 meta）",
+    "honesty": "inconclusive 如实不称 chunk 级硬过滤"
+   },
+   "probe_design": "两条异 key 同 doc（doc1=A+B）+ 单 key doc（doc2=C）正负探针"
+  }
+ },
+ "capability_matrix": {
+  "llm_glm_5_3_flash_axonhub": {
+   "status": "verified(连通探针)",
+   "detail": "保留证据尝试=1 次真实请求 200+JSON 匹配（p1_llm.json）；非完整 NL 评测"
+  },
+  "ragflow_datasets_chats_api": {
+   "status": "verified",
+   "detail": "list/create/upload/add_chunk/retrieve 实测（含最小 payload 探明）"
+  },
+  "ragflow_document_ids_filter": {
+   "status": "verified",
+   "detail": "doc 级硬过滤正负探针通过（执行者 run1/run2 + 审批者独立复现一致）"
+  },
+  "embedding_bge_m3": {
+   "status": "verified",
+   "detail": "观测映射维度 1024 cosine + 实际存储向量长度 1024（len-only）；中→葡跨语言语义通过"
+  },
+  "reranker": {
+   "status": "not_executed_optional",
+   "detail": "租户未配置；live 探针被拒；不编成功"
+  },
+  "metadata_condition_review_level": {
+   "status": "inconclusive_not_functional",
+   "detail": "本 build 不能用于 review 级硬过滤"
+  },
+  "cross_language_semantic_vs_fts": {
+   "status": "verified_vector",
+   "detail": "向量语义命中；FTS/BM25 不得冒称跨语言语义"
+  }
+ },
+ "routes": {
+  "verified_route_A_doc_per_review": {
+   "steps": [
+    "SQL 候选 review_key 集合（先约束后检索）",
+    "一评论一 document（probe 命名空间同构），doc.meta_fields+内容带 review_key",
+    "document_ids=[候选 doc_id 列表] 硬过滤检索（已验证正反探针）",
+    "chunk 内容 review_key 回读核验 + Doris 侧 review_key→doc_id 映射（M4-02+）"
+   ],
+   "basis": "依据真实 document_ids 正反探针 + 已验证 embedding（1024 维/跨语言）",
+   "coverage_note": "候选集命中率与检索小样覆盖率分列，不与全量统计混算"
+  },
+  "optional_route_B_rerank": {
+   "status": "not_executed",
+   "steps": "租户配置 rerank 模型后 retrieve(rerank_id=…)；本轮未执行，不编成功"
+  },
+  "verified_route_C_inset_rerank": {
+   "steps": "SQL 候选集 → 脱敏原文 → 集合内语义重排（bge-m3 向量或 LLM 打分）",
+   "basis": "组件已验证（LLM 连通 + 检索）；不依赖 rerank 配置"
+  }
+ },
+ "probe_kb_manifest": {
+  "record_type": "M4-01 probe KB manifest（非审批；供 root 独立核验）",
+  "generated_at": "2026-12-04T09:19:45+08:00",
+  "purpose": "验证 RAGFlow v1.0.0-484-g70ed4c95d 的 document_ids/metadata_condition 过滤粒度（doc 级 vs chunk 级）与跨语言检索；不计入 500-1000 业务样本",
+  "keep_rule": "保留供 root 复验；M4 结束前不得删除；删除须 root 批准",
+  "namespace": "全新 dataset；未触碰旧「电商」KB/助手",
+  "dataset": {
+   "action": "reused",
+   "id": "a284fa558ffa4c198d244a57cd4af1f4",
+   "name": "m4_01_capability_probe_20261204"
+  },
+  "embedding_model": {
+   "value": "BAAI/bge-m3@yijd@SILICONFLOW",
+   "source": "first existing dataset's embedding_model (read-only)"
+  },
+  "documents": [
+   {
+    "file": "m4_01_probe_doc1_two_keys.md",
+    "doc_id": "3a7f6db0a3754ce89c04c23c7182c7ef",
+    "meta_fields": {
+     "review_key": "rk_012b61c7593e34f5_001298",
+     "review_keys_doc": [
+      "rk_012b61c7593e34f5_001298",
+      "rk_012b61c7593e34f5_000574"
+     ],
+     "probe_role": "two different review_keys in ONE document"
+    },
+    "chunks": [
+     {
+      "chunk_id": "b87e60e5f6130c32",
+      "slot": null,
+      "content_head": "review_key: rk_012b61c7593e34f5_001298 | order_id: c45bac21efb8f0856af311a0f8d67"
+     },
+     {
+      "chunk_id": "06e3be8f0ea1c24d",
+      "slot": null,
+      "content_head": "review_key: rk_012b61c7593e34f5_000574 | order_id: 3cde8944e2cad2f0494cf3f146b40"
+     }
+    ]
+   },
+   {
+    "file": "m4_01_probe_doc2_single.md",
+    "doc_id": "61387766d02d453281ba0882cda44eb2",
+    "meta_fields": {
+     "review_key": "rk_012b61c7593e34f5_002236",
+     "review_keys_doc": [
+      "rk_012b61c7593e34f5_002236"
+     ],
+     "probe_role": "single review_key document (control)"
+    },
+    "chunks": [
+     {
+      "chunk_id": "39198cc52114f1ac",
+      "slot": null,
+      "content_head": "review_key: rk_012b61c7593e34f5_002236 | order_id: 556689f3e30f4662d3ec219bdc556"
+     }
+    ]
+   }
+  ],
+  "review_provenance": {
+   "source_csv": "big_data/olist_order_reviews_dataset.csv",
+   "source_csv_sha256_current_machine": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+   "review_key_prefix_is_source_hash_prefix": "012b61c7593e34f5",
+   "processing_note": "reviews_context.jsonl 为 DS-02 已批规则脱敏版本（PII/url 已规则脱敏）",
+   "reviews": {
+    "A_delay_doc1": {
+     "review_key": "rk_012b61c7593e34f5_001298",
+     "order_id": "c45bac21efb8f0856af311a0f8d67695",
+     "review_id": "9b52da774798f2756b5f90da0150e546",
+     "score": 1,
+     "message_pt": "ENTREGA MUITO DEMORADA, COMPREI EM 26/03/2018 E ATÉ AGORA NÃO RECEBI OS PRODUTOS",
+     "source_ordinal_ref": "review_key_source_map.jsonl"
+    },
+    "B_ontime_doc1": {
+     "review_key": "rk_012b61c7593e34f5_000574",
+     "order_id": "3cde8944e2cad2f0494cf3f146b4081b",
+     "review_id": "18abfe82de3995ac67d737ecc8189a31",
+     "score": 4,
+     "message_pt": "MUITO BOM! CHEGOU DENTRO DO PRAZO.",
+     "source_ordinal_ref": "review_key_source_map.jsonl"
+    },
+    "C_delay_doc2": {
+     "review_key": "rk_012b61c7593e34f5_002236",
+     "order_id": "556689f3e30f4662d3ec219bdc556b93",
+     "review_id": "0e1bd87b6b5bd2b1413ef0691ca0dbc4",
+     "score": 1,
+     "message_pt": "AINDA NAO RECEBI MINHA MAQUINA DE SOLDA",
+     "source_ordinal_ref": "review_key_source_map.jsonl"
+    }
+   }
+  }
+ },
+ "executed_real_commands": {
+  "this_round_new_runs_turn3": [
+   {
+    "cmd": ".venv/Scripts/python.exe -X utf8 scripts/smoke/m4_capability_probe.py --stage selftest",
+    "exit_code": 0,
+    "purpose": "NB-06 受影响安全自测重跑（8 项含新增注册表精度回归；假 fixture；无 API）",
+    "result": {
+     "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\steps\\selftest.json",
+     "sha256": "afc08ad352479525efdd7c59d083679b54eb0055e6b108993f563174326031be",
+     "bytes": 1307
+    }
+   },
+   {
+    "cmd": ".venv/Scripts/python.exe -X utf8 scripts/smoke/m4_capability_probe.py --stage report --out-tag _run2",
+    "exit_code": 0,
+    "purpose": "聚合 bookkeeping 重生成（只读文件聚合，非探针重算；使内嵌 selftest 为最新版）",
+    "result": {
+     "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\probe_results.json",
+     "sha256": "936696d900ba99cdb12a93fdc6cdc5831b035d495703e6a8f5e816f92874f473",
+     "bytes": 17127
+    }
+   },
+   {
+    "cmd": ".venv/Scripts/python.exe -X utf8 Temp/m4_01_security_scan.py --phase pre",
+    "exit_code": 0,
+    "purpose": "NB-01/02/03 pre 扫描固定集（含全部自有 Temp 工具）→ security_scan.json 固定",
+    "result": {
+     "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\security_scan.json",
+     "sha256": "1cb3727f509349b08a7ecf58eb6ace2f39d0188afc07ad360f017db76b305016",
+     "files_scanned": 20
+    }
+   },
+   {
+    "cmd": ".venv/Scripts/python.exe -X utf8 Temp/m4_01_gen_report_v3.py",
+    "exit_code": 0,
+    "purpose": "生成报告 v3（内嵌 security_scan 真实 hash/count）",
+    "result": {
+     "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\execution_report.json"
+    }
+   },
+   {
+    "cmd": ".venv/Scripts/python.exe -X utf8 Temp/m4_01_security_scan.py --phase post",
+    "exit_code": 0,
+    "purpose": "NB-01 post 独立扫最终报告 → publication_scan.json（hash 不反写报告）",
+    "result": {
+     "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\publication_scan.json",
+     "hash_note": "其内容含本报告两文件真实 sha256；本文件自身 hash 不嵌入报告（无自指）"
+    }
+   },
+   {
+    "cmd": "python -m py_compile scripts/smoke/m4_capability_probe.py services/m4_llm_client.py",
+    "exit_code": 0,
+    "purpose": "NB-06 整改后语法校验"
+   },
+   {
+    "cmd": "pwsh: 旧 selftest.json→steps/superseded/selftest_v1_pre_nb06.json；报告 v2 json/md→superseded/；superseded_index 更新",
+    "exit_code": 0,
+    "purpose": "旧版本明确 superseded（v1 报告原地覆盖不可恢复如实记录）"
+   }
+  ],
+  "reused_from_prior_rounds": [
+   {
+    "files": "steps/p0_env.json / p1_llm.json / p2_inventory.json / p3_create.json / p4_filter_run2.json / probe_manifest.json / protection_verification.json",
+    "reason": "root 指令：模型/RAG/ES 能力证据复用原文件 hash，不重新创建/上传/重跑探针/LLM；未重建 dataset/doc/chunk（probe KB 仍 2 doc/3 chunk）"
+   },
+   {
+    "files": "docker/VERSION/二进制 grep/ragflow 内部 DB 只读 SELECT 实录",
+    "reason": "版本事实不变；NB-07 口径调整仅在本报告陈述层，不重跑命令"
+   }
+  ]
+ },
+ "external_sources": [
+  {
+   "url": "https://github.com/infiniflow/ragflow/commit/70ed4c95d",
+   "accessed_at": "2026-12-04 09:07+08:00",
+   "observation": "commit 存在（对应容器 VERSION）；raw 多路径 404；GitHub API 403 限流"
+  },
+  {
+   "url": "https://ragflow.io/docs/dev/http_api_reference",
+   "accessed_at": "2026-12-04 09:08+08:00",
+   "observation": "200 但客户端渲染，文本抓取无正文"
+  },
+  {
+   "url": "DSH web_search 工具",
+   "accessed_at": "2026-12-04 09:09",
+   "observation": "provider 401（DSH 配置问题）——联网检索受限边界"
+  },
+  {
+   "fallback_note": "版本事实以容器 VERSION 文件+image RepoDigest+live 行为为准"
+  }
+ ],
+ "artifacts_current": {
+  "services_m4_llm_client_v3": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\m4_llm_client.py",
+   "sha256": "f259eb13335950bb291758a257d65ed312abdd8d092d4e414d006eabf14e4b51",
+   "bytes": 15101
+  },
+  "probe_script_v3": {
+   "path": "E:\\python\\code\\MultiAgent\\scripts\\smoke\\m4_capability_probe.py",
+   "sha256": "8921b6fc1f138720cabc97c61316bf0ae4e4f520ac956181a3ef6280dec68f8a",
+   "bytes": 45455
+  },
+  "steps_current_hashes": {
+   "p0_env.json": "d39f8fcbacea69d8a8ed3e35462b37f7b84b9afd7f6d3f06d39604beb8a8a21a",
+   "p1_llm.json": "2a0d56f8c5cfcff8c3c7f48bd94bd6115968631cc6de809177a498112b66aacd",
+   "p2_inventory.json": "e390b3907e5cd7f5df37acdfc5c3cc530fd3b85d14e72ded84eddf3442cc3861",
+   "p3_create.json": "66a725b252dd5c060c8685c3c061636b1a4407679a77fc06153b73d36baf154a",
+   "p4_filter_run2.json": "6d930eadb3c8965f671bab1394a70612d94dd9c6b3bc2dbed844a82c622c1720",
+   "selftest.json": "afc08ad352479525efdd7c59d083679b54eb0055e6b108993f563174326031be"
+  },
+  "probe_results": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\probe_results.json",
+   "sha256": "936696d900ba99cdb12a93fdc6cdc5831b035d495703e6a8f5e816f92874f473",
+   "bytes": 17127
+  },
+  "probe_manifest": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\probe_manifest.json",
+   "sha256": "a9436e75e7fc73b155c76a22bf0e6e34dad9df6267099854593e6961c072f282",
+   "bytes": 3398
+  },
+  "protection_verification": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\protection_verification.json",
+   "sha256": "2df5ea3fe874875a9faabdded638a074653dca03e424b9f8545375d766556df6",
+   "bytes": 173
+  },
+  "security_scan_embedded": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\security_scan.json",
+   "sha256": "1cb3727f509349b08a7ecf58eb6ace2f39d0188afc07ad360f017db76b305016",
+   "files_scanned": 20,
+   "findings_count": 0
+  },
+  "publication_scan_path_only": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-01\\publication_scan.json",
+  "scan_script_v3": {
+   "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\m4_01_security_scan.py",
+   "sha256": "174979a0d1d9e07b116b0aedc0bd90f33a6a23425be37eec6671fecef2d91252",
+   "bytes": 8258
+  },
+  "report_generator_temp_v1": {
+   "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\m4_01_gen_report.py",
+   "sha256": "e0018255fd8dfb482d54c4c4acd1a472f0b47e4956d6392ee23c69e212b2b345",
+   "bytes": 24884
+  },
+  "report_generator_temp_v2": {
+   "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\m4_01_gen_report_v2.py",
+   "sha256": "8b611e9fdfa834ec7672f4e5e0fae7ef44ada795e570973b6e7ff7fb06f5e773",
+   "bytes": 26952
+  },
+  "report_generator_temp_v3": {
+   "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\m4_01_gen_report_v3.py",
+   "sha256": "9dba728b8af3c963ed83fe26cf94ba4181897b24b1afb12f082b04a66786d189",
+   "bytes": 32836
+  },
+  "output_rule": "公开 artifact 字段白名单：真实 ID/状态/模型名/数值/维度/非敏感源评论字段；无 SDK 全对象/原始 response/header/config 落盘；mask 仅为补防线"
+ },
+ "boundaries_not_executed": [
+  "未自解 M4_security_hold；未开始 M4-02+；未写 reviews/global HANDOFF/catalog",
+  "未连业务 Doris/原 MySQL；未建业务 view/账号/全量索引",
+  "未重建 dataset/doc/chunk（probe KB 保留 2 doc/3 chunk）；未重跑 LLM/服务探针（NB 收口仅为元数据与私有内存扫描）",
+  "未重算既有 probe 结果（steps 原文件 hash 不变；probe_results.json 仅聚合 bookkeeping 重生成，已如实披露）",
+  "reranker 未执行（optional）；metadata_condition inconclusive 如实分列；NB-08 固有限制保留不宣称消除",
+  "未修改任何 protected 文件/原 KB/原数据/第三方或 provider 配置（64 指纹复用 turn2 复检 all_ok）",
+  "不自审；本报告不构成审批；不自解 hold"
+ ]
+}

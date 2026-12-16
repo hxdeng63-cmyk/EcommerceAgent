@@ -1,0 +1,20 @@
+你是同一原生DSH-pro，实施MC05 revision2，仅修M19建设方案。预期actual16，以末尾绑定为准。原Flash actual25：m18_runtime=pass、m19_plan=fail，整体fail，三个BLOCK必须闭合；不换人绕过。共享仓库不回滚他人变更。当前目标开发机可用v1.0.0，无生产机部署要求。
+
+所有权仅新增docs/implementation/MC-05/revision2/**和Temp/mc_author/MC-05/revision2/**（含新版规则JSON、计划SQL文件、只读试算与受控fixture脚本、报告/清单）；不改任何M18/package源码、四版catalog、全部旧tests、MC05首轮报告/规则试算/脚本/attempt/审批，不再跑M18实库或67测试。第一轮42文件与审批指纹必须现字节相同，无源演进。禁止DDL/DML/建库/建表/导入/UPDATE/DELETE/GRANT/KB/active/网络修改、重启、重嵌、git commit/push。本批新SQL与命令只有设计+只读试算，必须清楚区分PLANNED/NOT_EXECUTED。
+
+M18证据引用原Flash25已通过的完整运行时/真实17检查和负向，SHA固定复用，不增加新覆盖计数。M19仍未实现、不计20/20；本轮整体过审后root才对具体派生命名空间/DDL/构建脚本授权下一批建设。
+
+BLOCK-1：保留原M19“投诉主题占比”与既定资格/来源合同，不用更名为泛主题提及来掩盖。主题mention作为诊断可保留并分列，M19有效事实只接收有投诉信号的规则标签，不能把所有embalag/atendimento/frete裸提及计为投诉。采用可审versioned rules_v1弱规则，明确不是人工金标/客观真值、无准确率主张。
+- 给每类实际负向投诉信号、正向/中性排除、否定作用范围与例外（如“sem defeito/sem atraso”排除，而“não recebi/não funciona”本身是投诉）；不可用全局正向词或泛“não”把同句其他真实投诉全部抹掉。不得擅自把整体资格缩为低评分；若评分用作特征，规则中明确且不把高评分但含投诉信号的全部排除。
+- 正负受控葡语fixture至少覆盖root已有反例：bem embalado、ótimo atendimento、frete grátis、sem atraso、sem defeito不应生成有效投诉；embalagem rasgada/veio quebrado等应命中；加入多主题/混合褒贬/否定例外/仅标题/空白边界。合成fixture不称真实金标或真实precision。
+- 提供必要脱敏真实样例作可读审查（短片段/不输出凭据或个人信息，标明机器规则分析而非人工gold），并做真实只读试算。原mention资格40968/命中8783/主题行9652按旧SHA作为诊断保留；新版complaint-labelled DISTINCT keys、各主题、pairs总行、coverage及未分类分别重算，不复用旧“提及”数字冒充新版投诉。全窗资格仍M20 primary40968；June资格是正文1428，而非全部有效评价3440。
+
+BLOCK-2：可检验构建/版本协议。选定具体导入/事务方式，依据当前Doris实际版本/官方资料说明保证的边界，未来需真实演练的项标未测，不凭UNIQUE KEY写“无部分提交/原子发布”。优先设计每build不可变派生命名空间或显式run/rules/parent版本隔离的staging协议，不能同名表upsert后把旧规则不再命中的valid行残留。
+- exact派生库/表命名公式、合法长度/字符、build_run_id、rules_version/rules_sha256、upstream warehouse DV/manifest SHA必须可绑定。DDL显式提供行级来源/规则/上游/run列（或足以证明不可混版的严格不可变table+manifest约束），原候选全程只读，派生manifest与warehouse manifest分列。
+- 状态机、幂等与恢复具体到同一run同rules重试、加载中断、客户端超时后不知是否提交、验证失败、规则变更/新run、旧READY数据与失败证据保存。先构建/核查再声明READY；失败或未验证快照不得被查询，下一版本不能混查旧run。明确将来的事务label/commit状态观测方式和表可见/manifest生效的区别。
+- 表级原子导入若采用INSERT SELECT或其他机制，写出具体SQL/命令及事务边界依据；未测试故障恢复要如实留到建设批，不宣称已经实测通过。给真实可实现的计划CLI参数，不用省略号命令冒充可执行接口；模块尚未实现仍标planned，后续建设批按批准接口实现。
+- 清理/回退只限拥有权可证明的本批派生物，精确列名/库名与run验证，保留journal/失败证据，不碰原候选、旧版本/人工标签。构建器默认dry-run；不任意接收原库名/SQL/目录/来源字符串进行写入。
+
+BLOCK-3：完整canonical SQL计划文件，不仅伪代码文字。r侧eligible CTE先过滤score_valid=1+正文非空TRIM+review_creation_date[start,end)；t侧同source/rules/run/upstream/valid且仅投诉事实；按review_key受控联接。share分母=同source/run/window有效已分类DISTINCT review_key，主题分子按主题DISTINCT；coverage分母=同窗r侧资格DISTINCT，不被join缩成分类子集。scalar和month各给完整主SQL形状，month按窗口∩该月分别算分母；空资格/空分类的0、NULL与空行约定明确。不得把全窗40968硬用于June，June资格1428。多标签两条fixture（R1{a,b},R2{a}）应a=100%/b=50%，coverage可用独立第三个未分类eligible例证2/3；不作为真实数据。
+
+输出revision2/m19_construction_plan.json/.md、新规则文件及其物理字节SHA（不自引用hash）、完整SQL、只读trial与真实来源SQL/hash/参数/DV、受控语义/构建协议模拟证据（与真实数据库严格分列）、execution_report.json/.md和evidence_manifest逐项实算。规则/计划字段和来源可机器判定，原试算与失败原件保留。M18部分引用首审pass，M19三个BLOCK逐条处置；真实producer/provider/model/actual_turn16、ready_for_review/stopped_writing/blocking_findings；m19_implemented=false/m19_ddl_executed=false，local_default_metric_coverage=8/20、legacy production_metric_coverage=8/20、production_deployment_required=false、integration_pending=true/local_release_approved=false/activation_approved=false/full_project_complete=false。写完停写，同Flash actual26复核M19差异，M18旧通过证据按SHA复用，不启动建设。

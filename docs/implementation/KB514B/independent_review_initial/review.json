@@ -1,0 +1,126 @@
+{
+ "stage": "KB514B",
+ "review_id": "KB514B-review-1",
+ "verdict": "fail",
+ "verdict_note": "fail 为单点精确判定：BLK-PIN-VERIFY-TUPLE（pin_kb514 的 verify 未按 root 要求逐项核对 DW/KB/index tuple——CLI verify 仅核对 kb.manifest_sha256，实测放行错 index.dataset_id+错 dw.db 的 pin；selector 又只要求 callable，任意无操作回调可过首pin门）。其余全部实测通过：reader/publisher/CLI 组件、crash 注入恢复、rollback 反例、selector 其余 15 项、作者 51 测试、冻结完整性。修复范围精确（扩展 _verify_kb514 逐项比对），不涉其他文件。",
+ "reviewer_session": "session-f52127e1-da7c-4943-83d0-507080af42eb",
+ "actual_turn": 5,
+ "native_tier": "flash",
+ "provider": "yijing",
+ "model": "glm-5.3-flash",
+ "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+ "producer_actual_turn": 4,
+ "report_sha256": "5401bc297b9472127301a84eee8f33f6429f0d39fd0aadbe3dc1879380eaaa80",
+ "stopped_manifest_sha256": "07d835c8188c8d55c231d3ef83218ccaee37ef533c6b1ac98bc0c161467ca4c5",
+ "scope_sha256": "65ca6a299824b7717a430d14bb31c4fb284517d0914d44869a7b939c49f79b44",
+ "planning_only": true,
+ "local_default_metric_coverage": "8/20",
+ "default_chat20_implemented": false,
+ "runtime_compatibility_approved": false,
+ "local_release_approved": false,
+ "production_deployment_required": false,
+ "full_project_complete": false,
+ "freeze_checks": {
+  "stopped_manifest": "10/10 byte-identical",
+  "immutable_witnesses": "65/65",
+  "KB514A_prior_15": "15/15",
+  "old_live_slot_protected645_m4_release": "witnessed unchanged",
+  "reused_by_sha": [
+   "49 draft",
+   "800 provider",
+   "42+800 suites",
+   "9CSV/5391 M19",
+   "28 matrix"
+  ]
+ },
+ "checks": {
+  "rf_surface_accuracy": "mock 仅实现真实公开面：ragflow_sdk RAGFlow.retrieve 关键字签名逐参一致 + Chunk(.id/.content/.document_id/.similarity) 与 SDK 源码字段一致；transport make_bounded_ragflow 的 get/post(POST /retrieval) 同形；作者声称 rf_public_surface_used 与实际 SDK/transport 源码核对无误",
+  "reader_chain_19_19": "真49draft零HTTP前拒绝(DRAFT_NOT_PUBLISH_READY,11 pending,毒化客户端零调用)；发布后 load_bundle 全链(current/gate/seq/manifest字节SHA/版本/dataset/index_reference)；查询注入：跨dataset/伪头/entry-doc错配/内容漂移/版本错→KNOWLEDGE_EVIDENCE_FAILCLOSED；查询中指针漂移→fail-closed丢结果；网络失败→RETRIEVE_FAILED非空成功；空类型=本地空语义零请求；BAD_TYPE/BAD_TOP_K/阈值拒绝；链篡改5类(manifest字节/gate/entries_sha/绑定/index_ref)精确码拒绝",
+  "publisher_scope_19_19": "0 delete；POST 全部限定自有 dataset（commerce_kb_514_<kb_version>）；旧 commerce_m5 28/800 文档集合逐项不变（非仅计数）；republish already_current 且增量调用全为 GET；同内容未完成激活复用原 seq 不跳号；FOREIGN_CHUNK_IN_DOC/UNKNOWN_OUTCOME 回读确证不盲重发",
+  "flow_recovery_13_13": "crash 注入 start/entry/remote_done/gate_closed/current 全部：拒绝→新实例恢复→49 docs 无重复→seq 不跳号→gate 无半开；current已写gate未开≠already_current（复用原seq续跑）；rollback：CAS(ABA)/目标>=cur/seq0/历史字节漂移拒绝；回滚后 reader 定位历史 manifest+body 映射；journal 追加含 activated 零 delete",
+  "selector_15_16": "legacy 零记录快照逐字段精确(b1bc/seq4/6fc93719/b80e9cc0)、缺 disk truth 拒绝；并发首 pin 8 线程恰一胜者其余得既有；已 pin 忽略 requested；在途快照不可变；非法 convID 零副作用；draft 不可 pin；switch CAS/reason 必须；rollback kb514 须 verify；存储经 conversation_tasks_db_path 与 unified_turns 并存",
+  "cli_5_5": "--help/status 零网络 exit0；候选缺失拒绝 exit2(CANDIDATE_DIR_MISSING)；发布未授权拒绝（本批禁止）；无自由 SQL/db 参数",
+  "author_tests": "51/51 OK（TEMP 重定向至审阅者 f/ 短目录；未运行任何写冻结 E 的探针；live 会话库未打开）",
+  "deviations_disclosed_by_author": "selector 签名偏差（首 pin 单列 pin_kb514，移除未用 verify 形参）已由作者报告披露；其余签名与计划一致"
+ },
+ "blocking_findings": [
+  {
+   "id": "BLK-PIN-VERIFY-TUPLE",
+   "severity": "BLOCKED",
+   "finding": "pin_kb514 的 verify 未满足 root 明确要求『检查传入 pin 与真正 reader 已验证 DW/KB/index tuple 逐项相符；不能任意成功回调就接受错库/错DV/错dataset』。实证：CLI _verify_kb514 仅比对 pin.kb.manifest_sha256==磁盘 manifest；构造 manifest_sha 正确但 index.dataset_id='ds-wrong' 且 dw.db='commerce_dw_WRONG' 的 pin → verify 放行（o/selector_result.json S6 wrong_index_and_dw_accepted_by_cli_verify=true）。selector 层仅校验 verify 为 callable，任意 no-op 回调即可通过首 pin/switch/rollback 门。",
+   "evidence": [
+    "services/knowledge_bundle_selector.py pin_kb514/switch/rollback verify 调用点（verify 返回值被忽略）",
+    "scripts/knowledge/kb514_publish.py _verify_kb514 仅 manifest_sha256 比对",
+    "审阅者探针 S6 + 强校验对照实现（逐项比对 index_reference/dataset/dv 全部拒绝错pin）"
+   ],
+   "consequence": "错库/错DV/错dataset 的 pin 可被持久化并在会话 provenance 显示错误身份；当前无 managed 消费者接线（G 门未开），无运行时数据破坏，但该门是后续接线的前置正确性条件，不修复不得接线。",
+   "minimal_fix": "精确小修 _verify_kb514：load_bundle 后逐项比对 pointer.dataset_id/index_reference(index_version,corpus_version,dataset_id) 与 registry20 已签 dw 常量（审阅方已用同形 strong_verify 实证可行性，selector 15/16 中的 15 项全过）；selector 可选：verify 返回值并入比对。"
+  }
+ ],
+ "non_blocking_findings": [
+  {
+   "id": "NB-HEADER-SEAM",
+   "finding": "KB514A 冻结 draft 的 chunks.json 头行为无标签『entry_id: …』式（旧构建器格式），而 KB514B publisher/reader 按签收计划要求『[commerce_kb] k=v』头——审阅者构造的获批 candidate（真draft内容）在 CHUNK_VERIFY_FAILED 被正确拒绝（fail-closed 行为正确），但意味着真实内容进入发布前必须一次头格式重建/适配（现无该桥接代码）。作者报告未披露此缝。",
+   "note": "draft 本就 publish_ready=false + 11 pending，属后续发布批的必做项；新组件拒绝行为正确。"
+  },
+  {
+   "id": "NB-MOCK-SCOPE",
+   "finding": "全部发布/检索验证基于忠实内存 mock（对照真实 SDK/transport 公开面逐项核对）；真实 RAGFlow 网络未连通、真实 embedding/检索未测（本批无权限），mock 中断不冒充真实网络/断电。"
+  },
+  {
+   "id": "NB-CREDENTIAL-G4",
+   "finding": "本轮零真实 SQL/HTTP；G4 应用只读凭据与 managed 会话接线仍未闭门。"
+  },
+  {
+   "id": "NB-DRAFT-UNPUBLISHED",
+   "finding": "原 49 draft 复制件按协议走 preflight/publish 流程（拒绝为正确行为）；原件 publish_ready=false 未改；发布仍需后续批 + root 授权。"
+  }
+ ],
+ "limitations": [
+  "本批为组件级验证：无真实 HTTP/embedding/发布；reader/publisher/selector/CLI 的正确性在注入 mock + 审阅者本地 release 文件上证明。",
+  "selector 存储验证在自有 sqlite 副本（conversations_root 指向审阅者目录）；未打开 live 会话库，无 SHM/WAL 写。",
+  "pin-verify 的『任意回调』风险由调用方绑定真实 reader 链缓解，selector 自身不改；已列为 blocking 待精确修复。",
+  "49 draft/800 证据/旧数值全部按 SHA 复用，未重跑；9CSV/5391 M19 行集未触。",
+  "reviewer 第一轮独立断言中的键名/形状错误已在迭代中修正；最终 54 项独立检查全部可复现（脚本与聚合结果在 fingerprints）。"
+ ],
+ "root_next": [
+  "R1: 精确修复 _verify_kb514（逐项 DW/KB/index 比对；可选 selector 侧并入 verify 返回值）→ 复审仅需重跑审阅者 selector+probe 脚本",
+  "R2: 后续发布批前：为 49 draft 建立 [commerce_kb] 头格式桥接（重建 chunks 或适配器），并解决 11 pending + ADS 重绑",
+  "R3: G4 应用只读凭据、真实 RAGFlow/embedding/检索验收、managed 接线（G3）与恢复演练仍待后续批 + root 授权"
+ ],
+ "fingerprints": {
+  "E:\\python\\code\\MultiAgent\\services\\commerce_knowledge_v2.py": "bcd60ab8b99be7da2982cfec82f6f79129db9626cddbb6d2c9143d25d56540f2",
+  "E:\\python\\code\\MultiAgent\\services\\commerce_knowledge_release_v2.py": "dc5b3dca84a8652d27c4d6dc836706a6a0abeea3d43cd454607722c6b4ffe016",
+  "E:\\python\\code\\MultiAgent\\services\\knowledge_bundle_selector.py": "910837fbf5c7527778c8ebad27138ad827b59963f5af9ab6ca5bebbb8e0177b3",
+  "E:\\python\\code\\MultiAgent\\scripts\\knowledge\\kb514_publish.py": "e7f19fdf6e8078f9cf68abf4bd6a0e910c5886e4f62c6310717f8bdbf9967287",
+  "E:\\python\\code\\MultiAgent\\tests\\test_commerce_knowledge_v2.py": "f4df0b042d78349b1d45da62d697ce3e994dd0f8463e95fbc8596b2d0568d39e",
+  "E:\\python\\code\\MultiAgent\\tests\\test_commerce_knowledge_release_v2.py": "eb3dda90be61e814a11721913223c695024092b0df69ee90a6d23e8b2054f84b",
+  "E:\\python\\code\\MultiAgent\\tests\\test_knowledge_bundle_selector.py": "04db82425632c8a6cc450eee85f4976280585ddf78269436353d7102335bf0f9",
+  "E:\\python\\code\\MultiAgent\\docs\\implementation\\KB514B\\evidence_manifest.json": "11262b4bab748e3667f5063bd5fe32a78e70986f0ecbad97675a3aec755569fa",
+  "E:\\python\\code\\MultiAgent\\docs\\implementation\\KB514B\\execution_report.json": "5401bc297b9472127301a84eee8f33f6429f0d39fd0aadbe3dc1879380eaaa80",
+  "E:\\python\\code\\MultiAgent\\docs\\implementation\\KB514B\\execution_report.md": "84c4399bca372b04c3d34c05081ed0ab843d8173302d340af3290ad50118561a",
+  "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\KB514B_stopped_manifest.json": "07d835c8188c8d55c231d3ef83218ccaee37ef533c6b1ac98bc0c161467ca4c5",
+  "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\KB514B_scope_and_ownership.json": "65ca6a299824b7717a430d14bb31c4fb284517d0914d44869a7b939c49f79b44",
+  "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\KB514A_root_adoption.json": "ec0e0828bfdd79af81b0ad9517c12028a70b30949f3df8b4a0d1e0398c200bc6",
+  "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\KB514_plan_revision2_root_adoption.json": "a33469470f6d41c122a70a3d4b32fc4a39ee8ebd277d138714ee1237bf400456",
+  "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07C_root_adoption.json": "9e0996784da24534ce220b5a18f360c7646e510c7beb90537e60b05b2e98a219",
+  "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\KB514_fact_inventory_limited_root_adoption.json": "41ca92d894db7f583f1a6d4fa68ec64d8bacacfc3b64b38dca287fb25ac09fcd",
+  "E:\\python\\code\\MultiAgent\\knowledge\\generated\\commerce_kb_514\\bundles\\commerce-kb-514-v1\\draft\\entries.json": "791c021733040676c50233c68ed799c9e0318d8583bfa5fe9449d09c08d764c6",
+  "E:\\python\\code\\MultiAgent\\knowledge\\generated\\commerce_kb_514\\bundles\\commerce-kb-514-v1\\draft\\entry_manifest.json": "9c28cb9f0bacb1a93825b9f41cefbe46ebc14b87a05b6fdf94f883b3ca026965",
+  "E:\\python\\code\\MultiAgent\\services\\m4_ragflow_transport.py": "966c7387f6e6b05fe9201817b289eb815a35327f6ffb6f14cf5430d2549aa74f",
+  "E:\\python\\code\\MultiAgent\\services\\m4_doris_client_cand.py": "a586e43cb0cf7cc2245e4f9e2adb06bdfb9645b0754c238425c63c5faaad59de",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514b_review_v1\\verify_reader_publisher.py": "24f353cbacc892a1aff798d721ac33bf7ae079e496107fe1dcce535d4bc71a1f",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514b_review_v1\\verify_flow.py": "419fc7e2b69662d1ef35d64eca1f168a8acb86a6ac831ff7d20501f1a6c9fb42",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514b_review_v1\\verify_selector.py": "a8e3abfe0bcf93cd33f60e1ae813f0583f31c0121bc21710d2a79241b7590068",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514b_review_v1\\verify_cli.py": "9b6324dcc6bb8ce28669578aca09b54a4bd3de1032ae323ad81c8fa84ca8111d",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514b_review_v1\\verify_consolidate.py": "ce54f4bb5ebdd13158edd3ab5e2289bd3128dfef0ae638e252be1c8a64ac754a",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514b_review_v1\\verify_result.json": "8f9faac8264d961ee8a07f100cf9c56a8b2d4048a660546f2c3943a25d52730c",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514b_review_v1\\o\\reader_publisher_result.json": "a73a0a2a748d76f47f79dbb1102b2160441b2d9dd63069c2bb812bf424a9e8f2",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514b_review_v1\\o\\flow_result.json": "c06e7f5d778805d080817a83be344d91e7a679c15816445187b24fc5f5ca5f4a",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514b_review_v1\\o\\selector_result.json": "4815c8fd4c12d477431df677fa849def3b245b07f9c6274d666bc904d1510379",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514b_review_v1\\o\\cli_result.json": "579b91a17342a47d26f3abe162532a7a4e6768e71c6619fb34a0ae2d986668d2",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514b_review_v1\\o\\unittest_out.txt": "4f1ebd2ec6fc25b0f4f629fdeccdb534eb384e0026dc33b1633a07fb461d985e",
+  "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514b_review_v1\\review.md": "cf71052c207c93e3b03468b15df9a17865f0d7b0d64f99f16b572fe7bb25d658"
+ },
+ "fingerprints_note": "纯真实绝对路径->64hex（32项）；不含本JSON自引用；本MD真实SHA已入字典；本JSON真实SHA由root停写后核验。"
+}

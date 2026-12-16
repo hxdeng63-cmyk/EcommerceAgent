@@ -1,0 +1,55 @@
+--- u3_03_snapshot/services/unified_runtime.py
++++ services/unified_runtime.py
+@@ -1089,4 +1089,5 @@
+         projection_info: dict | None = None
+         cohort_info: dict | None = None        # U3-02：cohort 投影审计面
++        m13_info: dict | None = None            # U3-03：M13 投影审计面
+         if summary and summary.get("verified") and summary.get("result_ref"):
+             rp = Path(summary["result_ref"])
+@@ -1156,4 +1157,17 @@
+                         report_path=str(rp))
+                     core.extend(proj.core)
++                    # ---- U3-03（RT-10）：M13 月度链投影（分子/有效分母/率） ----
++                    from unified_report_projection import project_m13_factrefs
++                    _m13 = project_m13_factrefs(
++                        rep, child_task_id=str(summary.get("task_id")),
++                        report_sha=str(summary.get("report_sha256") or ""),
++                        report_path=str(rp))
++                    m13_info = {"extraction_ok": _m13.extraction_ok, **_m13.detail,
++                                "note": _m13.note}
++                    if _m13.extraction_ok:
++                        core.extend(_m13.core)
++                        if not numeric_face:
++                            numeric_face = True
++                            numeric_expected = True
+                     # ---- U3-02（MT-04）：cohort（已送达订单总体）真实结果投影 ----
+                     # 与 monthly 面互斥：非 monthly_ops 链且报告含 stats.cohort。
+@@ -1255,5 +1269,14 @@
+             evidence.append(ev)
+             authorized_values = self._numeric_whitelist_from_research_pack(pack)
++        # U3-03：数值型经营轮（含混合轮）主答复=确定性交付摘要；模型转述降为诊断草稿
++        _delivery = ({"task_state": (out.get("commerce_summary") or out).get("state")
++                      if (out.get("commerce_summary") or out.get("task_id")) else None,
++                      "has_sources": bool(out.get("sources")),
++                      "sources_failed": any(
++                          (mp or {}).get("evidence_ok") is False
++                          for mp in (mixed_parts or []))}
++                     if summary is not None else None)
+         resp = compose_response(
++            deterministic_summary=_delivery is not None, delivery=_delivery,
+             request_id=f"u105:{conv}:{uuid.uuid4().hex[:8]}",
+             core_factrefs=core, main_sections={
+@@ -1276,4 +1299,13 @@
+                     (_r.get("metric_id"), _r.get("source_field"))):
+                 _r["component"] = _comp_by[(_r.get("metric_id"), _r.get("source_field"))]
++        if m13_info is not None:
++            out["m13_projection"] = m13_info           # U3-03：M13 守恒审计面
++        if resp.get("delivery_summary_applied"):
++            _draft = str(out.get("model_answer_text") or out.get("answer") or "")
++            out["model_narrative_draft"] = _draft or None
++            _summary_text = str(resp["sections"]["main_agent_text"]["narrative"] or "")
++            out["answer"] = (_append_citation_footer(_summary_text, out.get("sources") or [])
++                             if out.get("sources") else _summary_text)
++            out["answer_is_deterministic_delivery_summary"] = True
+         if projection_info is not None:
+             out["category_projection"] = projection_info   # U2-02：范围/守恒审计面

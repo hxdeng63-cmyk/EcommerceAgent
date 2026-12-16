@@ -1,0 +1,25 @@
+{
+  "record_type": "Independent pro read-only research, not stage approval or implementation",
+  "native_completion": {
+    "id": "hub-18-mx7gbkii",
+    "sessionId": "session-86b6899c-b980-44b9-a3c4-14d926e65792",
+    "tier": "pro",
+    "model": "glm-5.3-flash",
+    "provider": "yijing",
+    "status": "done",
+    "startedAt": "2026-12-03T11:08:24.090Z",
+    "endedAt": "2026-12-03T11:17:32.214Z",
+    "error": null,
+    "stopReason": "completed"
+  },
+  "turn_boundary": {
+    "openTurnStartSeq": null,
+    "lastStepStartSeq": 107,
+    "lastStepBoundary": {
+      "kind": "end",
+      "seq": 109
+    },
+    "lastTurn": 1
+  },
+  "public_conclusion": "官方文档/仓库 raw 路径两处 404，web_search 凭据失效（401）——官方交叉验证到此为止；但版本特定行为已由官方镜像内置 `start_fe.sh`（apache/doris:fe-4.1.5 自带）直接取证，证据链已闭合。按 analyze 通道契约输出：\n\n---\n\n## Question\nFE 的 Xms/Xmx 与容器 3GiB 限制是否相容？deploy/doris 配置与 FE 实际 JVM 参数/进程状态核查；区分事实与推测，给最小调整建议。\n\n## Ranked synthesis\n\n| Rank | 结论 | 置信度 | 依据 |\n|---|---|---|---|\n| 1 | **不相容**：运行 JVM 为 `-Xms8192m -Xmx8192m`（堆 committed 8GiB）置于 3GiB cgroup 内，堆一项即超限 2.7 倍；FE 占用两次采样 99.71%→99.29%，贴顶运行 | High | VM.flags+ps+heap_info+inspect+stats 直接实测 |\n| 2 | fe.conf 为 UTF-16LE 是缺陷放大器：grep/sed 全失效，仅靠 bash `source` 丢 NUL 才“侥幸”把 8g 值送进 JVM；entrypoint 追加行与判重逻辑同样失效 | High | 文件头 `FF FE`、容器内 grep=0、cmdline 却含 8192m（并存实证） |\n| 3 | 4 次重启的归因（含 OOM）不可判定；最近一次是 **exit 0 干净退出** 1 秒后重启，更像人工/编排重启而非崩溃 | Medium | inspect 仅存最近一次退出态；历史无事件日志 |\n\n## 事实（全部只读实测）\n- 仓库 compose：FE `mem_limit: 3g`、挂载 `./conf/fe.conf`、`restart: unless-stopped`、镜像 `apache/doris:fe-4.1.5`（[docker-compose.yml:22-27](deploy/doris/docker-compose.yml#L22-L27)）\n- 仓库 [fe.conf](deploy/doris/conf/fe.conf)：UTF-16LE+BOM（3750 个 NUL 字节）；解码后 L30 `JAVA_OPTS_FOR_JDK_17` 意图值 `-Xmx8192m -Xms8192m`；[be.conf](deploy/doris/conf/be.conf) 同为 UTF-16LE\n- 运行时 JVM（pid 593，up≈18min）：`InitialHeapSize=MaxHeapSize=SoftMaxHeapSize=8589934592`（8GiB）；命令行显式 `-Xms8192m -Xmx8192m`；heap committed 8388608K / used ≈697676K（0.68GiB）；Metaspace used ≈172MiB；MaxDirectMemorySize/MaxMetaspaceSize 未见设置\n- 容器 inspect：`MemoryLimitBytes=3221225472`、`RestartCount=4`、`OOMKilled=false`（仅最近一次）、`StartedAt=2026-12-03T10:55:51Z`、`FinishedAt=10:55:50.85Z`、`ExitCode=0`\n- 资源计数：FE 2.991→2.979 GiB/3GiB（99.7%→99.3%）；BE 1.543GiB/7GiB、RestartCount=0；19 个运行容器（FE+BE+17 其他）；宿主 RAM 31.8GiB\n- 仓库 fe.conf/be.conf 尾部已被容器 entrypoint 经可写挂载各追加一条 ASCII `priority_networks = 172.20.0.0/24`（fe.conf mtime 2026-12-03T04:35:02Z）——非我所改；`deploy/doris/` 整体 git untracked\n- 官方镜像内 `start_fe.sh`：默认 `JAVA_OPTS=\"-Xmx1024m\"`，JDK17 路径以 `JAVA_OPTS_FOR_JDK_17` 为准——官方 4.1.5 版本行为以此镜像内置脚本取证\n- 错误类型计数：容器内 FE log 目录为空 → **不可得**（已如实记录）\n\n## 推断（非事实）\n- 负载推高 RSS 触顶 3GiB 时，cgroup OOM kill 是结构性预期结局——与“D05 期间短暂断连+restart_count=4”相容，但**不能**据此断言 4 次重启即 OOM；**不能**由 latest OOMKilled=false 反推历史无 OOM\n- UTF-16 来源：Windows PowerShell 5.x 重定向默认编码的典型产物（中置信）\n- used 堆仅 0.68GiB：开发负载下 2GiB 堆足够（支撑下述方案 A）\n\n## 建议（最小调整，供执行者/审批者决策，我不执行）\n- **方案 A（推荐，改 1 个文件）**：[fe.conf](deploy/doris/conf/fe.conf) ①转 UTF-8 无 BOM；②`JAVA_OPTS_FOR_JDK_17` 改 `-Xms1024m -Xmx2048m`（可选显式 `-XX:MaxDirectMemorySize=512m`、`-XX:MaxMetaspaceSize=512m`）；保留尾部追加行。**需重启自有 FE**（JVM 参数仅启动时生效；`docker compose restart fe` 即可，不涉重建）。be.conf 可顺带转码（同缺陷，BE 当前正常，非必须）\n- **方案 B（保 8G 堆）**：compose FE `mem_limit: 3g→10g`，`docker compose up -d fe` 重建（HostConfig 建容器时定死）——同样是一次 FE 重启；宿主余量足够\n- **验证方法**：重启后 jcmd VM.flags/ps 确认生效值；容器内 `grep -c '^JAVA_OPTS' fe.conf` ≥1（编码判据）；D05 负载下 10–15 分钟 stats 采样应 <80% 且不再贴顶；RestartCount 保持 4 不增长\n- 只改编码不改内存值 → 问题依旧；只改内存不改编码 → grep/判重隐患仍在\n\n## 未确认点 / 局限\n- 4 次 RestartCount 各自真实退出原因、历史 OOMKilled 状态：无事件历史与容器内日志，**不可判定**\n- FE 日志去向（log 目录为空的原因）未查明\n- 官方文档 4.1.5 堆推荐口径：web_search 凭据 401、两处 raw 404，未完成交叉验证（版本行为已由官方镜像内置脚本取证）\n- bash 丢 NUL 使 UTF-16 “侥幸可用”为高置信机制解释，未逐字节复现 parser 行为\n\n边界：全程只读，未修改任何工作区/容器/配置，无临时脚本落盘（诊断均为 stdin 内联只读命令），未派发子代理，未触碰主 pro 执行者与 flash 审批者的工作面。"
+}

@@ -1,0 +1,187 @@
+{
+ "record_type": "kb514b_execution_report",
+ "stage": "KB514B",
+ "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+ "actual_turn": 4,
+ "provider": "yijing",
+ "model": "glm-5.4",
+ "tier": "pro",
+ "identity_source": "root 授权 prompt 所给 nativePro yijing/glm-5.4（root 确认，非自证）",
+ "planning_only": false,
+ "self_approved": false,
+ "ready_for_review": true,
+ "stopped_writing": true,
+ "product_files_changed": true,
+ "product_files_changed_scope": "仅 scope 列 7 个新文件 + docs/implementation/KB514B + Temp/kb514_author/KB514B；existing_source_modifications=[]",
+ "runtime_compatibility_approved": false,
+ "default_chat20_implemented": false,
+ "local_default_metric_coverage": "8/20",
+ "local_release_approved": false,
+ "local_release": false,
+ "full_project_complete": false,
+ "full_project": false,
+ "real_ragflow_embedding_retrieval_tested": false,
+ "published_current_or_gate": false,
+ "live_conversation_db_opened": false,
+ "db_write_performed": false,
+ "inputs_verified": {
+  "scope": {
+   "path": "docs/implementation/runtime/KB514B_scope_and_ownership.json",
+   "sha256": "65ca6a299824b7717a430d14bb31c4fb284517d0914d44869a7b939c49f79b44",
+   "match": true
+  },
+  "kb514a_adoption": {
+   "path": "docs/implementation/runtime/KB514A_root_adoption.json",
+   "sha256": "ec0e0828bfdd79af81b0ad9517c12028a70b30949f3df8b4a0d1e0398c200bc6",
+   "match": true
+  }
+ },
+ "new_source_files": {
+  "services/commerce_knowledge_v2.py": {
+   "sha256": "bcd60ab8b99be7da2982cfec82f6f79129db9626cddbb6d2c9143d25d56540f2",
+   "lines": 271
+  },
+  "services/commerce_knowledge_release_v2.py": {
+   "sha256": "dc5b3dca84a8652d27c4d6dc836706a6a0abeea3d43cd454607722c6b4ffe016",
+   "lines": 489
+  },
+  "services/knowledge_bundle_selector.py": {
+   "sha256": "910837fbf5c7527778c8ebad27138ad827b59963f5af9ab6ca5bebbb8e0177b3",
+   "lines": 277
+  },
+  "scripts/knowledge/kb514_publish.py": {
+   "sha256": "e7f19fdf6e8078f9cf68abf4bd6a0e910c5886e4f62c6310717f8bdbf9967287",
+   "lines": 142
+  },
+  "tests/test_commerce_knowledge_v2.py": {
+   "sha256": "f4df0b042d78349b1d45da62d697ce3e994dd0f8463e95fbc8596b2d0568d39e",
+   "lines": 257
+  },
+  "tests/test_commerce_knowledge_release_v2.py": {
+   "sha256": "eb3dda90be61e814a11721913223c695024092b0df69ee90a6d23e8b2054f84b",
+   "lines": 380
+  },
+  "tests/test_knowledge_bundle_selector.py": {
+   "sha256": "04db82425632c8a6cc450eee85f4976280585ddf78269436353d7102335bf0f9",
+   "lines": 212
+  }
+ },
+ "final_signatures": {
+  "reader": [
+   "load_bundle(namespace_dir) -> dict",
+   "CommerceKnowledgeV2(namespace_dir, rf=None).query(knowledge_type, question, *, top_k=5, similarity_threshold=0.2) -> dict",
+   "CommerceKnowledgeV2(namespace_dir, rf=None).capabilities() -> dict",
+   "parse_header(first_line) -> dict | None"
+  ],
+  "publisher": [
+   "BundleSpec(namespace_dir, kb_version, dataset_name=None, header_tag='[commerce_kb]', pointer_version='commerce-kb-pointer-v2')",
+   "KnowledgeReleaseV2(spec, rf=None).preflight() -> dict",
+   "KnowledgeReleaseV2(spec, rf=None).publish(*, allow_create=True, crash_after=None) -> dict",
+   "KnowledgeReleaseV2(spec, rf=None).status() -> dict",
+   "KnowledgeReleaseV2(spec, rf=None).rollback(*, to_release_seq, expected_current_seq) -> dict",
+   "KnowledgeReleaseV2(spec, rf=None).smoke(questions) -> dict"
+  ],
+  "selector": [
+   "resolve_bundle_pin(conversation_id, conversations_root, *, requested=None, legacy=None, reason='resolve') -> dict",
+   "pin_kb514(conversation_id, conversations_root, *, pin, verify, reason='first_pin') -> dict",
+   "switch_bundle_pin(conversation_id, conversations_root, new_pin, *, expected_pin_sha256, reason, verify=None) -> dict",
+   "rollback_bundle_pin(conversation_id, conversations_root, *, to_seq, expected_current_seq, verify=None) -> dict",
+   "read_pin(conversation_id, conversations_root) -> dict | None",
+   "history(conversation_id, conversations_root) -> list",
+   "legacy_pin(*, dw, kb, index) -> dict",
+   "pin_sha256(pin) -> str"
+  ],
+  "signature_deviation_from_plan": "计划写 resolve_bundle_pin(..., requested=None)；实际移除未使用的 verify 形参，首 pin 单列为 pin_kb514(..., pin, verify)（计划未单列该函数）——理由：首 pin 需完整 pin+verify，不该藏在 resolve 里。其余签名与计划一致。",
+  "rf_public_surface_used": [
+   "rf.get(path, params=)",
+   "rf.post(path, json=)",
+   "rf.post(path, json=None, files=[...])",
+   "rf.retrieve(dataset_ids, question, document_ids, top_k, page, page_size, similarity_threshold, vector_similarity_weight)",
+   "chunk .id/.document_id/.content/.similarity"
+  ],
+  "legacy_imported_only": [
+   "list_datasets_public",
+   "list_documents",
+   "list_chunks",
+   "ensure_dataset",
+   "ensure_doc",
+   "sha256_text",
+   "atomic_write_json",
+   "make_client"
+  ],
+  "legacy_never_reused": [
+   "classify_chunks",
+   "ensure_chunk",
+   "format_chunk_content",
+   "parse_chunk_header",
+   "publish",
+   "rollback_drill"
+  ]
+ },
+ "cli": {
+  "path": "scripts/knowledge/kb514_publish.py",
+  "subcommands": [
+   "status",
+   "preflight",
+   "publish",
+   "rollback",
+   "smoke",
+   "pin-resolve",
+   "pin-switch",
+   "pin-rollback"
+  ],
+  "locally_measured": "--help exit 0; status exit 0 (current=null, gate=null); preflight refused CANDIDATE_DIR_MISSING exit 2; publish refused PUBLISH_NOT_AUTHORIZED_IN_THIS_BATCH exit 3",
+  "no_network_on_import_or_help": true,
+  "free_sql_or_arbitrary_db_params": false
+ },
+ "pin_and_recovery_protocol": {
+  "storage": "<conversations_root>/<conv_id>/_system/unified_turns.sqlite（经 agent.unified.contract.conversation_tasks_db_path；conv_id ^conv_[0-9a-f]{32}$ 为路径安全锚）；新增独立表 conversation_bundle / conversation_bundle_history，与既有 unified_turns 并存，不改其 schema",
+  "legacy_no_record": "无记录/无表/无库 → LEGACY snapshot（seq 0，persisted=false，零写盘）",
+  "kb514_first_pin": "pin_kb514(pin, verify)：verify=reader.load_bundle 完整 released+source 校验；并发首 pin 恰一成功，其余返回既有",
+  "in_flight": "每 Turn 返回不可变 snapshot（pin_sha256 键控）；已 pin 会话忽略 payload.requested",
+  "switch": "CAS expected_pin_sha256；to kb514 须 verify；reason 必填",
+  "rollback": "回指同会话 history 记录（不删除）；expected_current_seq 防 ABA/并发；目标为 kb514 须 verify（不悄悄换数据）",
+  "index_drift": "verify 每次 load_bundle 重验 current+gate+manifest+index_reference；漂移 → KnowledgeNotReady（fail-closed）",
+  "tested": "持久重开 / 并发首 pin(8 线程) / switch CAS / rollback ABA / 非法 conv id 零副作用 / draft 不许 pin"
+ },
+ "publisher_protocol": {
+  "preflight_zero_http": "scope/registry20/backend 源字节 + entries/chunks 规范 sha + 逐条 body sha + chunk 本地头四重 + 旧 28 去向 + publish_ready + dataset/index 绑定",
+  "real_49_draft": "复制到 Temp candidate/ 后 preflight 与 publish 均在零 RF 调用前拒绝 DRAFT_NOT_PUBLISH_READY（11 条 REGENERATE_PENDING）；原件 publish_ready=false 未改",
+  "candidate_to_released": "输入=bundles/<kb_version>/candidate/{entry_manifest,entries,chunks,entry_decisions,provenance}，且 entry_manifest 须 publish_ready=true & released=true、entry_decisions 无 REGENERATE_PENDING、dataset_id 已绑定、index_reference 完整；无 --force 旁路",
+  "remote": "唯一名 commerce_kb_514_<kb_version>；doc 名内容寻址 kb514_<entry>_<sha12>.md；只操作本版本自有 docs/chunks；旧/跨版本 chunk → FOREIGN_CHUNK_IN_DOC 拒绝（不 delete）",
+  "writes": "staging/<kb>/state.json 每条目落盘 + release/journal.jsonl（publish_start/remote_done/activated）→ gate closed → 提升后 bundle 写入 bundles/<kb>/ + 不可变历史 releases/<seq>__<sha8>.* → current → gate open",
+  "crash_recovery": "crash_after ∈ {start, entry, remote_done, gate_closed, current} 注入；新实例续跑：已完成条目复用不重复创建；未完成 release gate 不 open；current 已写而 gate closed → 走恢复而非 already_current（复用原 seq）",
+  "rollback": "只回指 journal activated + releases/ 不可变字节（路径穿越拒、字节漂移拒）；expected_current_seq CAS；不删除数据；回指后 reader 位置放回历史字节",
+  "old_never_touched": "发布前后核对 commerce_m5_knowledge_v1 28/28 与 m4_review_corpus_v1 800/800 公开计数；全流程 delete 调用=0（测试断言）"
+ },
+ "tests": {
+  "tests.test_knowledge_bundle_selector": "15/15 OK",
+  "tests.test_commerce_knowledge_v2": "17/17 OK",
+  "tests.test_commerce_knowledge_release_v2": "19/19 OK",
+  "total": "51/51 OK",
+  "isolated": "Temp namespace / Temp sqlite / mock RF（仅真实公开方法）；未复跑旧 42/800/9CSV；未打开 live conversation DB",
+  "end_to_end_in_temp": "publish(mock RF) → pin_kb514(verify=reader) → query via pinned namespace ok；draft 不许 pin"
+ },
+ "integrity": {
+  "scope_witnesses": "65/65 byte-identical",
+  "protected645": "645/645 byte-identical",
+  "old_commerce_m5_live_slot": "untouched",
+  "m4_release": "untouched",
+  "real_namespace_release_files_written": false,
+  "real_draft_49": "untouched (publish_ready=false 不改)",
+  "new_bytecode_in_E": 0,
+  "concurrent_workers_note": "同窗 E 内 metric_graph/validate 等主线改动属并行 Pro，非本会话创建；scope 未列的并行改动不当作越界、不回滚"
+ },
+ "gates_still_open": [
+  "G4 KB 运行期应用只读凭据（pending）",
+  "真实 RAGFlow/embedding/retrieval 未测（本批无 HTTP 权限）",
+  "managed 会话接线（conversation/adapter/specialists/router 未改）",
+  "11 条旧 REGEN 与缺失 ADS 正文重绑 pending；6 类覆盖、评论扩容仍在总计划"
+ ],
+ "not_claimed": [
+  "未发布任何 current/gate；未向 RAGFlow 发任何请求；未 embedding",
+  "本地恢复为注入实验，非真实断电/网络实验",
+  "本批代码审批 ≠ 全 KB 完成 ≠ 运行时兼容",
+  "default_chat20 未实现（8/20）"
+ ]
+}

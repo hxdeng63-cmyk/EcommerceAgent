@@ -1,0 +1,124 @@
+{
+ "record_type": "m6_b1_tool_contracts",
+ "stage": "M6-B1",
+ "artifact": "contract-draft",
+ "contract_version": "analysis_rules_v1",
+ "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+ "actual_turn": 12,
+ "planning_only": true,
+ "implemented": false,
+ "self_approved": false,
+ "ready_for_review": true,
+ "stopped_writing": true,
+ "review_policy": "本合同与未来 B1 代码 + 真 SQL 证据**一起**送审；本批不是独立产品审批，不称任何工具已完成。",
+ "rule_versioning": {"project_rule_version": "analysis_rules_v1", "meaning": "项目固定规则版本（project_rule），随 report.rule_version 输出；**不是行业唯一标准**，不宣称 RFM/Cohort/ABC 分档为业界权威；版本随规则变更递增并保留旧版可复算", "threshold_whitelist": "所有阈值/枚举/默认在 contracts.json 固定并由代码白名单校验；不接受 LLM/调用方任意 SQL 或任意阈值"},
+ "shared_context": {
+  "db": "commerce_dw_cand_g514423729791",
+  "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+  "parent_manifest_sha256": "bba39105016521ce38c6fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "readonly_factory": "services/commerce_metric_entry.readonly_factory()（f92 final profile；10 对象逐 SELECT；本批不改）",
+  "sql_guard": "services/sql_guard.validate_sql(allowed_views ⊆ f92 对象, app_db=父库)（已批只读守卫，不改）",
+  "objects_used": ["dwd_fact_order", "dwd_fact_order_item", "dim_customer", "m4_v_order_scope"],
+  "not_used": ["dwd_fact_payment（支付口径，见 caliber_table）", "bridge_order_category（B2）", "dim_category/dim_seller（B2b 可选）"],
+  "amount_caliber_table": {
+   "goods_amount_M01": {"expr": "SUM(i.price) WHERE i.price_valid = 1 JOIN dwd_fact_order o ON order_status='delivered'", "signed_source": "core8_cand_adapter.py L185-189", "anchor": "M01=13221498.11（dq10_ext_result.json steps.key_metrics.m01_delivered_revenue）", "used_by": ["rfm.M", "abc_product.amount"]},
+   "delivered_orders_M02": {"expr": "COUNT(DISTINCT o.order_id) 同口径", "signed_source": "core8_cand_adapter.py L186", "anchor": "M02=96478", "used_by": ["rfm.population_check", "cohort.population_check"]},
+   "item_amount_sum": {"expr": "dwd_fact_order.item_amount_sum（订单级预聚合）", "used_by": [], "note": "不用于 M（避免与 M01 的 item×price_valid 口径不一致）；可作对账参考"},
+   "payment_amount_M05": {"expr": "dwd_fact_payment.payment_value（engine_v4，status_scope 参数）", "signed_source": "registry20 M05", "used_by": [], "note": "**不用于 RFM M**：支付实付含运费/分期/多笔，与商品成交额不同；守恒基准不同"},
+   "freight": {"expr": "dwd_fact_order_item.freight_value", "used_by": [], "note": "不混入 M"},
+   "conservation_rule": "任一工具的 Σ金额（全人口、无过滤）必须等于 M01 锚（当窗口=全历史且 delivered 条件一致）；偏差即 REFUSED"}
+  },
+  "time_semantics": {
+   "window": "[start, as_of) 右开（与 core8 _win 一致：col >= 'start' AND col < 'end'）",
+   "as_of_meaning": "可证观察截止 / 输入上界：由调用方显式传入的 DATE；**不是**『今天』，不是数据版本；系统不验证其可得性，只验证 start < as_of 且格式",
+   "time_travel_guard": "delivered_ts <= as_of（防止把 as_of 之后才送达的订单计入已送达人口）",
+   "delivered_ts_column": "m4_v_order_scope.delivered_date（date）；dwd_fact_order.order_delivered_customer_date（datetime）为同一事实；合同用前者（M13 已签视图列）",
+   "purchase_ts_column": "dwd_fact_order.order_purchase_timestamp（registry20 time_attribution）",
+   "full_history_floor": "计算首购/累计时取全历史（不套 observation_window）；lookback 窗口只用于 R/F/M 的近期统计"},
+
+ "tools": {
+  "rfm_segment": {
+   "purpose": "按客户在观察窗口内的已送达商品成交额与活跃情况分档",
+   "params": {
+    "start": {"type": "date", "required": true, "format": "YYYY-MM-DD", "desc": "观察窗口起点（含）"},
+    "as_of": {"type": "date", "required": true, "format": "YYYY-MM-DD", "desc": "观察窗口终点（不含）= R 参考日 = 可证观察截止；须 > start"},
+    "lookback_days": {"type": "int", "required": false, "default": null, "enum": [null, 90, 180, 365], "desc": "R/F/M 统计仅看最近 N 天（[as_of-N, as_of)）；null=整个 [start,as_of)。人口仍按 lookback 内有订单者"},
+    "r_unit": {"type": "enum", "required": false, "default": "natural_day", "enum": ["natural_day"], "desc": "DATEDIFF(as_of, 最近购买日)；单位固定自然日"},
+    "tiers": {"type": "enum", "required": false, "default": "tertiles_3", "enum": ["tertiles_3"], "desc": "分档法固定为三分位（可复算）；阈值白名单"}},
+    "population": "delivered 订单（order_status='delivered' AND delivered_date <= as_of）且 purchase_ts ∈ [start, as_of)（若 lookback 则 [as_of-N, as_of)）；distinct customer_unique_id 经 dim_customer 映射；只含 M>0 或 F≥1 的客户",
+    "metrics": {
+     "R": "DATEDIFF(as_of, MAX(purchase_ts))（自然日，>=0）",
+     "F": "COUNT(DISTINCT o.order_id)（订单去重）",
+     "M": "SUM(i.price) WHERE price_valid=1（与 M01 同口径；不含运费/支付）"},
+    "tier_rule": "tertiles_3：对 R/F/M 各自按人口内值的三分位切点分 3 档；**同值同档**（切点上用 >= 下界）；空人口 → 全部 NULL；某维度全同值 → 该维度所有客户同档并记录 degenerate=true",
+    "missing_keys": "customer_unique_id 为 NULL/空的订单 → n_missing_customer 计数，不入人口",
+    "zero_amount": "M=0（无有效明细）但有订单的客户：保留人口，M 档为最低档；n_zero_amount 计数",
+    "empty_denominator": "人口=0 → 返回 status=empty_population（非错误），rows=[]，conservation 字段 NULL；不造比率",
+    "excluded": "lookback 窗口外人口不进入本报告（n_outside_lookback 计数）；不静默并入",
+    "output_surface": ["tool", "rule_version", "as_of", "start", "lookback_days", "population_count", "n_orders_population", "n_missing_customer", "n_zero_amount", "n_outside_lookback", "amount_sum_population", "conservation", "degenerate_dims", "tiers", "rows"],
+    "tiers_shape": {"R": "[cutoff_lo, cutoff_hi]", "F": "[cutoff_lo, cutoff_hi]", "M": "[cutoff_lo, cutoff_hi]"},
+    "rows_shape": ["customer_unique_id", "R_days", "F_orders", "M_amount", "R_tier", "F_tier", "M_tier", "segment"],
+    "refusal_codes": ["window_invalid", "as_of_before_start", "as_of_not_date", "lookback_invalid", "tiers_invalid", "dv_drift", "guard_rejected", "amount_conservation_violation"],
+    "conservation": "amount_sum_population + Σ(amount of population excluded only by lookback) 必须可解释；当 lookback=null 且 start=全历史下界：amount_sum_population == M01 锚（同窗口）"},
+
+  "customer_cohort_retention": {
+   "purpose": "按客户**首次购买月**分组，观察其后各相对月的复购活跃（新建；≠ M16 cohort_v3 订单群）",
+   "params": {
+    "cohort_start": {"type": "date", "required": true, "desc": "cohort 月份范围起点（含，取整到月首）"},
+    "cohort_end": {"type": "date", "required": true, "desc": "cohort 月份范围终点（不含，取整到月首）"},
+    "as_of": {"type": "date", "required": true, "desc": "观察截止（不含）；决定哪些相对月是完整月"},
+    "max_relative_month": {"type": "int", "required": false, "default": 12, "enum": [6, 12, 24], "desc": "最多观察 N 个相对月（白名单）"},
+    "activity": {"type": "enum", "required": false, "default": "cumulative_repeat", "enum": ["cumulative_repeat", "monthly_active"], "desc": "cumulative_repeat=相对月 k 内**有任意复购**的客户比例（累计）；monthly_active=恰在相对月 k 活跃的比例（非累计）"}},
+    "first_purchase": "**全历史** min(purchase_ts) over delivered 订单（不套 cohort 窗口、不套 as_of）→ 按 customer_unique_id；cohort 月 = first_purchase 所在月；仅当 cohort 月 ∈ [cohort_start, cohort_end) 纳入",
+    "denominator": "cohort_size = 该 cohort 月内首购的 distinct customer_unique_id 数（固定，不随 k 变）",
+    "month_zero": "相对月 0 = 1.0（**定义**：首购月自身即活跃；不是留存成功）",
+    "retention_cell": "cumulative_repeat：相对月 k 的比例 = |{c : ∃复购订单 purchase_ts ∈ [首购月+k, 首购月+k+1)} ∪ 已在 <k 复购者| / cohort_size；monthly_active：|{c : ∃订单 ∈ 相对月 k}| / cohort_size",
+    "right_censoring": "若 as_of < 首购月+k+1（相对月 k 未完整可观察）→ 该 cell = **NULL**（不是 0）；返回 observable_upto_k",
+    "complete_month_only": "只对完整月计算；部分月一律 NULL",
+    "delivered_scope": "只纳 delivered 且 delivered_date <= as_of（与 RFM/M01 收入范围一致）；非 delivered 订单不算活跃",
+    "empty": "cohort_size=0 → 该 cohort 不出行；全部为空 → status=empty_population；不造比率",
+    "output_surface": ["tool", "rule_version", "as_of", "cohort_start", "cohort_end", "activity", "max_relative_month", "observable_upto_k", "n_missing_customer", "n_cohorts_outside_window", "conservation", "rows"],
+    "rows_shape": ["cohort_month", "cohort_size", "cells"],
+    "cells_shape": ["k", "numerator", "ratio", "observable"],
+    "refusal_codes": ["cohort_window_invalid", "as_of_before_cohort_start", "max_relative_month_invalid", "activity_invalid", "dv_drift", "guard_rejected", "population_conservation_violation"],
+    "conservation": "Σ cohort_size（全部 cohort，含窗口外的首购月）== distinct customer_unique_id（全历史 delivered）；报告内给 n_cohorts_outside_window"},
+
+  "abc_product": {
+   "purpose": "按商品已送达有效成交额做 ABC 分层（A/B/C）",
+   "params": {
+    "start": {"type": "date", "required": true}, "as_of": {"type": "date", "required": true},
+    "thresholds": {"type": "enum", "required": false, "default": "cum80_95", "enum": ["cum80_95"], "desc": "累计占比阈值：A：<80%，B：[80%,95%)，C：≥95%；白名单，版本化"},
+    "unknown_key_policy": {"type": "enum", "required": false, "default": "row_unknown_keep", "enum": ["row_unknown_keep", "row_unknown_exclude"], "desc": "product_id NULL/空：keep=单列 'unknown' 行计入分层与守恒；exclude=排除并计 n_unknown_amount"}},
+    "population": "delivered 订单（order_status='delivered' AND delivered_date <= as_of）上的 item 行，price_valid=1；JOIN 按 order_id **去重订单**后连接，避免订单倍增",
+    "amount": "product_amount = SUM(i.price)；非负断言（price < 0 → refuse negative_amount）",
+    "ordering": "product_amount DESC, product_id ASC（稳定并列排序）",
+    "cumulative_share": "cum_share = 累计 product_amount / Σ product_amount（未舍入，DECIMAL）",
+    "tier_rule": "按**前一累计占比**决定跨阈值行归属：行 r 的 tier 由 cum_share(r-1) 决定——若 cum_share(r-1) < 0.80 → A；< 0.95 → B；否则 C（即一行不跨档，整行归其起点档）；记录 boundary_rows（使 cum_share 首次 ≥ 阈值的行）",
+    "ties": "同 product_amount 的行按 product_id ASC 排序后各自归档（不用同值成组法；若未来改用需具体可计算规则并版本化）",
+    "zero_amount": "product_amount=0 的 product → 不进入累计（cum_share 不变），归 C；n_zero_amount_products 计数",
+    "all_zero": "Σ=0 → status=empty_population；rows=[]；不造比率",
+    "conservation": "Σ tier amounts(A)+B+C == Σ product_amount（未舍入）；unknown keep 时含 unknown 行；exclude 时 Σ + n_unknown_amount == Σ total",
+    "output_surface": ["tool", "rule_version", "as_of", "start", "thresholds", "unknown_key_policy", "population_orders", "n_products", "total_amount", "tier_sums", "tier_counts", "tier_shares", "boundary_rows", "n_zero_amount_products", "n_unknown_amount", "conservation", "rows"],
+    "tier_sums_shape": ["A", "B", "C"],
+    "tier_counts_shape": ["A", "B", "C"],
+    "tier_shares_shape": ["A", "B", "C"],
+    "boundary_rows_shape": ["product_id", "cum_share_before", "tier"],
+    "rows_shape": ["product_id", "product_amount", "cum_share", "tier"],
+    "refusal_codes": ["window_invalid", "as_of_before_start", "thresholds_invalid", "unknown_key_policy_invalid", "negative_amount", "dv_drift", "guard_rejected", "amount_conservation_violation"]}
+ },
+
+ "source_columns_with_sha": {
+  "schema_snapshot": {"path": "Temp/kb514_author/KB514A/schema_514_snapshot.json", "sha256": "4aabc0061d97cb29149d8a5f33325f0f1c0c8931b2abb3b043f86da86eaf5400"},
+  "dwd_fact_order": ["order_id", "customer_id", "order_status", "order_purchase_timestamp", "order_delivered_customer_date", "item_amount_sum", "payment_amount_sum"],
+  "dwd_fact_order_item": ["order_id", "product_id", "price", "price_valid", "freight_value"],
+  "dim_customer": ["customer_id", "customer_unique_id"],
+  "m4_v_order_scope": ["order_id", "is_delivered", "purchase_ts", "delivered_date", "delivered_actual_present", "m13_eligible", "m13_excluded_reason"]},
+
+ "review_condition_mapping": {
+  "N5_RFM_caliber": {"status": "CLOSED_IN_CONTRACT", "resolution": "单一 M 口径 = M01 商品成交额 SUM(i.price) price_valid=1（core8 L185-189）；status 人口 = delivered；R 参考日 = as_of（观察截止，显式入参）；守恒对 M01 锚 13221498.11 / M02 96478；跨工具金额口径表列明 item_amount_sum/payment_amount_sum/freight 不用于 M"},
+  "N6_ABC_threshold": {"status": "CLOSED_IN_CONTRACT", "resolution": "累计 80/95 固定（cum80_95 白名单）；跨阈值行按前一累计占比归属；并列 product_id ASC；零/unknown/全0/守恒明确"},
+  "B1_related_checks": {"C07": "10 对象：用 4（dwd_fact_order/order_item/dim_customer/m4_v_order_scope）", "C09": "列声明对已签快照成立", "C11": "tool→object 映射一致", "C18": "customer_cohort_retention 新建，不复用 cohort_v3"},
+  "others_deferred": {"N1": "已采纳勘误：proposed_batches 为准（six_types→B4，integration→B5）；留 root adoption 记录", "N2/N3/N4/N7": "→ M6-B3 grant（本批只引用）", "N8": "→ M6-B5 grant", "N9": "→ 可选 M6-B2b"}},
+
+ "implementation_gate": "未来 B1 实施 = 本合同 + 代码（services/analysis_surface.py, services/sql/analysis_*.sql）+ 真 SQL 运行证据 一起审批；须 MC-07E 最终接口校准 + 单独 root 精确授权。本批不执行任何 SQL。"
+}

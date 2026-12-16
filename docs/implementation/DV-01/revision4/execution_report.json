@@ -1,0 +1,28 @@
+{
+ "stage": "DV-01",
+ "revision": 4,
+ "title": "定点设计补充：以实有符号替换 release_ext 小节（闭合 DV-01-BLOCK-4）",
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer": {"name": "lead", "tier": "pro", "model": "glm-5.4", "provider": "yijing"},
+ "actual_turn": {"value": 17, "basis": "会话公开采样「Time sampled while preparing turn 17」；本任务预期实际回合 17。以 root 公开 CLOSED 回合核验为准。"},
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "full_project_complete": false,
+ "blocking_findings": [],
+ "scope_this_turn": {"deliverables": ["docs/implementation/DV-01/revision4/design_addendum.json", "docs/implementation/DV-01/revision4/execution_report.json", "docs/implementation/DV-01/revision4/execution_report.md", "docs/implementation/DV-01/revision4/evidence_manifest.json"], "not_done": ["未重写整份设计（仅替换 revision3 §3 release_ext 小节，其余不变）", "未重跑数据、未新增 SQL、未实现候选", "未写 SQL、未触碰 D06 文件、未起停服务、未提交 git", "未修改 revision1/2/3 与既有证据任何字节"]},
+ "review2_addressed": {"review": "docs/implementation/reviews/DV-01-review-2.json", "sha256": "f5fd35d0f29c6b1367403b5c8381ea9d27e41c5717b0db3accdd57155191ab43", "verdict": "fail", "only_block": "DV-01-BLOCK-4：revision3 §3 引用不存在的 ReleaseExecutor 类", "prior_blocks_status": "BLOCK-1/2/3 已在 revision3 设计层关闭（review-2 R2/R3/R4 判 pass），本补充不改该判定", "fix": "本回合全文检索确认 etl/ 与 services/ 无 ReleaseExecutor（0 处）。addendum §B 列出 etl/d06_release.py 全部实有顶层符号与行号；§C 逐个说明可复用函数的旧约束；§D 给出新协调器 release_ext.py 与旧 run_publish 的逐步分叉。addendum 中 ReleaseExecutor 仅出现在订正说明里。"},
+ "reusable_vs_new_summary": {
+  "reuse_directly": ["atomic_write_json", "read_json_opt / read_release_state / state_paths / read_state", "gate_write", "RealAdapter（实例；fetch_view_defs 以显式 views=9 参数化调用）", "rewrite_def_to_cand", "make_switch_ddl", "parse_view_deps / resolve_view_graph", "_def_body", "check_dependency_graph_consistency（5 视图子图）", "verify_candidate_objects", "build_journal（基础 journal，再扩展字段）", "plan_release", "pointer_restore", "validate_metric_gates / check_dq10_evidence / validate_publish_gates", "assert_target_writable"],
+  "cannot_reuse_hardcoded_5_views_or_internal_gate": {"_classify": "硬编码 SWITCH_VIEWS(4) → 新写 _classify_ext(views=9)", "plan_new_defs": "硬编码 4+1 且要求引用 ∈ PHYSICAL_23 → 新写 plan_new_defs_ext（rewrite/follow/regenerate 三类）", "apply_switch": "硬编码 SWITCH_VIEWS 且内部直接置 released → 新写 apply_switch_ext（只切视图不改 state）", "restore_from_journal": "硬编码 STABLE_VIEWS、仅视图+pointer → 新写 restore_from_journal_ext", "converge_closed": "硬编码 4 视图 + 默认 5 视图 fetch → 新写 converge_closed_ext", "run_publish / run_recover / run_rollback": "受旧身份（bind_manifest）、五视图、内部开门时序约束；不可对扩展 manifest 调用，不依赖注入机制；对旧 manifest 行为不变", "bind_manifest": "由 verify_manifest_ext 替代"}
+ },
+ "coordinator_divergence_key_points": "对象分三类：rewrite（4 直接视图 + M4 三视图，m4_v_review_evidence 保留主库元数据表引用）/ follow（ads_v_sales_overview）/ regenerate（ads_v_category_monthly_d07 重渲染 + 3 注册表 + kb_manifest + corpus/index pointer + KB gate）。顺序：直接视图 → M4 视图 → d07 视图 → 注册表/KB/语料索引 → gate 仍关时核验（9 视图依赖图、八项指标、DWD-vs-D04、index_ready=800、四 gate bound 字段）→ pointer → released → gate open。journal 备份全部旧字节原文到 backup_dir（不由 hash 反推）。独立 state_dir（docs/implementation/DV-01/release/），不写 D06 目录。",
+ "rollback_principle": "先在门关闭时核验旧定义/字节与 SQL（R2–R4：_classify_ext unknown 拒覆盖；按备份原文恢复 9 视图/11 状态文件/pointer；sha 逐一相等；八项指标与 index_ready 复验），全相等才开门（R5）；门开后做业务入口复验（R6：MT-04/RT-03/RT-10），任一失败立即重新关闭并 exit 4，不宣称恢复。",
+ "root_decisions_incorporated": {"candidate_client_and_templates": "services/m4_doris_client_cand.py 与 services/sql/cand/* 可作为新增文件（不再列 open question）", "identity_includes_physical_mutators": "dv_ext 键集在 revision3 的 3 新键上追加 load_ext 字节 SHA 与候选 DDL 渲染结果字节 SHA（会改物理数据的 loader/转换与实际渲染输入进入扩展身份）；dq10_ext/release_ext 不改物理数据，仍只记 implementation_inputs", "implementation_manifest_exact_sha": "manifest.implementation_inputs 的每个键必须 (a) 存在 (b) == 当前文件实际 sha，与整套预期键集逐项相等；不能把键存在当字节相符", "nine_sources_exact": "manifest.tables 键集 == precheck_sources 的 9 个表名，且每表 source_file_sha256 == big_data 对应 csv 实际 sha == precheck actual；多/少/任一不符拒绝", "immutability": "旧源 CSV、immutable 报告、仓库既有文件不变；不增任意代次（GENERATIONS 仍 primary/rehearsal_b）", "corpus_index_rebinding": "重绑定须经实际组合演练前不得激活"},
+ "release_blockers_until_rehearsed": ["release_ext 与全部 _ext 函数：未实施", "corpus/index/KB 重绑定（重生成 pointer vs 重建索引 800 条）：未演练", "9 视图跨依赖切换与 gate 仍关下的运维只读核验：未演练", "R4/R6 回退核验与业务入口复验：未演练", "dv12 碰撞 / 半成品停机 / 同源重跑：未演练", "结论：以上全部为发布阻断；DV-02 仅隔离构建"],
+ "numbers_referenced_not_recomputed": "99,441 / 98,673 / 768；113 差异（全部 rep<MAX）；14,494 vs 14,437；bad_d04_good_max=57；547；M13 M4 资格 96,470/6,534 与 DWS 逐月一致——引用 revision2/revision3 已核实值，本回合未新增 SQL、未重跑",
+ "preserved": "review-1（fail，BLOCK-1/2/3）与 review-2（fail，BLOCK-4）两次负面审批原字节未动；revision1/2/3 全部工件与 root 停写清单逐一相符（本回合复核：rev1 7/7、rev2 8/8、rev3 全部）",
+ "open_questions_for_root": ["GENERATIONS 是否扩展（本补充维持不增代次）", "corpus/index 重绑定方式须经组合演练定稿"],
+ "evidence_manifest": "docs/implementation/DV-01/revision4/evidence_manifest.json（evidence_files + read_only_inputs_fingerprinted：path / bytes / sha256；不含本报告与清单自身）",
+ "handoff": "写完即停。等待同一 DSH-flash 复审。"
+}

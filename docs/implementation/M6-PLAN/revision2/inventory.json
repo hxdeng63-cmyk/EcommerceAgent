@@ -1,0 +1,129 @@
+{
+ "record_type": "m6_plan_inventory",
+ "stage": "M6-PLAN",
+ "revision": 2,
+ "artifact": "inventory",
+ "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+ "actual_turn": 11,
+ "planning_only": true,
+ "implemented": false,
+ "self_approved": false,
+ "ready_for_review": true,
+ "stopped_writing": true,
+ "mode": "static read-only recalibration of the original M6-PLAN against actual files/symbols/params; no SQL/HTTP/credentials; signed counts cited only as observed, never recomputed",
+ "supersedes": {"inventory": "docs/implementation/M6-PLAN/inventory.json", "proposed_batches": "docs/implementation/M6-PLAN/proposed_batches.json", "root_notes": "docs/implementation/runtime/M6_PLAN_root_pre_review_notes.json"},
+ "root_notes_closure": {
+  "M6-POLICY-EXTENSION-BINDING": {
+   "status": "CLOSED_IN_PLAN",
+   "resolution": "按真实列核对：原 M6 必做（RFM / 客户留存 Cohort / ABC-product / ABC-category-key / ABC-seller-key / 物流比较 / 异常 / 销售拆解）**全部可在既有 10 对象内实现**，原 plan 声称『abc(category|seller) 需额外 SELECT』对 ABC 本身不成立（见 N1 逐项）。唯一真正缺的是**展示名装饰**（品类 PT→EN 名 dim_category、卖家地理 dim_seller/bridge_order_seller）。因此：B1/B2 的数据面**零扩权**；装饰名单独成可选批次 M6-B2b，走**新建独立 analytics 最小权限身份/profile**（不改 f92、不改原 profile、不 GRANT 在本批），或经独立审批的新 exact policy + profile + 消费者迁移。f92 批准件保持不变，不声称它授权任何新增对象。",
+   "evidence": ["ops/doris/prepare_readonly_514.py L49-57 SELECT_OBJECTS=10", "APP514_RO_root_adoption.json final_select_object_count=10 / plan_sha256=f92a5562… / G4_closed=true", "Temp/kb514_author/KB514A/schema_514_snapshot.json（已签 DESCRIBE 列）"]},
+  "M6-REVIEW-CORPUS-VERSION-MIGRATION": {
+   "status": "CLOSED_IN_PLAN",
+   "resolution": "评论索引与 53 知识 doc 是两套发布合同：真实流水线 = 02_reviews.py（DS02 脱敏规则）→ m4_corpus_sample/common（corpus + m4san1 版本 + review_key）→ m4_corpus_load（写 m4_review_sanitized_text / m4_review_index_map 元数据表）→ m4_build_index（上传/chunk/index identity/pointer/binding/gate）。**不能用 KB publisher 发评论**。全局单指针被 3 处耦合读取（review_evidence_514._pin_release / m4_build_index._load_index_map 的 DELETE-then-rewrite / commerce_knowledge_v2.load_authority），换指针会使已 pin 旧会话失效或串数据。给出多版本 authority 迁移设计（新 corpus_version+index_version+dataset+独立元数据表；pointer 带 corpus 维度；reader/selector authority 从『全局指针』改为『pin 内 index tuple 直证』），旧 800 与旧 pin 保全。",
+   "evidence": ["scripts/data_collection/m4_corpus_common.py L35-41", "scripts/indexing/m4_build_index.py L76-103,L319-362", "services/m4_release.py L31-42", "services/review_evidence_514.py L114-122,L218", "services/commerce_knowledge_v2.py L45,L88-128"]},
+  "M6-DENOMINATOR-AND-BATCH-EVIDENCE": {
+   "status": "CLOSED_IN_PLAN",
+   "resolution": "五个数各归其位（全部已签观测，本批不 SQL、不编新数）：99,224=全量；56,537=empty_text 排除；**42,687=corpus manifest pool_eligible**（builder 资格池）；**42,697=M20 any_text**（body 或非空 title）；**40,968=M20 body_text=M19 资格**。原 plan 把 42,697 当『候选分母』且与 42,687 混用——二者差 10，来源不同。最终索引分母 = 按精确清洗定义（DS02 normalize_text + mask_pii_row；按 review_key 去重；order 关联；空白排除）跑出后的**已接受键数**，本批只定义、不产出。各排除计数计划见 N3。",
+   "evidence": ["knowledge/generated/m4/release/manifests/corpus__9b660bc6.json identity.population", "docs/implementation/MC-01/revision3/metric_contracts_v2.json M20 canonical_sql.main_value_revision2", "scripts/data_collection/02_reviews.py L9,L240-262"]}
+ },
+ "N1_data_access_recalibrated": {
+  "f92_select_objects_exact": [
+   {"db": "commerce_dw_cand_g514423729791", "obj": "dwd_fact_order"}, {"db": "commerce_dw_cand_g514423729791", "obj": "dwd_fact_order_item"},
+   {"db": "commerce_dw_cand_g514423729791", "obj": "dwd_fact_payment"}, {"db": "commerce_dw_cand_g514423729791", "obj": "dwd_fact_review"},
+   {"db": "commerce_dw_cand_g514423729791", "obj": "dim_customer"}, {"db": "commerce_dw_cand_g514423729791", "obj": "bridge_order_category"},
+   {"db": "commerce_dw_cand_g514423729791", "obj": "m4_v_order_scope"}, {"db": "commerce_dw_cand_g514423729791_m19v1", "obj": "dwd_rt_rc2_0b5eedc0ffee"},
+   {"db": "commerce_dw_cand_g514423729791", "obj": "m4_v_review_evidence"}, {"db": "commerce_dw", "obj": "m4_v_review_evidence_v2"}],
+  "f92_binding": "ops/doris/prepare_readonly_514.py SELECT_OBJECTS（10）；plan_sha256=f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33；check_grant_shape 要求 TablePrivs 恰为这 10 个；任何新增对象 = 新 policy（SHA 变）",
+  "real_columns_key_facts": {
+   "dwd_fact_order": "order_id, customer_id, order_status, order_purchase_timestamp, order_delivered_customer_date, order_estimated_delivery_date, item_amount_sum, freight_amount_sum, payment_amount_sum, rep_review_score, late_flag, delivery_duration_days, m13_excluded_reason（无 customer_unique_id/seller_id/product_id）",
+   "dim_customer": "customer_id, customer_unique_id, customer_state（→ RFM/留存所需的 distinct 客户）",
+   "dwd_fact_order_item": "order_id, product_id, seller_id, price, freight_value（→ ABC-product 与 ABC-seller-key）",
+   "bridge_order_category": "order_id, category, translated_flag, item_amount（→ ABC-category-key；无品类英文名）",
+   "not_in_policy": "dim_category(category_pt→category_name), dim_seller(seller 地理), bridge_order_seller(订单级卖家归因), dim_product"},
+  "tool_by_tool": {
+   "rfm_segment": {"objects": ["dwd_fact_order", "dim_customer"], "within_10": true, "note": "R/F 自 order_purchase_timestamp；M 自 item_amount_sum/payment_amount_sum；distinct customer_unique_id 经 dim_customer"},
+   "customer_cohort_retention": {"objects": ["dwd_fact_order", "dim_customer"], "within_10": true, "note": "首购/留存分母必须用 customer_unique_id 全历史（不可先按窗口截断）；≠ M16 cohort_v3"},
+   "abc_product": {"objects": ["dwd_fact_order_item"], "within_10": true, "note": "product_id + price；dim_product 的品类名仅装饰"},
+   "abc_category_key": {"objects": ["bridge_order_category"], "within_10": true, "note": "按 category 键 + item_amount；**展示名**才需 dim_category（原 plan 误判为 ABC 需要它）"},
+   "abc_seller_key": {"objects": ["dwd_fact_order_item"], "within_10": true, "note": "按 seller_id + price；dim_seller 地理仅装饰；订单级卖家归因才需 bridge_order_seller"},
+   "logistics_compare_group": {"objects": ["dwd_fact_order"], "within_10": true, "note": "delivered/estimated/purchase + late_flag + delivery_duration_days + customer_state 经 dim_customer"},
+   "anomaly_scan": {"objects": ["dwd_fact_order", "dwd_fact_order_item", "dwd_fact_payment", "dwd_fact_review"], "within_10": true},
+   "sales_contribution_decomp": {"objects": ["dwd_fact_order", "dwd_fact_order_item", "bridge_order_category"], "within_10": true, "note": "金额守恒可做；品类名展示需 dim_category"},
+   "display_name_only_gap": {"objects_absent": ["dim_category", "dim_seller", "bridge_order_seller"], "within_10": false, "kind": "装饰/归因，不影响上述工具的可计算性与守恒"}},
+  "option_if_display_names_required": {
+   "A_preferred": "新建独立 analytics 最小权限身份 + 独立 profile（仅 dim_category/dim_seller/bridge_order_seller SELECT），与 f92 身份并存；消费者显式选择工厂；f92 与原 profile 字节不变",
+   "B": "经独立审批的新 exact policy（新 plan_sha，对象=10+3）+ 新 profile + 消费者迁移（旧 f92 身份退役需单独批准）",
+   "forbidden": "本批执行 GRANT / 改 f92 / 声称 f92 覆盖新增对象 / 把 SQL 拼写变化当权限不变"
+  }
+ },
+ "N2_review_corpus_migration": {
+  "two_contracts": {"kb_knowledge_53": "commerce_knowledge_release_v2.publish → dataset commerce_kb_514_<kb_version>，entry↔doc↔chunk 内容寻址；release/ current+gate；reader=commerce_knowledge_v2",
+   "m4_review_index_800": "m4_corpus_* + m4_build_index → dataset m4_review_corpus_v1，一评一 chunk（review_key|order_id|score 头）；release/ corpus+index 指针/binding；元数据表 m4_review_index_map/m4_review_sanitized_text；provider=review_evidence_514"},
+  "real_pipeline": [
+   {"step": "sanitize", "file": "scripts/data_collection/02_reviews.py", "symbols": ["normalize_text L240-247（NFC/CRLF→LF/空白折叠/strip）", "mask_pii_row L250-262（url→email→cpf→phone，有序计数）"], "rule_source": "m4_corpus_common.load_ds02_rules L71-74 以 importlib 同源装载 02，防规则漂移"},
+   {"step": "corpus", "file": "scripts/data_collection/m4_corpus_sample.py + m4_corpus_common.py", "symbols": ["SAN_COMBINE_SPEC L35-38", "SANITIZED_VERSION=m4san1_<sha24> L39", "REVIEW_KEY_RE L41", "combine_sanitized L80"], "review_key": "源文件 hash 前缀 + 逻辑序号（02 L9：不预设 review_id 全局唯一 → 去重按 review_key）"},
+   {"step": "metadata_load", "file": "scripts/data_collection/m4_corpus_load.py", "symbols": ["写 commerce_dw.m4_review_sanitized_text(review_key, sanitized_text, sanitized_version, data_version)", "写 commerce_dw.m4_review_index_map(review_key, order_id, doc_id, chunk_id, dataset_id, index_version, data_version, updated_at)"]},
+   {"step": "index_build", "file": "scripts/indexing/m4_build_index.py", "symbols": ["_freeze L76-103（identity→index_version→归档 index__<v8>.json）", "_ensure_dataset L106（DATASET_NAME 唯一名）", "_load_index_map L319-362（**DELETE FROM m4_review_index_map WHERE review_key IS NOT NULL** 后重写）"], "release": "m4_release.pointer_write/gate_write/journal_write（corpus 与 index 各一套全局指针）"}],
+  "global_pointer_coupling_exact": [
+   {"site": "services/review_evidence_514.py", "lines": "_pin_release L114-122 → m4_release.assert_index_readable(rd)（全局 index_pointer）；L218 index_data_version == cor['corpus_version']", "effect_if_pointer_moves": "旧 800 的 provider 校验会随全局指针改指向而失败或读到新语料"},
+   {"site": "scripts/indexing/m4_build_index.py", "lines": "_load_index_map L351 DELETE FROM commerce_dw.m4_review_index_map WHERE review_key IS NOT NULL", "effect_if_pointer_moves": "全局单表：新版本发布会清空旧 800 的映射行 → 旧 pin 无法回读（不可接受）"},
+   {"site": "services/commerce_knowledge_v2.py", "lines": "M4_INDEX_POINTER L45；load_authority L120-128 从全局 index_pointer 推 index_reference tuple", "effect_if_pointer_moves": "所有已 pin 旧会话 verify_pin_strong 逐 Turn 重验将失败（或若仅比 dataset 则静默串新索引）"}],
+  "multi_version_authority_design": {
+   "principle": "版本化、并存、按 pin 直证；全局指针不再是唯一真值来源",
+   "new_corpus_identity": "新 corpus_version（content hash）+ 新 index_version + 新 dataset（唯一名，如 m4_review_corpus_<corpus_v8>）+ **独立元数据表**（m4_review_index_map_v2 / m4_review_sanitized_text_v2，或带 corpus_version 列的分区表）——绝不复用/清空旧 800 的表",
+   "pointer_model": "pointer 增 corpus 维度：index_pointer.json 保持指向『默认/当前』供新会话；新增 release/indexes/<corpus_version>/pointer.json 作为不可变、按版本寻址的权威；binding 与归档 manifest 仍在 release/manifests、binding 下按 index_version 寻址（已天然版本化）",
+   "provider_change": "review_evidence_514._pin_release 改为按 (corpus_version, index_version) 直证：读 pin/bundle 内记录的 index tuple → 定位对应归档 manifest+binding 字节 → 不再调全局 assert_index_readable；返回的 index_reference 随数据携带",
+   "reader_change": "commerce_knowledge_v2.load_authority：authority.index 从『全局指针』改为『bundle.index_reference 所指版本的归档字节直证』（index_version/corpus_version/dataset_id + pointer/binding sha 按版本）；全局指针仅作为『默认版本』解析兜底，且必须与 bundle 声称一致",
+   "selector_change": "knowledge_bundle_selector：pin.index 增加 corpus_version（已在 PIN_INDEX_KEYS）与 dataset；verify 回调按 pin 直证而非全局；旧 pin（index=b80e9cc0/162c16d3）继续通过——其归档 manifest/binding 字节不变",
+   "kb_publisher_relationship": "53 知识 doc 与评论索引是两个 bundle 维度：pin 同时记录 kb（53）与 index（评论）；扩容 = 新 index 维度版本 + 新 kb_version（若引用新评论证据），由 root 分别 approval",
+   "sources_to_evolve": ["services/review_evidence_514.py（按版本直证）", "services/commerce_knowledge_v2.py（authority 按版本直证）", "scripts/indexing/m4_build_index.py（_load_index_map 不 DELETE 旧表；写版本化表/分区；pointer 带版本）", "scripts/data_collection/m4_corpus_load.py（写版本化元数据表）", "services/m4_release.py（按版本指针目录，兼容旧单指针）", "services/knowledge_bundle_selector.py（verify 按版本；可能加 corpus_version 必填）"],
+   "tests_to_evolve": ["tests/test_review_evidence_514.py", "tests/test_commerce_knowledge_v2.py", "tests/test_knowledge_bundle_selector.py", "新增 tests/test_m4_multi_version_release.py（旧 pin + 新版本并存；全局指针移动不破坏旧 pin）"],
+   "preservation": "旧 800 corpus（9b660bc6 / b80e9cc0 / dataset 162c16d3 / 元数据表行）与其权威字节全部保留；旧 pin 可读；新版本通过 root 新 approval 与新 grant 发布",
+   "gap_declared": "以上为设计；**现无多版本 pointer API、现无 corpus_version 维度的 authority 校验、现无版本化元数据表**。未实现、未测试；须 MC07E 签收与默认入口组合激活后，另批实现 + 独立审批。"
+  },
+  "batching_recovery_real_counts": {"current_observed": {"indexed_docs": 800, "indexed_chunks": 800, "dataset": "162c16d3d4de4b49b5b2ac6491170773"}, "future": "按 review_key 排序分批（建议 2,000/批）；每批落 chunk 清单 + SHA；失败批保留不覆盖已发布；实际 indexed 计数 = 发布后 GET 公开计数（不可预填）；本批不产出新数"}
+ },
+ "N3_denominator_definitions": {
+  "observed_signed_counts": [
+   {"count": 99224, "caliber": "全量评论行（doris_candidate_rows = ds02_rows）", "source": "corpus__9b660bc6.json identity.population"},
+   {"count": 56537, "caliber": "empty_text 排除", "source": "corpus__9b660bc6.json identity.population.exclusions"},
+   {"count": 42687, "caliber": "pool_eligible（corpus builder 资格池）", "source": "corpus__9b660bc6.json identity.population"},
+   {"count": 42697, "caliber": "M20 any_text：body 或（title 非空且 TRIM 非空白）/ score_valid=1", "source": "MC-01 metric_contracts_v2 M20"},
+   {"count": 40968, "caliber": "M20 body_text：message 非空且 TRIM 非空白 = M19 资格", "source": "MC-01 metric_contracts_v2 M20/M19"}],
+  "not_a_denominator": ["42697 是**文本包含**观测，不是清洗后分母", "42687 与 42697 差 10、来源不同，不可混用", "40968 是 M19 资格口径，与索引分母分列", "800 不是全量"],
+  "clean_definition_for_future_index": {
+   "title_message": "normalize_text 后 title/message（DS02 L240-247）；any_text=body OR title 非空",
+   "dedup": "按 review_key（源 hash 前缀+逻辑序号）；**不按 review_id**（02 L9 不预设全局唯一）；重复 key 的处置须在 builder 明确并计数",
+   "order_linkage": "review_key→order_id 须存在于 dwd_fact_order；无关联的计数为排除项",
+   "pii": "mask_pii_row（url→email→cpf→phone）；脱敏后为空串的排除；sanitized_version 固化（m4san1_…）",
+   "whitespace": "TRIM/折叠后为空的排除",
+   "accepted_keys": "最终 = 通过上述全部规则的 review_key 数；**由真实运行产出，本批不编**"},
+  "exclusion_count_plan_publish": ["n_total", "n_empty_text", "n_title_only", "n_body_only", "n_both", "n_dedup_dropped（按 review_key）", "n_order_unlinked", "n_pii_only_after_mask", "n_whitespace_only", "n_accepted", "n_accepted_sha256（清单 hash）", "逐批：batch_id / first_last_key / n_in / n_accepted / sha"],
+  "status": "本批不 SQL、不实测；以上为定义与计划"
+ },
+ "N4_attribution_and_contracts": {
+  "cohort_v3_is_not_retention": {"fact": "M16 的『eligible cohort』= delivered ∧ 三日期有效 ∧ delivered>=purchase ∧ 无 m13 排除 ∧ 有代表评分（config/metrics/commerce_metrics_m4_v1.json cohort_rules.eligible_base_m13；services/sql/m4_stats_cohort.sql）——是**订单群**，用于代表评分差评率，**不是客户留存**", "implication": "M6 客户留存 Cohort 必须新建（customer_unique_id 全历史首购 + 右截尾 NULL），不得复用 cohort_v3 名字或 SQL"},
+  "all_required_have_owner": {
+   "rfm": "B1", "customer_cohort_retention": "B1（新建，≠cohort_v3）", "abc_product": "B1", "abc_category_key": "B1", "abc_seller_key": "B1",
+   "merchant_category_compare": "B2（金额/键在 10 内）+ B2b（展示名，可选新身份）", "logistics_compare": "B2", "anomaly_scan": "B2", "sales_contribution_decomp": "B2",
+   "six_types_kb": "B3（Business/Analysis/Reports 条目化 + 六类覆盖报告）", "review_corpus_expansion": "B3（新 corpus/index 版本，按 N2 迁移设计）",
+   "integration": "B4（默认入口组合激活，依赖 MC07E 签收）"},
+  "excluded": ["MarketingFunnel 新场景", "HA/多 BE", "复杂前端", "持续外部补采", "外部法规补造", "把帮助中心当 2018 规则"],
+  "acceptance_contracts": {
+   "as_of_and_observation_window": "每工具 report.json 记 as_of（数据版本 dv）与 observation_window [start,end)；窗口只过滤事实，不截断历史首购",
+   "first_purchase_full_history": "客户首购 = min(purchase_ts) over **全历史**（不受 observation_window 截断）；窗口内首购者单列 n_window_first_purchase，不冒充全历史首购",
+   "retention_right_censored_null": "Cohort 留存：若 cohort_age 超出可观测范围 → NULL（不记 0）；分母 = 该 cohort 的 distinct customer_unique_id",
+   "distinct_customer": "一律 customer_unique_id（dim_customer），非 customer_id",
+   "abc_threshold_and_conservation": "ABC 阈值跨界（A/B/C 边界值）显式记录；金额守恒：Σ(ABC 各类金额) == Σ(口径总金额) 未舍入；残差单列；未知维度（category NULL/UNKNOWN）不丢账，单列 n_unknown_amount",
+   "delivered_time_observability": "送达时点可观测性：delivered/estimated/purchase 非空且 delivered>=purchase；不可观测者单列（与 M13 合格定义一致）",
+   "readonly_surface_factref_guard_owner": "真实只读分析 surface = analysis_surface_v1（tool/params/rule_version/population_count/data_version/sql_sha256/rows/conservation）；FactRef 投影 + 守卫（unified_metric_fact_guard）；owner = DW 完整绑定（db+dv+parent manifest sha）随每 turn snapshot；工具经同一 owner 预算/取消",
+   "retrieval_claims": "只能引用实际 indexed 计数（GET 公开）；不把 800 当新全量"}
+ },
+ "gaps_declared_not_implemented": [
+  "analysis_surface_v1 工具（rfm/cohort_retention/abc/logistics_compare/anomaly_scan/sales_decomp）：**未实现**；现无对应模块/入口",
+  "多版本 corpus/index authority（版本化元数据表、按版本 pointer、provider/reader/selector 按版本直证）：**未实现**",
+  "评论扩容 builder（按 N3 清洗定义产 accepted_keys）：**未实现**；本批无新 accepted 计数",
+  "品类名/卖家地理装饰的独立 analytics 身份/profile：**未创建**；本批不 GRANT",
+  "六类 KB 条目化：**未开始**",
+  "以上全部依赖 MC-07E 最终签收 + 默认入口组合激活；源码接口变更后再核准"]
+}

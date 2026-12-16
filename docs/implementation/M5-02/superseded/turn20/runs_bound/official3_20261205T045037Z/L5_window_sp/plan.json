@@ -1,0 +1,35 @@
+{
+ "contract": "commerce_m5/query_plan@1",
+ "plan_id": "qp_3bc71dc6f7a2",
+ "chain": "logistics_bad_review",
+ "intent": "logistics_late_vs_on_time_bad_review",
+ "question_raw": "2018-07 购买、SP 州：延迟 vs 准时差评率（购买日期半开窗）并给评论证据",
+ "status": "ready",
+ "params": {
+  "states": [
+   "SP"
+  ],
+  "window": {
+   "start": "2018-07-01",
+   "end_exclusive": "2018-08-01"
+  },
+  "metrics_logistics": [
+   "bad_review_rate_m16_d04",
+   "rated_orders",
+   "unrated_orders"
+  ],
+  "compare": {
+   "group_a": {
+    "logistics": "late"
+   },
+   "group_b": {
+    "logistics": "on_time"
+   }
+  },
+  "needs_reviews": true
+ },
+ "evidence_policy": {
+  "statistics_cohort": "全量当前 Doris delivered_valid cohort（is_delivered=1，含 M13 日期排除并分列）；订单级 D04 代表评分 rep_review_score_d04；raw score_band/other 不参与订单统计口径",
+  "raw_evidence": "评论证据仅取已核 800 评论索引（NB01 六重校验；raw review_score 仅过滤证据面）；覆盖率=已索引候选/全量候选（含空正文）分列"
+ }
+}

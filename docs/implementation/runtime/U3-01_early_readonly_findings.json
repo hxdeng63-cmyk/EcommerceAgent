@@ -1,0 +1,31 @@
+{
+  "kind": "preliminary_readonly_source_observations_not_approval",
+  "observed_at": "2026-12-12T22:49:13+08:00 through 22:50:03+08:00",
+  "observer": "/root/entry_scope_exploration",
+  "author_was_still_writing": true,
+  "must_recheck_stopped_source": true,
+  "findings": [
+    {
+      "id": "U3-01-PRE-01",
+      "path": "agent/unified/context.py",
+      "line_at_observation": 300,
+      "risk": "Old no-month near-term branch precedes research classification; pure research phrased as 检索巴西电商最近情况的公开资料 can be misclassified as commerce awaiting_clarification.",
+      "required_check": "Pure public research with 最近情况 is not forced into commerce month clarification."
+    },
+    {
+      "id": "U3-01-PRE-02",
+      "path": "agent/unified/conversation.py",
+      "line_at_observation": 273,
+      "risk": "When mixed commerce summary is awaiting_clarification, state is persisted without ctx.clarify_pending and pending_clarification, so a following month-only answer may lose mixed intent.",
+      "required_check": "A real child awaiting_clarification propagates the durable pending state, and next month-only input resolves the original mixed request."
+    },
+    {
+      "id": "U3-01-PRE-03",
+      "path": "agent/unified/conversation.py",
+      "line_at_observation": 294,
+      "risk": "Final persistence after orchestration is outside the orchestrated_turn exception marker. SQLite failure after actual child execution may reach the runtime's generic whole-session retry and call subcapabilities again.",
+      "required_check": "Inject persistence failure after successful orchestrator return and verify no second orchestration or submit."
+    }
+  ],
+  "delivery_note": "No in-flight native session_prompt was sent. These findings are root review preparation, not a claim the running author received them. Recheck final stopped bytes and return for repair before formal review if still present."
+}

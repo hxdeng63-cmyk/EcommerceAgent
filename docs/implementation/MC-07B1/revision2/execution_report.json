@@ -1,0 +1,59 @@
+{
+ "stage": "MC-07B1/revision2",
+ "revision": 2,
+ "title": "MC-07B1 rev2：两阻断定点修复——隔离 fixture 零 live 写+journal 全文严格相等",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {"value": 28, "basis": "本会话第 28 个实际回合。"},
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "gate": {
+  "review1_fail": "0893946835e4c7c7b2ce45d028eb7772ffd6f6c81cd4a12bf2077f748863dee6（复验一致——四形状真 SQL/分母/8 负向通过证据保留）",
+  "root_rejection": "b5c9734ec8c62864bab75555faa56cbc809a8cd31772f6332701db1245802e98（复验一致）",
+  "source_archive": "80f6e210…（复验一致——当前两文件=归档原件 f8fcd601…/3d534175… 实核相等后才动手）",
+  "stopped_14": "65262337…（复验一致——未覆盖）"
+ },
+ "two_blockers_closed": {
+  "B1_live_write_in_test": {
+    "fix": "TestBindingGuards 重写为 TestBindingGuardsIsolated：Temp/mc_author/MC-07B1/revision2/testfixture 镜像根（字节副本相对路径树）+patch Q.REPO——篡改全部发生在 fixture；无任何 live 写（含 tearDown）",
+    "honest_disclosure": "actual27 旧版确曾临时写真实 config/metrics/m19_complaint_rules_v2.json（篡改+tearDown 字节恢复）——确属越界；当前 SHA 已还原（2127d8d5… 复验）但期间请求影响未知；不以『字节恢复』称从未越界",
+    "safety_proof": "测试源扫描：全部 write_bytes/rmtree 目标均在 fixture 根（本报告 evidence；运行后真件指纹 rules 2127d8d5…/journal 0ae8a9a7… 保持）"},
+  "B2_journal_strict": {
+    "fix": "_verify_chain：journal 全文 sha256 严格等于 binding.journal_sha256_at_adoption——不接受前缀命中/合法样子追加/垃圾追加/截断/同长篡改；错误码 journal_sha_mismatch（连接前）",
+    "future_rule": "追加兼容须 root 另行版本化决定（本轮不做）；真实 canonical journal 只读且指纹保持（0ae8a9a7…=adoption SHA 实测——正常路径仍过）",
+    "negatives": "四变体（合法后缀/垃圾后缀/截断/同长翻转）全部 journal_sha_mismatch 且 factory=0；镜像副本 happy path 到达连接层（factory=1）"}
+ },
+ "actual_changes": {
+  "services/commerce_metric_expansion/m19_query.py": "仅 _verify_chain journal 段+模块 docstring 两处（授权范围）；新 SHA 3b13988d…",
+  "tests/commerce_metric_expansion/test_m19_query.py": "TestBindingGuards→隔离版+journal 四负向+镜像 happy path；sqlite 语义层/守卫层零改"
+ },
+ "sql_unchanged_proof": {
+  "file": "Temp/mc_author/MC-07B1/revision2/function_diff.py→function_diff_proof.json",
+  "method": "AST 函数级源段 SHA 对比 vs root 归档原件（f8fcd601…）",
+  "result": "唯一变更函数=_verify_chain（授权）；SQL 构造链 _month_expr/_build_sqls/_run/query_m19 双侧 SHA 逐一相同（proof_ok=true）——SQL 构造/参数校验/聚合/lineage/结果与 provenance 形状零变化"},
+ "tests": {
+  "run": "仅本 query 模块修复后 22/22（17 原语义+5 新：镜像 happy/规则隔离篡改/journal 四负向）；未跑 32/67/48；未重跑数值矩阵（Flash36 真实数值按 SHA 复用：full 5079/40968/8 主题、June 139/1428/147、跨月独立分母/空窗）",
+  "precheck": "执行前源扫描确认无 live 写路径（本报告在案）"},
+ "limitations": ["局部修复非全项目", "数值证据为 Flash36 已审复用（未重跑）", "engine/bridge/默认入口接线仍待后续批次"],
+ "coverage": {
+  "independent_approval_pending": true,
+  "m19_query_adopted": false,
+  "candidate_metrics_unchanged": 11,
+  "local_default_metric_coverage": "8/20",
+  "local_release_approved": false,
+  "production_deployment_required": false,
+  "full_project_complete": false
+ },
+ "scope_compliance": {
+  "changed": ["services/commerce_metric_expansion/m19_query.py（授权：_verify_chain+文案）", "tests/commerce_metric_expansion/test_m19_query.py（授权：隔离 fixture/受控 patch/新负向）", "docs/implementation/MC-07B1/revision2/**（新）", "Temp/mc_author/MC-07B1/revision2/**（新，含 fixture 一次性区）"],
+  "not_changed": ["其余全部 existing 源/config/规则/旧报告/旧证据/READY/真实 journal（零写——指纹复验）", "DB/服务/网络/KB/激活；未 git 提交", "原 review/两门/归档/14 冻结（未覆盖）"],
+  "others_changes_untouched": true
+ },
+ "blocking_findings": [],
+ "evidence_manifest": "docs/implementation/MC-07B1/revision2/evidence_manifest.json（逐项实算纯路径 SHA）",
+ "handoff": "写完即停。同 Flash37 只审这两修复与受影响路径；数值原封复用。"
+}

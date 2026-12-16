@@ -1,0 +1,17 @@
+{
+  "name": "dsh_session_prompt",
+  "arguments": {
+    "session": "session-82c25d25-4600-4dba-af08-0bef6fad90ec",
+    "task": "继续已授权完整D06。root已确认turn41及两条超时指导都实际投递/处理完，未重复派发。由于本阶段代码仍在变，先把功能实现补齐，再冻结代码跑最终恢复/发布验收，避免每改transform就新data_version而反复把旧试跑称最终成功。\n本回合聚焦交付可执行的分层转换+DQ+正式对账（etl/d06_transform_dq.py及必要模块/测试/D06证据；不做独立审批、不开始D07）。阅读 d06_progress.json、完整D06原任务与已批准D04契约。先完成代码，再按新identity派生干净候选目标跑loader+转换真实验证；候选必须拒绝active目标重建，所有SQL和DWS都走同一版本目标，主库/已发布版本不TRUNCATE。\n1. transform改用共享candidate_db派生，不再常量commerce_dw_cand。修DQ03实际分差根因，不能调宽阈值/改批准契约遮差；分层订单/明细/支付/评价、6维/桥/2DWS正确填充。原14表候选TRUNCATE仅未发布且受控时可用，不得向active对象执行。\n2. DWS policy-v2真正填充并与当前D04一致：M10可比链2017-02..2018-07；2018-08 M10 NULL/comparable false，金额838576.64保留，M01全量13221498.11、M02=96478、M04=137.04。九metric_id/7原编码全部按真实oracle核对，不能只比旧常量：D04 current m10_policy_v2_results/monthly_coverage_status + 其他未superseded的v1_mysql_results/实际SQL或源独立结果。UNKNOWN只空类别、两未翻译PT保留、review_key零基稳定、代表评与全量评均值粒度分列、M13自然日排除8个缺失预计日期。\n3. DQ01-07与DQ10回原定义，逐项有可执行pass/fail：9源守恒及键、孤儿原因、金额到分、DWS一致、日期异常排除、订单支付相对items(price+freight)的分差分布。DQ10同快照重跑不变，不得用review_key唯一替代；需要后续最终冻结重跑的，当前明确pending不能假PASS。任一门禁/对账失败非零退出并拒绝发布。\n4. geo修后多重集比对用精确文本/Decimal规范化匹配源与Doris字段类型，区分真实源精度与double/decimal存储舍入；不能仅rowcount或把两组norm9差异硬忽略。保序分片仍由转换CSV/源逻辑行证明。NULL/空串与评论嵌入换行往返实际核对。\n5. 版本模块补完整代码绑定：identity_d06.py自身算法代码可安全hash（只要计算出的dv不写回源码就无自引用循环），后续发布模块/语义配置也入明确版本化清单；纯时间/run_id/凭据/临时路径排除。每次真实loader预检重算9文件SHA与已批逐文件baseline比较（含geo），不能只信旧version_identity_precheck.json的all_match=true；漂移应阻断不是自动新建版本接受。小型真正测试证明同输入稳定、geo变化身份变且预检拒绝、契约/ETL变化身份变。源文件绝不修改。\n6. 保留当前49项安全回归有效隔离，修新代码时避免重新引入cfg/hdr/原stdout泄漏。运行固定项目 .venv/Scripts/python.exe。全量只在自有新版本候选目标；不动旧MySQL/RAGFlow/17服务/已批D01-05文件/5个既有M文件/reviews/global，且你不是唯一参与者不撤销他人修改。\n本回合结束给机器结果/字面命令/实际pass与剩余项，更新d06_progress.json，状态ready_for_next_work（仍不是ready_for_review）。root会在下一回合继续真正部分装载恢复+冻结后重跑+5视图发布回退+RSS+最终单一报告，随后才完整flash审批。不要仅写设计或把旧代次试跑冒称当前通过。",
+    "wait_seconds": 120,
+    "handoff": false
+  },
+  "timeout_ms": 180000,
+  "output_fields": [
+    "sessionId",
+    "delivered",
+    "done",
+    "waitedSeconds",
+    "error"
+  ]
+}

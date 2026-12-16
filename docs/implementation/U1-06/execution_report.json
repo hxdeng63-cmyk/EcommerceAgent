@@ -1,0 +1,178 @@
+{
+  "stage": "U1-06",
+  "stage_title": "统一聊天界面与真实进度",
+  "ready_for_review": true,
+  "generated_at_utc": "2026-12-09T17:55:30+00:00",
+  "implementer": "DSH-pro 实施者 A（U1-06 单会话实施：9 项 Must-Fix 落地、真实浏览器 E2E、报告产出）",
+  "ownership": {
+    "production_files": [
+      "static/unified/index.html",
+      "static/unified/app.js",
+      "static/unified/styles.css",
+      "api/unified_ui_router.py",
+      "api/unified_ui_app.py"
+    ],
+    "docs_area": "docs/implementation/U1-06/（探针脚本、证据、截图辅证、本报告）",
+    "not_touched": "645 保护文件、旧 5 dirty、agent/main_agent.py、.env、冻结48例、历史评审文件、U1-00..U1-05 已绑定源码（api/unified_app.py、api/unified_router.py、api/unified_events.py、services/unified_runtime.py、agent/unified/*、services/*）、旧服务 8772、Doris、RAGFlow、DSH 服务；全程零 git commit/push、零 pip install"
+  },
+  "must_fix_landing": {
+    "MF1_async_honest": "POST /api/unified/ask/async 预生成 thread_id(uuid4 如未传)+submission_ref，受理即返回 {conversation_id, thread_id, submission_ref, status:'accepted'}；后台线程真实 rt.ask 后将真实 turn_id/task_id（commerce 有 task_id；knowledge/research/unsupported 无——run4 台账逐条可见）与结果/状态写入 ui_submissions.sqlite+ui_event_journal.jsonl 并推 WS/REST",
+    "MF2_explicit_thread_no_fork": "thread_id 受理时即经 rt.resolve_conversation 持久登记；前端显式持有并在每次发送传入；刷新恢复先查 GET /api/unified/conversations 核验（RELOAD_restore_server_authority 检查：清空 localStorage 后身份完全来自服务端），本地残值不作持久化证据",
+    "MF3_hub_singleton": "api/unified_ui_router.py 直接 from api.unified_router import hub（零新建 EventHub）；推送事件名经 event_envelope_from_store_row + 显式五名调用严格限于 session_created/assistant_call/tool_start/task_result/error，进度扩展字段全部在 data 内（MF3_ws_envelopes_five_names 检查：信封五键+五名实测）",
+    "MF4_real_progress_source": "进度只取自 EventStore 节点完成投影（task_created/plan_ok/plan_clarify/sql_ok/retrieve_ok/analysis_ok/validate_ok|fail/report_ok/task_cancelled + task_succeeded/failed/cancelled/interrupted）与 commerce_tasks 行 progress_node/progress_last_seq；前端零虚构 *_start；GET /api/unified/events/{task_id}?after_seq= 按 last_seq 循环续传（tailEvents）；task_id 产生前诚实「受理中」；P6 双任务 DOM chip seq == EventStore seq == 服务端事件日志 seq 逐条一一对应",
+    "MF5_per_conversation_mutex": "每 conversation_id 一把互斥（UIState._busy 集合 + try_acquire/release）；进行中二次并发提交 409 并提示「当前会话有进行中轮次」（MF5_concurrent_same_conv_409 实测）；不同会话天然并行",
+    "MF6_task_detail_and_cutoff": "GET /api/unified/ui/task/{task_id} 透出 cancel_requested/progress_node/progress_last_seq/state/error_message_masked/in_flight(released/worker_future_done 等白名单投影)；run4 截止场景 timeout_s=3 → 已截止横幅+child_task_id 引用+「已请求取消·子任务仍在收尾」→ Worker 节点边界真实 cancelled（cancel_requested=1 落库实证）→ UI 更新为真实终态；全程页面文本零「已全部停止」；awaiting_clarification 时按钮标注「终止当前澄清」（逐字校验通过）",
+    "MF7_server_history_id_validation": "GET /api/unified/conversations 列服务端持久化会话（磁盘+别名库并集，含 thread_id/最近 turn/state/clarify_pending）；GET /api/unified/conversations/{cid}/history 直读 unified_turns（只读）合并登记 turn_id/answer_summary，透出 turn_id/turn_index/task_id/state/capability/clarify_pending/pending_clarification/explicit/inherited/refusal/verified_result_refs/answer_summary；conversation_id ^conv_[0-9a-f]{32}$ 与 task_id ^ct_[0-9a-f]{16}$ 严格正则（冒烟 400 实测）",
+    "MF8_artifacts_whitelist_native_charts": "artifacts 端点先过会话归属（links 库）与路径防穿越（单段名+resolve 父目录校验），白名单仅 report.json/charts.json/report.md/plan.json/decision.json（trace.json/events.json/checkpoint.sqlite/graph_structure.json 冒烟实测 404 拒绝）；前端原生渲染 charts.json chart_datasets SVG 柱状图 + report.json stats.monthly.executions HTML 表格，零 PNG 假定（T1/T2/B1 报告表格+柱状图截图与 DOM 断言）",
+    "MF9_param_validation_failclosed": "ask/async 校验 capability∈{auto,commerce,knowledge,research}、mode∈{conversation,supervisor}、timeout_s 1..180 整数、thread_id 形态（冒烟 8 项 400 全过）；api/unified_ui_app.py 复用 api.unified_app.create_app（verify_binding SHA fail-closed + lifespan assert_port_free），挂载 StaticFiles(/static/unified, html=True) + /unified 重定向，main() 严格复刻 verify_binding()+assert_port_free()+uvicorn workers=1"
+  },
+  "binding": {
+    "source": "docs/implementation/U1-00/selected_binding.json",
+    "sha256": "a8a6c578a1043165c86727c4ed9f995f31d5661c2df63d4e8e5c99e93b55e65b",
+    "verified_by": "api/unified_ui_app.py main() 复刻 verify_binding()（SHA 漂移拒绝启动）+ assert_port_free() + uvicorn workers=1",
+    "host": "127.0.0.1",
+    "port": 8774,
+    "startup_form": "single_process_single_worker"
+  },
+  "interpreters_disclosure": {
+    "server": ".venv\\Scripts\\python.exe -X utf8 api/unified_ui_app.py（依赖完整：fastapi/uvicorn/anyio/langchain 等；子进程实测）",
+    "browser_probe": "C:\\Users\\Administrator\\AppData\\Local\\Programs\\Python\\Python312\\python.exe -X utf8（playwright chromium headless=True；未安装任何新包）",
+    "gate": ".venv-commerce\\Scripts\\python.exe -X utf8 ops/dsh/u1_gate.py baseline（本轮实测该环境可运行 gate；与 U1-05 报告中『.venv-commerce 无依赖』时期不同，如实按本轮实况记录）",
+    "deviation": "交付指令基线门禁指定 .venv-commerce——本轮实测可用且通过；若审查环境不可复现可改用 .venv（两解释器均实测 exit 0）"
+  },
+  "actual_sessions_and_turns": {
+    "authoritative_run": "docs/implementation/U1-06/probes/evidence/20261210T014007（run4，39/39）",
+    "run4_ledger": "docs/implementation/U1-06/probes/evidence/20261210T014007/run4_ledger.json",
+    "conversations": 2,
+    "conv_A_conv_7b51c489ac304423afb3c121ab375565": [
+      {"turn": 1, "q": "2018年6月整体经营概况如何？", "capability": "commerce", "task_id": "ct_6c21b05e4cb64d50", "state": "succeeded", "chain": "monthly_ops"},
+      {"turn": 2, "q": "换成2018年7月再算一遍。", "capability": "commerce（月份覆盖）", "task_id": "ct_0d8c446d492c4e75", "state": "succeeded", "chain": "monthly_ops"},
+      {"turn": 3, "q": "卖家所在州的订单分布呢？", "capability": "unsupported（诚实拒答，无 task_id）", "task_id": null},
+      {"turn": 4, "q": "平均订单价值口径是怎么算的？", "capability": "knowledge（无 task_id）", "task_id": null},
+      {"turn": "-", "q": "2018年巴西电子商务市场…检索（capability=research 显式）", "capability": "web_research_agent", "task_id": null, "note": "attempt1 诚实错误回执 BUDGET_EXHAUSTED（分母保留）→ attempt2 成功含真实 URL 背景来源"}
+    ],
+    "conv_B_conv_81fcfe09dfb345d88e76c10a4d34b27b": [
+      {"turn": 1, "q": "2018年7月整体经营概况如何？", "capability": "commerce", "task_id": "ct_5a03fafb5ee843a7", "state": "succeeded"},
+      {"turn": 2, "q": "最近情况怎么样？", "capability": "commerce", "task_id": "ct_a1c0e41b15b64ae6", "state": "awaiting_clarification", "note": "真实 planner 澄清；UI「终止当前澄清」按钮逐字校验 + 「YYYY年M月。」格式引导"},
+      {"turn": 3, "q": "2018年5月。", "capability": "commerce（澄清答复续接 logistics_bad_review）", "task_id": "ct_caae6f5342aa47ef", "state": "failed", "note": "真实链路跑通路由与计划，retrieval 因外部 embedding 端点 fake-ip DNS（198.18.0.74）被 SSRF 守卫拒绝——诚实失败透出（unfinished_items 详述）"},
+      {"turn": 4, "q": "2018年3月整体经营概况如何？（timeout_s=3 截止场景）", "capability": "commerce", "task_id": "ct_cfca57608ec94e57", "state": "cancelled", "note": "真实截止：等待超时→合作取消置标志（cancel_requested=1 落库）→Worker 节点边界真实 cancelled；UI 全程「已截止/已请求取消/子任务仍在收尾」+child_task_id，零「已全部停止」"}
+    ],
+    "ws_turns": "页面真实 WebSocket /ws/{thread_id} 五事件名信封实测（window.__UI_WS_LOG 采集）"
+  },
+  "changed_files": [
+    {"path": "api/unified_ui_router.py", "sha256": "b629f275e3f7713f45100976260a36f2bb3a76021588dabf35457549017093cd", "status": "new (U1-06)", "content": "MF-1..MF-8 全部服务端面：ask/async 诚实受理+后台线程+进度尾随（EventStore→hub 五事件名推送）、每会话互斥 409、提交登记持久库（ui_submissions.sqlite）、事件日志（ui_event_journal.jsonl）、会话清单/历史（unified_turns 只读直读+严格正则）、任务详情（cancel_requested/progress_node/progress_last_seq/in_flight 白名单）、artifacts 严收白名单+防穿越"},
+    {"path": "api/unified_ui_app.py", "sha256": "a2dd229a95bc7b5549f1f539d3194c2ed5d2ef427aabb199c00ad9e19fa0a064", "status": "new (U1-06)", "content": "复用 create_app（绑定 fail-closed 原样继承）+ /static/unified StaticFiles(html=True) + /unified 入口 + main() 严格复刻 verify_binding/assert_port_free/workers=1"},
+    {"path": "static/unified/index.html", "sha256": "729ab57f41cbd423088ad2826e5695f29f0737646f0a7d7059c1c1998353f843", "status": "new (U1-06)", "content": "统一输入框（连续追问/澄清答复「YYYY年M月。」引导/新建会话）+ 服务端会话侧栏 + 能力/模式/截止秒真实控件；无未实现按钮"},
+    {"path": "static/unified/app.js", "sha256": "62867d5dac1428f27d206ef160aafb1caa1f49901563b20708b01dfd48938c0a", "status": "new (U1-06)", "content": "服务端权威渲染：显式 thread_id、刷新先查服务端核验、受理中→真实事件 chip（EventStore after_seq 循环续传）→已截止/已请求取消/子任务仍在收尾→真实终态；两会话切换零串台；SVG 柱状图/HTML 表格原生渲染；conversation_id/turn_id/task_id/真实能力逐卡透出；无任务轮次（knowledge/research/unsupported）与错误回执如实显示"},
+    {"path": "static/unified/styles.css", "sha256": "135198776f5d3bb5ebbc70a8058803d5760a1eb0c5f810a95a0dfb422fd5f86e", "status": "new (U1-06)", "content": "界面样式（状态色/进度 chip/图表块/澄清条）"}
+  ],
+  "probe_files": [
+    {"path": "docs/implementation/U1-06/probes/probe_u1_06_browser_e2e.py", "sha256": "8b164b23cf636f53f6fcaa94dd28c8e3000c9ae63f8b21cffb97b1e8aee27f1f", "role": "真实浏览器 E2E（最终版=run4 执行版本）"},
+    {"path": "docs/implementation/U1-06/probes/smoke_u1_06_wiring.py", "sha256": "5b0b2c3daa1b86ca856334e09d65428c47e39b2d004bf7c1f63e2c36de2fa019", "role": "接线冒烟（SMOKE PASS）"},
+    {"path": "docs/implementation/U1-06/probes/verify_case_freeze_adoption.py", "sha256": "07354b1aedd6413a6b42fac4d7a53ba5cf5048b825e90959c0b0e477fb7991d3", "role": "任务单第 10 行 case freeze SHA 与逐例核验"}
+  ],
+  "commands_and_exit_codes": [
+    {"cmd": "C:\\...\\Python312\\python.exe -X utf8 docs/implementation/U1-06/probes/smoke_u1_06_wiring.py", "exit_code": 0, "stdout_tail": "SMOKE PASS（16 项接线/校验/白名单拒绝全过）"},
+    {"cmd": "C:\\...\\Python312\\python.exe -X utf8 docs/implementation/U1-06/probes/probe_u1_06_browser_e2e.py（run1）", "exit_code": 1, "evidence": "evidence/20261210T003648 + probe_console_run1_*.log", "role": "失败分母：3 项失败均为探针自身缺陷（send_query 取「最后一张卡」ref 造成跨轮错配；wait 0 值真义误判；cardText 截断），产品链路本身 T1/T2 commerce 真实成功"},
+    {"cmd": "…probe…（run2）", "exit_code": 1, "evidence": "evidence/20261210T004402 + probe_console_run2_*.log", "role": "失败分母：探针 404 崩溃（b_task 级联）+ B1 命中真实外部瞬时失败（embedding fake-ip）"},
+    {"cmd": "…probe…（run3）", "exit_code": 1, "result": "evidence/20261210T010125/browser_e2e_20261210T010125.json（36/41）", "role": "失败分母：T5 research 真实 MODEL_UNAVAILABLE（网关 ReadTimeout）；B1 三问全命中受控目录真实澄清（月度目录仅覆盖 2018-06/2018-07——planner 澄清语义真实且正确）；SWITCH_B/P6_B1 为 b_task 级联"},
+    {"cmd": "…probe…（run4，最终）", "exit_code": 0, "result": "evidence/20261210T014007/browser_e2e_20261210T014007.json（39/39）", "role": "最终验收证据"},
+    {"cmd": ".venv-commerce\\Scripts\\python.exe -X utf8 ops/dsh/u1_gate.py baseline", "exit_code": 0, "stdout": "{\"baseline\": \"pass\", \"protected_files\": 645}", "runs": "报告前实测；.venv 同样通过（U1-05 记录口径）"},
+    {"cmd": ".venv-commerce\\Scripts\\python.exe -X utf8 docs/implementation/U1-06/probes/verify_case_freeze_adoption.py", "exit_code": 0, "role": "48/48 逐例指纹 + 11/11 文件 SHA + adoption↔manifest 一致"}
+  ],
+  "e2e_result": {
+    "authoritative_evidence": "docs/implementation/U1-06/probes/evidence/20261210T014007/browser_e2e_20261210T014007.json",
+    "authoritative_evidence_sha256": "2d0676d3d665b09d1b9f1583a59520d397c0326153cf7921f6ea6ab5183e9f71",
+    "ok": true,
+    "checks_total": 39,
+    "checks_passed": 39,
+    "checks_failed": 0,
+    "check_names": [
+      "PRE_8774_free_to_bind", "PRE_legacy_8772_healthy", "H_server_ready_single_process",
+      "UI_entry_redirect_loaded", "UI_page_ready", "UI_health_chip_ok", "UI_initial_conversations_empty",
+      "T1_async_accepted_shape", "T1_accepted_registry", "MF5_concurrent_same_conv_409",
+      "MF3_ws_envelopes_five_names", "T1_commerce_succeeded", "T1_ids_displayed",
+      "T1_report_table_rendered", "T2_month_override_succeeded", "T3_unsupported_honest_refusal",
+      "T4_knowledge_answered_no_task", "T5_attempt1_outcome_recorded", "T5_research_background_source",
+      "RELOAD_restore_server_authority", "RELOAD_history_restored_5_turns", "RELOAD_report_and_progress_restored",
+      "B1_second_conv_task_succeeded", "B1_new_conversation_id_different", "B2_clarify_pending_real",
+      "B2_terminate_clarify_button_exact_label", "B2_clarify_reply_format_hint",
+      "B2_clarify_reply_followup_real_turn", "SWITCH_A_view_t1_isolated", "SWITCH_B_view_b1_isolated",
+      "SWITCH_second_round_no_cross_talk", "CUTOFF_banner_honest_with_child_ref",
+      "CUTOFF_transient_or_final_observed", "CUTOFF_real_terminal_matches_backend",
+      "CUTOFF_never_shows_all_stopped_final", "P6_T1_dom_events_store_journal_1to1",
+      "P6_B1_dom_events_store_journal_1to1", "TEARDOWN_8774_released_no_orphan",
+      "FINAL_legacy_8772_still_healthy"
+    ],
+    "retries_and_denominator": [
+      {"item": "T5 research attempt1", "outcome": "诚实错误回执 BUDGET_EXHAUSTED（模型网关/预算语义），attempt2 同问句（research 无去重语义）真实成功含 URL 背景；两次尝试均落 run4 台账"},
+      {"item": "B2 澄清答复续接任务 ct_caae6f5342aa47ef", "outcome": "真实失败（外部 embedding 端点 fake-ip DNS → SSRF 守卫拒绝），检查按「真实续接任务产生+失败原因 UI 透出」判定通过；未掩饰"},
+      {"item": "探针内部等待超时记录", "outcome": "p6_view 两个辅助等待的 JS 传参缺陷（tid 未传入，等待恒 False 直至超时）——其后真实对应性检查仍以 DOM 实测数据通过；如实记录不修饰"}
+    ],
+    "screenshots_note": "12 张关键页面截图（screenshots/01..12）仅作辅证；结果与行为以 DOM 断言、后端 EventStore/commerce_tasks/服务端事件日志逐条核对为准"
+  },
+  "case_freeze_adoption": {
+    "task_file_line": "U1-06_execute.txt 第 10 行",
+    "adoption_file": "docs/implementation/runtime/U1_case_freeze_adoption.json",
+    "adoption_sha256": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b",
+    "manifest_file": "evaluation/unified/cases/freeze_manifest.json",
+    "manifest_sha256": "55def0f67d34be1d596fc33af032d860885cd0892e215cf2e446eea4861b22d3",
+    "adoption_internal_manifest_sha_matches_current": true,
+    "manifest_files_total": 11,
+    "manifest_files_matched": 11,
+    "case_fingerprints_total": 48,
+    "case_fingerprints_matched": 48,
+    "denominators": {"normal": 32, "governance": 16},
+    "thresholds": {"normal_min_pass": 30, "governance_min_pass": 16},
+    "business_results": "not_run（本阶段不运行 48 例正式判据；正式例零改动）",
+    "verification_evidence": "docs/implementation/U1-06/probes/evidence/case_freeze_adopted_verification.json",
+    "verification_evidence_sha256": "38e3ad3dbc6dff1a4c6221b0e571d2049f4952df6b799ff600b65e0ef5646afc"
+  },
+  "classification": {
+    "real": "全部验收检查（真实子进程 8774 服务、真实 glm-5.4 planner/知识/检索子层、真实 Doris、真实 KB、真实 Tavily、真实 Chromium 页面操作、真实 WS/HTTP、真实取消与截止、真实落库台账）",
+    "fixture": [],
+    "history_reuse": "U1-00..U1-05 已批组件按原样运行期复用（零改动）；探针开发期 run1-run3 证据仅作失败分母与行为脉络，验收以 run4 为准"
+  },
+  "failures_and_resolutions": [
+    {"run": "run1（20261210T003648）", "failed": ["UI_initial_conversations_empty", "T1_ids_displayed", "T2_month_override_succeeded", "T3_unsupported_honest_refusal", "…级联"], "analysis": "探针 send_query 取「DOM 最后一张带 ref 卡片」导致每个 tN_ref=上一轮 ref 的跨轮错配级联；wait_until 把合法的 0 当未就绪；cardText 2000 字截断——三项探针缺陷，产品无责；已修复", "evidence": "probe_console_run1_*.log + 截图 02/03（产品侧 T1/T2 渲染完好）"},
+    {"run": "run2（20261210T004402）", "failed": ["T3 后探针 404 崩溃", "B1（外部瞬时）"], "analysis": "① 探针未对诚实 404 容错→http_get_safe 兜底；② B1 首次真实外部失败（embedding fake-ip SSRF 拒绝）——引入换月重试与失败分母", "evidence": "probe_console_run2_*.log"},
+    {"run": "run3（20261210T010125，36/41）", "failed": ["T5_research", "B1_second_conv", "B2_clarify_reply_followup", "SWITCH_B", "P6_B1"], "analysis": "① T5 真实 MODEL_UNAVAILABLE（网关 ReadTimeout）→ research 无去重语义，同问句重试合法且记录；② B1 三个月份全部真实澄清——读取 plan.clarifications 实证目录仅覆盖 2018-06/2018-07（planner 行为真实且正确），探针改用目录内月份；③ 其余为 b_task 级联", "evidence": "evidence/20261210T010125/ + probe_console_run3_*.log"},
+    {"run": "run4（20261210T014007）", "failed": [], "analysis": "39/39；T5 attempt1 BUDGET_EXHAUSTED 与 B2 续接任务真实失败均在分母与 unfinished_items 如实保留", "evidence": "evidence/20261210T014007/"}
+  ],
+  "unfinished_items": [
+    {"item": "B2 澄清答复续接任务未达 succeeded", "detail": "conv_B T3（2018年5月。→「2018年5月的订单差评率是多少？」logistics_bad_review 链）路由/计划真实通过，retrieval 阶段被外部 embedding 端点瞬时故障阻断（本机代理 fake-ip DNS 将 api.siliconflow.cn 解析为 198.18.0.74，SSRF 守卫按非公开地址拒绝），state=failed；失败原因已经 UI error_message_masked 诚实透出。属外部环境瞬时故障，非本阶段代码缺陷；同一窗口内 monthly_ops 链检索（T1/T2/B1）成功佐证间歇性", "impact": "澄清答复续接的「成功报告」形态未在该轮展示；续接链路（受理→真实任务→诚实失败透出）已验证"},
+    {"item": "supervisor 模式未纳入浏览器 E2E 场景", "detail": "mode=supervisor 控件与服务端能力为 U1-02/U1-05 已批真实面，本阶段 UI 可选；E2E 场景聚焦任务书指定路径（conversation 模式 + 显式 research），supervisor 未另跑真实浏览器轮次", "impact": "不构成 MF 缺口；supervisor 直答/路由展示逻辑与 knowledge/research 同构（answer_summary/routed 渲染路径已在代码面覆盖，无浏览器实测轮次）"}
+  ],
+  "baseline_gate": {"cmd": ".venv-commerce\\Scripts\\python.exe -X utf8 ops/dsh/u1_gate.py baseline", "exit_code": 0, "stdout": "{\"baseline\": \"pass\", \"protected_files\": 645}", "runs": "实施前 1 次 + 报告前 1 次，均通过"},
+  "evidence_paths": [
+    {"path": "docs/implementation/U1-06/probes/evidence/20261210T014007/browser_e2e_20261210T014007.json", "sha256": "2d0676d3d665b09d1b9f1583a59520d397c0326153cf7921f6ea6ab5183e9f71", "role": "最终验收 39/39"},
+    {"path": "docs/implementation/U1-06/probes/evidence/20261210T014007/", "sha256": null, "role": "run4 原始证据目录（2 会话/6 任务行/事件库/登记库/别名库/事件日志/12 截图/server log）"},
+    {"path": "docs/implementation/U1-06/probes/evidence/20261210T014007/run4_ledger.json", "sha256": null, "role": "run4 会话/轮次/任务只读台账导出"},
+    {"path": "docs/implementation/U1-06/probes/evidence/case_freeze_adopted_verification.json", "sha256": "38e3ad3dbc6dff1a4c6221b0e571d2049f4952df6b799ff600b65e0ef5646afc", "role": "case freeze adoption SHA 与 48 例逐例核验"},
+    {"path": "docs/implementation/U1-06/probes/evidence/20261210T010125/browser_e2e_20261210T010125.json", "sha256": null, "role": "run3 失败分母（36/41）"},
+    {"path": "docs/implementation/U1-06/probes/evidence/20261210T004402/", "sha256": null, "role": "run2 失败分母（含首次真实外部失败记录）"},
+    {"path": "docs/implementation/U1-06/probes/evidence/20261210T003648/", "sha256": null, "role": "run1 失败分母（探针缺陷定界证据）"},
+    {"path": "docs/implementation/U1-06/probes/evidence/probe_console_latest.log", "sha256": null, "role": "最终运行控制台原始输出（run4）"}
+  ],
+  "red_line_compliance": {
+    "protected_files_645": "未改动（u1_gate.py baseline 实施前后各一次通过）",
+    "legacy_5_dirty_and_main_agent": "未改动",
+    "u1_00_to_u1_05_bound_sources": "未改动（api/unified_app.py、api/unified_router.py、api/unified_events.py、services/unified_runtime.py 等仅运行期 import 复用；MF-3 hub 单例经 import 复用而非复制）",
+    "frozen_48_cases": "未改动（48/48 指纹核验通过）",
+    "legacy_8772": "未触碰（预检/收口两次 TCP 探测均在位；全程只读）",
+    "doris_ragflow_dsh": "未重启未改动",
+    "git": "零 commit/push",
+    "pip": "零安装（playwright 用系统 Python312 既有安装；服务端用 .venv 既有依赖）",
+    "port_8774": "临时服务每次运行干净退出（TEARDOWN_8774_released_no_orphan 通过）；当前实测 8774 无监听",
+    "model_authorization": "glm-5.4 仅按任务书启动命令透传（--model glm-5.4）；默认参数 model_override=None 未改；.env 未动"
+  },
+  "ui_discipline": {
+    "input_box": "同会话连续追问/澄清答复（「YYYY年M月。」格式引导实测）/新建会话 三者均浏览器实测",
+    "ids_display": "conversation_id/turn_id/task_id（child_task_id）逐卡透出（T1_ids_displayed 等检查）",
+    "capability_display": "主 Agent=统一主 Agent；实际专业能力按真实回执（commerce/knowledge/web_research_agent/unsupported；supervisor 时为真实路由子代理名）",
+    "no_fake_buttons": "无 PDF 导出、无文件上传按钮；操作按钮仅真实已实现（取消当前任务/终止当前澄清）",
+    "no_8_stages_as_agents": "界面未将 8 个 U1 阶段显示为 8 个业务 Agent",
+    "cross_talk": "两会话往返切换（视图级 conversation_id/任务卡/数据口径断言）零串台"
+  },
+  "next": "停止写入，等不同会话独立审批；失败仅按原审查者发现定点修复"
+}

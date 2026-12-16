@@ -1,0 +1,343 @@
+{
+ "review_id": "D06-security-review-1",
+ "title": "D06 flash 安全复核 — 业务装载可否恢复（scope: transport safety only）",
+ "determination": "fail",
+ "determination_meaning": "不批准此刻解除 root 安全 hold / 恢复业务装载。核心凭据落盘风险已独立验证为关闭，但存在 4 项阻断项（含 1 项可实证的控制绕过与 1 项无界容器残留窗口）及修复/扫描报告自身的证据不可复现。",
+ "determination_scope": "仅 transport safety。不构成 D06 全阶段审批/G2；功能性全量 ETL/DQ/发布回退均未完成、不在本次判定内。",
+ "reviewed_at": "2026-12-03T20:51:21+08:00",
+ "reviewer": {
+  "role": "independent DSH flash security reviewer（非 root；未参与 D06 执行/修复）",
+  "dispatch_receipt": {
+   "path": "docs/implementation/runtime/D06_security_flash_review_dispatch.json",
+   "sha256": "7d84bd5844685a8bdf9a93455cfc674fef516993435e4efbfb8d9b75d29fb9f5",
+   "dispatch_id": "hub-20-mx7jejv1",
+   "session_id": "session-b8adac0a-a0ad-4ef3-a6ff-d4d01e4714ee",
+   "tier": "flash",
+   "model": "MiniMax-M3.1-Flash",
+   "provider": "yijing",
+   "receipt_status": "running"
+  },
+  "independence": "独立复核；与主执行者 session-82c25d25-4600-4dba-af08-0bef6fad90ec（turn37 已结束，status=ready_for_security_check）分离；未参与 D06 执行或本轮修复。",
+  "evidence_file": {
+   "path": "C:/Users/ADMINI~1/AppData/Local/Temp/d06_security_review_evidence_20261203.txt",
+   "sha256": "64b4c679cbd167442f6046bce9ffc9345df3b2efb18a16966470a990f4d87b35",
+   "bytes": 11818,
+   "note": "系统 Temp，机器生成 8 节详细输出；仅路径/计数/hash，无任何秘密值"
+  }
+ },
+ "scope": {
+  "in_scope": [
+   "是否可以恢复业务装载的传输安全性判断",
+   "etl/d06_load_doris.py 有效定义与后覆盖检查",
+   "etl/transport_doris.py 认证/重定向/脱敏/清理语义",
+   "tests/etl/test_transport_security.py 实跑与覆盖评估",
+   "docs/implementation/D06/security_remediation.json/.md 与 security_remediation_scan.json 证据一致性",
+   "docs/implementation/runtime/D06_security_hold.json（只读）",
+   "受控产物 data/warehouse_runs、docs/implementation/D06、etl、docs/implementation/runtime 的只读残留扫描",
+   "ignored 凭据配置 deploy/doris/.env.local（仅进程内读取比对/鉴权，零打印）",
+   "只读 Doris 鉴权 / SHOW GRANTS / SHOW BACKENDS / SHOW FRONTENDS / label-state GET"
+  ],
+  "out_of_scope": [
+   "D06 全阶段审批与 G2",
+   "功能性全量 ETL、DQ、发布回退（未完成）",
+   "清除 root hold、运行/恢复真实业务 loader、发布 active 版本",
+   "修改执行源码/数据/配置/global/主 D06_review",
+   "递归派发子代理",
+   "全硬盘扫描、私有历史会话扫描",
+   "业务写入、真实 StreamLoad、旧口令留存"
+  ],
+  "side_effects": "仅写 docs/implementation/reviews/D06_security_review.json 与 .md；临时脚本全部位于系统 Temp；未改动任何源码/数据/配置/凭据；未清 hold；未运行真实 loader；未发布版本。"
+ },
+ "fingerprints": {
+  "bound_files": [
+   {
+    "path": "etl/transport_doris.py",
+    "bytes": 6134,
+    "sha256": "6f9355547552b41a98a80d789792e3ff87419b0156e2bcae66fb89ab8668c97f",
+    "role": "受审源码（安全传输模块）"
+   },
+   {
+    "path": "etl/d06_load_doris.py",
+    "bytes": 14371,
+    "sha256": "7d88527d4232da4f3ccdb7e0baf0d9cfe0af6ca29f6f78e1612907a94384f032",
+    "role": "受审源码（loader，含 root guard）"
+   },
+   {
+    "path": "tests/etl/test_transport_security.py",
+    "bytes": 6369,
+    "sha256": "ace5854186129faadbea724b0955c08c46c65210e7555dd48c672ccd5d3fd8aa",
+    "role": "受审测试（25 项 mock）"
+   },
+   {
+    "path": "docs/implementation/D06/security_remediation.json",
+    "bytes": 6257,
+    "sha256": "3a60b4b5bd3d9504ee9e5c1beb8b406aee408c4d3c1a4c937afd6cc192fc21f7",
+    "role": "受审修复报告"
+   },
+   {
+    "path": "docs/implementation/D06/security_remediation.md",
+    "bytes": 2487,
+    "sha256": "d54cd18a51c4f1f11c9fa5c60ff8dcf80ef2a8254aed5b67b73110075c6d5a37",
+    "role": "受审修复报告（人读）"
+   },
+   {
+    "path": "docs/implementation/D06/security_remediation_scan.json",
+    "bytes": 1371,
+    "sha256": "beb700f70c1c811307c56264f004d45955e0b5263686860856597a5cdb69f648",
+    "role": "受审扫描报告"
+   },
+   {
+    "path": "docs/implementation/runtime/D06_security_hold.json",
+    "bytes": 899,
+    "sha256": "49f0b498b7d87d1b8e7183c1bb1f66e36f6c7c4f6f7d352756b199d7d2bc30f6",
+    "role": "root 安全 hold（只读）"
+   },
+   {
+    "path": "docs/implementation/runtime/D06_security_flash_review_dispatch.json",
+    "bytes": 254,
+    "sha256": "7d84bd5844685a8bdf9a93455cfc674fef516993435e4efbfb8d9b75d29fb9f5",
+    "role": "身份收据"
+   },
+   {
+    "path": "docs/implementation/D06/execution_report.json",
+    "bytes": 9117,
+    "sha256": "9eb980272acfb17c391bd81dc7927bc18837885f8d3aee7aaa8c7c1063b5100d",
+    "role": "上下文（只读）"
+   },
+   {
+    "path": "data/warehouse_runs/b_8f61fb4d2d721259/run_c64ea534b528/manifest.json",
+    "bytes": 1113,
+    "sha256": "da2f54c095cde5a74f363e05eee04193dc4383a990ca16a593dc25c7d03b677f",
+    "role": "受控产物（唯一被脱敏改写的 manifest）"
+   }
+  ],
+  "note": "所有判定绑定上述文件的上述完整 SHA256；复核前后各测一次，结果一致（内容未被改动）。"
+ },
+ "checks": [
+  {
+   "id": "C01",
+   "requirement": "真实 reviewer 身份收据（不猜造）",
+   "result": "pass",
+   "evidence": "收据存在且可读：dispatch_id=hub-20-mx7jejv1 / session_id=session-b8adac0a-a0ad-4ef3-a6ff-d4d01e4714ee / tier=flash / model=MiniMax-M3.1-Flash / provider=yijing；sha256=7d84bd58…9fb9f5。与本复核会话身份一致。"
+  },
+  {
+   "id": "C02",
+   "requirement": "有效定义无后覆盖不安全旧实现",
+   "result": "pass",
+   "evidence": "AST 解析 etl/d06_load_doris.py：stream_load(L92)/label_state(L81)/main(L167) 各仅 1 处顶层定义，无重复定义；etl/transport_doris.py 无重复顶层定义。仓库范围内（排除 .git/.venv/node_modules/big_data）全仓仅此一处 stream_load/label_state 定义 —— 无残留旧不安全 loader 副本。"
+  },
+  {
+   "id": "C03",
+   "requirement": "认证确经 stdin + docker -i，而非 argv / 工作区 cfg",
+   "result": "pass",
+   "evidence": "build_stdin_config 产出 curl --config 内容经 subprocess input= 传入；docker_cmds 两条命令均含 -i（实测 cmd1_has_i=True, cmd2_has_i=True）；argv 无口令/无 Basic（测试 T1/T7b + 实测）；命令不含 .cfg/.hdr 挂载路径（实测 cmd_has_cfg_or_hdr_mount=False）。"
+  },
+  {
+   "id": "C04",
+   "requirement": "原始 Location 不写宿主持久证据",
+   "result": "pass",
+   "evidence": "独立扫描受控范围 279 文件：Location: 行 0 命中、*.hdr 0 个、*.cfg 0 个（唯一 .cfg-like 命中为 etl/transport_doris.py 源码中的 Authorization 头模板字符串，非凭据）；仓库范围搜索 curl -u/--user/.hdr 持久化模式 0 命中（仅测试中的否定断言字符串）。原始 Location 仅在进程内存与容器内。"
+  },
+  {
+   "id": "C05",
+   "requirement": "合法 userinfo 先校验 owned host/port/path/scheme 且无 query/fragment，再剥除重建",
+   "result": "pass",
+   "evidence": "validate_redirect 先判定 scheme/host/port/path/无query/无fragment，通过后才重建 be_url；实测接受路径 http://etl_user:***@172.20.0.3:8040/api/commerce_dw/t/_stream_load → be_url=http://172.20.0.3:8040/api/commerce_dw/t/_stream_load（无凭据）；拒绝路径（非白名单 host + userinfo）不含 userinfo、不含 raw location。白名单与真实拓扑一致：SHOW BACKENDS → 172.20.0.3:8040；FE 别名 fe → 172.20.0.2:8030（docker network inspect 确认 DNSNames 含 fe）。"
+  },
+  {
+   "id": "C06",
+   "requirement": "异常/返回/manifest/日志无 raw stdout/header/query/认证值",
+   "result": "partial",
+   "evidence": "manifest 写入面数据流静态核验：进入 manifest.json 的值仅来自 sanitize_load_response / error_result / 白名单事件字段，无 stdout/header/凭据；受控范围 raw token 扫描 0 命中（stdout_tail/stderr_tail/headers_tail/Authorization/Location:/Basic 在 warehouse_runs 与 loader 产物中均为 0）。但见 blocking B1（值级脱敏可绕过，认证值仍可能经 Message 落盘）与 nonblocking NB-03（ErrorURL 含 query 落盘）。"
+  },
+  {
+   "id": "C07",
+   "requirement": "JSON 响应脱敏须明确 redacted 且含原 bytes hash",
+   "result": "pass",
+   "evidence": "sanitize_load_response 返回 sanitized=True 与 original_bytes_sha256；实测该 hash 与 sha256(原始字节) 完全相等（hash_equals_sha256_of_raw=True），非冒称原始；白名单外字段（extra_signature/deep）被剔除。"
+  },
+  {
+   "id": "C08",
+   "requirement": "失败/timeout 清理或受控 tmpfs 真实合理；不得把容器临时 scratch 泛称永久泄漏",
+   "result": "fail",
+   "evidence": "(a) 代码未使用 --tmpfs：cmd1 实测 cmd_has_tmpfs_flag=False，原始头写入容器可写层 /tmp/h.txt；修复报告与模块 docstring 称『tmpfs』与事实不符。(b) curl 无 --max-time/--connect-timeout（实测 cmd_has_curl_max_time=False）：宿主侧 timeout=1800 只 kill docker CLI 客户端，容器可能继续运行，rm -f /tmp/h.txt 永不执行 → 含 userinfo 的原始 Location 可在孤儿容器可写层无界留存。(c) 客观定性：该 scratch 属容器临时层 + --rm 自动销毁，非宿主持久证据 —— 不应称『永久泄漏』；本复核亦未如此定性。"
+  },
+  {
+   "id": "C09",
+   "requirement": "实际跑 25 项 mock 测试并检查其是否覆盖上述行为",
+   "result": "partial",
+   "evidence": "独立实跑 `python -X utf8 tests/etl/test_transport_security.py` → 25/25 PASS，exit 0（fixture 为 fake_user/fake_pw_123/10.0.0.9 等假数据，非业务实测）。覆盖评估见 nonblocking NB-04：T2 断言硬编码 True（空断言）、T4 因运算符优先级使 'location' not in str(v) 守卫失效、T6b 仅校验 hash 长度 64、T7 为 loader.stream_load 的复刻而非真实 loader（真实 loader 零测试覆盖）。"
+  },
+  {
+   "id": "C10",
+   "requirement": "安全 hold 阻止真实 loader 符合预期",
+   "result": "pass",
+   "evidence": "实测执行 etl/d06_load_doris.py → 立即 SystemExit（exit 1），stderr=『D06 loader held by root…』，无任何业务 I/O、无网络调用、无产物写入。hold 文件未被本复核改动（sha256 49f0b498…2bc30f6）。"
+  },
+  {
+   "id": "C11",
+   "requirement": "只读核对受控产物与 ignored 凭据配置的实际 secret 匹配（仅路径/计数/hash）",
+   "result": "pass",
+   "evidence": "进程内读 deploy/doris/.env.local 计算当前 ETL 凭据，扫描受控范围 279 文件：含当前 Basic b64 → 0 文件；含原始 user:password → 0 文件（比报告仅检 b64 更强）；无 .hdr/.cfg 残留。凭据值零打印、零落盘于审查文档。注意：报告的 credential_match_setup 哈希与当前配置不可复现（见 B4）。"
+  },
+  {
+   "id": "C12",
+   "requirement": "只读核对新 ETL 凭据可用与权限",
+   "result": "partial",
+   "evidence": "新 ETL 凭据只读鉴权成功（SELECT 1 → 1）；SHOW GRANTS 返回 1 条 <ETL账号>@<host_pattern>（与报告 grants_entries_preserved=1 相符）；BE/FE 拓扑与白名单一致；旧 label 的 SHOW STREAM LOAD 返回 0 行（无旧 label 阻塞重导）。不可确认项：Doris 4.1.5 的 SHOW GRANTS 仅暴露身份行、SHOW ALL GRANTS 对 ETL 用户 Access denied、root 视图 SHOW GRANTS FOR 亦仅身份行 → 无法只读确认 LOAD/STREAM LOAD 权限明细（见 unverified）。"
+  },
+  {
+   "id": "C13",
+   "requirement": "结论绑定修复报告/扫描报告实际完整 SHA256；证据可复现",
+   "result": "fail",
+   "evidence": "受审报告文件本身 SHA256 已在 fingerprints 固化；但报告内部数字不可复现：(1) security_remediation.json 声明 manifest after_sha256_16=ea30de8dc80ddd37，实测 da2f54c095cde5a7；(2) security_remediation_scan.json 的 credential_match_setup basic/password 哈希 fde3679e12497a30 / c1dc02e39d5d2db2，对当前 ignored 配置的 11 种口径（b64/Basic+b64/user:pass/pass/env 行/env 块/含换行等）无一匹配（实测 dd8e897bfe108b18 / 0e6f47ed23f61cd8 / 31c21dbf773798eb / 6b734e93f9aa79c5 等）；(3) 扫描报告 rescan_zero.zero_residual=false 与 .md『复扫零残留』互相矛盾；(4) hits_before.detail_paths 与 residual_after.manifests_raw_meta_remaining 列出同一路径两次，且所列 manifest 实测 tail 类键名 0 命中（真正含该键名的只有 D06 报告与 transport_doris.py 的说明文字）。"
+  }
+ ],
+ "blocking": [
+  {
+   "id": "B1",
+   "title": "值级脱敏可被绕过：认证值仍可能经响应字段落入 manifest",
+   "severity": "medium",
+   "detail": "SENSITIVE_MARKERS 为大小写敏感的字面子串集。实测未被脱敏：Message='TOKEN=abcdef'、'AccessKey=AKIA123'、'SESSIONID=zzz'、'Cookie: sid=1'（仅小写 'token=' 被脱敏）。非字符串值完全绕过：Message={'password':'leak'} 原样落盘。直接对应 hold 要求『persist only allowed sanitized evidence』与本次核对项『manifest/日志无认证值』。",
+   "fix": "_scrub_value 改为大小写不敏感 + 扩充标记集（token/session/cookie/accesskey/apikey/signature/sig/secret/key/authz/bearer 等）+ 对 dict/list 递归处理 + 命中即以 '<redacted:reason>' 替换整值。",
+   "evidence": "evidence §3 case_bypass_not_scrubbed / nested_non_str_passthrough"
+  },
+  {
+   "id": "B2",
+   "title": "头文件 scratch 非 tmpfs、无硬超时、宿主超时后不回收容器 → 原始 Location（含 userinfo）可无界留存于孤儿容器",
+   "severity": "medium",
+   "detail": "cmd1 实测无 --tmpfs（头写入容器可写层 /tmp/h.txt）；curl 无 --max-time；宿主 timeout=1800 仅 kill docker CLI，容器可继续运行致 rm -f 永不执行；docker ps -a 实测当前无孤儿 curlimage 容器（仅时点观察，非保证）。定性：属容器临时层而非宿主持久证据，非永久泄漏；但报告与 docstring 的『tmpfs / finally cleanup』表述与事实不符，且暴露窗口无上限。",
+   "fix": "docker_cmds 增加 --tmpfs /tmp:rw,noexec,nosuid,size=1m（或 --read-only + 专用 tmpfs）+ curl --max-time/--connect-timeout + 宿主 TimeoutExpired 分支内以容器名回收（docker rm -f）+ 报告/docstring 更正为实际机制。",
+   "evidence": "evidence §3 cmd_has_tmpfs_flag=False / cmd_has_curl_max_time=False / cmd_header_scratch；§8 无孤儿容器"
+  },
+  {
+   "id": "B3",
+   "title": "本轮唯一修复产物为损坏 JSON；扫描报告残留计量自相矛盾且错归",
+   "severity": "low-medium（证据完整性）",
+   "detail": "data/warehouse_runs/b_8f61fb4d2d721259/run_c64ea534b528/manifest.json 第 21 行为 '\"Status\": \"FE_REQUEST_FAILED\",,'（双逗号）→ json.loads 失败（JSONDecodeError: line 21 column 37）；受控范围其余 JSON 全部有效。安全实质达标（该文件 tail/头/凭据 token 均 0 命中），但审计件不可机读。扫描报告：zero_residual=false 与 .md『复扫零残留』矛盾；同一路径被列两次；所列残留文件实测 0 命中，实际含该键名者为 D06 报告与 transport_doris.py 的说明文字（描述性文本，非泄漏）。",
+   "fix": "以可解析 JSON 重新生成该 manifest（保持业务字段与已脱敏状态），并修正扫描报告的残留计量与重复路径；复扫结果与声明一致后再提交。",
+   "evidence": "evidence §5 invalid_json；C13(3)(4)"
+  },
+  {
+   "id": "B4",
+   "title": "绑定证据的内部哈希不可复现（修复/扫描报告）",
+   "severity": "low-medium（证据可审计性）",
+   "detail": "报告声明的 manifest before/after 哈希（e370eded00365954 / ea30de8dc80ddd37）与实测（da2f54c095cde5a7）不符，且文件 mtime 早于报告写入时间，非事后改动；扫描报告的凭据匹配哈希在 11 种口径下均不匹配当前 ignored 配置（最可能解释：扫描针对上一轮口令、其后又发生轮换 —— 若如此，则该次零残留结论针对已作废口令，而当前口令的零残留由本复核独立重建，见 C11）。",
+   "fix": "以可复现定义（明确哈希输入与截断方式、标注所用凭据代次）重述这些数字，并明确区分『扫描所用凭据代次』与『当前凭据代次』。",
+   "note": "本复核已独立重建当前凭据的零残留（0/279，含 b64 与原始 user:password 两形态），故此项属可审计性缺陷而非泄漏。",
+   "evidence": "evidence §6 report_claim_reproduced=False；C13(1)(2)"
+  }
+ ],
+ "nonblocking": [
+  {
+   "id": "NB-01",
+   "title": "重定向 Location 省略显式端口时重建出畸形 URL",
+   "severity": "low",
+   "detail": "validate_redirect('http://172.20.0.3/api/commerce_dw/t/_stream_load','t') → ok=True 但 be_url='http://172.20.0.3:None/api/…'（int(u.port or 8040) 放行缺省端口，u.port 为 None 未回退）。当前 Doris 通常带端口，故为潜在功能缺陷而非安全缺陷；触发概率因禁止真实 StreamLoad 而无法确认。",
+   "fix": "ok 判定与 be_url 重建统一使用 port_val = u.port or ALLOWED_BE_PORT。"
+  },
+  {
+   "id": "NB-02",
+   "title": "非数字端口触发未捕获 ValueError（loader 中途崩溃）",
+   "severity": "low",
+   "detail": "validate_redirect('http://172.20.0.3:notaport/…') 抛 ValueError（u.port 属性），d06_load_doris.stream_load 未包裹 try/except → 装载进程在运行中崩溃（无泄漏，manifest 不落盘，可用性/可观测性受损）。测试未覆盖。",
+   "fix": "validate_redirect 内部捕获端口解析异常并归一为 reason='port_not_whitelisted'；loader 调用点加保护。"
+  },
+  {
+   "id": "NB-03",
+   "title": "ErrorURL（含 query）白名单放行并落盘至 manifest",
+   "severity": "informational",
+   "detail": "实测 ErrorURL 原样保留（含 ?file=…&label=… query）。该字段为运维诊断所需且不含凭据，但字面上与『manifest 无 query』目标相邻，属明示白名单取舍。",
+   "fix": "若从严，可只保留 ErrorURL 的 host/path 并剥离 query，或保留现样但在报告中显式声明该项为白名单例外。"
+  },
+  {
+   "id": "NB-04",
+   "title": "安全回归套件断言强度不足，且真实 loader 零覆盖",
+   "severity": "low-medium（回归护栏）",
+   "detail": "(a) T2_no_file_writes 为 check(..., True, …) 恒真断言，_WriteSpy 定义后从未使用 —— 『模块无文件写 API』仅出现在人读 detail 字符串中，非断言；(b) T4_* 因 (A and B and C) or (want in str(v)) 优先级使 'location' not in str(v) 守卫失效（实质由同级 T4_*_no_raw_location 的 loc not in json.dumps(v) 兜住）；(c) T6b 仅校验 hash 长度 64，未锁定与原字节相等（该性质由本复核实测成立）；(d) T7『mock 全链路』在测试内复刻 loader.stream_load，因模块级 root guard 无法 import —— 真实 etl/d06_load_doris.stream_load（委托、cfg_txt URL 替换、超时/错误分支、manifest 组装）不被任何测试覆盖。",
+   "fix": "T2 改为真实断言（如扫描 transport 模块 AST/源码中无写 API）；T4 修正括号；T6b 断言 hash 等于 sha256(原字节)；以子进程或函数级注入为 loader 增加受控用例（不得绕过 hold 语义）。"
+  },
+  {
+   "id": "NB-05",
+   "title": "ETL 用户 Stream Load 权限明细无法只读确认",
+   "severity": "informational",
+   "detail": "Doris 4.1.5 的 SHOW GRANTS 仅返回身份行；SHOW ALL GRANTS 对 ETL 用户 Access denied；root 视图 SHOW GRANTS FOR <ETL账号>@<host_pattern> 同样仅身份行。凭据可用性已确认，但 LOAD 权限未被确认——属 Doris 接口限制，非本次修复引入。",
+   "fix": "若需确认，由 root 在授权窗口内以一次极小负载的受控 Stream Load 或等价只读管理接口核验（不在本复核授权内）。"
+  }
+ ],
+ "unverified": [
+  "真实 loader 端到端行为：禁止真实 StreamLoad 且 hold 保持 active，未运行；本复核以静态数据流 + AST + mock 覆盖替代，未冒称已跑业务。",
+  "FE 307 实际 Location 线格式（是否含显式端口、是否含 userinfo）：未观测（观测需真实 StreamLoad）→ NB-01 的现实触发概率未知。",
+  "ETL 用户 LOAD/STREAM LOAD 权限明细：Doris SHOW GRANTS 不暴露（见 NB-05）。",
+  "旧口令拒绝：旧秘密按要求不留存，未独立重试；按 root 指示不要求保留旧秘密。",
+  "round1 之前的历史副本：超出约定的受控扫描范围，未全盘搜索（避免越界）。",
+  "功能性全量 ETL / DQ / 对账 / 发布回退 / RSS 采样：未完成、不在本次判定内。",
+  "安全 hold 的解除与 D06/D07 推进：由 root 依真实 worker_result 与回合边界决定，本复核不推进。"
+ ],
+ "history": [
+  {
+   "at": "2026-12-03T20:34:42+08:00",
+   "event": "root 写出身份收据 D06_security_flash_review_dispatch.json（status=running）",
+   "by": "/root"
+  },
+  {
+   "at": "2026-12-03T20:35:xx+08:00",
+   "event": "本复核开始：读收据/hold/修复报告/扫描报告；未修改任何受审文件",
+   "by": "reviewer session-b8adac0a-a0ad-4ef3-a6ff-d4d01e4714ee"
+  },
+  {
+   "at": "2026-12-03T20:37:xx+08:00",
+   "event": "AST 定义唯一性检查 + 仓库范围残留副本搜索完成",
+   "by": "reviewer"
+  },
+  {
+   "at": "2026-12-03T20:38:xx+08:00",
+   "event": "独立实跑 25 项 mock 测试：25/25 PASS，exit 0",
+   "by": "reviewer"
+  },
+  {
+   "at": "2026-12-03T20:39:xx+08:00",
+   "event": "边界探针：发现 :None 端口、ValueError、大小写脱敏绕过、嵌套值绕过、非 tmpfs/无 max-time",
+   "by": "reviewer"
+  },
+  {
+   "at": "2026-12-03T20:41:xx+08:00",
+   "event": "凭据残留独立扫描（当前凭据两形态）：0/279；.hdr/.cfg/Location 行 0 命中",
+   "by": "reviewer"
+  },
+  {
+   "at": "2026-12-03T20:43:xx+08:00",
+   "event": "manifest 脱敏产物核验：JSON 无效（L21 双逗号）+ 报告哈希不可复现",
+   "by": "reviewer"
+  },
+  {
+   "at": "2026-12-03T20:46:xx+08:00",
+   "event": "Doris 只读核验：ETL 凭据鉴权成功；SHOW GRANTS 1 条；BE 172.20.0.3:8040 / FE 172.20.0.2:8030 与白名单一致；旧 label 0 行",
+   "by": "reviewer"
+  },
+  {
+   "at": "2026-12-03T20:47:xx+08:00",
+   "event": "loader guard 实测：立即 SystemExit（exit 1），无业务 I/O",
+   "by": "reviewer"
+  },
+  {
+   "at": "2026-12-03T20:49:xx+08:00",
+   "event": "生成 Temp 机器证据文件（11818 bytes, sha256 64b4c679…d87b35）",
+   "by": "reviewer"
+  },
+  {
+   "at": "2026-12-03T20:51:21+08:00",
+   "event": "复核前后各测一次绑定文件 SHA256，结果一致；写出 D06_security_review.json/.md；判定=fail",
+   "by": "reviewer"
+  }
+ ],
+ "reviewer_boundaries": [
+  "未清除或修改 root 安全 hold（sha256 49f0b498…2bc30f6 保持）",
+  "未运行/恢复业务 loader，未执行真实 StreamLoad，未发布 active 版本",
+  "未修改 etl/、tests/、data/、deploy/、config/、global 文档或主 D06_review",
+  "仅写 docs/implementation/reviews/D06_security_review.json 与 .md",
+  "临时脚本全部位于系统 Temp（用后留存于 Temp，未清理他人文件）",
+  "未递归派发子代理",
+  "凭据值全程零打印：工具输出与本文档仅出现路径/计数/hash/布尔"
+ ]
+}

@@ -1,0 +1,147 @@
+{
+ "stage": "MC-05",
+ "review_id": "MC-05-review-1",
+ "verdict": "fail",
+ "component_verdicts": {
+  "m18_runtime": "pass",
+  "m19_plan": "fail"
+ },
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 25,
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_actual_turn": 15,
+ "report_sha256": "2cb3cffb5ec82fe32ca93eb83899ccb8120fc50b005e1d98b3f2b236d9daa600",
+ "stopped_manifest_sha256": "331ff02965031926ebc24eb065d229f06a13a8b537f7c1643d8d114c4f282f29",
+ "candidate_metrics_implemented": [
+  "m18_payment_type_value_share"
+ ],
+ "m19_implemented": false,
+ "m19_ddl_executed": false,
+ "local_default_metric_coverage": "8/20",
+ "production_metric_coverage": "8/20",
+ "production_deployment_required": false,
+ "integration_pending": true,
+ "local_release_approved": false,
+ "activation_approved": false,
+ "scope_note": "审 MC-05 两件：M18 v4 候选运行时（独立实测）+ M19 分类事实建设方案/只读试算（本轮绝无 DDL/DML）。开发机 v1.0.0 范围；生产部署/DNS 韧性非前置。共享仓库零改他人文件；实库仅显式限定候选库 SELECT；fixture 全内存/自有目录。",
+ "checks": [
+  {
+   "id": "V1_bindings_and_42_manifest",
+   "action": "重算报告/清单 SHA；逐项实算 42 项清单；pre_dispatch（8c0d0489…）4 源旧字节见证与 v1/v2/v3 catalog、旧 54 测试字节保持",
+   "result": "pass——42/42 相符 0 缺漏；producer CLOSED15、reviewer actual_turn=25；v4 catalog（51694667…）由 v3 机械派生+M18；固定身份（cand_g514423…/dv 514423…63f0/manifest bba39105…/上游合同 eb25ee54…）独立重算相符",
+   "evidence": "本轮 pwsh 哈希输出"
+  },
+  {
+   "id": "V2_m18_independent_runtime_pass",
+   "action": "实际独立调用（真实接口直调）：full delivered/all_status、June、month(2016-01~2019-01)、空窗；自有 M05 同口径 SQL 分母交叉；Decimal 不预舍入；每调用完整 rows/provenance（physical_db/full DV/catalog/manifest/upstream SHA）落盘",
+   "result": "pass——17/17 检查全过：full delivered 4 类型（分母 15422461.77==M05 同口径、Σ分子==分母 Decimal 精确、占比和≈1≤1e-24、scalar 多行保留无 [:1] 丢类型）；full all_status 5 类型含 not_defined（分母 16008872.12；**not_defined 3 行 0 金额仅在 all_status 总体——我方独立 COUNT 实测 3 行/0.00**）；June 分母==M05 同窗同口径；month 每月占比和≈1、分母未按 payment_type partition、跨月重聚合 Σ==15422461.77；空窗 rows=[]+empty_window_no_rows=true；provenance 全候选库+full DV+catalog/manifest/upstream SHA 在档",
+   "evidence": "Temp/mc_review/MC-05/review1/independent_m18_verify.py + independent_m18_verify.json (d392f7db…)"
+  },
+  {
+   "id": "V3_m18_negatives_factory_counted",
+   "action": "负向独立实测并计 factory：v3 请求 M18、非法 scope 'all'、跨指标参数（duration_caliber）、维度 category、注入日期、payment_type 展示筛选参数、spoofed warehouse 身份（先建自有 fixture 后传 Path）",
+   "result": "pass——6 engine 层 case 全 REFUSED（metric_not_in_whitelist/status_scope_illegal/parameter_not_allowed×2/grouping_not_supported/date_format_illegal）+spoofed identity CatalogError（Path 先建后传，非上轮 str 误用）；**负向期间 factory=0**（拒绝先于连接）；未知 profile/未知 metric 由 CLI/argparse 层拒绝（作者 attempt 在档）——分列记录不混计",
+   "evidence": "independent_m18_verify.json negative 段"
+  },
+  {
+   "id": "V4_m19_numbers_independent_recount",
+   "action": "独立复算只读试算数：资格（M20 primary）/labelled DISTINCT review_key/主题行合计/逐主题计数——自有 SQL+Python 规则匹配实现（读 trial 内 rules 定义）",
+   "result": "pass（数值层）——资格 **40,968** ✓、labelled **8,783** ✓、主题行合计 **9,652** ✓、逐主题计数与 trial 全符（atraso 3896/frete 1466/embalagem 1346/defeituoso 892/…）；rules sha256 在档；数仅为规则输出——不称人工金标/准确率/客观投诉真值",
+   "evidence": "Temp/mc_review/MC-05/review1/independent_m19_recount.py + independent_m19_recount.json (cbeec50e…)"
+  },
+  {
+   "id": "V5_BLOCK_m19_semantics_mention_vs_complaint",
+   "action": "root 预读疑点独立判定：规则对 embalag/atendimento/frete 等单纯提及命中；用受控葡语正向合成样本过同一规则验证语义缺口",
+   "result": "确认 m19_plan 阻断——3 个受控葡语正向合成样本（『produto bem embalado…』『ótimo atendimento, recomendo』『frete grátis…』）**全部被规则命中为投诉主题**（embalagem/atendimento_sac/frete_envio）；规则无否定/语境/排除/正向白名单，无脱敏真实样例佐证『投诉』语义。指标名=投诉主题占比，而规则产出=主题提及（mention）——**mention 与 complaint 未分列即构建事实表并计算 share，属语义偷换**。规则源可保留，但方案必须：①mention/complaint 两级分列（complaint 需排除策略或低评分交叉条件——但不得擅自把全部总体改成低评分偷换 M19 合同）；②或更名主题提及占比并声明与投诉的边界；③补脱敏真实样例证据",
+   "evidence": "independent_m19_recount.json semantic_fixture_positive_samples（受控合成样本命中实证）+ m19_readonly_trial.json rules_v1 定义（embalag/atendimento/frete 等裸子串）"
+  },
+  {
+   "id": "V6_BLOCK_m19_build_protocol_stale_rows",
+   "action": "核构建协议：『无部分提交窗口（表级原子导入）』宣称、失败重跑/规则变更后旧行处置、表列绑定字段",
+   "result": "确认 m19_plan 阻断——①导入/事务方式未实际选定却宣称表级原子；②UNIQUE KEY(review_key,theme,source) 只保证同键覆盖：**规则变更后不再命中的旧 valid 行会残留**（新 run 与旧规则行混杂），『或以 valid=0 停用』无具体协议；③表列仅 build_run_id，**缺 rules_sha/rules_version/upstream DV 绑定列**——表可覆盖/同名多 build 时无法从数据本身证明来源/规则/构建版本对应；journal 不能替代行级绑定。须给出：同一 rules sha 幂等、规则变更后全量替换或显式停用旧 run 行、不可变每 build 命名空间（或 staging+journal+单次原子导入+验证后 manifest 发布）的可检验协议",
+   "evidence": "docs/implementation/MC-05/m19_construction_plan.json build_plan.idempotency_recovery/target_namespace_and_ddl DDL 列清单"
+  },
+  {
+   "id": "V7_BLOCK_m19_future_share_sql_shape",
+   "action": "核 future share SQL 形状与 join 契约一致性",
+   "result": "确认 m19_plan 阻断——plan 的 share SQL 直接 FROM t 且分母=全表 DISTINCT review_key：**未实施 r 侧文本资格联接（M20 primary 40968）/提交日时间窗/每月分母**，与叙述 join_contract（分母回 r 侧）不一致；且 June 覆盖率不能用全窗 40,968 硬当分母。须给出真实可编译完整主 SQL 形状：share 与 coverage 同 source/run/window、资格=M20 primary、review_key 去重、多标签和可>100%",
+   "evidence": "m19_construction_plan.json m19_metric_future_semantics.share"
+  },
+  {
+   "id": "V8_m19_positive_aspects",
+   "action": "记录方案已成立部分",
+   "result": "记录——独立派生命名空间（不混入已冻结 manifest）方向正确；DDL 未执行如实标注；review_key varchar(64) 与实 schema 相符、UNIQUE KEY 参数有依据；禁用 review_id 去重正确；human_gold 严格分列；模块/命令标 planned 未运行不虚报；回退仅限自有派生物；三道审批门结构合理",
+   "evidence": "m19_construction_plan.json 全文"
+  }
+ ],
+ "blocking_findings": [
+  {
+   "id": "MC-05-BLOCK-1",
+   "component": "m19_plan",
+   "title": "规则语义=主题提及而非投诉：mention 与 complaint 未分列",
+   "required_fix": "方案增加 mention/complaint 两级（complaint 需否定/排除策略或与低评分交叉的显式声明——不得擅自偷换 M19 全体为低评分），或更名指标语义并声明边界；补脱敏真实样例证据；重新提交方案审批"
+  },
+  {
+   "id": "MC-05-BLOCK-2",
+   "component": "m19_plan",
+   "title": "构建协议不可检验：跨 run 残留行 + 表级绑定列缺失",
+   "required_fix": "选定并写明实际导入/事务方式；同一 rules sha 幂等、规则变更后全量替换或显式停用旧行的可检验协议；表增加 rules_sha/rules_version/upstream DV 绑定列（或每 build 不可变命名空间+验证后 manifest 发布）；删除『表级原子/无部分提交』的无依据宣称"
+  },
+  {
+   "id": "MC-05-BLOCK-3",
+   "component": "m19_plan",
+   "title": "future share SQL 形状与 join 契约不一致",
+   "required_fix": "给出真实可编译的完整主 SQL 形状：r（M20 primary 资格+提交日窗口）JOIN t（source/valid 过滤）联接，share 分母=有效已分类 DISTINCT review_key（同 source/run/window），coverage 分母=r 侧 40,968 且按月分列；June 覆盖率分母=该月资格数"
+  }
+ ],
+ "non_blocking_findings": [
+  "M18 运行时全过：多行保留/Decimal 不预舍入/月分母无 payment_type partition/not_defined 3 行 0 金额仅 all_status（独立 COUNT 实测）/空窗零行旗标/负向 6+spoofed identity 全拒且 factory=0。",
+  "M19 数值层（40,968/8,783/9,652/逐主题）我方独立实现规则匹配复算全符——数值本身可信，仅语义归类与构建协议为阻断。",
+  "上轮 MC-04 spoofed fixture 误用已在 MC-04-review-2 修复；本轮 spoofed Path 先建后传、factory=0 实测正确。",
+  "CLI 层负向（未知 profile/未知 metric）由作者 attempt 在档证明，本轮 engine 层 6 case 独立验证分列不混计。"
+ ],
+ "limitations": [
+  "总体 verdict=fail 仅因 m19_plan 三项阻断；m18_runtime=pass 证据完整可复用（修订仅补受影响部分）。",
+  "本轮零 DDL/DML——M19 建设未执行（m19_implemented=false/m19_ddl_executed=false）；未通过不授权 DDL 或下一批；不换人绕过。",
+  "本机默认入口 20/20、真实检索、M6/M7 与版本恢复仍须完成；integration_pending=true、local_release_approved=false、activation_approved=false；DV-04 release hold 不变。",
+  "实库仅显式限定候选库只读；葡语正向样本为受控合成（非真实评论）；无凭据/原评论全文输出（仅脱敏必要审查）。",
+  "写入仅 docs/implementation/reviews/MC-05-review-1.{json,md} 与 Temp/mc_review/MC-05/review1/**；JSON 程序生成、object_pairs_hook 严格校验无重复键、34 项指纹全实算纯 64 hex。"
+ ],
+ "fingerprints": {
+  "docs/implementation/MC-05/execution_report.json": "2cb3cffb5ec82fe32ca93eb83899ccb8120fc50b005e1d98b3f2b236d9daa600",
+  "docs/implementation/MC-05/execution_report.md": "15fff00c690f82f150349f4cfe903e8cfeb65178b2c2ad9976fd51edbfc089bc",
+  "docs/implementation/MC-05/m19_construction_plan.json": "6511d55f5ad68733e841494ba66571b2eadbf35301bba37d0f55e31ca0460be7",
+  "docs/implementation/MC-05/evidence_manifest.json": "5eab46e73799ffef890b4c56600eb46890f1db6c3311c3c57faf068c1b51bc99",
+  "docs/implementation/MC-05/evidence_manifest_post_check.json": "b36d51f739e823dd55eacb4cfec7afce97724a2fa4a8f533ab84fc189d4fc966",
+  "docs/implementation/runtime/MC-05_stopped_manifest.json": "331ff02965031926ebc24eb065d229f06a13a8b537f7c1643d8d114c4f282f29",
+  "docs/implementation/runtime/MC-05_pre_dispatch_source/manifest.json": "8c0d0489192a986caebc6f8d3d7b22d31f6bc5ae91fca8490b0ab9a393d48362",
+  "docs/implementation/runtime/DEV_V1_RELEASE_SCOPE_20261214.json": "d41056c6642214b9cdf40f6b798ca1511601161d67dc1ff6481c891169781ae4",
+  "docs/implementation/reviews/MC-04-review-2.json": "deab78904b3cd9ca7d013dad1b2d995cb1c6089639bd9622626f8498d9c6aa2e",
+  "config/metrics/commerce_metric_expansion_v4.json": "51694667dd54eefd8e49314f620322f86baea703b26f6999fa4434f09f065b2e",
+  "config/metrics/commerce_metric_expansion_v3.json": "7c9d8a5b649da697d9ba5fac028b53f92be440f2d92ea1a1617f6c0f20442fcf",
+  "config/metrics/commerce_metric_expansion_v2.json": "cbca73348b28c060e2a7a11dc1522db0cff6eac3696ea434ffee9c1d217e3274",
+  "config/metrics/commerce_metric_expansion_v1.json": "ee4251e0ced7fb653ce9e0b1f11da70e5f16ef8e06368a67d5dfcf72ce361a18",
+  "services/commerce_metric_expansion/catalog.py": "3e7fd7b5f56c183e60f70f2da51737e5a9347efc07921a626f7f5eb0f6abd684",
+  "services/commerce_metric_expansion/engine.py": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+  "services/commerce_metric_expansion/cli.py": "4409f00825b5ae55ef7d97d6de7a2a3320035b0166143bdaece5bf0abb77d138",
+  "tests/commerce_metric_expansion/test_payment_share.py": "e8b03ac03ab359a8a0bfb0aafe29506c7fdf2d99053cfc3911aa4f17e1ea2c95",
+  "tests/commerce_metric_expansion/test_engine_and_catalog.py": "ec56384b2b58784cfbea428db9c4d0de353fd2b58a827fa44b51bd29d26e6675",
+  "tests/commerce_metric_expansion/test_state_customer.py": "c30ac539cbcca2e579461c75f7626882779748608c4b61158e98ca15e779924c",
+  "tests/commerce_metric_expansion/test_logistics_reviews.py": "478f360f273efc996c279de08ca8888b5a32ecee1a10211d9ee854ac7274a525",
+  "tests/commerce_metric_expansion/test_mc04_precision_and_provenance.py": "f13cb1ca98975594042d55ac3be1c2504236d67856418394570222b099a6dc09",
+  "docs/implementation/MC-01/revision3/metric_contracts_v2.json": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+  "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "技术文档/CommerceAgent_V1.0.0_开发机交付与验收约定_2026-12-14.md": "fb907d8ec5e00bafa424a4592ec365062ea9c110555f39de81f558ea6fec7d1b",
+  "Temp/mc_author/MC-05/verify_m18.py": "f699cf6319594211d5b4119b6e9f8e7eb5bf01ea8381f739d6d58803061efefe",
+  "Temp/mc_author/MC-05/m19_readonly_trial.py": "1bfe36f79e447ef50389e2e574423dd94da6846624bcea0293a5dbb44d093010",
+  "Temp/mc_author/MC-05/m19_readonly_trial.json": "e16f88f39e19e3d48e7ba6a50717a89cd73ca359f8db59d9e307408865e5209d",
+  "Temp/mc_author/MC-05/source_freeze.json": "683fac3dbc3afe5c84f74f235f4d4df7f88be67dc9271f5aae979a127ec3a3ad",
+  "Temp/mc_review/MC-01/review1/independent_mc01_recompute.json": "f3885c35d5b83d1767c1f6f43b614a3aa67f2b8b3ef89e9bd745195206a6f08a",
+  "Temp/mc_review/MC-05/review1/independent_m18_verify.py": "0ee82d9869522734b282b74c0282ab4d48c4df3993d6564a378b2618db154f42",
+  "Temp/mc_review/MC-05/review1/independent_m18_verify.json": "d392f7db9396abb58f7c1725dc0e2d08411d07b70b916ea4dab431aeb960bd43",
+  "Temp/mc_review/MC-05/review1/independent_m19_recount.py": "314a9ccc9b35dbf69b1f2029b30cd3822a5bdda2ab51568b85c909d419111667",
+  "Temp/mc_review/MC-05/review1/independent_m19_recount.json": "cbeec50e4c3fc05d27fb75a920ef28a08d6d25c5bdfb962a6b8ee22092a66c59",
+  "Temp/mc_review/MC-05/review1/nd_count.py": "5e97ff876a1065edf53a2da379d9204c604a63147dab23aac530c4af3a17e6d8",
+  "Temp/mc_review/MC-05/review1/unittest_m18.log": "8d282bbe5857c4050eab38d8f00c65825607245f85c55d0b7ac1ee63a84beadf"
+ }
+}

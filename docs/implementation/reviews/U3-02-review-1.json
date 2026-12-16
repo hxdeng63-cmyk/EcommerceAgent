@@ -1,0 +1,150 @@
+{
+ "stage": "U3-02",
+ "review_id": "U3-02-review-1",
+ "verdict": "pass",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 4,
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer_actual_turn": 6,
+ "report_sha256": "0cc31fff132f7f8f8c54601bab40abbb5304d08b19c7e7cdb3162f4d515a000e",
+ "binding_check": {
+  "report_sha256_match": true,
+  "stopped_manifest_sha256_match": true,
+  "root_control_files_match": true,
+  "candidate3_sources_match_stopped_manifest": true,
+  "candidate2_vs_candidate3_only_fact_guard_changed": "ec3da41c… → e192eda2…，其余 5 文件逐一相等",
+  "u3_gate": "pass（protected_files=645, strict_legacy_bindings=11343, current_stage=U3-02, review_fingerprints_preserved_in_authorized_archives=6）"
+ },
+ "checks": [
+  {
+   "id": "C1_bindings_and_integrity_chain",
+   "action": "重算报告/停写清单/root 两控制件 SHA；重算 candidate3 全部 7 源+3 工具/测试+v3 证据文件 SHA 与停写清单比对；运行 .venv/Scripts/python.exe -B -X utf8 ops/dsh/u3_gate.py 验整条链（645/48/旧审批/授权演进/旧字节归档）",
+   "result": "pass — 全部一致；u3_gate pass",
+   "evidence": "本轮 pwsh 哈希输出 + u3_gate JSON（pass=true）"
+  },
+  {
+   "id": "C2_offline_regression",
+   "action": "复跑 tests.test_u3_02_category_union + tests.test_u3_01_default_entry",
+   "result": "pass — Ran 35 tests, OK（U3-02 15 项 + U3-01 20 项）",
+   "evidence": "Temp/u3_review/U3-02/unittest_rerun.log"
+  },
+  {
+   "id": "C3_root_controls_rerun",
+   "action": "复跑 Temp/u3_root/check_u3_02_boundaries.py 与 check_u3_02_noncohort_source.py（新增时间戳输出，未改脚本/历史）",
+   "result": "pass — boundaries 3/3（SCOPE-STATE/SCOPE-WINDOW/CANONICAL，删项/清空/改值均拒绝）；noncohort 6/6（三类计数+M16 numerator/denominator+ratio 改指非 cohort 来源全部 COHORT_SOURCE_DOMAIN_TAMPERED，源指纹与当前 guard 一致）",
+   "evidence": "Temp/u3_root/u3_02_boundaries_20261213T040055.json + Temp/u3_root/u3_02_noncohort_source_20261213T040055.json"
+  },
+  {
+   "id": "C4_independent_set_and_ratio_recompute",
+   "action": "自有 SQL（非生产模板）经 m4_doris_client.execute_m4 真实只读 Doris 查询：单订单一行 m4_v_order_scope（is_delivered=1）+ m4_v_category_member EXISTS，一次聚合算单类/交集/两类并集/三类并集及各 cohort 的 rated/bad",
+   "result": "pass — watches_gifts=5495(rated 5454/bad 747)、health_beauty=8647(8601/985)、交集=3、并集=14139（恒等式 5495+8647−3=14139）、三类并集=20436(20303/2688)；eligible=rated+unrated 守恒（14139=14052+87）；M16 分母=rated 非 population（union 1730/14052=0.12311→4dp 0.1231；wg 747/5454=0.13696→0.1370；three 2688/20303=0.13239→0.1324），全部与作者 API 声明一致；数据版本快照前后一致",
+   "evidence": "Temp/u3_review/U3-02/independent_set_recompute.py + independent_set_recompute.json（含完整 SQL 文本与 SHA）"
+  },
+  {
+   "id": "C5_real_sqlite_evidence",
+   "action": "只读读取 output/u3_02/v2 四个真实会话的 unified_turns/commerce_tasks/unified_capability_calls",
+   "result": "pass — A 会话 4 轮仅 3 任务：turn3 同语义请求 task 仍为 ct_fa09e212…、link store_outcome=dedup_existing（无新 submit/worker/SQL）；规范顺序（钟表→美妆→家具）跨轮稳定；第二会话换起始品类为不同任务但并集 SQL 相同（B2=14139/14052/1730/0.1231 与 A2 相同）；缺月/换月继承正常（2018年6月前缀）",
+   "evidence": "Temp/u3_review/U3-02/sqlite_observation.json"
+  },
+  {
+   "id": "C6_api_typing_and_factrefs",
+   "action": "读 api.result.json 全部 7 轮 core_numbers：核对计数/ratio 分型、component、source_field、filters.categories/period、report_sha",
+   "result": "pass — 计数一律 unit=count 绑 stats.cohort.*_orders；M16 为 ratio 绑 stats.cohort.m16_overall.rate_4dp，numerator=bad_1_2_orders、denominator=rated_orders（A2 分母=14052 非 14139）；categories/period 随任务正确变化；页面中文标签「品类并集订单样本（已送达）/有评分/差评」区分 population 与 rated 分母",
+   "evidence": "docs/implementation/U3-02/v2/real_attempt1/api/api.result.json (b04b97ac…) + page2/page.result.json (be52857b…)"
+  },
+  {
+   "id": "C7_negative_controls_on_real_artifact",
+   "action": "自选边界（作者未直接覆盖）：用当前生产 verify_fact 对 A2 真实 report 工件构造篡改引用",
+   "result": "pass — N0 基线 OK；N1 M16 ratio 值改为 population 14139 → VALUE_TAMPERED 拒绝；N2 rated_orders 绑到 delivered_valid_orders 字段 → 拒绝；N3 filters.categories 替换为 toys → COHORT_SCOPE_INCOMPLETE 拒绝",
+   "evidence": "Temp/u3_review/U3-02/check_edge_negative_controls.py + edge_negative_controls.json"
+  },
+  {
+   "id": "C8_guard_v3_source_domain",
+   "action": "审读 fact_guard v3_vs_candidate2 diff（入口判定改为按 (metric_id, component) 身份进 cohort 核验，不依赖调用方 source 前缀）；复跑作者重验工具到新目录",
+   "result": "pass — diff 仅收紧（+13/-1）；作者工具复跑于 Temp/u3_review/U3-02/guard_revalidation/：54 行（7 API 轮+2 页面轮×6）全部 pass，同批引用改指非 cohort 来源全部拒绝；重验为我本轮新执行（新目录、新时间戳），非复制作者旧结果",
+   "evidence": "docs/implementation/U3-02/diffs/services__unified_fact_guard.py.v3_vs_candidate2.diff + Temp/u3_review/U3-02/guard_revalidation/guard_revalidation.json (2060cc6f…)"
+  },
+  {
+   "id": "C9_no_hardcoding_and_seam_audit",
+   "action": "grep 演进源中题面数字/品类对硬编码；审读 adapter/context/projection/runtime/app.js/catalog_ext diff",
+   "result": "pass — 演进源无 14139/5495/8647/品类对硬编码；adapter 仅经既有 capability_context 接缝追加通用集合能力说明并显式保留不支持项拒绝；catalog_ext 未改；无新增隐藏 LLM/重试/预算",
+   "evidence": "docs/implementation/U3-02/diffs/*.diff + grep 无命中"
+  },
+  {
+   "id": "C10_sql_fingerprint_semantics",
+   "action": "核 A2 report sql_refs[0]：ref 即完整语句文本、token=sha256(文本)；模板 hash 6983bc85… 与 m4_stats_cohort.sql SHA 相等；源码绑定 bind2 显示 v2 运行 guard 旧版（ec3da41c…）",
+   "result": "pass — token==sha256(text) 为 true（无二次哈希）；作者对 v2 用旧 guard / 当前 guard 重验的版本区分如实",
+   "evidence": "output/u3_02/v2/conversations/conv_2dac3cf0…/tasks/ct_fa09e212…/report.json (30f2124f…) + bind2/source_bind.json (21da5d61…)"
+  }
+ ],
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  "N3 类别替换的拒绝码为 COHORT_SCOPE_INCOMPLETE（scope 不完整）而非类别专属码——拒绝行为正确，仅错误码语义略宽。",
+  "S1（州+月限定）未另写独立 SQL 复算（作者已申报）；本审批以其报告字段绑定、守卫 scope 完整性与守恒校验为准。"
+ ],
+ "limitations": [
+  "本审批未重发模型/浏览器请求：作者页面/API 原件完整、SQLite/报告/独立 Doris 复算与重验工具相互一致，满足任务条款「作者真实页面证据完整一致时不必重发模型请求」。",
+  "因业务/SQL/投影/UI 在候选3 未变，guard 新版以同批 54 行真实工件重验覆盖；真实 Planner 9 轮运行于 guard 旧版的事实已由作者如实申报并经 bind2 源码绑定证实。",
+  "full48 未跑、冻结 MT-04 fact_binding 静态形状 fail 保留（不为分数放宽），符合任务要求。",
+  "审批写入仅 docs/implementation/reviews/U3-02-review-1.{json,md} 与 Temp/u3_review/U3-02/**；复跑 root 控制件按脚本自身逻辑新增时间戳文件（未改脚本/历史）；本回合未起停服务、未改全局模型、无数据库写操作。"
+ ],
+ "fingerprints": {
+  "docs/implementation/U3-02/execution_report.json": "0cc31fff132f7f8f8c54601bab40abbb5304d08b19c7e7cdb3162f4d515a000e",
+  "docs/implementation/U3-02/execution_report.md": "e492d9b08e859feb8069910ba4b9b9b546a6d4ab42888b8d4e561efb26ec70a3",
+  "docs/implementation/U3-02/evidence_manifest.json": "3b3c0e5027829e7d277e45a0d211a5fd60d7fd2a077c9cc740a25994e9b46d82",
+  "docs/implementation/runtime/U3-02_review_stopped_candidate3/manifest.json": "d779ec6bba82f10bde977708aae4bb0a095ecf5abce2d5ef0d676067640d0d08",
+  "agent/unified/catalog_ext.py": "5ea0c8e1de13c5782c320ead7c6a92f9981a9ebb1233f05638aa3d2614595995",
+  "services/unified_commerce_adapter.py": "aef17efc910debbf9ff9eff7b33be40e2db99ad1cc497b504bb6ad464f164599",
+  "agent/unified/context.py": "53610fb7bf10a49cb9a55cf2279c4bec6899b086f6b0bb8d2d1a3d57e5bab30f",
+  "services/unified_report_projection.py": "ee669ff06181a51ba70d88580c8afb5dac9a9206457a7035a230b354f4d7b07c",
+  "services/unified_fact_guard.py": "e192eda29300dfbc407b6d59359a2b0b8a81cacb9b8e2264757f8c7809042865",
+  "services/unified_runtime.py": "e6decc9ae2f3e6b41dc0c48a1338d5a31bcb82a83a86ad27fb3c91063f509124",
+  "static/unified/app.js": "7ac48aca2121adc9fb3e324e56fe74550aa36bfb3e5f8c626c630354c68a9c92",
+  "tests/test_u3_02_category_union.py": "a5aae37b1b4c5d20861be7f021b721d1ab3bd77c3b5f6f7d0285a92c25bea298",
+  "evaluation/unified/u3_02_real_e2e.py": "e7fb4982cc8a23efcbdfb33cb46eedfaaef205bd7c00972dd13f64c6a453b958",
+  "evaluation/unified/u3_02_guard_revalidation.py": "2eda3075fc799ec0fe1546fa272fe7cb7328bdae61a17f7114f537ee07a816e8",
+  "services/sql/m4_stats_cohort.sql": "6983bc85f36c4d2f80bbb77183d63826b7e8a3e775f65b5112a8087f276a7e65",
+  "services/m4_doris_client.py": "47a4fb1b3c312e7e360f35ac84d22c9a079023a9e9bfdbd1324df131e0af5bb3",
+  "agent/commerce/planner.py": "795e39612738c06f401c1b4c782534f9d8bb24f43771d61ae8533519764227fe",
+  "prompt/commerce/planner_system_v3.md": "3ed14a452975972b6fd33d82a60fe57cd008f185d9f6edcd25baff0ea56e1833",
+  "Temp/u3_root/check_u3_02_boundaries.py": "851e0b7e4d112f7b485c504e44a62988e404888929ee9df50f7ed22ee0236205",
+  "Temp/u3_root/check_u3_02_noncohort_source.py": "1e68a62f71c7d348603e35cb2c6cb87b3ced2eb6662e820d3d06db0d559b3908",
+  "Temp/u3_root/u3_02_boundaries_20261213T035934.json": "d747b90c9b5f718488b39289612ebb80d779f5fecceaadaa85688125677ca1d1",
+  "Temp/u3_root/u3_02_noncohort_source_20261213T035934.json": "8e01988117e1e90c3eb2b90e0c365167e07338d81c19d82526d437b8abe0d392",
+  "Temp/u3_root/u3_02_boundaries_20261213T040055.json": "3c30b5b837c30a157b2dbdd272af4a78265aff6ba6cfb4f54e8d4061ecac700a",
+  "Temp/u3_root/u3_02_noncohort_source_20261213T040055.json": "8dbb69bcd93f7af495be730dffa91c4c7a2bf4c70d36fc1f422d115248184caf",
+  "docs/implementation/U3-02/v3/root_boundaries.json": "76a4ed48bd7ebc3fe3d447ffccb2b5b26f23e6ecaa8136a3cf060b390ba9a89a",
+  "docs/implementation/U3-02/v3/root_noncohort.json": "d9a644a171d3bfd1a5b60abf4c136558362c0a36043875d6fda9fefa00787599",
+  "docs/implementation/U3-02/v3/guard_revalidation/guard_revalidation.json": "d65ab7c7817cb8b99297a15378c176f84c38228a87dacd1e9bbcd74b54555ed6",
+  "docs/implementation/U3-02/v3/source_vs_candidate2.json": "7ceffaab78582c4e8ccbc38529aac8923b00f7436c32c06f3c0ab7edcdd23a75",
+  "docs/implementation/U3-02/v3/unittest_all.log": "26203ab9b98e6ddda785ae7ed790a1be3e09b6d23a653f738db6e5fc35b6a431",
+  "docs/implementation/U3-02/v2/start_receipt.json": "f559ddfb0b11aa37eba547a444c8f68a9f8579dd2dc6c95eb8d61c4f1690fdc8",
+  "docs/implementation/U3-02/v2/stop_receipt.json": "afdad622075c2dc8f815675bfe44f1711c1ed3995e351c86573680fac3bd44bb",
+  "docs/implementation/U3-02/v2/real_attempt1/bind2/source_bind.json": "21da5d614c10f6f3662932688d8e29648d0ee556483442eb71b2a66e5c71f179",
+  "docs/implementation/U3-02/v2/real_attempt1/api/api.result.json": "b04b97acd23c16dc035911338124646ab4b6a0ca1522aaa08d24df4022f78395",
+  "docs/implementation/U3-02/v2/real_attempt1/api/api.A1.response.raw.json": "405b5642c1ed7ec9746f5f229165d0d582fceb3587d98b3f8e305409014d1e3e",
+  "docs/implementation/U3-02/v2/real_attempt1/api/api.A2.response.raw.json": "fe5f1c926954f43845d36212fabbc3a06afd52eef30ee9b2651c8c54a2ae3ac7",
+  "docs/implementation/U3-02/v2/real_attempt1/api/api.A3.response.raw.json": "0ff77ff2f349124cff0f70b79608d61c11df3ae56f60d484cbd7f58f6799af65",
+  "docs/implementation/U3-02/v2/real_attempt1/api/api.A4.response.raw.json": "1a49daf2f95f08d1694f2c48ed2ddb0d466ba8c61a538cf0e73e29e5b1241a4c",
+  "docs/implementation/U3-02/v2/real_attempt1/api/api.S1.response.raw.json": "ca6ea77020d180690fa87a8ebf537368252738869bbeb3c9ab887505142a7101",
+  "docs/implementation/U3-02/v2/real_attempt1/page2/page.result.json": "be52857b7e200d8bf3eba1bf4ee1b90899521d48da870c5797b72804cb8a5f72",
+  "output/u3_02/v2/conversations/conv_2dac3cf0cf0b471193be385db5ad68f5/tasks/ct_dbd53426fbe14687/report.json": "917bd1358e9e475882aacb5d105663aa65f23728be6f20e8114893b0b302c8d1",
+  "output/u3_02/v2/conversations/conv_2dac3cf0cf0b471193be385db5ad68f5/tasks/ct_fa09e212689a4ade/report.json": "30f2124fcfe7bec1aedaa500a103cfab57868f8af5f5c9f5242c753fe13ce8b4",
+  "output/u3_02/v2/conversations/conv_2dac3cf0cf0b471193be385db5ad68f5/tasks/ct_60deabf7276947c7/report.json": "3a6cd9ef97d4172a79958a13029b86485f6e796c271dcb5027cfab4e18f05ca4",
+  "output/u3_02/v2/conversations/conv_2e426f2aabc9434297cae5c1f65f51f4/tasks/ct_bc2ee8c7409f4491/report.json": "0f1b713ca7a91723d7eab7ff829c233ae2b3609bcc80441480ccb3ff2e37d72b",
+  "output/u3_02/v2/conversations/conv_2e426f2aabc9434297cae5c1f65f51f4/tasks/ct_17ef095074fe4c09/report.json": "911eb709284ac3c3fba8a540116fb10c121cbafb1e59af30f739860adc701c73",
+  "output/u3_02/v2/conversations/conv_2eeeae0f021143d1bd3a00d35072258d/tasks/ct_c1c8a9f2bf774695/report.json": "44c211515b045c085ecc981f714e57e70a0668ed4230d1d57416d65fff96654c",
+  "output/u3_02/v2/conversations/conv_f2134819e0754e3ab4a06a3d1d2ce926/tasks/ct_fb8f2b9cfaf54b32/report.json": "54e58cc5b2e658fc047d6f540e04d39ab3213c376952b5781bb46219bd9e8637",
+  "Temp/u3_review/U3-02/unittest_rerun.log": "cbb75f09057db094719bed4d7e0cfdf9c79b65795fd6537c0b9627f606e151f0",
+  "Temp/u3_review/U3-02/guard_revalidation/guard_revalidation.json": "2060cc6f1c274e0447fa0e7b2530de52333bec00a58da7e5a35e8700da14677d",
+  "Temp/u3_review/U3-02/independent_set_recompute.py": "d281417a7ff2eac61c597a563298de826494925dc37e54372ecc0eeb0f09f7ba",
+  "Temp/u3_review/U3-02/independent_set_recompute.json": "709abb230e7a65116a3f6c633d3cd711e171cbed161543fcc7a25f2da7b7d2ab",
+  "Temp/u3_review/U3-02/read_u302_sqlite.py": "2393436514db8f715cfb6f45599279fd98727ef5579b6e58beb1bcf1ff0ea98b",
+  "Temp/u3_review/U3-02/sqlite_observation.json": "98018f04cac4c2bfbc3a3cbaefc6beff3b2de0a9a3c75310842fe6f57402cf95",
+  "Temp/u3_review/U3-02/check_edge_negative_controls.py": "63071c00060bbeb74634473c2727b6bc3b387f82a47fcb7d5b04a398a62bb67b",
+  "Temp/u3_review/U3-02/edge_negative_controls.json": "38b211e026e4de887313eebf2eb249b134d72b6a084525d582fab086d16c6c91",
+  "Temp/u3_review/U3-02/inspect_sql_and_page.py": "f2933c690fdca3481551b78818bf524a6c91c575322cf072772b9232b722eb88"
+ },
+ "closed": true,
+ "closed_at": "2026-12-13T04:20:00+08:00"
+}

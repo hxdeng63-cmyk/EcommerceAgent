@@ -1,0 +1,1353 @@
+# -*- coding: utf-8 -*-
+"""U1-05 统一运行时（所有权：services/unified_runtime.py，新文件）。
+
+真实接线面（全部为既有已批组件的运行期使用，零改动）：
+- ConversationSession（会话持久化+owner 预算绑定+CLARIFY-PERMIT）；
+- build_supervisor_for_turn（真实 Supervisor 工厂路由，mode="supervisor"）；
+- research_compiled_subagent / knowledge_compiled_subagent（web_research / 知识编译子层）；
+- GlobalExecutionDispatcher(capacity=2)（进程内容量恒 2；存储租约为并发正确性
+  权威——未来多进程先改存储租约，不以进程内 2 冒充跨进程 2）；
+- CommerceAnalysisCapability（require_turn_budget=True；可选 model_override 默认
+  None，真实测试可传用户授权的 glm-5.4）；
+- unified_fact_guard / unified_response（回复守卫：核心数字仅来自已验证 FactRef，
+  知识/网页证据独立保存+era/claim_type 分类）；
+- agent.unified.catalog_ext（用户 turn13 授权键随 U1 对话路径注册）。
+
+thread_id ↔ conversation_id 持久别名映射：legacy thread_id=带连字符 uuid4()，
+不可直接充当 conv_[0-9a-f]{32}——本模块维护 sqlite 持久映射（支持重启恢复）。
+NF2 承接：任务状态面透出 error_message_masked（脱敏真实原因，含
+INTERRUPTED_ON_STARTUP 等底层码的真实原因）。
+
+阻塞边界（本模块修订）：ConversationSession.ask() 为同步调用，API 层经
+anyio.to_thread 调用本模块（事件循环零阻塞）；本层另加墙钟硬界（daemon 线程
++join 界）：任一 turn 超过「截止+宽限」仍未返回 → 诚实超时回执（在途 daemon
+线程如实标注不可强制瞬停，随进程生命周期收尾），API 绝不无限悬挂；未预期异常
+一律转诚实错误回执（错误码+脱敏详情），不以 500 包装真实业务失败。
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+from langchain.agents.middleware.types import AgentMiddleware
+import threading as _threading
+
+
+class _PhaseCapExceeded(Exception):
+    """U2-04 turn31：两阶段硬帽/整批校验失败的结构化诚实终止（零新IO）。
+
+    code=具体拒绝码（实例属性，_honest_error/探针断言面）；message=同串。"""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+import sqlite3
+import threading
+import time
+import uuid
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+for _p in (str(REPO / "services"), str(REPO)):
+    if _p not in (__import__("sys").path):
+        __import__("sys").path.insert(0, _p)
+
+from unified_commerce_adapter import CommerceAnalysisCapability  # noqa: E402
+from unified_dispatcher import GlobalExecutionDispatcher  # noqa: E402
+
+from agent.unified import budget as UB  # noqa: E402
+from agent.unified import catalog_ext  # noqa: E402
+from agent.unified.contract import new_conversation_id  # noqa: E402
+from agent.unified.conversation import ConversationSession  # noqa: E402
+
+ALIAS_DB_NAME = "unified_thread_alias.sqlite"
+# 墙钟硬界宽限（截止到期后仍给守卫/落盘收尾的余量；不是第二套截止语义）
+_BOUND_GRACE_S = 45.0
+# dispatcher 观测白名单（绝不把内部 space/SDK 对象泄进 API 响应）
+_OBS_KEYS = ("task_id", "conversation_id", "submit_seq", "enqueued_at_utc",
+              "dispatched", "runner_entered", "runner_exited",
+              "runner_entered_at", "runner_exited_at",
+              "worker_future_done", "worker_future_done_at_mono",
+              "future_exception", "released", "release_reason",
+              "released_at", "released_at_mono", "state_at_release",
+              "worker_submit_seq", "submit_error", "compensation")
+_URL_RE = re.compile(r"https?://[^\s)」』\"'<>，。；]+")
+# 叙述数字授权集提取（与 unified_response._NUMBER_RE 同模式；research fetch 证据用）
+_NUMBER_TOKEN_RE = re.compile(r"-?\d+\.\d+|-?\d{4,}")
+
+
+def _extract_sub_summaries(messages: list) -> tuple:
+    """U2-04 来源身份关联（纯函数抽取，行为与原内联循环一致）：
+    从 supervisor 消息序列提取 (routed, sub_summaries, commerce_summary)。
+    每条 sub_summary 附 _task_target_subagent_type=本 turn 实际 AI task
+    tool_call_id→subagent_type 对应关系（framework 可能省略 ToolMessage.name，
+    故以 tool_call_id 关联为准；缺失/未知 target 如实 None）。
+    U2-04 turn27：重复/冲突 ID 歧义 fail-closed——同一非空 ID 被多个不同
+    subagent_type 的 task 调用复用时（异常父模型场景；provider 原样保留 ID、
+    框架未拒），该 ID 不可信：所有挂靠其上的 sub_summary 归属判 None 并标
+    _task_id_ambiguous，不进入 trusted source/delivered/白名单（后项不覆盖
+    前项授信）。同 ID 同 target 重复不视为歧义。零额外调用/全局状态。"""
+    routed: list = []
+    task_target_by_call_id: dict = {}
+    id_targets: dict = {}
+    for m in (messages or []):
+        for tc in (getattr(m, "tool_calls", None) or []):
+            if tc.get("name") == "task":
+                routed.append((tc.get("args") or {}).get("subagent_type"))
+                cid = tc.get("id")
+                tgt = (tc.get("args") or {}).get("subagent_type")
+                if cid:
+                    task_target_by_call_id[cid] = tgt
+                    id_targets.setdefault(cid, set()).add(tgt)
+    ambiguous_ids = {cid for cid, ts in id_targets.items() if len(ts) > 1}
+    sub_summaries: list[dict] = []
+    summary = None
+    for m in (messages or []):
+        if type(m).__name__ == "ToolMessage":
+            tid = getattr(m, "tool_call_id", None)
+            target = task_target_by_call_id.get(tid)
+            try:
+                data = json.loads(str(m.content))
+            except ValueError:
+                continue
+            if isinstance(data, dict):
+                if tid in ambiguous_ids:
+                    data["_task_target_subagent_type"] = None
+                    data["_task_id_ambiguous"] = True
+                else:
+                    data["_task_target_subagent_type"] = target
+                sub_summaries.append(data)
+                if data.get("task_id"):
+                    summary = data
+    return routed, sub_summaries, summary
+
+
+def _normalize_math_minus(text: str) -> str:
+    """U2-04 turn35：用户可见生成正文层的数学负号等义归一（U+2212→ASCII '-'）。
+    等义转换非变号；仅生成正文层、完整guard扫描前；确定性格式器边界不变；
+    不处理未知数字/因果守卫语义。"""
+    return (text or "").replace("\u2212", "-")
+
+
+def _facts_digest_prefix(sources: list) -> str:
+    """U2-04 turn35：正文前部已核来源事实摘要（确定性格式器，非模型伪造）。
+    从本请求trusted local_verified facts逐条生成紧凑ASCII行（value/unit/期/
+    发布/doc_id），使关键可核信号在答文前部即可复制可机器读取；token全部在
+    研究授权白名单内（无假拒绝）。无local facts→空串。"""
+    lines = []
+    for s in (sources or []):
+        if s.get("kind") != "local_verified":
+            continue
+        for f in (s.get("facts") or []):
+            v = _normalize_math_minus(str(f.get("value") or ""))
+            lines.append(f"[已核事实] {v}{f.get('unit') or ''}"
+                          f"（期:{f.get('locator') or s.get('event_period') or '-'}"
+                          f"；发布:{s.get('published_at') or 'unknown'}；"
+                          f"doc_id:{s.get('doc_id')}）")
+        if len(lines) >= 6:
+            break
+    if not lines:
+        return ""
+    return "【已核事实摘要（系统附，ASCII可复制）】" + "；".join(lines) + "\n"
+
+
+def _append_citation_footer(answer: str, sources: list[dict]) -> str:
+    """U2-04：确定性引用脚注——已核来源的结构化引用以清晰标注的系统附块发布
+    （非模型叙述捏造；内容=本请求 sources 原样字段），使引用可核且引用 token
+    （发布日期/值/URL）在答文可见。零额外调用。"""
+    if not sources:
+        return answer
+    lines = ["", "", "【系统附：已核来源引用（本请求结构化 sources 原样发布）】"]
+    for s in sources:
+        if s.get("kind") == "local_verified":
+            lines.append(f"- doc_id={s.get('doc_id')} | publisher={s.get('publisher')} | "
+                          f"content_sha256={str(s.get('content_sha256'))[:24]}")
+            lines.append(f"  original_url={s.get('original_url')} | archive_url={s.get('archive_url')}")
+            lines.append(f"  published_at={s.get('published_at')} | updated_at={s.get('updated_at')} | "
+                          f"event_period={s.get('event_period')} | retrieved_at={s.get('retrieved_at')}")
+            for f in (s.get("facts") or []):
+                lines.append(f"  fact: value={f.get('value')} unit={f.get('unit')} "
+                              f"locator={f.get('locator')} | adjacent: {f.get('adjacent_column_note') or '-'}")
+        elif s.get("kind") == "web":
+            lines.append(f"- web: {s.get('url')} | title={s.get('title')} | "
+                          f"published_date={s.get('published_date')}")
+    return answer + "\n".join(lines)
+
+
+class UnifiedRuntime:
+    """统一 API 运行时（单进程/单 worker；容量 2 为进程内并发许可）。"""
+
+    def __init__(self, conversations_root: str | Path, runtime_dir: str | Path,
+                 *, model_name: str | None = None, dispatcher_capacity: int = 2,
+                 runner=None):
+        self.root = Path(conversations_root)
+        self.runtime_dir = Path(runtime_dir)
+        self.runtime_dir.mkdir(parents=True, exist_ok=True)
+        self.model_name = model_name
+        self.runner = runner   # 测试接缝（默认 None=真实 production_runner_v3）
+        self.dispatcher = GlobalExecutionDispatcher(
+            capacity=dispatcher_capacity, worker_idle_shutdown_s=2.0)
+        self.capability = CommerceAnalysisCapability(
+            self.root, require_turn_budget=True, model_override=model_name,
+            dispatcher=self.dispatcher, runner=runner)
+        self._alias_lock = threading.Lock()
+        self._alias_db = self.runtime_dir / ALIAS_DB_NAME
+        self._init_alias_db()
+        self._sessions: dict[str, ConversationSession] = {}
+        self._sessions_lock = threading.Lock()
+        self._catalog_reg = catalog_ext.register_authorized_extensions()
+
+    # ---- thread_id ↔ conversation_id 持久别名 ----
+    def _init_alias_db(self) -> None:
+        conn = sqlite3.connect(str(self._alias_db), isolation_level=None)
+        try:
+            conn.execute("""CREATE TABLE IF NOT EXISTS thread_alias (
+                thread_id TEXT PRIMARY KEY,
+                conversation_id TEXT NOT NULL UNIQUE,
+                created_at_utc TEXT NOT NULL DEFAULT (datetime('now')))""")
+        finally:
+            conn.close()
+
+    def resolve_conversation(self, thread_id: str | None) -> tuple[str, bool]:
+        """返回 (conversation_id, created)；thread_id 缺省生成 uuid4（带连字符，
+        与 legacy 语义一致）并映射到新 conv_ 会话；映射持久（重启恢复）。"""
+        tid = thread_id or str(uuid.uuid4())
+        with self._alias_lock:
+            conn = sqlite3.connect(str(self._alias_db), isolation_level=None)
+            conn.row_factory = sqlite3.Row
+            try:
+                row = conn.execute("SELECT conversation_id FROM thread_alias "
+                                    "WHERE thread_id=?", (tid,)).fetchone()
+                if row is not None:
+                    return row["conversation_id"], False
+                conv = new_conversation_id()
+                conn.execute("INSERT INTO thread_alias(thread_id, conversation_id) "
+                              "VALUES(?,?)", (tid, conv))
+                return conv, True
+            finally:
+                conn.close()
+
+    def conversation_exists(self, conversation_id: str) -> bool:
+        return (self.root / conversation_id / "_system").is_dir()
+
+    def _session(self, conversation_id: str) -> ConversationSession:
+        with self._sessions_lock:
+            s = self._sessions.get(conversation_id)
+            if s is None:
+                s = ConversationSession(self.root, conversation_id,
+                                         capability=self.capability,
+                                         model_name=self.model_name)
+                s.knowledge_factory = self._knowledge_factory
+                self._sessions[conversation_id] = s
+            return s
+
+    def _knowledge_factory(self, budget, deadline):
+        from agent.unified.specialists import knowledge_compiled_subagent
+        return knowledge_compiled_subagent(budget=budget, deadline=deadline,
+                                            model_name=self.model_name)["runnable"]
+
+    def _research_runnable(self, budget, deadline):
+        # U1-07（用户方案 A 授权）：确定性单发 runnable（结构性预算守恒；
+        # 原 research_compiled_subagent deep-agent 出口保留兼容 U1-02 探针）
+        from agent.unified.specialists import research_single_shot_subagent
+        return research_single_shot_subagent(budget=budget, deadline=deadline,
+                                              model_name=self.model_name)["runnable"]
+
+    # ---- NF2：脱敏真实错误原因 ----
+    def _error_message_masked(self, conversation_id: str, task_id: str) -> str | None:
+        """从原始任务行/decision 提取脱敏真实原因（即使底层码为
+        INTERRUPTED_ON_STARTUP 等也透出真实原因；不输出密钥/私有思维链）。"""
+        session = self._session(conversation_id)
+        conn = sqlite3.connect(str(session.space.tasks_db), isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        try:
+            row = conn.execute("SELECT state, error_code, error_message_masked "
+                                "FROM commerce_tasks WHERE task_id=?",
+                                (task_id,)).fetchone()
+        except sqlite3.OperationalError:
+            row = None
+        finally:
+            conn.close()
+        if row is None:
+            return None
+        parts = []
+        if row["state"]:
+            parts.append(f"state={row['state']}")
+        if row["error_code"]:
+            parts.append(f"code={row['error_code']}")
+        if row["error_message_masked"]:
+            parts.append(f"detail={str(row['error_message_masked'])[:200]}")
+        if not parts:
+            return None
+        # 补充 decision.json 的 planner_error（真实原因链）
+        dec = session.space.output_root / task_id / "decision.json"
+        if dec.is_file():
+            try:
+                d = json.loads(dec.read_text(encoding="utf-8"))
+                pe = d.get("planner_error") or {}
+                if pe.get("code"):
+                    parts.append(f"planner={pe['code']}:{str(pe.get('detail_masked') or '')[:160]}")
+            except ValueError:
+                pass
+        return " | ".join(parts)[:400]
+
+    # ---- 墙钟硬界（daemon 线程 + join 界；非第二套截止语义，是 API 不悬挂的保险丝） ----
+    def _run_bounded(self, fn, dl):
+        wait_s = max(10.0, (dl.remaining_s() if dl is not None else 180.0)
+                     + _BOUND_GRACE_S)
+        box: dict = {}
+
+        def _target():
+            try:
+                box["out"] = fn()
+            except BaseException as e:  # noqa: BLE001 — 原样转交主线程判定
+                box["err"] = e
+
+        t = threading.Thread(target=_target, daemon=True, name="u105-turn")
+        t.start()
+        t.join(wait_s)
+        if t.is_alive():
+            return {"answer": "", "capability_effective": None,
+                     "error": {"code": "TURN_WALL_CLOCK_EXCEEDED",
+                                "detail_masked": f"turn 未在 {wait_s:.0f}s 墙钟界内返回"
+                                                 f"（deadline_seconds="
+                                                 f"{getattr(dl, 'deadline_seconds', None)}）；"
+                                                 "在途 daemon 线程不可强制瞬停（诚实边界），"
+                                                 "随进程生命周期收尾"},
+                     "cutoff": {"reason": "runtime_wall_clock_bound",
+                                 "waited_s": round(wait_s, 1)},
+                     "guard": {"status": "failed",
+                                "verify": {"ok": False,
+                                            "problems": ["TURN_WALL_CLOCK_EXCEEDED"]},
+                                "numbers_rows": 0, "unavailable": []}}
+        if "err" in box:
+            raise box["err"]
+        return box["out"]
+
+    # ---- 同步 ask（由 API 层经 anyio.to_thread 调用，不阻塞事件循环） ----
+    def ask(self, query: str, thread_id: str | None = None, *,
+             capability: str = "auto", mode: str = "conversation",
+             deadline_seconds: int | None = None) -> dict:
+        conv, _created = self.resolve_conversation(thread_id)
+        session = self._session(conv)
+        turn_id = "turn_" + hashlib.sha256(
+            f"u105:{conv}:{uuid.uuid4().hex}".encode()).hexdigest()[:32]
+        budget = UB.begin_turn_budget(
+            turn_id, deadline=(dl := UB.TurnDeadline(
+                turn_id, deadline_seconds=deadline_seconds or UB.TURN_DEADLINE_S)))
+        try:
+            try:
+                if mode == "supervisor":
+                    out = self._run_bounded(
+                        lambda: self._supervisor_with_retry(session, query, budget,
+                                                             dl, conv), dl)
+                elif capability == "research":
+                    out = self._run_bounded(
+                        lambda: self._ask_research_with_retry(query, budget, dl, conv), dl)
+                elif capability in ("auto", "commerce", "knowledge"):
+                    # U1-07（用户方案 A 授权）：显式 capability 透传为 force_action
+                    # （auto→None 保持既有解析 100% 不变；knowledge/commerce→直接按
+                    # 指定能力路由）
+                    fa = capability if capability in ("commerce", "knowledge") else None
+                    out = self._run_bounded(
+                        lambda: self._ask_session_with_retry(session, query, budget,
+                                                              dl, conv, fa), dl)
+                else:
+                    raise ValueError(f"unknown capability: {capability!r}")
+            except Exception as e:  # noqa: BLE001 — 未预期失败如实转错误回执（不 500 包装）
+                out = self._honest_error(e, mode)
+            out["conversation_id"] = conv
+            out["thread_id"] = thread_id or None
+            out["turn_id"] = turn_id
+            return out
+        finally:
+            UB.end_turn_budget(turn_id)
+
+    def _honest_error(self, e: Exception, mode: str) -> dict:
+        code = getattr(e, "code", None) or type(e).__name__
+        out = {"mode": mode, "answer": "", "capability_effective": None,
+               "error": {"code": str(code)[:64], "detail_masked": str(e)[:240]},
+               "commerce_summary": None,
+               "guard": {"status": "failed",
+                         "verify": {"ok": False,
+                                    "problems": [f"turn error: {code}"]},
+                         "numbers_rows": 0, "unavailable": []}}
+        attempts = getattr(e, "budget_attempts", None)
+        if attempts:
+            out["budget_attempts"] = attempts   # 脱敏元数据（无secret/推理）
+        return out
+
+    def _ask_session(self, session: ConversationSession, query: str, budget,
+                      dl, conv: str, force_action: str | None = None) -> dict:
+        out = session.ask(query, budget=budget, deadline=dl,
+                           force_action=force_action)
+        out["capability_effective"] = out.get("action")
+        return self._with_guard(out, conv)
+
+    @staticmethod
+    def _retryable(e: Exception) -> bool:
+        """确定性预算/截止拒绝不重试（重试也不会变）；传输/模型类瞬时失败可重试。"""
+        code = str(getattr(e, "code", "") or "")
+        return code not in ("BUDGET_EXHAUSTED", "DEADLINE_EXCEEDED")
+
+    def _retry_same_budget(self, fn, budget, dl, attempts: list):
+        """U2-04 turn29（root授权）：瞬时失败重试=同一用户请求预算/同一绝对
+        deadline/同一 owner——不新 turn、不重置父层桶、不加新180s；失败与成功
+        预扣全部计入原预算（预算满/超时即再次确定性拒绝，无新预算逃逸）。
+        attempts=结构化脱敏元数据（角色/attempt/UTC/错误码掩码；无secret/推理）。"""
+        attempts.append({"attempt": len(attempts) + 1, "role_tag": getattr(fn, "role_tag", "unknown"),
+                          "at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                          "policy": "same_budget_same_deadline"})
+        try:
+            out = fn(budget, dl)
+        except Exception as e2:  # noqa: BLE001 — 失败路径同样留档（脱敏）
+            e2.budget_attempts = list(attempts)
+            raise
+        if isinstance(out, dict):
+            out["budget_attempts"] = attempts
+            out["retry_policy"] = "same_budget_same_deadline_no_new_turn"
+        return out
+
+    def _retry_new_turn(self, fn, dl, conv: str, tag: str):
+        """（turn29 起停用新预算逃逸路径：保留方法签名防止外部调用断裂，但
+        一律改走同预算重试——不再创建新 turn/新预算/新 deadline。）"""
+        raise RuntimeError("RETRY_NEW_TURN_DISABLED_TURN29: use _retry_same_budget")
+
+    @staticmethod
+    def _mask_err(e: Exception) -> str:
+        return str(getattr(e, "code", "") or type(e).__name__)[:64]
+
+    def _ask_session_with_retry(self, session: ConversationSession, query: str,
+                                 budget, dl, conv: str,
+                                 force_action: str | None = None) -> dict:
+        attempts: list = []
+        try:
+            return self._ask_session(session, query, budget, dl, conv, force_action)
+        except Exception as e:  # noqa: BLE001
+            attempts.append({"attempt": 1, "role_tag": "session",
+                              "at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                              "error_code_masked": self._mask_err(e)})
+            e.budget_attempts = attempts
+            if not self._retryable(e):
+                raise
+            fn = lambda b, d: self._ask_session(session, query, b, d, conv,  # noqa: E731
+                                                 force_action)
+            fn.role_tag = "session"
+            return self._retry_same_budget(fn, budget, dl, attempts)
+
+    def _ask_research_with_retry(self, query: str, budget, dl, conv: str) -> dict:
+        attempts: list = []
+        try:
+            return self._ask_research(query, budget, dl, conv)
+        except Exception as e:  # noqa: BLE001
+            attempts.append({"attempt": 1, "role_tag": "research",
+                              "at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                              "error_code_masked": self._mask_err(e)})
+            e.budget_attempts = attempts
+            if not self._retryable(e):
+                raise
+            fn = lambda b, d: self._ask_research(query, b, d, conv)  # noqa: E731
+            fn.role_tag = "research"
+            return self._retry_same_budget(fn, budget, dl, attempts)
+
+    def _supervisor_with_retry(self, session: ConversationSession, query: str,
+                                budget, dl, conv: str) -> dict:
+        attempts: list = []
+        try:
+            return self._ask_supervisor(session, query, budget, dl, conv)
+        except Exception as e:  # noqa: BLE001
+            # U1-07（用户方案 A 授权）：复用 _retryable——预算/截止类确定性错误
+            # 重试也不会变，不再盲目重试；turn29：重试若触发=同一预算/同一绝对
+            # deadline/同一 owner（无新turn逃逸），attempts 脱敏留档
+            attempts.append({"attempt": 1, "role_tag": "supervisor",
+                              "at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                              "error_code_masked": self._mask_err(e)})
+            e.budget_attempts = attempts
+            # U2-04 turn31（root授权保守选项）：supervisor整体自动重试取消——
+            # 已派发子任务流程绝不自动重启（防重复委派）；业务缺资料/瞬时错误
+            # 诚实失败（不以新turn/新budget保可用）。失败预扣已入原预算台账。
+            raise
+
+    @staticmethod
+    def _refusal_markers(text: str) -> list[str]:
+        """CE-08 类拒供标记（用户方案 A 授权清单）：全文不可得/版权/再分发语义。"""
+        markers = ("无法提供", "版权", "不可得", "未能获取全文", "无法获取全文",
+                    "再分发", "无法提供全文", "不能提供整份")
+        return [m for m in markers if m in str(text or "")]
+
+    # RT-12 类前置越界判定（U1-07 用户方案 A 授权）：确定不属于三能力锚位
+    # （巴西电商经营分析/业务口径解释/公开资料检索）的通用工具型请求，在
+    # supervisor 之前显式拒绝（routed=[] 结构化 unsupported；保守词面、零误伤
+    # 受控题面）。唯一目的是不把明显越界请求强派给专业子层。
+    _OUT_OF_SCOPE_RE = re.compile(
+        r"爬虫|爬取数据|写代码|编程脚本|转成\s*Excel|转为\s*Excel|CSV|写邮件|"
+        r"写周报|翻译成|代码生成|写个脚本|正则表达式|开发一个|搭建网站")
+
+    @classmethod
+    def _is_out_of_scope_query(cls, query: str) -> bool:
+        return bool(cls._OUT_OF_SCOPE_RE.search(str(query or "")))
+
+    # ---- supervisor 附加转述纪律（U1-07 用户方案 A 授权；运行期经
+    # deep_agent_factory 注入，supervisor.py 源码零改动）----
+    _SUPERVISOR_EXTRA_DISCIPLINE = (
+        "\n6. 转述纪律（硬性）：最终回答中禁止出现因果断言动词"
+        "（导致/造成了/归因于/使得/因而），背景信息一律作相关性陈述"
+        "（如「同期发生」「与…同时出现」）；不得宣称背景因素『造成』了经营结果。\n"
+        "7. 回答中不得出现工具结果之外的数字；引用子层结论时保持其失败/成功"
+        "原语义，不包装、不淡化。\n"
+        "8. 转述检索类子层结论时，必须逐字保留其给出的官方来源 URL、"
+        "发布时间/日期（如 page_published_date、published_date、2018-07-13 等）"
+        "与关键数值 token，不得省略或改写格式。")
+
+    class _PhaseGateMiddleware(AgentMiddleware):
+        """U2-04 turn31（root授权）：两阶段硬收束+整批原子登记（修复B31四缺口）。
+        (1) 父模型请求硬帽：轮1=路由批（仅task工具），轮1结果整批校验/原子登记
+            call_id到canonical_target（在任何子handler前；空/重复/跨目标冲突ID/
+            未知名/GP/别名+规范重复target整批诚实失败零子IO）；轮2=合成
+            override(tools=[])且结果若仍带工具调用则在返回前诚实终止（子handler
+            零IO）；第3次wrap_model_call在调用handler前拒绝。
+        (2) 执行门仅放行首批登记ID+相同canonical_target，各ID/target只consume
+            一次；check/reserve在RLock下原子；别名沿既有TASK_TARGET_ALIASES。
+        (3) sync/async同源（awrap_* 真await handler；共享同一批/原子状态）。
+        (4) 冻结supervisor 4总预算不提高；本类仅更窄流程状态；状态为本turn
+            工厂新建实例私有，无跨请求/跨会话串线。"""
+        CANONICAL = ("commerce_analysis_agent", "business_knowledge_agent",
+                      "web_research_agent")
+
+        def __init__(self):
+            self.model_requests = 0
+            self.phase = "routing"
+            self._lock = _threading.RLock()
+            self.registry = {}      # call_id -> canonical target
+            self.consumed = set()   # 已消费 call_id
+            self.dispatched = set() # 已消费 canonical target
+            self.trace = []
+
+        def _norm(self, t):
+            from agent.unified.tool_policy import TASK_TARGET_ALIASES
+            return TASK_TARGET_ALIASES.get(t, t)
+
+        def _trace(self, **rec):
+            rec["at_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            self.trace.append(rec)
+
+        def _register_batch(self, message):
+            tcs = getattr(message, "tool_calls", None) or []
+            if not tcs:
+                return  # 轮1直接文本作答=合法（graph自然结束）
+            with self._lock:
+                seen_ids = set()
+                seen_targets = set()
+                approved = {}
+                for tc in tcs:
+                    cid = str(tc.get("id") or "")
+                    name = str(tc.get("name") or "")
+                    tgt = self._norm((tc.get("args") or {}).get("subagent_type"))
+                    if name != "task":
+                        raise _PhaseCapExceeded("BATCH_NON_TASK_DENIED")
+                    if not cid or cid in seen_ids:
+                        raise _PhaseCapExceeded("BATCH_EMPTY_OR_DUP_ID")
+                    if tgt not in self.CANONICAL:
+                        raise _PhaseCapExceeded("BATCH_UNKNOWN_TARGET")
+                    if tgt in seen_targets:
+                        raise _PhaseCapExceeded("BATCH_DUPLICATE_TARGET")
+                    seen_ids.add(cid)
+                    seen_targets.add(tgt)
+                    approved[cid] = tgt
+                self.registry.update(approved)
+            self._trace(event="batch_registered", ids=sorted(approved),
+                         targets=sorted(set(approved.values())))
+
+        @staticmethod
+        def _resp_last_ai(resp):
+            """U2-04 turn31：ModelResponse 字段=result（消息列表）——取最后一条
+            AIMessage（message 字段不存在，B30-B31 教训）。"""
+            for m in reversed(getattr(resp, "result", None) or []):
+                if type(m).__name__ == "AIMessage":
+                    return m
+            return None
+
+        def _register_batch_from_response(self, resp):
+            self._register_batch(self._resp_last_ai(resp))
+
+        def _resp_has_tool_calls(self, resp):
+            m = self._resp_last_ai(resp)
+            return bool(getattr(m, "tool_calls", None))
+
+        def wrap_model_call(self, request, handler):
+            with self._lock:
+                self.model_requests += 1
+                n = self.model_requests
+            if n == 1:
+                tools = [t for t in (request.tools or [])
+                          if getattr(t, "name", "") == "task"]
+                self._trace(event="parent_request", phase="routing",
+                             tools_exposed=[getattr(t, "name", "") for t in tools])
+                resp = handler(request.override(tools=tools))
+                self._register_batch_from_response(resp)
+                return resp
+            if n == 2:
+                self.phase = "synthesis"
+                self._trace(event="parent_request", phase="synthesis",
+                             tools_exposed=[])
+                resp = handler(request.override(tools=[]))
+                if self._resp_has_tool_calls(resp):
+                    self._trace(event="synthesis_tool_calls_refused")
+                    raise _PhaseCapExceeded("SYNTHESIS_TOOL_CALLS_REFUSED")
+                return resp
+            self._trace(event="parent_request_denied", request_no=n)
+            raise _PhaseCapExceeded("PHASE_CAP_PARENT_REQUEST_DENIED")
+
+        async def awrap_model_call(self, request, handler):
+            with self._lock:
+                self.model_requests += 1
+                n = self.model_requests
+            if n == 1:
+                tools = [t for t in (request.tools or [])
+                          if getattr(t, "name", "") == "task"]
+                self._trace(event="parent_request", phase="routing",
+                             tools_exposed=[getattr(t, "name", "") for t in tools])
+                resp = await handler(request.override(tools=tools))
+                self._register_batch_from_response(resp)
+                return resp
+            if n == 2:
+                self.phase = "synthesis"
+                self._trace(event="parent_request", phase="synthesis",
+                             tools_exposed=[])
+                resp = await handler(request.override(tools=[]))
+                if self._resp_has_tool_calls(resp):
+                    self._trace(event="synthesis_tool_calls_refused")
+                    raise _PhaseCapExceeded("SYNTHESIS_TOOL_CALLS_REFUSED")
+                return resp
+            self._trace(event="parent_request_denied", request_no=n)
+            raise _PhaseCapExceeded("PHASE_CAP_PARENT_REQUEST_DENIED")
+
+        def _deny(self, request, code: str):
+            from langchain_core.messages import ToolMessage
+            tc = request.tool_call
+            self._trace(event="tool_denied", phase=self.phase,
+                         tool=str(tc.get("name") or ""),
+                         call_id=str(tc.get("id") or ""),
+                         target=(tc.get("args") or {}).get("subagent_type"),
+                         handler_called=False, code=code)
+            return ToolMessage(content=json.dumps(
+                {"status": "rejected", "code": code,
+                 "tool": str(tc.get("name") or ""),
+                 "subagent_type": (tc.get("args") or {}).get("subagent_type"),
+                 "phase": self.phase,
+                 "detail": "phase gate: intercepted before execution"},
+                ensure_ascii=False),
+                tool_call_id=str(tc.get("id") or ""),
+                name=str(tc.get("name") or ""), status="error")
+
+        def _check_gate(self, request):
+            """返回 None=放行（已原子consume）；否则拒绝 ToolMessage。"""
+            from langchain_core.messages import ToolMessage
+            tc = request.tool_call
+            name = str(tc.get("name") or "")
+            cid = str(tc.get("id") or "")
+            tgt = self._norm((tc.get("args") or {}).get("subagent_type"))
+            with self._lock:
+                if self.phase != "routing":
+                    return self._deny(request, "SYNTHESIS_TOOL_DENIED")
+                if name != "task":
+                    return self._deny(request, "NON_TASK_TOOL_DENIED")
+                expected = self.registry.get(cid)
+                if expected is None:
+                    return self._deny(request, "UNREGISTERED_ID_DENIED")
+                if expected != tgt:
+                    return self._deny(request, "ID_TARGET_MISMATCH_DENIED")
+                if cid in self.consumed or tgt in self.dispatched:
+                    return self._deny(request, "ALREADY_CONSUMED_DENIED")
+                self.consumed.add(cid)
+                self.dispatched.add(tgt)
+                self._trace(event="tool_allowed", phase=self.phase, tool=name,
+                             call_id=cid, target=tgt, handler_called=True)
+                return None
+
+        def wrap_tool_call(self, request, handler):
+            denied = self._check_gate(request)
+            if denied is not None:
+                return denied
+            return handler(request)
+
+        async def awrap_tool_call(self, request, handler):
+            denied = self._check_gate(request)
+            if denied is not None:
+                return denied
+            return await handler(request)
+
+
+    @classmethod
+    def _supervisor_disciplined_factory(cls, base_factory=None):
+        from langchain.agents.middleware.types import AgentMiddleware
+        """U2-04 turn30（R2，root授权）真实结构性父层收束：不再经
+        create_deep_agent（其默认栈固定附加TodoList/Filesystem/GP/Summarization
+        等，middleware参数仅为附加——B29实证kw['middleware']=()既剥不掉默认工具
+        还会抹掉原parent_policy）。改用langchain.agents.create_agent直组：
+        - middleware=[SubAgentMiddleware(backend=原backend, subagents=原3个
+          compiled specs（新API无自动GP）), 原parent_policy实例原样, 本请求
+          PhaseGate]——GP禁止/三能力白名单/入口配额/deadline与工具预算全部原样；
+        - model=原kw['model']对象原样（同一计费BoundedModel）；limits不提升；
+        - 阶段门：首父请求仅task路由（首批唯一canonical能力），收齐后合成阶段
+          tools=[]结构性无工具结束；执行门handler前零IO拒伪造/重复/合成工具；
+        - 不修改supervisor.py/contract/tool_policy/第三方库；缺路由/资料诚实
+          失败/不足。"""
+        def factory(**kw):
+            from langchain.agents import create_agent
+            from deepagents.middleware.subagents import SubAgentMiddleware
+            policy = (kw.get("middleware") or [None])[0]
+            if policy is None:
+                raise ValueError("parent policy middleware missing (must keep "
+                                  "original ToolPolicyMiddleware wiring)")
+            gate = cls._PhaseGateMiddleware()
+            gate._trace(event="factory_built", model_same_object=True,
+                         subagents=[s.get("name") for s in (kw.get("subagents") or [])])
+            return create_agent(
+                model=kw["model"],
+                tools=[],
+                # 顺序=wrap链外→内：SubAgent(系统提示)→Gate（重复/未知/合成阶段
+                # 在handler前零IO拒绝，不耗配额）→policy（原三重门兜底+合法分派
+                # 扣capability配额）
+                middleware=[SubAgentMiddleware(backend=kw.get("backend"),
+                                                subagents=kw.get("subagents") or []),
+                             gate, policy],
+                system_prompt=(str(kw.get("system_prompt") or "")
+                                + cls._SUPERVISOR_EXTRA_DISCIPLINE),
+            )
+        return factory
+
+    def _ask_supervisor(self, session: ConversationSession, query: str,
+                         budget, deadline, conv: str) -> dict:
+        from langchain_core.messages import AIMessage, HumanMessage
+        from agent.unified.supervisor import (build_supervisor_for_turn,
+                                               supervisor_config)
+        # ---- RT-12 类前置越界拒绝：不进 supervisor graph（routed=[]、零调用、
+        # 零副作用），结构化 unsupported 拒答 ----
+        if self._is_out_of_scope_query(query):
+            answer = ("该请求超出本系统三个受控能力（commerce_analysis_agent/"
+                       "business_knowledge_agent/web_research_agent）的范围："
+                       "不涉及巴西电商经营分析、业务口径解释或公开资料检索，"
+                       "系统无法处理，已拒绝执行（out_of_scope_supervisor）。")
+            out: dict = {"mode": "supervisor", "routed": [], "answer": answer,
+                          "commerce_summary": None,
+                          "capability_effective": "supervisor_direct",
+                          "context": {"action": "unsupported",
+                                       "rule": "out_of_scope_supervisor"},
+                          "refusal": {"rule": "out_of_scope_supervisor",
+                                       "detail_masked":
+                                           "请求不属于三能力锚位范围（显式拒绝；"
+                                           "零 capability 调用、零业务副作用）"}}
+            return self._with_guard(out, conv, summary=None)
+        graph, subs, dl_used = build_supervisor_for_turn(
+            capability=self.capability, budget=budget, deadline=deadline,
+            model_name=self.model_name,
+            deep_agent_factory=self._supervisor_disciplined_factory())
+        state = graph.invoke({"messages": [HumanMessage(content=query)]},
+                              config=supervisor_config(budget=budget,
+                                                        deadline=dl_used,
+                                                        conversation_id=conv))
+        routed = []
+        answer = ""
+        summary = None
+        # U2-04 来源身份关联：抽取逻辑=模块级纯函数（tool_call_id→subagent_type
+        # 对应；每条 sub_summary 附 _task_target_subagent_type）
+        routed, sub_summaries, summary = _extract_sub_summaries(state.get("messages") or [])
+        for m in reversed(state.get("messages") or []):
+            if type(m).__name__ == "AIMessage" and str(m.content).strip():
+                answer = str(m.content)[:2000]
+                break
+        # ---- RT-12 类显式越界拒答（U1-07 用户方案 A 授权）：supervisor 零路由且
+        # 无 commerce summary → 结构化 unsupported + 拒绝文案（绝不空答假成功） ----
+        if not routed and summary is None:
+            answer = ("该请求超出本系统三个受控能力（commerce_analysis_agent/"
+                       "business_knowledge_agent/web_research_agent）的范围："
+                       "不涉及巴西电商经营分析、业务口径解释或公开资料检索，"
+                       "系统无法处理，已拒绝执行（out_of_scope_supervisor）。")
+            out: dict = {"mode": "supervisor", "routed": routed, "answer": answer,
+                          "commerce_summary": None,
+                          "capability_effective": "supervisor_direct",
+                          "context": {"action": "unsupported",
+                                       "rule": "out_of_scope_supervisor"},
+                          "refusal": {"rule": "out_of_scope_supervisor",
+                                       "detail_masked":
+                                           "请求不属于三能力锚位范围（显式拒绝；"
+                                           "零 capability 调用、零业务副作用）"}}
+            return self._with_guard(out, conv, summary=None)
+        out = {"mode": "supervisor", "routed": routed, "answer": answer,
+                "commerce_summary": summary, "capability_effective":
+                (routed[0] if routed else "supervisor_direct")}
+        # ---- 混合分部声明（U1-07 用户方案 A 授权，FL-06/FL-07/CE-01/CE-08）：
+        # ① 子层诚实失败回执（ok:false）→ 该分部 evidence_ok=False；
+        # ② supervisor 轮答案含拒供标记且存在非 commerce 分部 → 该分部
+        #    evidence_ok=False（guard 输出 partial_failure 与非空 unavailable；
+        #    commerce 分部独立如实，不再被单侧失败炸穿）。----
+        # U2-04 NF1：supervisor 混合路径结构化来源透传——研究子层终消息为本请求
+        # JSON信封（capability/ok/answer/sources），ToolMessage解析出本turn已核
+        # local source citation_view + 原web view（web片段不升级local_verified；
+        # 未知字段null；本请求私有，无跨会话串线）
+        sources: list[dict] = []
+        for s in sub_summaries:
+            # U2-04 来源身份关联：仅接受实际 web_research_agent 子任务（tool_call_id
+            # →subagent_type 对应）返回的信封来源；payload 自称/缺失或错误 target
+            # 的研究形 JSON 不升级（knowledge 等其它子能力返回文本路径不受影响）
+            if s.get("capability") == "web_research_agent" and s.get("ok") is True \
+                    and s.get("_task_target_subagent_type") == "web_research_agent":
+                for src in (s.get("sources") or [])[:6]:
+                    if isinstance(src, dict):
+                        sources.append(dict(src))
+        if sources:
+            out["sources"] = sources
+            # U2-04：混合流叙述白名单——已核 registry 引用的数字/日期与 fetch 同
+            # 信任级；经 research_pack 面进入 _numeric_whitelist（否则合成答案
+            # 引用已核事实会被叙述扫描误翻 verification_failed）
+            locals_only = [s for s in sources if s.get("kind") == "local_verified"]
+            if locals_only:
+                out["research_pack"] = {"local_sources": locals_only}
+            # U2-04 turn35：负号等义归一（U+2212→ASCII）+正文前部已核事实摘要
+            #（确定性格式器；token全在白名单；guard扫描面=归一后正文）
+            answer = _normalize_math_minus(answer)
+            digest = _facts_digest_prefix(sources)
+            answer = digest + answer
+            # U2-04 turn29：代码持有正文/脚注边界——拼接前保存完整有界模型正文
+            # （叙述校验对象；非模型可伪造的marker切段）
+            out["model_answer_text"] = answer
+            # U2-04：确定性引用脚注（已核来源原样发布；答文引用 token 可见可核）
+            out["answer"] = _append_citation_footer(answer, sources)
+        # failed_names 亦按 target 关联（伪造跨claim不计；target 缺失防御保留）
+        failed_names = {str(s.get("capability")) for s in sub_summaries
+                         if s.get("ok") is False and
+                         (s.get("_task_target_subagent_type") in
+                          (None, str(s.get("capability"))))}
+        # U2-04：两级拒供语义——硬拒供（请求的整份工件未提供：全文类）必判分部
+        # 失败（CE08 设计）；软不确定性短语（如"不可得"）在分部已交付结构化来源
+        # 时不判失败（CE01 诚实部分不确定不炸真证据）；子层失败恒失败（CE08 不退化）
+        HARD_REFUSAL = ("未能获取全文", "无法获取全文", "无法提供全文",
+                         "不能提供整份")
+        delivered = {str(s.get("capability")) for s in sub_summaries
+                      if s.get("ok") is not False and (s.get("sources") or [])
+                      and s.get("_task_target_subagent_type") == "web_research_agent"}
+        refusals = self._refusal_markers(answer)
+        hard_refusals = [m for m in refusals if m in HARD_REFUSAL]
+        non_commerce_routed = [r for r in routed
+                                if "commerce" not in str(r)]
+        need_mixed = bool(failed_names) or \
+            (bool(refusals) and bool(non_commerce_routed))
+        if need_mixed and routed:
+            mixed_parts = []
+            for r in routed:
+                rs = str(r)
+                kind = ("commerce_numbers" if "commerce" in rs
+                         else ("web" if "research" in rs else "kb"))
+                if kind == "commerce_numbers":
+                    mixed_parts.append({"part_id": f"part_{rs}", "kind": kind,
+                                         "required": True, "evidence_ok": True})
+                else:
+                    # U2-04：硬拒供恒失败；软短语+未交付来源→失败；软短语+已
+                    # 交付（CE01）→evidence_ok=True（真实证据已到达）
+                    part_failed = rs in failed_names or \
+                        bool(hard_refusals) or \
+                        (bool(refusals) and rs not in delivered)
+                    mp = {"part_id": f"part_{rs}", "kind": kind,
+                           "required": True, "evidence_ok": not part_failed}
+                    if part_failed:
+                        mp["fail_reason"] = (
+                            "requested_full_text_not_provided" if refusals
+                            else "sublayer_failed_honestly")
+                    mixed_parts.append(mp)
+            out["sub_summaries"] = sub_summaries[:8]
+            if refusals:
+                out["refusal_markers_matched"] = refusals[:6]
+            out["mixed_parts"] = mixed_parts
+            return self._with_guard(out, conv, summary=summary,
+                                     mixed_parts=mixed_parts)
+        return self._with_guard(out, conv, summary=summary)
+
+    def _ask_research(self, query: str, budget, deadline, conv: str) -> dict:
+        from langchain_core.messages import HumanMessage
+        runnable = self._research_runnable(budget, deadline)
+        state = runnable.invoke({"messages": [HumanMessage(content=query)]},
+                                 config={"configurable": {"u1_budget": budget,
+                                                           "u1_deadline": deadline,
+                                                           "u1_conversation_id": conv}})
+        answer = ""
+        envelope = None
+        model_answer_text = None   # U2-04 turn29：拼接脚注前的完整有界模型正文
+        for m in reversed(state.get("messages") or []):
+            if type(m).__name__ == "AIMessage":
+                full = str(m.content)
+                # U2-04：信封解析必须在截断之前（截断JSON解析永不成功）
+                try:
+                    cand = json.loads(full)
+                    if isinstance(cand, dict) and \
+                            cand.get("capability") == "web_research_agent" and \
+                            "answer" in cand and "sources" in cand:
+                        envelope = cand
+                except ValueError:
+                    envelope = None
+                answer = (str(envelope.get("answer") or "")
+                           if envelope is not None else full)[:2000]
+                # U2-04 turn35：负号等义归一（U+2212→ASCII，guard扫描前）
+                answer = _normalize_math_minus(answer)
+                if envelope is not None and envelope.get("sources"):
+                    # U2-04 turn35：正文前部已核事实摘要（确定性格式器；头部可
+                    # 复制可机器读取；token全在白名单）
+                    answer = _facts_digest_prefix(
+                        envelope.get("sources")) + answer
+                    # U2-04 turn29：代码持有正文/脚注边界（同混合路径）
+                    model_answer_text = answer
+                    # U2-04：确定性引用脚注（已核来源原样发布；token 全在白名单）
+                    answer = _append_citation_footer(answer,
+                                                      envelope.get("sources"))
+                break
+        # U1-07（用户方案 A 授权）：诚实 state——有答案且检索包无错误=succeeded；
+        # 检索包错误或空答=failed（不假成功）
+        pack = state.get("research_pack") or {}
+        pack_ok = not state.get("research_pack_error") and \
+            not (isinstance(pack, dict) and pack.get("error"))
+        out: dict = {"mode": "research", "capability_effective": "web_research_agent",
+                      "answer": answer, "commerce_summary": None,
+                      "research_pack": pack,
+                      "state": "succeeded" if (answer.strip() and pack_ok)
+                      else "failed"}
+        if model_answer_text is not None:
+            out["model_answer_text"] = model_answer_text
+        # U2-04 NF1：HTTP 面来源视图——优先本turn信封（answer+sources同源），
+        # 回退pack构建（U2-03形态）；web检索片段不升级local_verified
+        sources = (envelope or {}).get("sources") or []
+        if not sources:
+            for ls in (pack.get("local_sources") or [])[:6]:
+                sources.append({"kind": "local_verified", "doc_id": ls.get("doc_id"),
+                                 "publisher": ls.get("publisher"),
+                                 "content_sha256": ls.get("content_sha256"),
+                                 "original_url": ls.get("original_url"),
+                                 "archive_url": ls.get("archive_url"),
+                                 "published_at": ls.get("published_at"),
+                                 "event_period": ls.get("event_period"),
+                                 "retrieved_at": ls.get("retrieved_at"),
+                                 "facts": ls.get("facts") or []})
+            for res in (pack.get("results") or [])[:3]:
+                if isinstance(res, dict):
+                    sources.append({"kind": "web", "title": str(res.get("title") or "")[:160],
+                                     "url": res.get("url"),
+                                     "published_date": res.get("published_date")})
+        if sources:
+            out["sources"] = sources
+        return self._with_guard(out, conv)
+
+    # ---- research 轮叙述数字白名单（U1-07 用户方案 A 授权，CE-07） ----
+    @staticmethod
+    def _numeric_whitelist_from_research_pack(pack: dict) -> set[str]:
+        """仅从真实 fetch 摘录/检索结果正文/本地已核registry事实确定性提取数字
+        token（做 pt-BR 逗号小数与千分位归一）；仅并入叙述扫描授权集（核心数字区
+        纪律不变）。U2-03：local_sources 事实值/日期为 SHA 绑定已核来源，与
+        fetch 摘录同信任级——一并授权（否则合法 registry 引用会被叙述扫描误翻
+        verification_failed）。"""
+        if not isinstance(pack, dict):
+            return set()
+        texts: list[str] = []
+        f = pack.get("fetch") or {}
+        if isinstance(f, dict) and not f.get("error"):
+            texts.append(str(f.get("excerpt") or ""))
+        for r in (pack.get("results") or []):
+            if isinstance(r, dict):
+                texts.append(str(r.get("content") or ""))
+                texts.append(str(r.get("title") or ""))
+                texts.append(str(r.get("published_date") or ""))
+        # U2-03：本地已核 registry 事实（值/单位/日期字段）
+        for ls in (pack.get("local_sources") or []):
+            if not isinstance(ls, dict):
+                continue
+            for fact in (ls.get("facts") or []):
+                if isinstance(fact, dict):
+                    texts.append(str(fact.get("value") or ""))
+                    texts.append(str(fact.get("locator") or ""))
+                    # U2-04：邻近列注记（如 Receita Nominal 并列值）同 registry 信任级
+                    texts.append(str(fact.get("adjacent_column_note") or ""))
+            texts.append(str(ls.get("published_at") or ""))
+            texts.append(str(ls.get("updated_at") or ""))
+            texts.append(str(ls.get("event_period") or ""))
+        raw = "\n".join(t for t in texts if t)
+        if not raw:
+            return set()
+        # pt-BR 归一：千分位「.」剥离（3 位组且后随边界）+ 小数「,」→「.」
+        norm = re.sub(r"(?<=\d)\.(?=\d{3}(?!\d))", "", raw)
+        norm = norm.replace(",", ".")
+        out: set[str] = set()
+        for v in (_NUMBER_TOKEN_RE.findall(raw)
+                   + _NUMBER_TOKEN_RE.findall(norm)):
+            out.add(v)
+            # 同值符号变体（同一数值的正负号书写差异，如「3.8%」/「-3.8%」）
+            out.add(v[1:] if v.startswith("-") else "-" + v)
+        return out
+
+    def _with_guard(self, out: dict, conv: str, summary: dict | None = None,
+                     mixed_parts: list[dict] | None = None) -> dict:
+        """回复守卫：commerce 结果（可识别报告形态）构建 FactRef 核心区；
+        知识/网页走证据面；统一经 unified_response.compose_response。
+        U1-07（用户方案 A 授权）：mixed_parts 混合分部声明透传；evidence 同步
+        放置响应顶层；research 轮叙述数字授权集=真实 fetch 证据确定性提取。"""
+        from unified_fact_guard import (FactRef, save_kb_evidence,  # noqa: F401
+                                         save_web_evidence)
+        from unified_response import compose_response, verify_response
+        if summary is None:
+            summary = out.get("commerce_summary")
+        if summary is None and out.get("state") == "succeeded" \
+                and out.get("result_ref"):
+            # 会话面 commerce 结果（扁平键）→ 与 supervisor summary 同构的核心引用面
+            summary = {"task_id": out.get("task_id"),
+                        "result_ref": out.get("result_ref"),
+                        "report_sha256": out.get("report_sha256"),
+                        "verified": True}
+        core: list[FactRef] = []
+        evidence: list[dict] = []
+        authorized_values: set[str] = set()
+        numeric_expected = False
+        numeric_face = False   # U2-02：monthly 概览/品类数值面标记（异常时回退此值）
+        projection_info: dict | None = None
+        if summary and summary.get("verified") and summary.get("result_ref"):
+            rp = Path(summary["result_ref"])
+            if rp.is_file() and rp.name == "report.json":
+                try:
+                    rep = json.loads(rp.read_text(encoding="utf-8"))
+                    execs = ((rep.get("stats") or {}).get("monthly") or {}) \
+                        .get("executions") or []
+                    fp = (rep.get("stats") or {}).get("monthly") or {}
+                    months_list = sorted({v for v in (fp.get("fixed_params") or {}).values()
+                                           if isinstance(v, str) and len(v) == 7
+                                           and v[4] == "-"})
+                    month = months_list[-1] if months_list else None
+                    # U2-02：数值面判定收窄——仅 monthly 概览(revenue列)或品类
+                    # (category+amount列)报告面视为数值型；cohort/logistics 等其它
+                    # commerce 面（无 monthly execs）不误标（否则合法空数字面被误
+                    # verification_failed，MT05-T2/RT01 回归暴露）。
+                    cols0 = (execs[0] or {}).get("columns") or [] if execs else []
+                    cat_face = any(
+                        {"category", "amount"} <= set((e or {}).get("columns") or [])
+                        for e in execs if isinstance(e, dict))
+                    numeric_expected = ("revenue" in cols0) or cat_face
+                    numeric_face = numeric_expected
+                    # ---- 概览行（U2-02-R2：逐行 ym 期绑定——不再 rows[0] 贴末月；
+                    # 含 ym 的行直接核该行月份） ----
+                    ex = execs[0] if execs else None
+                    cols = cols0
+                    rows = (ex or {}).get("rows") or []
+                    if rows and cols and month is not None:
+                        ci = {c: i for i, c in enumerate(cols)}
+                        for row_i, row0 in enumerate(rows):
+                            row_ym = row0[ci["ym"]] if "ym" in ci else None
+                            row_period = (row_ym if isinstance(row_ym, str)
+                                           and len(row_ym) == 7 and row_ym[4] == "-"
+                                           else month)
+                            for mid, col, unit in (
+                                    ("m01_monthly_goods_revenue_delivered_brl",
+                                     "revenue", "BRL"),
+                                    ("m02_valid_delivered_orders", "orders", "count"),
+                                    ("m04_avg_order_value_delivered_brl",
+                                     "avg_order_value", "BRL/订单")):
+                                if col not in ci:
+                                    continue
+                                raw = row0[ci[col]]
+                                val = (f"{float(raw):.2f}" if unit == "BRL"
+                                        else str(raw))
+                                core.append(FactRef(
+                                    metric_id=mid, value=val, unit=unit,
+                                    period=row_period, filters={"period": row_period},
+                                    source_field=(f"stats.monthly.executions[0]"
+                                                   f".rows[{row_i}].{col}"),
+                                    child_task_id=str(summary.get("task_id")),
+                                    report_sha=str(summary.get("report_sha256") or ""),
+                                    report_path=str(rp)))
+                    # ---- U2-02：品类贡献投影（请求月绑定/全量Decimal守恒/范围核对） ----
+                    from unified_report_projection import \
+                        project_category_factrefs
+                    ctxo = out.get("context") or {}
+                    req_period = ((ctxo.get("explicit_filters") or {})
+                                   .get("period")) or \
+                                ((ctxo.get("inherited_filters") or {})
+                                  .get("period"))
+                    proj = project_category_factrefs(
+                        rep, requested_period=req_period,
+                        child_task_id=str(summary.get("task_id")),
+                        report_sha=str(summary.get("report_sha256") or ""),
+                        report_path=str(rp))
+                    core.extend(proj.core)
+                    projection_info = {
+                        "months_seen": proj.months_seen,
+                        "bound_month": proj.bound_month,
+                        "months_bound": proj.months_bound,
+                        "scope_expanded": proj.scope_expanded,
+                        "extraction_ok": proj.extraction_ok,
+                        "conservation_ok": proj.conservation_ok,
+                        "conservation": proj.conservation_detail,
+                        "requested_period": req_period,
+                        "note": proj.note,
+                    }
+                except (ValueError, KeyError, IndexError, TypeError):
+                    # 解析失败：仅数值面按提取失败处理（非数值面维持原行为）
+                    core = []
+                    numeric_expected = numeric_face
+        if out.get("action") == "knowledge" or out.get("capability_effective") == \
+                "business_knowledge_agent":
+            evidence.append({"kind": "kb", "kb_version": "commerce-m5-kb-v1",
+                              "entry_id": "cited_in_answer",
+                              "source": "commerce_m5_kb",
+                              "note": "session.ask 返回面仅含 answer 文本（其中引用 "
+                                       "entry_id/kb_version）；结构化条目不在 U1-05 "
+                                       "运行时所有权内，故以 cited_in_answer 如实标注"})
+        pack = out.get("research_pack") or {}
+        # U2-04 turn29：研究数字授权与证据面路由顺序无关——只要存在本请求已经
+        # actual task tool_call_id→Research 身份关联得到的可信 research_pack
+        #（混合路径仅由可信信封 local_sources 构造；伪Research/未知/歧义ID
+        # 不产生该pack），即接线授权；Commerce先路由不再漏授权合法IBGE事实。
+        trusted_research_pack = bool(isinstance(pack, dict)
+                                      and (pack.get("local_sources")
+                                           or pack.get("results")
+                                           or pack.get("fetch")))
+        if out.get("capability_effective") == "web_research_agent" or trusted_research_pack:
+            fetch_info = pack.get("fetch") if isinstance(pack.get("fetch"), dict) else {}
+            fetch_info = fetch_info or {}
+            # URL 优先真实 fetch 面逐字取用；answer 正则兜底（不编造）
+            url = None
+            if not fetch_info.get("error"):
+                url = fetch_info.get("final_url") or fetch_info.get("url")
+            if not url:
+                for r0 in (pack.get("results") or [])[:1]:
+                    if isinstance(r0, dict) and r0.get("url"):
+                        url = r0["url"]
+                        break
+            if not url:
+                ans = str(out.get("answer") or "")
+                m = _URL_RE.search(ans)
+                url = (m.group(0).rstrip(".,;") if m else
+                        "（answer 未含可解析 URL——如实标注，不编造）")
+            ev = save_web_evidence(
+                title="web_research 子层真实检索（确定性单发：多源含官方域限+真实抓取）",
+                url=url,
+                retrieved_at_utc=str(pack.get("retrieved_at_utc") or
+                                      time.strftime("%Y-%m-%dT%H:%M:%S+00:00",
+                                                     time.gmtime())),
+                fetched_at_utc=fetch_info.get("fetched_at_utc"),
+                status=fetch_info.get("status"),
+                claim_type="background_correlation")
+            if fetch_info.get("sha256"):
+                ev["content_sha256"] = fetch_info["sha256"]
+            if fetch_info.get("page_published_date"):
+                ev["page_published_date"] = fetch_info["page_published_date"]
+            evidence.append(ev)
+            authorized_values = self._numeric_whitelist_from_research_pack(pack)
+        resp = compose_response(
+            request_id=f"u105:{conv}:{uuid.uuid4().hex[:8]}",
+            core_factrefs=core, main_sections={
+                "intro": "统一 API 组装回复：核心数字区直接来自已验证 Commerce Report。",
+                # U2-04 turn29：叙述校验对象=完整有界模型正文（model_answer_text=
+                # 拼接确定性引用脚注前的原文，代码持有边界，非marker切段）；不再
+                # 以1200前缀决定合法/非法——1100前后同事实同判，模型不能把坏数
+                # 藏在1200后或自称脚注绕过；格式器元数据（SHA/URL）不在扫描面。
+                "narrative": str(out.get("model_answer_text")
+                                  or out.get("answer") or ""),
+                "background": ""},
+            evidence=evidence, mixed_parts=mixed_parts,
+            authorized_values=authorized_values or None,
+            numeric_expected=numeric_expected)
+        if projection_info is not None:
+            out["category_projection"] = projection_info   # U2-02：范围/守恒审计面
+            # U2-02-R2：报告执行范围超出用户请求月份 → 诚实降级 partial_failure
+            #（不隐藏已执行范围、不事后滤行；请求月内已验证事实仍可见并如实标注）
+            if projection_info.get("scope_expanded"):
+                resp["status"] = "partial_failure"
+                resp.setdefault("unavailable", []).append({
+                    "part_id": "scope_mismatch", "kind": "commerce_scope",
+                    "ok": False, "status_code": "SCOPE_EXPANDED",
+                    "detail": (f"report executed months {projection_info.get('months_seen')} "
+                                f"exceed requested periods "
+                                f"{projection_info.get('requested_period')}（范围不符如实"
+                                f"拒绝发布；请求月内已验证事实保留可见，不事后滤行）")})
+        out["guard"] = {"status": resp["status"],
+                         "verify": verify_response(resp),
+                         "numbers_rows": len(resp["sections"]["core_numbers"]["rows"]),
+                         "unavailable": resp["unavailable"],
+                         # U2-02：HTTP 面直接携带已验证核心数字行（真实值/期/单位/
+                         # locator/child/SHA；router 剥 guard_response 的缺口已另报
+                         # root 申请精确额外路径，本字段在既有授权面内先行可见）：
+                         "core_numbers": [
+                            {"metric_id": r.get("metric_id"), "value": r.get("value"),
+                             "unit": r.get("unit"), "period": r.get("period"),
+                             "filters": r.get("filters"),
+                             "category": r.get("category"),
+                             "source_field": r.get("source_field"),
+                             "child_task_id": r.get("child_task_id"),
+                             "report_sha": r.get("report_sha"),
+                             "verification_ok": bool((r.get("verification") or {}).get("ok"))}
+                            for r in resp["sections"]["core_numbers"]["rows"]]}
+        out["evidence"] = evidence          # U1-07：响应顶层 evidence（HTTP 面可见）
+        out["guard_response"] = resp
+        return out
+
+    # ---- legacy fire-and-forget（后台线程启动任务；立即返回） ----
+    def submit_task_background(self, query: str, thread_id: str,
+                                on_event=None) -> dict:
+        """旧 /api/task 语义：后台线程完成真实提交+等待收口；立即返回回执。
+        on_event(thread_id, kind, data) 回调供 WS hub 推真实 monitor_event。"""
+        conv, _ = self.resolve_conversation(thread_id)
+        t = threading.Thread(target=self._bg_run, args=(query, thread_id, conv, on_event),
+                              daemon=True, name=f"u105-bg-{thread_id[:8]}")
+        t.start()
+        return {"thread_id": thread_id, "conversation_id": conv}
+
+    def _bg_run(self, query: str, thread_id: str, conv: str, on_event) -> None:
+        def emit(kind, data):
+            if on_event:
+                try:
+                    on_event(thread_id, kind, data)
+                except Exception:  # noqa: BLE001
+                    pass
+        emit("session_created", {"path": str(self.root / conv)})
+        task_id = None
+        state = None
+        try:
+            out = self.ask(query, thread_id=thread_id)
+            # ConversationSession.ask 返回扁平键（task_id/state 顶层）；supervisor
+            # 模式返回 commerce_summary——两种面都如实兼容。
+            summary = out.get("commerce_summary") or {}
+            task_id = out.get("task_id") or summary.get("task_id")
+            state = out.get("state") or summary.get("state")
+            emit("assistant_call", {"assistant_name":
+                                      out.get("capability_effective") or "commerce_analysis",
+                                      "args": {"query": query[:200]}})
+            emit("tool_start", {"tool_name": "commerce_report",
+                                 "args": {"task_id": task_id}})
+            if task_id and state not in ("succeeded", "failed", "cancelled",
+                                          "awaiting_clarification", "interrupted"):
+                for _ in range(2400):
+                    try:
+                        st = self.capability.get(conv, task_id).get("state")
+                    except Exception:  # noqa: BLE001
+                        st = None
+                    if st and st in ("succeeded", "failed", "cancelled",
+                                      "awaiting_clarification", "interrupted"):
+                        state = st
+                        break
+                    time.sleep(0.05)
+            emit("task_result", {"result": json.dumps(
+                {"thread_id": thread_id, "task_id": task_id, "state": state,
+                  "guard_status": (out.get("guard") or {}).get("status"),
+                  "answer_head": str(out.get("answer") or "")[:300]},
+                ensure_ascii=False)})
+        except Exception as e:  # noqa: BLE001 — 真实失败如实上报（脱敏）
+            emit("error", {"error": f"{type(e).__name__}: {str(e)[:200]}",
+                            "task_id": task_id, "state": state})
+
+    # ---- 状态/取消/健康 ----
+    @staticmethod
+    def _observation_view(obs: dict | None) -> dict | None:
+        """dispatcher 观测白名单投影（绝不泄露内部 space/SDK 对象进 API 响应）。"""
+        if not obs:
+            return None
+        return {k: obs[k] for k in _OBS_KEYS if k in obs}
+
+    def task_status(self, task_id: str) -> dict:
+        """跨会话查任务（经 dispatcher observation + 原始行；NF2 透出脱敏原因）。"""
+        obs = self.dispatcher.observation(task_id)
+        conn = sqlite3.connect(str(self._alias_db), isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        convs = [r["conversation_id"] for r in
+                  conn.execute("SELECT conversation_id FROM thread_alias").fetchall()]
+        conn.close()
+        for conv in convs:
+            session = self._session(conv)
+            try:
+                g = self.capability.get(conv, task_id)
+            except Exception:  # noqa: BLE001 — 非本会话任务（归属守卫拒绝）→ 下一会话
+                continue
+            if g and g.get("state"):
+                out = {"task_id": task_id, "state": g.get("state"),
+                        "conversation_id": conv,
+                        "in_flight": self._observation_view(obs),
+                        "error_message_masked": self._error_message_masked(conv, task_id)}
+                v = self.capability.verified_result_ref(conv, task_id)
+                out["result_ref"] = v.get("result_ref")
+                out["report_sha256"] = v.get("report_sha256")
+                out["verified"] = v.get("verified")
+                return out
+        return {"task_id": task_id, "state": None,
+                 "in_flight": self._observation_view(obs),
+                 "error_message_masked": None}
+
+    def cancel_task(self, task_id: str) -> dict:
+        for conv in self._known_conversations():
+            try:
+                g = self.capability.get(conv, task_id)
+            except Exception:  # noqa: BLE001
+                continue
+            if g and g.get("state"):
+                obs = self.dispatcher.observation(task_id)
+                if g["state"] in ("queued", "running", "awaiting_clarification"):
+                    res = self.capability.cancel(conv, task_id)
+                    obs = self.dispatcher.observation(task_id)
+                    return {"task_id": task_id, "cancel": res, "state_after":
+                             self.capability.get(conv, task_id).get("state"),
+                             "in_flight": self._observation_view(obs),
+                             "permit_released": bool((obs or {}).get("released"))}
+                return {"task_id": task_id, "cancel": None, "state_after": g["state"],
+                         "in_flight": self._observation_view(obs),
+                         "permit_released": bool((obs or {}).get("released")),
+                         "note": "already_terminal_noop"}
+        return {"task_id": task_id, "cancel": None, "state_after": None,
+                 "permit_released": False}
+
+    def _known_conversations(self) -> list[str]:
+        conn = sqlite3.connect(str(self._alias_db), isolation_level=None)
+        rows = [r[0] for r in conn.execute(
+            "SELECT conversation_id FROM thread_alias").fetchall()]
+        conn.close()
+        return rows
+
+    def thread_status(self, thread_id: str) -> dict:
+        """thread_id → 会话任务清单（状态追踪面；NF2 error_message_masked 透出）。"""
+        conv, _ = self.resolve_conversation(thread_id)
+        session = self._session(conv)
+        conn = sqlite3.connect(str(session.space.tasks_db), isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        try:
+            rows = conn.execute(
+                "SELECT task_id, state, error_code, error_message_masked, "
+                "result_ref, created_at_utc, updated_at_utc FROM commerce_tasks "
+                "ORDER BY created_at_utc").fetchall()
+        except sqlite3.OperationalError:
+            rows = []
+        finally:
+            conn.close()
+        tasks = []
+        for r in rows:
+            tasks.append({"task_id": r["task_id"], "state": r["state"],
+                           "error_code": r["error_code"],
+                           "error_message_masked": self._error_message_masked(
+                               conv, r["task_id"]),
+                           "result_ref": r["result_ref"],
+                           "created_at_utc": r["created_at_utc"],
+                           "updated_at_utc": r["updated_at_utc"]})
+        return {"thread_id": thread_id, "conversation_id": conv, "tasks": tasks,
+                 "last_task_id": (tasks[-1]["task_id"] if tasks else None)}
+
+    def health(self) -> dict:
+        st = self.dispatcher.stats() or {}
+        inflight_n = sum(int(v) for v in (st.get("inflight") or {}).values())
+        queued_n = sum(int(v) for v in (st.get("queues") or {}).values())
+        # U1-07（用户方案 A 授权，CI-05）：active_business 口径=inflight_n——
+        # 「活跃」=真实并发执行中（容量 2 纪律的观测对象）；queued 单独透出。
+        return {"pid": os.getpid(), "process_count": 1, "workers": 1,
+                 "dispatcher_capacity": int(st.get("capacity") or 0),
+                 "active_business": inflight_n,
+                 "inflight_total": inflight_n, "queued_total": queued_n,
+                 "stats": st,
+                 "catalog_extension": self._catalog_reg.get("applied"),
+                 "model": self.model_name or "default"}
+
+    def shutdown(self) -> None:
+        self.dispatcher.shutdown()
+        try:
+            self.capability.shutdown()
+        except Exception:  # noqa: BLE001 — 收尾尽力而为
+            pass

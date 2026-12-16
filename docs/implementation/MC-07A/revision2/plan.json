@@ -1,0 +1,29 @@
+{
+ "artifact": "mc07a_rev2_plan",
+ "stage": "MC-07A/revision2",
+ "planning_only": true,
+ "first_round_gaps_closed": {
+  "1_chat_chain": "actual_interface_map.json：八段链 path:line+SHA（ask→runtime→adapter:112/126/140→planner:152→production_v3:41→surface→MonthlyAnalyzer/M4 模板→D06 active 视图）；M01 实走+卡点（active 非 514）；M05 实走+卡点（chat 无 metric 工具）；M19 插入点=commerce_knowledge 工具面+router 单条 GET",
+  "2_ownership": "source_ownership_proposal.json：严格 existing_files/new_files；全部本轮实算 SHA；commerce_metric_expansion 纠正为 MC-owned；二选一已定夺（router 最小 GET+knowledge 工具注入）",
+  "3_core8_reuse": "CandClient+services/sql/cand/*.sql（DV-02 已签 15 模板；差异仅 {CAND_DB} 身份注入）；20 行矩阵全实际口径/粒度/维度/输出形状（无『同上』）",
+  "4_commands_health": "commands.json：/healthz（router:190 源核）替代首轮 6 猜测 404；8774 当前无监听如实；启停边界=仅自有 8774",
+  "5_dw_kb": "interface_map.kb_dw_bundle_refs：DV-04 采纳+224 文件验证+commerce_knowledge.load_state 接口+两阻断在案（hosts DNS/发布器联调）——按签名复用 vs 实施期验证分列",
+  "6_task_pack": "T1-T6 含文件/函数/命令/验收/回退（plan.md）"
+ },
+ "task_pack": [
+  {"id": "T1", "files": ["services/commerce_metric_expansion/m19_query.py（新）", "tests/commerce_metric_expansion/test_m19_query.py（新）"], "deps": "M19_ADOPTED_FACT_BINDING_V1（67078697…）", "accept": "错 source/rules_sha/run/父身份/维度→连接前具体码；空集约定；多标签>100%；溯源字段；full/June=已签锚", "rollback": "新文件整体移除"},
+  {"id": "T2", "files": ["services/unified_metric_surface.py（新）core8 段", "tests/commerce_metric_expansion/test_core8_equivalence.py（新）"], "deps": "m4_doris_client_cand.CandClient+services/sql/cand/*.sql（零改）+manifest bba39105…", "accept": "core8 对 514 与 8772 旧值逐指标等价（含六月窗）", "rollback": "同上"},
+  {"id": "T3", "files": ["catalog.py/engine.py/cli.py（演进）", "config/metrics/commerce_metric_expansion_v5.json（新）"], "deps": "T1/T2", "accept": "v5=20 枚举；CLI v5 11 项与 v4 同值；M19 经 CLI 出 S1-S4", "rollback": "字节见证恢复三演进文件+移除 v5 config"},
+  {"id": "T4", "files": ["services/commerce_knowledge.py（演进：metric_query 工具）", "api/unified_router.py（演进：GET /api/unified/metrics）", "tests/test_unified_metric_surface.py（新）"], "deps": "T3", "accept": "默认聊天答 M01-M20（含 SQL 溯源）；GET 面 20 卡；错误边界（未知 metric/非法窗口/错 grain）factory0", "rollback": "两演进文件字节见证恢复+新测试移除"},
+  {"id": "T5", "files": [], "deps": "T4", "accept": "8774 自有实例联调（先验空闲）；新旧会话版本钉住核验（旧 conversation 不受 v5 影响）；知识联合问答冒烟（KB 按签名复用——差集如实）；8772 pid 前后一致", "rollback": "停自有 8774 实例"},
+  {"id": "T6", "files": ["docs/implementation/MC-07B/**", "Temp/mc_author/MC-07B/**"], "deps": "T1-T5", "accept": "局部回归绿（完整 48 留发布候选）；报告/清单/停写交 Flash35", "rollback": "n/a"}
+ ],
+ "regression_policy": "局部=本批新测试+变更面模块；完整 48 集中 M6/知识集成后的发布候选——本批不全量重跑",
+ "corrections_disclosed": [
+  "首轮 6 个健康路径为猜测（404）——本轮以源路由 /healthz 替代（保留 404 事实）",
+  "首轮 plan.md §4 父库字面量漏 g（笔误）——正确 commerce_dw_cand_g514423729791（旧件不改）",
+  "首轮『unified_router 或 adapter 二选一』→已定夺双最小面",
+  "首轮 commerce_metric_expansion 误标『原 645 内 managed12』→纠正 MC-owned",
+  "首轮『Pro25 实施』被本轮取代——Flash34 审方案→root 归档→Pro26 实施"
+ ]
+}

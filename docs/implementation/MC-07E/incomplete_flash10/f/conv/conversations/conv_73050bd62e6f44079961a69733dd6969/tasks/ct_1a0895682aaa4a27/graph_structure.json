@@ -1,0 +1,76 @@
+{
+ "nodes": [
+  "__end__",
+  "__start__",
+  "analysis",
+  "planner",
+  "report",
+  "sql",
+  "validate"
+ ],
+ "edges": [
+  {
+   "source": "__start__",
+   "target": "planner",
+   "conditional": false,
+   "label": ""
+  },
+  {
+   "source": "analysis",
+   "target": "__end__",
+   "conditional": true,
+   "label": "failed"
+  },
+  {
+   "source": "analysis",
+   "target": "validate",
+   "conditional": true,
+   "label": "ok"
+  },
+  {
+   "source": "planner",
+   "target": "__end__",
+   "conditional": true,
+   "label": "clarify"
+  },
+  {
+   "source": "planner",
+   "target": "sql",
+   "conditional": true,
+   "label": "ready"
+  },
+  {
+   "source": "sql",
+   "target": "__end__",
+   "conditional": true,
+   "label": "failed"
+  },
+  {
+   "source": "sql",
+   "target": "analysis",
+   "conditional": true,
+   "label": ""
+  },
+  {
+   "source": "validate",
+   "target": "__end__",
+   "conditional": true,
+   "label": "failed"
+  },
+  {
+   "source": "validate",
+   "target": "report",
+   "conditional": true,
+   "label": "ok"
+  },
+  {
+   "source": "report",
+   "target": "__end__",
+   "conditional": false,
+   "label": ""
+  }
+ ],
+ "node_count": 7,
+ "edge_count": 10,
+ "mermaid": "---\nconfig:\n  flowchart:\n    curve: linear\n---\ngraph TD;\n\t__start__([<p>__start__</p>]):::first\n\tplanner(planner)\n\tsql(sql)\n\tanalysis(analysis)\n\tvalidate(validate)\n\treport(report)\n\t__end__([<p>__end__</p>]):::last\n\t__start__ --> planner;\n\tanalysis -. &nbsp;failed&nbsp; .-> __end__;\n\tanalysis -. &nbsp;ok&nbsp; .-> validate;\n\tplanner -. &nbsp;clarify&nbsp; .-> __end__;\n\tplanner -. &nbsp;ready&nbsp; .-> sql;\n\tsql -. &nbsp;failed&nbsp; .-> __end__;\n\tsql -.-> analysis;\n\tvalidate -. &nbsp;failed&nbsp; .-> __end__;\n\tvalidate -. &nbsp;ok&nbsp; .-> report;\n\treport --> __end__;\n\tclassDef default fill:#f2f0ff,line-height:1.2\n\tclassDef first fill-opacity:0\n\tclassDef last fill:#bfb6fc\n"
+}

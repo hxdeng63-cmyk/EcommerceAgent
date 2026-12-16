@@ -1,0 +1,16 @@
+你是前次 DV-01 的 DSH-pro 作者。根据本任务末尾绑定的独立审批与 root 核查，在新目录 docs/implementation/DV-01/revision2/ 和 Temp/dv_author/DV-01/revision2/ 交付修订。先读原报告、真实观测、独立复算、原 D06/D07/M4 实现和本次指出的阻断。请保留所有原版工件及负面记录的字节。复用同一真实 SQL 基线及其独立复算结果，必要时只读补证，勿把复用写成新执行。
+
+把下一阶段写成可直接实现的方案，闭合以下问题。
+
+1. 使用 etl/identity_d06.py 实际规则。物理库名用 dv 前 12 位和显式枚举代次，核明 primary/rehearsal_b 与 D07 allowlist。绑定同一九源、继承版语义和新增转换实现的真实字节 SHA。给出明确可实现的版本化适配路径，说明怎么使装载、transform、DQ10、版本和 release manifest 都认可同一候选。现存 D06 固定路径函数不得宣称可以无改造识别新实现。只写新代码/SQL 的设计，旧 D06 实现与 D04 契约冻结。明确新实现的预期文件及各自职责，排除静默 monkeypatch 或仅改标签。
+2. 隔离构建只能创建独立候选物理库及候选专用验证命名空间。主库和旧物理库的表、视图、GRANT、gate/pointer/journal 不能变。说明怎样用运维只读核对候选视图，处理生产 client 的硬编码白名单与活动版本校验。不要求候选冒充活动版，不能重用直接写 commerce_dw 的 M4 安装器。对同版本重跑、短前缀碰撞和半成品停机给出可测试处理。
+3. 把切换另列一段。预生成 D07/M4 v1/v2 视图、注册表及 M4 corpus/index 与 KB 的版本兼容或明确阻断条件。说明怎么用既有发布和缺失适配形成一套保持读门关闭的切换步骤，包含 D06 五视图之外的对象、跨进程读前后版本、安装器对 open gate 的依赖、journal 与失败回退的全部对象。在一切绑定和真查询通过前不要提前打开活动读门。数据内容指纹、查询版本和历史证据分开存档，不能仅重写指针把旧业务产物冒充新版证据。用合理的可测试检查说明回退如何还原整套可读状态。
+4. 确认 99,441/98,673/768、113 差异与差评 14,494/14,437。bad_d04_good_max=57 表示 MAX 把这 57 笔 D04 差评划为非差评，反方向 0。保留 diagnostics 的旧最大值并说明候选 DDL。明确 547 笔多评论订单，98,673 是所有有评分订单。逐项列明八项现有指标的权威查询、分子分母、粒度与误差边界。其中 M13 用与批准口径一致的订单资格和实际 M4 统计，不用 DWS 中不同分母代替。区分仓库定义与 live DDL，必要时只读获取，配置和授权不变。记录未实际覆盖的分支。
+
+交付新 execution_report.json/.md、design_proposal.json、证据指纹清单及必要的只读材料。报告含 producer_session、actual_turn、ready_for_review、blocking_findings。写完停止。设计修订不执行写 SQL 或候选构建，不切换、不起停服务、不提交 git。独立审批通过后才进入 DV-02。
+
+
+原作者 session-417bdda1-37df-4c0c-a0fb-7da141c99185 CLOSED14，当前实际回合应为 15。
+独立审批 docs/implementation/reviews/DV-01-review-1.json SHA256=0c6f4689fe3002c6907bbb4755aed832f7dbd8051dacce0f0f080d1e6a2fd73d。
+root 拒绝收据 docs/implementation/runtime/DV-01_review1_root_rejection.json SHA256=0faf4b119944aaafc3d8a55b914b7f76e1fd153a979ec7fbda7d01489fefee8c。
+原首版工件 docs/implementation/runtime/DV-01_stopped_manifest.json。证据清单用 evidence_files 和 read_only_inputs_fingerprinted 列表，记录相对 path、bytes、sha256。

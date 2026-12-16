@@ -1,0 +1,80 @@
+{
+  "record_type": "M4-05 integration advisory（辅助只读核查；未实施、不预批 04/05）",
+  "advisory_id": "M4-05-integration-advisory-1",
+  "created_at_utc": "2026-12-04T07:28:00Z",
+  "review_scope": "只读：review_index.py / review_retrieval.py / m4_corpus_client.py / m4_doris_client.py / m4_release.py / M4-05_execute.txt / services/sql/m4_*.sql / cases.json structured_filter / index_pointer.json；零业务 LLM/RAG/embedding/DB 请求；标签未触碰",
+  "current_index_state": {
+    "source": "knowledge/generated/m4/release/index_pointer.json:3-16",
+    "release_seq": 2,
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "binding_sha256": "57ab2c07305f604a5bc7bfdbe92cdaef7a7423e898e32353b0b1c3b1158d3b73",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "expected_counts": {"index_map_rows": 800, "document_count": 800, "dataset_chunk_count": 800},
+    "note": "02 注册表静态 'm4-index-not-loaded' 不是当前版本；当前版本以 index pointer + load_index_mapping 激活态为准；真实维度 1024（01 已证）"
+  },
+  "stats_templates": {
+    "entrypoints": [
+      {"sig": "m4_doris_client.render_template(name: str, params: dict) -> str", "lines": "152-219", "slots_whitelist": "INPUT_KEYS :65-66 = CATEGORY_LIST/PURCHASE_YM/STATE_LIST/WINDOW_START/WINDOW_END/ORDER_KEYS"},
+      {"sig": "m4_doris_client.run_template(name, params, **kw)", "lines": "286-287"},
+      {"sig": "m4_doris_client.execute_m4(sql, *, row_cap=2000, timeout_s=60, registry_dir=None, state_dir=None) -> {sql,columns,rows,row_cap,elapsed_ms,guard,versions,registry_used}", "lines": "222-283", "drift": "前后 D6 快照不一致即丢弃 :257-263"},
+      {"sig": "m4_doris_client.high_precision_rate(bad, rated, prec=40) -> str|None", "lines": "290-297", "note": "rated<=0 → None（empty_cohort_rule）"},
+      {"sig": "m4_doris_client.avg_4dp(raw) -> str", "lines": "300-305"}
+    ],
+    "templates": [
+      {"file": "services/sql/m4_stats_cohort.sql", "slots": ["CATEGORY_EXISTS_CLAUSE", "EXTRA_CLAUSE"], "cols": ["eligible_orders", "rated_orders", "unrated_orders", "bad_1_2_orders", "avg_rep_score_raw", "m13_eligible_orders", "late_orders_full", "on_time_orders_full", "late_rated", "on_time_rated", "late_unrated", "on_time_unrated", "late_bad", "on_time_bad"], "grain": "order 级 delivered 群（rep_review_score_d04 口径）", "lines": "5-20"},
+      {"file": "services/sql/m4_m13_global.sql", "slots": [], "cols": ["base_orders", "delivered_total", "missing_delivered/estimated/time 异常列", "late_orders"], "oracle": "96470/96478/8,0,0/6534（C11 硬断言，勿改）"},
+      {"file": "services/sql/m4_m15_global.sql", "slots": [], "cols": ["orders_with_representative", "avg_rep_score_raw"]},
+      {"file": "services/sql/m4_stats_m13_split.sql", "slots": [], "cols": ["late_group + 同 cohort 列（分组行）"]},
+      {"file": "services/sql/m4_stats_by_month.sql", "slots": [], "cols": ["purchase_ym + 同 cohort 列（月汇总）"]},
+      {"file": "services/sql/m4_stats_global_all.sql | m4_stats_delivered_valid.sql", "slots": [], "cols": ["全局单行 cohort"]},
+      {"file": "services/sql/m4_review_evidence_by_order.sql", "slots": ["ORDER_KEYS"], "cols": ["review_key…index_version（按订单证据）"]}
+    ],
+    "render_support": "EXTRA_CLAUSE 渲染 PURCHASE_YM/STATE_LIST/WINDOW（render_template:180-207）；CATEGORY_EXISTS_CLAUSE 渲染 m4_v_category_member EXISTS 去重（:166-179）"
+  },
+  "candidate_interface": {
+    "sig": "review_retrieval.build_candidates_sql(*, categories=None, states=None, purchase_ym=None, window_start=None, window_end=None, delivered_only=False, late_group=None, limit=1500) -> str",
+    "lines": "74-119",
+    "base_clauses": "e.text_ready=1 AND e.review_score BETWEEN 1 AND 5（:78）",
+    "supported": ["categories EXISTS 去重（:79-88, MAX 8）", "states IN（:89-95, MAX 10）", "purchase_ym= 单值（:96-99）", "purchase_ts 半开窗（:100-107）", "delivered_only→m13_eligible=1（:108-109）", "late_group∈{late,on_time}（:110-113）", "limit 1..1500（:114-115）"],
+    "sig2": "ReviewRetriever.candidates(**filters) -> list[str]（:160-171，execute_m4 row_cap=1500 timeout_s=120，去重）",
+    "frozen_20case_gaps": [
+      {"gap": "score_band bad(1-2)/mid(3)/good(4-5) 无参数", "affected": "全部 10 对", "fix": "e.review_score 区间（raw 口径）——建议 05 本地薄包装或 04 pass 后 root 批准加可选参"},
+      {"gap": "logistics='other'（m13_eligible=0）不可表达", "affected": "P5", "fix": "o.m13_eligible=0 子句薄包装"},
+      {"gap": "月数组", "affected": "无（冻结 case 均单月）", "fix": "不需要"}
+    ],
+    "score_caliber_warning": "候选过滤用 evidence.raw review_score；统计指标用 m4_v_order_scope.rep_review_score_d04（订单 D04 代表评分）+ rep_review_score_dwd_max 仅诊断——两口径不互换（本 800 语料即代表评论行，数值一致但报告不得混写）"
+  },
+  "count_separation": {
+    "rule": "三层分列禁止互当分母",
+    "indexed_candidate_scope": "ReviewRetriever.search coverage {candidates, candidates_indexed, coverage_ratio, scope_statement}（review_retrieval.py:185-187）——≤800",
+    "full_candidate_reviews": "同过滤在 m4_v_review_evidence(_v2) 的 review 级 COUNT（execute_m4/execute_corpus 面）",
+    "order_cohort": "eligible/rated/unrated/bad 一律 §stats_templates 订单级 D04 口径",
+    "text_availability": "候选基线已含 text_ready=1（:78）；覆盖率仅称『已索引候选范围』，不得以 ≤800 当全量分母，也不假造非空覆盖"
+  },
+  "citation_and_consistency": {
+    "evidence_fields": ["review_key", "order_id", "raw_review_score", "doc_id", "chunk_id", "content_sha256", "similarity", "vector_similarity", "term_similarity"],
+    "failclosed_kinds": ["unknown_document", "chunk_mapping_mismatch", "chunk_header_invalid", "content_hash_or_key_mismatch", "evidence_outside_candidates"],
+    "lines": "review_retrieval.py:209-250",
+    "text_not_returned": "正文经 load_verified_corpus（review_index.py:114-182，六重校验 :149-171）rows[rk].sanitized_text 引用；头行剥离由 parse_chunk_content（:65）+ body sha==manifest（:73-76）完成",
+    "snapshot_sufficiency": "search 内 before/after 三方快照（D6+corpus+index，:144-158,:251-252）只覆盖检索调用；05 须在报告级再包 snapshot 对（m4_release.before_after_drift :302；corpus_snapshot :211 / index_snapshot :221），provenance（corpus_version/index_version/dataset_id/d6 dv/seq/binding sha）写入报告 JSON",
+    "snapshot_sources": {"sig": "m4_release.corpus_snapshot(release_dir) / index_snapshot(release_dir)", "lines": "211-233", "sig2": "m4_release.before_after_drift(before, after)", "lines": "302-312"}
+  },
+  "boundaries_and_upgrades": {
+    "empty_candidates": "search 本地短路 request_sent=False+reason（:188-196）；禁止发送空 document_ids；05 报『无索引候选』",
+    "zero_denominator": "high_precision_rate=None（m4_doris_client.py:290-297）+ 契约 empty_cohort_rule",
+    "rated_lt_30": "契约 low_n_rule → exploratory 标记必须呈现；late/on_time 两组各自全组人数与 rated/unrated 分列（late_on_time_display_rule）",
+    "suggested_min_upgrades": ["05 本地候选薄包装：score_band→e.review_score 区间、m13_eligible=0（other）——不动审中 04 文件", "报告模板 exploratory/组 n 字段", "月数组 IN 仅当未来需要（冻结 20case 不需要）"],
+    "not_needed": "不重建 800 索引；不改 02 已批文件/视图；不要求完整 API/UI/LangGraph/M5"
+  },
+  "reusable_ids_and_oracle": {
+    "retrieval_smoke": [
+      {"pair": "P1", "filter": "bad/late/2018-03", "candidates": 16, "relevant": 2},
+      {"pair": "P4", "filter": "bad/on_time/2017-11", "candidates": 10, "relevant": 5},
+      {"pair": "P8", "filter": "good/late", "candidates": 25, "relevant": 4}
+    ],
+    "source": "docs/implementation/runtime/M4_semantic_label_support/cases.json（冻结标签，只消费不改）",
+    "crosscheck": "SQL 候选数应与冻结候选数一致（同 800 语料宇宙），不一致 fail-closed",
+    "stats_smoke": "18-case oracle（m4_oracle_crosscheck C11）+ m4_m13_global/m4_stats_m13_split/m4_stats_by_month 交叉求和；仅引用已发布 oracle 值，不生成新企业事实，不先写业务报告"
+  },
+  "non_claims": "未实施建议；不预批 04/05；04 审中（hub4/sessionc9，主 pro closed turn3）不触碰其所有权文件；labels/expected 未改"
+}

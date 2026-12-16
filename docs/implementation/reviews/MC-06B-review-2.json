@@ -1,0 +1,128 @@
+{
+ "stage": "MC-06B",
+ "review_id": "MC-06B-review-2",
+ "verdict": "pass",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 32,
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_actual_turn": 22,
+ "report_sha256": "715db5dd649a50b5c6b527939871804f2b7bf06b3799b42b37e8f8d0cf0727c9",
+ "stopped_manifest_sha256": "c208d2d709e629e5fefbe8b048ad535aee44c3c1aa81a25046ce9112e0197d60",
+ "new_execution_grant_issued": false,
+ "this_revision_db_writes": 0,
+ "m19_facts_materialized": false,
+ "recovery_tested": false,
+ "m19_implemented": false,
+ "local_default_metric_coverage": "8/20",
+ "local_release_approved": false,
+ "production_deployment_required": false,
+ "prior_state_note": "此前 DDL executed=true 与旧 grant issued=true 仅作历史（attempt1 已耗尽）；本轮零数据库写入。审批通过只允许 root 再签新 grant——尚非 MC-06B 事实验收通过。",
+ "scope_note": "差异审 revision2 生成器 SQL 方言修复与新 plan（actual32；作者 actual22 CLOSED22）。严格只读 SELECT/SHOW/EXPLAIN；不运行 FakeDb execute/旧模拟 harness/状态矩阵；不创建未来 canonical 目录；新 run 未使用。规则信号非人工 gold；M19 查询尚未实现；候选 11/default 8/20。",
+ "checks": [
+  {
+   "id": "V1_bindings_and_35_manifest",
+   "action": "重算 revision2 报告/清单/新 plan SHA；逐项实算 35 项；root 拒收（294478c4…）与源授权（8927cd51…：两路径演进授权）核对",
+   "result": "pass——35/35 相符 0 缺漏；producer CLOSED22、reviewer CLOSED31→actual_turn=32",
+   "evidence": "本轮 pwsh 哈希输出"
+  },
+  {
+   "id": "V2_generator_diff_dialect_only",
+   "action": "实码核生成器 diff：旧 vs 新 plan 语句 SHA 逐条比较；源码（剔除注释行）不含 `) x(rk` 别名字面量、含外层 x.列 引用形态；规则 SHA/父 DV 不变",
+   "result": "pass——insert_select 变更（5d29c450…→e4d863f9…）、ddl_create_database SHA 逐字节不变（bfb69148…）、ddl_create_table 因新对象变；新 plan 由修复生成器产生（assemble_and_validate.py 从草稿 build_plan 提取，非手改）；规则/资格/多标签/版本语义不变（谓词构造零改动——规则谓词调用一致）",
+   "evidence": "Temp/mc_review/MC-06B/review2/independent_r2_verify.json A_diff 段（脚本 3c783c7c…/结果 e08490ec…）"
+  },
+  {
+   "id": "V3_new_plan_select_body_real_readonly",
+   "action": "独立从新 plan 提取实际 INSERT 的 SELECT 体（新方言外层 x.review_key/x.theme 引用）→ 真实 Doris 只读运行",
+   "result": "pass——**5,391 对 / 5,079 DISTINCT 键 / rowset hash=17979475d27d…（逐位命中预期与 Flash29 独立原件）**；June 资格=1,428（父候选最小计数，未重扫正文）；全部仅 SELECT（零写）",
+   "evidence": "independent_r2_verify.json B_readonly 段"
+  },
+  {
+   "id": "V4_plan_bindings_complete",
+   "action": "核新 plan 绑定面：新 12 hex run（0b5eedc0ffee）/新表 dwd_rt_rc2_0b5eedc0ffee/新 label/三模块代码 map/规则/合同/父 manifest/physical（1b18deb8…）与 canonical（a63e6fd1…）plan SHA 分列/每语句 SHA/execution_output_dir",
+   "result": "pass——全部绑定在档且物理 SHA 与任务给定一致；计划不自授写权限（grant 字段清单内嵌待 root）",
+   "evidence": "m19_execution_plan_0b5eedc0ffee.json (1b18deb8…) + independent_r2_verify.json A_diff"
+  },
+  {
+   "id": "V5_old_failed_state_and_boundaries",
+   "action": "核旧失败态保留与边界：旧表仍 0 行/旧 journal 尾不变（statement_executed×2→execute_error，df32a067…）/旧 READY 不存在/新表与 canonical 目录不存在/本轮零写",
+   "result": "pass——旧失败态逐字节保持；新 run/表/label/输出目录全部未创建；两 mock 旧字节事件与隔离 19 件保留",
+   "evidence": "independent_r2_verify.json C_bindings 段 + 本轮哈希"
+  },
+  {
+   "id": "V6_tests_and_frozen_invariance",
+   "action": "运行新模块单测 32（scratch 自有）；核冻结不变",
+   "result": "pass——32/32 OK；revision2 两 mock/旧 canonical journal/attempt1 记录/前审批字节全部保持；root 已签 legacy 复用（294478c4…）——报告未声称重新哈希全部 11342",
+   "evidence": "Temp/mc_review/MC-06B/review2/unittest_r2.log (cad9a0ab…) + 本轮哈希"
+  }
+ ],
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  "作者组装脚本首版 2 列解包缺陷（实际 11 列）已修并如实保留；验证靠真实只读 SQL+完整行集（无新镜像测试）。",
+  "execution_output_dir 指向 canonical 公式（本轮实测 absent）——新 grant 须按该精确目录绑定。",
+  "June pair=147 仍需实际事实再核（沿 MC-03 supplement/root 52c69545 前提）。",
+  "旧 grant（5e0e3808…）已耗尽；本轮无新写 grant——此 pass 仅允许 root 再签新 grant，非 MC-06B 事实验收。"
+ ],
+ "data_construction_prerequisites": [
+  {
+   "metric": "M19 投诉主题占比",
+   "status": "revision2 生成器方言修复+新 plan（0b5eedc0ffee）过审；DDL/DML 本轮零执行（m19_facts_materialized=false）",
+   "remaining": "root 按新物理 plan/新代码 SHA/新 run/精确输出目录签发新精确执行 grant → 真实构建+故障恢复（Pro23）→ 独立事实验证（Flash33）"
+  }
+ ],
+ "limitations": [
+  "本审批仅覆盖 revision2 差异（生成器方言 diff+新 plan 只读验证）；不运行 FakeDb execute/旧模拟 harness/状态矩阵；不创建未来 canonical 目录。",
+  "审批通过≠M-19 事实验收：m19_facts_materialized=false、recovery_tested=false、m19_implemented=false；旧失败空表/journal/attempt1 原件永不冒充新成功。",
+  "本机默认入口 20/20、真实检索、M6/M7、版本组合与回退仍必做；DV-04 release hold 不变；规则覆盖非客观投诉发生率、未识别≠无投诉。",
+  "8 主题/June 旧基线按同 SHA 引用未重扫；未跑旧 67 全家；无凭据/原评论输出（仅计数/列/SQL 参数/哈希/摘要）。",
+  "写入仅 docs/implementation/reviews/MC-06B-review-2.{json,md} 与 Temp/mc_review/MC-06B/review2/**；JSON 程序生成、严格无重复键、指纹键为真实相对路径、值全实算纯 64 hex。"
+ ],
+ "fingerprints": {
+  "docs/implementation/MC-06B/revision2/execution_report.json": "715db5dd649a50b5c6b527939871804f2b7bf06b3799b42b37e8f8d0cf0727c9",
+  "docs/implementation/MC-06B/revision2/execution_report.md": "3054bab5f4b70223bf42ea898e562e9ce5a34124e8b599443ec60d7f16ca1ec5",
+  "docs/implementation/MC-06B/revision2/evidence_manifest.json": "7fb5695fdddcef55ed48abb715753d7f5515115d8e7b8f5911ffefb5a4dee6df",
+  "docs/implementation/MC-06B/revision2/evidence_manifest_post_check.json": "4b3de942fbb23ffd4b727ad9c4b03fde8741aad6ef070d9cf21fac3d9733a49c",
+  "docs/implementation/runtime/MC-06B_stopped_manifest_r2.json": "c208d2d709e629e5fefbe8b048ad535aee44c3c1aa81a25046ce9112e0197d60",
+  "docs/implementation/runtime/MC-06B_stopped_manifest.json": "cd3b46b3e9be8c80b88e6ab607eb881c4ed14bce08d708caaee54c914809c429",
+  "docs/implementation/runtime/MC-06B_revision2_source/manifest.json": "8927cd5139c1be835aee073e67a5a9d97ab60d780dfeaacd2fae19fcc38d7cb6",
+  "docs/implementation/runtime/MC-06B_review1_root_rejection.json": "294478c459f056ebc2cd77c9d4f795547d93cc4e8749fe2fe2ed0a6b4a7eaae0",
+  "docs/implementation/runtime/MC-06B_exact_execution_grant.json": "5e0e38086e5b6a2d4ebe298832c2689db7b4d831babb68818489b1b337da9b53",
+  "docs/implementation/runtime/MC-06B_scope_and_ownership.json": "a1fc46930b83dc8cf65c27ef55173f86237c94892ae43bf44aed35204e5bf427",
+  "docs/implementation/reviews/MC-06B-review-1.json": "a764949b2577a183aecb951bcbba905254699143aa31a829a463e8773e33ba07",
+  "docs/implementation/reviews/MC-06A-review-3.json": "2df375e26c71c847f234db5badc28c771951933ea21de8b8944f68e847191253",
+  "docs/implementation/runtime/MC-06A_root_adoption.json": "0f8b5eac33db182e9374e6fe383e087d006d3bd35adabb7985a1c030e6453e8b",
+  "Temp/mc_author/MC-06B/revision2/m19_execution_plan_0b5eedc0ffee.json": "1b18deb8b9d207e98695a7e8bcbe779cafa93ad3171c4a40ea3de3c76b8374ae",
+  "Temp/mc_author/MC-06B/revision2/assemble_and_validate.py": "be39f4592fe139049b7ed00561421102b1fc692b9ec3fbe3e410c88553f9f681",
+  "Temp/mc_author/MC-06B/revision2/assembly_and_validation.json": "0b10ea49b2a26b583fdb67691808896f79b4bc87e1ff3da08276eabac3ba6727",
+  "Temp/mc_author/MC-06B/revision2/source_freeze.json": "72baef4581d94e7368504c373b9b3ef93f15864b837b0698ee21e9ac3a30ecce",
+  "services/commerce_metric_expansion/m19_rules.py": "0c7604cf55b1fe407fc30bda0feb30cb278d3187296bf2edf1601808e0ce37eb",
+  "services/commerce_metric_expansion/m19_rules_build.py": "e94465288a50f53a30a97f6af8100043a4d0bdfcc7f9bffdb34ee379a66d7087",
+  "services/commerce_metric_expansion/m19_bootstrap.py": "a1df3ccea3622c5e5515d728945fb1f0fe4aa5ea7512e45168f59de934361bd6",
+  "services/commerce_metric_expansion/catalog.py": "3e7fd7b5f56c183e60f70f2da51737e5a9347efc07921a626f7f5eb0f6abd684",
+  "services/commerce_metric_expansion/engine.py": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+  "services/commerce_metric_expansion/cli.py": "4409f00825b5ae55ef7d97d6de7a2a3320035b0166143bdaece5bf0abb77d138",
+  "tests/commerce_metric_expansion/test_m19_rules_build.py": "93a3ea76c09cb55f76dfbcf8f0383e93a250795dd19622e92018aec3feda577a",
+  "tests/commerce_metric_expansion/test_engine_and_catalog.py": "ec56384b2b58784cfbea428db9c4d0de353fd2b58a827fa44b51bd29d26e6675",
+  "tests/commerce_metric_expansion/test_state_customer.py": "c30ac539cbcca2e579461c75f7626882779748608c4b61158e98ca15e779924c",
+  "tests/commerce_metric_expansion/test_logistics_reviews.py": "478f360f273efc996c279de08ca8888b5a32ecee1a10211d9ee854ac7274a525",
+  "tests/commerce_metric_expansion/test_payment_share.py": "e8b03ac03ab359a8a0bfb0aafe29506c7fdf2d99053cfc3911aa4f17e1ea2c95",
+  "tests/commerce_metric_expansion/test_mc04_precision_and_provenance.py": "f13cb1ca98975594042d55ac3be1c2504236d67856418394570222b099a6dc09",
+  "config/metrics/m19_complaint_rules_v2.json": "2127d8d5a6d0a9893a720a095d1b65bb327496a21e35a7903e510aa2dfee3250",
+  "config/metrics/m19_implementation_contract_v1.json": "2729b705bdfc06688c856ee5e0941604bf6515a7ce6cfb842e72bcdc8aaf8972",
+  "config/metrics/commerce_metric_expansion_v4.json": "51694667dd54eefd8e49314f620322f86baea703b26f6999fa4434f09f065b2e",
+  "config/metrics/commerce_metric_expansion_v3.json": "7c9d8a5b649da697d9ba5fac028b53f92be440f2d92ea1a1617f6c0f20442fcf",
+  "config/metrics/commerce_metric_expansion_v2.json": "cbca73348b28c060e2a7a11dc1522db0cff6eac3696ea434ffee9c1d217e3274",
+  "config/metrics/commerce_metric_expansion_v1.json": "ee4251e0ced7fb653ce9e0b1f11da70e5f16ef8e06368a67d5dfcf72ce361a18",
+  "docs/implementation/MC-01/revision3/metric_contracts_v2.json": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+  "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "技术文档/CommerceAgent_V1.0.0_开发机交付与验收约定_2026-12-14.md": "fb907d8ec5e00bafa424a4592ec365062ea9c110555f39de81f558ea6fec7d1b",
+  "Temp/mc_author/MC-06A/revision4/m19_execution_plan_0dd06a6c0f0f.json": "5e79cc3cf052fcbf113ffba7ea0dae743d5b2036cc0c8c75644dfc4d383b8493",
+  "Temp/mc_author/MC-06A/exec/run_0dd06a6c0f0f/journal.jsonl": "df32a067aa51ef85115cae72344ad55fcf7955f7f9d7e1e1197b56c91277ecac",
+  "Temp/mc_root/MC-06A_review3_simulation_pollution/incident.json": "a9ae550e6674695769338add7290fe5294762dc5c8bab5a79c1fb39f51c1e54f",
+  "Temp/mc_review/MC-05/review2/independent_semantics_recount.json": "84e3f37fc42def1a588342f754feca622fe2e442f0bbec1f1ac5da2ef7cc30b9",
+  "Temp/mc_review/MC-06B/review1/independent_readonly_verify.json": "e85d9c54322bd5eefaa1eb3efe029ffe1e563dd646bae291c50e35c186aacfe0",
+  "Temp/mc_review/MC-06B/review2/independent_r2_verify.py": "3c783c7c4112eee9cb2e19706230d9804758e1485f4f3903e4be5e18cd4f3e39",
+  "Temp/mc_review/MC-06B/review2/independent_r2_verify.json": "e08490ecb0237c244ed830675e2b8de8c5fe56092db3617bd6df198e9342b85d",
+  "Temp/mc_review/MC-06B/review2/unittest_r2.log": "cad9a0ab7fb967d9bc315b9929cbbbf5060e2c054f6a3d88f5c8f30c603a6c7d"
+ }
+}

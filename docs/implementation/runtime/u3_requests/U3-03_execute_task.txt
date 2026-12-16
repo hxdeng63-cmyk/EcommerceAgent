@@ -1,0 +1,35 @@
+继续同一原生 DSH-pro session-417bdda1-37df-4c0c-a0fb-7da141c99185，上一实际CLOSED6，本任务预计actual7。U3-02已由同一独立Flash actual4正式pass并root签收，当前U3 2/4。现在只实施U3-03：RT03/RT10数字投影和与真实交付一致的最终文案。你不是唯一Agent，不回滚他人修改，不自批、不推进下一项。
+
+先读 docs/implementation/runtime/u3_status.json、U3-02_root_adoption.json、U3-03_pre_dispatch_snapshot/manifest.json；完整性用 .venv/Scripts/python.exe -B -X utf8 ops/dsh/u3_gate.py。历史U1/U2裸checker针对旧源版本，不修改旧台账/检查器来抹平合法演进。
+
+目标（先读实际失败原件再决定最小改动）
+1. 原 evaluation/unified/results/formal_20261212T131922/case_U1B-RT-03.json：全期Top-N真实Report已存在，但API guard为verification_failed，数字展示缺失。依据实际guard问题、已SHA绑定Report的查询名/fixed_params/执行块/SQL信息补齐全期范围和投影。不能把缺少月份一律当full_period，不能退回最大月份，不能用未SHA绑定plan.json或用户问句猜实际统计期。原月度/跨月类别行的时期防篡改必须保持；元数据不足仍诚实不可验证。
+2. 原同目录 case_U1B-RT-10.json：真实Report的M13有904/7288/0.1240395170，但API原先无M13数字卡。请从实际Report字段确认分子/分母/精度，新增正确M13投影及明确中文标签。M13分母是有效配送日期订单，不是M16的rated_orders，也不自动等于cohort population。允许按源字段4dp展示约12.40%，不得伪造更高精度或偷换分母。
+3. 已验证经营报告/数字已交付时，最终主文案不得仍说“报表未包含数字/无法转述”或给错误的output/conversations路径。可基于已通过guard的结构化数字、真实任务状态、实际Report引用生成确定性交付摘要；原公开模型转述可保留诊断记录，不把错误草稿当主答复。任何子能力失败/部分完成/guard失败都须如实反映，不能有部分数字就宣称全部成功。混合请求的真实背景来源URL/日期及相关性边界保留，不扩大数字白名单、不掩盖失败。
+
+关键边界（前两项修复经验必须沿用）
+- 所有新增cohort metric/component必须按身份进入严格来源域校验，不依赖调用方source_field前缀决定是否校验；改指非cohort任意字段也必须拒绝。component/source_field/unit/value/报告SHA/完整scope/period一一对应。
+- M13 ratio仍是ratio；count只用于明确定义的numerator/denominator组件，不能全局放宽。M13只核自身必要守恒关系；不要要求合法M13工件必须同时具有无关M16字段，也不要让M16因缺M13字段误失败。
+- categories/states/months/半开window等实际统计限定完整绑定、缺项/多项/清空/改值拒绝，窗口不冒充full_period。评论检索专用筛选不能伪装成统计SQL条件。
+- 全期Top-N的类别金额和整体金额区分；不能要求Top5之和等于全类别总额。若展示贡献率，分母必须是实际完整总体；题目只问金额时不额外发明比率。
+- 不改真实SQL、原指标口径、底层数仓/视图、旧case/oracle/scorer/正式结果。原20编码仍8/20；M13组件不是新增编码覆盖。
+
+允许演进7个既有文件（旧字节已root归档）
+agent/unified/catalog_ext.py（仅必要的可信范围元数据/既有接缝适配，不新增SQL）
+services/unified_commerce_adapter.py（仅必要的既有fns/报告元数据适配）
+services/unified_report_projection.py
+services/unified_fact_guard.py
+services/unified_runtime.py
+services/unified_response.py
+static/unified/app.js
+可新增 docs/implementation/U3-03/**、tests/test_u3_03*.py、evaluation/unified/u3_03*.py 或u3_03/**、agent/unified/u3_03_*.py、config/metrics/commerce_metrics_u3_03*.json、Temp/u3_impl/U3-03/**、output/u3_03/**。其它旧文件如真需改动，先给root精确原因并停写待授权。
+
+禁止修改：保护645、原Graph/Planner/schema/contract/SQL模板/数据层、预算/phase gate/安全策略、旧审批/已存证报告/旧原件/root台账、全局provider/model。旧8772/Doris/RAG/DSH不可起停或写入；不commit/push。
+
+验收
+A. meaningful离线回归覆盖明确全期/明确月度/跨月、缺失或被篡改元数据不误判全期、类别行来源与单位；M13分子/有效分母/率、零分母诚实不可用、count/ratio与非cohort来源拒绝、完整scope；合法M13-only与M16-only工件互不依赖无关字段。主答复对成功/部分/失败如实，错误模型文案不能覆盖已核验事实。回归原U3-01 20项与U3-02 15项，旧测试不改。
+B. 固定新源版本后，通过默认API真实跑RT03/RT10原业务题，输出已发布核心数字、正确全期/月份和M13单位；真实SQL/Report/请求/响应/指纹关联，不能只看原scorer绿灯。至少独立只读SQL或原CSV重算Top-N与M13分母。
+C. 真正默认页面至少展示一次M13或全期Top-N正确数字/标签和真实最终文案；另有一次默认混合请求证明经营数字与研究来源同轮展示且文案无“缺数字/假路径”矛盾。可在同一合法thread复用现有成功任务以控制开销，不能跨会话借数据。
+D. 所有控制fixture与真实模型/SQL成绩分开。少量串行glm-5.4进程模型，输出目录每次独立，保留全部失败/部分/重试。真实运行前绑定生产和新工具源SHA，运行期间不写源；修复换新namespace/重启加载。纯guard/formatter修订可重验既有真实工件，但必须如实区分版本，不能谎称旧真实运行已使用新代码。
+
+只用既有8774启动器测试，output/u3_03/**独立conversations/runtime。停止自己8774并确认future收尾后写 execution_report.json/.md（stage、producer_session、actual_turn、ready_for_review、changed_files、test_results控制/真实分列、evidence_manifest、limitations、blocking_findings），停写CLOSED等待同一Flash下个actual5审批。禁止无效read_mcp_resource循环，Method not found不重复。

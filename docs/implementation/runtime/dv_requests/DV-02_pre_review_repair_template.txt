@@ -1,0 +1,12 @@
+你是同一原生 DSH-pro，DV-02 首轮已 CLOSED18。root 在送独立审批前进行核查，尚未派发 DV-02 Flash。按用户已确认的精简约定，完成以下定点修订后一次送审，复用未变化的旧基线，不重跑完整48例或全套旧测试。
+
+先读 技术文档/CommerceAgent_V1.0_必做范围与精简执行约定_2026-12-13.md 和本任务末尾 root preflight 记录。原 DV-02 报告与运行证据、旧 manifest/log/source freeze 不得改写。新版交付写 docs/implementation/DV-02/revision2/**、Temp/dv_author/DV-02/revision2/**。你继续拥有 etl/dwd_rep_d04/**、新增候选 client/templates/tests 的修改权，源码原字节已由 root 归档，当前生产/历史保护文件和 active 仓库禁止修改。
+
+需要修复并真实核验的具体问题如下。
+
+1. evidence_manifest.json 中 u3_gate_final.json 的 SHA 与现文件不符，root 绑定脚本已在派发 Flash 前阻断。确认没有写完清单后又改证据，最终报告使用修订2证据清单，清单最后生成，逐项实际字节比对后才停写。报告陈述要与已验证范围一致，不能一面写八项全部一致一面 M11.equal=null。
+2. M11 目前只说明同一 bridge 连续两次 transform 一致，未对照 active 同月品类金额、份额和排名。请用原已批准 D07 SQL 的实际语义对修订候选做直接只读聚合（不必安装任何新生产视图），逐月×品类比较 active 已批准视图，金额/分母/并列排名与 NULL/未译品类处理一致。M04 可直接从同一批月汇总复算并与 active 对照。保留 SQL、全结果/可复算差异摘要，不拿“同源”推断结论。
+3. load_ext.py rounds>1 当前直接构造 {"Status":"Label Already Exists","ExistingJobStatus":"FINISHED"}，这是自行生成的成功回执。删除该分支，所有支持的轮次都走真实 FE 返回或真实事务状态查询并独立记录，无法支持就明确拒绝 rounds>1。当前 DQ10 两次独立 --rounds 1 的真实结果可按原 SHA 复用作历史，修订源后的本轮需要真实执行对应的新候选幂等核验。label 必须与实际 db、chunk SHA 和完整版本/实现契约对应，同源不同转换或枚举代次不得错误跳过。
+4. 22 张其它表从 commerce_dw live SHOW CREATE 复制，仅在 db_setup.main_live_ddl_sha256 记账，当前 identity 仍绑定旧 DDL 文件，无法约束实际物理结构。将实际使用的全部候选 DDL/SQL 输入在写库前规范化冻结到本阶段新 sidecar，显式纳入 identity 或完整强校验链。创建后逐表 SHOW CREATE 确认与冻结计划语义一致。重跑也要校验现有候选实际结构而非见表存在就跳过。拒绝多表/少表/未知结构或 DDL 漂移，相关负向测试要实际覆盖。保留主库/旧候选原样，不放宽生产权限。
+
+修订源导致新 dv/候选库时只创建唯一的新派生候选库。构建和日志输出根目录支持显式本轮 revision2，避免覆盖原日志。旧库不删除。同一候选一次真实装载、对应幂等和两次转换、八指标 SQL、受影响边界测试完成即可，不要重复无变化旧基线。保留最终源码在构建前后相同 SHA。修订报告 execution_report.json/.md 给 producer_session、actual_turn（预期19）、ready_for_review、blocking_findings，旧失败按真实情况引用。若有真实阻断，停写具体报告，不声称通过。完工停写，root 将交同一 DSH-flash 独立审批。

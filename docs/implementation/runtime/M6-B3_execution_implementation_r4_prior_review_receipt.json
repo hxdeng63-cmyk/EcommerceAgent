@@ -1,0 +1,234 @@
+{
+  "stage": "M6-B3",
+  "authority": "root",
+  "record_type": "prior_review_dependency_receipt",
+  "at": "2026-12-16T11:17:13+08:00",
+  "status": "verified_native_review_available",
+  "reviewer_session": "session-cc8eb927-dd3c-4f36-b519-df74dcfee266",
+  "actual_closed_turn": 8,
+  "producer_actual_closed_turn": 7,
+  "interrupted_actual_turn": 7,
+  "native_verdict": "fail",
+  "review_path": "docs/implementation/M6-B3/independent_execution_implementation_review_v1/review.json",
+  "review_sha256": "36ac3a273487d35552dfbd0b5324aba8ece7902822e5604db5aaff150164d1ec",
+  "root_disposition": "docs/implementation/runtime/M6-B3_execution_implementation_review1_root_disposition.json",
+  "root_disposition_sha256": "f78af23e9ff4c72be2c478820c2d57b66c45fc63857dd57f3a379aa34c1cdd6e",
+  "verified_peer_fingerprints": 107,
+  "stopped_manifest": "docs/implementation/runtime/M6-B3_execution_implementation_stopped_manifest_r3.json",
+  "stopped_manifest_sha256": "aae1640741f920b954713d4c5f070f3e040b19f3c0a5452f0649a1afac039824",
+  "blocking_findings": [
+    {
+      "id": "B-1",
+      "severity": "high",
+      "domain": "delivered operator (IC1/IC3/IC4)",
+      "title": "No executable operator chain is wired: m6_execute_cli.main refuses unconditionally with actual_execution_not_authorized even after an anchored grant approves and the plan validates; no writer/reader/RF client is constructed and no driver is called",
+      "source": "root observation 1 (replayed and confirmed independently)",
+      "evidence": {
+        "static": {
+          "ok": true
+        },
+        "emulated_non_null_registry": {
+          "exit": 2,
+          "code": "actual_execution_not_authorized",
+          "stdout": "{\"record_type\": \"M6-B3 execution CLI\", \"phase\": \"execution_implementation\", \"revision\": 3, \"producer_session\": \"session-c77b0dfa-e892-458b-9dc0-ae5e717486b6\", \"actual_turn\": 7, \"cmd\": \"load\", \"execution_approved\": false, \"actual_execution_authorized\": false, \"metadata_execution_approved\": false, \"ragflow_execution_approved\": false, \"status\": \"REFUSED\", \"code\": \"actual_execution_not_authorized\", \"d"
+        },
+        "author_disclosure": "NOTHING executed: no DB/RF/profile/DDL/DML/GRANT/admin/model call; no real registry/authority/owned receipt"
+      },
+      "impact": "the phase's acceptance condition (a complete controlled initialize/load/index/map/publish operator that CAN run under a valid future permit, proven on an isolated positive adapter) is not met: a future root permit could not use the delivered CLI without further code. Zero real IO is correct for this phase, but an unconditional phase refusal cannot stand in for the missing operator.",
+      "required_repair": "wire main(): build writer/reader/RF clients from the new profiles under the anchored permit, call the executor (apply_load / index orchestration / map load / publish) and keep the registry/expiry gates BEFORE each mutation; keep the zero-IO refusal only for the absent-permit case"
+    },
+    {
+      "id": "B-2",
+      "severity": "high",
+      "domain": "RF index orchestration (IC4)",
+      "title": "No RF batch orchestrator exists: upload -> async_parse -> poll -> per-doc chunk proof -> index-map INSERT -> receipt is not implemented anywhere in the executor services or CLI; the executor never calls the RF SDK, and the only RF-calling code is the retained legacy m4_build_index._build_chunks copy without MutationGate, plan binding or pagination rules",
+      "source": "root observation 2 (replayed and confirmed independently)",
+      "evidence": {
+        "rf_sdk_calls_in_executor_services_and_cli": {},
+        "orchestrator_candidates": [],
+        "legacy_copy_calls": {
+          "m4_build_index.py": [
+            "list_documents@181 in _list_all_docs",
+            "upload_documents@208 in _build_chunks",
+            "list_chunks@273 in _build_chunks",
+            "list_chunks@338 in _build_chunks",
+            "async_parse_documents@233 in _build_chunks",
+            "list_chunks@292 in _build_chunks"
+          ]
+        },
+        "run_fixture_calls": [
+          "load_execution_plan(",
+          "require_grant_for_plan(",
+          "build_load_plan(",
+          "apply_load("
+        ],
+        "author_tests": {
+          "ok": true
+        }
+      },
+      "impact": "IC4 (list-only pagination with unique actual IDs, batch subset vs cumulative, one-chunk proof, MutationGate before every RPC incl. async_parse) is implemented only as passive helpers tested with synthetic lambdas; no code path performs the 22-batch indexing, the <=3 probe, or the map/receipt writes. run_fixture's docstring claims the RF and release chain; its body stops after apply_load.",
+      "required_repair": "implement a batch orchestrator that, per batch, passes MutationGate('upload'/'parse'/'load_index_map'), uploads with the planned doc names, parses, polls with expiry-aware read-only after expiry, enumerates chunks via paginate_unique/prove_one_chunk, writes the version-keyed map rows through the writer adapter, verifies through the reader, and persists receipts; test it on a fake RF store end to end"
+    },
+    {
+      "id": "B-3",
+      "severity": "high",
+      "domain": "provisioning (IC8)",
+      "title": "The only profile writer and the only profile reader in the candidate disagree: run_provisioning writes target={db,tables} while load_m6_profile requires target.parent_db/parent_data_version/parent_manifest_sha256, so a provisioned reader/writer profile is rejected (TARGET_INVALID) by the metadata factory",
+      "source": "root observation 3 (profile/target compatibility) — confirmed independently",
+      "evidence": {
+        "ok": true,
+        "observed": "TARGET_INVALID"
+      },
+      "impact": "even if B-1/B-2 were fixed, the provisioned identities could never connect; the writer/reader chain is not adaptable to the real factory as delivered.",
+      "required_repair": "make provisioning write the full target block (db, tables, parent_db, parent_data_version, parent_manifest_sha256 from the approved plan's dw_parent) and the plan sha the factory expects; add a positive fixture that feeds a provisioned profile into make_reader_factory/make_writer_factory with an injected connector"
+    },
+    {
+      "id": "B-4",
+      "severity": "medium",
+      "domain": "provisioning SQL (IC8)",
+      "title": "CREATE USER ... IDENTIFIED BY '%s' wraps the mysql.connector placeholder in single quotes; the connector already quotes a bound str, so the statement sends ''<pwd>'' (two literals) — CREATE USER fails or sets an unintended credential; GRANT/SHOW text and parsing are otherwise canonical",
+      "source": "root observation 3 (quoting) — confirmed independently by static reading; NOT executed against a connector/server",
+      "evidence": {
+        "ok": true
+      },
+      "required_repair": "use IDENTIFIED BY %s (unquoted placeholder); verify with a fake cursor that the bound parameter arrives once, unquoted by the caller"
+    },
+    {
+      "id": "B-5",
+      "severity": "medium",
+      "domain": "apply_load robustness (IC3)",
+      "title": "Refusals raised at the second batch_guard(cur) of a batch (m6_review_execution_v2.py:181-182, outside the try) and raw writer exceptions escape apply_load; the caller gets an exception instead of a state with the receipts of already-loaded batches",
+      "source": "reviewer finding (interrupted turn)",
+      "evidence": {
+        "second_guard_expiry": {
+          "ok": true,
+          "observed": "expired",
+          "rows_written": 3
+        },
+        "writer_exception": {
+          "ok": true,
+          "observed": "RuntimeError"
+        },
+        "controlled_case_for_contrast": {
+          "ok": true,
+          "status": "stopped_expired"
+        }
+      },
+      "impact": "IC3 requires 'failed readback/batch stops unpublished, receipts retain true attempt states'; an expiry or adapter failure at the second guard or inside the writer loses the receipt trail (3 rows were already inserted and unpublished in the reviewer's probe).",
+      "required_repair": "move the second guard inside the try and wrap writer_exec/reader_exec calls so every failure yields a controlled state with receipts; add tests for expiry at the second guard and for writer exceptions in a later batch"
+    }
+  ],
+  "non_blocking": [
+    {
+      "id": "NB-1",
+      "severity": "low",
+      "title": "IC8 sys.path: FIXED — no candidate module (incl. review_evidence_514, m4_release) inserts any path at import in mixed order; the author's r2 order-dependent selector assertion can no longer fail for that reason",
+      "evidence": [
+        [
+          "__init__.py",
+          []
+        ],
+        [
+          "commerce_knowledge_v2.py",
+          []
+        ],
+        [
+          "knowledge_bundle_selector.py",
+          []
+        ],
+        [
+          "m4_release.py",
+          []
+        ],
+        [
+          "m6_authority_v2.py",
+          []
+        ],
+        [
+          "m6_corpus_v2.py",
+          []
+        ],
+        [
+          "m6_review_execution_v2.py",
+          []
+        ],
+        [
+          "m6_review_metadata_v2.py",
+          []
+        ],
+        [
+          "m6_review_provisioning_v2.py",
+          []
+        ],
+        [
+          "review_evidence_514.py",
+          []
+        ],
+        [
+          "m6_execute_cli.py",
+          []
+        ],
+        [
+          "m6_reviews_cli.py",
+          []
+        ]
+      ]
+    },
+    {
+      "id": "NB-2",
+      "severity": "low (process)",
+      "title": "Author's 2 failed child launches + final in-process 52 pass are preserved honestly; the fixture-profile ACL path launches a nested icacls OS subprocess per profile (2 per provisioning run, also from tests) — any real run counts them toward the child budget",
+      "evidence": {
+        "author_report": 2,
+        "icacls": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "NB-3",
+      "severity": "info",
+      "title": "Plan binding, load planning, readback, resume, pagination helpers, one-chunk proof, MutationGate, release payload binding, trust anchor and publish_version_dir behave correctly on reviewer fixtures (see dispositions); these are primitives, not an operator",
+      "evidence": {
+        "legacy_build_index_rf_path_is_unreferenced_by_candidate_main_and_has_no_mutation_gate": true,
+        "no_rf_batch_orchestrator_function_exists_in_executor": true,
+        "cli_main_never_reaches_a_driver_after_grant_and_plan_validation": true,
+        "run_fixture_only_exercises_load_primitives_despite_docstring_claiming_rf_and_release": true,
+        "author_execution_tests_have_no_rf_store_and_no_end_to_end_index_test": true,
+        "self_consistent_mutated_plan_refused_by_grant_bound_top_sha": true,
+        "expected_iv_comes_from_plan_not_grant_self_value": true,
+        "writer_exception_escapes_apply_load_as_a_raw_exception_no_controlled_receipt": true,
+        "expired_on_guard1_of_batch1_stops_controlled_with_batch0_retained_unpublished": true,
+        "expired_on_guard2_of_a_batch_escapes_as_a_raw_refusal_without_receipt_finding": true,
+        "dataset_substituted_in_payload_refused_even_with_self_consistent_local_hashes": true,
+        "swapped_binding_docs_refused_even_with_recomputed_binding_hash": true,
+        "missing_binding_refused": true,
+        "expired_release_authority_refused": true,
+        "cli_with_approved_grant_and_valid_plan_still_refuses_actual_execution_not_authorized_no_driver_wired": true,
+        "cli_all_mutating_commands_refused_with_null_registries_zero_connection": true,
+        "create_user_uses_quoted_percent_s_placeholder_inside_single_quotes": true,
+        "profile_written_by_provisioning_is_rejected_by_the_metadata_reader_factory": true,
+        "profile_acl_restriction_launches_a_nested_os_subprocess_on_windows": true,
+        "no_candidate_module_inserts_the_candidate_root_or_subdirs_on_import": true
+      }
+    },
+    {
+      "id": "NB-4",
+      "severity": "info",
+      "title": "CLI `plan` without --plan reports plan_required (not plan_missing); cosmetic",
+      "evidence": {
+        "exit": 2,
+        "code": "plan_required",
+        "d2_exists_after": true
+      }
+    }
+  ],
+  "readonly_dependency_witnesses": {
+    "docs/implementation/M6-B3/independent_execution_implementation_review_v1/review.json": "36ac3a273487d35552dfbd0b5324aba8ece7902822e5604db5aaff150164d1ec",
+    "docs/implementation/runtime/M6-B3_execution_implementation_review1_root_disposition.json": "f78af23e9ff4c72be2c478820c2d57b66c45fc63857dd57f3a379aa34c1cdd6e"
+  },
+  "previous_receipt_archive": "docs/implementation/runtime/M6-B3_execution_implementation_r4_prior_review_pending_source.json",
+  "previous_receipt_sha256": "f7937e6408bec3e3707597d06b8becb301d17a6b4fc40fcb21c90cc7109e94c5",
+  "execution_approved": false,
+  "instruction": "Isolated author B actual2: incorporate findings within r4 exact scope and report dispositions before stopping. This receipt is not a permit; root trust anchor remains empty."
+}

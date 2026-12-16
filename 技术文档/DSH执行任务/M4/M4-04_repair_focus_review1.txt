@@ -1,0 +1,12 @@
+仍仅M4-04定点返修，不开05、不自批、不修改reviews或root全局文件。先读当前M4-04_review.json的全部blocking_findings逐条修复，再收口以下root已实证的放行阻断；即使独立初审是pass，root问题也不能跳过。你不是唯一参与者，不撤销他人文件。
+
+当前初审实际为M4-04-review-1 changes_requested（2B/9NB）：B01旧03验证工件被覆盖，B02当前报告检索探针SHA陈旧。两者按review所列精确修正；root另派只读历史取证尝试从公开tool/result记录恢复旧工件7c9c74e4…原字节（不读私有analysis），尚无结论。你先在superseded台账准确写旧SHA/当前c0c60a19…及“当前尚未找到原字节，待root取证”，不能声称重生成等于原件或擅造恢复。root将提供独立annotation；若真实恢复成功以确切新归档路径+SHA更新，若未找到如实记录不可恢复边界。不要删除/覆盖当前M4-03验证文件、03原报告/review/已批语料。任何03兼容复跑必须输出到04自有目录（redirect模块OUT/REPORT_DIR或提供明确out选项），不能再次覆写旧阶段。
+caller最小隔离补丁已经由辅助pro交付runtime/M4_unknown_outcome_patch_support.json/.md及Temp/m4_unknown_outcome_patch/：基线92009f7f…、副本4c9ffd2e…、diff7b1294b3…、5个隔离case全过。只是未合并候选，先核SHA/接口再采用到你负责的实际builder；主pro对最终代码负责。独立初审已亲自实测更强G4对照：globalTop5候选内0、scopeTop5返回5（global ranks15/20/22/23/>64及分数），可准确引用其不可变实际探针结果而非再次泛称102条已测高相似。若更新你自有反例报告/脚本请保留新旧SHA，避免修改reviewer工件。
+
+ROOT-M4-04-POST-UNKNOWN：读runtime/M4-04_root_gate_hold.json、M4_unknown_post_counterexample.json、M4_unknown_post_probe_before_fix.json。root直接调用实际_build_chunks的隔离故障注入（无服务/凭据/真实数据）证明：第一次add_chunk已提交但响应丢失→TransportUnknownOutcome，调用侧catch Exception后盲目第二POST，events=[list_chunks,add_chunk_1,add_chunk_2,list_chunks]，产生2chunk才在终态失败；无提交未知情况也盲目第二POST。运输层不retry并不等于调用侧无盲重放，先前“回读后决定重发”声明未落实。
+明确你的所有权：scripts/indexing/m4_build_index.py及必要M4实例transport、小量caller级tests/m4/test_index_unknown_outcome.py、stage04报告/自有结果。区分TransportUnknownOutcome：有界回读真实doc chunks并按key/order/rawscore/bodySHA四重判据核对，若恰1条已提交good则采用该真实ID，不能再POST；若仍未知/0条/多条/漂移，保持gate关闭并失败，不盲目补发（语义不确定时不能假定未提交）。普通确定失败是否重试也要准确分类/有界。不靠最终cardinality检查补救已经重复的mutation，不改全局SDK，不重嵌或重建当前800。
+必须在隔离fake Doc/HTTP上测试“服务端已提交但响应丢失”“未知但尚未提交”“正常成功”“多个/漂移回读”及边界预算；root独立probe已在ops/dsh/m4_unknown_post_probe.py，可直接跑并输出你自有Temp结果，默认all_ok必须true（源码实际调用，不镜像重写业务逻辑）。必要回归95组件测试/只读--check及极少量真实检索，不跑整个800 --build，不触碰原KB与当前已批corpus/真实文档。
+
+G4反例证据：m4_retrieval_probes.py当前只数late候选减on_time候选102，就写“高相似”，没有实际global排名证据。独立review若有真实对照可精确引用并核文件SHA，否则补同query/同参数globalTopK与scopeTopK真实对照，scope内目标实际位于全局小TopK外且scope内能召回。按精确源码top_k是knn_top_k合法alias，不误判参数无效。保留102为“候选外late评论数”而非“102条更高相似已实测”；JSON/MD一致。这个组件反例不改/使用root冻结20个silver性能labels，不改expected来适配返回。
+
+报告当前v2原字节先归档（含代码old→new SHA和必要兼容说明），修复版统一升版/MD/实际本轮与复用命令分列。source/corpus/index identities固定，query/transport/caller-only修复不触发重嵌；诚实保留first EOF与后续真实续传、中间57/743/742和最终800/0/0。pre固定集扫描→报告→独立post无自指。报告ready_for_review=true后结束，由root派原flash复审；root hold历史JSON不改，由root核独立关闭后另写release，不自解hold。

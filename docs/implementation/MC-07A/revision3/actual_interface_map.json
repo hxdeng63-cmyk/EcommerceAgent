@@ -1,0 +1,34 @@
+{
+ "artifact": "actual_interface_map",
+ "stage": "MC-07A/revision3",
+ "method": "源码实读+只读 SHOW/GET；遵循 root explorer 建议 1bcc90de…（建议非授权）",
+ "current_chain_hardwiring": {
+  "planner_seam": "CommercePlanner.knowledge 仅 _kb_block 内 query('method',question,top_k=3) RAG 参考——无通用工具注册/执行缝（advisory 实证；rev2『knowledge 注册 metric_query』设计作废）",
+  "double_chain": "agent/commerce/schemas.py（sha 883c44ef…）：MONTHLY_INTENTS/LOGISTICS_INTENT 双链 Literal+METRICS_MONTHLY/LOGISTICS 枚举；commerce_contracts.validate_query_plan+冻结 JSON schema gate；production_runner_v3→surface→CommerceWorker._default_runner→run_commerce_graph（agent/commerce/graph.py:167 sha 6565899f…）；nodes.sql_node monthly 分支只收目录 key 调 MonthlyAnalyzer.answer，物流走 cohort",
+  "runner_branch": "adapter._effective_runner：self.runner 自定义分支不传 planner（丢预算/模型链）——不可用其替换；正确装配点=_build_planner 内 build_v3_planner(model=BoundedChargedCommerceModel(budget,child_task_id,deadline,model_override), knowledge=…) 原位包装",
+  "guard_projection": "services/unified_runtime.py（sha d001f0fa…）_with_guard 只投影旧 M01/M02/M04/M11/M13/cohort 字段；services/unified_fact_guard.py（sha 38a2ebb6…）verify_fact 的 ID/组件/定位器/单位/时期/filters/来源域硬绑旧面",
+  "cand_client_views": "services/m4_doris_client_cand.py:30 M4_VIEWS=frozenset({m4_v_order_scope, m4_v_category_member, m4_v_review_evidence})——仅 3 视图",
+  "cand_db_surface": "本轮只读实测（cand_views_probe.json）：commerce_dw_cand_g514423729791=26 对象（3 视图+bridge/dim/dwd 基表）；**无 D07 ADS/DWS 视图**（dws_sales_monthly/ads_v_sales_overview/ads_v_category_monthly_d07/v_order_logistics 均不在）——rev2『15 cand 模板覆盖全部 core8』不成立（M13/M15/M16 可复用；M01/M02/M04/M10/M11 需只读兼容映射）"
+ },
+ "new_chain_design": {
+  "principle": "新增版本化 metric 计划/图/桥，原双链与旧 gate 零改；旧意图委托原节点",
+  "module_metric_contracts": "agent/commerce/metric_contracts.py（新）：metric_query_v1 契约（Pydantic+独立 JSON schema）：{metric_code∈M01-M20, window{start,end}, group∈scalar|month, params 白名单（status_scope/freight_caliber/duration_caliber/text_caliber/theme）}+validate_metric_query_plan（严格拒绝 UNSUPPORTED_METRIC/BAD_WINDOW/BAD_PARAM）",
+  "module_metric_planner": "agent/commerce/metric_planner.py（新）：MetricPlannerRouter(inner_planner)——消费同一 owner 计费模型：包装 _build_planner 产物（同一 BoundedChargedCommerceModel/budget/deadline 对象，零新模型链）；真实模型产出 metric draft→metric_contracts 校验；非 metric 意图原样 return inner_planner(...)（旧 gate/schema 不触碰）",
+  "module_metric_graph": "agent/commerce/metric_graph.py（新）：metric 执行节点（sql/analysis/verify/report）——经 run_commerce_graph(app,planner,fns,checkpointer,thread_id,observer,cancel_check,out_dir)（graph.py:167 实签名）复用任务 state/checkpoint/cancel/observer/持久化/artifact 协议；fns 覆盖注入 metric 分支节点，旧意图走原默认节点",
+  "module_metric_bridge": "services/commerce_metric_bridge.py（新）：run_metric_enabled(question,task_id,**kw)→run_commerce_graph(planner=MetricPlannerRouter(build_v3_planner(...同模型/budget...)), fns={...metric 节点...}, snapshot 绑定候选 manifest bba39105…+M19_ADOPTED_FACT_BINDING 67078697…)",
+  "adapter_assembly": "services/unified_commerce_adapter.py（演进，最小）：_build_planner 返回处包 MetricPlannerRouter；_run 分支改调 commerce_metric_bridge.run_metric_enabled（透传 task_id/**kw——planner 经桥构造保留预算链）——不再走 self.runner 自定义分支",
+  "module_metric_projection": "services/unified_metric_projection.py（新）：metric FactRef 投影（fact_id=m<code>_<window>_<group>[_<param>]/组件/定位器=SQL sha+行定位/单位/窗口/filters/来源域=metric_surface_v1/数据版本=514+manifest sha）；unified_runtime._with_guard 与 unified_fact_guard（两受管源最小扩展：新增 metric 来源域与投影分支——拒绝/会话隔离纪律不变）"
+ },
+ "example_payloads": {
+  "M01": {"who": "ask(capability=commerce)→capability.submit→_effective_runner→bridge→run_commerce_graph(planner=Router, fns=metric)", "draft": {"contract": "metric_query_v1", "metric_code": "M01", "window": {"start": "2017-06-01", "end": "2017-07-01"}, "group": "scalar", "params": {}}, "gate": "validate_metric_query_plan→OK", "exec": "core8 适配器：D07 定义只读映射 SQL（d07_category_monthly.sql c424b0f0… 为基准重写至 514 基表）→m4_doris_client 只读执行", "result_path": "out_dir/report.json（stats.metric.M01）+unified_metric_projection→_with_guard 投影→回复卡（FactRef+SQL sha+数据版本）"},
+  "M05": {"draft": {"contract": "metric_query_v1", "metric_code": "M05", "window": {"start": "2017-06-01", "end": "2017-07-01"}, "group": "scalar", "params": {"status_scope": "delivered"}}, "exec": "engine v5（m05_payment_value_sum，候选库）", "result_path": "同上（provenance.backend=engine_v5）"},
+  "M19": {"draft": {"contract": "metric_query_v1", "metric_code": "M19", "window": {"start": "2017-06-01", "end": "2017-07-01"}, "group": "month", "params": {"measure": "theme_share"}}, "exec": "m19_query（绑定 67078697…：…_m19v1.dwd_rt_rc2_0b5eedc0ffee/run 0b5eedc0ffee/source rules_v2）S2", "result_path": "同上+coverage 另报+多标签声明；条形/表（禁归一化饼图）"}
+ },
+ "kb_dw_pairing": {
+  "kb_release": "knowledge/generated/commerce_m5/release/current.json（实测读取）：release_seq=4/kb_version=commerce-m5-kb-v1/**data_version=b1bc516f…（旧版！）**/entry_count=28（core8 schema 6+metric 8+method 6+m4 schema 6 等）；gate=open；manifest_sha 6fc93719… 与 kb_manifest.json 一致（load_state 三方校验通过）",
+  "m4_index": "kb_manifest.m4_index_observed：release_seq=2/index_version=b80e9cc0…/index_map_rows=800/document_count=800（评论 800 扩容分母独立）",
+  "pairing_rule_proposal": "数值层全部绑 514（metric 链 FactRef 数据版本=514+manifest bba39105…）；KB=b1bc 锚的方法论/schema 参考层（RAG 引用不产数值）——**显式映射候选呈 root 批准**；KB 对 514 的重发布（真实检索/embedding 通过+hosts 条件方案）留知识扩容批，未测不写已修",
+  "untested_kept": ["真实检索通过率", "embedding 通道（容器侧 DNS hosts 依赖——DV-04 已知阻断在案）", "KB 发布器 gate/journal 联调（DV-04 阻断 2）"]
+ },
+ "unchanged_references": ["M19 构建器三模块与规则字节=as-built 证据（接线不改）", "旧 8772 基线/Doris/RAGFlow/DSH 不触碰"]
+}

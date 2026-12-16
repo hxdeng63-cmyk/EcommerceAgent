@@ -1,0 +1,736 @@
+{
+ "contract": "analysis_surface_v1",
+ "surface_version": "analysis_surface@1",
+ "rule_version": "analysis_rules_v1",
+ "tool": "customer_cohort_retention",
+ "stage": "M6-B1",
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "status": "ok",
+ "refusal": null,
+ "default_integration": false,
+ "default_activation": false,
+ "sql_executed": [
+  {
+   "stmt": "cohort_activity",
+   "sql": "WITH obs AS ( SELECT c.customer_unique_id AS customer_unique_id, o.order_purchase_timestamp AS purchase_ts FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-01 00:00:00' AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> '' ), first_purchase AS ( SELECT customer_unique_id, MIN(purchase_ts) AS first_ts FROM obs GROUP BY customer_unique_id ), cohorted AS ( SELECT f.customer_unique_id AS customer_unique_id, DATE_FORMAT(f.first_ts, '%Y-%m-01') AS cohort_month, ((YEAR(ob.purchase_ts) * 12) + MONTH(ob.purchase_ts)) - ((YEAR(f.first_ts) * 12) + MONTH(f.first_ts)) AS k FROM first_purchase f JOIN obs ob ON ob.customer_unique_id = f.customer_unique_id ) SELECT cohort_month, k, COUNT(DISTINCT customer_unique_id) AS n_active FROM cohorted WHERE k BETWEEN 0 AND 12 GROUP BY cohort_month, k ORDER BY cohort_month, k",
+   "sql_sha256": "369d59c327a5e94b243edd0f7a6f6926c59dfc5f0294a10db6b09f3dec5ac68a",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dim_customer",
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "cte_names": [
+     "obs",
+     "first_purchase",
+     "cohorted",
+     "(scope)obs",
+     "(scope)f",
+     "(scope)ob",
+     "(scope)cohorted"
+    ]
+   },
+   "rows": 84,
+   "rows_sha256": "239967ec2a1cd3cd6dd8337070fcd9098486c51a5646117b7c62775611543c99"
+  },
+  {
+   "stmt": "cohort_repeat_first",
+   "sql": "WITH obs AS ( SELECT c.customer_unique_id AS customer_unique_id, o.order_purchase_timestamp AS purchase_ts FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-01 00:00:00' AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> '' ), first_purchase AS ( SELECT customer_unique_id, MIN(purchase_ts) AS first_ts FROM obs GROUP BY customer_unique_id ), cohorted AS ( SELECT f.customer_unique_id AS customer_unique_id, DATE_FORMAT(f.first_ts, '%Y-%m-01') AS cohort_month, ((YEAR(ob.purchase_ts) * 12) + MONTH(ob.purchase_ts)) - ((YEAR(f.first_ts) * 12) + MONTH(f.first_ts)) AS k FROM first_purchase f JOIN obs ob ON ob.customer_unique_id = f.customer_unique_id ) SELECT cohort_month, customer_unique_id, MIN(k) AS first_repeat_k FROM cohorted WHERE k >= 1 GROUP BY cohort_month, customer_unique_id ORDER BY cohort_month, customer_unique_id",
+   "sql_sha256": "271702e91e59f017a42d919991433e1c08c3fc22c5cefdc528c0460791c95756",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dim_customer",
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "cte_names": [
+     "obs",
+     "first_purchase",
+     "cohorted",
+     "(scope)obs",
+     "(scope)f",
+     "(scope)ob",
+     "(scope)cohorted"
+    ]
+   },
+   "rows": 529,
+   "rows_sha256": "159df3c288eb1448c3c0b7c832088854b491a8052b750fa38bee02b394e8cb11"
+  },
+  {
+   "stmt": "cohort_control",
+   "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) AS n_customers_full_history, COUNT(DISTINCT o.order_id) AS n_orders_observable, COUNT(DISTINCT CASE WHEN c.customer_unique_id IS NULL OR c.customer_unique_id = '' THEN o.order_id END) AS n_orders_missing_customer, MIN(o.order_purchase_timestamp) AS min_purchase_ts, MAX(o.order_purchase_timestamp) AS max_purchase_ts FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o LEFT JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-01 00:00:00'",
+   "sql_sha256": "5f0664c4303c87e187a62b72bcf72bff94d6892cfb2f742bafd2491f955c3e29",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dim_customer",
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "d61984117409a614fafc9a39b6da3da13e49c69f575ce1910db920b21ab36d56"
+  },
+  {
+   "stmt": "cohort_time_travel",
+   "sql": "SELECT COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date IS NULL THEN o.order_id END) AS n_delivered_missing_ts, COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date >= '2018-01-01 00:00:00' THEN o.order_id END) AS n_delivered_on_or_after_asof, COUNT(DISTINCT o.order_id) AS n_orders_purchased_before_asof, MIN(CASE WHEN o.order_delivered_customer_date >= '2018-01-01 00:00:00' THEN o.order_delivered_customer_date END) AS first_delivered_on_or_after_asof FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp < '2018-01-01 00:00:00'",
+   "sql_sha256": "7e5a14229f68e3dda82c70ce9461ada266317e13aa947b942bd8987233538487",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "45fd83b93a4ad19270ed0c109d3638252c6ff98590ee3225b37ae68c54bb5c5c"
+  }
+ ],
+ "connection_opened": true,
+ "params": {
+  "max_relative_month": 12,
+  "activity": "cumulative_repeat",
+  "cohort_start": "2017-01-01",
+  "cohort_end": "2017-04-01",
+  "as_of": "2018-01-01"
+ },
+ "provenance": {
+  "parent_db": "commerce_dw_cand_g514423729791",
+  "parent_data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+  "parent_manifest_path": "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json",
+  "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "fact_binding_sha256": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32",
+  "parent_access": "readonly",
+  "dependency_sha256": {
+   "services/commerce_metric_entry.py": {
+    "sha256": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4",
+    "expected": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4",
+    "match": true
+   },
+   "services/commerce_runtime_readonly.py": {
+    "sha256": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "expected": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "match": true
+   },
+   "services/sql_guard.py": {
+    "sha256": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799",
+    "expected": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799",
+    "match": true
+   },
+   "services/commerce_metric_expansion/registry20.py": {
+    "sha256": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
+    "expected": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
+    "match": true
+   },
+   "ops/doris/prepare_readonly_514.py": {
+    "sha256": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "expected": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "match": true
+   },
+   "etl/d06_transform_dq.py": {
+    "sha256": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+    "expected": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+    "match": true
+   }
+  },
+  "template": {
+   "path": "services/sql/analysis_customer_cohort.sql",
+   "sha256": "3d46e78b63071abe4312e4f21827b594bec9b16ffbf673e229fdb5c52d9d3749"
+  },
+  "readonly_factory": "services.commerce_metric_entry.readonly_factory()",
+  "sql_guard": "services.sql_guard.validate_sql",
+  "allowed_objects": [
+   "bridge_order_category",
+   "dim_customer",
+   "dwd_fact_order",
+   "dwd_fact_order_item"
+  ],
+  "sql_execution_policy": "guard before execute (every statement)",
+  "plan_sha256": "f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33",
+  "factory_public_status": {
+   "ready": true,
+   "code": "OK",
+   "user": "commerce_dev514_ro",
+   "network_host": "127.0.0.1",
+   "port": 9030,
+   "plan_sha256": "f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33",
+   "target": {
+    "db": "commerce_dw_cand_g514423729791",
+    "m19_db": "commerce_dw_cand_g514423729791_m19v1",
+    "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0"
+   },
+   "available": true
+  },
+  "sql": [
+   {
+    "stmt": "cohort_activity",
+    "sql": "WITH obs AS ( SELECT c.customer_unique_id AS customer_unique_id, o.order_purchase_timestamp AS purchase_ts FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-01 00:00:00' AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> '' ), first_purchase AS ( SELECT customer_unique_id, MIN(purchase_ts) AS first_ts FROM obs GROUP BY customer_unique_id ), cohorted AS ( SELECT f.customer_unique_id AS customer_unique_id, DATE_FORMAT(f.first_ts, '%Y-%m-01') AS cohort_month, ((YEAR(ob.purchase_ts) * 12) + MONTH(ob.purchase_ts)) - ((YEAR(f.first_ts) * 12) + MONTH(f.first_ts)) AS k FROM first_purchase f JOIN obs ob ON ob.customer_unique_id = f.customer_unique_id ) SELECT cohort_month, k, COUNT(DISTINCT customer_unique_id) AS n_active FROM cohorted WHERE k BETWEEN 0 AND 12 GROUP BY cohort_month, k ORDER BY cohort_month, k",
+    "sql_sha256": "369d59c327a5e94b243edd0f7a6f6926c59dfc5f0294a10db6b09f3dec5ac68a",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dim_customer",
+      "commerce_dw_cand_g514423729791.dwd_fact_order"
+     ],
+     "cte_names": [
+      "obs",
+      "first_purchase",
+      "cohorted",
+      "(scope)obs",
+      "(scope)f",
+      "(scope)ob",
+      "(scope)cohorted"
+     ]
+    },
+    "rows": 84,
+    "rows_sha256": "239967ec2a1cd3cd6dd8337070fcd9098486c51a5646117b7c62775611543c99"
+   },
+   {
+    "stmt": "cohort_repeat_first",
+    "sql": "WITH obs AS ( SELECT c.customer_unique_id AS customer_unique_id, o.order_purchase_timestamp AS purchase_ts FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-01 00:00:00' AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> '' ), first_purchase AS ( SELECT customer_unique_id, MIN(purchase_ts) AS first_ts FROM obs GROUP BY customer_unique_id ), cohorted AS ( SELECT f.customer_unique_id AS customer_unique_id, DATE_FORMAT(f.first_ts, '%Y-%m-01') AS cohort_month, ((YEAR(ob.purchase_ts) * 12) + MONTH(ob.purchase_ts)) - ((YEAR(f.first_ts) * 12) + MONTH(f.first_ts)) AS k FROM first_purchase f JOIN obs ob ON ob.customer_unique_id = f.customer_unique_id ) SELECT cohort_month, customer_unique_id, MIN(k) AS first_repeat_k FROM cohorted WHERE k >= 1 GROUP BY cohort_month, customer_unique_id ORDER BY cohort_month, customer_unique_id",
+    "sql_sha256": "271702e91e59f017a42d919991433e1c08c3fc22c5cefdc528c0460791c95756",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dim_customer",
+      "commerce_dw_cand_g514423729791.dwd_fact_order"
+     ],
+     "cte_names": [
+      "obs",
+      "first_purchase",
+      "cohorted",
+      "(scope)obs",
+      "(scope)f",
+      "(scope)ob",
+      "(scope)cohorted"
+     ]
+    },
+    "rows": 529,
+    "rows_sha256": "159df3c288eb1448c3c0b7c832088854b491a8052b750fa38bee02b394e8cb11"
+   },
+   {
+    "stmt": "cohort_control",
+    "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) AS n_customers_full_history, COUNT(DISTINCT o.order_id) AS n_orders_observable, COUNT(DISTINCT CASE WHEN c.customer_unique_id IS NULL OR c.customer_unique_id = '' THEN o.order_id END) AS n_orders_missing_customer, MIN(o.order_purchase_timestamp) AS min_purchase_ts, MAX(o.order_purchase_timestamp) AS max_purchase_ts FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o LEFT JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-01 00:00:00'",
+    "sql_sha256": "5f0664c4303c87e187a62b72bcf72bff94d6892cfb2f742bafd2491f955c3e29",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dim_customer",
+      "commerce_dw_cand_g514423729791.dwd_fact_order"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "d61984117409a614fafc9a39b6da3da13e49c69f575ce1910db920b21ab36d56"
+   },
+   {
+    "stmt": "cohort_time_travel",
+    "sql": "SELECT COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date IS NULL THEN o.order_id END) AS n_delivered_missing_ts, COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date >= '2018-01-01 00:00:00' THEN o.order_id END) AS n_delivered_on_or_after_asof, COUNT(DISTINCT o.order_id) AS n_orders_purchased_before_asof, MIN(CASE WHEN o.order_delivered_customer_date >= '2018-01-01 00:00:00' THEN o.order_delivered_customer_date END) AS first_delivered_on_or_after_asof FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp < '2018-01-01 00:00:00'",
+    "sql_sha256": "7e5a14229f68e3dda82c70ce9461ada266317e13aa947b942bd8987233538487",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "45fd83b93a4ad19270ed0c109d3638252c6ff98590ee3225b37ae68c54bb5c5c"
+   }
+  ]
+ },
+ "as_of": "2018-01-01",
+ "as_of_ts": "2018-01-01 00:00:00",
+ "window": {
+  "end_exclusive": "2018-01-01",
+  "right_open": true,
+  "cutoff_convention": "order_delivered_customer_date < as_of 00:00:00 (actual TIMESTAMP, half-open)",
+  "cohort_start": "2017-01-01",
+  "cohort_end": "2017-04-01",
+  "max_relative_month": 12,
+  "activity": "cumulative_repeat"
+ },
+ "populations": {
+  "n_customers_full_history": 39964,
+  "n_cohorts_full_history": 15,
+  "n_cohorts_in_window": 3,
+  "n_customers_in_window": 4848,
+  "n_orders_observable": 41197
+ },
+ "exclusions": {
+  "n_cohorts_outside_window": 12,
+  "n_customers_outside_window": 35116,
+  "cohorts_outside_window": {
+   "2016-09-01": 1,
+   "2016-10-01": 262,
+   "2016-12-01": 1,
+   "2017-04-01": 2256,
+   "2017-05-01": 3450,
+   "2017-06-01": 3037,
+   "2017-07-01": 3752,
+   "2017-08-01": 4057,
+   "2017-09-01": 4003,
+   "2017-10-01": 4325,
+   "2017-11-01": 6753,
+   "2017-12-01": 3219
+  },
+  "n_orders_missing_customer": 0,
+  "n_delivered_on_or_after_asof": 2496,
+  "n_delivered_missing_ts": 2,
+  "first_delivered_on_or_after_asof": "2018-01-01 05:47:11"
+ },
+ "conservation": {
+  "sum_cohort_sizes": 39964,
+  "n_customers_full_history": 39964,
+  "ok": true
+ },
+ "activity": "cumulative_repeat",
+ "definitions": {
+  "month_zero": "k=0 ratio 1.0 by definition (first purchase month itself)",
+  "right_censoring": "cell NULL when cohort_month+(k+1) > as_of (incomplete month)",
+  "monthly_active": "|customers with >=1 observable delivered order in month k| / cohort_size",
+  "cumulative_repeat": "|customers whose first repeat month <= k| / cohort_size (union over months, not a sum)"
+ },
+ "verification": [
+  {
+   "check": "cohort_sizes_conserve_full_history_customers",
+   "ok": true,
+   "sum_sizes": 39964,
+   "control": 39964
+  },
+  {
+   "check": "every_activity_has_k0_cohort_size",
+   "ok": true,
+   "cohorts": 15
+  },
+  {
+   "check": "no_activity_at_or_after_asof",
+   "ok": true,
+   "max_purchase_ts": "2017-12-28 11:45:47"
+  },
+  {
+   "check": "first_repeat_k_positive",
+   "ok": true
+  }
+ ],
+ "source_facts": {
+  "cohort_control": {
+   "n_customers_full_history": 39964,
+   "n_orders_observable": 41197,
+   "n_orders_missing_customer": 0,
+   "min_purchase_ts": "2016-09-15 12:16:38",
+   "max_purchase_ts": "2017-12-28 11:45:47"
+  },
+  "cohort_time_travel": {
+   "n_delivered_missing_ts": 2,
+   "n_delivered_on_or_after_asof": 2496,
+   "n_orders_purchased_before_asof": 43695,
+   "first_delivered_on_or_after_asof": "2018-01-01 05:47:11"
+  },
+  "cohort_activity_rows": 84,
+  "cohort_repeat_first_rows": 529
+ },
+ "rows": [
+  {
+   "cohort_month": "2017-01-01",
+   "cohort_size": 717,
+   "observable_upto_k": 11,
+   "cells": [
+    {
+     "k": 0,
+     "monthly_active": 717,
+     "cumulative_repeat": 717,
+     "ratio_monthly_active": 1.0,
+     "ratio_cumulative_repeat": 1.0,
+     "observable": true,
+     "ratio": 1.0
+    },
+    {
+     "k": 1,
+     "monthly_active": 2,
+     "cumulative_repeat": 2,
+     "ratio_monthly_active": 0.002789400278940028,
+     "ratio_cumulative_repeat": 0.002789400278940028,
+     "observable": true,
+     "ratio": 0.002789400278940028
+    },
+    {
+     "k": 2,
+     "monthly_active": 2,
+     "cumulative_repeat": 4,
+     "ratio_monthly_active": 0.002789400278940028,
+     "ratio_cumulative_repeat": 0.005578800557880056,
+     "observable": true,
+     "ratio": 0.005578800557880056
+    },
+    {
+     "k": 3,
+     "monthly_active": 1,
+     "cumulative_repeat": 5,
+     "ratio_monthly_active": 0.001394700139470014,
+     "ratio_cumulative_repeat": 0.00697350069735007,
+     "observable": true,
+     "ratio": 0.00697350069735007
+    },
+    {
+     "k": 4,
+     "monthly_active": 3,
+     "cumulative_repeat": 8,
+     "ratio_monthly_active": 0.0041841004184100415,
+     "ratio_cumulative_repeat": 0.011157601115760111,
+     "observable": true,
+     "ratio": 0.011157601115760111
+    },
+    {
+     "k": 5,
+     "monthly_active": 1,
+     "cumulative_repeat": 9,
+     "ratio_monthly_active": 0.001394700139470014,
+     "ratio_cumulative_repeat": 0.012552301255230125,
+     "observable": true,
+     "ratio": 0.012552301255230125
+    },
+    {
+     "k": 6,
+     "monthly_active": 3,
+     "cumulative_repeat": 12,
+     "ratio_monthly_active": 0.0041841004184100415,
+     "ratio_cumulative_repeat": 0.016736401673640166,
+     "observable": true,
+     "ratio": 0.016736401673640166
+    },
+    {
+     "k": 7,
+     "monthly_active": 1,
+     "cumulative_repeat": 12,
+     "ratio_monthly_active": 0.001394700139470014,
+     "ratio_cumulative_repeat": 0.016736401673640166,
+     "observable": true,
+     "ratio": 0.016736401673640166
+    },
+    {
+     "k": 8,
+     "monthly_active": 1,
+     "cumulative_repeat": 13,
+     "ratio_monthly_active": 0.001394700139470014,
+     "ratio_cumulative_repeat": 0.01813110181311018,
+     "observable": true,
+     "ratio": 0.01813110181311018
+    },
+    {
+     "k": 9,
+     "monthly_active": 0,
+     "cumulative_repeat": 13,
+     "ratio_monthly_active": 0.0,
+     "ratio_cumulative_repeat": 0.01813110181311018,
+     "observable": true,
+     "ratio": 0.01813110181311018
+    },
+    {
+     "k": 10,
+     "monthly_active": 3,
+     "cumulative_repeat": 15,
+     "ratio_monthly_active": 0.0041841004184100415,
+     "ratio_cumulative_repeat": 0.02092050209205021,
+     "observable": true,
+     "ratio": 0.02092050209205021
+    },
+    {
+     "k": 11,
+     "monthly_active": 1,
+     "cumulative_repeat": 16,
+     "ratio_monthly_active": 0.001394700139470014,
+     "ratio_cumulative_repeat": 0.022315202231520222,
+     "observable": true,
+     "ratio": 0.022315202231520222
+    },
+    {
+     "k": 12,
+     "monthly_active": null,
+     "cumulative_repeat": null,
+     "ratio_monthly_active": null,
+     "ratio_cumulative_repeat": null,
+     "observable": false,
+     "ratio": null
+    }
+   ]
+  },
+  {
+   "cohort_month": "2017-02-01",
+   "cohort_size": 1628,
+   "observable_upto_k": 10,
+   "cells": [
+    {
+     "k": 0,
+     "monthly_active": 1628,
+     "cumulative_repeat": 1628,
+     "ratio_monthly_active": 1.0,
+     "ratio_cumulative_repeat": 1.0,
+     "observable": true,
+     "ratio": 1.0
+    },
+    {
+     "k": 1,
+     "monthly_active": 3,
+     "cumulative_repeat": 3,
+     "ratio_monthly_active": 0.0018427518427518428,
+     "ratio_cumulative_repeat": 0.0018427518427518428,
+     "observable": true,
+     "ratio": 0.0018427518427518428
+    },
+    {
+     "k": 2,
+     "monthly_active": 5,
+     "cumulative_repeat": 8,
+     "ratio_monthly_active": 0.003071253071253071,
+     "ratio_cumulative_repeat": 0.004914004914004914,
+     "observable": true,
+     "ratio": 0.004914004914004914
+    },
+    {
+     "k": 3,
+     "monthly_active": 2,
+     "cumulative_repeat": 10,
+     "ratio_monthly_active": 0.0012285012285012285,
+     "ratio_cumulative_repeat": 0.006142506142506142,
+     "observable": true,
+     "ratio": 0.006142506142506142
+    },
+    {
+     "k": 4,
+     "monthly_active": 7,
+     "cumulative_repeat": 17,
+     "ratio_monthly_active": 0.0042997542997543,
+     "ratio_cumulative_repeat": 0.010442260442260442,
+     "observable": true,
+     "ratio": 0.010442260442260442
+    },
+    {
+     "k": 5,
+     "monthly_active": 2,
+     "cumulative_repeat": 19,
+     "ratio_monthly_active": 0.0012285012285012285,
+     "ratio_cumulative_repeat": 0.01167076167076167,
+     "observable": true,
+     "ratio": 0.01167076167076167
+    },
+    {
+     "k": 6,
+     "monthly_active": 4,
+     "cumulative_repeat": 23,
+     "ratio_monthly_active": 0.002457002457002457,
+     "ratio_cumulative_repeat": 0.014127764127764128,
+     "observable": true,
+     "ratio": 0.014127764127764128
+    },
+    {
+     "k": 7,
+     "monthly_active": 3,
+     "cumulative_repeat": 25,
+     "ratio_monthly_active": 0.0018427518427518428,
+     "ratio_cumulative_repeat": 0.015356265356265357,
+     "observable": true,
+     "ratio": 0.015356265356265357
+    },
+    {
+     "k": 8,
+     "monthly_active": 2,
+     "cumulative_repeat": 27,
+     "ratio_monthly_active": 0.0012285012285012285,
+     "ratio_cumulative_repeat": 0.016584766584766583,
+     "observable": true,
+     "ratio": 0.016584766584766583
+    },
+    {
+     "k": 9,
+     "monthly_active": 3,
+     "cumulative_repeat": 30,
+     "ratio_monthly_active": 0.0018427518427518428,
+     "ratio_cumulative_repeat": 0.018427518427518427,
+     "observable": true,
+     "ratio": 0.018427518427518427
+    },
+    {
+     "k": 10,
+     "monthly_active": 2,
+     "cumulative_repeat": 31,
+     "ratio_monthly_active": 0.0012285012285012285,
+     "ratio_cumulative_repeat": 0.019041769041769043,
+     "observable": true,
+     "ratio": 0.019041769041769043
+    },
+    {
+     "k": 11,
+     "monthly_active": null,
+     "cumulative_repeat": null,
+     "ratio_monthly_active": null,
+     "ratio_cumulative_repeat": null,
+     "observable": false,
+     "ratio": null
+    },
+    {
+     "k": 12,
+     "monthly_active": null,
+     "cumulative_repeat": null,
+     "ratio_monthly_active": null,
+     "ratio_cumulative_repeat": null,
+     "observable": false,
+     "ratio": null
+    }
+   ]
+  },
+  {
+   "cohort_month": "2017-03-01",
+   "cohort_size": 2503,
+   "observable_upto_k": 9,
+   "cells": [
+    {
+     "k": 0,
+     "monthly_active": 2503,
+     "cumulative_repeat": 2503,
+     "ratio_monthly_active": 1.0,
+     "ratio_cumulative_repeat": 1.0,
+     "observable": true,
+     "ratio": 1.0
+    },
+    {
+     "k": 1,
+     "monthly_active": 11,
+     "cumulative_repeat": 11,
+     "ratio_monthly_active": 0.0043947263284059125,
+     "ratio_cumulative_repeat": 0.0043947263284059125,
+     "observable": true,
+     "ratio": 0.0043947263284059125
+    },
+    {
+     "k": 2,
+     "monthly_active": 9,
+     "cumulative_repeat": 20,
+     "ratio_monthly_active": 0.003595685177786656,
+     "ratio_cumulative_repeat": 0.007990411506192568,
+     "observable": true,
+     "ratio": 0.007990411506192568
+    },
+    {
+     "k": 3,
+     "monthly_active": 10,
+     "cumulative_repeat": 29,
+     "ratio_monthly_active": 0.003995205753096284,
+     "ratio_cumulative_repeat": 0.011586096683979225,
+     "observable": true,
+     "ratio": 0.011586096683979225
+    },
+    {
+     "k": 4,
+     "monthly_active": 9,
+     "cumulative_repeat": 37,
+     "ratio_monthly_active": 0.003595685177786656,
+     "ratio_cumulative_repeat": 0.014782261286456252,
+     "observable": true,
+     "ratio": 0.014782261286456252
+    },
+    {
+     "k": 5,
+     "monthly_active": 4,
+     "cumulative_repeat": 40,
+     "ratio_monthly_active": 0.0015980823012385138,
+     "ratio_cumulative_repeat": 0.015980823012385136,
+     "observable": true,
+     "ratio": 0.015980823012385136
+    },
+    {
+     "k": 6,
+     "monthly_active": 4,
+     "cumulative_repeat": 44,
+     "ratio_monthly_active": 0.0015980823012385138,
+     "ratio_cumulative_repeat": 0.01757890531362365,
+     "observable": true,
+     "ratio": 0.01757890531362365
+    },
+    {
+     "k": 7,
+     "monthly_active": 8,
+     "cumulative_repeat": 52,
+     "ratio_monthly_active": 0.0031961646024770275,
+     "ratio_cumulative_repeat": 0.020775069916100678,
+     "observable": true,
+     "ratio": 0.020775069916100678
+    },
+    {
+     "k": 8,
+     "monthly_active": 8,
+     "cumulative_repeat": 59,
+     "ratio_monthly_active": 0.0031961646024770275,
+     "ratio_cumulative_repeat": 0.02357171394326808,
+     "observable": true,
+     "ratio": 0.02357171394326808
+    },
+    {
+     "k": 9,
+     "monthly_active": 2,
+     "cumulative_repeat": 61,
+     "ratio_monthly_active": 0.0007990411506192569,
+     "ratio_cumulative_repeat": 0.024370755093887336,
+     "observable": true,
+     "ratio": 0.024370755093887336
+    },
+    {
+     "k": 10,
+     "monthly_active": null,
+     "cumulative_repeat": null,
+     "ratio_monthly_active": null,
+     "ratio_cumulative_repeat": null,
+     "observable": false,
+     "ratio": null
+    },
+    {
+     "k": 11,
+     "monthly_active": null,
+     "cumulative_repeat": null,
+     "ratio_monthly_active": null,
+     "ratio_cumulative_repeat": null,
+     "observable": false,
+     "ratio": null
+    },
+    {
+     "k": 12,
+     "monthly_active": null,
+     "cumulative_repeat": null,
+     "ratio_monthly_active": null,
+     "ratio_cumulative_repeat": null,
+     "observable": false,
+     "ratio": null
+    }
+   ]
+  }
+ ],
+ "_cli": {
+  "argv": [
+   "--tool",
+   "customer_cohort_retention",
+   "--cohort-start",
+   "2017-01-01",
+   "--cohort-end",
+   "2017-04-01",
+   "--as-of",
+   "2018-01-01",
+   "--max-k",
+   "12",
+   "--out-dir",
+   "docs\\implementation\\M6-B1\\implementation\\evidence",
+   "--quiet"
+  ],
+  "tool": "customer_cohort_retention",
+  "params": {
+   "as_of": "2018-01-01",
+   "cohort_start": "2017-01-01",
+   "cohort_end": "2017-04-01",
+   "max_relative_month": 12
+  },
+  "exit_code": 0,
+  "rows_in_result": 3,
+  "rows_written": 3,
+  "rows_truncated": false,
+  "out_file": "docs/implementation/M6-B1/implementation/evidence/customer_cohort_retention_48da92e649.json"
+ }
+}

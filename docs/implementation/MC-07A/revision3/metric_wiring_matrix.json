@@ -1,0 +1,31 @@
+{
+ "artifact": "metric_wiring_matrix",
+ "stage": "MC-07A/revision3",
+ "correction_vs_rev2": "①core8 后端修正：M13/M15/M16=CandClient cand 模板直用；M01/M02/M04/M10/M11=已签 D07/M4 定义→514 基表只读映射（候选库无 D07 视图——实测 cand_views_probe.json）；②接入面修正：metric_planner/graph/bridge 新链（非 knowledge 工具注册）；③FactRef/guard 投影入链",
+ "backends": {"core8_cand_adapter": "M13/M15/M16=CandClient（3 M4 视图白名单）；M01/M02/M04/M10/M11=D07 基准只读映射（d07_category_monthly.sql c424b0f0…+主库 M4 模板同法）+逐指标等价验收 vs 8772 旧值", "engine_v5": "M03/M05/M06/M07/M08/M09/M12/M14/M17/M18/M20", "m19_query": "M19"},
+ "rows": [
+  {"code": "M01", "backend": "core8_cand_adapter·映射", "basis": "D07 ads_v_sales_overview/dws 定义（已签视图 SQL 基准）→514 dwd_fact_order(_item)+dim_date 只读改写；口径=delivered+有效明细（全期 13221498.11 锚）", "grain": "scalar/month", "dims": ["month"], "output": "BRL", "accept": "对 8772 旧值等价"},
+  {"code": "M02", "backend": "core8_cand_adapter·映射", "basis": "dws_sales_monthly.orders 语义（96478 锚）→514 同过滤重写", "grain": "scalar/month", "dims": ["month"], "output": "count", "accept": "同上"},
+  {"code": "M04", "backend": "core8_cand_adapter·映射", "basis": "avg_order_value=revenue/orders 原始比值（137.041586 锚；展示 2 位）", "grain": "scalar/month", "dims": ["month"], "output": "BRL/单", "accept": "同上"},
+  {"code": "M10", "backend": "core8_cand_adapter·映射", "basis": "M01 月序列→环比+comparability-policy-v2-conservative-tail（两侧≥30 单+full_in_sample；非可比 mom_pct=NULL）", "grain": "month", "dims": ["month"], "output": "pct|NULL", "accept": "同上+NULL 约定"},
+  {"code": "M11", "backend": "core8_cand_adapter·映射", "basis": "d07_category_monthly.sql（c424b0f0…）品类月表语义：delivered+price_valid+去重 category 桥（bridge_order_category）+UNKNOWN/未译 PT 保留；share 分母=视图内 month_total", "grain": "month", "dims": ["month", "category"], "output": "share", "accept": "同上"},
+  {"code": "M13", "backend": "core8_cand_adapter·cand 模板", "basis": "services/sql/cand/m4_stats_m13_split.sql+m4_m13_global.sql（M4 视图内；base=双日期 delivered 96470/排除 8 单语义沿模板）", "grain": "scalar/month", "dims": ["month"], "output": "rate", "accept": "同上"},
+  {"code": "M15", "backend": "core8_cand_adapter·cand 模板", "basis": "services/sql/cand/m4_m15_global.sql（代表评分规则=m5kb method 条目）", "grain": "scalar", "dims": [], "output": "score", "accept": "同上"},
+  {"code": "M16", "backend": "core8_cand_adapter·cand 模板", "basis": "services/sql/cand/m4_stats_global_all.sql（m16_overall 块）", "grain": "scalar", "dims": [], "output": "rate", "accept": "同上"},
+  {"code": "M03", "backend": "engine_v5", "basis": "m03_goods_unit_sales_delivered（v1 起已签）", "grain": "scalar/month", "dims": ["month"], "output": "count", "accept": "CLI 同参数值一致"},
+  {"code": "M05", "backend": "engine_v5", "basis": "m05_payment_value_sum；params.status_scope∈delivered|all_status", "grain": "scalar/month", "dims": ["month", "status_scope"], "output": "BRL", "accept": "同上"},
+  {"code": "M06", "backend": "engine_v5", "basis": "m06_freight_amount_delivered；params.freight_caliber∈order_freight|item_freight", "grain": "scalar/month", "dims": ["month", "freight_caliber"], "output": "BRL", "accept": "同上"},
+  {"code": "M07", "backend": "engine_v5", "basis": "state_customer3（v2 已签；DV 514 钉住）", "grain": "scalar/month", "dims": ["month"], "output": "state 分布", "accept": "同上"},
+  {"code": "M08", "backend": "engine_v5", "basis": "v2 已签", "grain": "scalar/month", "dims": ["month"], "output": "按合同", "accept": "同上"},
+  {"code": "M09", "backend": "engine_v5", "basis": "v2 已签", "grain": "scalar/month", "dims": ["month"], "output": "按合同", "accept": "同上"},
+  {"code": "M12", "backend": "engine_v5", "basis": "v3 已签；params.duration_caliber∈ts_precise|natural_day（原始秒+Decimal 日）", "grain": "scalar/month", "dims": ["month", "duration_caliber"], "output": "seconds|days", "accept": "同上"},
+  {"code": "M14", "backend": "engine_v5", "basis": "v3 已签", "grain": "scalar/month", "dims": ["month"], "output": "按合同", "accept": "同上"},
+  {"code": "M17", "backend": "engine_v5", "basis": "v3 已签", "grain": "scalar/month", "dims": ["month"], "output": "按合同", "accept": "同上"},
+  {"code": "M18", "backend": "engine_v5", "basis": "v4 已签（pay/tot 双 CTE；分母不按支付类型切）", "grain": "scalar/month", "dims": ["month", "status_scope", "payment_type"], "output": "share", "accept": "同上"},
+  {"code": "M20", "backend": "engine_v5", "basis": "v3/v4 已签；params.text_caliber∈body_text|any_text", "grain": "scalar/month", "dims": ["month", "text_caliber"], "output": "count/rate 按合同", "accept": "同上"},
+  {"code": "M19", "backend": "m19_query", "basis": "M19_ADOPTED_FACT_BINDING_V1（67078697…）：…_m19v1.dwd_rt_rc2_0b5eedc0ffee/run 0b5eedc0ffee/source rules_v2/rules 2127d8d5…；S1 share（各主题 DISTINCT÷同窗同 source 已分类 DISTINCT；多标签和>100%）/S2 month（月分母=窗口∩当月）/S3 coverage 单列/S4；提交日", "grain": "scalar/month", "dims": ["month", "theme"], "output": "share；coverage 另报", "empty": "资格 0→coverage NULL；分类 0→share 零行+coverage 0.0", "accept": "full=5391/5079/8 主题精确/June 1428-139-147/rowset 17979475…（SHA 锚）"}
+ ],
+ "fact_and_ui": "每指标 FactRef（fact_id/定位器=SQL sha+行位/单位/窗口/filters/来源域 metric_surface_v1/DV 514+manifest）经 unified_metric_projection 入 _with_guard+verify_fact；展示条形/表（M19 禁归一化饼图）；provenance 含 backend/sql_sha/params/空约定",
+ "default20_clause": "20 项经默认 chat（Router→graph→bridge）+GET /api/unified/metrics 真实出可校验数值卡才算 20/20",
+ "exclusions": ["Marketing Funnel", "持续补采", "生产 DNS/HA/复杂前端", "人工金标（真实人员）"]
+}

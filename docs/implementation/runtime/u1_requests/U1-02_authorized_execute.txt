@@ -1,0 +1,83 @@
+身份：原生 DSH-pro 实施者 A。该任务文件仅为待派发计划；收到 root 明确派发后才能实施当前阶段，不能自行推进下一阶段。
+你不是唯一在仓库工作的 Agent；不得回滚、覆盖他人的修改，需兼容既有成果。本阶段只拥有下述新增模块与阶段报告；原始技术方案、旧5dirty、冻结179、M5已批指纹一律不改。
+旧5dirty=agent/llm.py、api/server.py、prompt/prompts.yml、tools/db_tools.py、tools/ragflow_tools.py。agent/main_agent.py不属这五件，但本批同样不改。不得修改全局模型配置、依赖版本、密钥、旧服务8772及共享Doris/RAGFlow。
+复用现有已验证Commerce生产组合v3与持久TaskStore/Worker，不复制统计结果、不允许自由SQL、不按turn换namespace/nonce绕过同题去重。
+范围：当前U1阶段；新增U1文件可以后续合法演进，但须归档变更前后SHA、影响和新审查覆盖；历史审批不得被默默失效。冻结旧件需要改时先报告具体必要性，当前任务不能直接改。
+交付 docs/implementation/<阶段>/execution_report.json 和同目录说明：实际session/turn、changed_files、具体命令、退出码、证据原始路径及SHA、真实/fixture/历史复用分类、失败、未完成项、所有权、ready_for_review。
+不能仅靠成功截图/手写dict/自报pass；执行真实集成边界并保留失败分母。没有实际调用就写未调用；不读取/输出密钥与私有思维链，不把DSH施工会话当产品Agent。
+完成后停止写入并结束实际回合，等不同会话独立审批；失败仅按原审查者发现定点修复。不得提交git/push、清空数据、重启旧服务或在本阶段之外施工。
+
+U1-00正式用例采用后，本阶段报告须回填 docs/implementation/runtime/U1_case_freeze_adoption.json 与 evaluation/unified/cases/freeze_manifest.json 的SHA及文件/逐例比对；正式48例/判据不可因结果修改，dev单列。
+当前阶段：U1-02 统一Supervisor与三个专业能力
+所有权：新增 agent/unified/supervisor.py、specialists.py、tool_policy.py、model.py、budget.py；必要只读knowledge/search适配；docs/implementation/U1-02/
+任务：
+新增可注入create_deep_agent工厂，沿用旧骨架主Agent+3专家模式，不能调用旧get_main_agent硬编码工具表。
+三能力=commerce_analysis_agent/现有Graph、business_knowledge_agent/现有核心3类28条与registry只读、web_research_agent/Tavily只读搜索与允许抓取。
+模型用独立有界BaseChatModel，沿用现有provider/model/秘密读取方式，不复用600s多层重试旧实例；CommerceModel不能作bind_tools模型。hidden retries关闭；请求发送前共享预算扣账。通过现有model/planner注入接缝使用本批新有界Commerce传输适配；统一BaseChatModel和既有Commerce Planner路径都在实际HTTP前扣同一个turn预算（跨线程安全），含失败/重试。新适配可复用draft/repair流程并覆盖单次传输；不改旧模型/连接器或做全局monkeypatch。
+父层与每个显式子agent分别挂自动ToolPolicy。task仅允许3个指定subagent_type，general-purpose运行前硬拒；专家层不允许再次task扩散。默认虚拟文件工具如保留必须限StateBackend，禁execute/真实文件副作用/自由SQL/RAG管理工具。包括同步异步以及同响应多toolcall均验证，不能用prompt代替。
+回合上限：Commerce<=2次、knowledge<=1、research<=1；框架toolcall总<=12；实际chat请求总<=12，子限额supervisor4/knowledge2/research2/Commerce每子任务2；以实际底层尝试计数、含失败。状态轮询不耗LLM但仍有轮询频率/总时限。
+connect<=5s、read<=30s、回合180s截止后停止新请求与等待并协作取消；在途远端未被强制终止必须如实标记和追踪。运行资源不进checkpoint。
+验收门槛：三能力均真可调用；允许名单父子全覆盖、GP不可达、越权无真实IO；预算在请求前生效，无隐藏重试；路由失败不伪装成功。
+
+U1-01已真实独立通过U1-01-review-2（C CLOSED7）且root finish-review通过，当前2/8。你沿用A同一live会话，本次实际turn5。你不是唯一作者，不覆盖/撤回他人改动。此阶段只U1-02，完成停写，不能自动03。
+所有权补充：批准任务包列出的5个新agent/unified模块及必要新只读knowledge/research适配；并可按需演进services/unified_tasks.py、unified_dispatcher.py、unified_commerce_adapter.py三项已批新U1源。root已逐件归档旧SHA至runtime/u1_source_revisions/U1-02/并写source_evolution_authorizations（实际绑定附后）。其余已批源尤其contract/__init__、旧179/五dirty/main_agent/原V1/正式cases/旧审批/证据保持字节。无需为方便导出改__init__，直接import新模块。新增budget.py只做契约TurnBudget的复用/上下文接线/导出，不得造第二套计数、分桶或180s截止实现。
+按root已登记设计决策：commerce_analysis_agent优先用框架真实支持的CompiledSubAgent/确定性Runnable封装已通过持久桥接，避免额外聊天包装模型。每Commerce子任务2次额度已覆盖实际Planner draft/repair，不能再套未计费commerce聊天agent。Root4+knowledge2+research2+2子任务各2=总12是所有实际chat HTTP尝试上限，默认自动摘要/失败尝试也同账计入，不是只数成功。所有调用必须真正HTTP发送前原子扣同一个TurnBudget，关闭隐式重试（不可借旧600s实例/全局monkeypatch）。既有build_v3_planner(model=...)/production_runner_v3(planner=...)公开注入缝必须实际用到本批新有界Commerce传输。
+Budget/父子关联：按真实child_task_id和实际执行的原始call/turn扣Commerce配额，不能在跨线程丢上下文、给未知桶换名或使用同题复用后新增的call别名偷偷换账；新turn复用旧任务不再产生Graph/SQL/Planner请求但能力分派仍按本turn规则记。真实执行owner与同题复用alias都要可追溯。固定每conversation paired stores/namespace不变，绝不perturn换库或加nonce绕去重。
+ToolPolicy生产类要覆盖父层以及每个聊天子层的sync/async与单响应多tool_calls，GP默认注册也必须运行前硬拒目标，子层不能再次task扩散。编译Commerce如果没有框架toolnode，应真实说明并落实入口归属/范围/只读链路校验，不虚构middleware继承。显式StateBackend（或已批准等价方案）保证文件工具仅图内虚拟state，禁execute/真实任意文件读写/自由SQL/RAG建删。每个越权测试有实际canary=0副作用，不以prompt或工具列表短作证明；正常调用自动规则不加人工审批。
+connect<=5/read<=30且受同turn剩余时间约束，turn180s截止停止新请求/等待并请求协作取消；通过已修真实Worker future保持收尾追踪，不能见cancelled/截止就报子任务已停。模型真实失败MODEL_UNAVAILABLE与预扣拒绝BUDGET_EXHAUSTED分开，前两次真实失败不能被第三次配额拒绝改写成成功或抹掉原因。轮询有频率/总时限但不计LLM。运行对象/客户端/Worker/预算锁不进入checkpoint业务state。
+三能力真实最小E2E：commerce经当前持久桥→真实LLM Planner+真实Doris报告；knowledge真实读取现有核心3类28条+registry的来源与版本（不暗扩六库/staging帮助卡）；research经真实Tavily只读搜索/允许公开抓取返回实际URL/时间/内容证据。抓取要拒绝私网/localhost/管理面等越界目标，网页版本/检索时间不同字段，不把现代规则伪装2018同期。每能力至少一条实际可核结果，来源不足/真实服务失败如实记，不手写成功字典或模型猜来源。
+真实探针使用持久独立证据目录，保留Report内部引用、任务/事件/links/请求attempt计数的脱敏记录；别成功后删除导致引用悬空。dev与正式冻结48对照分列，当前不是最终48验收，不改任何case/判据。复用的旧报告/证据仅按未变SHA记录，不冒称重跑。
+必须继承U1-01-R1-NF1：本次报告附root的runtime/U1-01_statistical_scope_addendum.json（A4新增披露提交4=已核完成2+探针中断未知2，不能整体冒称2/2；旧A3历史仅作者自报，留档旧最终1条可核）。本轮新probe调用/新task提交/实际chatHTTP尝试/成功失败/中断未知要各自累加，失败不删分母，原始失败不覆盖。NF2原因透出承接05，本阶段不改冻结commerce_tx；新实际错误报告不要误导来源。
+执行报告必须有完整changed_files列表、每个实文件SHA与原始命令/退出码/证据；报文本身可path-only避免自指。列全部合法演进路径旧SHA→新SHA及影响；获授权但未改的三项也列出未改SHA供当前review覆盖，不能为此无必要改代码。evidence raw另存，体积建议服从完整性。只读baseline实核645/已有0和1审批及证据/冻结48不漂移。全部真实完成才ready_for_review，停写结束实际turn5等待同一独立Flash C，不自审。
+
+Root actualbindings:
+{
+  "stage": "U1-02",
+  "executor_session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+  "expected_actual_turn": 5,
+  "prior_approval": "docs/implementation/reviews/U1-01_review.json",
+  "prior_approval_sha256": "a9f12ee7a7455cd5499bf346c4c071a26797b1a20abfbc8b1778bfdb86166026",
+  "prior_execution_report_sha256": "ffb3d39eba977d2e5ea781a3364abad5ff9874bc12862800ae3f03f613628c0e",
+  "case_adoption": "docs/implementation/runtime/U1_case_freeze_adoption.json",
+  "case_adoption_sha256": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b",
+  "source_evolution_authorizations": [
+    {
+      "path": "services/unified_tasks.py",
+      "old_sha256": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a",
+      "archive_path": "docs/implementation/runtime/u1_source_revisions/U1-02/services/unified_tasks.py",
+      "target_stage": "U1-02",
+      "reason": "Approved U1 source evolves within user-authorized stage; current review must cover new bytes"
+    },
+    {
+      "path": "services/unified_dispatcher.py",
+      "old_sha256": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73",
+      "archive_path": "docs/implementation/runtime/u1_source_revisions/U1-02/services/unified_dispatcher.py",
+      "target_stage": "U1-02",
+      "reason": "Approved U1 source evolves within user-authorized stage; current review must cover new bytes"
+    },
+    {
+      "path": "services/unified_commerce_adapter.py",
+      "old_sha256": "16237db3fcde7add4f5822bc12eb768c44ff297e567a97ad2f8c95fa0efd10f7",
+      "archive_path": "docs/implementation/runtime/u1_source_revisions/U1-02/services/unified_commerce_adapter.py",
+      "target_stage": "U1-02",
+      "reason": "Approved U1 source evolves within user-authorized stage; current review must cover new bytes"
+    }
+  ],
+  "new_owner_paths": [
+    "agent/unified/supervisor.py",
+    "agent/unified/specialists.py",
+    "agent/unified/tool_policy.py",
+    "agent/unified/model.py",
+    "agent/unified/budget.py"
+  ],
+  "runtime_design_notes": [
+    {
+      "id": "ROOT-U1-02-COMMERCE-MODEL-BUDGET",
+      "stage": "U1-02",
+      "decision": "Commerce每子任务2次额度覆盖实际Planner draft/repair；不能再额外套一层未计费的Commerce聊天代理。优先用DeepAgents已支持的CompiledSubAgent/确定性Runnable封装持久Commerce桥：专业能力可编译实现且没有额外包装LLM；knowledge/research各2、supervisor4，实际所有chat HTTP总<=12。若选择其他实现，所有包装/总结/自动摘要请求都必须同账计入，不能隐去。编译Commerce不带通用框架工具节点，入口仍须机械验证范围/归属/只读链路；不得虚构middleware自动继承。生产计数与真实请求对照。"
+    }
+  ],
+  "statistical_scope_addendum": "docs/implementation/runtime/U1-01_statistical_scope_addendum.json",
+  "statistical_scope_sha256": "a61f312509203567b1082af290d25a89d1f3866ad5ba030b0443c3f9aba45616",
+  "at_utc": "2026-12-07T03:15:35.724225+00:00"
+}

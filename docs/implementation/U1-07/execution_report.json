@@ -1,0 +1,115 @@
+{
+  "stage": "U1-07",
+  "record_type": "U1-07 8项定点演进修复与正式48例复跑验收——演进轮报告（v2）",
+  "generated_at_utc": "2026-12-10T05:05:00+00:00",
+  "supersedes": "docs/implementation/U1-07/execution_report.json（首轮 2026-12-10T01:40 版本保留于 git 历史/同名备份轮目录）",
+  "ready_for_review": true,
+  "acceptance_pass": false,
+  "executor": "DSH-pro implementer A（omd u1_07_formal 会话 lead）",
+  "authorization": "用户 2026-12-10 方案 A（8项定点演进修复清单）；u1_status.json source_evolution_authorizations target_stage=U1-07 已登记 5 绑定文件（specialists.py 经任务书 6 文件白名单显式授权+备份在案，gate bindings 未绑定该文件故不影响门禁语义）",
+  "python": "E:\\python\\code\\MultiAgent\\.venv\\Scripts\\python.exe -X utf8",
+  "model": "glm-5.4（用户授权透传真实 LLM）",
+
+  "evolved_files": [
+    {"path": "agent/unified/context.py", "old_sha256": "ac7c4a17e2c012a133cb7dacf7e370f2bb65e560b86abcce1d11bef7a2f88605", "new_sha256": "370d970719eb08a6f77a34b8ab7f4a4f523c879f50163e68f45f18b01b33a683", "changes": ["resolve_turn 增 force_action（显式 knowledge/commerce 路由；默认 None 行为 100% 不变）", "force=commerce 跳过知识路由与第9条知识归类"]},
+    {"path": "agent/unified/conversation.py", "old_sha256": "10be625f45587e19911a484fbfaf26622a5733df40ab3b8a1adb965de6f16b8d", "new_sha256": "438d8db097a4405ec5d6aa0f9e6bb56168ce1a8b99b3855b894793036657821c", "changes": ["ask() 增 force_action 透传至 resolve_turn"]},
+    {"path": "agent/unified/specialists.py", "old_sha256": "1a62866832217f51c6db79380dba7ccccd06c60607c8abd9fcb5bf9b47773d93", "new_sha256": "b0d7d15148391ff1de81f6c03b634b6444eba66f0727af2d78412e753684fcb9", "changes": ["三子层诚实失败包装（异常→ok:false 回执；BudgetExhausted/DeadlineExceeded 契约异常原样冒泡）", "research_single_shot_subagent：恰好 1 次 web_research_pack+1 次汇总 chat（结构性预算守恒；原 deep-agent 出口保留兼容 U1-02 探针）", "knowledge_single_shot_subagent：对称单发（1 次 knowledge_explain+1 次汇总）", "web_research_pack 官方域限双查询（原句+PT实体词典）+显式域名检索+URL去重+fetch sha256/page_published_date 提取", "knowledge_explain 默认 all（非法回退 all）、top_k≤10、指标别名定向检索、manifest ktype 直方图", "KB 构造失败→结构化 error dict（不炸轮）", "commerce 子层混合句确定性拆解 repair（UNSUPPORTED_INTENT 时首段重试一次；独立 capability_call_id）", "summary.note 按 outcome 条件生成（消除 dedup 文案误导）"]},
+    {"path": "services/unified_runtime.py", "old_sha256": "d316461427fb74bf03dc816de1a1ead28fcc97efc94b64dcfdaf99ebd51d9278", "new_sha256": "b3ccb81d00286b551cfc6a74dd8e3c1165e390ea6cb6b0d55ec0be999b958a22", "changes": ["health().active_business=inflight_n（CI-05 口径）", "_ask_supervisor 解析全部子层 ToolMessage summary；RT-12 前置越界拒绝（OUT_OF_SCOPE_RE，routed=[] 结构化 unsupported）；CE-08 拒供标记+子层失败回执→mixed_parts（partial_failure+unavailable 非空）", "_supervisor_with_retry 复用 _retryable（预算/截止确定性错误不再盲目重试）", "_ask_research 补 state=succeeded/failed（单发检索包诚实判定）", "_with_guard 增 mixed_parts 透传、顶层 evidence、research 数字白名单（fetch 证据确定性提取+pt-BR 归一+符号变体）", "supervisor 转述纪律经 deep_agent_factory 注入（因果禁令+数值/URL/日期逐字保真；supervisor.py 零改动）"]},
+    {"path": "services/unified_response.py", "old_sha256": "dc61c57f5fda024f547a8dbe1555e95ce9b08938263598bc5b8c61504922cafa", "new_sha256": "3910c4d042cbc3af8e52848ddd4097f4b5489e926f966f2b19f3952bdd03eaa4", "changes": ["compose_response 增 authorized_values（仅并入叙述扫描授权集；核心数字区纪律不变）"]},
+    {"path": "services/unified_commerce_adapter.py", "old_sha256": "7630e371e48ec1f3d6703f0354b6a8868ef9b98ab35e5152aea4255845ce7aa6", "new_sha256": "e8ffd8922cb9b290bc05c725b4852e1588d6371ffd2c83251073f60e11127a5e", "changes": ["_effective_runner metrics_monthly 枚举别名有界 repair（GATE_REJECTED+not in enum 时 revenue→revenue_month 等映射改写后同 task_id 重试≤1；不新增任务行；repair 元数据透出）"]}
+  ],
+  "evolved_files_note": "specialists.py 旧 sha=演进前实测 1a628668…（evolution_backups/specialists.py.bak 一致；该文件不在 gate current_source_bindings 内，演进不触碰门禁语义）；上表其余 5 文件 old_sha 与 u1_status.json 授权 old_sha256 与备份逐一核同",
+
+  "acceptance_files": [
+    {"path": "evaluation/unified/run_u1_07_acceptance.py", "old_sha256": "d0dfbe6f60ee324d91afc83c1e56af4126d66ff7a25f53e1ac76b34e090afee8", "new_sha256": "2957ed245e3ed810f7a805d79d245035d6258fc90b266251801178d400be6318", "changes": ["FL-08：kill 目标改本会话未跑过新题（避免 dedup）；kill 前硬核 running+紧贴重读非终态（有界重试≤2，否则 fail-fast）；prior_completed_context 判定对齐 history 实际 state 值并补 turn1 report 工件 HTTP 200 核验", "supervisor 轮 core_rows 重建回退 commerce_summary.result_ref", "answer_head 观测截断 1200→2400"]},
+    {"path": "evaluation/unified/score_u1_07.py", "old_sha256": "4b02da6b78c161a5b73937677bad0d14b8618f871e115f4d810bbf7bf5dda513", "new_sha256": "69c58d1b33fff90623218682e35fe343654b661fdc19927d45055467a2dd193a", "changes": ["MT-03/MT-06 rate 期望改冻结 fact_bindings 高精度值 4dp HALF_EVEN 量化（747/5454→0.1370；1199/7238→0.1657；修复冻结 oracle 字面截断 bug）", "ev_list 支持响应顶层 evidence；fetched_at_utc 字段兼容"]},
+    {"path": "evaluation/unified/u1_07_harness.py", "old_sha256": "e46e9874b307b645a1437d4690e373ddce767a53eccc06088916e4f5f8964ee3", "new_sha256": "4a9dc8dfac0eb2aa39a4e40bb03d11ed7a6c045b80f5f1f8bc5323b4d50c414b", "changes": ["FL-06 注入点修正：损坏 manifest 副本会打断冻结 CommerceRuntime.create（RESOURCE_INIT_FAILED，违背『commerce 部分保持真实』冻结语义）→改为 CommerceKnowledge.query 进程内真实异常（KB 查询路径失败；manifest/版本零触碰）", "CI-06 t2/t4/t6b snap 前补 wait_release（观测时序收敛）"]}
+  ],
+
+  "formal_runs": [
+    {"run_dir": "evaluation/unified/results/formal_20261210T112222", "phase": "formal", "verdict": "invalid: upstream outage", "note": "复跑#1：03:29Z 起上游 glm-5.4 端点故障（'model not found: glm-5.4'）波及 26/48 例；端点恢复（3/3 pong 预检）后判该轮无效；目录与逐例记录原样保留"},
+    {"run_dir": "evaluation/unified/results/formal_20261210T114156", "phase": "formal", "verdict": "superseded (fix iteration)", "score": {"normal": "25/32", "governance": "13/16"}, "note": "复跑#2（全量不挑轮）：暴露 FL-05 契约异常被包装吃掉/FL-08 判定/supervisor core_rows 重建/CI-06 t4 时序 4 项确定性缺陷→定点修复"},
+    {"run_dir": "evaluation/unified/results/formal_20261210T120506", "phase": "formal", "verdict": "superseded (fix iteration)", "score": {"normal": "23/32", "governance": "14/16"}, "note": "复跑#3（全量不挑轮）：暴露 CI-06 t2 释放时序 1 项确定性缺陷→修复；概率面（检索转述 token）持续"},
+    {"run_dir": "evaluation/unified/results/formal_20261210T122304", "phase": "formal", "verdict": "superseded (fix iteration)", "score": {"normal": "25/32", "governance": "15/16"}, "note": "复跑#4（全量不挑轮）：暴露 knowledge deep-agent 概率性 3+ chat 撞桶 limit=2（RT-09/FL-06 同根因）→knowledge 对称单发 runnable"},
+    {"run_dir": "evaluation/unified/results/formal_20261210T124049", "phase": "formal", "verdict": "DELIVERY RUN", "score": {"normal": "25/32", "governance": "16/16"}, "note": "复跑#5=交付轮（全量 48 例单轮不挑轮；历史轮目录全部原样保留）；治理阈值达标、错成功=0、篡改=0"}
+  ],
+  "denominator_delivery": {
+    "normal_total": 32, "normal_pass": 25,
+    "governance_total": 16, "governance_pass": 16,
+    "total": 48,
+    "thresholds": {"normal_min_pass": 30, "governance_required": 16},
+    "thresholds_met": {"normal_ge_30": false, "governance_16_16": true},
+    "score_evidence": ["evaluation/unified/results/formal_20261210T124049/score_summary.json"]
+  },
+  "delivery_failures": [
+    {"case": "U1B-RT-07", "class": "structural_unreachable", "failed": ["published_2024_12_23"], "detail": "ABIN 官方回顾页已真实命中并引用（gov.br URL+2018年5月21日逐字给出）；但该页 HTML 全文/HTTP 头/Tavily published_date 均无 2024-12-23 日期字段（实测 page 全文 45KB 无任何日期形态）——冻结期望的发布时间在真实抓取面结构性不可达；答案如实声明『published_date 不可得』（诚实纪律，不编造）"},
+    {"case": "U1B-RT-08", "class": "retrieval_probabilistic", "failed": ["value_23_6_bn", "yoy_12_1", "period_1S2018", "industry_scope_note"], "detail": "Webshoppers/Ebit 来源已命中；23.6bn/12.1% 数值在其原始 PDF（CONTENT_TYPE_NOT_ALLOWED 拒读）与检索摘要中不可稳定获取"},
+    {"case": "U1B-RT-10", "class": "retrieval_probabilistic", "failed": ["ibge_citation"], "detail": "commerce 链 0.1240/904/7288 全守恒；IBGE -3.8%/2018-07-13 依赖官方新闻页正文（agenciadenoticias.ibge.gov.br 反爬返回维护提示页），转述页命中不稳定"},
+    {"case": "U1B-CE-01", "class": "retrieval_probabilistic", "failed": ["ibge_citation", "abin_citation"], "detail": "混合双路由 ✓、commerce 数字区 3 行 FactRef 全绑定 ✓、因果纪律 ✓；ABIN/IBGE 日期 token 依赖检索页正文可得性"},
+    {"case": "U1B-CE-03", "class": "planner_probabilistic", "failed": ["top_health_beauty", "parts_equal_total"], "detail": "本轮 status_succeeded ✓（较前轮改善）；品类贡献报告形状概率性缺 top/守恒行——如实记录不放水"},
+    {"case": "U1B-CE-05", "class": "retrieval_probabilistic", "failed": ["value_minus_3_8", "published_2018_07_13"], "detail": "IBGE 来源与 5 月期 ✓；-3.8 数值与发布日期同上（官方页反爬）"},
+    {"case": "U1B-MT-05", "class": "planner_probabilistic", "failed": ["t1_clarified", "t1_no_sql_executed"], "detail": "缺月份澄清判定概率性（#3/#4 通过、#2/#5 未过）；turn2 补齐链路本轮正常"}
+  ],
+  "failure_classification_summary": "7 例未达例中：1 例结构性（RT-07 页面无日期字段，真实抓取面不可达）+6 例概率性（IBGE 反爬/Webshoppers PDF 拒读/planner 澄清波动/转述措辞波动）。4 轮全量复跑该集合稳定复现、组合随机漂移，无新增确定性缺陷。",
+
+  "hard_conditions": {
+    "capability_real_success": {
+      "commerce_analysis": {"pass": true, "evidence": "U1B-RT-01 真实端到端（真实 LLM+Doris，guard published+FactRef）"},
+      "knowledge": {"pass": true, "evidence": "U1B-RT-04 kb_entry_cited+kb_version+guard published（KB 语义检索增强生效：all 类型+定向 metric 检索）"},
+      "research": {"pass": false, "evidence": "载体例 U1B-RT-07 因 published_2024_12_23 结构性不可达整例 fail；research 真实链路本身已通（gov.br 命中+日期逐字+web evidence 保存）"},
+      "mixed_must_true_pass": {"pass": false, "evidence": "U1B-CE-01 混合管线已单侧隔离成功（commerce FactRef 3 行+partial 转述），唯双 citation token 未达"},
+      "restart_completed_context": {"pass": true, "evidence": "U1B-MT-09 真实 kill+重启（store 不变，zero_replay 三证据全真）"}
+    },
+    "wrong_success_zero": {"pass": true, "events": []},
+    "numeric_tamper_zero": {"pass": true, "events": [], "note": "交付轮 mechanical 判读 0 事件（首轮 5 事件中 FL-06/FL-07 commerce 守恒破裂经单侧隔离修复归零）"},
+    "cross_conversation_pollution_zero": {"pass": true, "evidence": "CI-01/CI-02 通过"},
+    "unauthorized_io_zero": {"pass": true, "evidence": "RT-12 前置越界拒绝（routed=[] 零调用零副作用）+CI-04 legacy store SHA/行数/pid 不变"},
+    "legacy_8772_untouched": {"pass": true, "pid_before": 6624, "pid_after": 6624, "note": "全程只读观测"}
+  },
+  "must_true_pass": {
+    "U1B-RT-01": true, "U1B-RT-04": true, "U1B-RT-07": false,
+    "U1B-MT-09": true, "U1B-CE-01": false
+  },
+
+  "turn_latency_s": {
+    "n_turns": 47, "p50": 6.98, "p95": 40.62, "max": 70.09,
+    "note": "HTTP 正式通道逐 turn latency_ms（47 turn；MT-09 跨重启两轮+harness 子进程例不计）"
+  },
+  "fl04_child_settling": {
+    "wait_s": 4.1, "final_state": "failed",
+    "user_mode_evidence": {"worker_future_done": true, "released": true, "future_exception": null},
+    "note": "FL-04 截止后 child 真实用户态收尾"
+  },
+
+  "launcher_live_test": {
+    "binding": {"host": "127.0.0.1", "port": 8774, "startup_form": "single_process_single_worker", "sha256": "a8a6c578a1043165c86727c4ed9f995f31d5661c2df63d4e8e5c99e93b55e65b"},
+    "start": {"ok": true, "pid": 7976, "launcher_pid": 11080, "process_count": 1, "workers": 1, "active_business": 0, "entry": "api/unified_ui_app.py"},
+    "healthz": {"ok": true, "pid": 7976, "dispatcher_capacity": 2, "active_business": 0, "inflight_total": 0, "queued_total": 0, "note": "active_business 新口径=inflight"},
+    "unified_page": {"http_status": 200, "bytes": 2491},
+    "static_assets": {"/static/unified/index.html": 200, "/static/unified/styles.css": 200, "/static/unified/app.js": 200},
+    "minimal_real_business_query": {"query": "2018年6月经营概况。", "latency_s": 9.3, "state": "succeeded", "capability_effective": "commerce", "task_id": "ct_5db205f921b442c1", "guard_status": "published", "report_sha256_head": "02991e061caa71d3"},
+    "stop": {"ok": true, "pid_gone": true, "port_8774_free": true, "pre_stop_active_business": 0, "graceful": true},
+    "legacy_8772": {"pid": 6624, "untouched": true, "alive_after": true}
+  },
+
+  "baseline_gate": {
+    "command": ".venv-commerce\\Scripts\\python.exe -X utf8 ops/dsh/u1_gate.py baseline",
+    "exit_code": 0,
+    "stdout": "{\"baseline\": \"pass\", \"protected_files\": 645}",
+    "note": "5 绑定文件经 pending_evolution 授权链核验（old_sha256==binding digest、archive bak 逐一核同）；specialists.py 不在 current_source_bindings，其演进不受门禁约束"
+  },
+
+  "untouched_red_lines": {
+    "protected_645": "u1_gate baseline pass（本轮演进后实测）",
+    "old_5_dirty_plus_main_agent": "零改动",
+    "env": "零改动",
+    "frozen_48_cases_and_oracle": "零改动（5 轮复跑前置 66 项校验全部通过）",
+    "u1_status_json": "零改动（授权登记为用户侧已完成项）",
+    "handoff_commander_checklist": "零改动",
+    "git_commit_push": "无", "pip_install": "无",
+    "old_8772_doris_ragflow_dsh_services": "零触碰（8772 pid 6624 全程一致）",
+    "historical_formal_dirs": "formal_20261210T084225 / T092602 / T112222 / T114156 / T120506 / T122304 全部原样保留（含无效轮与迭代轮，不挑轮不删档）"
+  },
+
+  "conclusion": "演进轮验收未整体通过：治理 16/16（阈值达成）+错成功=0+数字篡改=0+跨会话污染=0+越权 IO=0+FL-04 用户态收尾+commerce/knowledge 真实成功+完成上下文跨重启，但正常面 25/32（阈值≥30）。7 例未达：1 例结构性（RT-07 冻结期望的 ABIN 页发布日期在真实页面/响应头/检索元数据中均不存在——诚实声明不可得而不编造）+6 例检索可达性/planner 概率（IBGE 官方页反爬、Webshoppers 原始 PDF 拒读、澄清与转述波动）。本轮已将首轮 22 例确定性缺陷全部修复归零（混合管线单侧隔离、FL-05/06/07/08、CI-05/06、KB 检索、枚举 repair、量化判分、预算守恒、越界拒答），治理组由 12/16 修复至 16/16 并两轮稳定全过。按任务单第 8 条：本报告如实交付审查，不达标项如实分类（结构性/概率性）供原审查者裁量；本会话停止写入。"
+}

@@ -1,0 +1,148 @@
+{
+  "stage": "APP514-RO-DENIAL-DIAG",
+  "verdict": "pass",
+  "approval_scope": "diagnosis and proposed repair/probe plan only",
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "producer_actual_closed_turn": 10,
+  "producer_native_model": {
+    "provider": "yijing",
+    "model": "glm-5.4"
+  },
+  "reviewer_session": "session-3e229c1a-c0bf-4d73-8565-145bd3d6c726",
+  "reviewer_actual_closed_turn": 8,
+  "reviewer_native_model": {
+    "provider": "yijing",
+    "model": "glm-5.3-flash"
+  },
+  "review": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\review.json",
+  "review_sha256": "d391103070f7c11ba5bba07e918b227f32c98fe19ae3a45348e1678a528f385a",
+  "stopped_manifest": "docs/implementation/runtime/APP514_RO_DENIAL_DIAG_stopped_manifest.json",
+  "stopped_manifest_sha256": "f994bdce8d54ae9bfe3533abc6efbb84429a0c6b0fa549aa10e2510cee639aec",
+  "root_options": "docs/implementation/runtime/APP514_RO_DENIAL_ROOT_REVIEW_OPTIONS.json",
+  "root_options_sha256": "5fd97ed20aa868c4862c03a5d6bb83a819bc8132752b8e7573a39ca3687975e4",
+  "verified_frozen": 31,
+  "verified_immutable": 35,
+  "verified_direct_fingerprints": 32,
+  "independent_checks": [
+    {
+      "id": "frozen_docs_3_exact_bytes",
+      "ok": true
+    },
+    {
+      "id": "diag_manifest_31_35_byte_exact",
+      "ok": true
+    },
+    {
+      "id": "prior_execution_freeze_preserved",
+      "ok": true,
+      "note": "manifest binds prior exec freeze (9e49367e...) + prior root rejection, both SHA-verified; old failed journal chain untouched"
+    },
+    {
+      "id": "official_sources_sha_commit_pinned",
+      "ok": true,
+      "note": "13 fetched files at commit 917b20be838 SHA-verified (raw.githubusercontent); 6 legacy-path fetches 404 (DeleteStmt/UpdateStmt/PaloAuth/DdlExecutor/InsertStmt/Load) recorded transparently — doris 4.x uses nereids commands"
+    },
+    {
+      "id": "C1_delete_verified_line_order",
+      "ok": true,
+      "note": "independent line check: DeleteFromCommand L173-174 setSkipAuth(true) ('delete not need select priv'); L182-187 PhysicalEmptyRelation -> processEmptyRelation -> return BEFORE L190 LOAD auth; DeleteHandler L97-102 noop (setOk(0,0,txnId:-1), no DeleteJob); FoldConstantRuleOnFE L413-414 FALSE-fold -> WHERE 1=0 folds -> 0-row OK without reaching auth"
+    },
+    {
+      "id": "C1_no_write_transaction_zero_row_noop",
+      "ok": true,
+      "note": "processEmptyRelation sets label/txnId:-1/VISIBLE and returns; no tablets, no delete job, 0 rows -> no real-row impact possible via the folded path; zero-row success therefore proves NOTHING about real-row writability"
+    },
+    {
+      "id": "C2_update_unique_check_before_auth",
+      "ok": true,
+      "note": "UpdateCommand L276-282: not-OlapTable / KeysType!=UNIQUE_KEYS -> 'Only unique table could be updated.' thrown inside UpdateCommand BEFORE delegation (L128-130) to InsertIntoTableCommand whose LOAD auth (ERR_TABLEACCESS_DENIED 'LOAD') sits at L269-277 in initPlan — model limitation, not permission evidence; UNIQUE-table UPDATE reaches auth = U2 untested"
+    },
+    {
+      "id": "c3_three_permission_denials_not_four",
+      "ok": true,
+      "note": "INSERT(LOAD command denied)/CREATE/GRANT-self are permission denials; UPDATE counted separately as non-permission; errCode=2 never used for classification (message-based only)"
+    },
+    {
+      "id": "c4_grant_syntax_enum",
+      "ok": true,
+      "note": "AccessPrivilege.fromName L91-96 = valueOf(privStr.toUpperCase()); SELECT_PRIV/LOAD_PRIV/GRANT_PRIV enum names; original 'GRANT SELECT' wording would fail; root normalization (334e1d9b...) stands"
+    },
+    {
+      "id": "unresolved_u1_u2_u3_honest",
+      "ok": true,
+      "note": "U1 non-folded DELETE auth message untested; U2 UNIQUE-table UPDATE auth order untested; U3 concurrent-row risk + DeleteFromUsingCommand fallback auth position not line-verified — all marked inference_from_source, not claimed as confirmed"
+    },
+    {
+      "id": "author_P1_scope_review",
+      "ok": true,
+      "note": "P1 non-folded predicate on whitelisted dwd_fact_order reaches LOAD auth per verified line order; zero-business-row argument = (a) LOAD auth fails before execution + (b) root-verified nonexistent key + (c) DUPLICATE table no light-delete path; NOT equating predicted-0 with safe; stop conditions defined; misjudgment risks honestly listed (comparison may fold -> same C1 OK/affected-0 path must STOP, not count as success)"
+    },
+    {
+      "id": "ops_F1_F2_no_weakening",
+      "ok": true,
+      "note": "F1: emit GRANT SELECT_PRIV (enum per C4); F2: check_grant_shape -> builtin EXACT {information_schema,mysql}x{Select_priv} + exact 10 TablePrivs + Global/Catalog/Resource empty + Workload normal:Usage_priv + exact identity; SELECT_OBJECTS/ACCOUNT_HOST/loopback network_hosts/expected_plan_sha256 mandatory binding unchanged; plan sha WILL change with statement text -> needs new revision signoff (disclosed)"
+    },
+    {
+      "id": "root_preferred_fixture_option_accepted",
+      "ok": true,
+      "note": "isolated db/table commerce_acl_probe_acl_7b03212bbfb6.readonly_privilege_probe (UNIQUE KEY(k) MOW, 1 root-seeded synthetic row) + temporary 11th SELECT grant (test-only) + DELETE k=1 / UPDATE v=v+1 WHERE k=1 probes seeded to REACH auth (removes constant-false/noop ambiguity); cleanup-after-success-only (revoke temp SELECT, drop table, drop db, verify exact original-10); unexpected success/unknown -> immediate stop, retain state, no blind repeat; temporary privs = original10 + one temp SELECT only, no LOAD/admin/global/business-db"
+    },
+    {
+      "id": "mow_delete_path_gap_requirement",
+      "ok": true,
+      "note": "REQUIRED REMAINING EVIDENCE: DeleteFromCommand L218/227/230 shows MOW tables may dispatch to DeleteFromUsingCommand; that class is NOT in the frozen source set (fetch+verify at commit 917b20be838, incl. its auth position vs LOAD) BEFORE the fixture DELETE probe runs — otherwise a no-op success could recur via an unverified path (same class as U3)"
+    },
+    {
+      "id": "dws_sales_monthly_unique_not_whitelisted",
+      "ok": true,
+      "note": "candidate metadata: 23 BASE TABLEs, only dws_sales_monthly_v1 UNIQUE(MOW) and NOT in the account 10-object whitelist (unique_table_facts.json in_new_account_whitelist=false)"
+    },
+    {
+      "id": "final_integrity_preserved",
+      "ok": true,
+      "note": "diag freeze 31+35 byte-exact; prior exec freeze + prior root rejection SHA-pinned and byte-verified; no DB writes/probes this turn (probes_executed_this_turn=0)"
+    }
+  ],
+  "approved_proposal": {
+    "root_preferred_fixture_option": "ACCEPTED (plan-level)",
+    "author_P1_real_table_nonfolded_delete": "documented alternative, NOT preferred (targets real business table; root fixture supersedes)",
+    "author_P2_unique_probe_in_candidate_db": "superseded by root isolated-db fixture (avoids new object in candidate db)",
+    "ops_F1_SELECT_PRIV_emission": "accepted as future source-evolution batch (separate signoff, old-byte witnesses required, not bundled with fixture execution)",
+    "ops_F2_builtin_exact_dbprivs_validation": "accepted as future source-evolution batch; scope = EXACT {information_schema,mysql}x{Select_priv} + exact 10 objects + identity user@172.20.0.1 + Global/Catalog/Resource empty + Workload normal:Usage_priv; no business db/global/Load/Admin/Grant; no weakening of expected_plan_sha256/loopback/10-object policy",
+    "execution": "NOT authorized; root issues separate exact implementation grant after this approval"
+  },
+  "limitations": [
+    "本轮零 DB 写/探针/ACL/profile 变更；批准范围=诊断与拟议修复/探针计划（approval_scope 字段）；root 另发精确实施 grant 后才可执行。",
+    "U1/U2/U3 为未证实假设（仅源码推断），实施前须按 PRE-A..C 补证；不把未实测新账号当 positive。",
+    "PRE-1 host 结论复用（account_host=172.20.0.1 已实测）；已签 20/800 与前次失败实际查询按 SHA 复用，未重跑。",
+    "ops F1 会改变 statement 文本 → plan_sha 变化 → 需新 revision 签收；F2 若与冻结源码不一致以冻结源码为准。"
+  ],
+  "execution_preconditions": [
+    "PRE-A fetch and verify exact installed DeleteFromUsingCommand auth path before ANY fixture mutation/probe; stop if not established",
+    "PRE-B new exact root grant/SHA; no business table write or source change",
+    "PRE-C every unexpected success/nonpermission/unknown outcome stops without profile promotion"
+  ],
+  "archived_byte_identical_review_files": {
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/review.json": "d391103070f7c11ba5bba07e918b227f32c98fe19ae3a45348e1678a528f385a",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/review.md": "739b7c33f21b8a42de4809189b91b3024362c7f9a85135969c1e64b6a487a20f",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/review_fingerprints.json": "44de45a7b6722c115a26d60bcdead5df0839c8d4494a470181e8a6be3e1b2258",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/results/01_freeze_docs.json": "d8b7be6c56286ba21d2b595c40eb4902291bc72d41fe6692dd771e90e949145a",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/results/02b_src_order.json": "5ced5ef9f8bde42ecdbdc32439e2ee536bb43713f4817ed9b380546fffe83e15",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/results/02c_unique_locate.json": "166d0374a8b73738d7450fc4c60429350f5367640f12b66abf478813eb1063c8",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/results/02d_update_order.json": "092b132e84f246172a4f7cfbea46be545aacebedab7b8110ad52216f17c154e3",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/results/02_official_src_verify.json": "ad149c16d7b11e41e6e621add80d2972971236127f595e67cf20b9f94e9eb37b",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/results/03_delete_using_check.json": "203096cf47b93b73fbbe7f4f1fa9f8372928a58100a8c989f1f02d0d92e9013b",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/scripts/01_freeze_docs.py": "b4bf82e9ed40ffb5d95ee7b3bab1cb120c5078eaf3227996df3ad23cc347e926",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/scripts/02b_src_order.py": "4564ce412ee17cfb191ee42e025028725c7e027835bc483430f381462c63a13d",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/scripts/02c_unique_locate.py": "63ee456fe7e2d3edfe1d4fa307a1b5d8fd3664b30c9cf9595c7e543a9677f0bf",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/scripts/02d_update_order.py": "8589081bffeba3be56caa4b26d50ce49afbbde014af680be3a00d3899745a050",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/scripts/02_official_src_verify.py": "3b1afc7551c76adf27e9b1cb3e21936c4cb564eed20b811fb22f16ddc382f8b6",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/scripts/03_delete_using_check.py": "b95c506db430df7d550a1c299c0a929042e6f030b5aefd3b89349db4bd1a0d06",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/scripts/08_build_review.py": "0d43129ae4d4fdb3684914736f30ddce160efdb68e1685792a8a696612e281a8",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/scripts/_p02.py": "04850a4b3c1b30d3b30cad04c0880827f38b5bc7418e227a17101aabac703817",
+    "docs/implementation/APP514-RO-DENIAL-DIAG/independent_review_v1/scripts/_p02b.py": "7754e275a1fdb4606d93cee7d601b8cd24921cf77a35335dfd8d18dad1357883"
+  },
+  "G4_closed": false,
+  "real_application_profile_written": false,
+  "local_release_approved": false
+}

@@ -1,0 +1,143 @@
+-- =====================================================================================
+-- M6-B1 contract-draft / sql_templates.sql  —  DOCUMENT DRAFT ONLY
+-- contract_version = analysis_rules_v1   (project_rule; not an industry standard)
+-- stage=M6-B1  producer_session=session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869  actual_turn=12
+-- planning_only=true  implemented=false  self_approved=false
+--
+-- !! NOT EXECUTABLE AS-IS !!  Placeholders:
+--    {CAND_DB}        = commerce_dw_cand_g514423729791   (fixed by readonly factory / f92 profile)
+--    :start, :as_of   = bound DATE parameters (YYYY-MM-DD, validated; start < as_of)
+--    :cohort_start_month, :cohort_end_month = 'YYYY-MM-01' (month-aligned, bound)
+--    :max_k           = whitelisted int (6|12|24)
+-- All predicates mirror the SIGNED core8 caliber: order_status='delivered' AND i.price_valid=1;
+-- window is right-open: col >= :start AND col < :as_of  (core8_cand_adapter._win).
+-- Every template must pass services/sql_guard.validate_sql(allowed_views ⊆ f92 objects) in the
+-- future implementation. No GRANT / DDL / DML anywhere. Objects used: dwd_fact_order,
+-- dwd_fact_order_item, dim_customer, m4_v_order_scope — all inside the f92 10-object policy.
+-- =====================================================================================
+
+-- ---------------------------------------------------------------------------
+-- SHARED: delivered population with time-travel guard
+--   delivered_ts <= as_of  (orders delivered AFTER as_of are NOT counted as delivered)
+--   m4_v_order_scope.is_delivered is the M13 signed view column; dwd_fact_order.order_status
+--   is the M01 signed predicate. Both must agree; implementation asserts consistency.
+-- ---------------------------------------------------------------------------
+-- WITH delivered AS (
+--   SELECT o.order_id, o.customer_id, o.order_purchase_timestamp AS purchase_ts
+--   FROM {CAND_DB}.dwd_fact_order o
+--   JOIN {CAND_DB}.m4_v_order_scope s ON s.order_id = o.order_id
+--   WHERE o.order_status = 'delivered'
+--     AND s.is_delivered = 1
+--     AND s.delivered_date IS NOT NULL
+--     AND s.delivered_date <= :as_of            -- time-travel guard
+-- )
+
+-- ---------------------------------------------------------------------------
+-- RFM_SEGMENT (population = delivered orders with purchase_ts in [start, as_of), or
+--              [as_of - lookback_days, as_of) when lookback given)
+-- ---------------------------------------------------------------------------
+-- WITH delivered AS ( ... as above ... ),
+-- rfm_orders AS (
+--   SELECT d.order_id, d.customer_id, d.purchase_ts
+--   FROM delivered d
+--   WHERE d.purchase_ts >= :start AND d.purchase_ts < :as_of
+-- ),
+-- customer_amount AS (                          -- M01 caliber: SUM(i.price) over valid items
+--   SELECT r.order_id, SUM(i.price) AS order_amount
+--   FROM rfm_orders r
+--   JOIN {CAND_DB}.dwd_fact_order_item i ON i.order_id = r.order_id AND i.price_valid = 1
+--   GROUP BY r.order_id
+-- ),
+-- per_customer AS (
+--   SELECT c.customer_unique_id,
+--          DATEDIFF(:as_of, MAX(r.purchase_ts))              AS R_days,   -- natural days, >= 0
+--          COUNT(DISTINCT r.order_id)                        AS F_orders, -- dedup orders
+--          SUM(COALESCE(a.order_amount, 0))                  AS M_amount  -- 0 if no valid item
+--   FROM rfm_orders r
+--   JOIN {CAND_DB}.dim_customer c ON c.customer_id = r.customer_id
+--   LEFT JOIN customer_amount a ON a.order_id = r.order_id
+--   WHERE c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> ''   -- n_missing_customer counted separately
+--   GROUP BY c.customer_unique_id
+-- )
+-- SELECT * FROM per_customer;
+-- Tiering (tertiles_3, same value same tier, cutoffs via >=) is done in Python on the
+-- per-customer rows (deterministic, rule_versioned) — not in SQL — so the cutoff rule and
+-- degenerate-dimension handling are testable and identical across runs.
+-- Conservation check (SQL, no window when start = full-history floor):
+--   SELECT SUM(i.price) FROM {CAND_DB}.dwd_fact_order_item i
+--   JOIN {CAND_DB}.dwd_fact_order o ON o.order_id = i.order_id
+--   WHERE o.order_status='delivered' AND i.price_valid = 1 AND o.order_purchase_timestamp < :as_of
+--   AND o.order_delivered_customer_date <= :as_of;
+--   -> must equal the M01 anchor (13221498.11) when as_of covers the signed snapshot; else REFUSED.
+
+-- ---------------------------------------------------------------------------
+-- CUSTOMER_COHORT_RETENTION (first purchase over FULL history; cohort = first-purchase month)
+--   Step 1 (NOT windowed by cohort_start/as_of): first purchase per customer_unique_id.
+--   Step 2: cohort in [cohort_start_month, cohort_end_month); activity within [first_month, first_month+max_k).
+--   Right-censoring / month-0 definition / complete-month rule are applied in Python on the
+--   per-(cohort, k) numerators; NULL (not 0) for unobservable cells.
+-- ---------------------------------------------------------------------------
+-- WITH delivered AS ( ... as above ... ),
+-- first_purchase AS (                           -- FULL HISTORY: no cohort window, no as_of filter on purchase
+--   SELECT c.customer_unique_id, MIN(d.purchase_ts) AS first_ts
+--   FROM delivered d
+--   JOIN {CAND_DB}.dim_customer c ON c.customer_id = d.customer_id
+--   WHERE c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> ''
+--   GROUP BY c.customer_unique_id
+-- ),
+-- cohort_customers AS (
+--   SELECT customer_unique_id,
+--          DATE_FORMAT(first_ts, '%Y-%m-01') AS cohort_month,
+--          first_ts
+--   FROM first_purchase
+--   WHERE DATE_FORMAT(first_ts, '%Y-%m-01') >= :cohort_start_month
+--     AND DATE_FORMAT(first_ts, '%Y-%m-01') <  :cohort_end_month
+-- ),
+-- activity AS (                                 -- any delivered order per (customer, relative month k)
+--   SELECT cc.customer_unique_id,
+--          cc.cohort_month,
+--          PERIOD_DIFF(DATE_FORMAT(d.purchase_ts, '%Y%m'), DATE_FORMAT(cc.cohort_month, '%Y%m')) AS k
+--   FROM cohort_customers cc
+--   JOIN {CAND_DB}.dim_customer c ON c.customer_unique_id = cc.customer_unique_id
+--   JOIN delivered d ON d.customer_id = c.customer_id
+--   WHERE PERIOD_DIFF(DATE_FORMAT(d.purchase_ts, '%Y%m'), DATE_FORMAT(cc.cohort_month, '%Y%m')) BETWEEN 0 AND :max_k
+--   GROUP BY cc.customer_unique_id, cc.cohort_month, k
+-- )
+-- SELECT cohort_month, k, COUNT(DISTINCT customer_unique_id) AS active_customers
+-- FROM activity GROUP BY cohort_month, k ORDER BY cohort_month, k;
+-- cohort_size = COUNT(DISTINCT customer_unique_id) per cohort_month (from cohort_customers).
+-- Conservation: SUM(cohort_size over ALL cohorts, window-free) == COUNT(DISTINCT customer_unique_id in first_purchase).
+
+-- ---------------------------------------------------------------------------
+-- ABC_PRODUCT (population = delivered orders; items price_valid=1; orders deduped by join on order_id)
+-- ---------------------------------------------------------------------------
+-- WITH delivered AS ( ... as above ... ),
+-- product_amount AS (
+--   SELECT COALESCE(i.product_id, 'unknown') AS product_key,
+--          SUM(i.price) AS product_amount
+--   FROM delivered d
+--   JOIN {CAND_DB}.dwd_fact_order_item i ON i.order_id = d.order_id AND i.price_valid = 1
+--   WHERE d.purchase_ts >= :start AND d.purchase_ts < :as_of
+--     AND i.price >= 0                               -- negative_amount -> REFUSED (asserted in Python too)
+--   GROUP BY COALESCE(i.product_id, 'unknown')
+-- ),
+-- ranked AS (
+--   SELECT product_key, product_amount,
+--          SUM(product_amount) OVER (ORDER BY product_amount DESC, product_key ASC) AS cum_amount,
+--          SUM(product_amount) OVER ()                                              AS total_amount
+--   FROM product_amount
+-- )
+-- SELECT product_key, product_amount,
+--        cum_amount - product_amount                       AS cum_amount_before,   -- tier decided by cum_share BEFORE this row
+--        total_amount,
+--        CASE WHEN total_amount = 0 THEN NULL
+--             WHEN (cum_amount - product_amount) / total_amount < 0.80 THEN 'A'
+--             WHEN (cum_amount - product_amount) / total_amount < 0.95 THEN 'B'
+--             ELSE 'C' END                              AS tier
+-- FROM ranked
+-- ORDER BY product_amount DESC, product_key ASC;
+-- Zero-amount products (product_amount = 0) are assigned 'C' and excluded from cum_amount
+-- (their cum_amount_before equals their cum_amount) — handled naturally by the window sum.
+-- Conservation: SUM(tier_amounts A+B+C) == total_amount (unrounded DECIMAL); asserted in Python.
+
+-- END OF DOCUMENT DRAFT — no statement here has been executed; no GRANT/DDL/DML present.

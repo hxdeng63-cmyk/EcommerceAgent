@@ -1,0 +1,133 @@
+{
+ "review_id": "U2-01-review-1",
+ "verdict": "pass",
+ "stage": "U2-01",
+ "review_scope": "U2-01 gate ONLY: MT-05 missing-month clarification gate. No judgement on U2-02 (CE-03), research evidence, or new formal 48 runs; frozen 41/48 history unchanged.",
+ "reviewer_session": "session-39801f0a-6649-41a9-829c-9761c8871f5c",
+ "reviewer_tier": "flash",
+ "actual_review_turn": 18,
+ "turn_boundary_evidence": "turnBoundary={openTurnStartSeq=2702, lastTurn=18} (measured this turn)",
+ "executor_session": "session-a7d460d9-62d6-4549-9d35-bb2d7f264dbf",
+ "execution_closed_turn": 12,
+ "execution_report": "docs/implementation/U1-05/execution_report.json",
+ "execution_report_path_actual": "docs/implementation/U2-01/execution_report.json",
+ "execution_report_sha256": "a85f466cbe0ce0f7fa28cadc77ed44347289dc3d572dce4b5ed96c21b104e173",
+ "execution_report_bytes": 12239,
+ "prior_attempts": [],
+ "evolution_authorizations_verified": {
+  "conversation.py": {
+   "old": "438d8db0...(archive matches)",
+   "new_current": "f49213dd5ac8c639c259762df671ddaee0203d174f6bc44359d679abcb9d46f3",
+   "archive_old_match": true,
+   "diff": "+22 lines pure insertion clarify gate before capability.submit; clarify_followup + worker awaiting branches byte-unchanged (diff file bound)"
+  },
+  "unified_runtime.py": {
+   "current": "b3ccb81d00286b551cfc6a74dd8e3c1165e390ea6cb6b0d55ec0be999b958a22",
+   "unchanged_true": true,
+   "archive_match": true,
+   "note": "authorized path kept, not used this stage"
+  }
+ },
+ "code_gate_wiring_verified": "conversation.py commerce path: ctx.clarify_pending (only set by context.py rule 4) -> _persist(state=awaiting_clarification, pending flag) -> return state=awaiting_clarification/clarification_message/task_id=None and RETURN before capability.submit (zero submit/worker/SQL); rule-3 clarify_followup merge path and old worker awaiting branch byte-unchanged",
+ "author_evidence_verified": {
+  "clarify_gate_result.json": {
+   "checks": 20,
+   "failures": 0,
+   "note": "P1-P8+N1: gate, pure-month single submit, full-month not gated, override/coref not gated, unsupported unchanged, knowledge unchanged, force_commerce no regression, reopen-same-store continuation, old awaiting path source-unchanged"
+  },
+  "real mt05 x3": "3 independent conversations, T1 awaiting_clarification/task_id=None/latency~0.1s zero-child-zero-SQL; T2 rule=clarify_followup exactly one real submit succeeded; original frozen scorer L773-794 checks 5/5 x3 (t1_clarified/t1_no_sql_executed/t2_month_followup/t2_cohort_2018_06 6099/6075/607/0.0999/t1_zero_child_rows) - reviewer re-read run1 confirms awaiting state, task_id null, pending persistence",
+  "real_tree": "72 files at output/unified/u2_mt05_20261210T155050/ - reviewer recomputed all 72 SHAs vs manifest, 0 mismatches",
+  "mt06_style_override_regression": "real month-override pair 4/4 (inheritable path not mis-gated)",
+  "R1_incident_honest": "author service-tree kill incident recorded as setup failure with zero business data, restart green - verified in report failures_and_repairs"
+ },
+ "reviewer_independent_e2e": {
+  "probe": "e2e_independent.py exit 0 (17 checks), own 8774 instance glm-5.4",
+  "gate": "T1 real HTTP: state=awaiting_clarification, task_id=None, clarification_message present; persisted unified_turns row clarify_pending=1/state=awaiting/task_id=None",
+  "followup": "T2 pure-month follow-up -> exactly one real task ct_d01a0d32b2054fb8 succeeded (report sha 52f9fde0...); reopen store: 2 turns, pending cleared, real task bound",
+  "anti_cases": "full-month ask NOT gated (succeeded); month-override follow-up returns awaiting_clarification with REAL task_id (planner-level clarify, not gate mis-fire - task bound distinguishes); knowledge capability unchanged",
+  "cleanup": "stop_unified by verified identity; 8774 FREE; 8772 pid 6624 untouched"
+ },
+ "stage_gate": {
+  "mt05_clarify_gate": "pass - reviewer independent E2E + author 3-conversation evidence + mechanism probe 20/20",
+  "condition_sources_auditable": "pass - unified_turns persisted raw/resolved/explicit/inherited/source_turn rows (read-only verified)",
+  "no_silent_condition_guessing": "pass - missing month asks clarification, never guesses",
+  "budgets_and_limits_preserved": "pass - gate short-circuits after budget assembly before capability.submit, zero charge-point changes; capacity2/FIFO/owner-binding untouched (runtime byte-unchanged)",
+  "frozen_and_scorer_untouched": "pass - score_u1_07.py 69c58d1b unchanged; cases.json/freeze_manifest/adoption re-hashed unchanged; u2_gate baseline 645+9 exit 0 this turn"
+ },
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  {
+   "id": "U2-01-R1-NF1",
+   "severity": "non_blocking",
+   "title": "real worker awaiting_clarification branch (planner-level clarify) not triggered live this stage",
+   "detail": "reviewer E2E observed planner-level clarify on an isolated month-override follow-up (real task bound, state awaiting) - branch IS reachable; author covered with source-unchanged assertion + U1-07 CI-06 archived mechanism evidence; full coverage optional when a planner-clarify question arises naturally"
+  },
+  {
+   "id": "U2-01-R1-NF2",
+   "severity": "non_blocking",
+   "title": "MT02/MT09/MT12 not re-run live this stage (author states rule bytes unchanged + mechanism probe corroboration)",
+   "detail": "accepted as scope-correct for MT-05-only stage; frozen history remains authoritative"
+  }
+ ],
+ "verified_facts": [
+  "report 12239B sha=a85f466c matches dispatch; all non-self changed_files SHA verified; conversation.py f49213dd (old archived 438d8db0); runtime.py byte-unchanged b3ccb81d",
+  "u2_gate baseline 645+9 exit 0 this turn (.venv)",
+  "reviewer independent E2E exit 0 (17 checks): gate/follow-up/persistence/anti-cases/cleanup",
+  "author 72-file tree recomputed: 72/72 SHA match",
+  "mechanism probe 20/20; R1 incident honestly recorded as setup failure with zero business data",
+  "denominator: 8 real HTTP turns attempted/succeeded, 3 MT05 conversations passed, business retries to green = 0",
+  "score_u1_07.py/cases/freeze/adoption unchanged; frozen 41/48 history unchanged"
+ ],
+ "fingerprints": {
+  "agent/unified/conversation.py": "f49213dd5ac8c639c259762df671ddaee0203d174f6bc44359d679abcb9d46f3",
+  "services/unified_runtime.py": "b3ccb81d00286b551cfc6a74dd8e3c1165e390ea6cb6b0d55ec0be999b958a22",
+  "docs/implementation/U2-01/evolution_diff.patch": "e02401362df0e2ce48d6b702c08106acf895803f446c273d09e76f85e1544bcc",
+  "docs/implementation/U2-01/probes/probe_u2_01_clarify_gate.py": "a72ce8ce92275e5f3475750fe65c6850a675962e8dae05268f7a3f626c899140",
+  "docs/implementation/U2-01/probes/probe_u2_01_real_mt05.py": "acb12f9af0e125236253f2f755207451b63810c7c62d8dcfa387f6cb4ad24adf",
+  "docs/implementation/U2-01/probes/evidence/clarify_gate_result.json": "a1c0472951d72e8cd705d762bca586f66c79db500c7f4ab2b346207fe1ca6132",
+  "docs/implementation/U2-01/probes/evidence/real/mt05_run1.json": "f3517f62b88bf71192030808a31aeb6b1408b118ef4950f5f2348f5acd3f5542",
+  "docs/implementation/U2-01/probes/evidence/real/mt05_run2.json": "51fcd09cf2b31d7f1b3163c38488f9e1e3c33a3265672198d4aadce57e67c7c8",
+  "docs/implementation/U2-01/probes/evidence/real/mt05_run3.json": "c304426a3f7f06c226e164124dc105aea5a3d973d4bc6f6fea2f60312b7fb2c5",
+  "docs/implementation/U2-01/probes/evidence/real/mt06_regression.json": "840ac30104394aa5c2d0ee9f67af826edaf574905606b860961689ae7c27c694",
+  "docs/implementation/U2-01/probes/evidence/real/summary.json": "40d7c29bd7721cd2f69837f0ccc234e857e26f618a68323da3d00492c0652443",
+  "docs/implementation/U2-01/probes/evidence/real_tree_manifest.json": "b31583c19d56fffd996a10d19dea7c90ac97a027aa280febdc98a1c0d0970b38",
+  "docs/implementation/U2-01/probes/evidence/u2_gate_baseline_stdout.txt": "589266c78850fa0f72f4c8b3b48469934c106dc754869694e8b7b9281db1b43f",
+  "docs/implementation/U2-01/gen_report.py": "6aba0e41f442992aa77dd79278c6177fdf9a8ee9c56fcba5435fd2888017f91a",
+  "docs/implementation/U2-01/execution_report.json": "a85f466cbe0ce0f7fa28cadc77ed44347289dc3d572dce4b5ed96c21b104e173",
+  "docs/implementation/U2-01/execution_report.md": "aaa9bc291b73fcd500e059026bbad7a8bd0749c30c56bdd2f877b94718c7c37b",
+  "docs/implementation/runtime/u2_source_revisions/U2-01/agent/unified/conversation.py": "438d8db097a4405ec5d6aa0f9e6bb56168ce1a8b99b3855b894793036657821c",
+  "docs/implementation/runtime/u2_source_revisions/U2-01/services/unified_runtime.py": "b3ccb81d00286b551cfc6a74dd8e3c1165e390ea6cb6b0d55ec0be999b958a22",
+  "agent/unified/context.py": "370d970719eb08a6f77a34b8ab7f4a4f523c879f50163e68f45f18b01b33a683",
+  "agent/unified/contract.py": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+  "evaluation/unified/score_u1_07.py": "69c58d1b33fff90623218682e35fe343654b661fdc19927d45055467a2dd193a",
+  "evaluation/unified/cases/cases.json": "8fa0cedea3a71e642a630877172c9ff81d43622469d0fcc47fb5d6b76f5c3add",
+  "evaluation/unified/cases/freeze_manifest.json": "55def0f67d34be1d596fc33af032d860885cd0892e215cf2e446eea4861b22d3",
+  "docs/implementation/runtime/U1_case_freeze_adoption.json": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b",
+  "Temp/u2_review/U2-01/U2-01-review-1/e2e_independent.py": "5901699a0d6867c7757dd97c2e04224796b60fd48e50a93dc2ac8d91b54ff545",
+  "Temp/u2_review/U2-01/U2-01-review-1/evidence/e2e_independent_result.json": "7a7f8726b46cc35651e2accb9f495d337221638fd935edaeec3e1321a6c67323",
+  "Temp/u2_review/U2-01/U2-01-review-1/evidence/u2_baseline_turn18.txt": "cf8ac4172e2836dcf74f9977bc00ff2bff233b899d041b978aafd9f3010ab5a5",
+  "Temp/u2_review/U2-01/U2-01-review-1/selfcheck.txt": "227fb81109500af0aebd79ee4b4a374d786a455067817d5451875f404f6a2db4"
+ },
+ "independent_commands_and_results": [
+  {
+   "cmd": "python -X utf8 ops/dsh/u2_gate.py baseline",
+   "exit": 0,
+   "result": "pass 645+9"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u2_review/U2-01/U2-01-review-1/e2e_independent.py",
+   "exit": 0,
+   "result": "17 checks ok (own 8774 instance, glm-5.4)"
+  }
+ ],
+ "evidence_reused_by_sha_no_rerun": "author clarify_gate 20/20 + real MT05 x3 + mt06 regression + 72-file tree (all SHA-bound); U1-02/U1-03 chains as archived",
+ "limitations": [
+  "U2-01 gate only; U2-02 (CE-03) is root-side adjudication line, not advanced here",
+  "planner-level clarify branch observed incidentally (real task) - dedicated live trigger optional",
+  "MT02/09/12 rely on unchanged rule bytes + mechanism corroboration (scope-correct)",
+  "no COMMANDER/HANDOFF/u1_status/u2_status/ROOT_NEXT fingerprints bound (per dispatch)"
+ ],
+ "review_outcome_note": "U2-01 MT-05 clarify gate PASSES: independent real E2E confirms gate intercepts missing-month asks with zero submit/zero SQL, pure-month follow-up creates exactly one real task, persistence auditable, anti-cases not mis-gated, budgets/isolation/dedup unchanged. Root finish-review releases U2-02.",
+ "written_at_local": "2026-12-10T16:10:54+08:00",
+ "reviewer_closing": "Reviewer C - session-39801f0a-6649-41a9-829c-9761c8871f5c - flash - actual_review_turn=18 - writing stops, actual turn ends"
+}

@@ -1,0 +1,81 @@
+{
+ "stage": "MC-06B",
+ "revision": 2,
+ "title": "MC-06B revision2：INSERT 方言修复+新计划组装与真实只读验证（本轮零数据库写入）",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 22,
+  "basis": "本会话第 22 个实际回合（…MC-06B=21；本轮=22）。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "gate": {
+  "flash31_fail": "docs/implementation/reviews/MC-06B-review-1.json（a764949b… 复验一致——attempt1 真实失败在案）",
+  "root_rejection": "docs/implementation/runtime/MC-06B_review1_root_rejection.json（294478c4… 复验一致）",
+  "source_authorization": "docs/implementation/runtime/MC-06B_revision2_source/manifest.json（8927cd51…——两源演进授权：build_plan SQL 方言修正+受影响测试；本轮测试文件实际零改动）",
+  "grant_status": "旧 grant 5e0e3808 单次尝试已用尽（attempt1）；本轮无新真实执行 grant——零数据库写入；成功变体取自修复生成器的实际新 plan（非手改示例）"
+ },
+ "dialect_fix": {
+  "file": "services/commerce_metric_expansion/m19_rules_build.py（仅 build_plan 的 insert_sql 构造）",
+  "change": "`) x(rk, theme)` → `) x` + 外层 `SELECT x.review_key AS rk, x.theme AS theme, …`（列名承自 UNION 首支 r.review_key/'<theme>' AS theme）——Doris 4.1.5 不支持派生表列别名（attempt1 line22 pos2 实证）",
+  "unchanged": "守卫/状态机/grant 校验/READY 边界/verify 逻辑零改动；规则谓词/资格/时间归属/多标签/source/行级版本核心语义不变；INSERT 列位与原合同一致",
+  "normalization_note": "归一化差异仅 literal：新 run/table/label 与方言列引用；DDL create_database 语句 SHA 不变（bfb69148…），create_table/insert_select 因新对象与方言而变"
+ },
+ "new_plan": {
+  "run_id": "0b5eedc0ffee（新合法 12 hex——与旧 0dd06a6c0f0f 及全部模拟 run 不同）",
+  "file": "Temp/mc_author/MC-06B/revision2/m19_execution_plan_0b5eedc0ffee.json",
+  "physical_sha256": "1b18deb8b9d207e98695a7e8bcbe779cafa93ad3171c4a40ea3de3c76b8374ae",
+  "canonical_sha256": "a63e6fd19f2cc3a6854952610a1013ab9064b2cb7a95bdac456474148108b19d",
+  "target": "commerce_dw_cand_g514423729791_m19v1.dwd_rt_rc2_0b5eedc0ffee",
+  "label": "m19_rc2_0b5eedc0ffee",
+  "execution_output_dir": "Temp/mc_author/MC-06A/exec/run_0b5eedc0ffee（本轮未创建——实测 absent）",
+  "statement_sql_sha256": {"ddl_create_database": "bfb69148…（与旧一致）",
+                            "ddl_create_table": "acab9abc…",
+                            "insert_select": "e4d863f9…"},
+  "code_map": "三模块当前 SHA（build 已更新）——计划内嵌",
+  "expected": {"full": "40968/5079/5391", "june": "1428/139/147",
+                "rowset_hash": "17979475d27d314bea305b29cc510afc977ffa397e3cbdb07e73b79b116f222d"},
+  "no_self_grant": "计划不自授写权限——后续 grant 所需字段清单内嵌待 root 签发"
+ },
+ "real_readonly_validation": {
+  "file": "Temp/mc_author/MC-06B/revision2/assembly_and_validation.json（脚本 assemble_and_validate.py）",
+  "select_body_from_fixed_generator": "草稿 build_plan 提取新 INSERT 的 SELECT 体（非手改）→ 真实只读执行",
+  "results": "5391 对/5079 DISTINCT 键/rowset hash=17979475…（与 Flash29 独立行集原件一致）；EXPLAIN ok（227 行计划）；full 资格 40968/June 资格 1428（最小计数查询——未重扫正文）",
+  "old_failed_state": "表 dwd_rt_rc2_0dd06a6c0f0f 存在且 0 行/旧 label 无事务（label-not-found）/旧 READY 不存在——保留未 DROP",
+  "writes": "零（仅 SELECT/SHOW/EXPLAIN）"
+ },
+ "tests": {
+  "module": "tests.commerce_metric_expansion.test_m19_rules_build 32/32（一次通过；未跑旧 67；无新镜像测试——验证靠真实只读 SQL+完整行集）",
+  "frozen_invariance": "测试前后冻结字节不变（revision2 两 mock/旧 canonical journal/attempt1 记录——实测 True）",
+  "scratch_isolation": "草稿计划在 Temp/mc_author/MC-06B/revision2/scratch——未触碰新 canonical 目录（本轮未创建）；FakeDb/grant/journal 零写入 future namespace"
+ },
+ "process_defects_fixed": ["组装脚本首版按 2 列解包 SELECT 体（实际 11 列：2 数据+9 绑定常量）——修为取前 2 列（如实保留）"],
+ "coverage": {
+  "m19_facts_materialized": false,
+  "recovery_tested": false,
+  "m19_implemented": false,
+  "prior_attempt_ddl_executed": true,
+  "this_revision_db_writes": 0,
+  "new_execution_grant_issued": false,
+  "old_grant_exhausted": true,
+  "signed_candidate_metrics_unchanged": 11,
+  "local_default_metric_coverage": "8/20",
+  "legacy_production_metric_coverage": "8/20",
+  "local_release_approved": false,
+  "production_deployment_required": false,
+  "full_project_complete": false
+ },
+ "scope_compliance": {
+  "changed": ["services/commerce_metric_expansion/m19_rules_build.py（授权演进：方言修正）", "docs/implementation/MC-06B/revision2/**", "Temp/mc_author/MC-06B/revision2/**"],
+  "not_changed": ["m19_rules.py/m19_bootstrap.py/两 config/engine/catalog/cli/init/四 catalog/旧 67 测试（字节复验）", "旧 plan/失败 attempt/actual canonical run_0dd06a6c0f0f/27 冻结/MC06A100/51/隔离 19 件/两 mock", "test_m19_rules_build.py（本轮零改动）", "数据库（零 DDL/DML/DROP/GRANT/重启；未 git commit/push）"],
+  "others_changes_untouched": true
+ },
+ "blocking_findings": [],
+ "evidence_manifest": "docs/implementation/MC-06B/revision2/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停。同 Flash32 差异审新代码/新 plan（只读 SQL 与差异——不运行新 run execute 模拟）；root 按新物理 plan/新代码 SHA/新 run 精确签新 grant 后，Pro23 真正构建/故障恢复，Flash33 验证实际事实。旧 grant 与失败对象永不冒充新成功。"
+}

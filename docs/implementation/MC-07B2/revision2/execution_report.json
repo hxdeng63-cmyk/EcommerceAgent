@@ -1,0 +1,163 @@
+{
+  "stage": "MC-07B2/revision2",
+  "artifact": "execution_report",
+  "authority": "producer (native DSH-pro recovery author)",
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "producer_route": {
+    "provider": null,
+    "model": "glm-5.4",
+    "tier": null,
+    "model_source": "harness system-prompt declaration; not independently verifiable from inside the session",
+    "note": "native job route not observable in-session → provider/tier left null for root to fill (不伪造)"
+  },
+  "actual_turn": 1,
+  "prior_native_author": {
+    "session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+    "closed_turn": 29,
+    "observed_tests": {"total": 14, "errors": 4},
+    "formal_report": false
+  },
+  "independent_reviewer_expected": {"session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3", "next_turn": 38},
+  "self_approved": false,
+  "ready_for_review": true,
+  "stopped_writing": true,
+  "ready_for_review_basis": "代码/测试/探针/阻断证据/报告/清单齐全可审；真实 Doris 正向因环境阻断未取得（见 blocking_findings），由 reviewer 裁决",
+  "scope_verified": [
+    {"path": "docs/implementation/runtime/MC-07B2_native_recovery_assignment.json", "sha256": "f29f09f8a68585d7790d74b0c358e6b93621ecb28ca2beb9d0d415346f348e6e", "match": true},
+    {"path": "docs/implementation/runtime/MC-07B2_continuation_source/manifest.json", "sha256": "9f734ba5e3922890625ac405b6423a3a60ee6cfa05dabd7ecdf04f33365b6906", "match": true},
+    {"path": "docs/implementation/runtime/MC-07B2_interrupted_delivery_manifest.json", "sha256": "655f397702de2c9e9b3035e0e0b0af85981e8c399d53038e7d8b2ad94399ff72", "match": true},
+    {"path": "docs/implementation/runtime/MC-07B1_root_adoption.json", "sha256": "4762e854c94bc1cedf95b1533ee3cc6a4f9d70965d0384902eeb24edbe1a8080", "match": true},
+    {"path": "docs/implementation/runtime/MC-07B2_scope_and_ownership.json", "sha256": "99baea7c6414195e6ad3a37d05afe52ee1b68de2a72f0d2c4cac7e4c17808a53", "match": true}
+  ],
+  "write_scope": {
+    "edited_existing": ["services/commerce_metric_expansion/core8_cand_adapter.py", "tests/commerce_metric_expansion/test_core8_cand_equivalence.py"],
+    "new_dirs": ["docs/implementation/MC-07B2/revision2/", "Temp/mc_author/MC-07B2/revision2/"],
+    "no_rollback_of_others": true,
+    "immutable_witnesses_verified": 45,
+    "frozen8_other_6_unchanged": true,
+    "forbidden_actions_taken": "none (no DDL/DML/import/view/execute/service start/network/hosts/proxy/KB/activation/git; no 8774 start; no POST)"
+  },
+  "step1_static_check_of_tests": {
+    "result": "PASS (after one compliance relocation)",
+    "live_db_paths": 0,
+    "network_paths": 0,
+    "notes": [
+      "无 _real_connect/mysql/socket/requests/http/subprocess；所有 query_core8 调用注入 connect_fn；CREATE/INSERT 仅作用于 sqlite :memory: 合成库",
+      "原身份守卫 fixture 写 Temp/mc_author/MC-07B2/revision_testfixture（越出 revision2 许可目录）→ 仅改路径到 revision2/testfixture_identity，语义不变",
+      "静态检查先于运行执行；运行 14 测试复现 4 error 与冻结记录一致"
+    ]
+  },
+  "original_failure_diagnosis": [
+    {"test": "test_m10_policy", "error": "ValueError: invalid literal for int(): '400.'",
+     "root_cause": "_m10_from_series 假设 r[0]=ym，但 M01 月 SQL 列序为 (revenue, ym, orders)——位置假设错；更深：序列 SQL 直接截窗，六月单查取不到五月基期；full_in_sample 被当作恒真（原 policy 为 sparse/tail_coverage_unverified/full_in_sample 三态，尾月不可比）",
+     "fix": "按列名取值；M10 序列窗自首月前一自然月起（基期仅作分母不输出）；逐字复用 m10_sales_mom_pct_comparable.sql 的 coverage_status 与 CASE 判定序；M10/M11 窗须月对齐否则 window_not_month_aligned"},
+    {"test": "test_m10_gap_not_comparable", "error": "ValueError: invalid literal for int(): '20.0'", "root_cause": "同上", "fix": "同上；补 comparability=missing_prev_month 断言"},
+    {"test": "test_m11_denominator_not_shrunk_and_unknown_kept", "error": "ValueError: invalid literal for int(): '2017-05'",
+     "root_cause": "num() 对 str 做 int()；且对 Doris Decimal 走 int() 截断（=M01 丢小数根因）；原测试从未到达类目过滤分支，该分支 SQL 用 b.category（CTE 内别名外层不可见）在 Doris 上同样 Unknown column",
+     "fix": "_num：Decimal→float 不截断、str/None/bool 透传；过滤改 base.category（mt 先聚合→分母不缩）；原断言把五月/六月当同月 400（从未执行到）→ 按原意图改为同月两单，断言不变"},
+    {"test": "test_m13_scalar_shape", "error": "sqlite3.OperationalError: no such column: o.order_purchase_timestamp",
+     "root_cause": "M13/M15/M16 窗列用 order_purchase_timestamp，但 cand/m4_order_scope.sql 视图真实列为 purchase_ts/purchase_ym——真实 Doris 同样报错",
+     "fix": "M13/M15/M16 改为直接渲染 services/sql/cand 已批模板（{CAND_DB}→父库），仅追加窗谓词 o.purchase_ts 与 month 分组 o.purchase_ym；记录模板路径+SHA"}
+  ],
+  "code_changes": {
+    "services/commerce_metric_expansion/core8_cand_adapter.py": {
+      "before_sha256": "83e8940339e0c122fa7992002b1978b39339bb8daeb9d51591a15412f8427d21",
+      "after_sha256": "9a0f6ef8cf0ae1b948f23f19a588f7debc0f63f4c5748ebfebc9a75170bd9575",
+      "summary": [
+        "3 个真实缺陷修复（见 original_failure_diagnosis）",
+        "每条 SQL 经已批 services/sql_guard.validate_sql(allowed_views=候选内 4 对象, app_db=父库) 后再执行；生产 APPROVED_VIEWS 不改（guard_smoke.py 实证 5 形态放行/他库·非白名单·SHOW 拒绝）",
+        "连接配置复用 m4_doris_client_cand.read_cfg（DV-02 候选只读客户端，SHA=父 manifest candidate_client_sha256）；不改旧 client",
+        "M10 逐字复用 comparability-policy-v2-conservative-tail（warehouse/sql/reference_mysql/v1/m10_sales_mom_pct_comparable.sql）",
+        "M11 过滤改 base.category；M10/M11 窗须月对齐（D07 整月合同）",
+        "category 格式白名单 ^(UNKNOWN|[a-z0-9_]{1,64})$（已签 D06/D07 工件 69 类目名零违规）",
+        "行形状补 value/numerator/denominator；provenance 补 guard/模板/policy 引用 SHA/window_contract/series_window",
+        "身份守卫增加 parent_manifest_missing 与 parent_access_not_readonly"
+      ]
+    },
+    "tests/commerce_metric_expansion/test_core8_cand_equivalence.py": {
+      "before_sha256": "b34dc804b0c9e377b05aa0f50503aa1530a797b92f885fb40e5c9723200c0074",
+      "after_sha256": "8174c64730d6b52e06a63441ed2703f58849ffc96531bcb208434a086fc6d1b6",
+      "summary": [
+        "原 14 测试全部保留意图并通过（无断言弱化；M10 fixture 五月末日 31/六月末日 30 以符合真实 policy 的 full_in_sample；M11 fixture 改同月）",
+        "新增 11：category 格式白名单、M10/M11 月对齐拒绝、绑定 sha 篡改、M01/M02 同口径+guard 引用、M10 六月单查五月基期、M10 尾月、M10 prev_tail、M13 模板 month、M15/M16 标量形状（D04 rep 非 max）、guard 接线（白名单置空→execute 前拒绝）、Decimal 不截断"
+      ]
+    }
+  },
+  "tests": {
+    "command": ".venv\\Scripts\\python.exe -B -m unittest tests.commerce_metric_expansion.test_core8_cand_equivalence -v",
+    "total": 25, "original_14_pass": 14, "new_pass": 11, "result": "OK",
+    "evidence": "Temp/mc_author/MC-07B2/revision2/unittest_run.txt"
+  },
+  "actual_public_interface": {
+    "function": "query_core8(metric, start, end, group='scalar', category=None, connect_fn=None) -> dict",
+    "module": "services/commerce_metric_expansion/core8_cand_adapter.py",
+    "cli": "python -B -m services.commerce_metric_expansion.core8_cand_adapter --metric M10 --start 2018-06-01 --end 2018-07-01 [--group] [--category]",
+    "inputs": "仅结构化参数：metric∈8 白名单；start/end ISO 日期右开；group 按指标许可（M15/M16 仅 scalar；M10/M11 仅 month 且窗月对齐）；category 仅 M11 且格式白名单；不接受 SQL/db/table/路径",
+    "refusal_codes": ["metric_invalid", "group_not_supported_for_metric", "window_invalid", "calendar_invalid", "window_not_month_aligned", "category_invalid", "category_not_supported_for_metric", "binding_missing", "binding_sha_mismatch", "parent_manifest_missing", "parent_manifest_sha_mismatch", "parent_manifest_content_mismatch", "parent_access_not_readonly", "sql_guard:*"],
+    "refusal_semantics": "身份与参数均在连接前拒绝（factory=0）",
+    "return_shape": {"rows": "逐行 value/numerator/denominator + 指标字段 + ym（month）", "provenance": "parent_db/parent_data_version/parent_manifest(+sha)/binding_sha256/metric/grain/unit/window/window_contract/time_attribution/filters/sql/sql_sha256/guard/null_conventions/policy|template|d07_reference(+sha)"},
+    "json_serializable": true
+  },
+  "metric_matrix": [
+    {"code": "M01", "grain_allowed": ["scalar", "month"], "unit": "BRL", "sql_basis": "dwd_fact_order_item∩dwd_fact_order delivered∩price_valid=1（DV-02 dq10 m01_delivered_revenue 锚）", "window": "right_open_filter", "numerator": "SUM(i.price)", "denominator": null, "null_conventions": "空集 SUM→NULL", "unit_test": "PASS", "real_positive": "BLOCKED"},
+    {"code": "M02", "grain_allowed": ["scalar", "month"], "unit": "orders", "sql_basis": "同 M01 口径 COUNT(DISTINCT order_id)（dq10 m02_delivered_orders 96478 锚）", "window": "right_open_filter", "numerator": "COUNT(DISTINCT o.order_id)", "denominator": null, "null_conventions": "空集 COUNT→0", "unit_test": "PASS", "real_positive": "BLOCKED"},
+    {"code": "M04", "grain_allowed": ["scalar", "month"], "unit": "BRL_per_order", "sql_basis": "同 M01 SQL 先聚合再 revenue/orders（137.041586 锚）", "window": "right_open_filter", "numerator": "revenue", "denominator": "orders", "null_conventions": "orders=0→NULL", "unit_test": "PASS", "real_positive": "BLOCKED"},
+    {"code": "M10", "grain_allowed": ["month"], "unit": "mom_pct_or_null", "sql_basis": "M01 月序列+MAX(DAY(purchase_ts))；policy=warehouse/sql/reference_mysql/v1/m10_sales_mom_pct_comparable.sql（a864accd…）逐字", "window": "month_aligned_whole_months；序列窗自首月前一自然月起（基期），输出仅窗内月", "numerator": "cur_amount-prev_amount（仅可比）", "denominator": "prev_amount（仅可比）", "null_conventions": "非可比 mom_pct=NULL、金额原样保留；coverage_status sparse(<30)/tail_coverage_unverified(max_day<days_in_month)/full_in_sample", "unit_test": "PASS（基期/尾月/prev_tail/gap/首月 missing_prev）", "real_positive": "BLOCKED"},
+    {"code": "M11", "grain_allowed": ["month"], "unit": "share_of_month_category_amount", "sql_basis": "services/sql/d07_category_monthly.sql（c424b0f0…）语义 CTE 化；oracle=视图 SELECT 体", "window": "month_aligned_whole_months", "numerator": "category amount", "denominator": "同月全体品类 month_total（category 过滤不缩）", "null_conventions": "month_total=0→share NULL；UNKNOWN(-1)/未译 PT(0) 保留；不存在类目→空集", "unit_test": "PASS", "real_positive": "BLOCKED"},
+    {"code": "M13", "grain_allowed": ["scalar", "month"], "unit": "late_rate", "sql_basis": "services/sql/cand/m4_m13_global.sql（d8a56e0f…）+窗 o.purchase_ts；month 按 o.purchase_ym", "window": "right_open_filter（母体 is_delivered=1 沿模板）", "numerator": "late_orders", "denominator": "base_orders=SUM(m13_eligible)", "null_conventions": "base=0→NULL；exclusion_identity_ok=模板自洽断言", "unit_test": "PASS", "real_positive": "BLOCKED"},
+    {"code": "M15", "grain_allowed": ["scalar"], "unit": "avg_representative_score", "sql_basis": "services/sql/cand/m4_m15_global.sql（104422a7…）+窗", "window": "right_open_filter（score_rated=1 沿模板）", "numerator": null, "denominator": "orders_with_representative", "null_conventions": "AVG 空集→NULL；month 明确拒绝", "unit_test": "PASS", "real_positive": "BLOCKED"},
+    {"code": "M16", "grain_allowed": ["scalar"], "unit": "bad_review_rate", "sql_basis": "services/sql/cand/m4_stats_global_all.sql（a6ff732d…）+窗（全状态对照 cohort）", "window": "right_open_filter", "numerator": "bad_1_2_orders（rep_review_score_d04∈[1,2]，非 dwd max——113 代表评分差异）", "denominator": "eligible_orders", "null_conventions": "eligible=0→NULL；month 明确拒绝", "unit_test": "PASS", "real_positive": "BLOCKED"}
+  ],
+  "sql_basis_reused": [
+    {"path": "services/sql/cand/m4_m13_global.sql", "sha256": "d8a56e0f35b0d33f6c2195f9ff1f7c52b9585ef2afaa754d24fdfccd170a892f"},
+    {"path": "services/sql/cand/m4_m15_global.sql", "sha256": "104422a75134c9975e255eea78647c370ae4aca458782bc02a2e6c2c41cfa390"},
+    {"path": "services/sql/cand/m4_stats_global_all.sql", "sha256": "a6ff732de2805ea53978e8761e75ea5fc96c2069f2cc9679be2f0a2072d47a91"},
+    {"path": "services/sql/cand/m4_order_scope.sql", "sha256": "d53174eebb7924dd9524357fcbe8cdb18cb5a2fa23e24004e86d57690d8a40b8", "role": "视图列名来源 purchase_ts/purchase_ym"},
+    {"path": "warehouse/sql/reference_mysql/v1/m10_sales_mom_pct_comparable.sql", "sha256": "a864accdb03df6ca24cfe46fd8090e537c3178d76a15f276d1b99a8e91fbc112"},
+    {"path": "services/sql/d07_category_monthly.sql", "sha256": "c424b0f005c165fd19d14d41ae9bcd2a684bb5bef9550964d6177de1b54da14e"},
+    {"path": "services/sql_guard.py", "sha256": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799"},
+    {"path": "services/m4_doris_client_cand.py", "sha256": "a586e43cb0cf7cc2245e4f9e2adb06bdfb9645b0754c238425c63c5faaad59de", "role": "=父 manifest candidate_client_sha256；复用 read_cfg"},
+    {"path": "docs/implementation/runtime/M19_ADOPTED_FACT_BINDING_V1.json", "sha256": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32"},
+    {"path": "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json", "sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2"},
+    {"path": "docs/implementation/DV-02/revision2/dq10_ext_result.json", "sha256": "4c9ca041ba20b33b37a0d33794ff63a4fa5cddff9f311dceec559b191681aec3", "role": "已签 core8 等价基准（key_metrics+dwd_rep）"}
+  ],
+  "new_vs_reused_checks": {
+    "reused_signed_anchors": {"m01": "13221498.11 (dq10 string)", "m02": 96478, "dws_sales_rows": 23, "dws_late_orders": 6534, "m13_global_row": [96470, 96478, 8, 0, 0, 6534], "m15_global_row": [98673, 4.086386346822333], "m16_global_row": [99441, 98673, 768, 14494], "dwd_rep": {"rep_not_null": 98673, "bad_1_2_d04": 14494, "bad_1_2_max": 14437, "rep_lower_than_max": 113}},
+    "old_equivalence_probe_m01_truncation": "旧 probe 对 Decimal 做 int() → 13221498；旧 m11_bridge_total 用 float → 13221498.11；适配器旧 num() 同样截断——已修；真实 SUM 的 Decimal 字符串待 Doris 恢复后由 real_probe 记录（期望 '13221498.11'，不信旧文字）",
+    "m16_version_difference": "旧入口若用 dwd rep_review_score_max 口径 bad=14437；已批 D04 代表评分修复后 bad=14494（113 单 rep<max）——本批基准取 DV-02 dwd_rep/m4_stats_global_all 已签 14494",
+    "new_measurements_this_session": ["sql_guard 对 5 种候选形状 SQL 放行/3 种负向拒绝（guard_smoke.py，零网络）", "unittest 25/25", "类目名白名单 69/69 零违规", "真实 Doris：阻断（0 实测）"]
+  },
+  "real_probe": {
+    "script": "Temp/mc_author/MC-07B2/revision2/real_probe.py",
+    "command": ".venv\\Scripts\\python.exe -B Temp/mc_author/MC-07B2/revision2/real_probe.py",
+    "exit_code_semantics": "0 全部断言通过；1 存在失败断言；3 Doris 不可达",
+    "status": "blocked",
+    "blocker": {"type": "DatabaseError", "errno": 2003, "msg": "Can't connect to MySQL server on '127.0.0.1:9030' (10061)", "observed": "无 9030/9010/8030/8772 监听；无 doris/java 进程；Docker Desktop 守护进程未运行；本会话禁止启动服务"},
+    "negatives_factory0": {"cases": 11, "all_refused_before_connection": true},
+    "positives_measured": 0,
+    "evidence": "Temp/mc_author/MC-07B2/revision2/real_probe.json",
+    "planned_positive_assertions": ["M01 full Decimal 字符串==13221498.11 且 adapter 值一致", "M02==96478", "M04≈137.041586", "M01 month 23 行且六月单查=全序列行", "M10 全序列==候选 dws_sales_monthly_v1 oracle（revenue/orders/coverage_status/comparable/mom_pct）且序列==M01 月序列、非可比 NULL、尾月标记", "M10 六月单查 prev_ym=2018-05 且与全序列 2018-06 行一致", "M11 全期 Σamount==M01、六月 month_total==M01 六月、UNKNOWN/未译保留、Σshare=1、类目过滤分母不变、==d07 视图 SELECT 体 oracle", "M13 全期锚 96470/96478/8/0/0/6534 + ==原模板无窗原行 + exclusion_identity_ok", "M15 锚 98673/4.086386346822333", "M16 锚 99441/98673/768/14494（D04 rep 口径）", "M15/M16 六月 rated cohort 一致"],
+    "probe_self_validation": {"script": "Temp/mc_author/MC-07B2/revision2/probe_dryrun.py", "result": "合成 sqlite 替身干跑：22 检查全路径无 Python 级错误；11 负向通过；结构性检查（M10==oracle、M11 CTE==d07 视图 SQL、基期、分母不缩、M13==模板）通过；10 项锚值不符为合成数据≠514（预期）。干跑曾抓出探针 d07 oracle 体丢 SELECT 的缺陷并已修", "evidence": "Temp/mc_author/MC-07B2/revision2/probe_dryrun_result.json", "is_evidence_of_real_equivalence": false}
+  },
+  "blocking_findings": [
+    {"code": "DORIS_FE_UNREACHABLE", "severity": "blocking", "detail": "候选 Doris（127.0.0.1:9030）不在线：无监听、无 doris/java 进程、Docker Desktop 守护进程未运行；启动服务超出本批权限（禁止服务重启/启动）", "impact": "8 指标真实 Doris 正向与 DV-02 已签锚比对未取得；M01 Decimal 真实字符串未实测", "unblock": "root 启动 Docker Desktop/deploy/doris docker-compose 后，复跑 real_probe.py（预期 exit 0/1 并落 real_probe.json）；pre_probe.py 可同时核 m4_v_order_scope 真实列、price_valid 定义、类目集与 dws_sales_monthly_v1 内容", "not_a_code_approval": true},
+    {"code": "CATEGORY_WHITELIST_LIVE_UNVERIFIED", "severity": "minor", "detail": "category 格式白名单已对已签 D06/D07 工件 69 个类目名零违规，但未对 live bridge_order_category/dim_category（71 译名行）实测", "impact": "若存在含大写/连字符的真实类目名，将被 category_invalid 拒绝（fail-closed，非放行风险）", "unblock": "Doris 恢复后 pre_probe.py 输出 categories 即可核"}
+  ],
+  "default_entry_state": {
+    "local_default_metric_coverage": "8/20",
+    "catalog_registered_metrics": 11,
+    "m19_new_queries_signed": 12,
+    "m19_wired_to_engine": false,
+    "default20_signed_this_batch": false,
+    "local_release_approved": false,
+    "production_deployment_required": false,
+    "full_project_release": false,
+    "core8_candidate_adapter_independent_approval_pending": true,
+    "engine_catalog_cli_adapter_touched": false,
+    "chat20_claimed": false
+  },
+  "evidence_manifest": "docs/implementation/MC-07B2/revision2/evidence_manifest.json",
+  "evidence_manifest_post_check": "docs/implementation/MC-07B2/revision2/evidence_manifest_post_check.json",
+  "not_done_by_design": ["不改 engine/catalog/cli/adapter", "不签默认 20", "不自建兼容视图/不退回旧数仓", "不重跑旧 32/67/48 或 M19", "不写独立审批"],
+  "generated_at": "2026-12-14T22:26:41+08:00"
+}

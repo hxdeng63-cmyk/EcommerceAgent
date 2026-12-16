@@ -1,0 +1,110 @@
+{
+  "stage": "APP514-RO-PLAN/revision2",
+  "revision": 2,
+  "parent_stage": "APP514-RO-PLAN",
+  "artifact": "execution_report",
+  "authority": "producer (native DSH-pro author; same session as MC-07B2/07C/07D/APP514-RO-PLAN)",
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "actual_turn": 7,
+  "producer_route": {"provider": "yijing", "model": "glm-5.4", "tier": "pro",
+                     "source": "per formal revision2 task statement (nativePro yijing/glm-5.4); not verifiable in-kernel — root native job/modelSelection to confirm"},
+  "self_approved": false,
+  "ready_for_review": true,
+  "stopped_writing": true,
+  "scope_verified": [
+    {"path": "docs/implementation/runtime/APP514_RO_PLAN_revision2_scope_and_ownership.json", "sha256": "908fb74704eef1c42476d5646d0fcbf424d981b9233de7a9bc654f4947b21cca", "match": true},
+    {"path": "docs/implementation/runtime/APP514_RO_PLAN_limited_root_adoption.json", "sha256": "4590b4447c974bdbaea8114726b0540bd77ac99cfbc2405a830f97538145426e", "match": true},
+    {"path": "docs/implementation/runtime/APP514_RO_PLAN_revision2_source/manifest.json", "sha256": "94ae67f8329d9a5957edb52a77ebf9cde7b69d5804de09b2b5ca8c9cf7b8e06f", "match": true, "archived_bytes_equal_pre_edit_live": true}
+  ],
+  "write_scope": {
+    "modified_existing_files": ["services/commerce_runtime_readonly.py", "ops/doris/prepare_readonly_514.py", "tests/test_commerce_runtime_readonly.py", "tests/test_readonly_514_plan.py"],
+    "new_files_only_under": ["docs/implementation/APP514-RO-PLAN/revision2/", "Temp/app514_ro_author/plan/revision2/"],
+    "immutable_witnesses_verified": 57, "immutable_witnesses_all_unchanged": true, "immutable_witnesses_drift": [],
+    "read_only_untouched": ["原 27 工件（含原 plan f8647a54… 与 planned_statements 0062a5cf…、原执行报告、metadata_evidence）", "peer 41 指纹", "其它源/KB/MC/root 台账", "旧 Temp/app514_ro_author/plan/** 原文件（未写入；fixture 进程内重定向 revision2，实测原 testfixture_runtime 不存在）"],
+    "ast_proof": {"script": "Temp/app514_ro_author/plan/revision2/proof.py", "result": "proof.json", "verdict": "pass",
+                  "runtime": "命名节点变更：ReadonlyConnection/load_profile/make_connection_factory/public_status；新增 _require_expected_plan_sha；无删除",
+                  "planner": "命名节点变更：apply/build_plan/check_grant_shape/inspect/main/planned_statements/select_user_name；新增 _check_host；无删除；SQL 常量集合仅账号 host 由 127.0.0.1→172.20.0.1，对象白名单不变",
+                  "tests": "TestProfileValidation/factory_with/valid_profile 调整；新增 TestExpectedPlanMandatory"},
+    "forbidden_actions_taken": "none（无 CREATE/GRANT/REVOKE/ALTER USER/ROLE/任何 DB 写；无真实密码生成/profile 写入；无 HTTP/服务/网络/hosts/代理/git；未派审/未 omd 管理；不依赖 KB514B 未签字节）",
+    "database_access": "仅只读元数据：SELECT USER()/CURRENT_USER()/@@version_comment；SELECT user,host FROM mysql.user；information_schema.TABLES/VIEWS——经已批准 root 工厂（内部读配置）；不打印 secret/认证串；未执行 SHOW CREATE USER",
+    "fixture": "Temp/app514_ro_author/plan/revision2/testfixture_runtime（进程内重定向；tearDown 删除，实测无残留）；ops/ 下 __pycache__ 已清理"
+  },
+  "new_sources_sha256": {
+    "services/commerce_runtime_readonly.py": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "ops/doris/prepare_readonly_514.py": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "tests/test_commerce_runtime_readonly.py": "9ed59b7986560b042c163274fc4e4ad81cd25ed6fb65700c7114a8102abd7cf7",
+    "tests/test_readonly_514_plan.py": "76ed5a27fc3d59e589180e1f6073a27062fd771bc0052a77e94ca8c5844b4ce0"
+  },
+  "pre1_closed": {
+    "finding": "原计划账号 host 127.0.0.1（plan f8647a54…）经 Flash PRE1 实证失败：FE 看到来源 172.20.0.1 而非 127.0.0.1，按原 plan 创建的账号无法匹配",
+    "reproduced_this_turn": {"USER()": "'root'@'172.20.0.1'", "CURRENT_USER()": "'root'@'%'", "fe_observed_source_host": "172.20.0.1", "repeated_twice_same_sha": true},
+    "evidence": {"file": "Temp/app514_ro_author/plan/revision2/host_observation.json", "sha256": "85908a604929aa85ee5b4bd28174a82a3b872a31bb9678e1da09661456b20c1d",
+                 "observation_sha256": "b3fbf41999084d0aa6552da12743de736e70c9b721d7b1b20eedbc171c193ebe"},
+    "resolution": "区分网络 endpoint 与账号 identity host：账号 host 改为已观测 172.20.0.1（本机 Docker bridge），不用 '%' wildcard；网络 endpoint 仍 loopback；newplan.target.host_verified=observation_sha256",
+    "status": "PRE1 已用本轮只读 source 观测闭合（FE 观察来源已实测并写入计划）"
+  },
+  "fixes": {
+    "1_host_identity_split": {"network_endpoint": "profile.host ∈ {127.0.0.1, localhost, ::1}；连接 kwargs 只传此值（测试断言 kwargs 不含 account_host/172.20.0.1）",
+                              "account_identity_host": "profile.account_host 必须 == '172.20.0.1'（ACCOUNT_HOST_MISMATCH 拒绝 127.0.0.1/%/172.20.0.2/None）；planner ACCOUNT_HOST 常量；planned_statements 拒绝 '%' / 网段 / 127.0.0.1",
+                              "new_user_fixed": "commerce_dev514_ro 固定；若 mysql.user 出现该名 → PlanRefused NEW_USER_ALREADY_EXISTS（inspect 与 build_plan 均停报，不自动换名/覆写）；USER_RE 收紧为固定名（_vN 不再允许）",
+                              "syntax_status": "CREATE USER/GRANT 仍未执行验证（scope 禁止）——计划 note 明示不得假称已验证"},
+    "2_plan_v2": {"version": "app514_ro_plan@2（revision 2）", "plan_sha256": "f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33",
+                  "plan_identity_independent_of_metadata": "plan hash 排除 target.doris_version（修正：首版 hash 随调用方元数据变化 b0ed4e36…/3ec4cac1…，已修为与元数据无关并重算）",
+                  "statement_sha256": {"seq1_CREATE_USER": "9182eaf6e174f6687236ebb101b1c8ebec2c8733038aaed86193a3cb676cde7a", "seq2_GRANT_SELECT_TABLES": "8ae1a8d4f50f062dc8931a2e177d8a32a5d3f0a612db55fc9f4598c6ff99277a",
+                                       "seq3_READBACK_SHOW_GRANTS": "46b7d6c604b75656256176bac6eebd08c646bc7775d45fb273dc627ecc846497", "seq4_VERIFY_READBACK": "08eb95ec762db8105ea995047ba82354435c91f9ff690570f11d465f26fdeb99"},
+                  "verify_readback_nb2_fixed": "seq4 为 rule_check_not_sql：sha256 取 canonical 'rule:'+rule 文本（非空串 e3b0c442…）；不发无意义 SQL；rule 含完整 expected_user@expected_host",
+                  "check_grant_shape": "必须传 expected_host；UserIdentity 须精确 == \"'user'@'host'\"（去 startswith 放行）：同 username@'%' / @'127.0.0.1' / _v1 / root 全拒 GRANT_IDENTITY_MISMATCH；对象集/GlobalPrivs/DatabasePrivs 规则不变",
+                  "select_objects": "10 对象不扩不缩（候选库 6 表 + m4_v_order_scope 视图 + M19 当前 run 表 + 候选 evidence 视图 + 主库 legacy v2 视图）；无 global/db/role/其它权",
+                  "predecessor": "predecessor_plan_sha256=f8647a54…，status=superseded；原件保留不改",
+                  "target": {"account_host": "172.20.0.1", "network_hosts": ["127.0.0.1", "localhost", "::1"], "host_verified": "b3fbf419…"}},
+    "3_expected_plan_mandatory": {"rule": "load_profile/make_connection_factory/public_status 必须传 caller 已签 expected_plan_sha256（64hex）；缺失→EXPECTED_PLAN_SHA_REQUIRED、非法→EXPECTED_PLAN_SHA_INVALID（连接前拒绝）；profile 自称 plan.sha256 必须相等（PLAN_SHA_MISMATCH），无回退",
+                                  "public_status_default": "无 expected → ready=False",
+                                  "negative_test": "任意随机自称 profile.plan.sha256（随机 256bit）→ 缺 expected 拒 REQUIRED；expected=真实计划 拒 PLAN_SHA_MISMATCH；仅自称==caller 已签时通过",
+                                  "profile_schema": "doris514-readonly-profile@2（新增 account_host 精确校验；旧 @1 拒）；正确隔离 profile 须匹配重算 newplan_sha（测试读 docs revision2/plan.json）",
+                                  "companion_authority": "未实施（主线接线未做）；当前最小可行=caller 显式传已签 planSHA"},
+    "4_apply_disabled": "apply 无条件 APPLY_DISABLED_THIS_BATCH、零连接（测试实证）；apply_authorization_required 增 plan_sha256_must_match/statement_sha256_must_match/account_host_must_match"
+  },
+  "tests": {"command": ".venv\\Scripts\\python.exe -B -m unittest tests.test_commerce_runtime_readonly tests.test_readonly_514_plan -v",
+            "total": 20, "runtime": 12, "planner": 8, "result": "OK",
+            "new_or_changed_cases": ["expected 缺失/''/abc/63hex/int → 连接前拒绝且 public_status 不 ready", "随机自称 plan SHA 反例", "连接 kwargs 只含网络 host；status 同时给出 network_host/account_host",
+                                     "真实 revision2 plan_sha 匹配隔离 profile", "account_host 四类拒绝；固定用户名（_v1 拒）；schema @1 拒",
+                                     "plan v2/revision/host_verified/predecessor；语句行无 @'%' 与 @'127.0.0.1'；10 条 GRANT 精确到 @'172.20.0.1'",
+                                     "seq4 rule-text hash 非空串", "已存在新用户名停报", "'%'/127.0.0.1/网段 host 拒绝",
+                                     "inspect 含 USER()/CURRENT_USER() 观测、零写、无 SHOW CREATE USER/password；新账号出现即停报",
+                                     "check_grant_shape 精确身份（wildcard/其它 host/其它 user/_v1 拒）", "apply 零连接", "CLI plan sha 与 docs 一致"],
+            "evidence": "Temp/app514_ro_author/plan/revision2/unittest_run.txt（sha 1cf0086b…）",
+            "not_run_by_design": "旧 metrics 75/48 及 20 图链（与本批无关）"},
+  "real_runtime_status": {"real_runtime_positives": 0, "new_account_exists": false, "real_application_profile_written": false,
+                           "reason": "新账号 commerce_dev514_ro 仍不得创建；不用 root 查询冒充 app 实测",
+                           "pre2_3_4": "pending：PRE2（以新账号真实执行 numeric20 + 800 provider）/PRE3（写 SQL 被拒实测）/PRE4（SHOW GRANTS==计划 + profile ready）须待 root grant 创建后"},
+  "minimal_execution_steps_for_root": {
+    "precondition": "独立 Flash 定点审通过 + root 另授权精确 local 执行；本轮不执行",
+    "steps": [
+      "1. root 复核：plan_sha256 == f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33；statement sha256 四条与 plan.json 一致；account_host == 172.20.0.1 且 host_verified == b3fbf419…；SELECT 对象恰 10",
+      "2. 只读前提核验（零写）：python -B ops/doris/prepare_readonly_514.py inspect → objects_all_exist=true、account_host_matches_observation=true、existing_matches=[]（若出现 commerce_dev514_ro → 停）",
+      "3. root 本机按 planned_statements.sql 顺序执行 seq1（密码本机随机生成并注入 :password，不进入 argv/stdout/证据）→ seq2 十条 GRANT；每步前提不满足即停、不重放",
+      "4. seq3 SHOW GRANTS FOR 'commerce_dev514_ro'@'172.20.0.1'（只保留白名单列）→ seq4 以 check_grant_shape(rows, expected_user='commerce_dev514_ro', expected_host='172.20.0.1') 校验 ok",
+      "5. root 另授权写本机 profile %LOCALAPPDATA%/CommerceAgent/doris514-readonly.json（schema @2；account_host=172.20.0.1；plan.sha256=f92a5562…）",
+      "6. PRE2/3/4：public_status(expected_plan_sha256=f92a5562…) ready；以新账号真实执行 numeric20 + 800 provider；写 SQL 被拒实测；SHOW GRANTS==计划"
+    ],
+    "exact_commands": {
+      "inspect": ".venv\\Scripts\\python.exe -B ops/doris/prepare_readonly_514.py inspect",
+      "plan_recompute_check": ".venv\\Scripts\\python.exe -B -c \"import importlib.util,json;s=importlib.util.spec_from_file_location('p','ops/doris/prepare_readonly_514.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m);print(m.build_plan(existing_users=[])['plan_sha256'])\"",
+      "tests": ".venv\\Scripts\\python.exe -B -m unittest tests.test_commerce_runtime_readonly tests.test_readonly_514_plan -v",
+      "public_status_after_profile": ".venv\\Scripts\\python.exe -B -c \"import sys;sys.path.insert(0,'services');import commerce_runtime_readonly as R;print(R.public_status(expected_plan_sha256='f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33'))\""
+    },
+    "note": "CREATE USER/GRANT 语法仍未经执行验证；步骤 3 为 root 本机手工/受控执行，本仓库工具 apply 保持 disabled"
+  },
+  "self_identified_non_blocking_disclosures": [
+    "首版 revision2 plan hash 曾随调用方 doris_version 变化（b0ed4e36…/3ec4cac1…），已在送审前修正为与元数据无关并重算为 f92a5562…；proof.json 实证 disk==recomputed",
+    "FE 观察来源 172.20.0.1 为本机 Docker bridge 地址：若开发机 Docker 网络变化，inspect 的 account_host_matches_observation 将为 false 且 plan 命令拒绝——需新 revision 而非改 host 字面",
+    "Doris 不支持 @@hostname（Unsupported system variable）；fe_hostname=null 不猜测",
+    "SHOW GRANTS 的 UserIdentity 回显形态以现有账号 ''u'@'%'' 为据；新账号 ''u'@'172.20.0.1'' 的精确回显待 PRE4 实测（check_grant_shape 按精确字面校验，不符即拒）"
+  ],
+  "blocking_findings": [],
+  "state": {"app_readonly_user_created": false, "real_application_profile_written": false, "G4_closed": false, "local_default_metric_coverage": "8/20",
+            "local_release_approved": false, "full_project_complete": false, "runtime_compatibility_approved": false, "production_deployment_required": false},
+  "pending": "root 交同 Flash6 定点审；之后才能 root 本机执行 grant（账号执行仍另授权）",
+  "evidence_manifest": "docs/implementation/APP514-RO-PLAN/revision2/evidence_manifest.json",
+  "generated_at": "2026-12-15T08:17:46+08:00"
+}

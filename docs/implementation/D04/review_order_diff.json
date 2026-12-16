@@ -1,0 +1,22 @@
+{
+ "orders_with_reviews": 98673,
+ "affected_orders_rule_diff": 0,
+ "avg_v1_rule": "4.0864",
+ "avg_ds08_rule": "4.0864",
+ "rule_v1": "answer非空优先→answer DESC→review_key DESC（全序）",
+ "rule_ds08": "answer DESC→review_id DESC（非全序）",
+ "round2_uniqueness_recheck": {
+  "review_rows": 99224,
+  "ordinal_distinct": 99224,
+  "review_key_expected_distinct": 99224,
+  "review_id_distinct": 98410,
+  "dup_review_id_groups": 789,
+  "dup_group_shape": {
+   "two_rows": 764,
+   "three_rows": 25
+  },
+  "extra_rows_from_dup_review_id": 814,
+  "review_id_as_dict_key_would_flatten_to": 98410,
+  "conclusion": "原始逻辑行索引法：ordinal 唯一 99,224、review_key 唯一 99,224、789 组重复 review_id（2 行×764 + 3 行×25）额外 814 行各自真实 ordinal 不同——round1 审查脚本 setdefault(review_id) 压扁 + 反投影即制造 814 假差异；DS02/D03/执行器实现正确，保持不变"
+ }
+}

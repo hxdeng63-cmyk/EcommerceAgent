@@ -1,0 +1,118 @@
+{
+ "step": "F2a_fault",
+ "note": "切换中途故障（6 视图已切、门 closed、journal switching）",
+ "at": "2026-12-13T14:38:03Z",
+ "gate": {
+  "gate_state": "closed",
+  "reason": "publish_start",
+  "updated_at": "2026-12-13T22:38:03+08:00",
+  "epoch": 13,
+  "target": "commerce_dw_cand_g514423729791",
+  "dv_ext": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0"
+ },
+ "pointer": {
+  "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+  "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+  "mode": "rehearsal",
+  "note": "revision2 起点 = 当前 active 绑定"
+ },
+ "result": {
+  "pre": {
+   "ownership_ok": true,
+   "all_views_old": true,
+   "gate": "open",
+   "pointer": "commerce_dw_cand_gb1bc516f5a49_r01",
+   "journal": null,
+   "diag_via_rehearsal_view(old→active)": {
+    "rows": 99441,
+    "d04_vs_max_diff": 113,
+    "bad_d04_good_max": 57,
+    "bad_max_good_d04": 0,
+    "d04_lower": 113,
+    "d04_higher": 0
+   }
+  },
+  "source_sha_before": {
+   "etl/dwd_rep_d04/release_ext.py": "efb5ff96f57a1eb16c85f3eb8f2a4761917081107046c867642d08a29236b769",
+   "tests/etl/test_dv03_release_ext.py": "0f31f3cecc82add40723b2ec24ad318b343e6f2b8aecc16145cd05aa8dfae44e"
+  },
+  "F1_gate_close_injected": "INJECTED fail_after gate_close",
+  "F1_read_while_closed": "REFUSED(GATE_NOT_OPEN)",
+  "F1_publish": {
+   "status": "released",
+   "epoch": 12,
+   "bindings_ok": true,
+   "checks": {
+    "view:dws_sales_monthly": true,
+    "view:dws_logistics_monthly": true,
+    "view:v_order_logistics": true,
+    "view:ads_v_category_ranking": true,
+    "view:m4_v_order_scope": true,
+    "view:m4_v_category_member": true,
+    "view:m4_v_review_evidence": true,
+    "view:ads_v_category_monthly_d07": true,
+    "views_target": true,
+    "diag_alias_bound_correctly": true,
+    "derived_files_bound": true,
+    "index_800_content_sha_equal_active": true
+   },
+   "metrics_equal": true
+  },
+  "F1_diag_via_published_view": {
+   "rows": 99441,
+   "d04_vs_max_diff": 113,
+   "bad_d04_good_max": 57,
+   "bad_max_good_d04": 0,
+   "d04_lower": 113,
+   "d04_higher": 0
+  },
+  "F1_cand_dwd_rep_vs_d04_diff": 0,
+  "F1_published_alias_expr": "AS SELECT `internal`.`commerce_dw_cand_g514423729791`.`o`.`order_id` AS `order_id`, `internal`.`commerce_dw_cand_g514423729791`.`c`.`customer_state` AS `customer_state`, `internal`.`commerce_dw_cand_g",
+  "F1_plan_rewrite_stats": {
+   "target_refs": 3,
+   "old_candidate_refs_left": 0,
+   "main_meta_refs": 0,
+   "stable_view_refs": 0,
+   "diag_alias": {
+    "diag_alias_hits": 1,
+    "rewritten_to": "rep_review_score_max",
+    "kept_old_column": false
+   }
+  },
+  "F1_read_after_release": {
+   "ok": true,
+   "idx": [
+    99224,
+    800,
+    800
+   ],
+   "metrics_equal": true
+  },
+  "unknown_def_apply_error": "ReleaseError",
+  "unknown_def_applied": false,
+  "F2_old_diag": {
+   "rows": 99441,
+   "d04_vs_max_diff": 113,
+   "bad_d04_good_max": 57,
+   "bad_max_good_d04": 0,
+   "d04_lower": 113,
+   "d04_higher": 0
+  },
+  "F2_back_to_old_read_ok": true,
+  "F2_fault_injected": "INJECTED fail_after switch:m4_v_category_member",
+  "F2_after_fault": {
+   "state": "switching",
+   "epoch": 13,
+   "steps": [
+    "switch:dws_sales_monthly",
+    "switch:dws_logistics_monthly",
+    "switch:v_order_logistics",
+    "switch:ads_v_category_ranking",
+    "switch:m4_v_order_scope",
+    "switch:m4_v_category_member"
+   ],
+   "gate": "closed"
+  },
+  "F2_read_while_closed": "REFUSED(GATE_NOT_OPEN)"
+ }
+}

@@ -1,0 +1,35 @@
+{
+  "kind": "root_supplemental_contract_pre_adoption_findings",
+  "stage": "MC-01",
+  "contract": "docs/implementation/MC-01/revision2/metric_contracts.json",
+  "contract_sha256": "420f950c0911e5217d3ca5aa73f9397aac3a320979776279a99f309155abd71c",
+  "numeric_review_not_disputed": true,
+  "source_columns_missing_after_defaults_merge": [
+    "M06",
+    "M08",
+    "M09",
+    "M14",
+    "M17",
+    "M18",
+    "M19",
+    "M20"
+  ],
+  "source_relation_missing_after_defaults_merge": [
+    "M09",
+    "M14",
+    "M19"
+  ],
+  "findings": [
+    {
+      "id": "MC-01-ROOT-CONTRACT-1",
+      "finding": "M05/M18 inherit category/seller and generic order→item/bridge joins from defaults without any allocation or associated-order nonadditivity contract. Joining payment rows to item/category can multiply money. M06 order-level freight cannot be grouped by multi-category/seller via the generic bridge without duplication.",
+      "required_fix": "Use per-metric structured supported_dimensions and join/grain rules. For payment metrics reject item-level dimensions absent approved attribution; preserve valid month/customer-state/payment-type scope as declared. Freight item dimensions must aggregate actual item-level freight with the correct unique joins, or be explicitly unsupported. Reject unsupported combinations."
+    },
+    {
+      "id": "MC-01-ROOT-CONTRACT-2",
+      "finding": "Several source_columns are missing after inheritance; M09/M14/M19 have no machine source_relation, M06/M08 use relation prose or embedded JOIN rather than stable identifiers. M05 enum values include explanatory Chinese suffixes. This does not satisfy the claimed machine-readable12-contract artifact.",
+      "required_fix": "Resolve all12 contracts to typed source relations/actual or FUTURE-schema columns+types, stable machine enum values, joins/cardinality/aggregation grain, date/status/validity, null/zero and capability fields. Separate descriptions from machine identifiers. Add artifact validation with a concrete missing-field and invalid enum/dimension negative case; no repeated real SQL needed."
+    }
+  ],
+  "source_snapshot": "No application implementation authorized or adopted; preserve all numeric evidence and old25 stopped files."
+}

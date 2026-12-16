@@ -1,0 +1,55 @@
+{
+ "record_type": "M4-04 对 03 已批模块的必要兼容升级记录（root 授权纳入 04 所有权）",
+ "at": "2026-12-04T13:20:00+08:00",
+ "authorization": "root M4-04 任务书：明确将 services/m4_release.py 必要兼容升级纳入 04 所有权；改前归档原字节并逐件校 SHA 等于 03 review 绑定值",
+ "archival": {
+  "dir": "docs/implementation/M4-04/superseded_M4-03/",
+  "index_file": "docs/implementation/M4-04/superseded_M4-03/superseded_index.json",
+  "verified_against": "docs/implementation/reviews/M4-03_review.md 指纹表（R7 系列）",
+  "all_match": true
+ },
+ "changes": [
+  {
+   "file": "services/m4_release.py",
+   "old_sha256": "cc9bba73989fd692783d430608602e14b34446c59953088bf460f961c735fa26",
+   "change_summary": "NB02/NB03 收口 + index 侧同构状态机",
+   "details": [
+    "新增 verify_archived_manifest()：读侧实读归档 manifest 字节，实算 SHA256 与 pointer.manifest_sha256 核对（NB02）；文件名前缀 corpus_version[:8]/index_version[:8] 强绑定（NB02）；归档内 corpus_version 与 pointer 互核；identity 内容 hash 自证 == corpus_version；missing/corrupt/drift/路径形态非法一律 ReleaseRefused（文件名仅由 hex 前缀构造+正则白名单+目录逃逸防御）",
+    "read_release_state(kind) 统一入口：固定序 gate→journal→pointer + gate.bound_corpus_version 显式绑定时互核（NB03）+ gate/pointer 绑定互核 + 归档自证；pointer 单点 corpus_version 漂移同时破坏文件名绑定/内容互核/identity 自证三链 → 必拒",
+    "向后兼容：03 已发布 corpus_gate.json 不含 bound_corpus_version 字段 → 按存在才校验（经归档链自证兜底）；03 corpus pointer 版本串 m4-corpus-pointer-v1 与新 m4-release-pointer-v1 均合法（POINTER_VERSIONS_OK）",
+    "index 侧新增：read_release_state('index')/assert_index_readable/index_snapshot/pointer_write(kind='index', index_version, binding_sha256)/gate_write(bound_corpus_version)/journal_write(kind)/enforce_seq_monotonic(kind)——04 索引 pointer/gate/journal 与 corpus 同构、独立失效域",
+    "canonical_content_sha256()：与 m4_corpus_common.canonical_json 完全一致的规范序列化 hash（identity 自证用）",
+    "既有 API（read_corpus_state/corpus_snapshot/assert_corpus_readable/before_after_drift/写侧默认 kind='corpus'）签名与语义不变——03 装载/验证脚本零改动兼容"
+   ],
+   "interface_compatibility": "全部既有签名保留（新参数均带默认值）；03 已发布 corpus release 状态经升级后读侧实测可读（m4_corpus_verify 全部判据 pass）",
+   "new_negative_controls": "归档字节漂移→ARCHIVE_MANIFEST_DRIFT；归档缺失→ARCHIVE_MANIFEST_MISSING；pointer corpus_version 单点漂移（legacy gate）→文件名绑定缺失拒；identity hash 不自洽→ARCHIVE_IDENTITY_HASH_MISMATCH；gate 显式绑定制不匹配→M4_MIXED_STATE（单测 11+4 项）"
+  },
+  {
+   "file": "tests/m4/test_corpus_release.py",
+   "old_sha256": "908c109c09c2236019df2cb037daa5e817c2f850fe9c9352690b150538db6c21",
+   "change_summary": "fixture 供给合法归档 manifest（NB02/NB03 读侧自证生效所需）+ 新增负控",
+   "details": [
+    "fixture corpus_version 改为由 identity 内容 hash 派生（自证链要求）；_released 写归档文件并实算字节 sha 绑定 pointer",
+    "新增 4 项负控：test_archive_drift_refused_nb02 / test_archive_missing_refused_nb02 / test_pointer_corpus_version_single_point_drift_refused_nb03（legacy gate 经归档链拒）/ test_gate_legacy_without_binding_still_selfproved_nb03（03 形态 gate 兼容放行）/ test_gate_corpus_version_binding_mismatch_nb03",
+    "既有 11 项测试语义不变（T1/T2/T3/T4 全保留）"
+   ],
+   "interface_compatibility": "测试发现/运行方式不变（unittest discover）"
+  }
+ ],
+ "not_changed": [
+  "services/m4_corpus_client.py（03-review 指纹 e9a52369…保持字节不变；NB01 消费判据落在新模块 services/review_index.py）",
+  "03 已批语料/reports/注册表/v2 视图与全部 02 面",
+  "corpus release 线上状态（gate/pointer/journal/归档/备份零改动）"
+ ],
+ "deviations": [
+  {
+   "what": "docs/implementation/M4-03/m4_corpus_verify.json 被 04 兼容回归误用 03 脚本原地覆写",
+   "original_sha256_03_review_bound": "7c9c74e480ac70ea0305ee8c544012d99543cb46b817143206cb9d3460de71db",
+   "current_sha256": "c0c60a19254a0a49f49e0794ece956fb9459453a25c023d2f814114e53e6b392",
+   "cause": "04 直接重跑 scripts/data_collection/m4_corpus_verify.py --run（该脚本 REPORT_DIR 固定指向 M4-03 目录）",
+   "content_semantics": "同一脚本对同一未变状态的确定性重生成（all_ok=true，判据值不变，仅 generated 时间戳变化）",
+   "byte_recovery": "不可复原（无原始字节备份）；04 自有副本 docs/implementation/M4-04/m4_corpus_verify_compat_rerun.json",
+   "discipline_fix": "后续 03 脚本复跑一律 Temp 重定向 OUT_DIR（NB09 runner 同模式）；此偏差如实交 root/flash 裁定"
+  }
+ ]
+}

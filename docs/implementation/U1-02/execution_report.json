@@ -1,0 +1,99 @@
+{
+  "record_type": "U1-02 execution report rev3 (turn10: user-authorized glm-5.4 model_override attempt to unblock axonhub latency; all code items verified incl. new determinism fixes; single-run all-three green still blocked by bursty upstream 1302/ReadTimeout — ready_for_review=false, honestly reported to root; not self-approved)",
+  "phase": "U1-02",
+  "phase_title": "统一Supervisor与三个专业能力",
+  "revision": "rev3",
+  "predecessor": {
+    "turn6_report_rev2": "docs/implementation/U1-02/execution_report.rev2.json",
+    "turn6_report_rev2_sha256": "3bbcb9a2b006180dd1de1e5546291a2cda2ffd161fd11581be471be6650171f9",
+    "rev1_A5_sha256": "b9a3cc8f4d877c047970e6714c34570cfefbbecd4c5b2ae543e57629a3d7b619",
+    "independent_fail": {"review": "docs/implementation/reviews/U1-02-review-1.json", "sha256": "e372bcbe40b0c3a47a4028f648931329b4bb56f83679eb39211f139072dc47f7", "reviewer": "session-39801f0a-6649-41a9-829c-9761c8871f5c CLOSED8（同一会话复审）"}
+  },
+  "executor": {
+    "role": "实施A（同一 live 接替会话）",
+    "session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+    "actual_turn": 10,
+    "user_authorization": "用户 turn10 明确指令：以 model_override='glm-5.4' 解决 axonhub glm-5.3-flash 9.1k prompt >30s ReadTimeout；两步执行（先零代码探测，可用才改自有/授权文件）",
+    "self_approval": false
+  },
+  "glm54_probe": {
+    "probe": "docs/implementation/U1-02/probes/probe_glm54_availability.py",
+    "sha256": "9b83b976e39177701cacbca4881336c45350c79f63ab906b9bf2b6c73aad7a57",
+    "evidence": "docs/implementation/U1-02/probes/evidence/glm54_probe_result.json",
+    "evidence_sha256": "d7c0a105ba68af508ca35dd56446d8670793b625ddee9c354788431a3c5ab15b",
+    "step1_short": {"ok": true, "status": 200, "latency_s": 2.41, "model_returned": "glm-5.4"},
+    "step2_real_9k_prompt": {"ok": true, "status": 200, "latency_s": 4.72, "json_parsed": true, "within_30s": true},
+    "step3_baseline_5_3flash_same_prompt": {"ok": true, "latency_s": 12.72, "note": "探测时刻 5.3-flash 对同 prompt 已恢复（早间为间歇 ReadTimeout/1302）"},
+    "verdict": "AVAILABLE_AND_FAST"
+  },
+  "changed_files": [
+    {"path": "agent/unified/budget.py", "sha256": "50fac867aa023e55825ad5a4512446f3077af596eb85a0bdcc9414920da4179e", "kind": "unchanged_from_rev2"},
+    {"path": "agent/unified/model.py", "sha256": "a89da4b0886367efbf105292f6d54316a74fc44a7234be4c73e37217baa35049", "kind": "evolved", "old_sha256": "471393d19992fdedc13b50dd5b92607177a8be0e99eae3e58d8293a53debff53", "impact": "to_openai_messages（NF6）/last_request_messages/last_response+responses 白名单证据面（逐轮 tool_calls/args_head）/类级逐笔登记表（NF4）"},
+    {"path": "agent/unified/tool_policy.py", "sha256": "108bfa0b559324c1a3a63c0372175d9a595ba808628a795308a117a5aff78581", "kind": "evolved", "old_sha256": "fe00cf440149d6ec448611492eae8eb18065a07e613b486bd4ac6306bc7703e1", "impact": "三重前置门（截止/白名单/预算 tool+capability）+TASK_TARGET_ALIASES 确定性别名归一（仅映射同三名，不扩面；单条拒绝记录防重复记账）"},
+    {"path": "agent/unified/specialists.py", "sha256": "1a62866832217f51c6db79380dba7ccccd06c60607c8abd9fcb5bf9b47773d93", "kind": "evolved", "old_sha256": "06c285b182b8119eb0fd6fc3a3f247c75fc5bd9e45c91a83e23f0c41cd85fd43", "impact": "knowledge_explain 语义不可用诚实降级；web_research_pack topic 确定性清洗+SDK 异常诚实返回+协作等待剩余收敛；allowed_fetch rev3（urljoin/逐跳公网校验/流式1MB/类型白名单/网络类失败显式单次重试 retried 标注）；子层 model_name 透传"},
+    {"path": "agent/unified/supervisor.py", "sha256": "adf25db1fded729fe96676e8619f61b8557ad00e9a3d44dd9ae8e4280e2bc1d9", "kind": "evolved", "old_sha256": "c90cbebd4433bffa76d28ce63cff39a09773e067c7e797b558019bf4376c40e9", "impact": "缺省共享唯一180s时钟；显式StateBackend工厂；description 逐字原文纪律（防 scope 污染致 planner fail-closed OUT_OF_SCOPE_FIELD）；model_name 透传"},
+    {"path": "services/unified_tasks.py", "sha256": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a", "kind": "authorized_unchanged"},
+    {"path": "services/unified_dispatcher.py", "sha256": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73", "kind": "authorized_unchanged"},
+    {"path": "services/unified_commerce_adapter.py", "sha256": "7630e371e48ec1f3d6703f0354b6a8868ef9b98ab35e5152aea4255845ce7aa6", "kind": "authorized_evolved", "old_sha256_previous": "1b599fa9751611e201667e55fe407f89fb8c769e77765d6094747a4dd76a7766", "impact": "model_override 透传至 BoundedChargedCommerceModel（默认 None 行为不变）"},
+    {"path": "docs/implementation/U1-02/probes/probe_u1_02_repair_mechanism.py", "sha256": "f1bbc6eba26ef42b94b54d24e8b5c7e65448e220d51fb42edb3cf6cadf865ff0", "kind": "unchanged_from_rev2", "summary": "20 checks 复跑全过（rev3 生产上）"},
+    {"path": "docs/implementation/U1-02/probes/probe_u1_02_real_supervisor_e2e.py", "sha256": "74b695d33f4fdc7af3e951cda14d49681ec7b14a0f12870db97b4c7c9011302b", "kind": "evolved", "impact": "--model/--only CLI；model 逐 turn 记录；父模型 responses 白名单证据面；分母归类修正（业务失败/传输失败分列，不再 continue 跳过 checks/预算释放）"},
+    {"path": "docs/implementation/U1-02/probes/probe_glm54_availability.py", "sha256": "9b83b976e39177701cacbca4881336c45350c79f63ab906b9bf2b6c73aad7a57", "kind": "new_probe"},
+    {"path": "docs/implementation/U1-02/probes/probe_u1_01_core_rerun.py", "sha256": "73cd6de7c52b752a69fa823f8cf348b48757557297be8a7c17df289f1f836b30", "kind": "regression_copy"},
+    {"path": "docs/implementation/U1-02/probes/probe_u1_01_closure_rerun.py", "sha256": "0fd6296ca657947ca284cdc1ea955ca12a99213fdd127d8655d6d4d38edabc78", "kind": "regression_copy"},
+    {"path": "docs/implementation/U1-02/probes/evidence/repair_mechanism_result.json", "sha256": "b9d51794d819ffe30e9d89b5ac151020121c2d73ed02c4a02bcb8aa837e97ea6", "kind": "evidence_rev3", "summary": "20 checks 0 failures（rev3 生产上复跑）"},
+    {"path": "docs/implementation/U1-02/probes/evidence/u1_regression_core_result.json", "sha256": "fabe6ff255c6b64b6cb06adce1a73498c7da965bef02e0fb42dfe728cdfa9cff", "kind": "evidence_rev3", "summary": "27 checks 0 failures"},
+    {"path": "docs/implementation/U1-02/probes/evidence/u1_regression_closure_result.json", "sha256": "9349cc7e851b0ac30b04024852c098c231a2b07b44517f7d520b1e769d4b04ab", "kind": "evidence_rev3", "summary": "11 checks 0 failures"},
+    {"path": "docs/implementation/U1-02/probes/evidence/glm54_probe_result.json", "sha256": "d7c0a105ba68af508ca35dd56446d8670793b625ddee9c354788431a3c5ab15b", "kind": "evidence", "summary": "glm-5.4 可用性/9.1k prompt 4.72s 有效 JSON + 5.3-flash 同 prompt 12.72s 对照"},
+    {"path": "docs/implementation/U1-02/probes/evidence/real_supervisor_e2e/20261209T140844/real_supervisor_e2e_result.json", "sha256": "0e4f9ad41a7afecdc6adba279a2a566db823e94a3f532217abc3fefef234557e", "kind": "real_run_green_commerce", "summary": "commerce 经 Supervisor 工厂绿证（glm-5.4）：created→succeeded→verified，planner 单笔5.6s扣账，4/4 checks（--only commerce）"},
+    {"path": "docs/implementation/U1-02/probes/evidence/real_supervisor_e2e/20261209T135543/real_supervisor_e2e_result.json", "sha256": "51413c235c0870b8a9922fbffc1e853debfc3014ea790f7b566cda8c5976e351", "kind": "real_run_green_knowledge", "summary": "knowledge 经 Supervisor 工厂绿证（glm-5.4，2/2 checks 全过当轮）"},
+    {"path": "docs/implementation/U1-02/probes/evidence/real_supervisor_e2e/20261209T124808/real_supervisor_e2e_result.json", "sha256": "60d128d6ca9dd6d3b1b295f95b3876e0be96bb4e504829453126b6eb14be9197", "kind": "real_run_green_knowledge_research", "summary": "knowledge+research 经 Supervisor 工厂绿证（默认模型；research 真实搜索/答覆）"},
+    {"path": "docs/implementation/U1-02/execution_report.rev3.json", "sha256": "SELF_COPY(与当前报告等字节)", "bytes": null, "kind": "current_report_rev3_copy"},
+    {"path": "docs/implementation/U1-02/execution_report.rev3.md", "sha256": "SELF_COPY", "bytes": null, "kind": "current_report_rev3_copy"},
+    {"path": "docs/implementation/U1-02/execution_report.json", "sha256": "SELF(当前报告path-only)", "bytes": null, "kind": "current_report"},
+    {"path": "docs/implementation/U1-02/execution_report.md", "sha256": "SELF_PAIR", "bytes": null, "kind": "current_report"}
+  ],
+  "real_runs_ledger_turn10": {
+    "runs_today_total_dirs": 13,
+    "green_evidence_per_capability": {
+      "commerce": "20261209T140844（Supervisor 工厂路由 glm-5.4：created→succeeded→verified，report=1e380464…，planner 5.6s charged）",
+      "knowledge": "20261209T135543（glm-5.4 路由/作答）与 20261209T124808（默认模型，kb_version=commerce-m5-kb-v1）",
+      "research": "20261209T124808（默认模型，真实Tavily搜索+公开抓取答覆）"
+    },
+    "single_run_all_three_green": "blocked",
+    "blocker": "axonhub 账户级突发 1302 限流与间歇 read>30s：三 turn 连跑时首 turn（commerce）多次 4 聊内无有效派发→supervisor 桶耗尽（本轮 42.8s/25.8s 快失败=429族/超时族混合），research 亦遇单聊 ReadTimeout/双派发第3次入口拒；所有尝试逐笔 charged+持久化（13 个运行目录全保留，见下）",
+    "runs_sha_list": "103829=b1275ed1… / 104243=81fc4fb5… / 104608=6ae28e3c… / 112948=284ab611… / 121759=6551dd0b… / 124808=60d128d6… / 135543=51413c23… / 135953=b9cd3d80… / 140334=52797fd8… / 140610=9a91272e… / 140844=0e4f9ad4… / 141015=3b3f8219… / 141323=a1e2e257…"
+  },
+  "statistical_scope": {
+    "nf1_inheritance": "a61f3125… 继续附",
+    "turn10_new_real_calls": "glm-5.4 探测3笔HTTP（短+9.1k+5.3对照）+ supervisor_e2e 5次真实运行（含 --only commerce 绿证与4次全量尝试）；每笔 chat/planner HTTP 均发送前扣账并逐笔入 ALL_*_ATTEMPTS/attempt_log 与 run JSON；失败/拒单零副作用。所有累计以各 run JSON 逐笔数组为准（不再≈口径）",
+    "dev_vs_formal": "dev 面不冒充正式48例"
+  },
+  "acceptance_gate_status": {
+    "meaning_note": "核验事实记录，供同一 Flash C 复审；非阶段审批，无自我pass。",
+    "三能力真可调用（经Supervisor统一工厂）": "pass by per-capability green evidence（commerce=140844、knowledge=135543/124808、research=124808）；单运行内三绿被上游突发限流阻塞（blocker 如实）",
+    "允许面/越权/GP/预算前置/无隐藏重试/路由不伪装": "pass（repair_mechanism 20 checks 于 rev3 生产复跑；4 个失败运行原样保留归类）"
+  },
+  "failures_and_repairs_this_turn": [
+    {"id": "T10F1", "what": "model_name 透传首版把字符串误作模型对象传 create_deep_agent → init_chat_model ValueError", "fix": "子层签名统一 model_name 语义", "result": "resolved"},
+    {"id": "T10F2", "what": "glm-5.4 下 research 传非法 topic → Tavily BadRequest 炸轮", "fix": "pack 内 topic 确定性清洗+SDK 异常诚实返回", "result": "resolved"},
+    {"id": "T10F3", "what": "glm-5.4 下 commerce 派发 description 混入扩写指令 → planner fail-closed OUT_OF_SCOPE_FIELD", "fix": "Supervisor 提示词第6条：description 仅逐字原文；修后 --only commerce 4/4 绿证", "result": "resolved"},
+    {"id": "T10F4", "what": "commerce 题多次 4 聊无有效派发（模型以缺 _agent 别名/直答尝试）", "fix": "TASK_TARGET_ALIASES 确定性别名归一（仅同三名）；12-09T140844 获 commerce 绿证；全量连跑仍受上游突发限流影响", "result": "部分缓解+上游阻塞如实保留"}
+  ],
+  "constraints_respected": {
+    "no_git_commit_push": true, "no_dependency_or_global_config_change": true,
+    "no_dotenv_edit": true, "no_service_restart_or_stop": true,
+    "no_frozen_source_or_645_or_cases_or_review_or_ledger_edit": true,
+    "HANDOFF_COMMANDER_untouched": true,
+    "no_advance_to_U1_03": true, "no_secrets_output": true,
+    "prior_runs_and_reports_preserved": true
+  },
+  "unfinished_and_blockers": [
+    "单运行三能力全绿：被 axonhub 账户级突发 1302/间歇 read>30s 阻塞（非代码；逐笔证据见13目录）",
+    "待上游稳定后由 root 再派一轮：同一探针（无需新代码）即可补单运行三绿；或由同一 C 以 per-capability 绿证+失败史裁量",
+    "NF4 提示：real_supervisor_e2e 的 stats.chat_http_attempts 计数字段恒0（未聚合），逐笔数据在 http_attempts_* 与 charges 数组中完整在案（下一轮顺手修）"
+  ],
+  "ready_for_review": false,
+  "ready_for_review_reason": "代码项全部完成且机制/回归/基线复验全绿；三能力各自有 Supervisor 工厂路由的真实绿证；但『单运行内三能力 7/7 全过』被 axonhub 突发限流/间歇超时阻塞（外部依赖，逐笔在案）。按『不造成功』原则如实 false 并报 root",
+  "report_written_at_local": "2026-12-09T14:15:00+08:00",
+  "report_written_at_utc": "2026-12-09T06:15:00Z"
+}

@@ -1,0 +1,26 @@
+-- M6-B3 planned statements (NOT executed in this phase; root/admin under a later separate grant)
+-- [ddl_db] DDL (root/admin (later grant))
+CREATE DATABASE IF NOT EXISTS `commerce_kb514_reviews_m6v1`;
+
+-- [ddl_text] DDL (root/admin (later grant))
+CREATE TABLE IF NOT EXISTS `commerce_kb514_reviews_m6v1`.`m6_review_text_v2` (
+  corpus_version CHAR(64) NOT NULL, review_key VARCHAR(64) NOT NULL, sanitized_text TEXT NOT NULL,
+  sanitized_version VARCHAR(64) NOT NULL, text_sha256 CHAR(64) NOT NULL, source_data_version CHAR(64) NOT NULL,
+  dw_parent_data_version CHAR(64) NOT NULL, batch_index INT NOT NULL, updated_at DATETIME NOT NULL
+) ENGINE=OLAP UNIQUE KEY(corpus_version, review_key) DISTRIBUTED BY HASH(`review_key`) BUCKETS 10 PROPERTIES('replication_num'='1');
+
+-- [ddl_map] DDL (root/admin (later grant))
+CREATE TABLE IF NOT EXISTS `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (
+  index_version CHAR(64) NOT NULL, corpus_version CHAR(64) NOT NULL, review_key VARCHAR(64) NOT NULL, order_id VARCHAR(64),
+  doc_id VARCHAR(64), chunk_id VARCHAR(64), dataset_id VARCHAR(64), status VARCHAR(16) NOT NULL, updated_at DATETIME NOT NULL
+) ENGINE=OLAP UNIQUE KEY(index_version, review_key) DISTRIBUTED BY HASH(`review_key`) BUCKETS 10 PROPERTIES('replication_num'='1');
+
+-- [accounts] DDL (root/admin (later grant))
+CREATE USER 'commerce_kb514_m6ro'@'172.20.0.1' IDENTIFIED BY '<POLICY-PLACEHOLDER-READER>';
+CREATE USER 'commerce_kb514_m6rw'@'172.20.0.1' IDENTIFIED BY '<POLICY-PLACEHOLDER-WRITER>';
+
+-- [grant_reader] GRANT (root/admin (later grant))
+GRANT SELECT ON `commerce_kb514_reviews_m6v1`.`m6_review_text_v2` TO 'commerce_kb514_m6ro'@'172.20.0.1'; GRANT SELECT ON `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` TO 'commerce_kb514_m6ro'@'172.20.0.1';
+
+-- [grant_writer] GRANT (root/admin (later grant))
+GRANT INSERT, UPDATE, DELETE ON `commerce_kb514_reviews_m6v1`.`m6_review_text_v2` TO 'commerce_kb514_m6rw'@'172.20.0.1'; GRANT INSERT, UPDATE, DELETE ON `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` TO 'commerce_kb514_m6rw'@'172.20.0.1';

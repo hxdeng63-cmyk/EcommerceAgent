@@ -1,0 +1,54 @@
+{
+  "item_id": "DS-07",
+  "review_id": "DS-07-review-4",
+  "review_round": 4,
+  "item_name": "TIC Domicílios 2018（个体）官方微数据指标知识库（增量复审：接 review-3 R3-B1）",
+  "verdict": "pass",
+  "review_date": "2026-12-02",
+  "reviewer": {
+    "role": "独立 native pro 审批者（同一审查会话，未参与采集/加工）",
+    "dispatch_receipt": "docs/data_sources/runtime/07_pro_review_dispatch.json",
+    "hub_job_id": "hub-9-mx6afmv8",
+    "session_id": "session-f4a379c5-ffc8-4b05-8c58-ff095fd86970",
+    "tier": "pro",
+    "model": "glm-5.3-flash",
+    "provider": "yijing"
+  },
+  "summary": "R3-B1 已完全落实：『C3∪J3』旧分母标签在 5 处交付件（脚本 L228/L232、validation_report.metrics_questions、indicators.json、H2 事实卡、catalog DS-07）全部更正为『互联网用户（C3=1，最近 3 个月使用者；官方 H2 公布表基数口径）』，与实际过滤 C3=='1' 一致；--validate-only 重建（23:53）后 grep C3∪J3 于全部交付件 0 命中（仅 items md §7 合法口径排除注记保留，数值 32.62% 经复算精确）。数值未变（H2 34.47%、crosscheck Δ≤0.5pp、8 条指标与未加权 n 与审查者独立复算一致）；8 个源文件 hash/mtime 未动。放行。",
+  "checks": [
+    {"id": "R4-C1", "name": "源文件未变", "result": "pass", "detail": "4 官方文件+4 快照 SHA256/mtime（23:33-23:34）与历轮一致，免重下载成立"},
+    {"id": "R4-C2", "name": "R3-B1：标签修正（脚本）", "result": "pass", "detail": "脚本 23:53:12 重建（2600daf0…）：L228 注释与 L232 base_zh 均为『互联网用户（C3=1，最近 3 个月使用者；官方 H2 公布表基数口径）』，与 L210 过滤 internet_users=df['C3']=='1' 语义一致"},
+    {"id": "R4-C3", "name": "R3-B1：标签同步（落盘产物）", "result": "pass", "detail": "validation_report.metrics_questions.H2_buy_online.base_zh、indicators.json H2 base_denominator、ticdom2018_H2_buy_online.card.json text_zh、catalog DS-07 L1255 base 全部为新标签；catalog L1255 与 L1335 表述一致化；grep C3∪J3 于 report/indicators/H2 卡/catalog/script 均 0 命中"},
+    {"id": "R4-C4", "name": "数值稳定性（不重算验证）", "result": "pass", "detail": "validation_report/indicators 数值与 review-2/3 逐项相同：H2 34.47%（4152/12708；43,741,435/126,910,235）、H8_A 68.76%、H8_D 18.49%、H13_A..E 7.43/13.06/11.03/38.93/18.99%（n 543/7272、879/7274、745/7274、2749/7265、1247/7258）——与审查者基于未变 CSV 的独立复算一致；crosscheck Δ 0.47/0.43/0.06/0.03/0.07/0.01pp 保持"},
+    {"id": "R4-C5", "name": "md 比较句与收据", "result": "pass", "detail": "items md §7 C3∪J3=32.62% 比较句按 review-3 答复保留（合法口径排除记录，数值精确）；收据/清单 hash 链未动"},
+    {"id": "R4-C6", "name": "跨轮一致性收口", "result": "pass", "detail": "review-1 F1（PESO fail-fast 解析+20,544/20,544 行）、F2（H13 应答基数分列）、F3（md 与 JSON 同步）与本轮 R3-B1 修复全部在盘验证；官方公布表对账（H2=34%、H14 列 7/13/11/39/19）持续成立"}
+  ],
+  "sources": [
+    {"local": "scripts/data_collection/07_tic_domicilios.py", "verification": "2600daf0… 23:53:12；L228/L232 新标签；L210 过滤；L420-421 crosscheck 接线不变"},
+    {"local": "data/external/tic_domicilios/validation_report.json", "verification": "a360c259… 23:53:22；H2 base_zh 新标签；crosscheck/limitations 原样保持"},
+    {"local": "knowledge/staging/reports/tic_domicilios/indicators.json", "verification": "0d742332… 23:53:22；8 条指标值/n 与历轮一致；H2 base 新标签"},
+    {"local": "knowledge/staging/reports/tic_domicilios/cards/ticdom2018_H2_buy_online.card.json", "verification": "6a92dfb6… 23:53:22；新标签+数值不变"},
+    {"local": "docs/data_sources/catalog.json (DS-07)", "verification": "L1255 新标签与 L1335 一致；L1403/L1407 修复说明在案"},
+    {"local": "docs/data_sources/items/07_tic_domicilios.md", "verification": "§7 比较句保留；§3 表 H2 分母=C3=1 与产物一致"}
+  ],
+  "fingerprints": {
+    "unchanged_sources": "8 个源文件 hash 与 review-1 起完全一致（微数据 fe6d37c7… 等）",
+    "rebuilt_this_round": "脚本 2600daf0…、validation_report a360c259…、indicators 0d742332…、manifest 7577e2c6…、H2 卡 6a92dfb6…（均 23:53）",
+    "note": "均由审查者本轮本地重算比对；完整 64 位 hash 见 validation_report 清单与历轮 fingerprints"
+  },
+  "findings": [],
+  "verified_ok": [
+    "三轮累积修复全部落实并经独立复核：F1 权重解析（fail-fast、全部行有效、总量 180,182,476）、F2 分母口径（H13=compraram ou realizaram serviços 应答基数；H2=C3==1）、F3 md/JSON 一致、R2-B2 crosscheck 持久化、R3-B1 标签五处更正",
+    "8 条指标：提交值=审查者独立复算值=官方公布表对账（H2 34%↔34.47%、H14 列 7/13/11/39/19↔Δ≤0.47pp）",
+    "编号命名空间语义映射分列（published_indicator_code=官网 H14 situações vivenciadas ↔ questionnaire_variable=微数据 H13_A..E；微数据 H14_A..D=卖出渠道）如实记录，未冒称官方错误，未虚构 2018 未覆盖主题数值",
+    "国家调查口径≠Olist 用户、无实体键、微数据不上传、许可 unknown 如实标注等约束保持"
+  ],
+  "md_sync_note": "本轮同步更新同名 MD 头部为 PASS（review-4），历史区完整保留三轮 fail——无 JSON pass/MD fail 矛盾。",
+  "scope_and_limits": "本轮只核对 RF3 唯一阻断（标签五处更正）与数值稳定性；来源真实性/官方页/微数据审计沿用 review-1..3 已通过项，未重做。临时文件在 %TEMP%\\ds07_review\\，未写入仓库。",
+  "history": [
+    {"review_id": "DS-07-review-1", "round": 1, "date": "2026-12-02", "verdict": "fail", "blocking": ["F1 PESO 解析缺陷→7 条加权统计失效", "F2 H13 分母口径错标", "F3 item MD 与 JSON 产物矛盾"], "reviewer_job": "hub-9-mx6afmv8"},
+    {"review_id": "DS-07-review-2", "round": 2, "date": "2026-12-02", "verdict": "fail", "blocking": ["R2-B1 H2 分母标签残留 C3∪J3（实际 C3==1）", "R2-B2 validation_report 缺 crosscheck 与 fail-fast 说明"], "verified_ok": "F1/F2/F3 核心修复与 8 条指标数值全部独立复核通过", "reviewer_job": "hub-9-mx6afmv8"},
+    {"review_id": "DS-07-review-3", "round": 3, "date": "2026-12-02", "verdict": "fail", "blocking": ["R3-B1 R2-B1 未修复：C3∪J3 标签仍存 5 处交付件，修改说明与盘上不符"], "resolved": "R2-B2 crosscheck+fail-fast 说明已持久化并复核通过", "reviewer_job": "hub-9-mx6afmv8"},
+    {"review_id": "DS-07-review-4", "round": 4, "date": "2026-12-02", "verdict": "pass", "resolved": "R3-B1 标签五处更正并同步重建；数值稳定；交付件 grep C3∪J3 零命中（md §7 合法注记除外）", "note": "放行 DS-07；通过基于本轮实测文件 hash（脚本 2600daf0…/report a360c259…/indicators 0d742332…）；文件再变时原结论不自动沿用", "reviewer_job": "hub-9-mx6afmv8"}
+  ]
+}

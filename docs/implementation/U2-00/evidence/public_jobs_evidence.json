@@ -1,0 +1,45 @@
+{
+ "record_type": "U2-00 public evidence: crew-hub job metadata for evolution/execution sessions (read-only GET; no private analysis; snapshot at measured_at, not a claim of live availability)",
+ "measured_at_utc": "2026-12-10T07:23:20Z",
+ "source": {
+  "endpoint_list": "GET http://127.0.0.1:3080/_dsh/dsh-crew/jobs",
+  "endpoint_view": "GET http://127.0.0.1:3080/_dsh/dsh-crew/jobs/{id}",
+  "hub_ping_service": "dsh-crew-hub",
+  "client_source": "@zseven-w/dsh-crew lib/server.mjs hub-client BASE=CREW_HUB+'/_dsh/dsh-crew'",
+  "jobs_total_in_list": 45,
+  "session_api_attempted": ["GET /api/sessions", "GET /sessions", "GET /api/session/list"],
+  "session_api_result": "all 404 — session-level turnBoundary (openTurnStartSeq/lastTurn) NOT retrievable via public API this round; job-view turn counters used instead"
+ },
+ "job_views": {
+  "hub-39-mxgx8v4a": {
+   "sessionId": "session-b523ccf6-b67a-4884-8035-225913987277",
+   "tier": "pro", "model": "glm-5.3-flash", "provider": "yijing", "effort": "max",
+   "status": "failed", "turn": 2, "step": 70, "toolCalls": 327,
+   "startedAt": "2026-12-10T02:12:06.922Z", "endedAt": "2026-12-10T03:38:24.800Z",
+   "task_head": "你是 **U1-07 定点演进修复与正式 48 例复跑验收** 的 DSH-pro 实施者。用户已批准方案 A，且 u1_status.json 已完成 5 个绑定文件的 source_evolution_authorizations …（全文见hub原响应，此处截断如实）",
+   "result_field_head": "Gate 语义确认：specialists.py 不在 current_source_bindings（不受检），5 个绑定文件授权链完整 → baseline 将 pass。等正式跑：",
+   "error_field": "422 {\"type\":\"invalid_model_error\",\"request_id\":\"\",\"error\":{\"type\":\"\",\"message\":\"model not found: glm-5.3-flash\"}}",
+   "stopReason": "completed"
+  },
+  "hub-1-mxbzqpez": {
+   "sessionId": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+   "tier": "pro", "model": "glm-5.3-flash", "provider": "yijing", "effort": "max",
+   "status": "done", "turn": 16, "step": 1, "toolCalls": 604,
+   "startedAt": "2026-12-06T15:23:07.691Z", "endedAt": "2026-12-06T15:26:29.140Z",
+   "task_head": "用户已授权U1-00..07整批，当前只做U1-00…（U1-00 fresh A 任务书原文头部）",
+   "error_field": "422 invalid_model_error: model not found: glm-5.3-flash（stopReason=error，末次transport事件）",
+   "stopReason": "error"
+  },
+  "hub-3-mxbzr4oa": {
+   "sessionId": "session-39801f0a-6649-41a9-829c-9761c8871f5c",
+   "tier": "flash", "model": "glm-5.3-flash", "provider": "yijing",
+   "status": "done", "startedAt": "2026-12-06T15:23:27.466Z", "endedAt": "2026-12-06T15:35:59.694Z"
+  }
+ },
+ "interpretation_boundaries": {
+  "job_turn_semantics": "job view turn 字段=该 session 的 hub 派发回合计数器快照（endedAt 是该 job 自身transport生命周期终点，不等于会话总时长）——hub-1 turn=16 支持原A公开CLOSED16、不支持台账A17；hub-39 turn=2 支持演进会话CLOSED2口径",
+  "hub39_status_failed_nuance": "hub-39 job 状态=failed（末次transport 422 model_not_found glm-5.3-flash）；而演进报告 dc972cdb… generated_at_utc=2026-12-10T05:05:00Z 晚于 job endedAt 03:38:24Z——说明 turn2 最终交付经session通道（非本job记录窗口）完成；交付归属由①盘上报告字节 ②hub-39任务文本绑定session-b523ccf6 ③root同步记录（turn7/8已核对）三源收敛，本轮未重测session级turnBoundary",
+  "tier_pro_evidence": "tier=pro 来自活跃 job 元数据实测；hub-39 独立 spawn receipt 文件未在盘上找到（receipt=unknown，不造原生派发记录）",
+  "reviewer_tier_flash": "hub-3 tier=flash（C session-39801f0a）实测一致"
+ }
+}

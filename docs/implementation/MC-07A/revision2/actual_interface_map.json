@@ -1,0 +1,35 @@
+{
+ "artifact": "actual_interface_map",
+ "stage": "MC-07A/revision2",
+ "method": "源码逐段实读+安全 GET/--help；无 POST 持久任务/无服务启停",
+ "chat_call_chain": [
+  {"step": "HTTP 入口", "ref": "api/unified_app.py:100-110（main：verify_binding→assert_port_free→create_app→uvicorn.run workers=1；host/port 必须==selected_binding 127.0.0.1:8774 fail-closed）", "sha256": "c8434c72518f3683e7a0ee267de1dd04dff9e964429f2867906b5cfd176c3b7e"},
+  {"step": "统一 ask", "ref": "api/unified_router.py:76-101 POST /api/unified/ask（capability∈auto|commerce|knowledge|research；mode∈conversation|supervisor；anyio.to_thread→rt.ask）；:55 POST /api/task（后台）；:190 GET /healthz", "sha256": "ab6450d6f248b0f289c64c429685ac981c36b66811141afb5f0b91e541e91c5f"},
+  {"step": "运行时/预算/会话", "ref": "services/unified_runtime.py:441 ask→:454 begin_turn_budget→:461 _supervisor_with_retry→ConversationSession（:349）；dispatcher capacity=2（:300）", "sha256": "见 manifest 实算"},
+  {"step": "commerce 能力", "ref": "services/unified_commerce_adapter.py:62 CommerceAnalysisCapability→:196 submit→:112 _effective_runner→:126-137 production_runner_v3(planner=build_v3_planner(model=BoundedChargedCommerceModel))；:140 import commerce_knowledge as _ck（knowledge 工具装配点）", "sha256": "aef17efc910debbf9ff9eff7b33be40e2db99ad1cc497b504bb6ad464f164599"},
+  {"step": "planner", "ref": "services/commerce_planner_policy_v3.py:152 build_v3_planner(model, knowledge)→CommercePlanner(prompt_path=PROMPT_V3_PATH)（M19/20 指标工具注入接缝=knowledge 参数）", "sha256": "e40928d1174a40ffea3bd608f25f1c561d37a4e58a42db7c2fd3f0136840a879"},
+  {"step": "执行器", "ref": "services/commerce_production_v3.py:41 production_runner_v3（零改 wrapper）→commerce_report_surface_v2→v1→commerce_facade/commerce_reports/MonthlyAnalyzer", "sha256": "7c91e4d1eac8ea96bd16ffa7c8ac177203134cadfbb9241df6c6ee490c918c4b"},
+  {"step": "core8 数据面", "ref": "services/monthly_analysis.py:38-45（口径注记：M01 delivered 全期=13221498.11/M04=137.041586…）+services/sql/*.sql 主库模板（m4_stats_cohort 等 14 个）→m4_doris_client 只读——**目标=D06 active 物理视图（非 514 候选）**", "sha256": "a54b93a6…（monthly_analysis）/47a4fb1b…（m4_doris_client）"},
+  {"step": "报告卡/UI", "ref": "surface_v2:75 build_monthly_report_display（chart_display+sql_sha256 溯源）；surface_v1:133 enriched_logistics_stats；WebSocket /ws/{thread_id}（router:143）推送——报告卡已含 SQL 溯源字段", "sha256": "61dc3d48…/b193d830…"}
+ ],
+ "m01_actual_path": "POST /api/unified/ask(capability=commerce)→rt.ask→capability.submit→production_runner_v3→MonthlyAnalyzer.answer→dws_sales_monthly/ads_v_sales_overview（D06 active）→报告卡（含 sql_sha256）。**卡点：查的是 active 库视图，非 514 候选——与新增 12 不同版本**",
+ "m05_actual_path": "已签候选 m05_payment_value_sum 仅在 services/commerce_metric_expansion（engine v1 catalog）经 cli.py 可达；chat 链 planner 的 knowledge 工具面（adapter:140→commerce_knowledge）**无任何 metric 查询工具→默认聊天无法触达候选 11**",
+ "m19_insertion_point": "同一新增工具面：services/unified_metric_surface.py（新）→core8=CandClient cand 模板（DV-02 已签）+11=engine v5+M19=m19_query（绑定 67078697…）；经 commerce_knowledge（演进：注册 metric_query 工具）进入 planner；api/unified_router.py 增一条只读 GET /api/unified/metrics（页面 20 卡/溯源）",
+ "core8_reuse_basis": {
+  "signed_templates": "services/sql/cand/*.sql（15 个候选版模板，DV-02 已签；与主库版差异=仅视图引用改 {CAND_DB}.）——示例 m4_stats_cohort.sql sha=884a66a1…",
+  "client": "services/m4_doris_client_cand.py（CandClient：CAND_DB_RE 形状校验+manifest db 一致+sql_guard.validate_sql(allowed_views=M4_VIEWS)）",
+  "minimal_diff": "仅身份注入：cand_db=commerce_dw_cand_g514423729791+manifest=bba39105…——SQL 文本零改",
+  "equivalence_gate": "DV-02 等价工件（主库 vs 候选模板同值验收）已签——core8 沿同法对 514 复验"
+ },
+ "health_and_runtime": {
+  "unified_8774": "当前**无监听**（实测）；启动命令（存在已核）：`.venv\\Scripts\\python.exe -X utf8 api\\unified_app.py --host 127.0.0.1 --port 8774`（host/port 必须匹配 selected_binding；:102 fail-closed）；健康路径（存在已核源路由）：GET /healthz（router:190）——首轮六个 404 属旧猜测，本轮以源路由为准",
+  "legacy_8772": "监活 pid=33352（只读观测；路由面从 commerce_production_v3/surface 链入——不重启不触碰）",
+  "deepagents_face": "api/server.py（POST /api/task→run_deep_agent 子代理）保留不动，不扩大"
+ },
+ "kb_dw_bundle_refs": {
+  "dv04_adoption": "docs/implementation/DV-04_root_adoption.json（54329d3f…；224 文件经签 stopped manifest d6c818e2… 验证）",
+  "kb_stack": "services/m4_corpus_client.py+services/m4_ragflow_transport.py+services/commerce_knowledge.py（load_state/KnowledgeNotReady）——KB 状态经 commerce_knowledge.load_state() 读取（实施批只读核验当前 index/version 对 514 的配对差集）",
+  "hosts": "DV-04 已知阻断在案：『容器侧 embedding DNS 静态 ALB hosts 依赖——激活前必闭合』『生产 M4/KB 发布器 gate/journal 联调未演练』——本机 hosts 条件方案按已约定使用；未测网络不写成已修；本轮零网络改动",
+  "version_rule": "core8（CandClient）与新增 12（engine）同绑 514/DV 514423…/manifest bba39105…；禁混旧 b1bc active（仅 8772 回退基线内部使用）"
+ }
+}

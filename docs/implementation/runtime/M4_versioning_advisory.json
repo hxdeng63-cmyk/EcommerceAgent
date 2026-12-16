@@ -1,0 +1,128 @@
+{
+  "record_type": "M4 versioning advisory（建议；非审批、非实施声明、非阶段通过）",
+  "advisory_id": "M4-versioning-advisory-1",
+  "revision": 2,
+  "created_at": "2026-12-04T12:03+08:00",
+  "updated_at": "2026-12-04T12:35+08:00",
+  "author_role": "辅助架构核查者（只读分析）",
+  "scope_guard": "仅写 docs/implementation/runtime/M4_versioning_advisory.json/.md；零源码/DDL/视图/注册表/契约/配置/权限/插件绑定改动；不派子agent；不改模型绑定。状态更新：M4-02-review-2 已正式 pass（docs/implementation/reviews/M4-02_review.md:8,196-198）；root 恢复后 verify 16/crosscheck 18 全过（docs/implementation/runtime/M4_post_recovery_verification.json:6-14）；root 已授权 03 主 pro 显式新增 v2 evidence projection 与新 client（授权≠已实施）。本文不预批 03/04/05",
+  "corrections_log_v2": [
+    "C1: 撤销 v1 残余缺口中'存在已证实有效 DELETE 写路径'表述——review-2 以非空 dup/uniq sentinel 独立实测否定：匹配行 DELETE/INSERT/UPDATE 均 errno=1105 denied，仅 WHERE 1=0 no-op 接受且 0 行、前后快照零变化；保留 NB-09 装载前后隔离 fixture 回归义务",
+    "C2: index content identity 必须上传/嵌入前可决定——RAGFlow dataset/doc/chunk 实际 ID 与服务端 hash 是后生成输出，一律不进 identity；改独立 binding_manifest 绑定 corpus/index_version 与输出 ID/hash，经 pointer 引用，非循环",
+    "C3: 状态机补强——gate=open 前置 journal 收口一致（pointer/gate/journal 三件互核）；回滚发布新 seq/epoch tombstone，绝不复用旧 seq（ABA 防线补全）"
+  ],
+  "risk_verdicts": {
+    "duplicate_key_fanout": "provable",
+    "crash_recovery": "provable",
+    "switch_read_consistency_failclosed": "provable",
+    "wrong_text_version": "partial（发布面可证成；app 读时行级直证被已批视图列面阻断；root 已授权 03 显式新增 v2 projection 作为补齐路径，未实施前不引用）"
+  },
+  "evidence": [
+    {"path": "services/sql/m4_tables.sql", "lines": "15,26", "fact": "两表 DUPLICATE KEY(review_key)，引擎不阻止同 key 多行"},
+    {"path": "services/sql/m4_review_evidence.sql", "lines": "8-10,18-20", "fact": "视图仅按 review_key 左联不按版本过滤；列面无 sanitized_version/text.data_version/dataset_id"},
+    {"path": "knowledge/generated/m4/m4_schema_registry.json", "lines": "195,229-234,7", "fact": "dataset_id/sanitized_version/text.data_version 存在于物理表列但视图未投影；m4_index_version 静态 'm4-index-not-loaded'"},
+    {"path": "services/m4_doris_client.py", "lines": "44-46,103-108,113-117,144,229,257-263", "fact": "白名单3视图；data_version/physical_db 仅核 D6 pointer；before/after 快照仅 D6；无 M4 corpus/index gate"},
+    {"path": "scripts/smoke/m4_install_views.py", "lines": "189-254,287,307", "fact": "--install 无版本化 pointer/manifest/回滚面；--capture 静态写 m4-index-not-loaded"},
+    {"path": "config/metrics/commerce_metrics_m4_v1.json", "lines": "10-13", "fact": "m4_index_version 独立字段、不纳入 D6 release pointer/gate；本建议新增 M4 自有 gate 与此不冲突"},
+    {"path": "技术文档/DSH执行任务/M4/M4-03_execute.txt", "lines": "6,9,10", "fact": "manifest checksum/幂等键/失败不破坏旧代次；'当前受控快照'+operator 自有 gate；写后证明每 key≤1行、版本一致、view 无重复；不得静默改02已批DDL/注册表"},
+    {"path": "技术文档/DSH执行任务/M4/M4-04_execute.txt", "lines": "5,6,10", "fact": "generation 完整才原子切 index pointer、旧索引不删；检索前后核 D6 gate 与 M4 pointer failclosed；index identity 禁自指 run_id/时间/输出/pointer/analysis.py"},
+    {"path": "技术文档/DSH执行任务/M4/M4-05_execute.txt", "lines": "6", "fact": "05 报告须绑定 Schema/索引版本与引用 hash"},
+    {"path": "etl/d06_release.py", "lines": "109-114,1078-1117", "fact": "可复用语义：temp+os.replace 原子写；损坏/半切换/矛盾 fail-closed blocked"},
+    {"path": "services/doris_client.py", "lines": "53-67,117-126,229-235", "fact": "VersionSnapshot 字段、assert_queryable、前后快照漂移丢弃——M4 gate 镜像该语义"},
+    {"path": "docs/implementation/D06/release_gate.json", "lines": "2-6", "fact": "gate 文件形态参照（含 updated_at：同 release open→closed→open 字节必变）"},
+    {"path": "docs/implementation/reviews/M4-02_review.md", "lines": "8,10,33,75-83,97-99,127-128,138,196-198", "fact": "[v2] review-2 pass；NB-01 closed_as_classified：应用层 sql_guard 全拒、DB 仅 3 视图 SELECT_PRIV、引擎层匹配 sentinel 的 DELETE/INSERT/UPDATE 均 denied errno=1105、仅 WHERE 1=0 no-op 且 rows_affected=0、operator 前后快照零真实行变化；NB-09 要求 M4-03 装载前后各复跑隔离 fixture 写权限回归，任一真实行变化即阻断；G-02 治理跟踪 open；review-1 '有效写路径'推断被否定"},
+    {"path": "docs/implementation/runtime/M4_post_recovery_verification.json", "lines": "6-14", "fact": "[v2] root 恢复检查（非独立评审）：verify exit_code=0、crosscheck exit_code=0、all_ok=true（16 探针/18 case 全过）"}
+  ],
+  "design": {
+    "new_files_only": true,
+    "touches_approved_02_artifacts": false,
+    "filesystem": {
+      "release_dir": "knowledge/generated/m4/release/",
+      "corpus": ["corpus_pointer.json", "corpus_gate.json", "corpus_journal.json", "manifests/corpus__<content_sha8>.json", "backups/<release_seq>/"],
+      "index": ["index_pointer.json", "index_gate.json", "index_journal.json", "manifests/index__<content_sha8>.json", "binding/index__<content_sha8>.binding.json", "backups/<release_seq>/"],
+      "new_code": "services/m4_release.py（03/04 执行者所有权；caller 层调用；不改 services/m4_doris_client.py）；另 03 已获授权显式新增 v2 evidence projection 与新 client（独立文件，非静默改 02）"
+    },
+    "pointer_schema": {
+      "fields": ["pointer_version", "release_seq(单调永不复用=epoch)", "kind(corpus|index)", "corpus_version|index_version", "d6_data_version", "d6_physical_db", "manifest_sha256", "binding_sha256(仅 index：引用 binding_manifest，非 identity 的一部分)", "expected_counts{text_rows,index_map_rows,view_rows_total,text_ready_rows}", "released_at", "journal"],
+      "aba_defense": "release_seq 进 pointer 字节 ⇒ 不同逻辑发布字节必不同 ⇒ before/after sha 相等 ⇔ 同一发布；回滚发布新 seq/epoch tombstone(state=empty)，绝不回抄旧字节、绝不复用旧 seq",
+      "registry_note": "02 注册表 m4_index_version 保持原样（如实=捕获时未装载）；真实 index_version 只活在 index_pointer"
+    },
+    "gate_schema": {
+      "fields": ["gate_state(open|closed)", "bound_release_seq", "bound_manifest_sha256", "d6_data_version", "updated_at", "reason"],
+      "mixed_state_defense": "读侧必须校验 gate 绑定==pointer 当前字段，多进程先后读半旧半新即拒 M4_MIXED_STATE"
+    },
+    "binding_manifest": {
+      "purpose": "绑定 identity 与上传后才产生的实际输出，非循环：identity 上传前可完全决定；输出不回流 identity",
+      "written_when": "上传/嵌入完成后由 04 执行者一次性写入",
+      "fields": ["corpus_version", "index_version", "ragflow_dataset_id", "doc_id↔review_key 映射聚合 sha", "服务端返回 hash", "bound_at"],
+      "referenced_by": "index_pointer.binding_sha256"
+    },
+    "manifest_hash_boundary": {
+      "decidable_before_upload": true,
+      "identity_in": {
+        "corpus": ["selection_rule_id", "seed", "strata", "排除计数", "9源CSV sha256", "D6 dv", "M4/base 契约 sha", "schema registry sha", "N", "逐key{order_id,source_ordinal,review_score,raw_text_sha256,sanitized_text_sha256,sanitized_version}"],
+        "index": ["corpus content_sha256", "切片参数", "embedding模型id+真实维度", "doc/chunk编号方案版本"]
+      },
+      "identity_out": ["run_id", "墙钟时间（入 envelope）", "输出/报告路径", "当前 pointer 值", "RAGFlow dataset/doc/chunk 实际 ID 与服务端 hash（后生成输出，入 binding_manifest）", "query/rerank/report policy（独立 m4_query_policy_v1.json）"],
+      "retry_stability": "同 content_sha256 派生同 index_version ⇒ 稳定指向同批；语料/嵌入输入任何变化 ⇒ 新 index_version；query/report 变更不触发重嵌"
+    },
+    "state_machine": {
+      "states": "idle → switching(journal) → released | rolled_back；switching/rollback_failed/损坏/矛盾 一律 failclosed（镜像 etl/d06_release.py:1098-1113）",
+      "install_order": ["1 gate=closed 落盘（首载前读者全拒）", "2 冻结 manifest（选择重跑一致；identity 上传前可决定）", "3 journal=switching", "4 全量替换装载：先 DELETE 当前受控快照行再 INSERT 暂存集（禁止追加）", "5 operator 审计（唯一性/版本一致/逐key sha/计数）", "6 os.replace 写 pointer(seq=N) + [index] 上传后写 binding_manifest 并回填 binding_sha256", "7 journal 收口核验：pointer/gate/journal 三件互核一致、步骤链完整（矛盾/半切换即保持 closed）", "8 gate=open+绑定 → journal=released"],
+      "gate_open_precondition": "journal 已收口一致（步骤7通过）；否则 gate 保持 closed",
+      "retry": "gate 保持 closed 读者持续拒；重试=重跑步骤4-5（目标态幂等）；旧 manifest/binding/备份永不删",
+      "rollback": "gate=closed → 恢复 backups（或清回空代次）→ 发布新 seq/epoch tombstone pointer(state=empty) → journal=rolled_back（收口态）；索引侧回滚=以新 seq/epoch 发布 pointer 退至 binding_manifest 标识的上一 index release，RAGFlow 旧 dataset 不删",
+      "crash_recovery": "journal 卡 switching → 读者拒；operator 从步骤4重放或回滚；演练证据存 docs/implementation/M4-0x/"
+    },
+    "reader_protocol_app_visible": ["固定序读 gate→journal→pointer + 绑定互核 + journal 收口态校验", "前快照(M4 pointer/gate sha + 既有D6快照) → 查询 → 后快照全等才提交，否则丢弃（同 services/doris_client.py:229-235 语义）", "证据查询前探针A：SELECT review_key,COUNT(*) FROM m4_v_review_evidence GROUP BY review_key HAVING COUNT(*)>1 → 须0行", "探针B：expected_counts 逐项互核（静默行变化/半装载）", "任一不过 → 拒绝，禁止降级输出"]
+  },
+  "app_vs_operator_evidence": {
+    "app_visible": ["发布态/漂移/半切换/journal 未收口（pointer/gate/journal 字节+前后快照）", "fanout 与行数漂移（视图探针+expected_counts）"],
+    "operator_audit_only": ["逐行版本/校验和一致（data_version==pointer.dv、sanitized_version==corpus_version、逐key sha）", "每 key≤1 行唯一性", "装载溯源与备份完整性", "审计 JSON 绑定 manifest_sha 进 pointer", "binding_manifest 输出 ID/hash 对账"]
+  },
+  "residual_gaps": [
+    {"gap": "wrong-text-version 读时逐行 app 直证", "reason": "已批视图未投影 t.sanitized_version/t.data_version（services/sql/m4_review_evidence.sql:8-10），不可改", "status_v2": "root 已授权 03 主 pro 显式新增 v2 evidence projection 与新 client（非静默修改）——即原建议补齐路径；落地须显式版本化：新视图 SELECT 授权 + M4_VIEWS 白名单 v2 + M4 注册表重捕获 v2，并独立核验。授权≠已实施；03 审批通过前本稿仍按'发布面证成+行数探针'边界"},
+    {"gap": "应用账户写路径（v2 修正）", "reason": "review-2 实测：应用层 sql_guard 全拒 DML；DB 仅 3 视图 SELECT_PRIV；引擎层匹配行 DELETE/INSERT/UPDATE 均 denied errno=1105，仅 WHERE 1=0 no-op 且 0 行、零真实行变化——不存在已证实的有效写路径（docs/implementation/reviews/M4-02_review.md:33,127-128）", "obligation": "NB-09：M4-03 装载前后各复跑隔离 fixture（m4_probe_dml_dup/uniq sentinel）写权限回归，记录 errno/rows_affected 与 operator 前后快照；任一真实行变化立即阻断并通知 root（:75-83；G-02 :138）。文件 gate 不承担 DB 级写阻断；写路径异常由回归探针与 expected_counts/审计事后发现"}
+  ],
+  "root_decision_points": [
+    "①是否接受 caller 层校验、不改 services/m4_doris_client.py 为 03/04/05 前置（日后并入 execute_m4 须显式批准并重新指纹）",
+    "②v2 projection 已获授权（未实施）：03 落地时按显式版本化变更走白名单 v2+注册表重捕获+独立核验",
+    "③gate 文件落点（knowledge/generated/m4/release/ vs docs/implementation/M4-0x/release/）",
+    "④05 前置：corpus 与 index pointer 双 open 且 d6_data_version/corpus 绑定一致方可出带评论结论（G4）",
+    "⑤§9 Windows shell 适配三项建议的实施与否（root 协调）"
+  ],
+  "minimal_tests": [
+    "T1 gate closed/switching/journal 未收口 → 读者拒（fixture 状态目录单测）",
+    "T2 gate↔pointer 绑定不符 → M4_MIXED_STATE 拒",
+    "T3 ABA：模拟 v1→v2→v1 有/无 release_seq，验证含 seq 时漂移必检；回滚 tombstone 必须携带新 epoch（旧 seq 复用即失败）",
+    "T4 fanout 探针：合成 dup 行检出、唯一行通过",
+    "T5 崩溃演练：装载中途 journal=switching → 读者全拒；恢复/回滚后审计通过、manifest 历史完整",
+    "T6 幂等重试：同 manifest 重装两次 → 行数/唯一性/视图行数==基表行数，无追加",
+    "T7（04）identity 前置性：上传完成前 index content hash 可计算且与上传后输出 ID 无关；binding_manifest 写入后 identity 哈希不变（无循环）"
+  ],
+  "dsh_shell_adaptation": {
+    "record_type": "有界只读调查建议（不操作；root 协调实施）",
+    "phenomenon": "CLI 0.2.2-rc.3；dsh-base Windows 禁 tool-bash 启 tool-pwsh；web-app 禁 host 两 shell 行、由 session preset 挂载；恢复后原 flash 会话声称 local shell unavailable",
+    "facts": [
+      {"location": "node_modules/@deepseek-ai/dsh-base/cordis.patch.yml:249-251,255-257,281-283,285-287", "fact": "宿主层平台门控：bash-sandbox/tool-bash 禁于 win32；pwsh-sandbox/tool-pwsh 仅 win32"},
+      {"location": "node_modules/@deepseek-ai/dsh-base/README.md:72,94", "fact": "两 shell 栈互斥配对；手工翻转须同时禁两 pwsh 行并复启两 bash 行否则 profile 加载失败"},
+      {"location": "node_modules/@deepseek-ai/dsh-web-app/cordis.patch.yml:517-521（注释497-506）", "fact": "Web 面禁 host tool-bash 与 tool-pwsh 两行，改由每 session 挂 preset"},
+      {"location": "node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml:21-26；ptc.patch.yml:21-26；cordis.patch.yml:24-29；minimal.patch.yml:44-68", "fact": "四个出厂 preset 均按平台正确配对挂载（win32 上 pwsh 行启用）——'旧 preset 只挂 bash'对 0.2.2-rc.3 出厂件不成立"},
+      {"location": "node_modules/@deepseek-ai/dsh-web-app/cordis.patch.yml:616-620", "fact": "默认 agent preset=standard（default: standard）"},
+      {"location": "node_modules/@deepseek-ai/dsh-tool-pwsh/src/index.ts:408-410", "fact": "工具定义名 pwsh"},
+      {"location": "C:/Users/Administrator/.dsh/profiles/web/cordis.patch.yml", "fact": "全文无 bash/pwsh/tool 行（仅 :5-6 pixel-skin disabled 等无关项）→ Web 编辑器未剥离 preset pwsh 行（standard.patch.yml:2-3 按 id 覆盖机制未触发）"},
+      {"location": "node_modules/@deepseek-ai/dsh-agent-preset-registry/src/index.ts:53,357-369", "fact": "registry 保留 live Agent 挂载的 preset 修订；session 已开始即 agent-preset/locked 不能重选"},
+      {"location": "node_modules/@deepseek-ai/dsh-session-query-sqlite/src/index.ts:178", "fact": "会话权威 agent_preset 列（本轮未定位该 sqlite 文件路径）"},
+      {"location": "C:/Users/Administrator/.dsh/storages/session_projcache/sessions/session-32617817-6343-4fac-837c-3f0baae03a91.json 与 session-c84bced9-ff45-408c-9e1b-6e0cfebc419c.json", "fact": "仅能确认权限 preset=danger-full-access；agentPreset 值未能从缓存提取（如实未知）"},
+      {"location": "本核查会话运行实况", "fact": "lead 会话本轮多次成功执行 pwsh 工具 → 宿主 pwsh 运行时+Windows ACL 沙箱 runner 在 0.2.2-rc.3 正常；'local shell unavailable'是会话面问题非宿主面故障"}
+    ],
+    "verdict": "出厂 preset 无缺陷、无需改配置；最可能机制是受影响会话保留升级/重启前挂载的旧 preset 修订（或派生子会话继承同修订，dsh-subagent/src/child-agent.ts:193 composeFrom 继承），旧修订若无 pwsh 行则 Windows 禁 bash 后该会话无 shell——此为与锁定机制相容的假设，未证实（旧版本不在盘上，无法还原旧修订内容）",
+    "recommendations": [
+      "R1 不改任何 preset/gating 配置；禁止翻转 win32 门控或单独复启 bash（违反 dsh-base/README.md:72 配对要求会导致 profile 加载失败；装机策略即 pwsh-only）；不接受版本豁免、不绕过权限、不用浏览器逃逸替代修复",
+      "R2 受影响 flash 会话 preset 已锁定（agent-preset/locked），无受支持的就地补挂工具路径；最小正确做法=root 把剩余审批/复核派给新会话（符合不同会话审批治理），新会话按 default standard 挂载即含 pwsh",
+      "R3 验证配方（只读）：新会话确认工具面含 pwsh → pwsh -Command \"Write-Output ok\" 退出 0；必要时以 session sqlite agent_preset 列核对受影响会话实际 preset id"
+    ],
+    "unknowns": ["受影响会话启动时挂载的 preset 修订内容（旧版本不在盘上）", "session sqlite agent_preset 列的 DB 文件路径（本轮有界调查未定位）", "dsh_spawn_worker 会话是否显式继承/指定 agent_preset（未核实）"]
+  },
+  "non_claims": "本文全部内容为提案，未实施、未通过；不构成对 M4-03/04/05/06 的预批准；shell 节仅为调查建议，未执行任何修改。最终由 root 决策、主 pro 实施、独立 flash 核验。"
+}

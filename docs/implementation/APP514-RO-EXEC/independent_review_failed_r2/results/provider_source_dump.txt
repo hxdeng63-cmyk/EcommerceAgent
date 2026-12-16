@@ -1,0 +1,49 @@
+def load_verified_corpus_514(*, cand, corpus, release_dir=None, row_cap: int = DEFAULT_ROW_CAP,
+                             timeout_s: int = DEFAULT_TIMEOUT_S, repo: Path | None = None,
+                             expect_cand_db: str | None = None) -> dict:
+    """候选 514 评论语料（完整 16 列）+ 判据①-⑥ 逐行校验。
+
+    cand / corpus : 只读执行面 callable(sql, *, row_cap, timeout_s) -> {sql, columns, rows, guard?}
+                    （与 m4_doris_client_cand.CandClient.query / m4_corpus_client.execute_corpus 同形；由调用者注入）
+    调用前校验：候选 db/DV/父 manifest（registry20 已签常量）、corpus/index 指针与归档 SHA、D6 一致。
+    返回：与 review_index.load_verified_corpus 同族形状（rows 内每行含 FULL_COLS + _legacy_v2_sourced）。
+    """
+    _check_caps(row_cap, timeout_s)
+    rp = Path(repo) if repo else REPO
+    parent = _pin_parent(rp)
+    if expect_cand_db is not None and not CAND_DB_RE.fullmatch(expect_cand_db):
+        raise EvidenceRefused("CAND_DB_INVALID", str(expect_cand_db)[:48])
+    cor, idx, identity = _pin_release(release_dir)
+    records = {r["review_key"]: r for r in identity["records"]}
+    n = len(records)
+    if not records or not all(KEY_RE.fullmatch(k) for k in records):
+        raise EvidenceRefused("MANIFEST_KEYS_INVALID", f"n={n}")
+    if n > row_cap:
+        raise EvidenceRefused("ROW_CAP_TOO_SMALL_FOR_MANIFEST", f"manifest_n={n} > row_cap={row_cap}")
+    keylist = render_review_key_list(list(records))
+    sql_c = (f"SELECT {', '.join(CAND_COLS)} FROM {parent['db']}.{CAND_VIEW} "
+             f"WHERE review_key IN ({keylist}) LIMIT {int(row_cap)}")
+    sql_l = (f"SELECT review_key, {', '.join(LEGACY_COLS)} FROM {LEGACY_DB}.{LEGACY_V2_VIEW} "
+             f"WHERE review_key IN ({keylist}) LIMIT {int(row_cap)}")
+    cand_rows, leg_rows = _both(cand, corpus, sql_c, sql_l, row_cap=row_cap, timeout_s=timeout_s, cand_db=parent["db"])
+    joined = _join(cand_rows, leg_rows, records, n)
+    _verify_rows(joined, records, identity, idx, cor)
+    binding_p = Path(release_dir) / "binding" / f"index__{idx['index_version'][:8]}.binding.json" if release_dir else \
+        m4_release.RELEASE_DIR / "binding" / f"index__{idx['index_version'][:8]}.binding.json"
+    if not binding_p.is_file():
+        raise EvidenceRefused("BINDING_FILE_MISSING", binding_p.name)
+    binding = json.loads(binding_p.read_text(encoding="utf-8"))
+    if binding.get("index_version") != idx["index_version"]:
+        raise EvidenceRefused("BINDING_INDEX_VERSION_MISMATCH", f"{binding.get('index_version')!r}")
+    _verify_dataset(joined, binding)
+    out = _shape(joined, records, identity, idx, cor, binding)
+    out.update(candidate=parent, readonly=True, row_cap=row_cap, timeout_s=timeout_s)
+    out["provenance"] = {"statements": {"cand": sql_c, "legacy_versions": sql_l},
+                         "candidate": parent,
+                         "corpus": {"corpus_version": cor["corpus_version"], "manifest_sha256": cor["manifest_sha256"],
+                                    "release_seq": cor["release_seq"]},
+                         "index": {"index_version": idx["index_version"], "release_seq": idx["release_seq"],
+                                   "binding_sha256": idx["binding_sha256"]},
+                         "legacy_v2": {"view": f"{LEGACY_DB}.{LEGACY_V2_VIEW}", "status": "LEGACY_ONLY",
+                                       "columns_used": list(LEGACY_COLS)}}
+    return out

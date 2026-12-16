@@ -1,0 +1,146 @@
+--- candidate1/services/unified_fact_guard.py
++++ services/unified_fact_guard.py
+@@ -119,19 +119,47 @@
+ 
+ 
++FULL_PERIOD_SQL_TEMPLATE_NAME = "SQL_CATEGORY_FULL"
++
++
++def full_period_statement_sha256(n: int) -> str:
++    """受控全期品类模板按准确参数 n 重建的语句指纹（模板常量=services/monthly_analysis
++    .SQL_CATEGORY_FULL，零改动；与生产渲染同一表达式 SQL_CATEGORY_FULL % {"n": n}）。"""
++    import hashlib
++    import monthly_analysis as ma
++    tpl = getattr(ma, FULL_PERIOD_SQL_TEMPLATE_NAME)
++    return hashlib.sha256((tpl % {"n": n}).encode("utf-8")).hexdigest()
++
++
+ def is_full_period_category_block(rep: dict, ex: dict) -> bool:
+-    """U3-03：SHA 绑定报告自身元数据判定的「全期品类 Top-N 执行块」。
+-    条件（全部来自报告字节，不读 plan.json/用户问句）：stats.monthly.fixed_params
+-    为字典、含整数 n、不含任何月份参数（YYYY-MM 值）；执行块列含
+-    category/amount/share 且不含 ym/month_total（受控全期品类模板 SQL_CATEGORY_FULL：
+-    share 分母=全部品类总额）。fixed_params 缺失或含月=不成立（元数据不足不得推断全期）。"""
++    """U3-03：SHA 绑定报告自身元数据判定的「全期品类 Top-N 执行块」（候选2 收紧）。
++    必须同时成立（全部来自报告字节；不读 plan.json/用户问句）：
++    (1) stats.monthly.fixed_params 的键恰为 {"n"} 且 n 为正整数——出现任何其它键
++        （states/window/months/嵌套月份/品类等）即不判全期，走诚实不可验证路径；
++    (2) 执行块列含 category/amount/share 且不含 ym/month_total；
++    (3) 正向 SQL 身份：execution.sql_sha256 存在，且等于受控全期模板按 n 重建的语句
++        指纹；报告 sql_refs 存在且包含该指纹。身份缺失/篡改/矛盾均不判全期。"""
+     fp = ((rep.get("stats") or {}).get("monthly") or {}).get("fixed_params")
+     cols = set(ex.get("columns") or [])
+-    if not isinstance(fp, dict) or isinstance(fp.get("n"), bool) \
+-            or not isinstance(fp.get("n"), int):
++    if not isinstance(fp, dict) or set(fp.keys()) != {"n"}:
+         return False
+-    if any(isinstance(v, str) and len(v) == 7 and v[4] == "-" for v in fp.values()):
++    n = fp.get("n")
++    if isinstance(n, bool) or not isinstance(n, int) or n <= 0:
+         return False
+-    return ({"category", "amount", "share"} <= cols
+-            and not ({"ym", "month_total"} & cols))
++    if not ({"category", "amount", "share"} <= cols and not ({"ym", "month_total"} & cols)):
++        return False
++    token = ex.get("sql_sha256")
++    if not isinstance(token, str) or not token:
++        return False
++    try:
++        want = full_period_statement_sha256(n)
++    except Exception:  # noqa: BLE001 — 模板不可用=身份不可验证
++        return False
++    if token != want:
++        return False
++    refs = rep.get("sql_refs")
++    if not isinstance(refs, list) or not any(
++            isinstance(r, dict) and r.get("sha256") == want for r in refs):
++        return False
++    return True
+ 
+ 
+@@ -176,15 +204,21 @@
+ 
+ def _verify_m13_binding(rep: dict, ref: "FactRef", checks: list):
+-    """M13 身份（metric_id=M13 且带 component，或定位到月度链 M13 行字段）必须命中
+-    M13 白名单并满足自身守恒：late/base(4dp, ROUND_HALF_UP)==late_rate_raw、base>0。"""
++    """M13 身份（metric_id=M13）必须命中 M13 白名单并满足自身守恒：
++    late/base(4dp, ROUND_HALF_UP)==late_rate_raw、base>0；任何来源域外定位显式拒绝。"""
+     if ref.metric_id != M13_METRIC:
+         return None
+-    tail = ref.source_field.split(".")[-1] if ref.source_field else ""
+-    if not ref.component and not ref.source_field.startswith("stats.monthly."):
+-        return None      # 非月度链定位且无组件声明的 M13：当前无生产产出面，交既有校验
++    # 候选2：M13 身份无论 component、无论 source_field 指向何处都进入白名单——
++    # 非 stats.monthly.executions[i].rows[r].<白名字段> 的定位一律显式拒绝，
++    # 不因「非 monthly 定位/无组件声明」回落通用校验。
+     want_field, want_unit = M13_MONTHLY_BINDINGS.get(ref.component or "", (None, None))
+     m = _m13_loc_parts(ref.source_field or "")
+-    if (want_field is None or m is None or m[2] != want_field
+-            or ref.unit != want_unit or tail != want_field):
++    if m is None:
++        return VerifyResult(False, "M13_SOURCE_DOMAIN_TAMPERED",
++                            f"M13 事实 (component={ref.component!r}) 只能绑定月度链 "
++                            f"stats.monthly.executions[i].rows[r].<late_orders|base_orders|"
++                            f"late_rate_raw>；source_field={ref.source_field} 不在 M13 来源域",
++                            checks=checks)
++    if (want_field is None or m[2] != want_field
++            or ref.unit != want_unit):
+         return VerifyResult(False, "M13_BINDING_TAMPERED",
+                             f"(component={ref.component!r}, unit={ref.unit}, "
+@@ -228,4 +262,46 @@
+                                 checks=checks)
+         checks.append({"check": "m13_rate_4dp_display", "ok": True})
++    return None
++
++
++def _verify_identity_domain(ref: "FactRef", checks: list):
++    """U3-03 候选2：按身份的来源域静态核验，在任何定位器解析之前执行——只看
++    (metric_id, component, unit, source_field 字符串)，不依赖目标字段是否存在或
++    数值是否匹配，因此「改指 decoy/其它域字段」不会因字段缺失而绕到别的分支。
++    cohort 专属身份与 M13 身份无论指向何处都必须命中各自白名单的定位与单位。"""
++    if ref.metric_id == M13_METRIC:
++        want_field, want_unit = M13_MONTHLY_BINDINGS.get(ref.component or "", (None, None))
++        m = _m13_loc_parts(ref.source_field or "")
++        if m is None:
++            return VerifyResult(False, "M13_SOURCE_DOMAIN_TAMPERED",
++                                f"M13 事实 (component={ref.component!r}) 只能绑定月度链 "
++                                f"stats.monthly.executions[i].rows[r].<late_orders|base_orders|"
++                                f"late_rate_raw>；source_field={ref.source_field} 不在 M13 来源域",
++                                checks=checks)
++        if want_field is None or m[2] != want_field or ref.unit != want_unit:
++            return VerifyResult(False, "M13_BINDING_TAMPERED",
++                                f"(component={ref.component!r}, unit={ref.unit}, "
++                                f"source_field={ref.source_field}) 不在 M13 白名单"
++                                f"（分子=late_orders/count、分母=base_orders/count、"
++                                f"率=late_rate_raw/ratio；count 与 ratio 不可互换）", checks=checks)
++        return None
++    if (ref.metric_id, ref.component or "") in COHORT_BINDINGS:
++        if not ref.source_field.startswith("stats.cohort."):
++            return VerifyResult(False, "COHORT_SOURCE_DOMAIN_TAMPERED",
++                                f"cohort 专属指标/组件 (metric_id={ref.metric_id}, "
++                                f"component={ref.component!r}) 只能绑定其 cohort 白名单"
++                                f"字段；source_field={ref.source_field} 不在 stats.cohort.* 来源域",
++                                checks=checks)
++        want_loc, want_unit = COHORT_BINDINGS[(ref.metric_id, ref.component or "")]
++        if ref.source_field != want_loc or ref.unit != want_unit:
++            return VerifyResult(False, "COHORT_BINDING_TAMPERED",
++                                f"(metric_id={ref.metric_id}, component={ref.component!r}, "
++                                f"unit={ref.unit}, source_field={ref.source_field}) 不在 "
++                                f"cohort 绑定白名单", checks=checks)
++        return None
++    if ref.component:
++        return VerifyResult(False, "COMPONENT_BINDING_TAMPERED",
++                            f"component={ref.component!r} 仅允许 cohort/M13 白名单身份",
++                            checks=checks)
+     return None
+ 
+@@ -465,4 +541,9 @@
+         return VerifyResult(False, "MISSING_SOURCE_FIELD",
+                              "缺 source_field（无数据面来源定位）", checks=checks)
++
++    # ---- U3-03 候选2：身份来源域静态核验（先于定位器解析；不依赖字段存在/数值） ----
++    domain = _verify_identity_domain(ref, checks)
++    if domain is not None:
++        return domain
+     chain = str(rep.get("chain") or "")
+     try:

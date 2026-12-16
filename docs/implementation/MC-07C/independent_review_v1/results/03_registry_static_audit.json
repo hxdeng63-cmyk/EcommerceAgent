@@ -1,0 +1,529 @@
+{
+  "rows": [
+    {
+      "code": "M01",
+      "metric_id": "m01_monthly_goods_revenue_delivered_brl",
+      "backend": "core8_cand_adapter",
+      "name": "已交付有效明细商品收入",
+      "groups": [
+        "scalar",
+        "month"
+      ],
+      "default_group": "scalar",
+      "unit": "BRL",
+      "value_kind": "amount",
+      "multi_row": false,
+      "params": {},
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "right_open_filter",
+      "caliber_refs": [
+        "docs/implementation/DV-02/revision2/dq10_ext_result.json"
+      ],
+      "xc_core8_in_METRICS": true,
+      "xc_core8_groups": true,
+      "xc_core8_unit": true
+    },
+    {
+      "code": "M02",
+      "metric_id": "m02_valid_delivered_orders",
+      "backend": "core8_cand_adapter",
+      "name": "已交付有效订单数",
+      "groups": [
+        "scalar",
+        "month"
+      ],
+      "default_group": "scalar",
+      "unit": "orders",
+      "value_kind": "count",
+      "multi_row": false,
+      "params": {},
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "right_open_filter",
+      "caliber_refs": [
+        "docs/implementation/DV-02/revision2/dq10_ext_result.json"
+      ],
+      "xc_core8_in_METRICS": true,
+      "xc_core8_groups": true,
+      "xc_core8_unit": true
+    },
+    {
+      "code": "M03",
+      "metric_id": "m03_goods_unit_sales_delivered",
+      "backend": "engine_v4",
+      "name": "已交付商品件数",
+      "groups": [
+        "scalar",
+        "month"
+      ],
+      "default_group": "scalar",
+      "unit": "units",
+      "value_kind": "count",
+      "multi_row": false,
+      "params": {},
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "[start,end) right_open",
+      "caliber_refs": [
+        "docs/implementation/MC-01/revision3/metric_contracts_v2.json"
+      ],
+      "xc_v4_in_profile": true
+    },
+    {
+      "code": "M04",
+      "metric_id": "m04_avg_order_value_delivered_brl",
+      "backend": "core8_cand_adapter",
+      "name": "已交付客单价（先聚合再除）",
+      "groups": [
+        "scalar",
+        "month"
+      ],
+      "default_group": "scalar",
+      "unit": "BRL_per_order",
+      "value_kind": "amount",
+      "multi_row": false,
+      "params": {},
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "right_open_filter",
+      "caliber_refs": [
+        "docs/implementation/DV-02/revision2/dq10_ext_result.json"
+      ],
+      "xc_core8_in_METRICS": true,
+      "xc_core8_groups": true,
+      "xc_core8_unit": true
+    },
+    {
+      "code": "M05",
+      "metric_id": "m05_payment_value_sum",
+      "backend": "engine_v4",
+      "name": "支付金额合计",
+      "groups": [
+        "scalar",
+        "month"
+      ],
+      "default_group": "scalar",
+      "unit": "BRL",
+      "value_kind": "amount",
+      "multi_row": false,
+      "params": {
+        "status_scope": {
+          "enum": [
+            "delivered",
+            "all_status"
+          ],
+          "default": "delivered"
+        }
+      },
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "[start,end) right_open",
+      "caliber_refs": [
+        "docs/implementation/MC-01/revision3/metric_contracts_v2.json"
+      ],
+      "xc_v4_in_profile": true,
+      "xc_v4_enum_status_scope": true
+    },
+    {
+      "code": "M06",
+      "metric_id": "m06_freight_amount_delivered",
+      "backend": "engine_v4",
+      "name": "已交付运费合计",
+      "groups": [
+        "scalar",
+        "month"
+      ],
+      "default_group": "scalar",
+      "unit": "BRL",
+      "value_kind": "amount",
+      "multi_row": false,
+      "params": {
+        "freight_caliber": {
+          "enum": [
+            "order_freight",
+            "item_freight"
+          ],
+          "default": "order_freight"
+        }
+      },
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "[start,end) right_open",
+      "caliber_refs": [
+        "docs/implementation/MC-01/revision3/metric_contracts_v2.json"
+      ],
+      "xc_v4_in_profile": true,
+      "xc_v4_enum_freight_caliber": true
+    },
+    {
+      "code": "M07",
+      "metric_id": "m07_order_cancel_rate",
+      "backend": "engine_v4",
+      "name": "订单取消率（canceled/全部订单，非 state 分布）",
+      "groups": [
+        "scalar",
+        "month"
+      ],
+      "default_group": "scalar",
+      "unit": "ratio",
+      "value_kind": "ratio",
+      "multi_row": false,
+      "params": {},
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "[start,end) right_open",
+      "caliber_refs": [
+        "docs/implementation/MC-01/revision3/metric_contracts_v2.json"
+      ],
+      "xc_v4_in_profile": true
+    },
+    {
+      "code": "M08",
+      "metric_id": "m08_observed_distinct_customers",
+      "backend": "engine_v4",
+      "name": "观测独立客户数",
+      "groups": [
+        "scalar",
+        "month"
+      ],
+      "default_group": "scalar",
+      "unit": "customers",
+      "value_kind": "count",
+      "multi_row": false,
+      "params": {},
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "[start,end) right_open",
+      "caliber_refs": [
+        "docs/implementation/MC-01/revision3/metric_contracts_v2.json"
+      ],
+      "xc_v4_in_profile": true
+    },
+    {
+      "code": "M09",
+      "metric_id": "m09_observed_repeat_purchase_rate",
+      "backend": "engine_v4",
+      "name": "观测复购率",
+      "groups": [
+        "scalar",
+        "month"
+      ],
+      "default_group": "scalar",
+      "unit": "ratio",
+      "value_kind": "ratio",
+      "multi_row": false,
+      "params": {},
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "[start,end) right_open",
+      "caliber_refs": [
+        "docs/implementation/MC-01/revision3/metric_contracts_v2.json"
+      ],
+      "xc_v4_in_profile": true
+    },
+    {
+      "code": "M10",
+      "metric_id": "m10_sales_mom_pct_goods_revenue",
+      "backend": "core8_cand_adapter",
+      "name": "商品收入环比（comparability-policy-v2-conservative-tail；比值非百分数）",
+      "groups": [
+        "month"
+      ],
+      "default_group": "month",
+      "unit": "mom_pct_or_null",
+      "value_kind": "ratio_nullable",
+      "multi_row": true,
+      "params": {},
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "month_aligned_whole_months；基期=首月前一自然月",
+      "caliber_refs": [
+        "warehouse/sql/reference_mysql/v1/m10_sales_mom_pct_comparable.sql"
+      ],
+      "xc_core8_in_METRICS": true,
+      "xc_core8_groups": true,
+      "xc_core8_unit": true
+    },
+    {
+      "code": "M11",
+      "metric_id": "m11_category_sales_contribution",
+      "backend": "core8_cand_adapter",
+      "name": "品类月贡献份额（delivered 桥表；UNKNOWN/未译 PT 保留）",
+      "groups": [
+        "month"
+      ],
+      "default_group": "month",
+      "unit": "share_of_month_category_amount",
+      "value_kind": "share",
+      "multi_row": true,
+      "params": {
+        "category": {
+          "enum": "regex:^(UNKNOWN|[a-z0-9_]{1,64})$",
+          "default": null
+        }
+      },
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "month_aligned_whole_months",
+      "caliber_refs": [
+        "services/sql/d07_category_monthly.sql"
+      ],
+      "xc_core8_in_METRICS": true,
+      "xc_core8_groups": true,
+      "xc_core8_unit": true
+    },
+    {
+      "code": "M12",
+      "metric_id": "m12_avg_delivery_duration",
+      "backend": "engine_v4",
+      "name": "平均配送时长",
+      "groups": [
+        "scalar",
+        "month"
+      ],
+      "default_group": "scalar",
+      "unit": "days",
+      "value_kind": "avg",
+      "multi_row": false,
+      "params": {
+        "duration_caliber": {
+          "enum": [
+            "ts_precise",
+            "natural_day"
+          ],
+          "default": "ts_precise"
+        }
+      },
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "[start,end) right_open",
+      "caliber_refs": [
+        "docs/implementation/MC-01/revision3/metric_contracts_v2.json"
+      ],
+      "xc_v4_in_profile": true,
+      "xc_v4_enum_duration_caliber": true
+    },
+    {
+      "code": "M13",
+      "metric_id": "m13_delivery_late_rate_naturaldays",
+      "backend": "core8_cand_adapter",
+      "name": "配送超时率（自然日；双日期 delivered 分母）",
+      "groups": [
+        "scalar",
+        "month"
+      ],
+      "default_group": "scalar",
+      "unit": "late_rate",
+      "value_kind": "ratio",
+      "multi_row": false,
+      "params": {},
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "right_open_filter",
+      "caliber_refs": [
+        "services/sql/cand/m4_m13_global.sql"
+      ],
+      "xc_core8_in_METRICS": true,
+      "xc_core8_groups": true,
+      "xc_core8_unit": true
+    },
+    {
+      "code": "M14",
+      "metric_id": "m14_ontime_delivery_rate",
+      "backend": "engine_v4",
+      "name": "准时交付率",
+      "groups": [
+        "scalar",
+        "month"
+      ],
+      "default_group": "scalar",
+      "unit": "ratio",
+      "value_kind": "ratio",
+      "multi_row": false,
+      "params": {},
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "[start,end) right_open",
+      "caliber_refs": [
+        "docs/implementation/MC-01/revision3/metric_contracts_v2.json"
+      ],
+      "xc_v4_in_profile": true
+    },
+    {
+      "code": "M15",
+      "metric_id": "m15_avg_representative_review_score",
+      "backend": "core8_cand_adapter",
+      "name": "代表评分均值（score_rated=1）",
+      "groups": [
+        "scalar"
+      ],
+      "default_group": "scalar",
+      "unit": "avg_representative_score",
+      "value_kind": "score",
+      "multi_row": false,
+      "params": {},
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "right_open_filter",
+      "caliber_refs": [
+        "services/sql/cand/m4_m15_global.sql"
+      ],
+      "xc_core8_in_METRICS": true,
+      "xc_core8_groups": true,
+      "xc_core8_unit": true
+    },
+    {
+      "code": "M16",
+      "metric_id": "m16_order_bad_review_rate",
+      "backend": "core8_cand_adapter",
+      "name": "低评分（1-2 分）订单占比（D04 代表评分，全状态对照）",
+      "groups": [
+        "scalar"
+      ],
+      "default_group": "scalar",
+      "unit": "bad_review_rate",
+      "value_kind": "ratio",
+      "multi_row": false,
+      "params": {},
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "right_open_filter",
+      "caliber_refs": [
+        "services/sql/cand/m4_stats_global_all.sql"
+      ],
+      "xc_core8_in_METRICS": true,
+      "xc_core8_groups": true,
+      "xc_core8_unit": true
+    },
+    {
+      "code": "M17",
+      "metric_id": "m17_review_record_bad_rate",
+      "backend": "engine_v4",
+      "name": "差评记录占比（review_score<=2）",
+      "groups": [
+        "scalar",
+        "month"
+      ],
+      "default_group": "scalar",
+      "unit": "ratio",
+      "value_kind": "ratio",
+      "multi_row": false,
+      "params": {},
+      "time_attribution": "review_creation_date",
+      "window_contract": "[start,end) right_open",
+      "caliber_refs": [
+        "docs/implementation/MC-01/revision3/metric_contracts_v2.json"
+      ],
+      "xc_v4_in_profile": true
+    },
+    {
+      "code": "M18",
+      "metric_id": "m18_payment_type_value_share",
+      "backend": "engine_v4",
+      "name": "按支付类型的支付金额份额（固有多行：payment_type）",
+      "groups": [
+        "scalar",
+        "month"
+      ],
+      "default_group": "scalar",
+      "unit": "ratio",
+      "value_kind": "share",
+      "multi_row": true,
+      "params": {
+        "status_scope": {
+          "enum": [
+            "delivered",
+            "all_status"
+          ],
+          "default": "delivered"
+        }
+      },
+      "time_attribution": "order_purchase_timestamp",
+      "window_contract": "[start,end) right_open",
+      "caliber_refs": [
+        "docs/implementation/MC-01/revision3/metric_contracts_v2.json"
+      ],
+      "xc_v4_in_profile": true,
+      "xc_v4_enum_status_scope": true
+    },
+    {
+      "code": "M19",
+      "metric_id": "m19_complaint_theme_share",
+      "backend": "m19_query",
+      "name": "投诉主题份额（规则信号 rules_v2，非人工 gold）+ coverage 另报",
+      "groups": [
+        "scalar",
+        "month"
+      ],
+      "default_group": "scalar",
+      "unit": "ratio (theme_share=ratio_of_classified_distinct_keys; coverage=ratio)",
+      "value_kind": "ratio",
+      "multi_row": true,
+      "params": {
+        "measure": {
+          "enum": [
+            "theme_share",
+            "coverage"
+          ],
+          "default": "theme_share"
+        },
+        "theme": {
+          "enum": [
+            "atraso_entrega",
+            "produto_defeituoso",
+            "produto_errado",
+            "embalagem",
+            "atendimento_sac",
+            "frete_envio",
+            "pagamento_cobranca",
+            "anuncio_descricao"
+          ],
+          "default": null
+        },
+        "source": {
+          "enum": [
+            "rules_v2"
+          ],
+          "default": "rules_v2"
+        }
+      },
+      "time_attribution": "review_creation_date",
+      "window_contract": "[start,end) right_open",
+      "caliber_refs": [
+        "docs/implementation/runtime/M19_ADOPTED_FACT_BINDING_V1.json"
+      ],
+      "xc_m19_measure": true,
+      "xc_m19_source": true,
+      "xc_m19_unavail": true,
+      "xc_m19_groups": true
+    },
+    {
+      "code": "M20",
+      "metric_id": "m20_review_comment_coverage",
+      "backend": "engine_v4",
+      "name": "评论内容覆盖率",
+      "groups": [
+        "scalar",
+        "month"
+      ],
+      "default_group": "scalar",
+      "unit": "ratio",
+      "value_kind": "ratio",
+      "multi_row": false,
+      "params": {
+        "text_caliber": {
+          "enum": [
+            "body_text",
+            "any_text"
+          ],
+          "default": "body_text"
+        }
+      },
+      "time_attribution": "review_creation_date",
+      "window_contract": "[start,end) right_open",
+      "caliber_refs": [
+        "docs/implementation/MC-01/revision3/metric_contracts_v2.json"
+      ],
+      "xc_v4_in_profile": true,
+      "xc_v4_enum_text_caliber": true
+    }
+  ],
+  "issues": [],
+  "codes_sorted_ok": true,
+  "codes_unique": true,
+  "m10_m11_default_month": true,
+  "m15_m16_scalar_only": true,
+  "m07_is_cancellation_rate": true,
+  "m19_single": true,
+  "backend_counts": {
+    "core8_cand_adapter": 8,
+    "engine_v4": 11,
+    "m19_query": 1
+  },
+  "mc07a_ref_in_registry": []
+}

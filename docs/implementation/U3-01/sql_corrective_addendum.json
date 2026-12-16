@@ -1,0 +1,670 @@
+{
+ "stage": "U3-01",
+ "kind": "sql_corrective_addendum",
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer": {
+  "model": "glm-5.4",
+  "tier": "pro"
+ },
+ "actual_turn": 3,
+ "actual_turn_note": "数值 3；最终以 root 公开回合核验为准",
+ "core_report_actual_turn": 2,
+ "core_report": "docs/implementation/U3-01/execution_report.json",
+ "core_report_sha256": "205b5bc5b6f1eb6576653db777f457da32be0812abbfe208df5a5be3c9f0c6f0",
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "primary_review": {
+  "path": "docs/implementation/reviews/U3-01-review-1.json",
+  "sha256": "bd36d26fcc857fd0a15dcb55dcc92bb9002f1dabdfd9d8b165a9d8d0fc79b1aa",
+  "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+  "status": "pass 范围内；SQL 文本未独立复算——本追加供同一 Flash 专项补审，非审批"
+ },
+ "problem": "原 e2e 的 sql_fingerprints 对键名含 sql 的字符串一律再 SHA-256；report 内既存 sql_sha256 本身已是指纹 token，再哈希得到 hash-of-hash，却被当作 SQL 指纹写入报告与证据清单。",
+ "source_semantics": [
+  {
+   "path": "services/monthly_analysis.py",
+   "sha256": "a54b93a6b4dc27228304f46195736be58e291d125b7e8af30e32ce54c2d143a2",
+   "lines": [
+    188,
+    219,
+    224
+   ],
+   "meaning": "SQL_* 受控模板常量；answer() 以 `SQL_X % {\"a\": \"'YYYY-MM'\"}` 渲染；_run(result, sql) 把同一 sql 传 execute_approved 并存入 executions[].sql"
+  },
+  {
+   "path": "services/doris_client.py",
+   "sha256": "215f6aaa9fd63c8216ae77492b04149569f4c11b365be22c47273f1cd92426e3",
+   "lines": [
+    194,
+    215
+   ],
+   "meaning": "execute_approved(sql)：guard→版本快照→app 只读账户 mysql.connector 连接→cur.execute(sql)（无绑定参数）→fetchmany(row_cap+1)→版本快照比对"
+  },
+  {
+   "path": "services/commerce_facade.py",
+   "sha256": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+   "lines": [
+    212,
+    243,
+    252,
+    428,
+    433
+   ],
+   "meaning": "_sha_text(t)=sha256(t.encode('utf-8'))；_monthly_analysis_payload 对 executions[].sql 取 _sha_text 写入 stats.monthly.executions[].sql_sha256"
+  },
+  {
+   "path": "agent/commerce/nodes.py",
+   "sha256": "65a38b4b432a37a2779d207fa9ef2f64e5d0df7efb9e297a0a8a46b3ef884d32",
+   "lines": [
+    157,
+    289
+   ],
+   "meaning": "sql_node（monthly_ops）：同一 cf._sha_text(x.get('sql')) 写入 step payload"
+  },
+  {
+   "path": "agent/unified/catalog_ext.py",
+   "sha256": "5ea0c8e1de13c5782c320ead7c6a92f9981a9ebb1233f05638aa3d2614595995",
+   "lines": [],
+   "meaning": "register_authorized_extensions()：会话路径注册已授权目录扩展键（month_overview_2018_07 等）"
+  },
+  {
+   "path": "evaluation/unified/u3_01_sql_evidence.py",
+   "sha256": "057bd44d63f8765e13d08feec77aa784ed7e836cc8332149ac2ee0b104ec1f4f",
+   "lines": null,
+   "meaning": ""
+  },
+  {
+   "path": "knowledge/generated/d07/d07_metrics_registry.json",
+   "sha256": "17ba7a05348a3fa26bfba20f5360cad151c0f6c9455196c2c26548aea1f30dfe",
+   "lines": null,
+   "meaning": ""
+  }
+ ],
+ "token_computation_object": "report 内 stats.monthly.executions[i].sql_sha256 = sha256utf8(monthly_analysis.AnalysisResult.executions[i].sql)。该 sql 是受控模板常量以固定参数%（Python % 格式）渲染后的完整语句文本，并由 doris_client.execute_approved 以 cur.execute(sql) 原样发往 Doris（无绑定参数）。因此对 month_overview 键：original_report_sql_token == executed_statement_sha256（本轮三次真实回放实测相等），且 != sql_template_sha256（模板未渲染）。此结论来自读源码并以真实回放验证，非预设。",
+ "field_definitions": {
+  "original_report_sql_token": "原 report.json 内既存指纹值（生产期对渲染语句文本的 SHA-256）",
+  "executed_statement_sha256": "现在回放时实际发往 Doris 的语句文本 SHA-256（经连接代理在 cur.execute 处记录）",
+  "sql_template_sha256": "受控模板常量原文 SHA-256（未渲染，含 %(a)s 占位）",
+  "wrong_outer_double_hash": "对 original_report_sql_token 再做 SHA-256；原 e2e 产出，语义错误，不能当 SQL 文本指纹"
+ },
+ "superseded_report_fields": [
+  {
+   "pointer": "/test_results/real_end_to_end/api_thread_A/A3/sql_sha256",
+   "reported_value": "def7853706587cdc19b4f1ec4ddec9c022d11dfc76fff8313f27a53efecaa92b",
+   "field_meaning": "wrong_outer_double_hash",
+   "correct_fields": {
+    "original_report_sql_token": "88d92a7d3cc463ccfe2bc2722b546a8951ff2f7fc68aa37b5a8da086ce9a7f78",
+    "executed_statement_sha256": "88d92a7d3cc463ccfe2bc2722b546a8951ff2f7fc68aa37b5a8da086ce9a7f78",
+    "sql_template_sha256": "46744fa4edd5ce4b1d9ca9cd180d4dd5d3118150ad64c685031b7b646a9a0db7"
+   }
+  },
+  {
+   "pointer": "/test_results/real_end_to_end/api_thread_A/A2/sql_sha256",
+   "reported_value": "de8795b7d8818dab0c9091bd06c7b72f683b75136e8a6a84367cac49b90acf42",
+   "field_meaning": "wrong_outer_double_hash",
+   "correct_fields": {
+    "original_report_sql_token": "5114eb39b40b40ac5f5d23c2041673f8a0edc88ccca1559a41d33119900230d1",
+    "executed_statement_sha256": "5114eb39b40b40ac5f5d23c2041673f8a0edc88ccca1559a41d33119900230d1",
+    "sql_template_sha256": "46744fa4edd5ce4b1d9ca9cd180d4dd5d3118150ad64c685031b7b646a9a0db7"
+   }
+  },
+  {
+   "pointer": "execution_report.md「真实端到端」表中「报告 / SQL 指纹」行（A2、A3 的 SQL 列）",
+   "reported_value": "de8795b7…cf42 / def78537…a92b",
+   "field_meaning": "wrong_outer_double_hash",
+   "correct_fields": "同上两行（token 与 executed_statement_sha256 相同）"
+  },
+  {
+   "pointer": "output/u3_01/v2/evidence_manifest.json#/thread_A/report/A2/sql_sha256 与 /thread_A/report/A3/sql_sha256",
+   "reported_value": "[de8795b7…] / [def78537…]",
+   "field_meaning": "wrong_outer_double_hash",
+   "correct_fields": "original_report_sql_token=executed_statement_sha256：5114eb39…（June）/ 88d92a7d…（July）"
+  },
+  {
+   "pointer": "output/u3_01/v2/real/run1/{page,A.A2,A.A3}.result 内 task_evidence.sql[].sha256（page.result.json 与 api.result.json）",
+   "reported_value": "de8795b7… / def78537…",
+   "field_meaning": "wrong_outer_double_hash",
+   "correct_fields": "这些条目的 path 与 head 字段指向 report 内 sql_sha256 键，其值本身即 original_report_sql_token；sha256 字段为对该 token 的再哈希"
+  },
+  {
+   "pointer": "retained_attempt1_execution_report.json#/test_results/real_end_to_end/{page/result/sql_sha256, api_thread_A/A2/sql_sha256, api_thread_A/A3/sql_sha256} 与 execution_report.md 同名表行；output/u3_01/evidence_manifest.json 同名字段",
+   "reported_value": "v1：5114eb39… / de8795b7… / def78537…",
+   "field_meaning": "page/sql_sha256 一处误把 token 写成 SQL 指纹；A2/A3 为 wrong_outer_double_hash",
+   "correct_fields": "v1 原件不改；本追加说明其 token/再哈希含义。v1 报告本轮未回放，不宣称其 executed_statement 复算"
+  }
+ ],
+ "not_applicable_fields": "\"bind_params\" 不适用于本链路：mysql-connector cur.execute(sql) 不带参数，月份在渲染期内联；replay.json 中 bind_args=[] 如实记录。",
+ "query_replays": [
+  {
+   "tag": "replay_1_ct_a9f8361449a14f8e",
+   "task_id": "ct_a9f8361449a14f8e",
+   "question_key": "month_overview_2018_06",
+   "fixed_params": {
+    "a": "2018-06"
+   },
+   "report_path": "output/u3_01/v2/conversations/conv_b64a5644d8d6493fa35b41fa059bef77/tasks/ct_a9f8361449a14f8e/report.json",
+   "report_sha256": "0ccc368b02a884d3664e84ff64d8dc695a59155d03a26e1e2a180d1331869489",
+   "sql_template_name": "SQL_MONTH_OVERVIEW",
+   "sql_template_sha256": "46744fa4edd5ce4b1d9ca9cd180d4dd5d3118150ad64c685031b7b646a9a0db7",
+   "rebuilt_statement_sha256": "5114eb39b40b40ac5f5d23c2041673f8a0edc88ccca1559a41d33119900230d1",
+   "executed_statement_sha256": [
+    "5114eb39b40b40ac5f5d23c2041673f8a0edc88ccca1559a41d33119900230d1"
+   ],
+   "original_report_sql_token": "5114eb39b40b40ac5f5d23c2041673f8a0edc88ccca1559a41d33119900230d1",
+   "wrong_outer_double_hash": "de8795b7d8818dab0c9091bd06c7b72f683b75136e8a6a84367cac49b90acf42",
+   "rebuilt_statement_matches_report_token": true,
+   "executed_statement_equals_rebuilt": true,
+   "executed_statement_sha256_matches_report_token": true,
+   "all_values_match": true,
+   "value_comparison": [
+    {
+     "metric_id": "m01_monthly_goods_revenue_delivered_brl",
+     "column": "revenue",
+     "row": 0,
+     "ym": "2018-06",
+     "original_report_value": "856077.86000000",
+     "replay_value": "856077.86000000",
+     "decimal_equal": true,
+     "equal_at_metric_display_precision": true,
+     "display_quantum": "0.01"
+    },
+    {
+     "metric_id": "m02_valid_delivered_orders",
+     "column": "orders",
+     "row": 0,
+     "ym": "2018-06",
+     "original_report_value": "6099",
+     "replay_value": "6099",
+     "decimal_equal": true,
+     "equal_at_metric_display_precision": true,
+     "display_quantum": "1"
+    },
+    {
+     "metric_id": "m04_avg_order_value_delivered_brl",
+     "column": "avg_order_value",
+     "row": 0,
+     "ym": "2018-06",
+     "original_report_value": "140.3636432202",
+     "replay_value": "140.3636432202",
+     "decimal_equal": true,
+     "equal_at_metric_display_precision": true,
+     "display_quantum": "exact"
+    }
+   ],
+   "replay": {
+    "command": ".venv/Scripts/python.exe -X utf8 evaluation/unified/u3_01_sql_evidence.py <out_dir> output/u3_01/v2/conversations/conv_b64a5644d8d6493fa35b41fa059bef77/tasks/ct_a9f8361449a14f8e/report.json",
+    "entry": "services/monthly_analysis.py::MonthlyAnalyzer.answer(key) → doris_client.execute_approved(sql)",
+    "observed_at_utc": "2026-12-12T15:35:02Z",
+    "elapsed_s": 0.211,
+    "connection_target_without_secret": {
+     "host": "127.0.0.1",
+     "port": 9030,
+     "user_sha256_12": "6098c05f8eb1",
+     "note": "现有只读 app 账户；凭据未读取明文入报告"
+    },
+    "statements_sent": [
+     {
+      "sql_text": "SELECT o.ym, o.revenue, o.orders, o.coverage_status, o.comparable, o.m10_mom_pct, o.avg_order_value, o.policy_version FROM commerce_dw.ads_v_sales_overview o WHERE o.ym = '2018-06' LIMIT 2",
+      "bind_args": [],
+      "bind_kwargs": []
+     }
+    ],
+    "executions": 1,
+    "result_columns": [
+     "ym",
+     "revenue",
+     "orders",
+     "coverage_status",
+     "comparable",
+     "m10_mom_pct",
+     "avg_order_value",
+     "policy_version"
+    ],
+    "result_rows": [
+     [
+      "2018-06",
+      "856077.86000000",
+      "6099",
+      "full_in_sample",
+      "1",
+      "-0.1242570608",
+      "140.3636432202",
+      "comparability-policy-v2-conservative-tail"
+     ]
+    ],
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw.ads_v_sales_overview"
+     ],
+     "cte_names": [],
+     "has_limit": true,
+     "guard_version": "30.37.0"
+    },
+    "versions": {
+     "before": {
+      "gate_state": "open",
+      "journal_state": "released",
+      "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+      "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+      "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+      "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+     },
+     "after": {
+      "gate_state": "open",
+      "journal_state": "released",
+      "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+      "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+      "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+      "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+     }
+    },
+    "model_invoked": false
+   }
+  },
+  {
+   "tag": "replay_2_ct_cd10c115d9f148d5",
+   "task_id": "ct_cd10c115d9f148d5",
+   "question_key": "month_overview_2018_07",
+   "fixed_params": {
+    "a": "2018-07"
+   },
+   "report_path": "output/u3_01/v2/conversations/conv_b64a5644d8d6493fa35b41fa059bef77/tasks/ct_cd10c115d9f148d5/report.json",
+   "report_sha256": "eeea30220a202940ddcb9acb670664cff870222c3963c8ae8244e880dedcfd2a",
+   "sql_template_name": "SQL_MONTH_OVERVIEW",
+   "sql_template_sha256": "46744fa4edd5ce4b1d9ca9cd180d4dd5d3118150ad64c685031b7b646a9a0db7",
+   "rebuilt_statement_sha256": "88d92a7d3cc463ccfe2bc2722b546a8951ff2f7fc68aa37b5a8da086ce9a7f78",
+   "executed_statement_sha256": [
+    "88d92a7d3cc463ccfe2bc2722b546a8951ff2f7fc68aa37b5a8da086ce9a7f78"
+   ],
+   "original_report_sql_token": "88d92a7d3cc463ccfe2bc2722b546a8951ff2f7fc68aa37b5a8da086ce9a7f78",
+   "wrong_outer_double_hash": "def7853706587cdc19b4f1ec4ddec9c022d11dfc76fff8313f27a53efecaa92b",
+   "rebuilt_statement_matches_report_token": true,
+   "executed_statement_equals_rebuilt": true,
+   "executed_statement_sha256_matches_report_token": true,
+   "all_values_match": true,
+   "value_comparison": [
+    {
+     "metric_id": "m01_monthly_goods_revenue_delivered_brl",
+     "column": "revenue",
+     "row": 0,
+     "ym": "2018-07",
+     "original_report_value": "867953.46000000",
+     "replay_value": "867953.46000000",
+     "decimal_equal": true,
+     "equal_at_metric_display_precision": true,
+     "display_quantum": "0.01"
+    },
+    {
+     "metric_id": "m02_valid_delivered_orders",
+     "column": "orders",
+     "row": 0,
+     "ym": "2018-07",
+     "original_report_value": "6159",
+     "replay_value": "6159",
+     "decimal_equal": true,
+     "equal_at_metric_display_precision": true,
+     "display_quantum": "1"
+    },
+    {
+     "metric_id": "m04_avg_order_value_delivered_brl",
+     "column": "avg_order_value",
+     "row": 0,
+     "ym": "2018-07",
+     "original_report_value": "140.9244130540",
+     "replay_value": "140.9244130540",
+     "decimal_equal": true,
+     "equal_at_metric_display_precision": true,
+     "display_quantum": "exact"
+    }
+   ],
+   "replay": {
+    "command": ".venv/Scripts/python.exe -X utf8 evaluation/unified/u3_01_sql_evidence.py <out_dir> output/u3_01/v2/conversations/conv_b64a5644d8d6493fa35b41fa059bef77/tasks/ct_cd10c115d9f148d5/report.json",
+    "entry": "services/monthly_analysis.py::MonthlyAnalyzer.answer(key) → doris_client.execute_approved(sql)",
+    "observed_at_utc": "2026-12-12T15:35:02Z",
+    "elapsed_s": 0.013,
+    "connection_target_without_secret": {
+     "host": "127.0.0.1",
+     "port": 9030,
+     "user_sha256_12": "6098c05f8eb1",
+     "note": "现有只读 app 账户；凭据未读取明文入报告"
+    },
+    "statements_sent": [
+     {
+      "sql_text": "SELECT o.ym, o.revenue, o.orders, o.coverage_status, o.comparable, o.m10_mom_pct, o.avg_order_value, o.policy_version FROM commerce_dw.ads_v_sales_overview o WHERE o.ym = '2018-07' LIMIT 2",
+      "bind_args": [],
+      "bind_kwargs": []
+     }
+    ],
+    "executions": 1,
+    "result_columns": [
+     "ym",
+     "revenue",
+     "orders",
+     "coverage_status",
+     "comparable",
+     "m10_mom_pct",
+     "avg_order_value",
+     "policy_version"
+    ],
+    "result_rows": [
+     [
+      "2018-07",
+      "867953.46000000",
+      "6159",
+      "full_in_sample",
+      "1",
+      "0.0138721027",
+      "140.9244130540",
+      "comparability-policy-v2-conservative-tail"
+     ]
+    ],
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw.ads_v_sales_overview"
+     ],
+     "cte_names": [],
+     "has_limit": true,
+     "guard_version": "30.37.0"
+    },
+    "versions": {
+     "before": {
+      "gate_state": "open",
+      "journal_state": "released",
+      "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+      "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+      "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+      "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+     },
+     "after": {
+      "gate_state": "open",
+      "journal_state": "released",
+      "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+      "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+      "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+      "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+     }
+    },
+    "model_invoked": false
+   }
+  },
+  {
+   "tag": "replay_3_ct_cd725401acf34982",
+   "task_id": "ct_cd725401acf34982",
+   "question_key": "month_overview_2018_06",
+   "fixed_params": {
+    "a": "2018-06"
+   },
+   "report_path": "output/u3_01/v2/conversations/conv_e3911df7a4db4e2685293c81c7e644dc/tasks/ct_cd725401acf34982/report.json",
+   "report_sha256": "62a0bfec35d5b511ea516c6ad903e4dc64b49181fa96048b2b3cb9332fcecfec",
+   "sql_template_name": "SQL_MONTH_OVERVIEW",
+   "sql_template_sha256": "46744fa4edd5ce4b1d9ca9cd180d4dd5d3118150ad64c685031b7b646a9a0db7",
+   "rebuilt_statement_sha256": "5114eb39b40b40ac5f5d23c2041673f8a0edc88ccca1559a41d33119900230d1",
+   "executed_statement_sha256": [
+    "5114eb39b40b40ac5f5d23c2041673f8a0edc88ccca1559a41d33119900230d1"
+   ],
+   "original_report_sql_token": "5114eb39b40b40ac5f5d23c2041673f8a0edc88ccca1559a41d33119900230d1",
+   "wrong_outer_double_hash": "de8795b7d8818dab0c9091bd06c7b72f683b75136e8a6a84367cac49b90acf42",
+   "rebuilt_statement_matches_report_token": true,
+   "executed_statement_equals_rebuilt": true,
+   "executed_statement_sha256_matches_report_token": true,
+   "all_values_match": true,
+   "value_comparison": [
+    {
+     "metric_id": "m01_monthly_goods_revenue_delivered_brl",
+     "column": "revenue",
+     "row": 0,
+     "ym": "2018-06",
+     "original_report_value": "856077.86000000",
+     "replay_value": "856077.86000000",
+     "decimal_equal": true,
+     "equal_at_metric_display_precision": true,
+     "display_quantum": "0.01"
+    },
+    {
+     "metric_id": "m02_valid_delivered_orders",
+     "column": "orders",
+     "row": 0,
+     "ym": "2018-06",
+     "original_report_value": "6099",
+     "replay_value": "6099",
+     "decimal_equal": true,
+     "equal_at_metric_display_precision": true,
+     "display_quantum": "1"
+    },
+    {
+     "metric_id": "m04_avg_order_value_delivered_brl",
+     "column": "avg_order_value",
+     "row": 0,
+     "ym": "2018-06",
+     "original_report_value": "140.3636432202",
+     "replay_value": "140.3636432202",
+     "decimal_equal": true,
+     "equal_at_metric_display_precision": true,
+     "display_quantum": "exact"
+    }
+   ],
+   "replay": {
+    "command": ".venv/Scripts/python.exe -X utf8 evaluation/unified/u3_01_sql_evidence.py <out_dir> output/u3_01/v2/conversations/conv_e3911df7a4db4e2685293c81c7e644dc/tasks/ct_cd725401acf34982/report.json",
+    "entry": "services/monthly_analysis.py::MonthlyAnalyzer.answer(key) → doris_client.execute_approved(sql)",
+    "observed_at_utc": "2026-12-12T15:35:02Z",
+    "elapsed_s": 0.016,
+    "connection_target_without_secret": {
+     "host": "127.0.0.1",
+     "port": 9030,
+     "user_sha256_12": "6098c05f8eb1",
+     "note": "现有只读 app 账户；凭据未读取明文入报告"
+    },
+    "statements_sent": [
+     {
+      "sql_text": "SELECT o.ym, o.revenue, o.orders, o.coverage_status, o.comparable, o.m10_mom_pct, o.avg_order_value, o.policy_version FROM commerce_dw.ads_v_sales_overview o WHERE o.ym = '2018-06' LIMIT 2",
+      "bind_args": [],
+      "bind_kwargs": []
+     }
+    ],
+    "executions": 1,
+    "result_columns": [
+     "ym",
+     "revenue",
+     "orders",
+     "coverage_status",
+     "comparable",
+     "m10_mom_pct",
+     "avg_order_value",
+     "policy_version"
+    ],
+    "result_rows": [
+     [
+      "2018-06",
+      "856077.86000000",
+      "6099",
+      "full_in_sample",
+      "1",
+      "-0.1242570608",
+      "140.3636432202",
+      "comparability-policy-v2-conservative-tail"
+     ]
+    ],
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw.ads_v_sales_overview"
+     ],
+     "cte_names": [],
+     "has_limit": true,
+     "guard_version": "30.37.0"
+    },
+    "versions": {
+     "before": {
+      "gate_state": "open",
+      "journal_state": "released",
+      "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+      "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+      "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+      "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+     },
+     "after": {
+      "gate_state": "open",
+      "journal_state": "released",
+      "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+      "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+      "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+      "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+     }
+    },
+    "model_invoked": false
+   }
+  }
+ ],
+ "replay_attempts": [
+  {
+   "dir": "output/u3_01/sql_corrective_v1/attempt1",
+   "outcome": "June 成功；July 失败 KeyError month_overview_2018_07（回放前未执行会话路径的 catalog_ext 已授权扩展注册）"
+  },
+  {
+   "dir": "output/u3_01/sql_corrective_v1/attempt2",
+   "outcome": "June/July 成功；页面任务路径因调用方相对路径错误 FileNotFoundError"
+  },
+  {
+   "dir": "output/u3_01/sql_corrective_v1/attempt3",
+   "outcome": "三份报告全部成功（权威结果）"
+  }
+ ],
+ "honesty_statement": "这是现在执行的只读回放/补证：原始运行没有保存 SQL 全文（report 仅存指纹，report.md 仅存前缀），不称为恢复旧 SQL 原字节。原页面/API 记录、原执行报告、原 e2e 脚本与旧独立审批保持原样。回放为真实 Doris（只读 app 账户 127.0.0.1:9030），无 mock/SQLite/结果复制；未发起模型请求，未启停任何服务。",
+ "changed_files": [
+  {
+   "path": "evaluation/unified/u3_01_sql_evidence.py",
+   "sha256": "057bd44d63f8765e13d08feec77aa784ed7e836cc8332149ac2ee0b104ec1f4f",
+   "status": "new"
+  },
+  {
+   "path": "docs/implementation/U3-01/sql_corrective_addendum.json",
+   "status": "new"
+  },
+  {
+   "path": "docs/implementation/U3-01/sql_corrective_addendum.md",
+   "status": "new"
+  },
+  {
+   "path": "docs/implementation/U3-01/sql_corrective_evidence/**",
+   "status": "new"
+  },
+  {
+   "path": "Temp/u3_impl/U3-01/sql_corrective/**",
+   "status": "new"
+  },
+  {
+   "path": "output/u3_01/sql_corrective_v1/**",
+   "status": "new"
+  }
+ ],
+ "existing_files_modified": [],
+ "evidence_manifest": {
+  "index": "docs/implementation/U3-01/sql_corrective_evidence/attempt3/result.json",
+  "authoritative_run": "attempt3",
+  "evidence_files": [
+   {
+    "path": "docs/implementation/U3-01/sql_corrective_evidence/attempt1/replay_1_ct_a9f8361449a14f8e/replay.json",
+    "bytes": 5452,
+    "sha256": "9f87fea93d115c19e5909f4f2d9628fa19641df761302841e650704d70aa8dde"
+   },
+   {
+    "path": "docs/implementation/U3-01/sql_corrective_evidence/attempt1/replay_2_ct_cd10c115d9f148d5/replay.json",
+    "bytes": 226,
+    "sha256": "6efc5664ee955fee2833a686c3015145826641640c3b69eb352e7d2456207929"
+   },
+   {
+    "path": "docs/implementation/U3-01/sql_corrective_evidence/attempt1/result.json",
+    "bytes": 5164,
+    "sha256": "1027771e74000b825f1f387d6c9c27f24bf9b50b1e604ba5533f5ef41e2f4b28"
+   },
+   {
+    "path": "docs/implementation/U3-01/sql_corrective_evidence/attempt2/replay_1_ct_a9f8361449a14f8e/replay.json",
+    "bytes": 5452,
+    "sha256": "f0899487c9620197aeaf92e596da90f66d422e05f8b9f3025c8cd7ba10a5f488"
+   },
+   {
+    "path": "docs/implementation/U3-01/sql_corrective_evidence/attempt2/replay_2_ct_cd10c115d9f148d5/replay.json",
+    "bytes": 5450,
+    "sha256": "c2046040c17f0ca69e4a620d8e0dc9696bc683d97bc5dd433c9182c9ca6c8699"
+   },
+   {
+    "path": "docs/implementation/U3-01/sql_corrective_evidence/attempt2/replay_3_ct_cd725401acf34982/replay.json",
+    "bytes": 228,
+    "sha256": "86a98e2ce38fc3dcb36ad6758af378c2a3c230bf38f6295ec3c039d91462d120"
+   },
+   {
+    "path": "docs/implementation/U3-01/sql_corrective_evidence/attempt2/result.json",
+    "bytes": 8260,
+    "sha256": "798f6f71ca606fe32814f1a7af5d3154ff31e237f541409782afcd50179d1e56"
+   },
+   {
+    "path": "docs/implementation/U3-01/sql_corrective_evidence/attempt3/replay_1_ct_a9f8361449a14f8e/replay.json",
+    "bytes": 5452,
+    "sha256": "f2739e33bf4ea4fd11fae8f5f2ba9799e6db6e4152e3e4573b17f4f2697a2dd8"
+   },
+   {
+    "path": "docs/implementation/U3-01/sql_corrective_evidence/attempt3/replay_2_ct_cd10c115d9f148d5/replay.json",
+    "bytes": 5451,
+    "sha256": "4c227fb89ba95d2e55d3557de632c578f01bdd95cf53eee6da2180e881ab7c32"
+   },
+   {
+    "path": "docs/implementation/U3-01/sql_corrective_evidence/attempt3/replay_3_ct_cd725401acf34982/replay.json",
+    "bytes": 5452,
+    "sha256": "bba0966d5d1b862979362b94a42dad0f52a7aa5626a93621ffa49c148f4ac0da"
+   },
+   {
+    "path": "docs/implementation/U3-01/sql_corrective_evidence/attempt3/result.json",
+    "bytes": 10778,
+    "sha256": "9f930f0f1c25b4cb701741cbc97758923a74fa76d9d7acfc3954a15379c1a231"
+   }
+  ],
+  "bound_inputs_unmodified": [
+   {
+    "path": "docs/implementation/U3-01/execution_report.json",
+    "sha256": "205b5bc5b6f1eb6576653db777f457da32be0812abbfe208df5a5be3c9f0c6f0"
+   },
+   {
+    "path": "docs/implementation/U3-01/execution_report.md",
+    "sha256": "c0616a6aecd94d8382b97614a249fa7f6058438c3d6a9db4c2867dcd3192701c"
+   },
+   {
+    "path": "docs/implementation/U3-01/retained_attempt1_execution_report.json",
+    "sha256": "b84af305edf6c0eb52a28fc1f3898a639f3352f628ca0085deb7f6a00c4ad55a"
+   },
+   {
+    "path": "docs/implementation/reviews/U3-01-review-1.json",
+    "sha256": "bd36d26fcc857fd0a15dcb55dcc92bb9002f1dabdfd9d8b165a9d8d0fc79b1aa"
+   },
+   {
+    "path": "Temp/u3_review/U3-01/sql_pointer_recompute.json",
+    "sha256": "0fde92336320414284b734e3633a1dd7493289761a59028279b9fffb986270e5"
+   },
+   {
+    "path": "evaluation/unified/u3_01_real_e2e.py",
+    "sha256": "e819f380f084e4dde7dc9c7eb85cb006de6758ea08a24a7f5a94790a95d8d8b9"
+   },
+   {
+    "path": "evaluation/unified/u3_01_evidence_manifest.py",
+    "sha256": "1f77a3ff7bdad662e0e21c3b69b7ca10fc6641dfec7ed4a9cd50dafae21c4ebc"
+   },
+   {
+    "path": "output/u3_01/v2/evidence_manifest.json",
+    "sha256": "dffef387bfd169bfa4a9687ce873b6b924941339667d62f7935e0f100ff08287"
+   },
+   {
+    "path": "output/u3_01/evidence_manifest.json",
+    "sha256": "d93cb1b1406407cac94ff4b4acae468db19a9eee4ef6c348ceb8aa7efa5e06ce"
+   }
+  ]
+ },
+ "limitations": [
+  "回放只覆盖 month_overview 链三个任务（v2 的 June/July/页面）；B1（late_rate_month）与 v1 运行未回放，不外推。",
+  "executed_statement_sha256 是现在的回放值；生产期实际发送的语句文本未被保存，依据是同一源码路径（ MonthlyAnalyzer._run → execute_approved → cur.execute(sql) ）下重建语句哈希与原 token 相等。",
+  "原始运行未保存 SQL 全文；本补证不声称恢复旧 SQL 原字节。",
+  "原 e2e 的 task_evidence.sql[].sha256 字段此后不得当 SQL 文本指纹引用；后续复用本新脚本。"
+ ],
+ "blocking_findings": []
+}

@@ -1,0 +1,12 @@
+你是同一原生DSH-pro，负责MC-02交易3指标的新增独立实现。只有任务末尾绑定MC-01最终签收成立后执行。你与他人共享仓库，不回滚别人修改。
+
+所有权：仅新增 services/commerce_metric_expansion/**、config/metrics/commerce_metric_expansion_v1.json、tests/commerce_metric_expansion/**、docs/implementation/MC-02/**、Temp/mc_author/MC-02/**。这些路径原无本轮对象，若已有未归本任务文件先如实盘点，不覆盖。禁止改旧config/metrics/commerce_metrics_v1.json、services/m4_doris_client.py/doris_client.py、任何protected645/旧注册表/Planner/API源、旧测试和签收物料。禁止Doris/候选DDL/DML、active/GRANT/KB/网络配置写入，不重启服务、不重嵌。
+
+实施策略：MC-01逐文件计划显示每批更新旧base会触发固定SHA和派生版本链。本批先把M03/M05/M06在新增模块/目录中实现并对已签候选真实验证，后续其它批延伸此新增空间，最后集中做旧入口/注册表整合与版本演进（另派精确授权）。现生产入口仍支持8/20；本次候选实现≠生产已上线，DNS与生产组合release hold不豁免。
+
+1. 先读已批MC-01最终metric_contracts/canonical_sql_map以及实际候选manifest/schema，仅按最终合同实现：M03商品销量、M05支付记录金额（默认delivered，显式all变体）、M06运费金额。新catalog使用稳定metric_id、完整数据版本与独立metric_catalog版本/hash，载入校验可机器执行；保持旧base原字节。源版本绑定 commerce_dw_cand_g514423729791/dv514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0/manifest bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2。warehouse_data_version与metric_catalog_version明确分列，不能手工改旧DV或混用active旧态。
+2. 实现可直接调用的Python服务接口和可运行只读CLI（给出真实命令），参数只接受白名单metric/日期窗口/支持的维度与变体，不接收任意SQL/数据库名/表名。最小必须有标量与month分组，[start,end)日期过滤，M05状态变体；其余维度按最终合同仅在正确实现并验证后公布，未实施就明确拒绝并标deferred，不把设计允许维度冒称已实现。M05不允许未定义分摊的category/seller；混合grain分别编译聚合，不能把支付和明细做笛卡尔扇出。M06按明细归属才可扩展item维度。
+3. 所有SQL显式限定不可变候选库，使用参数绑定处理值、受控标识符处理分组；任何写SQL/多语句/注入参数拒绝。实际连接/版本校验用已核现有接口，先核真实API后实现，不猜方法、不猴补全局。可提供connection_factory供受控负向测试，但真实业务验证必须走实际Doris。provenance返回物理库/data_version/catalog版本与hash/metric_id/SQL hash/窗口/粒度/单位，Decimal金额不提前舍入，COUNT与SUM空集按最终合同处理。受控fixture与真实SQL证据分开，不称直接接入默认Planner/旧API。
+4. 冻结本轮源后一次受影响验证：3主指标全窗与2017-06、M05 all显式变体、month分组汇总与标量一致、真实空窗NULL/0语义；按MC-01真实基线对账。只测新模块及其负向：非法日期/维度/metric/状态组合/注入/错版本或manifest绑定，在执行前拒绝并有零执行证据；不复跑53/48/旧8指标全套。必要依赖/导入兼容检查有理由才跑，不为凑数堆测试。
+
+交付MC-02 execution_report.json/.md、源冻结/实际SQL与返回/CLI命令/负向用例/清单逐项hash、真实producer_session/actual_turn/provider/model、ready_for_review/blocking_findings。分列 candidate_metrics_implemented（三项中实际完成者）与production_metric_coverage='8/20'、integration_pending=true、activation_approved=false/full_project_complete=false；不能虚报11/20正式上线。本模块后续接入旧入口的精确最小文件/版本变更清单留作下一整合阶段计划，本轮不做。写完停写，由原Flash独立审批，通过且root签收后才继续客户批。

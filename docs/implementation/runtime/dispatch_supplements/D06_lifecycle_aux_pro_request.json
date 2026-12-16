@@ -1,0 +1,22 @@
+{
+  "name": "dsh_spawn_worker",
+  "arguments": {
+    "tier": "pro",
+    "cwd": "E:/python/code/MultiAgent",
+    "task": "你是新独立原生DSH pro执行者（不是审批者）。工作目录E:/python/code/MultiAgent。原执行者session-82c25d25-4600-4dba-af08-0bef6fad90ec已结束turn43且暂停等待你集成，root负责全局状态。你不是唯一参与者，禁止回退或覆盖他人已有修改。\n所有权严格限：etl/d06_release.py、etl/d06_dq10.py、新tests/etl/test_d06_lifecycle.py、docs/implementation/D06/lifecycle_implementation.json/.md。必要API兼容调整可仅改tests/etl/test_transport_security.py的T11发布mock部分，其他transport测试/源码不动。不要修改loader/transform/identity/原CSV/warehouse模型/D01-D05批准文件/reviews/global/HANDOFF/模型绑定。不要派子agent。你结束前原pro不会并写这些文件。\n任务：把两个“代码已交付”实际仍是骨架的模块补成可运行的真正CLI和持久恢复逻辑。只实现/隔离mock和Temp回归，不实际运行生产loader/StreamLoad/发布/回退/SQL写入。必要Doris metadata只读可用，但不读取/打印完整.env/凭据；不要将实际认证写argv/任何公开产物。最终状态ready_for_integration，非G2/非D06审批，真实全量演练由原pro在下一回合集成执行。\n先读：原D06完整任务 技术文档/DSH执行任务/D06_execute.txt；docs/implementation/D06/d06_progress.json、execution_report.json、d06_results.json、ADR_003；两个目标模块及loader/transform/identity的真实接口、现有test_transport_security T11。当前传输安全专项已pass并release，但完整D06未完成；23物理对象+5稳定view，候选DB=commerce_dw_cand_g{当前data_version12}，主库commerce_dw，旧试跑未发布，原6探针保留。当前完整9metric对账也尚待集成，不能默认为pass。\n确定缺陷（只读explorer 22:35快照）：release.main只打印pending return0，无参数/实际发布recover；plan_release不检查DQ/9metric/当前版本；JOURNAL/POINTER未持久写、gate未开闭；check_dependency_graph_consistency用未定义cur导致NameError；apply_switch只内存字典；rollback恢复失败还标rolled_back。dq10.main也pending return0，不驱动loader/transform，不读--manifest；summarize只COUNT/3个SUM/reviewdistinct/品类小计，不是23对象内容摘要。\nA. 真正发布CLI：明确--manifest/--results和publish/recover/rollback/status/可控fail-after操作（具体arg设计你决定，文档给准确命令）。任何不支持/缺少参数/门禁未完成必须非零，不能占位exit0。候选manifest与当前identity计算出的db/DV/原九源hash/完整语义hash必须吻合；原执行者将按最终代码冻结后重载。每次只接受本项目派生候选目标及明确受控rehearsal generation，拒active原库重建。读取D06当前机器结果，所有DQ01-07+DQ10与registry的9个metric_id都有真实明确通过才publish，缺指标应拒绝并列缺失，绝不补true/只看报告ready字样。若需结果接口新增规范，在subreport明确给原pro集成，不改transform。\nB. 持久状态：gate先closed并原子写（temp+replace），journal持久保存old5视图实际SHOW CREATE/hash/旧完整pointer及每步进度；发DDL后及时持久更新，五视图及整个依赖图均指同一候选快照，全部验证成功才最后写active_data_version/物理generation映射，再open。SQL连接只进程内取ignored本项目配置，不打印异常raw/stdout/env，不改原账号。state/journal/指针位置供D07只读client之后使用。写操作顺序明确、同目录可重入、异常nonzero；半切换进程重启先保持closed，recover能重放/回退收敛。rollback恢复失败不得标成功/open，要保持closed与可恢复失败状态；首发无旧active时失败gate仍closed，即使旧D05视图定义能恢复也不冒充old active。\nC. 视图图：从实际已存5个view定义/候选schema读取，验证候选对象存在且所有依赖在同一候选图，无残留旧主库物理表/未批准其他库/探针；别仅把SELECT * FROM cand.<view>当依赖检查完成。按真实Doris SHOW CREATE VIEW格式做可信元数据验证（catalog/internal qualified names等），语法若只能通过实库确认，文档标下一回合pending，不冒称实测。\nD. DQ10真实CLI：显式manifest+当前版本校验，选定恰好23物理对象（排除5view/6探针），在未active候选上真正驱动同批loader重跑和transform两遍（subprocess参数列表、项目venv、固定超时/错误净化、真实函数调用不要复制一套实现）。不得TRUNCATE ODS或换随机label。每表不仅COUNT：流式读取全部业务/追溯字段生成稳定内容多重集/排序摘要，规范Decimal/日期/NULL等，排除真实非稳定审计字段需清单且不能掩盖业务变化；23表行数/内容hash/关键金额/指标前后全一致才DQ10pass。同count但任一业务字段改变必须失败测试。输出独立dq10实测结果并安全汇入canonical d06_results/门禁。原transform若返回pendingDQ10不能被误当真实DQ失败/也不能无条件忽略非零；在subreport明确你需要的接口。\nE. 有意义的隔离回归：实际import真main/函数并mock DB/subprocess，Temp目录持久state，证明9metric缺项/任一DQfail/版本错拒发布、首发部分失败closed、旧active部分切换后完全回退、恢复DDL失败closed、重启recover真实读journal而非内存、5views混代拒绝、未知CLI非零；DQ10驱动命令真实构造、同count内容变检测失败、23对象漏项拒绝。假fixture明确单测，绝不可在测试意外使用真实Doris/真实loader。不要恒真断言/复制实现来绿测试。\n完成：写lifecycle_implementation.json/.md给实际改动/API/准确CLI、测试通过数/命令、完整文件SHA、原pro需集成的明确接口、尚未跑的真实验收；不得声称真实发布/DQ10通过/G2。结束回合，root收真实worker_result后才派原pro集成，之后由flash独立审完整D06。记录简短，详细测试输出留Temp+hash。"
+  },
+  "timeout_ms": 180000,
+  "output_fields": [
+    "id",
+    "sessionId",
+    "tier",
+    "model",
+    "provider",
+    "status",
+    "startedAt",
+    "endedAt",
+    "error",
+    "stopReason"
+  ],
+  "receipt_file": "E:/python/code/MultiAgent/docs/implementation/runtime/D06_lifecycle_aux_pro_dispatch.json"
+}

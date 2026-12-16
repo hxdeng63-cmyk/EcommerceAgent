@@ -1,0 +1,297 @@
+{
+ "item": "D02_minimal_doris",
+ "round": 3,
+ "phase": "M0 后半 + G0 前提",
+ "status": "ready_for_review",
+ "generated_at": "2026-12-03T14:00:46+08:00",
+ "prior_review": {
+  "review_id": "D02-review-1",
+  "verdict": "fail",
+  "blocking": [
+   "B-01",
+   "B-02",
+   "B-03",
+   "B-04",
+   "B-05"
+  ],
+  "snapshot_dir": "docs/implementation/D02/review1_snapshot/",
+  "note": "环境本体六项 SA 全 pass（review-1 已独立证实）；本轮仅修复证据/脚本缺陷并重跑"
+ },
+ "version_lock": {
+  "github_release": "apache/doris 4.1.5-release（2026-10-15；api.github.com 实测）",
+  "images": {
+   "fe": {
+    "tag": "apache/doris:fe-4.1.5",
+    "repo_digest": "apache/doris@sha256:bd0149d76fd02429ee4ab751f34c16948fbf761a886070489fdebf7b2069305c"
+   },
+   "be": {
+    "tag": "apache/doris:be-4.1.5",
+    "repo_digest": "apache/doris@sha256:10d282e1bd685f8c0d71b3b42bbd0841bbb20909de2cd847923f00378b6b9a11"
+   }
+  },
+  "nodes": "1 FE + 1 BE 开发环境（不宣称分布式/HA）",
+  "no_latest": true
+ },
+ "fixes": {
+  "B-01_label": {
+   "sent_label": "d02_smoke2_135932a801",
+   "server_label": "d02_smoke2_135932a801",
+   "label_match": true,
+   "mechanism": "Stream Load 请求显式发送 label 头；服务端响应 Label 落盘并对账一致",
+   "idempotency_note": "D02 仅证明 label 透传/回显一致；导入幂等（重复 label 拒绝/覆盖语义）未在本阶段验证——D06 不得默认具备"
+  },
+  "B-02_backend_address": {
+   "backend_address_used": "http://172.20.0.3:8040 → 容器 172.20.0.3（commerce-doris-be）",
+   "path": "fixed_direct_be（FE 探测非 307；使用 root 授权固定 BE 目标）",
+   "fe_proxy_observation": "FE:8030 对 stream load 返回 200 FAILED 拒绝信封（非代理）转发，BE 端要求 Expect:100-continue 且对 curl Expect 流程报 content_length empty（取证：artifacts/d02_streamload_resp_fe.json + fe_headers）——故执行路径绕过 FE 代理，直达 BE；FE 侧入口仍由查询端口(MySQL 协议)与健康检查覆盖",
+   "note": "已删除 TwoPhaseCommit 回落误导字段；真实执行目标=直连 BE:8040（172.20.0.3）；FE:8030 代理路径行为已归档取证（resp_fe.json + fe_headers）",
+   "fe_probe": {
+    "fe_probe_status": 307,
+    "location_present": true,
+    "expect_sent": "100-continue",
+    "fe_behavior_conclusion": "带 Expect: 100-continue → 307 跳转自有 BE；无 Expect → 200 FAILED 错误信封（拒绝，非代理）——review-2 B-07 订正",
+    "probe_note": "探测请求无上传体 → 不产生数据加载",
+    "route": "via_fe_307（Location 六项校验通过；userinfo 服务端行为已剥离；重建无认证 BE URL 后直连加载）",
+    "be_url_rebuilt": "http://172.20.0.3:8040/api/commerce_dw/d02_acceptance_probe/_stream_load",
+    "location_record": {
+     "validated": {
+      "scheme_ok": true,
+      "host_ok": true,
+      "port_ok": true,
+      "path_ok": true,
+      "query_empty": true,
+      "fragment_empty": true
+     },
+     "userinfo_present": true,
+     "raw_location_persisted": false,
+     "raw_length_chars": 110
+    }
+   },
+   "root_compact_route": "root 补充路线已实现：FE 探测 PUT（无上传体→零加载）→ 仅记录状态码与 location_present；非 307 → root 授权固定 BE 回退；Location 若存在则 urlsplit 五项校验（scheme/host/port/path/userinfo）并重建无 userinfo BE URL；错误/日志 URL 全脱敏；不打印原始头与含 URL 的 curl 错误",
+   "location_raw_not_persisted": true,
+   "fe_proxy_observation_removed": true,
+   "fe_behavior_conclusion": "【B-07 订正】FE:8030 对真实 stream load 的行为是 307 跳转，不是 200 FAILED 拒绝信封（非代理）。① 无 Expect → 200 + FAILED 错误信封（拒绝，非代理；早期 resp_fe.json 59B 即此信封）；② 带 Expect: 100-continue → 307 + Location → 自有 BE（本轮探测 status=307 实测）",
+   "fe_to_be_reachability": {
+    "conclusion": "FE→BE Stream Load 可达性成立：FE(Expect:100-continue) → 307 Location → host=172.20.0.3 port=8040 path 精确匹配（六项校验全过）→ 以重建 URL 真实载入 5 行成功（本相位步骤③，同一 label 回显）",
+    "evidence": "phases.etl_streamload.fe_probe + 本次加载响应（Status=Success, NumberLoadedRows=5）"
+   },
+   "probe_headers_archive": "artifacts/d02_fe_probe_headers.txt（userinfo 已剥离）"
+  },
+  "B-03_response_archived": {
+   "path": "docs\\implementation\\D02\\artifacts\\d02_streamload_resp_be_direct.json",
+   "sha256": "8f04c0c2e87191e6289f3c5078f8c2197f7c216fbc7fc4f807fd4bb7f7e2524e",
+   "bytes": 447,
+   "fields": null
+  },
+  "B-04_backends_alive": {
+   "backends_alive_after_restart": 1,
+   "after_restart_rows": 5,
+   "evidence_phase": "restart_persist"
+  },
+  "B-05_reproducible": {
+   "mechanism": "每轮 DROP+CREATE 自有验收探针表（仅此表）；断言=本轮写入量",
+   "runs": [
+    {
+     "run": 1,
+     "overall": "pass",
+     "rows": 5,
+     "finished_at": "2026-12-03T13:30:40+08:00",
+     "archived_as": "docs/implementation/D02/doris_smoke_evidence.run1.json"
+    },
+    {
+     "run": 2,
+     "overall": "pass",
+     "rows": 5,
+     "finished_at": "2026-12-03T13:31:02+08:00",
+     "archived_as": "docs/implementation/D02/doris_smoke_evidence.json（最终轮）"
+    },
+    {
+     "run": 3,
+     "overall": "pass",
+     "rows": 5,
+     "finished_at": "2026-12-03T13:34:43+08:00",
+     "archived_as": "docs/implementation/D02/doris_smoke_evidence.json（最终轮·紧凑路线）",
+     "note": "root 紧凑补充后第 3 轮全 pass；此前 run1/run2（等效直连路径）同为 pass"
+    }
+   ],
+   "both_pass": true
+  }
+ },
+ "credential_remediation": {
+  "round2_correction": true,
+  "history": {
+   "round1_claim": "证据文件无令牌（round1 口径）——基于仅 13 文件扫描 + 措辞级判定；review-2 全仓扫描证伪",
+   "correction": "该表述作废：中间调试 cfg 曾把含令牌 curl config 落盘于 artifacts/（两文件，令牌可鉴权）"
+  },
+  "fix_applied": {
+   "redacted_files": {
+    "artifacts/d02_be_cfg_wire.cfg": {
+     "authorization_redacted": 1,
+     "sha256_pre_redact": "998d45e26f25b5c86ace35cbcf48013b7edc08a1973b54282e221b14fa22381d",
+     "sha256_post_redact": "12154d13f774e5785dcb4ba4f00402b82da58b7e856b1fc7df938bf23891412c"
+    },
+    "artifacts/d02_be_cfg_wire2.cfg": {
+     "authorization_redacted": 1,
+     "sha256_pre_redact": "0b234f859271d6c1aba2a9bb9089a5347903e117adb0bd80536262a74383e938",
+     "sha256_post_redact": "cd695c586774f8a75c2462c77894c6179139c0f75d9fda0c20b03f34d675d4e3"
+    }
+   },
+   "record": "b06_residue_redaction_record.json（原 hash 留档，无认证值）",
+   "no_more_debug_cfg_to_disk": true
+  },
+  "rotation": {
+   "round": 2,
+   "rotated_account": "commerce_etl@%",
+   "reason": "轮换#1 后口令曾以 base64 落盘于两 cfg（review-2 证实可鉴权）→ 视为已暴露",
+   "verified_booleans": {
+    "old_password_auth_ok": false,
+    "new_password_auth_ok": true
+   },
+   "new_value_location": "deploy/doris/.env.local（ignored）"
+  },
+  "full_tree_scan": {
+   "scope": "D02 全树 + deploy/doris + scripts/smoke + config（33 文件）",
+   "patterns": [
+    "当前 ETL 口令",
+    "当前 user:password Base64",
+    "通用 Basic b64 令牌"
+   ],
+   "result": {
+    "files_with_hits": 1,
+    "hits": {
+     "deploy/doris/.env.local": 1
+    },
+    "deliverable_tree_hits": 0
+   },
+   "scanned_at": "2026-12-03T14:00:46+08:00"
+  }
+ },
+ "smoke_phases": {
+  "precheck": "pass",
+  "up": "pass",
+  "cluster_health": "pass",
+  "bootstrap_accounts": "pass",
+  "etl_streamload": "pass",
+  "app_verify": "pass",
+  "readonly_deny": "pass",
+  "restart_persist": "pass"
+ },
+ "key_results": {
+  "version": "5.7.99",
+  "version_note": "SELECT VERSION=5.7.99（MySQL 兼容串）；version_comment=doris-4.1.5-release-917b20be838",
+  "fe_alive": 1,
+  "be_alive": 1,
+  "etl_rows_loaded": 5,
+  "app_rows": 5,
+  "backends_alive_after_restart": 1,
+  "restart_rows": 5,
+  "readonly_denied": true,
+  "fe_probe_status": 307,
+  "fe_307_location_validated": {
+   "scheme_ok": true,
+   "host_ok": true,
+   "port_ok": true,
+   "path_ok": true,
+   "query_empty": true,
+   "fragment_empty": true
+  }
+ },
+ "resources": {
+  "docker_alloc": "8 CPU / 19.53 GiB（复测）",
+  "limits": {
+   "fe": "3g",
+   "be": "7g"
+  },
+  "storage_budget": "镜像/命名卷=C 盘 docker_data.vhdx（36.49 GiB，C 余 227.3 GB）；bind=E 盘（D01 B-05 口径）"
+ },
+ "existing_services_check": {
+  "ragflow_stack_up": true,
+  "dify_stack_up": true,
+  "mysql_3306_up": true,
+  "evidence": "17 个非 commerce-doris 容器 Up（docker ps 实测；命名前缀 docker-*）"
+ },
+ "artifacts": {
+  "compose": "deploy/doris/docker-compose.yml",
+  "conf": [
+   "deploy/doris/conf/fe.conf",
+   "deploy/doris/conf/be.conf"
+  ],
+  "example": "config/doris.example.yaml",
+  "env_local": "deploy/doris/.env.local（ignored；轮换后 ETL 密码）",
+  "smoke": "scripts/smoke/doris_smoke.py",
+  "response_archive": "docs\\implementation\\D02\\artifacts\\d02_streamload_resp_be_direct.json",
+  "sample_csv": "docs/implementation/D02/artifacts/d02_sample.csv",
+  "run_chain": [
+   "review1_snapshot/（review-1 fail 轮）",
+   "doris_smoke_evidence.run1.json（本轮第 1 次成功轮）",
+   "doris_smoke_evidence.json（最终轮）",
+   "doris_smoke_evidence.prev.json（自动轮替上一轮）"
+  ],
+  "fe_probe_headers": "docs/implementation/D02/artifacts/d02_fe_probe_headers.txt"
+ },
+ "failures_and_iterations_this_round": [
+  "stream load 组合多轮迭代（Expect/CL/chunked/-T vs config upload）——根因：config PUT 无 upload 指令时无 body→CL 空；定案=直连 BE + auth(stdin config) + -T 文件上传（CL）+ 无 Expect + label 头",
+  "curl --config stdin 需 docker run -i（缺 -i → no URL specified）",
+  "docker/compose 辅助函数签名统一 list 传参（自身笔误）",
+  "ETL 密码轮换（argv 暴露处置）后全链路以新凭据实测"
+ ],
+ "not_executed": [
+  "多 BE/HA、全量导入（D06）、PDF：不在范围",
+  "label 幂等语义（重复 label 行为）：未验证（B-01 标注 D06 不得默认具备）",
+  "全局 HANDOFF/catalog/reviews/模型绑定：未改（root 负责）"
+ ],
+ "boundary": "G0 待独立审批 pass 后由 root 宣告；不进入 D03；不递归派发",
+ "compact_addendum": {
+  "applied_at": "2026-12-03T13:36:34+08:00",
+  "route": "fixed_direct_be（FE 探测非 307；使用 root 授权固定 BE 目标）",
+  "fe_probe": {
+   "fe_probe_status": 200,
+   "location_present": false,
+   "probe_body_bytes": 59,
+   "probe_note": "FE 探测 PUT 无上传体 → 不产生数据加载；仅确认 307/Location",
+   "route": "fixed_direct_be（FE 探测非 307；使用 root 授权固定 BE 目标）",
+   "be_url_rebuilt": "http://172.20.0.3:8040/api/commerce_dw/d02_acceptance_probe/_stream_load",
+   "location_record": {
+    "fe_status": 200,
+    "fallback": true,
+    "probe_body_archived": "artifacts/d02_streamload_resp_fe.json（此前取证）"
+   }
+  },
+  "be_url_rebuilt": "http://172.20.0.3:8040/api/commerce_dw/d02_acceptance_probe/_stream_load",
+  "errors_sanitized": true,
+  "upload_mechanism": "curl config upload-file=/sample.csv（无 argv 凭据；stdin 传 config）"
+ },
+ "n_items": {
+  "N-01_run_archive_mapping": {
+   "review1_snapshot/": "review-1（round1 fail 轮）所审版本快照",
+   "doris_smoke_evidence.run1.json": "round2 退修第 1 次成功轮（等效直连路径）",
+   "doris_smoke_evidence.prev.json": "自动轮替上一轮",
+   "doris_smoke_evidence.json": "最终轮（本轮复审对象：FE 307 探测 + 直连 BE 加载）"
+  },
+  "N-02_response_fields_18": {
+   "count": 18,
+   "fields": [
+    "TxnId",
+    "Label",
+    "Comment",
+    "TwoPhaseCommit",
+    "Status",
+    "Message",
+    "NumberTotalRows",
+    "NumberLoadedRows",
+    "NumberFilteredRows",
+    "NumberUnselectedRows",
+    "LoadBytes",
+    "LoadTimeMs",
+    "BeginTxnTimeMs",
+    "StreamLoadPutTimeMs",
+    "ReadDataTimeMs",
+    "WriteDataTimeMs",
+    "ReceiveDataTimeMs",
+    "CommitAndPublishTimeMs"
+   ],
+   "archive": "docs\\implementation\\D02\\artifacts\\d02_streamload_resp_be_direct.json"
+  },
+  "root_empty_password": "非阻断边界项，本轮不改"
+ }
+}

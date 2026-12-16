@@ -1,0 +1,226 @@
+# -*- coding: utf-8 -*-
+"""U1-03 会话管理与持久化（所有权：agent/unified/conversation.py，新文件）。
+
+- ConversationSession：每 conversation 独占 UnifiedTaskSpace（复用 U1-01 面：paired
+  stores、构造期 recover queued/running→interrupted 不重放、worker future 真实收口）
+  + 本文件自有 turns 持久库（同 _system 目录；跨真实子进程重启可续）；
+- 多轮解析委托 context.resolve_turn（确定性规则）；原话/完整问题/显式与继承条件
+  （含 source_turn）/pending_clarification/已验证结果引用全部逐 turn 持久化；
+- ask()：knowledge 路由（真实聊天子层）｜unsupported 显式拒答｜commerce 经桥提交
+  （本轮 owner 预算绑定，awaiting_clarification+runner 退出即释放许可、不阻挡
+  后续答复——ROOT-U1-00-CLARIFY-PERMIT 落地面）；
+- 不借用 M5 遗留任务行（store 即会话独占文件）；复用仅同 conversation 同
+  resolved_question（冻结 TaskStore 三步语义）。
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+import sys
+import threading
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+for _p in (str(REPO / "services"), str(REPO)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from unified_commerce_adapter import CommerceAnalysisCapability  # noqa: E402
+from unified_tasks import UnifiedTaskSpace, now_utc  # noqa: E402
+
+from agent.unified.context import TurnContext, resolve_turn  # noqa: E402
+from agent.unified.contract import (  # noqa: F401
+    new_conversation_id,
+    validate_conversation_id,
+)
+# 用户 turn13 选项 A 授权（专门解决 U1-03-R1-B1）：U1 对话路径下注册
+# month_overview_2018_07 受控目录键（复用冻结 month_overview 固定只读模板，
+# 零新 SQL；645 保护文件字节不变；幂等+授权元数据可审计）
+from agent.unified import catalog_ext  # noqa: E402
+
+TURNS_DB_NAME = "unified_turns.sqlite"
+BUSY_TIMEOUT_MS = 5000
+
+
+class ConversationSession:
+    """一个 conversation 的多轮会话面（真实子进程关闭重开后可续）。"""
+
+    def __init__(self, conversations_root: str | Path, conversation_id: str | None = None,
+                 *, capability: CommerceAnalysisCapability | None = None,
+                 knowledge_factory=None, model_name: str | None = None,
+                 dispatcher=None, recover: bool = True):
+        self.root = Path(conversations_root)
+        self.conversation_id = validate_conversation_id(
+            conversation_id or new_conversation_id())
+        # U1 对话路径目录扩展（幂等注册；授权=用户 turn13 选项 A，针对 U1-03-R1-B1；
+        # 仅本路径生效，Planner 上下文与 Executor 键查找均运行期可识别）
+        self.catalog_extension = catalog_ext.register_authorized_extensions()
+        self.space = UnifiedTaskSpace(self.root, self.conversation_id, recover=recover)
+        self.turns_db = self.space.tasks_db.parent / TURNS_DB_NAME
+        self.capability = capability
+        # knowledge_factory(budget, deadline) -> compiled runnable（每轮以本轮 owner
+        # 预算重建；模型/中间件同源绑定，不跨轮复用旧预算）
+        self.knowledge_factory = knowledge_factory
+        self.model_name = model_name
+        self._init_turns()
+
+    # ---- 持久层 ----
+    def _init_turns(self) -> None:
+        self.turns_db.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(self.turns_db), timeout=BUSY_TIMEOUT_MS / 1000,
+                                isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
+            conn.execute("""CREATE TABLE IF NOT EXISTS unified_turns (
+                turn_index INTEGER PRIMARY KEY,
+                raw_question TEXT NOT NULL,
+                resolved_question TEXT NOT NULL,
+                action TEXT NOT NULL,
+                explicit_json TEXT, inherited_json TEXT,
+                pending_json TEXT, refs_json TEXT, detail_json TEXT,
+                clarify_pending INTEGER NOT NULL DEFAULT 0,
+                task_id TEXT, state TEXT,
+                created_at_utc TEXT NOT NULL)""")
+        finally:
+            conn.close()
+
+    def history(self) -> list[TurnContext]:
+        conn = sqlite3.connect(str(self.turns_db), timeout=BUSY_TIMEOUT_MS / 1000,
+                                isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
+            rows = conn.execute("SELECT * FROM unified_turns ORDER BY turn_index").fetchall()
+        finally:
+            conn.close()
+        out: list[TurnContext] = []
+        for r in rows:
+            out.append(TurnContext(
+                turn_index=r["turn_index"], raw_question=r["raw_question"],
+                resolved_question=r["resolved_question"], action=r["action"],
+                explicit_filters=json.loads(r["explicit_json"] or "{}"),
+                inherited_filters=json.loads(r["inherited_json"] or "{}"),
+                pending_clarification=json.loads(r["pending_json"]) if r["pending_json"] else None,
+                verified_result_refs=json.loads(r["refs_json"] or "[]"),
+                clarify_pending=bool(r["clarify_pending"]),
+                detail=json.loads(r["detail_json"] or "{}")))
+        return out
+
+    def _persist(self, ctx: TurnContext, *, task_id: str | None = None,
+                  state: str | None = None) -> None:
+        conn = sqlite3.connect(str(self.turns_db), timeout=BUSY_TIMEOUT_MS / 1000,
+                                isolation_level=None)
+        try:
+            conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(
+                "INSERT OR REPLACE INTO unified_turns(turn_index, raw_question,"
+                " resolved_question, action, explicit_json, inherited_json,"
+                " pending_json, refs_json, detail_json, clarify_pending,"
+                " task_id, state, created_at_utc) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (ctx.turn_index, ctx.raw_question, ctx.resolved_question, ctx.action,
+                  json.dumps(ctx.explicit_filters, ensure_ascii=False),
+                  json.dumps(ctx.inherited_filters, ensure_ascii=False),
+                  json.dumps(ctx.pending_clarification, ensure_ascii=False)
+                  if ctx.pending_clarification else None,
+                  json.dumps(ctx.verified_result_refs, ensure_ascii=False),
+                  json.dumps(ctx.detail, ensure_ascii=False),
+                  1 if ctx.clarify_pending else 0, task_id, state, now_utc()))
+            conn.execute("COMMIT")
+        finally:
+            conn.close()
+
+    # ---- 多轮入口 ----
+    def ask(self, user_text: str, *, budget, deadline,
+             force_action: str | None = None) -> dict:
+        """处理一条用户消息：确定性解析→路由执行→持久化→返回逐项结果。
+        预算/截止=本轮 owner（capability.submit 内绑定到实际 child）。
+        force_action（U1-07 用户方案 A 授权）：显式能力路由透传（knowledge|
+        commerce；默认 None=既有行为 100% 不变）。"""
+        history = self.history()
+        ctx = resolve_turn(history, user_text, force_action=force_action)
+        out: dict = {"context": ctx.as_dict(), "conversation_id": self.conversation_id}
+        if ctx.action == "unsupported":
+            self._persist(ctx)
+            out.update({"action": "unsupported", "refusal": ctx.detail,
+                         "task_id": None, "state": None})
+            return out
+        if ctx.action == "knowledge":
+            if self.knowledge_factory is None:
+                self._persist(ctx)
+                out.update({"action": "knowledge", "error": "KNOWLEDGE_FACTORY_MISSING"})
+                return out
+            from langchain_core.messages import HumanMessage
+            runnable = self.knowledge_factory(budget, deadline)
+            state = runnable.invoke(
+                {"messages": [HumanMessage(content=ctx.resolved_question)]},
+                config={"configurable": {"u1_budget": budget, "u1_deadline": deadline,
+                                          "u1_conversation_id": self.conversation_id}})
+            answer = ""
+            for m in reversed(state.get("messages") or []):
+                if type(m).__name__ == "AIMessage":
+                    answer = str(m.content)[:2000]
+                    break
+            self._persist(ctx)
+            out.update({"action": "knowledge", "answer": answer})
+            return out
+        # ---- commerce（真实桥） ----
+        if self.capability is None:
+            self._persist(ctx)
+            out.update({"action": "commerce", "error": "CAPABILITY_MISSING"})
+            return out
+        sub = self.capability.submit(conversation_id=self.conversation_id,
+                                      turn_id=budget.turn_id,
+                                      user_utterance=ctx.raw_question,
+                                      resolved_question=ctx.resolved_question,
+                                      turn_budget=budget, turn_deadline=deadline)
+        task_id = sub["task_id"]
+        remaining = deadline.remaining_s() if deadline is not None else 300.0
+        wait_s = max(0.0, min(remaining - 2.0, 300.0))
+        cutoff = None
+        if wait_s <= 0:
+            cutoff = {"reason": "deadline_already_exceeded",
+                       "cancel": self.capability.cancel(self.conversation_id, task_id)}
+            state = self.capability.get(self.conversation_id, task_id)["state"]
+        else:
+            try:
+                state = self.capability.wait_settled(self.conversation_id, task_id,
+                                                      timeout_s=wait_s)
+            except TimeoutError:
+                cutoff = {"reason": "turn_deadline_wait_timeout",
+                           "cancel": self.capability.cancel(self.conversation_id, task_id)}
+                state = self.capability.get(self.conversation_id, task_id)["state"]
+        v = self.capability.verified_result_ref(self.conversation_id, task_id)
+        ref = {"child_task_id": task_id, "result_ref": v.get("result_ref"),
+                "report_sha256": v.get("report_sha256"), "state": state,
+                "owner_turn_id": sub.get("owner_turn_id")}
+        ctx.verified_result_refs = [ref]
+        if state == "awaiting_clarification":
+            ctx.clarify_pending = True
+            if ctx.pending_clarification is None:
+                ctx.pending_clarification = {"topic": "cohort", "code": "MISSING_MONTH",
+                                              "message": "等待用户补充月份"}
+        self._persist(ctx, task_id=task_id, state=state)
+        in_flight = None
+        dispatcher = getattr(self.capability, "dispatcher", None)
+        if dispatcher is not None:
+            obs = dispatcher.observation(task_id)
+            if obs is not None:
+                in_flight = {"worker_future_done": bool(obs.get("worker_future_done")),
+                              "released": bool(obs.get("released"))}
+        out.update({"action": "commerce", "task_id": task_id,
+                     "outcome": sub["outcome"], "state": state,
+                     "result_ref": v.get("result_ref"),
+                     "report_sha256": v.get("report_sha256"),
+                     "owner_turn_id": sub.get("owner_turn_id"),
+                     "capability_call_id": sub["capability_call_id"],
+                     "cutoff": cutoff, "in_flight": in_flight})
+        return out
+
+    def shutdown(self) -> None:
+        dispatcher = getattr(self.capability, "dispatcher", None)
+        if dispatcher is not None:
+            dispatcher.shutdown()

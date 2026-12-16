@@ -1,0 +1,375 @@
+{
+ "stage": "D06",
+ "generated_at": "2026-12-04T01:25:07+08:00",
+ "executor": {
+  "role": "final native DSH pro executor (sole source-code executor this stage)",
+  "dispatch_receipt": "docs/implementation/runtime/D06_final_executor_pro_dispatch.json",
+  "session": "session-d51472b8-38a8-4c2d-af53-d91cbf630cad"
+ },
+ "ready_for_review": true,
+ "review_status": "awaiting independent reviewer (root-dispatched fresh flash); NOT self-approved",
+ "final_state": {
+  "gate_state": "open",
+  "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+  "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+  "physical_generation_id": "rehearsal_b",
+  "logical_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+  "batch_id": "b_8f61fb4d2d721259_ebecf682",
+  "manifest_path": "data/warehouse_runs/b_8f61fb4d2d721259_ebecf682/run_f336828313cc/manifest.json",
+  "views_5_endpoint": "all resolve into commerce_dw_cand_gb1bc516f5a49_r01 (4 direct switch + ads_v_sales_overview transitive via commerce_dw.dws_sales_monthly)",
+  "live_graph_consistent": true,
+  "candidate_objects_23_base": true
+ },
+ "identity": {
+  "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+  "frozen_sources_sha256": {
+   "etl/d06_load_doris.py": "ebecf682509083e43678a5aeacc837297dcf190e7f6420d2d018bcc119af9d79",
+   "etl/d06_transform_dq.py": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+   "etl/d06_release.py": "a2d41b65b9e7efaf373fc4e9f19bbbed7b4f8cb6f52fe028178d1978d7e73add",
+   "etl/d06_dq10.py": "fedcca046219a3ea6f77e8bb244d3e83248000f0c22123970647110da0f9affb",
+   "etl/identity_d06.py": "36dd3cfd12b7e65790172f2be376db33aeff1d42776b6f352f79ebc07bbff9b8",
+   "etl/transport_doris.py": "0d1e082c2166eb02cd3bf11e7660568e58ecb075a102c3a10b61ef592d80a447"
+  },
+  "frozen_sources_match_current_files": true,
+  "identity_policy_note": "保持强绑定：identity 只哈希固定源码/契约（不含输出/时间/run_id，root probe D06_identity_stability_probe 证实）；dq10/release 业务盐未移除；未允许旧 manifest 重用",
+  "generations": {
+   "primary": "commerce_dw_cand_gb1bc516f5a49",
+   "rehearsal_b": "commerce_dw_cand_gb1bc516f5a49_r01"
+  }
+ },
+ "executed_real_commands": [
+  {
+   "cmd": ".venv/Scripts/python.exe -X utf8 etl/d06_load_doris.py --generation rehearsal_b --rounds 2",
+   "purpose": "真实装载 B 候选（round1 全新 Stream Load 1,550,922 行；round2 同 label LAE→skip 幂等）",
+   "exit_code": 0,
+   "batch_run": "b_8f61fb4d2d721259_ebecf682 / run_f336828313cc",
+   "log": {
+    "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d06_loader_b_b1bc516f.log",
+    "sha256": "aef08e2b09eaef0fcba0740d7423c7aeb0bd32f9cd62f1a12239329291a0be77",
+    "bytes": 366
+   }
+  },
+  {
+   "cmd": ".venv/Scripts/python.exe -X utf8 etl/d06_transform_dq.py --manifest data/warehouse_runs/b_8f61fb4d2d721259_ebecf682/run_f336828313cc/manifest.json",
+   "purpose": "DWD/DIM/DWS/桥表构建 + DQ01-07 + geo DOUBLE 多重集 + 9metric 对账（oracle=D04 批准口径）",
+   "exit_code": 0,
+   "result": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\d06_results.json",
+    "sha256": "05451567559bf088f0e387f33cfddf46f4d46f8e1f03550edfb82a39d4e2c07a",
+    "bytes": 351270
+   },
+   "log": {
+    "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d06_transform_b_b1bc516f.log",
+    "sha256": "18a697ec66cfb3a8ae97b80baa45809ff7f446c42de36f3a97433f788e1af413",
+    "bytes": 2110
+   }
+  },
+  {
+   "cmd": ".venv/Scripts/python.exe -X utf8 etl/d06_dq10.py run --manifest <M_B> --out docs/implementation/D06/dq10_result_b.json",
+   "purpose": "DQ10 真实驱动：loader 重跑(LAE 幂等)+transform 两遍+23 物理表全字段多重集两两深比较",
+   "exit_code": 0,
+   "result": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\dq10_result_b.json",
+    "sha256": "b5e195c5b9b7f6afdd4e01eb123a69361166311050bcf54d0ff7ed9e01ee410c",
+    "bytes": 16648
+   },
+   "log": {
+    "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d06_dq10_b_b1bc516f.log",
+    "sha256": "ce83ab47c01690cec97e74e397f30db04cfdf7ca37154b14421c0de2e8ac592f",
+    "bytes": 212
+   }
+  },
+  {
+   "cmd": "etl/d06_release.py publish --manifest <M_B> --results docs/implementation/D06/d06_results.json --dq10-result docs/implementation/D06/dq10_result_b.json --fail-after view:dws_logistics_monthly --rehearsal",
+   "purpose": "真实 failpoint 受控演练（第 2 个 view 切换后注入失败）",
+   "exit_code": 4,
+   "converge": {
+    "converged": true,
+    "restored": [
+     "dws_logistics_monthly",
+     "dws_sales_monthly"
+    ],
+    "pointer": "pointer_restored"
+   },
+   "log": {
+    "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d06_publish_failpoint2_dws_logistics.log",
+    "sha256": "71576932f316278e760edaa91e0479c50b7b46e0e58078bc528153e92e195c52",
+    "bytes": 742
+   }
+  },
+  {
+   "cmd": "etl/d06_release.py recover --direction rollback",
+   "purpose": "新进程读磁盘收敛复验（journal 已 rolled_back → 幂等复验，restored=[]；非 kill 半切换场景，如实记录）",
+   "exit_code": 0,
+   "log": {
+    "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d06_recover_idempotent.log",
+    "sha256": "ef09a6e05dca02f8db3b84e84e96f0d6aa3baaa0f3c5fcd0f0488e5e94039c9a",
+    "bytes": 150
+   }
+  },
+  {
+   "cmd": "etl/d06_release.py publish --manifest <M_B> --results R --dq10-result P（第 1 次合法发布 B）",
+   "exit_code": 0,
+   "log": {
+    "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d06_publish_B_legal1.log",
+    "sha256": "b22f2bd6b7b3aa910fb157018b2b49b3043946100d948d92a432090c38ad35f3",
+    "bytes": 592
+   }
+  },
+  {
+   "cmd": "etl/d06_release.py rollback",
+   "purpose": "发布后显式回退到 A（4 视图逆序恢复 + 旧 pointer 恢复 + gate closed）",
+   "exit_code": 0,
+   "log": {
+    "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d06_rollback_to_A.log",
+    "sha256": "fc12664dcdfacaf1bc3533e3e7723481843691571c502bd1c2efd18d228b1858",
+    "bytes": 332
+   }
+  },
+  {
+   "cmd": "etl/d06_release.py publish --manifest <M_B> --results R --dq10-result P（最终合法发布 B）",
+   "exit_code": 0,
+   "log": {
+    "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d06_publish_B_final.log",
+    "sha256": "b22f2bd6b7b3aa910fb157018b2b49b3043946100d948d92a432090c38ad35f3",
+    "bytes": 592
+   }
+  },
+  {
+   "cmd": "etl/d06_release.py status --live",
+   "purpose": "最终状态只读核验：gate=open/journal=released/pointer=B/依赖图 consistent=true",
+   "exit_code": 0,
+   "log": {
+    "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d06_status_final.log",
+    "sha256": "01ffe14b9dbb469db91df5ca5c202a4df1a25d8bb4a14bad0c733dd9e40c8738",
+    "bytes": 1904
+   }
+  }
+ ],
+ "quality_gates_current": {
+  "dq": {
+   "DQ01_source_row_conservation_9src_keys": true,
+   "DQ02_no_unexplained_orphans": true,
+   "DQ03_amount_cent_conservation_full_and_delivered_symmetric": true,
+   "DQ04_dws_vs_fact_monthly_per_field": true,
+   "DQ05_dim_keys_unique_c_equals_k": true,
+   "DQ06_date_exclusion_conservation": true,
+   "DQ07_payment_vs_items_diff_distribution": true,
+   "DQ01_geo_content_integrity_double": true
+  },
+  "metric_checks_9": "reconciliation.metric_checks[9] 为唯一数值权威；9/9 match=True 且 actual/expected 双侧非 None（无 None==None 假通过）",
+  "geo": "DQ01_geo_content_integrity_double：源 CSV 按 DOUBLE repr 最短往返规范 vs 库原 DOUBLE 多重集：738332 组 / 1000163 行 / mismatched=0；DECIMAL(20,15) 旧法为 superseded 诊断（验证器自身舍入伪差异）",
+  "dq10": {
+   "status": "pass",
+   "diffs": [],
+   "transform_two_pass_rc": [
+    0,
+    0
+   ],
+   "loader_rerun_ods_diff": []
+  },
+  "publish_gate_recheck_now": true,
+  "note_transform_publish_allowed_false": "transform 的 gate.publish_allowed 在其运行时点 dq10 尚未实测故恒 false（预期接口）；发布权威=发布器对 canonical results+独立 dq10 实测的 validate_publish_gates（当前=true）"
+ },
+ "A_immutable_evidence": {
+  "baseline_readonly_probe": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\baseline_a_readonly.json",
+   "sha256": "01f792cf438ddb22e771e3b331f9fe3842759d7c4abdba297123c6c15172347f",
+   "bytes": 10872
+  },
+  "A_physical_db": "commerce_dw_cand_gd6028d621936",
+  "A_spot_digests_match_baseline_final": {
+   "dwd_fact_order": true,
+   "ods_geolocation": true
+  },
+  "A_key_metrics_match_baseline_final": true,
+  "A_views_sha_match_pre_rehearsal_baseline": true,
+  "note": "A 全程未重建/未清空；A 的 manifest（cb416a07/run_3172e822002b）与 release_evidence_primary.json 保留；A 时代 dq10_result.json 文件在本会话前已被后续 B 代次运行覆盖（如实披露），A 内容权威=baseline 只读摘要+实库复核"
+ },
+ "A_B_comparison": {
+  "23obj_rows_content_digest_equal": "20/23 表 rows+content_sha256 全同",
+  "differing_tables": [
+   "dwd_fact_order_item",
+   "dwd_fact_payment",
+   "dwd_fact_review"
+  ],
+  "contract_explanation": "差异仅 batch_id 追溯列（A 行=b_8f61fb4d2d721259_cb416a07 旧 loader 身份；B 行=b_8f61fb4d2d721259_ebecf682 当前 loader 身份）；排除 batch_id+source_row_no 后三表业务内容摘要全同（Temp/d06_ab_diff_3tables_excl_batch.json）；符合 ADR-002 批次身份语义，key_metrics 全同"
+ },
+ "real_faults_and_fixes_this_session": [
+  {
+   "fault": "真实 Doris SHOW CREATE VIEW 回显为每输出列补 `AS `列名`` 自别名，_def_body 未归一 → _classify 在实库对 4/4 live 视图判 unknown（Temp/d06_classify_probe.py 实证），恢复/回退将拒绝恢复",
+   "fix": "etl/d06_release.py _def_body 增加仅判等用的自别名剥离（不改写持久 DDL）；修后实证 classify 正确（live==new）",
+   "regression_after": "lifecycle 83/83 + transport 57/57 PASS；DV 随源变更演进并重载"
+  },
+  {
+   "fault": "首次 failpoint 在门禁步被拒（exit 2 未触 DB）：release 验证器读旧 schema（DQ 旧名+flat reconciliation），与 transform canonical（metric_checks 权威+新 DQ 名+geo 项）不匹配",
+   "fix": "etl/d06_release.py：DQ_REQUIRED 改为 transform 真实名并新增 DQ01_geo_content_integrity_double 必查（收紧）；validate_metric_gates 读权威 reconciliation.metric_checks（actual/expected 证据非 None），保留 flat 兼容形态；tests/etl/test_d06_lifecycle.py 同步 3 处硬编码名并新增 C11/C12/C13（86/86 PASS；transport 57/57 PASS）；DV 再演进并重载"
+  },
+  {
+   "fault": "d06_progress.json 声称 g961ea14 已装载（run_4ecaad028f52）——实库无该库、manifest 实为 g92b4a7405007（dv=92b4a74）；且无任何 manifest 匹配当时当前 DV",
+   "resolution": "以实库+manifest 为准（root loaded_target_probe 一致），按冻结代码真实重载，不采信 progress 声明"
+  }
+ ],
+ "superseded_artifacts": {
+  "b_generations_this_session": [
+   "961ea140620f（本会话第一次重载；_def_body 修复前）→ commerce_dw_cand_g961ea140620f_r01",
+   "70bb02e27fe2（门禁 schema 修复前）→ commerce_dw_cand_g70bb02e27fe2_r01"
+  ],
+  "renamed_evidence": [
+   {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\d06_results_961ea14_superseded.json",
+    "sha256": "f49114f8c4e5faf8dd7311165238539d79191de845edfab7c4eb575f4cd42f45",
+    "bytes": 351270
+   },
+   {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\dq10_result_b_961ea14_superseded.json",
+    "sha256": "4b7750cf562d0eb60fa41019184c17890b8164d3371e6c4a42eeb308faf249aa",
+    "bytes": 16648
+   },
+   {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\d06_results_70bb02e2_superseded.json",
+    "sha256": "3609d79174a605202720989c939aefc72c891774698d529a05dfd995bfc28a10",
+    "bytes": 351270
+   },
+   {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\dq10_result_b_70bb02e2_superseded.json",
+    "sha256": "f11ee83af65a22e22fa3160cf374514e54f8b2adec241a9da5bf03c3ac544fca",
+    "bytes": 16648
+   },
+   {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\d06_results_b_92b4a74_superseded.json",
+    "sha256": "457445f9455d7f804d4bb69c06bb698b21e576baf82c9e8293d1d790791d62b2",
+    "bytes": 351300
+   },
+   {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\dq10_result_bc42be08_superseded.json",
+    "sha256": "24cbcf82d139e9b558989ff28cae81d0b48f3136b9b465c3ebff62f8a9c29f5c",
+    "bytes": 1303
+   }
+  ],
+  "older_b_candidates_on_cluster": "g92b4a7405007_r01/g961ea140620f_r01（如有）/70bb02e2_r01 等均为历史代次，非 active；未删除（保留可追溯）"
+ },
+ "label_idempotency_truth": {
+  "labels_per_db_generation": "batch=raw16+loader hash8（ADR-002）；label=batch+table+chunk，Doris label 库内唯一——A(cb416a07) 与 B(ebecf682) label 天然不同名；同代次重跑 LAE→skip_reload（原事务 FINISHED 复核），无 TRUNCATE、无随机 label",
+  "this_session_rounds": "round1 真实 Stream Load 1,550,922 行全 Success；round2 11/11 LAE→skip；DQ10 loader 重跑 --rounds 1 同样全 skip 且 ODS 内容 diff=[]"
+ },
+ "boundaries_not_claimed": {
+  "DQ08_comment_index": "未执行（后续索引阶段）",
+  "DQ09_full_cross_KB": "未执行完整跨 KB 对账",
+  "agent_chain": "G2 通过前不连接 SQL Agent（未连接）",
+  "cold_bootstrap": "缺失状态新集群 bootstrap 未实库验证，不声称通过",
+  "doris_version_truth": "Doris 引擎 4.1.5；5.7.99 仅为协议兼容串",
+  "source_traceability": "9 张 ODS 表并非全有 3 个物理元数据列：source_row_no 仅 order_items/payments/reviews 有物理列；batch_id 仅 DWD 三事实表物理携带（A/B 差异即此列）；manifest/chunkledger 承载其余追溯",
+  "rss_sampling": "root 只读资源观测静态样本（D06_runtime_live_root.json 120 样本+segment2 100 样本，覆盖 turn45/46/47 实际负载；FE/BE RestartCount=0），非全时段峰值，未为本报告重启采样",
+  "review": "本报告 ready_for_review=true 仅为提审状态；无任何自批——G2/D06 审批由 root 派 fresh flash 独立裁决"
+ },
+ "protection": {
+  "untouched": "原 CSV/原 MySQL/RAGFlow/Dify/17 服务/D01-D05 已批工件/5 个用户 M 文件/reviews-global-HANDOFF-catalog/模型绑定：零改动",
+  "release_state_guard": "loader/transform 写前 assert_target_writable 真读 gate/pointer/journal；active=commerce_dw 主库与当前 active 物理库拒绝写入；本会话所有 B 装载目标均非 active",
+  "a_candidate": "commerce_dw_cand_gd6028d621936 23 表内容全程未变（最终复核 digest/key_metrics 与 baseline 全同）"
+ },
+ "regressions": {
+  "lifecycle": {
+   "command": ".venv/Scripts/python.exe -X utf8 tests/etl/test_d06_lifecycle.py",
+   "result": "86/86 PASS（83 原项 + C11/C12/C13 权威 schema/None 陷阱/geo 必查）",
+   "output": {
+    "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d06_lifecycle_fix3.txt",
+    "sha256": "89722e1c937c26d98d3d8b42be71b2495c5e5c6833a9d2a0b8c9f6a6c74727c8",
+    "bytes": 22070
+   }
+  },
+  "transport": {
+   "command": ".venv/Scripts/python.exe -X utf8 tests/etl/test_transport_security.py",
+   "result": "57/57 PASS",
+   "output": {
+    "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d06_transport_fix2.txt",
+    "sha256": "09cb7caa255663924dce094c0691d38cb5d5ed702c9a0bc7eb58782d9e4473be",
+    "bytes": 3420
+   }
+  },
+  "scope_note": "隔离回归（FakeAdapter/Temp state）；真实语义由上述实跑命令承载，二者不互相冒充"
+ },
+ "evidence_files": {
+  "final_canonical_verification": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\final_canonical_verification.json",
+   "sha256": "cc68495611723db6579616a557c62fa0156b013ae410a3ba8b365f2bb6b40dc1",
+   "bytes": 3201
+  },
+  "final_frozen_sources": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\final_frozen_sources.json",
+   "sha256": "e13bb7a934d232210e71c5e7f7683b0208cbd94b4aaa2fcbcadb042b7d1afda8",
+   "bytes": 2526
+  },
+  "rehearsal_recovery_verification": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\rehearsal_recovery_verification.json",
+   "sha256": "d2bc75494dbbd9ede17e9f4aea4f30c1d5934e809ae2018b8997da1e0c0ec59e",
+   "bytes": 2698
+  },
+  "baseline_a_readonly": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\baseline_a_readonly.json",
+   "sha256": "01f792cf438ddb22e771e3b331f9fe3842759d7c4abdba297123c6c15172347f",
+   "bytes": 10872
+  },
+  "release_gate": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\release_gate.json",
+   "sha256": "577d10e76a759728e00407663f43792181636e343d13fbc99343831ac36b0afd",
+   "bytes": 237
+  },
+  "release_journal": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\release_journal.json",
+   "sha256": "621c216b9a74cd885af1389fd770a69789fa4d8bbc156d82333fde9a00e4317a",
+   "bytes": 11380
+  },
+  "active_pointer": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\active_data_version.json",
+   "sha256": "60ac1c35b788acb44825c77f696a2bc74882d7e009241926844e9b6d14882a62",
+   "bytes": 279
+  },
+  "release_journal_rolledback_evidence": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\release_journal_rolledback_evidence.json",
+   "sha256": "b320cbb45f0d87e608303efd0bc0dbc421ebdd6a753b53a4b35dabe0f88d9754",
+   "bytes": 11865
+  },
+  "release_gate_rolledback_evidence": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\release_gate_rolledback_evidence.json",
+   "sha256": "4883bd13efbd9d1608376f38de8808f885f946697ff392ce3d6c86875b1d2f9b",
+   "bytes": 109
+  },
+  "release_evidence_primary_A": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\release_evidence_primary.json",
+   "sha256": "84e171c51a64a1b2de1afbeec7805d9b7f6920dd44836898c4e9ff9e64aaeda2",
+   "bytes": 1825
+  },
+  "manifest_B_final": {
+   "path": "E:\\python\\code\\MultiAgent\\data\\warehouse_runs\\b_8f61fb4d2d721259_ebecf682\\run_f336828313cc\\manifest.json",
+   "sha256": "f57a6cff9634d8cb88f82cb58d7bd7dd7b9035f521832058dcaf5a97daa17e2c",
+   "bytes": 29829
+  },
+  "manifest_A_primary": {
+   "path": "E:\\python\\code\\MultiAgent\\data\\warehouse_runs\\b_8f61fb4d2d721259_cb416a07\\run_3172e822002b\\manifest.json",
+   "sha256": "f4aa217b4477c9ad0cb0811322a38e01fce4a2800c507de50715050c8629e3f5",
+   "bytes": 25588
+  },
+  "results_B": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\d06_results.json",
+   "sha256": "05451567559bf088f0e387f33cfddf46f4d46f8e1f03550edfb82a39d4e2c07a",
+   "bytes": 351270
+  },
+  "dq10_B": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D06\\dq10_result_b.json",
+   "sha256": "b5e195c5b9b7f6afdd4e01eb123a69361166311050bcf54d0ff7ed9e01ee410c",
+   "bytes": 16648
+  },
+  "ab_diff_excl_batch": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\d06_ab_diff_3tables_excl_batch.json",
+   "sha256": "a1ccba5716449191dcdbaeb6adff78f283fd59a60a8c22dbc444d4e09608f514",
+   "bytes": 425
+  },
+  "classify_probe": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\d06_classify_probe.py",
+   "sha256": "921afd2e95615cfb71414edd18090f6c710b1504e623d975c5ac719f0dfe74b2",
+   "bytes": 882
+  }
+ },
+ "next_stage": "D07 未启动；等待 root 收本 worker_result 并派独立 fresh flash 审批 D06 全阶段"
+}

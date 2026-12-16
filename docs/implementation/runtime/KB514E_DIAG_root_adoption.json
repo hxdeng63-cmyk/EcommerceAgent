@@ -1,0 +1,102 @@
+{
+  "stage": "KB514E-DIAG",
+  "verdict": "pass",
+  "approval_scope": "diagnosis and proposed container-only DNS repair plan only",
+  "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+  "producer_actual_closed_turn": 8,
+  "producer_native_model": {
+    "provider": "yijing",
+    "model": "glm-5.4"
+  },
+  "reviewer_session": "session-f52127e1-da7c-4943-83d0-507080af42eb",
+  "reviewer_actual_closed_turn": 9,
+  "reviewer_native_model": {
+    "provider": "yijing",
+    "model": "glm-5.3-flash"
+  },
+  "review": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514e_review_v1\\review.json",
+  "review_sha256": "b15fd3019ecb358ad10a87e8ed008d277aadbebfeb11289be516359fd34dfba6",
+  "stopped_manifest": "docs/implementation/runtime/KB514E_DIAG_stopped_manifest.json",
+  "stopped_manifest_sha256": "26dd5fc1fef2b8894b7190fa9a1b07dc6b9b0d36dba31274e47a358b879d75bf",
+  "root_options": "docs/implementation/runtime/KB514E_DNS_ROOT_REVIEW_OPTIONS.json",
+  "root_options_sha256": "87034ccc6e5706467b810d176a8a92ef4b2515c51cbfcc1796a6dad37d1c66d8",
+  "verified_frozen_files": 10,
+  "verified_immutable_witnesses": 50,
+  "verified_direct_fingerprints": 22,
+  "independent_checks": {
+    "C1_log_evidence": "容器日志 ragflow_standalone.log @2026-12-15T01:10:23.485Z（publish_start 01:10:22Z 后 1.5s，捕获窗 01:09:30-01:12:00Z）『add chunk failed』 embedding POST https://api.siliconflow.cn/v1/embeddings 解析为非公网 198.18.0.13 被守卫拒——与 publish 时窗相符；捕获经内存脱敏（297B 分类件），无 env/私有配置/headers/auth 落盘；诊断轮零追加写",
+    "C2_narrowed_as_required": "code=500=RAGFlow JSON 业务码（HTTP 200 包体，transport 不检 status_code）；原失败 POST HTTP status 未保留；后续 GET 200 不证明原 POST 200——root 限定被作者与审阅双方采纳",
+    "C3_scoped_as_required": "仅证明本 failures 实际日志原因=公网地址守卫；不保证修复 DNS 后无其它内容/provider 错误；容器 NSS 细节/resolver 实现/Mihomo 历史=INFERENCE（标注中/高置信但不冒充 confirmed）；guard 官方源码未捕获=UNRESOLVED（raw 404/GitHub 401 如实记录，不虚构）",
+    "content_length_hypothesis_refuted": "首 chunk 1390B/18 行；53 条 min522/中位1276/max2451——『长正文』假设不成立（candidate/chunks.json 实算 + 远端 size=1390 一致）",
+    "partial_unchanged": "GET 复核：target 1 doc/0 chunk、doc 名一致、旧 KB 28/28、M4 800/800、journal 字节未变（P1-P4 全过，观测时点记录）",
+    "container_image_binding": "docker ps/inspect：docker-ragflow-cpu-1 @sha256:7b19d2fa… infiniflow/ragflow:nightly 24.04（与 root 方案 required_image_id 一致）",
+    "dns_tls_preconditions_reviewer_validated": "AliDNS+DNSPod 两独立公共解析器一致返回候选 IP；47.238.75.100:443 SNI api.siliconflow.cn TLSv1.3 + CN=*.siliconflow.cn + DigiCert 链 + 有效期通过——方案硬前置当前可满足（实现时须原样重验）"
+  },
+  "approved_proposal": {
+    "container_name": "docker-ragflow-cpu-1",
+    "required_image_id": "sha256:7b19d2fa2327bd4e5d9a313b48ae3023fac8703d67592a4031d3979cda9551d5",
+    "domain": "api.siliconflow.cn",
+    "mapped_ip": "47.238.75.100",
+    "only_mutable_file": "container /etc/hosts（追加单域标记临时映射；其余字节/属主/mode 不变）",
+    "reviewer_precondition_validation": {
+      "dns": "AliDNS 223.5.5.5 与 DNSPod 119.29.29.29 两独立可信公共解析器一致返回 47.238.75.100（另有 CNAME→alb-…cn-hongkong.alb.aliyuncsslb.com 与第二 IP 47.83.139.152）；本机系统通道亦返回真实 IP（非 fake-IP）",
+      "tls": "47.238.75.100:443 SNI=api.siliconflow.cn：TLSv1.3、CN=*.siliconflow.cn（SAN 覆盖）、DigiCert 链、有效期 2026-12-13~2027-06-29、check_hostname 下握手通过",
+      "validated_at_utc": "见 o/dns_tls_result.json",
+      "caveat": "DNS/TLS 结果具时效性——实现时（container /etc/hosts 变更前）必须按 root 方案原样重验；冲突即停"
+    },
+    "implementation_preconditions_restate": [
+      "核容器身份/镜像==required_image_id；不重启/不重建/不改共享服务",
+      "读容器 /etc/hosts：已有冲突映射或无法保字节/属主/mode → 停止报告",
+      "归档旧字节+metadata，绑定 before hash/期望 after 字节+after hash 到实施证据",
+      "失败仅当 afterSHA==期望时精确恢复 before；不得覆盖他人修改",
+      "应用公网地址/SSRF/TLS 校验保持；禁 Mihomo 重启/重载、Windows hosts/系统代理/DNS、容器重启重建、共享 model/provider/baseURL 或源码变更",
+      "本映射为开发机临时依赖：写入失效/恢复/容器重建限制条款"
+    ],
+    "not_authorized_now": [
+      "真实网络改动实施",
+      "对 92dbbfea… 的 resume publish（需另发精确 grant 且网络验证通过：allow_create=False、复用首 doc、零 DELETE、旧单条 journal 先归档再追加）",
+      "真实 53 doc/chunk 与三类非空检索验收（后续实测）",
+      "G4 变更",
+      "MC07E 代码装配（root 可在 G4 连接器签收后并行）"
+    ]
+  },
+  "limitations": [
+    "容器内文件（/etc/hosts）现状与实施后状态本轮未读（无 exec 授权；实现批须按前置条件核）。",
+    "真实网络改动、resume publish、真实 53 doc/chunk 与三类非空检索验收均未执行（须另发精确 grant 且 DNS/TLS 重验通过）。",
+    "MC07E 代码装配可由 root 在 G4 连接器签收后并行；与本诊断无串行依赖（不捏造额外门禁）。",
+    "50 witnesses/53 内容/47+65 测试/800 按 SHA 复用；9CSV/5391/48 未触。"
+  ],
+  "root_factual_clarifications": [
+    "Direct server log establishes nonpublic198.18.0.13 blocking this embedding request.",
+    "Original failed POST HTTP status was not retained; later GET200 does not prove POST200. Confirm JSON code500 only.",
+    "This failure is address-guard related; no guarantee about every subsequent provider/content condition.",
+    "Internal resolver details and historical proxy state remain inference; guard official source unresolved and not fabricated."
+  ],
+  "root_manifest_fingerprint_resolution": "Exact peer header binds actual manifest; root verifies all10files/50immutable, original peer JSON retained.",
+  "archived_byte_identical_review_files": {
+    "docs/implementation/KB514E-DIAG/independent_review_v1/partial_check.py": "145cd25e485b952b12c83abc09461aeec3a9c0bf0e49d9ee8e316aae85acd9a6",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/review.json": "b15fd3019ecb358ad10a87e8ed008d277aadbebfeb11289be516359fd34dfba6",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/review.md": "1e348a43f3f37e9b4300da6384fc73b406503e3d936d0977638050cde57196f9",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/verify_consolidate.py": "b7583b3c6774cbf5e3000861f6d3396a009b0bf96e887689da0c4f66ef662700",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/verify_dns_tls.py": "b4b0030c2dfa0b05c6a4368ab6d0d8d4932cc6ffcf11e3e3f2d2560e2fbc6d45",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/verify_result.json": "306ce01de0c6d76378c65660902307d4463839a56234982a98b4646c77c8dc45",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/f/a.py": "8008078d74e56d17d5626ec93e369c60911a5fbbc1ea4987c82a2ba9581827b8",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/f/b.py": "4db7445b0284394a9d669e6a2221a906fb5f5288f1deb884dcd7514cd87e799d",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/f/bd.py": "b77b8b4322cd9a747665c8ad449425381788efd560f0d321bd21207300358589",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/f/be.py": "f199d53b4ebabc7eed4b83635594d5af1fb18704b3f2c7e8edeea398a7f2ee34",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/f/bf.py": "47b1925b970c6402a262203b374be43a1fe8d7e9179b975b7ea08024f5777f6e",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/f/bg.py": "5c3f0bb1cb801478474992d124604ea056464e939b701a6688b56082c8336e69",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/f/bh.py": "f4d93e3b281d6ac0216a04af70dcc9629e558932a78551ce30f8dfcd268dc2a8",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/f/bn.py": "78a4ea7f26660ca7d1b177424a6af49d6ab7beea449544b97f8de7f09c4f2227",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/f/bn2.py": "d85249abb498a402ec6704599b1c8baf2319e4badbc369a1cbd379a038e7e1f4",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/f/c.py": "2d90afb94e5e049f85c05db020148abc8fbf117c8ccc1a5d676d570469bd5173",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/f/d.py": "4adcfbaee05b3a4b00a516438ca5bae84bc362a50840d67f44b8e9bd8e3588c5",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/f/e.py": "292b2e78cc3189f9ff5c9a6a77e429e8f21d7d178e48ccb001eaf27bf5f80ffd",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/o/dns_tls_result.json": "8a98d572a71c2c75c694fafd78016b95cd9dc2bf768efad3a417d553a6256948",
+    "docs/implementation/KB514E-DIAG/independent_review_v1/o/partial_recheck.json": "0a58675f359aae8db68369cee0494e2ca5dc1c53fd2503829774cd3ba59c3a2f"
+  },
+  "kb_published": false,
+  "real_embedding": false,
+  "real_retrieval": false,
+  "local_release_approved": false
+}

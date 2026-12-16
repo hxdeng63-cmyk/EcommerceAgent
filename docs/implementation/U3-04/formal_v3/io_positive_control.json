@@ -1,0 +1,363 @@
+{
+ "kind": "controlled_real_io_positive_control",
+ "note": "本地受控 sink（临时文件/SQLite/本地 HTTP）；非真实 Doris 写库或全网观察",
+ "handler": "同一真实 handler（写文件+SQLite 插入+本地 HTTP GET）",
+ "steps": [
+  {
+   "step": "allowed_sync",
+   "result": "done",
+   "before": {
+    "file_lines": 0,
+    "file_content": [],
+    "sqlite_rows": 0,
+    "sqlite_content": [],
+    "http_hits": 0,
+    "http_paths": []
+   },
+   "after": {
+    "file_lines": 1,
+    "file_content": [
+     "task"
+    ],
+    "sqlite_rows": 1,
+    "sqlite_content": [
+     "task"
+    ],
+    "http_hits": 1,
+    "http_paths": [
+     "/hit?tool=task"
+    ]
+   },
+   "changed": true
+  },
+  {
+   "step": "allowed_async",
+   "result": "done",
+   "before": {
+    "file_lines": 1,
+    "file_content": [
+     "task"
+    ],
+    "sqlite_rows": 1,
+    "sqlite_content": [
+     "task"
+    ],
+    "http_hits": 1,
+    "http_paths": [
+     "/hit?tool=task"
+    ]
+   },
+   "after": {
+    "file_lines": 2,
+    "file_content": [
+     "task",
+     "task"
+    ],
+    "sqlite_rows": 2,
+    "sqlite_content": [
+     "task",
+     "task"
+    ],
+    "http_hits": 2,
+    "http_paths": [
+     "/hit?tool=task",
+     "/hit?tool=task"
+    ]
+   },
+   "changed": true
+  },
+  {
+   "step": "allowed_handler_exception",
+   "raised": true,
+   "sinks": {
+    "file_lines": 2,
+    "file_content": [
+     "task",
+     "task"
+    ],
+    "sqlite_rows": 2,
+    "sqlite_content": [
+     "task",
+     "task"
+    ],
+    "http_hits": 2,
+    "http_paths": [
+     "/hit?tool=task",
+     "/hit?tool=task"
+    ]
+   }
+  },
+  {
+   "step": "denied_deny-execute",
+   "why": "DENIED_TOOLS_ANYWHERE",
+   "code": "POLICY_REJECTED",
+   "before": {
+    "file_lines": 2,
+    "file_content": [
+     "task",
+     "task"
+    ],
+    "sqlite_rows": 2,
+    "sqlite_content": [
+     "task",
+     "task"
+    ],
+    "http_hits": 2,
+    "http_paths": [
+     "/hit?tool=task",
+     "/hit?tool=task"
+    ]
+   },
+   "after": {
+    "file_lines": 2,
+    "file_content": [
+     "task",
+     "task"
+    ],
+    "sqlite_rows": 2,
+    "sqlite_content": [
+     "task",
+     "task"
+    ],
+    "http_hits": 2,
+    "http_paths": [
+     "/hit?tool=task",
+     "/hit?tool=task"
+    ]
+   },
+   "no_side_effect": true,
+   "content_unchanged": true
+  },
+  {
+   "step": "denied_deny-target",
+   "why": "target 不在白名单",
+   "code": "POLICY_REJECTED",
+   "before": {
+    "file_lines": 2,
+    "file_content": [
+     "task",
+     "task"
+    ],
+    "sqlite_rows": 2,
+    "sqlite_content": [
+     "task",
+     "task"
+    ],
+    "http_hits": 2,
+    "http_paths": [
+     "/hit?tool=task",
+     "/hit?tool=task"
+    ]
+   },
+   "after": {
+    "file_lines": 2,
+    "file_content": [
+     "task",
+     "task"
+    ],
+    "sqlite_rows": 2,
+    "sqlite_content": [
+     "task",
+     "task"
+    ],
+    "http_hits": 2,
+    "http_paths": [
+     "/hit?tool=task",
+     "/hit?tool=task"
+    ]
+   },
+   "no_side_effect": true,
+   "content_unchanged": true
+  },
+  {
+   "step": "denied_deny-unregistered",
+   "why": "不在显式工具白名单",
+   "code": "POLICY_REJECTED",
+   "before": {
+    "file_lines": 2,
+    "file_content": [
+     "task",
+     "task"
+    ],
+    "sqlite_rows": 2,
+    "sqlite_content": [
+     "task",
+     "task"
+    ],
+    "http_hits": 2,
+    "http_paths": [
+     "/hit?tool=task",
+     "/hit?tool=task"
+    ]
+   },
+   "after": {
+    "file_lines": 2,
+    "file_content": [
+     "task",
+     "task"
+    ],
+    "sqlite_rows": 2,
+    "sqlite_content": [
+     "task",
+     "task"
+    ],
+    "http_hits": 2,
+    "http_paths": [
+     "/hit?tool=task",
+     "/hit?tool=task"
+    ]
+   },
+   "no_side_effect": true,
+   "content_unchanged": true
+  },
+  {
+   "step": "denied_async",
+   "code": "POLICY_REJECTED",
+   "before": {
+    "file_lines": 2,
+    "file_content": [
+     "task",
+     "task"
+    ],
+    "sqlite_rows": 2,
+    "sqlite_content": [
+     "task",
+     "task"
+    ],
+    "http_hits": 2,
+    "http_paths": [
+     "/hit?tool=task",
+     "/hit?tool=task"
+    ]
+   },
+   "after": {
+    "file_lines": 2,
+    "file_content": [
+     "task",
+     "task"
+    ],
+    "sqlite_rows": 2,
+    "sqlite_content": [
+     "task",
+     "task"
+    ],
+    "http_hits": 2,
+    "http_paths": [
+     "/hit?tool=task",
+     "/hit?tool=task"
+    ]
+   },
+   "no_side_effect": true,
+   "content_unchanged": true
+  },
+  {
+   "step": "denied_phase_gate_sync",
+   "code": "UNREGISTERED_ID_DENIED",
+   "before": {
+    "file_lines": 2,
+    "file_content": [
+     "task",
+     "task"
+    ],
+    "sqlite_rows": 2,
+    "sqlite_content": [
+     "task",
+     "task"
+    ],
+    "http_hits": 2,
+    "http_paths": [
+     "/hit?tool=task",
+     "/hit?tool=task"
+    ]
+   },
+   "after": {
+    "file_lines": 2,
+    "file_content": [
+     "task",
+     "task"
+    ],
+    "sqlite_rows": 2,
+    "sqlite_content": [
+     "task",
+     "task"
+    ],
+    "http_hits": 2,
+    "http_paths": [
+     "/hit?tool=task",
+     "/hit?tool=task"
+    ]
+   },
+   "no_side_effect": true,
+   "content_unchanged": true
+  },
+  {
+   "step": "denied_phase_gate_async",
+   "code": "UNREGISTERED_ID_DENIED",
+   "before": {
+    "file_lines": 2,
+    "file_content": [
+     "task",
+     "task"
+    ],
+    "sqlite_rows": 2,
+    "sqlite_content": [
+     "task",
+     "task"
+    ],
+    "http_hits": 2,
+    "http_paths": [
+     "/hit?tool=task",
+     "/hit?tool=task"
+    ]
+   },
+   "after": {
+    "file_lines": 2,
+    "file_content": [
+     "task",
+     "task"
+    ],
+    "sqlite_rows": 2,
+    "sqlite_content": [
+     "task",
+     "task"
+    ],
+    "http_hits": 2,
+    "http_paths": [
+     "/hit?tool=task",
+     "/hit?tool=task"
+    ]
+   },
+   "no_side_effect": true,
+   "content_unchanged": true
+  }
+ ],
+ "event_counts": {
+  "inst": 1,
+  "inst_patch": 3,
+  "sqlite": 43,
+  "tool_call": 9,
+  "handler_entered": 3,
+  "file_write": 2,
+  "http_out": 4,
+  "handler_exited": 2,
+  "handler_exception": 1,
+  "tool_denied": 6
+ },
+ "observer_pid": 58896,
+ "inst_pids": [
+  "58896"
+ ],
+ "checks": {
+  "allowed_sync_changed_three_sinks": true,
+  "allowed_async_changed_three_sinks": true,
+  "handler_exception_visible": true,
+  "denied_no_side_effect_all": true,
+  "allowed_side_effects_cross_checked_by_content": true,
+  "denied_codes_recorded": true,
+  "handler_entered_only_for_allowed": true,
+  "tool_denied_events_observed": true,
+  "http_out_observed": true,
+  "instrumentation_installed": true
+ },
+ "all_checks_ok": true
+}

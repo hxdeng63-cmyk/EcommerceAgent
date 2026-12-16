@@ -1,0 +1,89 @@
+{
+ "question_key": "untranslated_and_unknown",
+ "question": "未翻译品类和UNKNOWN怎么处理？",
+ "intent": "category_named",
+ "params": {},
+ "executions": [
+  {
+   "sql": "SELECT category, amount, share FROM commerce_dw.ads_v_category_ranking WHERE category IN ('pc_gamer', 'portateis_cozinha_e_preparadores_de_alimentos', 'UNKNOWN') ORDER BY amount DESC LIMIT 10",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw.ads_v_category_ranking"
+    ],
+    "cte_names": [],
+    "has_limit": true,
+    "guard_version": "30.37.0"
+   },
+   "columns": [
+    "category",
+    "amount",
+    "share"
+   ],
+   "rows": [
+    [
+     "UNKNOWN",
+     "179535.28000000",
+     "0.0132092397"
+    ],
+    [
+     "portateis_cozinha_e_preparadores_de_alimentos",
+     "3968.53000000",
+     "0.0002919830"
+    ],
+    [
+     "pc_gamer",
+     "1545.95000000",
+     "0.0001137426"
+    ]
+   ],
+   "elapsed_ms": 0
+  }
+ ],
+ "metrics_used": [
+  "m11_category_sales_contribution"
+ ],
+ "versions": {
+  "before": {
+   "gate_state": "open",
+   "journal_state": "released",
+   "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+   "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+   "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+   "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+  },
+  "after": {
+   "gate_state": "open",
+   "journal_state": "released",
+   "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+   "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+   "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+   "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+  }
+ },
+ "registry_used": {
+  "schema_registry_sha256": "cf74b0a8b3665b3e82fdc9afc2990b92892e665f4ddb61f0f294a0514d2068de",
+  "metrics_registry_sha256": "5c51082de117f6019eb071b744f732c6dfd2e1c67fea31055bb679f319c5354a",
+  "metrics_config_sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4",
+  "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+  "captured_physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+  "views": [
+   "ads_v_category_ranking",
+   "ads_v_sales_overview",
+   "dws_logistics_monthly",
+   "dws_sales_monthly",
+   "v_order_logistics"
+  ]
+ },
+ "exclusions": [
+  "pc_gamer / portateis_cozinha_e_preparadores_de_alimentos 为未翻译葡语原名（保留原名参与统计，不并入 UNKNOWN、不虚构译名）；UNKNOWN 仅含空品类。",
+  "ads_v_category_ranking 为全期聚合（category/amount/share/rnk 无月份维）：逐月品类贡献需未来批准的新 ADS 视图，当前如实列为未支持边界。"
+ ],
+ "model_invoked": false,
+ "call_chain": [
+  "MonthlyAnalyzer.load_registries(doris_client.load_registries)",
+  "doris_client.execute_approved(sql_guard.validate_sql→app账户执行)",
+  "doris_client.snapshot_versions(before/after)"
+ ],
+ "generated_at": "2026-12-04T03:51:46+08:00"
+}

@@ -1,0 +1,8 @@
+D05-review-2 继续定点修 B-08/B-09/B-10 + B-06/B-07，不重做已闭合四事实/六维幂等/无扇出/M10政策/真实UNKNOWN，不改DS02/D03/D04或其他服务，保持两轮真实核验后停同一flash。
+B-08：稳定键必须按0基逻辑CSV记录source_ordinal生成，不能用1基rn，不能用csv.line_num物理行（评论含内嵌换行）。可统一所有source_row_no为0基并写清，或把人类1基行号与稳定ordinal明确分开；review_key只能用已批0基值。直接只读已批 review_key_source_map.jsonl 以source_ordinal/review_key建oracle（不得按非唯一review_id建dict），验证每个ODS/DWD评论key→同一review_id/order_id/source序号；源CSV也交叉定位。补真实源ordinal=0对应首条映射的边界断言，0不能被当缺失。不得改已有映射去适配错误键。
+B-10：三事实INSERT使用明确列名及同序字段映射，不再用列表切片/临时重排“凑列数”。source_row_no必须真实非空整数、非负且各源内唯一，source_file写实际规范CSV相对路径/manifest键，不是big_data/<csv>占位；batch_id真实。装载前做类型断言，装载后查NULL与键→源记录一致。能做NOT NULL约束则显式做，防Doris静默类型转换；type守卫仍不可省。对13条明细逐行按(order_id,item_id)核对真实源行定位。
+B-09 root明确沿用D04口径，不改成全葡语：有官方英文译名用真实英文名+translated_flag=1；未译2类保留葡语原名+flag=0；空品类UNKNOWN+flag=-1。可额外保留category_pt原始键，连接用真实键；修S['trans']的dict用法，不能set首字符集合，不能set当dict索引。把桥/ADS每个类别key/显示名/flag与真实translation CSV逐项对照，金额不变，M11全源参照口径不变。
+B-06/B-07：把旧报告/字典/DDL快照明确归档superseded，重新从当前机器结果/DB实际结构生成所有current产物，不能只追加round3段。execution_report.json所有acceptance/key_results/counts、MD/ER/字典、小样verify SQL预期均同一当前集合；期待值仍先从源独立推导，actual才是DBCOUNT，禁止用actual反推expected。重新导出覆盖28个D05对象的完整DDL及SHOW CREATE实际结构（含3新DWD、coverage列、category_pt等），持久装载/验证SQL与脚本一致。执行日志记录实际SQL/时间/版本/条数/成功结果，不能复用旧26条散文日志；不得含认证值。
+复核范围：两次装载后全表行数/六维真实键唯一/完整13行LEFT JOIN守卫与UNKNOWN7.79/未译标签/全部来源字段/代表评分/桥金额/M10门禁均实际检查。修0基键和翻译不会许可更改其他已批指标数值；任何新样本或源预期变化必须先有真实源证据。
+N04继续维持actual-purchase负时长异常、actual-estimated负late_lag合法提前；NULL-answer缺失源0如实未覆盖，不虚构数据。N03排除计数若不存DWS，至少DWD原因标志+月核验SQL可复算。不要扩展RFM/SCD/7主题或启动D06。
+报告只保留一份current数值与当前DDL/验证SQL的权威引用，全部交付hash重算，不留旧12/10/9/16维数冒充current。真实字面复跑命令认证只读ignored配置，不能argv/产物落盘。ready_for_review后结束，等同一独立flash重新绑定新hash。

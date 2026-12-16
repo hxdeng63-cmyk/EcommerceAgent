@@ -1,0 +1,778 @@
+{
+  "item_id": "DS-06",
+  "verdict": "pass",
+  "verdict_detail": "通过（DS-06-review-4 增量复审：核验 RF3/N6 两处修正）。修正点逐字成立：①catalog DS-06 provider 字段现值=『Planalto（巴西总统府官方法律文本库）；本轮 live HTTPS 实测两次 200（CDC 达阈值；Decreto 200/16,589B 因 20k 阈值 guard 记失败但正文完整解析），解析正文使用 Internet Archive 官方页快照（2025-01 捕获）作为版本边界；采集前探测的 SSL/HTTP 80 502 为历史观测、非本轮实测』——与收据 live_attempt（两 norm 均 200）一致、SSL/502 提及带历史观测标注；②format 字段『条款卡×14（art. 级）』与实存 14 卡一致（×12 全清 0）。全条目 SSL/502 语境审计：9 处命中 = 1 处 HEX-INERT（sha256 十六进制串内）+ 8 处 OK-historical（provider/live_narrative/provenance_notes 各处均带『历史观测，非本轮实测』标注），0 处裸断言——RF3 闭合。其余文件核对：12 个预期未变文件中 11 个 hash 逐字相同；唯一字节差异为 items/06_consumer_law.md（5,877B→5,939B）——经审者重建上轮版本逐字节复现（sha256 28971d02… 精确命中）后程序化 diff：62 行内容逐字相同，差异纯为行尾 LF→CRLF 转换（62×1 字节 \r），零语义变化；修正声称『其余产物零改动』在字节层不成立（items hash 变）而在内容层成立，列为声称精度备注 R1（非阻断）。inventory 20/20 复算相符（14 卡/topics_index/manifest 未变）；CDC 130/Decreto 9/21 主题四面一致无回归。非阻断项维持：N1（130 组成说明仍漏 42-A，catalog cdc_composition 未补）、N2（decreto_art1 zh 残留引用块表述）、N3（校正说明字段未持久化）、N4（law 尾逗号/art39 骚扰释义 F7 残留）、N5（脚本 docstring 旧叙事）——均不影响本项数据真实性，供后续顺手处理。本项放行，root 可开始第 07 项。本通过仅在 fingerprints 所列 hash 范围内有效；任何被审文件变化后原结论不得自动沿用。",
+  "current_review_id": "DS-06-review-4",
+  "review_id": "DS-06-review-4",
+  "reviewer": "原生 hub 派发的独立 pro 子代理（job hub-8-mx6846tb；session session-6cf02404-3c45-4718-8d37-569229b976b2；tier=pro / provider=yijing / model=glm-5.3-flash，身份以亲自读取的原生收据 docs/data_sources/runtime/06_pro_review_dispatch.json 为准）——与 DS-06-review-1/2/3 同一独立审查会话，非采集者/root/producer",
+  "reviewer_role": "独立真实性审批者（增量复审：仅核 provider/format 两字段修正、全条目 SSL/502 语境与其余文件未变性；不重审原始数据、不做新工程功能、不启动 07）",
+  "reviewer_channel": "native pro",
+  "reviewer_session_id": "session-6cf02404-3c45-4718-8d37-569229b976b2",
+  "reviewer_job_id": "hub-8-mx6846tb",
+  "review_date": "2026-12-02T23:24:30+08:00",
+  "policy": "docs/data_sources/review_policy.md",
+  "scope": "仅 DS-06-review-3 后 2 处修正的增量核验：catalog.json DS-06 provider/format 字段当前值、全条目 SSL/502 提及语境（sha256 串内偶然字符排除）、其余文件未变性（对照 review-3 fingerprints）。不改任何 producer 产物（本轮仅重写本 JSON，review_history=[review-1..3] 原样保留）。",
+  "method": "独立重算（脚本在 C:\\Users\\Administrator\\AppData\\Local\\Temp\\ds06_review，未改被审文件、未运行 producer 脚本、0 网络请求）：①12 个预期未变文件 SHA256 对照 review-3 fingerprints（11 相同 + items 字节变化）；②provider/format 字段当前值与修正声称逐字比对；③全条目 SSL/502 逐处上下文定性（向前最近引号间字符全为 [0-9a-fA-F]{4,} 判定 HEX-INERT，排除 sha256 串内偶然 502）；④items 变化定性：按审者上轮读取文本逐行重建 5,877B 版本——sha256 精确命中 28971d02… 后 unified_diff 对当前版本（行级 diff 空）→ 差异纯为行尾 LF→CRLF；⑤validation_report.files_inventory 20/20 复算证明 14 卡/topics_index/manifest 未变；⑥非阻断项 N1–N6 现状核对。",
+  "checks": {
+    "RF3_provider_fixed": "pass（provider 现值与声称逐字一致：live 两次 200 + Decreto 16,589B 阈值 guard 说明 + Wayback 2025-01 版本边界 + 『采集前探测的 SSL/HTTP 80 502 为历史观测、非本轮实测』——无裸断言，与收据 live_attempt 一致）",
+    "N6_format_fixed": "pass（format=『…条款卡×14（art. 级）…』；×12 在 DS-06 条目内 0 命中——与实存 14 卡一致）",
+    "ssl_502_context_audit": "pass（DS-06 全条目 9 处命中：1 处 sha256 串内 HEX-INERT + 8 处均带『历史观测，非本轮实测』标注（provider/live_narrative/provenance_notes.planalto_live_blocked 三处来源各 2 次 SSL/502 命中）；problems=[]——本轮验收标准『所有 SSL/502 提及均带历史观测标注语境』成立）",
+    "other_files_unchanged": "pass with remark（11/12 预期未变文件 hash 逐字相同：validation_report/acquisition_index/脚本/manifest/topics_index/2 快照/2 提取文本/2 收据；唯一字节差异 items md——内容零变化（见 R1））；inventory 20/20 复算相符（14 卡未变）",
+    "R1_items_crlf_only_change": "remark（声称『其余产物零改动』与字节层实测不符：items md 5,877B→5,939B；经重建上轮版本 sha256 精确命中（28971d02…）+ unified_diff 行级空 → 62 行内容逐字相同、差异纯为行尾 LF→CRLF（62×1B）。零语义变化，不构成数据失真；如实记录声称精度边界。后续如再触碰 items 建议\n 统一行尾以保指纹稳定）",
+    "regression_checks": "pass（CDC 130/Decreto 9、21 主题四面一致、14 卡 inventory hash 未变、cards_2018_applicability 未变）",
+    "nonblocking_items_status": "记录（N1 未修：catalog cdc_composition/items §2 仍漏 42-A；N2 未修：decreto_art1 zh 引用块表述；N3 未修：校正说明字段未持久化；N4 未修：law 尾逗号、art39『客服骚扰』映射与 zh（review-1 F7）；N5 未修：脚本 docstring 旧叙事——均维持非阻断）",
+    "reviewer_writes_only": "pass（本轮仅重写 docs/data_sources/reviews/06_consumer_law_review.json：review_history=[review-1..3] 原样保留；未改 .md/任何 producer 产物/checklist/HANDOFF；未启动 07）"
+  },
+  "sources": [
+    {
+      "url": "docs/data_sources/catalog.json（DS-06 条目）",
+      "slug": "catalog_ds06",
+      "live_status": null,
+      "verification": "本轮唯一实质变化文件（62,716B/615b9ebaa1c18353fa31d3091e47f3e7dab352c8d4bc444f19887f16084ce082）；provider/format 现值逐字核验 + SSL/502 全条目语境审计通过"
+    },
+    {
+      "url": "docs/data_sources/items/06_consumer_law.md",
+      "slug": "items_06",
+      "live_status": null,
+      "verification": "5,939B/0399529f05033429a2b8c9e928ba4661ca8624d907ae3d4cdcbeb4ea0c80653a；与 review-2 版（重建复现 5,877B/28971d02…）行级 diff 空——纯 LF→CRLF 行尾转换，内容逐字相同（R1）"
+    },
+    {
+      "url": "data/external/br_consumer_law/（快照/提取文本/收据/报告/索引）",
+      "slug": "local_evidence",
+      "live_status": null,
+      "verification": "hash 与 review-3 fingerprints 逐一相同（0 网络请求，按指示未重下载）；inventory 20/20 复算相符"
+    }
+  ],
+  "fingerprints": {
+    "locked_this_review": {
+      "docs/data_sources/catalog.json": "62,716B/615b9ebaa1c18353fa31d3091e47f3e7dab352c8d4bc444f19887f16084ce082（本轮唯一实质变化：provider/format 两字段）",
+      "docs/data_sources/items/06_consumer_law.md": "5,939B/0399529f05033429a2b8c9e928ba4661ca8624d907ae3d4cdcbeb4ea0c80653a（仅行尾 LF→CRLF，内容与 28971d02 版逐字相同）"
+    },
+    "unchanged_since_review3": {
+      "data/external/br_consumer_law/validation_report.json": "12,262B/deab5ea2084d76448e0057477f00ae63a8d1fba72f6cbe484a57176d7e9164b8",
+      "data/external/br_consumer_law/acquisition_index.json": "871B/abcd41d281f51f6f240e4b1bd6c90ceed0aa5ae985edfc9d781d3ff7d315dbca",
+      "scripts/data_collection/06_consumer_law.py": "28,877B/efcdd61935c6ac53d0c148f8d22c3aa6a63df7ed48a5ffe5e594c4fc9a499d2f",
+      "knowledge/staging/business/br_consumer_law/manifest.json": "2,366B/127b0e1a2732d27ece3b3dcc163d285430d77b9c0240bf993c1d67e3bdcdfe14",
+      "knowledge/staging/business/br_consumer_law/topics_index.json": "1,310B/a00ced01bc9d09befb42c35de4c5b41f2247592d96ee8b2237faa7fc47100f1e",
+      "data/external/br_consumer_law/snapshots/cdc_lei_8078_1990.html": "173,334B/180ceb74656c65415fb58a4e7793826304f5021d13348742f7fe3f43ec57b17e",
+      "data/external/br_consumer_law/snapshots/cdc_lei_8078_1990_text.txt": "117,528B/3345f7f7f5db7dfed8011dc39a6e4aae66e7f2ae2e299bb2a67e0129153f9634",
+      "data/external/br_consumer_law/snapshots/decreto_7962_2013.html": "18,624B/53bfb7cc7594ed6ce3b4d3494daf4e082405489368ad401d42c8ee78bdd4b596",
+      "data/external/br_consumer_law/snapshots/decreto_7962_2013_text.txt": "7,277B/9db48e06b0ea02c038d7e05a53a410409552de662e53873ac1df41f00349e2b2",
+      "data/external/br_consumer_law/receipts/cdc_lei_8078_1990.receipt.json": "1,441B/541c22cd56ff146f9e234aedeaa7dbde252b8179668976f23083fb59334db4ed",
+      "data/external/br_consumer_law/receipts/decreto_7962_2013.receipt.json": "1,498B/cc7a921dc030d806ed5f019961e53b06fc86eac887a1de1e2d24f2d84b0526a2",
+      "cards_14_and_inventory": "14 卡+topics_index+manifest hash=validation_report.files_inventory 锁定值，20/20 复算相符（未变）"
+    },
+    "dispatch_receipt": "docs/data_sources/runtime/06_pro_review_dispatch.json：hub-8-mx6846tb / session-6cf02404-3c45-4718-8d37-569229b976b2 / tier=pro"
+  },
+  "recomputed": {
+    "unchanged_hash_match": "11/12 字节层相同 + items 行级 diff 空（内容 12/12 相同）",
+    "inventory_hash_match": "20/20",
+    "provider_field": "逐字=修正声称 + 历史观测标注 ✓",
+    "format_field": "条款卡×14 ✓（×12=0）",
+    "ssl_502_audit": "9 命中：1 HEX-INERT + 8 OK-historical；0 裸断言",
+    "topics_four_surface": "21 键四面一致（未回归）",
+    "network_requests_this_round": 0,
+    "producer_script_runs_this_round": 0,
+    "blocking_findings": 0,
+    "non_blocking_findings": 6
+  },
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "remark",
+      "title": "声称精度：『其余产物零改动』在字节层不成立（items 行尾转换）",
+      "independent_facts": [
+        "items md 5,877B/28971d02… → 5,939B/0399529f…；审者按上轮读取文本逐行重建 5,877B 版本 sha256 精确命中后 unified_diff 行级空 → 62 行内容逐字相同，差异纯为行尾 LF→CRLF（62×1B）",
+        "零语义变化；新版全文经审者重读核验，所有数字/声称与实测一致"
+      ],
+      "impact": "不构成数据失真，不阻断；记录声称精度边界。建议后续统一行尾（\n）以保 hash 指纹稳定。"
+    },
+    {
+      "id": "N1",
+      "severity": "non_blocking_correction",
+      "title": "CDC 130 组成说明漏 42-A（持续，未修）",
+      "independent_facts": [
+        "items §2 与 catalog cdc_composition 仍=『主体 art.1º–119 + 54-A..54-G、104-A..104-C』=129≠130；实测后缀 keys 另含 42-A（共 11 个）"
+      ],
+      "impact": "数值对、枚举漏一；本轮验收范围外，供后续顺手补。"
+    },
+    {
+      "id": "N2",
+      "severity": "non_blocking_correction",
+      "title": "decreto_art1 卡 zh 第二句残留引用块表述（持续，未修）",
+      "independent_facts": [
+        "zh 仍为『将 arts.2º/3º/9º 规定的义务适用于电子商务（零售/其他形式的网络交易）』；art.1º 本体=三类 aspectos；主题/定性已正确"
+      ],
+      "impact": "释义精度残留，不阻断。"
+    },
+    {
+      "id": "N3",
+      "severity": "remark",
+      "title": "『收据附校正说明字段』未持久化（持续）",
+      "independent_facts": [
+        "report.norms 无 correction/original 字段；校正说明仅在脚本内存"
+      ],
+      "impact": "声称与产物小偏差；计数 9 本身四面已落盘。"
+    },
+    {
+      "id": "N4",
+      "severity": "remark",
+      "title": "cosmetic 残留（持续）",
+      "independent_facts": [
+        "markers[].law 尾逗号；cdc_art39 topics『客服骚扰』映射与 zh『含 pressure/骚扰』（review-1 F7）未改"
+      ],
+      "impact": "不影响判定。"
+    },
+    {
+      "id": "N5",
+      "severity": "remark",
+      "title": "脚本 docstring 旧叙事（持续）",
+      "independent_facts": [
+        "06_consumer_law.py 顶部 docstring 仍写『直连被拒（SSL/connection reset、http 502——如实记录）』"
+      ],
+      "impact": "代码注释面非交付断言面；维持非阻断。"
+    }
+  ],
+  "blocking_findings": [],
+  "minimal_fixes_named_not_applied": [
+    {
+      "id": "M-N1",
+      "file": "items §2/catalog cdc_composition（可选，后续触碰时）",
+      "fix": "N1：130 组成补 42-A；N2：decreto_art1 zh 改三类 aspectos；N3：校正说明并入 validation_report.norms"
+    }
+  ],
+  "boundary": {
+    "checked": "provider/format 现值逐字核验；DS-06 全条目 SSL/502 逐处语境定性（HEX-INERT 排除法）；12 预期未变文件 hash；items 变化定性（重建+diff 程序化证明纯行尾转换）；inventory 20/20；非阻断项现状",
+    "not_checked": "未重审原始快照内容与 14 卡实体内容（hash 未变，review-1/2/3 结论沿用）；未联网；未运行 producer 脚本；不审 DS-01–05；不启动 07",
+    "impact_of_not_checked": "本轮判定建立在 hash 未变的既有独立实测与本轮文件现状独立重算之上"
+  },
+  "reviewer_writes_only": [
+    "docs/data_sources/reviews/06_consumer_law_review.json"
+  ],
+  "temp_verification_scripts_location": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\ds06_review（verify_round6.py、diff_items.py 及组装脚本）",
+  "gate": "本项终局 verdict=pass（DS-06-review-4）：RF3 闭合（provider 字段按收据新叙事+历史观测标注）、N6 闭合（format ×14）、全条目 SSL/502 语境审计干净（1 HEX-INERT + 8 OK-historical、0 裸断言）、其余文件未变（items 仅行尾转换、内容零变化，R1 如实记录）、无回归。root 可开始第 07 项。本通过仅在 review_history（review-1/2/3）与本轮 fingerprints 所列 hash 范围内有效；任何被审文件变化后原结论不得自动沿用，须针对影响范围重审。非阻断 N1–N5 供 producer 后续触碰时顺手处理，不构成本次放行条件。",
+  "history_dedup_note": "review_history[0..2]=DS-06-review-1/2/3 完整原对象逐字保留（各自内部 review_history 字段为原样嵌套）；本顶层对象为 DS-06-review-4。",
+  "review_history": [
+    {
+      "item_id": "DS-06",
+      "verdict": "fail",
+      "verdict_detail": "退回修正（DS-06-review-1 首轮独立审批）。成立部分：两份官方页 Wayback 快照（20250109152615 / 20250118083434）为真实捕获——HTML 内嵌捕获时间戳与声称一致、无『nearest version』重定向横幅，内容为 Planalto 官方法律页结构完整正文；两法官方题名（LEI Nº 8.078, DE 11 DE SETEMBRO DE 1990 / DECRETO Nº 7.962, DE 15 DE MARÇO DE 2013）、DOU 行（12.9.1990；15.3.2013 - Edição extra）、施行规则原文（CDC art.118『…cento e oitenta dias…』、Decreto art.9º『…sessenta dias após a data de sua publicação』）均在快照中逐字核实；derived 生效日算术独立复算正确（12.9.1990+180=1991-03-11；15.3.2013+60=2013-05-14）且显式标注 derived；公布日/施行规则/采集时刻/hash 各面分开、valid_to=null 带不永久声明；files_inventory 20/20 bytes+SHA256 独立复算逐一相符；12 卡≥8、19 主题在 manifest/topics_index/validation_report/catalog 四面一致；art.19/20/30/44/48/49 六卡原文定位与零修订标记声称经宽容正则独立扫描证实为真、其 2018 yes 成立（另经快照证实 Lei 14.181/2021 未改 art.48/49——该法 2021 修订落在 art.4º/5º/6º/51 与新增 54-A..G、104-A..C）。但存在 5 项真实阻断（详见 findings）：F1 cdc_art18 卡原文定位/正文实为 CDC art.116 内引用的 Lei 7.347/1985 art.18（诉讼费用条款），非 CDC art.18；F2 有效性判定方法失效且声称失真——『所选 12 条均无任何修订标记』对 art.6（1×Redação 12.741/2012 + 3×Incluído 14.181/2021）、art.33（parágrafo único Incluído 11.800/2008）、art.39（8.884/1994 ×3、9.008/1995、9.870/1999、13.425/2017）不成立，其中 art.33/39 卡的 article_text_head 自身文本里就可见该等标记却计 0；art.6 的 2021 新增 incisos 被整卡『现行整合文=1991 原文；2018 yes』倒灌进 2018；F3 decreto_art1/decreto_art3 主题与中文释义张冠李戴（披露义务实为 art.2º、客服义务实为 art.4º；art.1º=适用范围、art.3º=compras coletivas）；F4 来源获取叙事与收据矛盾——收据 live_attempt 两norm均为 http_status=200（CDC 200 且>20k 按脚本自判成功；Decreto 200/16,589B 仅因 20k 阈值记为失败），而 index/report/catalog/items 声称『HTTPS SSL/10054、HTTP 80 502——如实记录』，HTTP 80 502 无任何运行证据；F5 『Decreto 10 条』为错误统计（实为 9 条：art.9º 为末条施行条款，第 10 个 key 来自 art.8º 内对 Decreto 5.903/2006 的引用修订块『Art. 10. ……』）。修正后重审；本结论仅适用于 fingerprints 锁定 hash。root 不得凭本记录放行第 07 项。",
+      "review_id": "DS-06-review-1",
+      "reviewer": "原生 hub 派发的独立 pro 子代理（job hub-8-mx6846tb；session session-6cf02404-3c45-4718-8d37-569229b976b2；tier=pro / provider=yijing / model=glm-5.3-flash，身份以亲自读取的原生收据 docs/data_sources/runtime/06_pro_review_dispatch.json 为准；flash 通道 quota_exhausted 后经用户授权的独立 pro 替代通道）——未参与第 06 项采集/加工/检索，与执行会话（items §6 所述 ds-pro/pro worker）不同会话",
+      "reviewer_role": "独立真实性审批者（仅审 06；不重审已通过项，不启动 07）",
+      "reviewer_channel": "native pro",
+      "reviewer_session_id": "session-6cf02404-3c45-4718-8d37-569229b976b2",
+      "reviewer_job_id": "hub-8-mx6846tb",
+      "review_date": "2026-12-02T22:48:51+08:00",
+      "policy": "docs/data_sources/review_policy.md",
+      "scope": "仅第 06 项：docs/data_sources/items/06_consumer_law.md、data/external/br_consumer_law/（2 快照 html+2 提取文本+2 收据+acquisition_index+validation_report）、knowledge/staging/business/br_consumer_law/（12 卡+topics_index+manifest）、scripts/data_collection/06_consumer_law.py、docs/data_sources/catalog.json DS-06 条目、runtime/06_pro_review_dispatch.json。仓库内不存在以 DS-06 命名的独立目录（已实证 glob/Get-ChildItem 无命中）；证据根目录以 catalog evidence_paths 为准并逐一路径实测存在，不作为缺件阻断。不重审 DS-01–05、不做全软件安全审计、不改 catalog/checklist/HANDOFF、不启动 07。",
+      "method": "独立重算（全部脚本在系统临时目录 C:\\Users\\Administrator\\AppData\\Local\\Temp\\ds06_review，未改任何被审文件、未运行 producer 脚本）：①files_inventory 20 文件 bytes+SHA256 逐一独立复算；②自写可见文本抽取+『Art. N』切分器（不复用 producer 正则）对两份提取文本重切分，统计全部 key 与重复 key；③用宽容修订标记正则（大小写不敏感、接受『de 11.6.1994』『de 2012』短格式与『DE 11 DE JUNHO DE 1994』长格式）全文+分卡扫描 Redação/Incluído 标记并定位年份；④对 12 张选中卡逐卡 chunk 比对 text_head 与标记计数；⑤定位全部 70 处『(Incluído pela Lei nº 14.181, de 2021)』上下文，确认其落在 art.4º/5º/6º/51/54-A..G/104-A..C 而非 art.18/48/49；⑥derived 生效日算术独立复算；⑦HTML 内嵌 Wayback 捕获时间戳与重定向横幅检验；⑧最少外部请求验证：重取两份 Wayback 快照 URL（均 502）与 Planalto live HTTPS（ConnectionError）——字节级来源复核不可行，来源判定改以内嵌捕获时间戳+无重定向横幅+官方内容结构（题名/DOU/签署人/art.118 与 art.9º 施行条款逐字命中）为证据并如实记录边界；⑨收据 live_attempt 字段语义按 producer 脚本 fetch_with_retry 逐路径推演（{status:200,error_type:null} 仅出现在成功路径）后与硬编码 UNREACHABLE 对照。producer 脚本 0 次运行。",
+      "checks": {
+        "dispatch_receipt_identity": "pass（hub-8-mx6846tb / session-6cf02404-3c45-4718-8d37-569229b976b2 / tier=pro / provider=yijing / model=glm-5.3-flash / status=running，亲自读取收据）",
+        "inventory_hash_recompute": "pass（20/20 文件 bytes+SHA256 与 validation_report.outputs.files_inventory 逐一相符；快照 173,334B/180ceb74…、18,624B/53bfb7cc…、提取文本 117,528B/3345f7f7…、7,277B/9db48e06…、收据 1,441B/541c22cd…、1,498B/cc7a921d… 等）",
+        "snapshot_provenance_internal": "pass with boundary（HTML 内嵌唯一捕获时间戳 = 声称 ts（cdc 20250109152615；decreto 20250118083434），无『Wayback Machine does not have / nearest archived / Redirecting』横幅 → 快照即该 ts 官方页捕获本体；外部重取两 URL 均 502、live ConnectionError，字节级复核不可行已如实记录）",
+        "norm_titles_dou_vigencia": "pass（CDC 快照头区逐字含『LEI Nº 8.078, DE 11 DE SETEMBRO DE 1990』『DOU de 12.9.1990 e …』及 art.118『Este código entrará em vigor dentro de cento e oitenta dias a contar de sua publicação.』；Decreto 快照含『DECRETO Nº 7.962, DE 15 DE MARÇO DE 2013』『DOU de 15.3.2013 - Edição extra』、Brasília, 15 de março de 2013 签署区（DILMA ROUSSEFF / José Eduardo Cardozo）及 art.9º『Este Decreto entra em vigor sessenta dias após a data de sua publicação.』）",
+        "derived_effective_dates_arithmetic": "pass（12.9.1990+180d=1991-03-11 ✓；15.3.2013+60d=2013-05-14 ✓；两处均显式标注 derived_from_official_rule 且规则原文并陈；『dentro de 180 dias』语义为宽限上限，derived 标注口径可接受）",
+        "dates_and_hash_separation": "pass（published DOU / 施行规则 / derived 生效日 / retrieved_at / sha256 各字段分列；valid_to=null 附『不代表法律永久不变』；快照版本 text_version 注明 Wayback 捕获边界）",
+        "cards_count_and_topics_consistency": "pass（12 卡≥8；19 主题在 manifest.json、topics_index.json、validation_report.topic_coverage、catalog DS-06 coverage 四面逐一相同且均映射到卡）",
+        "cards_art19_20_30_44_48_49": "pass（六卡 article_text_head 与快照真实条文一致（art.19 vício de quantidade、art.20 服务 vício、art.30 公告入约、art.44 投诉台账、art.48 书面约定约束、art.49 7 天撤回+parágrafo único）；宽容扫描 0 修订标记为真；Lei 14.181/2021 未触及 art.48/49（48-49 之间无标记、全文无『sítios eletrônicos』条目化内容）→ 其『2018 yes；现行文=1990 原文』成立）",
+        "cards_art18_6_33_39": "FAIL（F1/F2：art.18 内容错挂；art.6/33/39 标记计数与有效性声称失真——详见 findings）",
+        "cards_decreto_art1_art3": "FAIL（F3：释义/主题错挂 art.2º/art.4º——详见 findings）",
+        "unreached_narrative_vs_receipts": "FAIL（F4：UNREACHABLE 硬编码叙事与两份收据 live_attempt 实测 200 矛盾——详见 findings）",
+        "decreto_article_count": "FAIL（F5：10 条应为 9 条——详见 findings）",
+        "license_and_scope_discipline": "pass（法规条文为公共法律文本的定位、中文释义自写非法律意见、不把 Olist 日期/差评自动判违法、不编企业内规、第三方注释未抄入提取文本——与产物实测一致）",
+        "credentials_not_exposed": "pass（收据/卡/报告无 key/token/凭据；URL 查询值脱敏字段在案）",
+        "reviewer_writes_only": "pass（本轮仅新建 docs/data_sources/reviews/06_consumer_law_review.json 与 .md；未改采集原件/加工产物/catalog/checklist/HANDOFF；未启动 07）"
+      },
+      "sources": [
+        {
+          "url": "http://web.archive.org/web/20250109152615/https://www.planalto.gov.br/ccivil_03/Leis/L8078compilado.htm",
+          "slug": "cdc_wayback_20250109152615",
+          "live_status": 502,
+          "verification": "审批方环境重取 502（ Wayback 侧瞬时不达）；来源判定依赖本地快照：内嵌捕获时间戳唯一且=20250109152615、无重定向横幅、官方页结构完整（Presidência da República/Casa Civil 头区、LEI Nº 8.078 题名、DOU 行、art.1º–art.119 正文与 art.118 施行条款逐字命中）",
+          "content_confirmed": "题名/DOU/施行规则/art.118 逐字核实；119 条 key 完整；70 处 Lei 14.181/2021 标记证明快照为 ≥2021 整合版（与 2025-01 捕获一致）"
+        },
+        {
+          "url": "http://web.archive.org/web/20250118083434/https://www.planalto.gov.br/ccivil_03/_Ato2011-2014/2013/Decreto/D7962.htm",
+          "slug": "decreto_wayback_20250118083434",
+          "live_status": 502,
+          "verification": "同上：内嵌捕获时间戳=20250118083434、无重定向横幅；题名/DOU(Edição extra)/art.1º–9º 正文/art.9º 施行条款/签署区逐字核实",
+          "content_confirmed": "Decreto 7.962/2013 正文 9 条完整；art.8º 内含对 Decreto 5.903/2006 的引用修订块（含『Art. 10. ……』点线占位）"
+        },
+        {
+          "url": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm",
+          "slug": "planalto_live_https",
+          "live_status": null,
+          "verification": "审批方环境 ConnectionError（与收据 live_attempt=200 相互独立、互不推翻；以收据为准绳判定 F4 叙事矛盾）"
+        },
+        {
+          "url": "data/external/br_consumer_law/（本地证据根目录）",
+          "slug": "local_evidence",
+          "live_status": null,
+          "verification": "2 快照+2 提取文本+2 收据+index+report 全部实测存在且指纹入档；提取文本为纯法律正文（无第三方注释抄入）"
+        }
+      ],
+      "fingerprints": {
+        "snapshots_and_texts_independently_recomputed": {
+          "data/external/br_consumer_law/snapshots/cdc_lei_8078_1990.html": "173,334B/180ceb74656c65415fb58a4e7793826304f5021d13348742f7fe3f43ec57b17e（=收据=manifest=validation_report=inventory）",
+          "data/external/br_consumer_law/snapshots/cdc_lei_8078_1990_text.txt": "117,528B/3345f7f7f5db7dfed8011dc39a6e4aae66e7f2ae2e299bb2a67e0129153f9634（=清单）",
+          "data/external/br_consumer_law/snapshots/decreto_7962_2013.html": "18,624B/53bfb7cc7594ed6ce3b4d3494daf4e082405489368ad401d42c8ee78bdd4b596（=收据=manifest=validation_report=inventory）",
+          "data/external/br_consumer_law/snapshots/decreto_7962_2013_text.txt": "7,277B/9db48e06b0ea02c038d7e05a53a410409552de662e53873ac1df41f00349e2b2（=清单）"
+        },
+        "receipts": {
+          "data/external/br_consumer_law/receipts/cdc_lei_8078_1990.receipt.json": "1,441B/541c22cd56ff146f9e234aedeaa7dbde252b8179668976f23083fb59334db4ed（live_attempt={http_status:200,error_type:null}——F4 关键证据）",
+          "data/external/br_consumer_law/receipts/decreto_7962_2013.receipt.json": "1,498B/cc7a921dc030d806ed5f019961e53b06fc86eac887a1de1e2d24f2d84b0526a2（live_attempt={http_status:200,error_type:'http_200_len_16589'}——F4 关键证据）"
+        },
+        "staging_kb": "12 卡+topics_index.json(1,176B/e83e32c4…)+manifest.json(2,233B/4adc9530…) 共 20 清单文件 bytes+SHA256 逐一独立复算相符（逐卡 hash 见 validation_report.outputs.files_inventory，本轮 20/20 实测同值）",
+        "reports_and_registry": {
+          "data/external/br_consumer_law/validation_report.json": "10,503B/713bfc8f4deab46dc642fe349bb4d45c86c6b50362b2710b2cacfa5af43b3249",
+          "data/external/br_consumer_law/acquisition_index.json": "458B/a42c4465d7ec7663133e7be73d109b5189bb0989abfd036438b0e6b25611df26",
+          "docs/data_sources/items/06_consumer_law.md": "5,411B/f6e45fb8ba586ebd69608a4a1313507c55289584c535783dee793b6602a05033",
+          "scripts/data_collection/06_consumer_law.py": "24,649B/ae71b2fb45d436d6372acb9a08bfba627bc2ed3050696fa69ef1d405324e9f6b",
+          "docs/data_sources/catalog.json": "60,471B/83dd67d690d755f542853b3772eec2ebec08c39d4a74b3dd2716e66629c4210a"
+        },
+        "dispatch_receipt": "docs/data_sources/runtime/06_pro_review_dispatch.json：hub-8-mx6846tb / session-6cf02404-3c45-4718-8d37-569229b976b2 / tier=pro / provider=yijing / model=glm-5.3-flash / startedAt 2026-12-02T14:30:56.639Z"
+      },
+      "recomputed": {
+        "inventory_hash_match": "20/20",
+        "cdc_article_keys": "119 个 distinct key（1º..119 无缺失、无外来 key）；『Art. N』全出现 134 次；重复 key：15(2)/17(2)/18(2)/21(2)/42(2)/54(8：54-A..F 前缀重叠)/104(4)——F1 根因即 18 的第二次出现（art.116 内引用的 Lei 7.347 art.18）覆盖真实条文",
+        "cdc_selected_markers_tolerant_scan": "art.6=4（1×Redação 12.741/2012 + 3×Incluído 14.181/2021）；art.33=1（Incluído 11.800/2008，紧随 parágrafo único）；art.39=6+（Redação 8.884/1994 ×3、Incluído 8.884/1994、Incluído 9.008/1995（XII）、Incluído 9.870/1999（XIII）、Incluído 13.425/2017（XIV））；art.18/19/20/30/44/48/49=0（真实）",
+        "cdc_markers_2021_total": "全文 70 处『(Incluído pela Lei nº 14.181, de 2021)』，落点为 art.4º(IX,X)、art.5º(VI,VII)、art.6º(XI,XII,XIII)、art.51(XVII,XVIII,XIX)、新增 Capítulo VI-A（54-A..54-G）、arts.104-A..104-C——不落在 12 选中卡中除 art.6 外的任何一卡",
+        "decreto_article_keys": "10 个 key 中『10』为 art.8º 引用块内对 Decreto 5.903/2006 的插入条款（『Art. 10. ........................ Parágrafo único. O disposto nos arts. 2º, 3º e 9º deste Decreto aplica-se…』）→ 实际 9 条",
+        "derived_dates": "1991-03-11 与 2013-05-14 算术复算正确且标注 derived",
+        "network_requests_this_review": "3（2×Wayback 重取=502；1×Planalto live=ConnectionError）",
+        "producer_script_runs_this_review": 0,
+        "blocking_findings": 5,
+        "non_blocking_findings": 5
+      },
+      "findings": [
+        {
+          "id": "F1",
+          "severity": "blocking",
+          "title": "cdc_art18 卡条文内容错挂：card 正文实为 CDC art.116 内引用的 Lei 7.347/1985 art.18，非 CDC art.18",
+          "observed_claims": [
+            "cards/cdc_art18.card.json：article_id='art. 18'，article_text_head 以『Art. 18. Nas ações de que trata esta lei, não haverá adiantamento de custas, emolumentos, honorários periciais…』开头，article_full_chars=328",
+            "items §2：『cdc_art18 | art.18（商品瑕疵：换/退/减价）』；catalog DS-06 coverage.cards.cdc_art18 同"
+          ],
+          "independent_facts": [
+            "快照文本中『Art. 18.』出现两次：第一次为真实 CDC art.18（『Os fornecedores de produtos de consumo duráveis ou não duráveis respondem solidariamente pelos vícios de qualidade ou quantidade…§ 1° Não sendo o vício sanado no prazo máximo de trinta dias…I - a substituição…II - a restituição imediata da quantia paga…』）；第二次出现在 art.116 的修改指令引用块内：『Dê-se a seguinte redação ao art. 18 da Lei n° 7.347, de 24 de julho de 1985: \"Art. 18. Nas ações de que trata esta lei, não haverá adiantamento de custas…\"』",
+            "producer 切分器按 key 覆盖写（parsed[aid] 后者覆盖前者），卡取到的是第二次出现（Lei 7.347 引用文本，328 字符）；真实 art.18 文本在本快照中存在且完整",
+            "审批方独立切分器同样复现该覆盖行为（用后写覆盖），证实根因在切分策略而非快照缺失"
+          ],
+          "impact": "知识库将 Lei 7.347/1985（行政诉讼费用条款）当作 CDC art.18 的原文定位与开头展示；卡的主题/释义虽描述真实 art.18 内容，但 article_text_head/article_full_chars 作为原文定位证据完全错误。最小修复：切分器改为首现真实条文锚定（跳过 art.115–118 修改指令引用块、识别 54-A/104-A 等带字母后缀 key），重建该卡。"
+        },
+        {
+          "id": "F2",
+          "severity": "blocking",
+          "title": "有效性判定方法失效且声称失真：『所选 12 条均无任何修订标记』为假；art.6 的 2021 新增内容被倒灌进 2018",
+          "observed_claims": [
+            "items §3/§2 与 validation_report.cards_2018_applicability：12 条『均无任何修订标记』『现行整合文=1991/2013 原文』→ 全部 yes",
+            "三张卡字段：cdc_art6/33/39 的 article_redaction_markers=0、article_last_amendment=null"
+          ],
+          "independent_facts": [
+            "宽容正则扫描（大小写不敏感、接受短格式『de 11.6.1994』『de 2012』）实测：art.6 chunk 含 4 处标记——(Redação dada pela Lei nº 12.741, de 2012) 与 3×(Incluído pela Lei nº 14.181, de 2021)；art.33 chunk 含 (Incluído pela Lei nº 11.800, de 2008)——该标记就出现在该卡 article_text_head 自身文本内（parágrafo único 之后）；art.39 chunk 含 6+ 处（8.884/1994、9.008/1995、9.870/1999、13.425/2017），同样在其卡头文本可见『(Redação dada pela Lei nº 8.884, de 11.6.1994)』却计 0",
+            "根因：scripts/06_consumer_law.py 第 186–190 行修订标记正则只匹配长日期格式『(?:DE|de)\\s*(\\d{1,2}\\s*de\\s*…\\s*de\\s*(\\d{4}))』，而 Planalto 整合页实际使用『de 11.6.1994』『de 2012』等短格式 → 全部漏检且未触发其自称的 unverified 回退",
+            "快照全文共 70 处 Lei 14.181/2021 标记；其中 art.6 的三处新增（上下文为 incisos XI 教育财政与防超负债、XII 保住最低生存、XIII 按计量单位标价）为 >2018 新增——卡片以『无修订标记；现行整合文=1991 原文；2018 yes』整卡覆盖，恰构成『2018 之后新增倒灌 2018』",
+            "art.33（2008）与 art.39（最晚 2017）的标记年份均 ≤2018 → 其最终 yes 在实体上成立，但『无修订标记』字段与依据文本为假"
+          ],
+          "impact": "有效性/历史适用是本项核心价值字段；方法失效 + 字段为假 + 2021 内容倒灌 2018。最小修复：(a) 标记正则改宽容格式并大小写不敏感；(b) 解析失败时按其自述回退 unverified；(c) art.6 卡改分元素粒度（caput+incisos I–X 至 2018 有效，III 为 2012 措辞；XI–XIII 2021 起生效，不得作为 2018 规则）；(d) art.33/39 卡补记 last_amendment 真实值与依据。"
+        },
+        {
+          "id": "F3",
+          "severity": "blocking",
+          "title": "decreto_art1 与 decreto_art3 卡释义/主题张冠李戴：披露义务实为 art.2º，客服义务实为 art.4º",
+          "observed_claims": [
+            "decreto_art1 卡：business_topics=[网购信息披露,商品描述]、zh=『电商网站须清晰、明确地披露商品/服务的描述、价格、条款等（Decreto 7.962 核心义务）』",
+            "decreto_art3 卡：business_topics=[客服/投诉,电商服务]、zh=『电商须提供电子客服渠道处理消费者咨询/投诉的义务』",
+            "上述映射同步进 items §2、topics_index.json、manifest、validation_report.topic_coverage、catalog DS-06"
+          ],
+          "independent_facts": [
+            "快照实测 art.1º 原文（卡头自身引用且正确）：『Este Decreto regulamenta a Lei nº 8.078…para dispor sobre a contratação no comércio eletrônico, abrangendo os seguintes aspectos: I - informações claras…II - atendimento facilitado…III - respeito ao direito de arrependimento.』= 适用范围条款，非披露义务条款",
+            "快照实测 art.2º：『Os sítios eletrônicos ou demais meios eletrônicos utilizados para oferta ou conclusão de contrato de consumo devem disponibilizar, em local de destaque…as seguintes informações: I - nome empresarial e número de inscrição…』= 卡片所述『披露描述/价格/条款』的真正条文",
+            "快照实测 art.3º（卡头引用正确）：『…ofertas de compras coletivas ou modalidades análogas…I - quantidade mínima de consumidores…II - prazo…III - identificação…』= 团购（compras coletivas）条款",
+            "快照实测 art.4º：『Para garantir o atendimento facilitado ao consumidor no comércio eletrônico, o fornecedor deverá: I - apresentar sumário do contrato antes da contratação…』= 卡片所述『客服/咨询/投诉渠道』的真正条文"
+          ],
+          "impact": "两张卡的 article_text_head 正确，但主题标签与中文释义把 art.2º/art.4º 的义务错挂到 art.1º/art.3º，条号↔内容映射失真，下游检索会按错误条文义务引用。最小修复：或新增 decreto_art2/decreto_art4 卡承接现主题并改正 art.1º/art.3º 释义与主题（art.1º=电商合同三类适用方面；art.3º=compras coletivas 特别披露），并同步四面索引。"
+        },
+        {
+          "id": "F4",
+          "severity": "blocking",
+          "title": "来源获取叙事与收据矛盾：『Planalto live 拦截/不可达（SSL/10054、HTTP 80 502）——如实记录』被同轮收据 live_attempt=200 推翻",
+          "observed_claims": [
+            "acquisition_index.json/validation_report.unreachable/catalog.planalto_live_blocked/items §1：HTTPS『SSLError/Connection reset（10054）』、HTTP 80『502』，且多处『如实记录，未绕过』",
+            "12 张卡 source_via、manifest 等重复同叙事"
+          ],
+          "independent_facts": [
+            "同轮收据（retrieved_at=2026-12-02T22:26:12/22:26:24，与 acquisition_index.artifacts 一致）实测：cdc 收据 live_attempt={http_status:200, error_type:null}；decreto 收据 live_attempt={http_status:200, error_type:'http_200_len_16589'}",
+            "按 scripts/06_consumer_law.py fetch_with_retry 逐路径推演：{status:200, error_type:null} 仅在『200 且响应>20,000B』成功路径出现；decreto 为 200/16,589B，仅因 20k 阈值被判失败——即本轮 live HTTPS 两次均返回 200，与『SSL reset』不符",
+            "脚本仅对 original_url（HTTPS）各尝试 1 次，无任何 HTTP 80 请求路径；『HTTP 80 502』在本轮无对应运行证据；UNREACHABLE 为脚本第 119–122 行硬编码常量，非本轮实测记录"
+          ],
+          "impact": "来源获取历史是真实性审批的关键证据面；叙事以『如实记录』自居却被一 手收据推翻，属来源记录失真。最小修复：UNREACHABLE 改为按收据 live_attempt 如实生成（或将其作为历史观测并显式标注非本轮实测），卡片 source_via 等同步；不得以硬编码叙事替代运行证据。"
+        },
+        {
+          "id": "F5",
+          "severity": "blocking",
+          "title": "『Decreto 10 条』统计错误：Decreto 7.962/2013 实为 9 条",
+          "observed_claims": [
+            "items §1『Decreto 10 条』；validation_report/manifest/catalog：decreto articles_count=10"
+          ],
+          "independent_facts": [
+            "快照实测：art.9º 为 decree 末条（施行条款）+ Brasília 签署区紧随其后；art.1º–9º 连续完整",
+            "第 10 个 key『Art. 10.』出现于 art.8º 的引用修订块内：『O Decreto nº 5.903, de 20 de setembro de 2006, passa a vigorar com as seguintes alterações: \"Art. 10. …（点线占位）… Parágrafo único. O disposto nos arts. 2º, 3º e 9º deste Decreto aplica-se às contratações no comércio eletrônico.\" (NR)』——是对另一法规（Decreto 5.903/2006）的插入条款引用，非本 Decreto 条文"
+          ],
+          "impact": "关键规模统计错误（错误统计即阻断项）。最小修复：切分器排除引用块/点线占位 key，按 decree 本体 1º..9º 计数=9，同步 items/manifest/validation_report/catalog。"
+        },
+        {
+          "id": "F6",
+          "severity": "remark",
+          "title": "切分器覆盖缺陷波及非选中卡：key 54/104 被 54-A..G、104-A..C 覆盖；15/17/21/42 存在重复出现",
+          "independent_facts": [
+            "重复出现 key：15(2)/17(2)/18(2)/21(2)/42(2)/54(8)/104(4)；54 的 8 次含 Art. 54-A..54-F（Lei 14.181/2021 新增超负债章）、104 的 4 次含 104-A..104-C",
+            "parsed[aid] 后写覆盖 → 解析映射中 key 54 实际持有 54 系最后一块、104 同理；选中卡中仅 art.18 受影响（F1），CDC 总数 119 因 key 恰为 1º..119 完整而碰巧正确"
+          ],
+          "impact": "不改本轮判定，但若后续扩卡至 54/104 等条将复制 F1 型错误；随 F1 修复一并解决。"
+        },
+        {
+          "id": "F7",
+          "severity": "remark",
+          "title": "cdc_art39 中文释义『含 pressure/骚扰』无 art.39 原文依据；主题『客服骚扰→art39』同样无据",
+          "independent_facts": [
+            "快照 art.39 incisos I–XIV 全列表无任何『pressão/assédio/骚扰』条款（I 条件搭售…XIV 13.425/2017 加入的活动容量拒绝售条款）",
+            "『assediar ou pressionar o consumidor para contratar』文本存在于 art.54-C IV（Lei 14.181/2021 新增超负债章），非 art.39"
+          ],
+          "impact": "释义为自写、非法律意见，但把另一条的要素描述成本条内容，属释义失真；随 F2/F3 卡重建一并改正。"
+        },
+        {
+          "id": "F8",
+          "severity": "remark",
+          "title": "快照有效性边界注记一处表述可再精确：『现行整合文本』应对 2025-01 边界负责",
+          "independent_facts": [
+            "快照为 2025-01 捕获且实测含 2021 法标记（70 处 14.181/2021）→ 『现行整合文本（Wayback 捕获 20250109152615）』对捕获时点成立；审批外部重取 502 无法逐字节复核当下页面"
+          ],
+          "impact": "producer 已在 limitations 声明快照与当下页面可能有差异，本条仅确认该边界真实存在，不需动作。"
+        },
+        {
+          "id": "F9",
+          "severity": "remark",
+          "title": "无以 DS-06 命名的独立目录",
+          "independent_facts": [
+            "全仓 glob/递归目录检索无『DS-06』命名目录/文件；catalog DS-06 evidence_paths 全部实测存在"
+          ],
+          "impact": "登记面以 catalog evidence_paths 为准，非缺件；如需目录化由 producer 决定，不影响真实性。"
+        },
+        {
+          "id": "F10",
+          "severity": "remark",
+          "title": "审批方外部复核边界",
+          "independent_facts": [
+            "两 Wayback URL 重取 502、Planalto live ConnectionError（审批环境）；来源判定改用内嵌捕获时间戳+无重定向横幅+官方内容结构三重内部证据"
+          ],
+          "impact": "字节级来源复核未完成，但内部证据链（唯一 ts、官方页结构、题名/DOU/签署/施行条款逐字、两 norm 收据 hash 与盘点一致）足以支撑『快照为真实官方页捕获』的判定；如后续网络可用可补一次重取复核。"
+        }
+      ],
+      "blocking_findings": [
+        "F1",
+        "F2",
+        "F3",
+        "F4",
+        "F5"
+      ],
+      "minimal_fixes_named_not_applied": [
+        {
+          "id": "M1",
+          "file": "scripts/data_collection/06_consumer_law.py（切分与标记解析）",
+          "fix": "①条文切分锚定首现真实条文：跳过 art.115–118 修改指令引用块与 art.8º 引用修订块（含点线占位『Art. 10.』），识别 54-A/104-A 等带后缀 key；②修订标记正则改宽容（大小写不敏感、接受『de 11.6.1994』『de 2012』短格式）；③解析失败回退 unverified 落实到字段"
+        },
+        {
+          "id": "M2",
+          "file": "knowledge/staging/business/br_consumer_law/cards/*.card.json（重建 12 卡）+ validation_report.cards_2018_applicability",
+          "fix": "cdc_art18 换回真实条文；cdc_art6/33/39 补记真实修订标记与 last_amendment；cdc_art6 的 2018 适用改分元素表述（caput+I–X 至 2018 有效、III=2012 措辞；XI–XIII 自 2021 起生效不得倒灌 2018）；art.33/39 依据文本同步"
+        },
+        {
+          "id": "M3",
+          "file": "decreto_art1/decreto_art3 卡 + topics_index/manifest/validation_report/catalog/items 同步",
+          "fix": "art.1º 释义改为适用范围（三类 aspectos）或另立 decreto_art2 卡承接披露义务主题；art.3º 主题/释义改为 compras coletivas 或另立 decreto_art4 卡承接客服义务；四面索引一致更新"
+        },
+        {
+          "id": "M4",
+          "file": "acquisition_index.json/validation_report.unreachable/catalog.planalto_live_blocked/items §1 + 12 卡 source_via",
+          "fix": "获取叙事改按收据 live_attempt 如实生成（本轮 live HTTPS 两次 200：CDC 达成功阈值、Decreto 200/16,589B 因 20k 阈值记失败；HTTP 80 502 无本轮证据，若保留须显式标注为历史观测非本轮实测）"
+        },
+        {
+          "id": "M5",
+          "file": "items/06_consumer_law.md §1 + manifest/validation_report/catalog",
+          "fix": "Decreto 条数 10→9（ decree 本体 art.1º–9º；引用块不计）"
+        }
+      ],
+      "boundary": {
+        "checked": "20 清单文件指纹复算；两快照内嵌捕获时间戳/重定向横幅/官方页结构与题名/DOU/施行条款逐字核验；独立切分器重切分两 norm 并对 12 选中卡逐卡比对原文与宽容标记扫描；70 处 2021 标记落点定位；derived 日期算术；收据 live_attempt 与硬编码叙事对照；四面索引一致性；许可/凭据/自写性纪律",
+        "not_checked": "未逐字节重取 Wayback 快照（审批环境 502/ConnectionError，见 F10）；未运行 producer 脚本任何模式（避免再生产物）；未审 DS-01–05 数据本体；未对未选中条文（如 art.54/104 覆盖污染）逐条出具卡片级结论；未做全软件安全审计；不启动 07",
+        "impact_of_not_checked": "来源真实性由内部证据链闭合；未运行脚本不影响判定（全部关键结论基于盘上文件独立重算）；未选中条文缺陷仅列 remark，防下游扩卡踩坑"
+      },
+      "reviewer_writes_only": [
+        "docs/data_sources/reviews/06_consumer_law_review.json",
+        "docs/data_sources/reviews/06_consumer_law_review.md"
+      ],
+      "temp_verification_scripts_location": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\ds06_review（verify_ds06.py、verify_round2.py、verify_round3.py 及输出 json）",
+      "gate": "本项 verdict=fail（DS-06-review-1）：真实阻断 5 项（F1 条文错挂 / F2 有效性方法失效与 2021 倒灌 2018 / F3 释义主题错挂 / F4 获取叙事与收据矛盾 / F5 条数统计错误）。成立部分（来源快照本体、题名/DOU/施行条款、hash 台账、6 张卡、日期/hash 分离纪律、许可与边界纪律）在修正后依然有效。请 producer 按 M1–M5 修正后重新送审；审批者未代改任何产物、未自行修正后通过。修正重审通过前 root 不得开始第 07 项。本记录所有结论仅适用于 fingerprints 所列 hash 范围；任何被审文件变化后原结论不得自动沿用。",
+      "review_history": []
+    },
+    {
+      "item_id": "DS-06",
+      "verdict": "fail",
+      "verdict_detail": "退回修正（DS-06-review-2 增量复审，针对 DS-06-review-1 F1–F5 的 M1–M5 修正）。成立面（独立重算逐一证实）：F1 ✓——cdc_art18 卡 article_text_head 已换回真实 CDC art.18（『Os fornecedores de produtos de consumo duráveis ou não duráveis respondem solidariamente pelos vícios de qualidade ou quantidade…』，chunk 3,005 字符），首现锚定+后缀 key（54-A/104-A 等）切分与审者独立重切分逐 key 相等，CDC 130 keys=119 本体+11 字母后缀条文（42-A、54-A..54-G、104-A..104-C）组成经独立实测确认；F2 ✓——markers 明细逐卡与审者宽容扫描完全相等（art.6=4[2012,2021,2021,2021] 且 part 分元素判定+elements_added_after_2018=3 处（14.181/2021 XI–XIII）不倒灌 2018；art.33=1[2008，Lei 11.800/2008]；art.39=6[1994×3,1995,1999,2017]），14 卡 markers/head 全部相符；F3 本体 ✓——decreto 四卡语义正确（art.1º=适用范围、art.2º=信息披露义务本体、art.3º=compras coletivas、art.4º=电子客服义务，head 均与快照一致）；F5 ✓——Decreto 9 条在 manifest/validation_report/catalog/items 四面一致，收据原件未动（hash 与 review-1 锁定值相同）；未变层 ✓——2 快照/2 提取文本/2 收据 hash 逐一相同；inventory 20/20 hash 复算相符。但本轮验收标准内仍有 2 项残留阻断：RF1（F4 残留）——M4 点名的『12 卡 source_via』未改，14 张卡 source_via 全部仍为『（Planalto live 拦截/不可达：已如实记录；未绕过）』旧硬断言；validation_report.limitations[0]（『Planalto live 拦截/不可达（SSL/502，如实记录）』）、validation_report.norms[].retrieved_via（×2 同叙事）、catalog coverage.unreachable（SSL/10054+HTTP 80 502）、catalog provenance_notes.planalto_live_blocked 同为旧断言——与同产物新增 narrative（live 200、历史观测标注）同文件自相矛盾，本轮 F4 验收标准『无 502/SSL 硬编码断言』未满足；RF2（F3 残留）——M3 点名的四面索引更新中 catalog 面未完成：catalog DS-06 coverage.topics 仍为旧 19 主题映射（『客服/投诉』→decreto_art3、『网购信息披露』/『商品描述』→decreto_art1、『电商服务』→decreto_art3；缺『团购（compras coletivas）』『适用范围（电商）』），与 manifest/topics_index/validation_report 的 21 主题新映射不一致，旧错误条号映射在 catalog 索引面继续存活，items §3『四面一致』声称不实。其余为非阻断修正项（N1–N5）。修正 RF1/RF2 后重审；本结论仅适用于 fingerprints 锁定 hash。",
+      "current_review_id": "DS-06-review-2",
+      "review_id": "DS-06-review-2",
+      "reviewer": "原生 hub 派发的独立 pro 子代理（job hub-8-mx6846tb；session session-6cf02404-3c45-4718-8d37-569229b976b2；tier=pro / provider=yijing / model=glm-5.3-flash，身份以亲自读取的原生收据 docs/data_sources/runtime/06_pro_review_dispatch.json 为准）——与 DS-06-review-1 同一独立审查会话，非采集者/root/producer，未参与第 06 项采集/加工",
+      "reviewer_role": "独立真实性审批者（增量复审：仅核 F1–F5 修正点与当前文件，不重审原始数据、不做新工程功能、不启动 07）",
+      "reviewer_channel": "native pro",
+      "reviewer_session_id": "session-6cf02404-3c45-4718-8d37-569229b976b2",
+      "reviewer_job_id": "hub-8-mx6846tb",
+      "review_date": "2026-12-02T23:10:30+08:00",
+      "policy": "docs/data_sources/review_policy.md",
+      "scope": "仅 DS-06-review-1（fail）后 M1–M5 修正的增量核验：scripts/data_collection/06_consumer_law.py 切分与标记逻辑、knowledge/staging/business/br_consumer_law/cards/*.card.json（14 张）、topics_index.json、manifest.json、data/external/br_consumer_law/validation_report.json、docs/data_sources/items/06_consumer_law.md、docs/data_sources/catalog.json DS-06 条目；快照/收据 hash 未变性核对（不重下载）。不改任何 producer 产物（本轮仅重写本 JSON，review_history[0] 原样保留）。",
+      "method": "独立重算（脚本在 C:\\Users\\Administrator\\AppData\\Local\\Temp\\ds06_review，未改被审文件、未运行 producer 脚本）：①6 个未变层文件（2 快照/2 提取文本/2 收据）SHA256 对照 review-1 fingerprints 逐一相同；②自写切分器按新语义（完整 key 含 -A 后缀+首现锚定）独立重切分两 norm，列全部 key 并分解 130 组成；③宽容标记正则（大小写不敏感、短日期格式）独立扫描 14 卡 chunk 并与卡内 markers 数组逐项（marker 全文+年份）比对；④14 卡 article_text_head 与快照 chunk 前 120 字符逐一比对；⑤decreto 四卡 head/topics/zh 与快照实测条文对照；⑥四面一致性：manifest/topics_index/validation_report/catalog 的卡数、条数、主题映射相互比对（发现 catalog topics 残留）；⑦F4 断言面全量 grep（14 卡 source_via、report limitations/norms.retrieved_via、catalog unreachable/planalto_note vs 新 narrative）；⑧validation_report.files_inventory 20 文件 hash 复算；⑨items md 关键行核对（119/130/9 条/14 张/502 上下文）。producer 脚本 0 次运行、本轮 0 网络请求。",
+      "checks": {
+        "unchanged_collection_layer": "pass（2 快照/2 提取文本/2 收据 SHA256 与 DS-06-review-1 fingerprints 逐一相同：180ceb74…/3345f7f7…/53bfb7cc…/9db48e06…/541c22cd…/cc7a921d…——未重下载）",
+        "F1_cdc_art18_real_text": "pass（卡 head 首段=『Art. 18. Os fornecedores de produtos de consumo duráveis ou não duráveis respondem solidariamente pelos vícios de qualidade ou quantidade…』=快照真实 art.18；chunk 3,005 字符；markers 0=独立扫描 0；head_match=true。Lei 7.347/1985 引用文本已不再进入卡片）",
+        "F2_markers_and_part_judgment": "pass（14 卡 markers 数组与审者独立宽容扫描逐项相等：art6=4[Redação 12.741/2012 + Incluído 14.181/2021×3]、art33=1[11.800/2008]、art39=6[8.884/1994×3、9.008/1995、9.870/1999、13.425/2017]、其余 7 卡 0；art6 2018=part（≤2018 1 处已有效；>2018 3 处不得倒灌）+elements_added_after_2018=3；art33/39 yes 的 last 年份 2008/2017 正确。cosmetic：markers[].law 尾逗号『Lei 11.800,』不改判定）",
+        "F1_F2_split_integrity": "pass（独立重切分：CDC 130 distinct keys=119 本体（1º..119 无缺失、无外来 base key）+11 后缀（42-A、54-A..54-G、104-A..104-C）；Decreto 排除 art.8º 引用块『Art. 10.』后恰 9 条（1º..9º））",
+        "F3_decreto_four_cards_semantics": "pass with residual（14 卡本体语义正确：decreto_art1=适用范围、art2=信息披露义务本体（head=『devem disponibilizar…as seguintes informações』）、art3=compras coletivas、art4=电子客服（head=『Para garantir o atendimento facilitado…』）；head_match 14/14。残留见 RF2：catalog coverage.topics 未同步）",
+        "RF2_catalog_topics_stale": "FAIL（阻断残留：catalog DS-06 coverage.topics 仍为旧 19 主题映射——『客服/投诉』→[decreto_art3]（应为 decreto_art4）、『网购信息披露』→[decreto_art1]（应为 decreto_art2）、『商品描述』→[decreto_art1]（应为 decreto_art2）、『电商服务』→[decreto_art3]（应为 decreto_art4）、缺『团购（compras coletivas）』『适用范围（电商）』两主题、『 abusivas 商业行为』仍带前导空格；与 manifest/topics_index/validation_report 的 21 主题新映射逐一不等（实测 topics_manifest==topics_index==report 但 !=catalog）。items §3『主题索引…四面一致（…catalog）』声称不实。旧错误条号映射在 catalog 索引面继续存活——恰为 F3 指认的传播面）",
+        "F4_new_narrative_fields": "pass（acquisition_index：narrative=按收据 live_attempt 如实生成+unreachable=[]+live_attempts 字段；validation_report.live_attempts_and_narrative 同；items §1 表列 live 200 且『SSL 失败与 HTTP 80 502——历史观测，非本轮实测』标注正确；catalog limitations_summary[0] 已改新叙事）",
+        "RF1_stale_ssl_502_assertions": "FAIL（阻断残留：①14 张卡 source_via 全部仍为『web.archive.org 官方页快照 …（Planalto live 拦截/不可达：已如实记录；未绕过）』——M4 修复要求原文点名『12 卡 source_via』，未改；②validation_report.limitations[0] 仍为『Planalto live 拦截/不可达（SSL/502，如实记录）…』；③validation_report.norms[].retrieved_via ×2 仍为『（Planalto live 拦截/不可达：已如实记录；未绕过）』；④catalog DS-06 coverage.unreachable 仍为 SSL/10054+『HTTP 80』502 两条硬断言；⑤catalog provenance_notes.planalto_live_blocked 仍为『HTTPS SSL 失败/HTTP 502（未绕过）…』。以上与同产物 narrative（live 200）同文件自相矛盾；本轮 F4 验收标准『叙事与收据一致、无 502/SSL 硬编码断言』未满足）",
+        "F5_decreto_count_nine": "pass（manifest.norms=9、validation_report.norms=9、catalog verified_scale.articles_parsed.decreto=9（附 decreto_note）、items §2『Decreto：9 条』；引用块 Art.10. 不计；2 收据原件未动（hash 未变）。备注 N3：『收据保留原计数并附校正说明字段』中校正字段（restore_receipts 内存 articles_count_correction_note）未持久化到任何产物——声称与产物有小偏差）",
+        "cdc_130_count_new_baseline": "pass with remark（130 为真实统计：独立重切分 130 distinct keys=119 本体+11 后缀；manifest/report/catalog/items 四面一致采用。备注 N1：组成说明漏 42-A——items §2 与 catalog cdc_composition 写『主体 art.1º–119 + 新增字母条款 54-A..54-G、104-A..104-C』=119+7+3=129≠130，实测后缀 keys 另含 42-A（Lei 14.181/2021 插入）共 11 个；数值对、枚举漏一）",
+        "counts_and_inventory": "pass（cards 盘面 14=manifest 14=topics_index 14=catalog 14；CDC 130/Decreto 9 四面一致；validation_report.files_inventory 20/20 bytes+SHA256 复算相符）",
+        "items_doc_sync": "pass with remark（§1 新叙事表、§2 130/9+首现锚定、§3 14 卡表逐卡与卡盘面一致、§5 局限、§6 流程如实；残留：§3『四面一致』因 RF2 不实、§2/组成漏 42-A 见 N1、§2『附校正说明字段』见 N3）",
+        "reviewer_writes_only": "pass（本轮仅重写 docs/data_sources/reviews/06_consumer_law_review.json：review_history[0] 逐字保留 DS-06-review-1 原对象；未改 .md/任何 producer 产物/catalog/checklist/HANDOFF；未启动 07）"
+      },
+      "sources": [
+        {
+          "url": "data/external/br_consumer_law/snapshots/（本地快照 2 份+提取文本 2 份）",
+          "slug": "local_snapshots",
+          "live_status": null,
+          "verification": "hash 与 DS-06-review-1 锁定值逐一相同（本轮按指示未重下载）；独立重切分/标记扫描均基于该快照文本"
+        },
+        {
+          "url": "data/external/br_consumer_law/receipts/（2 收据原件）",
+          "slug": "local_receipts",
+          "live_status": null,
+          "verification": "hash 未变（541c22cd…/cc7a921d…）；live_attempt={200,null}/{200,'http_200_len_16589'} 为 F4 新叙事的事实基准；F5 原计数 10 保留于收据本体"
+        }
+      ],
+      "fingerprints": {
+        "unchanged_vs_review1": {
+          "data/external/br_consumer_law/snapshots/cdc_lei_8078_1990.html": "173,334B/180ceb74656c65415fb58a4e7793826304f5021d13348742f7fe3f43ec57b17e",
+          "data/external/br_consumer_law/snapshots/cdc_lei_8078_1990_text.txt": "117,528B/3345f7f7f5db7dfed8011dc39a6e4aae66e7f2ae2e299bb2a67e0129153f9634",
+          "data/external/br_consumer_law/snapshots/decreto_7962_2013.html": "18,624B/53bfb7cc7594ed6ce3b4d3494daf4e082405489368ad401d42c8ee78bdd4b596",
+          "data/external/br_consumer_law/snapshots/decreto_7962_2013_text.txt": "7,277B/9db48e06b0ea02c038d7e05a53a410409552de662e53873ac1df41f00349e2b2",
+          "data/external/br_consumer_law/receipts/cdc_lei_8078_1990.receipt.json": "1,441B/541c22cd56ff146f9e234aedeaa7dbde252b8179668976f23083fb59334db4ed",
+          "data/external/br_consumer_law/receipts/decreto_7962_2013.receipt.json": "1,498B/cc7a921dc030d806ed5f019961e53b06fc86eac887a1de1e2d24f2d84b0526a2"
+        },
+        "rebuilt_this_round_independently_hashed": {
+          "data/external/br_consumer_law/validation_report.json": "11,851B/53f95e6095a119a81b18acd584af5b1fbbd78d0670e31b42f1e4b045d13db301",
+          "data/external/br_consumer_law/acquisition_index.json": "871B/875d20d786b9a18ea12e316b302219cc645dee8c96a02709855e919ff38095f0",
+          "docs/data_sources/items/06_consumer_law.md": "5,877B/28971d02f294d7460f312242d177b0b3234f5b73707e7692c0c783c1c95c8092",
+          "scripts/data_collection/06_consumer_law.py": "28,194B/7dc22e56ce511263ec064eb97fe1768d55e04be967dc6677d6920ab6e64eb3dc",
+          "docs/data_sources/catalog.json": "61,619B/f99e9e3e149a42a0c1b7a95137d2132a3cf610e9ac419a9d82d72544296552c1"
+        },
+        "cards_14_inventory_verified": "validation_report.outputs.files_inventory 含 14 卡+2 快照+2 提取文本+2 收据+topics_index(1,310B/ec188519…)+manifest(2,366B/d099b218…) 共 22 清单项（20 物理文件+目录内重复项按路径计），审者复算 20/20 物理文件 bytes+SHA256 相符"
+      },
+      "recomputed": {
+        "unchanged_layer_hash_match": "6/6",
+        "inventory_hash_match": "20/20",
+        "cards_head_match": "14/14",
+        "cards_markers_equal_independent_scan": "14/14（marker 全文+年份逐项相等）",
+        "cdc_keys_independent": "130=119 本体+11 后缀（42-A、54-A..G、104-A..C）；base 无缺失无外来",
+        "decreto_keys_after_excl10": "9（1º..9º）",
+        "four_surface_consistency": "cards 14/条数 130·9/manifest==topics_index==report 一致；catalog topics 不一致（RF2）",
+        "network_requests_this_round": 0,
+        "producer_script_runs_this_round": 0,
+        "blocking_findings": 2,
+        "non_blocking_findings": 5
+      },
+      "findings": [
+        {
+          "id": "RF1",
+          "severity": "blocking",
+          "title": "F4 残留：14 卡 source_via 与 validation_report.limitations/norms.retrieved_via、catalog unreachable/planalto_note 仍为 SSL/502 旧硬断言",
+          "observed_claims": [
+            "M4 修复声称：获取叙事按收据 live_attempt 生成；本轮验收标准：叙事与收据一致、无 502/SSL 硬编码断言"
+          ],
+          "independent_facts": [
+            "14 张卡 source_via 全部=『web.archive.org 官方页快照 …（Planalto live 拦截/不可达：已如实记录；未绕过）』（卡盘面逐一实测）——M4 修复要求原文点名『12 卡 source_via』",
+            "validation_report.limitations[0]=『Planalto live 拦截/不可达（SSL/502，如实记录）…』；validation_report.norms[].retrieved_via ×2 同叙事",
+            "catalog DS-06 coverage.unreachable=[SSL/10054, HTTP 80 502] 两条硬断言；provenance_notes.planalto_live_blocked=『HTTPS SSL 失败/HTTP 502（未绕过）…』",
+            "同文件新增面（live_attempts_and_narrative/acquisition_index.narrative/items §1/catalog limitations_summary[0]）已如实 live 200——新叙事与旧断言同产物并存、互相矛盾"
+          ],
+          "impact": "以『如实记录』自居的旧断言仍存活于主要断言面（卡 source_via 为每卡必备字段，下游按卡引用即读到）；F4 验收标准未满足。最小修复：上述五处改为按收据 live_attempt 的新叙事（或统一引用 LIVE_NARRATIVE/历史观测标注），重建后重审。"
+        },
+        {
+          "id": "RF2",
+          "severity": "blocking",
+          "title": "F3 残留：catalog coverage.topics 仍为旧 19 主题映射，与 21 主题新映射四面不一致",
+          "observed_claims": [
+            "M3 修复声称：四面索引（topics_index/manifest/validation_report/catalog）一致更新；items §3：『主题索引（21 主题）四面一致（manifest/topics_index/validation_report/catalog）』"
+          ],
+          "independent_facts": [
+            "catalog DS-06 coverage.topics 实测仍为 19 键旧映射：『客服/投诉』→[decreto_art3]（团购条款）、『网购信息披露』→[decreto_art1]（适用范围条款）、『商品描述』→[decreto_art1]、『电商服务』→[decreto_art3]（客服条款）；缺『团购（compras coletivas）』『适用范围（电商）』；『 abusivas 商业行为』带前导空格",
+            "manifest.topics==topics_index.topics==validation_report.topic_coverage==21 键新映射（decreto_art2 承接披露、decreto_art4 承接客服）——实测三者相等、与 catalog 不等",
+            "catalog coverage.cards（14 卡 topics 字段）已同步新映射——即 catalog 内 cards 段与 topics 段自相矛盾"
+          ],
+          "impact": "旧错误条号映射在 catalog 索引面继续存活（『客服/投诉』仍指向团购条款卡）；M3『四面一致更新』未完成，items §3 声称不实。最小修复：catalog coverage.topics 替换为 21 键新映射（与 topics_index 逐键一致），items §3 声称随之成立。"
+        },
+        {
+          "id": "N1",
+          "severity": "non_blocking_correction",
+          "title": "CDC 130 组成说明漏 42-A",
+          "independent_facts": [
+            "items §2 与 catalog cdc_composition：『主体 art.1º–119 + 新增字母条款 54-A..54-G、104-A..104-C』=119+7+3=129≠130；实测后缀 keys 另含 42-A（Lei 14.181/2021 插入条文），共 11 个后缀 key"
+          ],
+          "impact": "数值 130 正确、组成枚举漏一，与自身数值不自洽；建议补 42-A。"
+        },
+        {
+          "id": "N2",
+          "severity": "non_blocking_correction",
+          "title": "decreto_art1 卡 zh 第二句残留引用块内容",
+          "independent_facts": [
+            "zh『将 arts.2º/3º/9º 规定的义务适用于电子商务（零售/其他形式的网络交易）』来自 art.8º 引用块（Decreto 5.903 插入条款 Art.10 Parágrafo único）的表述，非 art.1º 文本；art.1º 本体=三类 aspectos（informações claras/atendimento facilitado/arrependimento）。主题字段与定性（适用范围）已正确"
+          ],
+          "impact": "F3 本体（义务错挂）已闭合，此为释义精度残留；建议改为三类 aspectos 表述。"
+        },
+        {
+          "id": "N3",
+          "severity": "remark",
+          "title": "『收据保留原计数并附校正说明字段』未持久化",
+          "independent_facts": [
+            "收据原件未动（hash 未变，F5 要求之一 ✓）；articles_count_receipt_original/articles_count_correction_note 仅存在于 restore_receipts 内存 dict，未写入收据、validation_report.norms（字段提取为固定 key 列表）或 manifest——校正说明实际未落盘于任何产物"
+          ],
+          "impact": "声称与产物小偏差；计数 9 本身已在四面落盘。建议把校正说明并入 validation_report.norms 或 items §2 即可。"
+        },
+        {
+          "id": "N4",
+          "severity": "remark",
+          "title": "cosmetic 残留",
+          "independent_facts": [
+            "markers[].law 尾逗号（『Lei 11.800,』『Lei 13.425,』，law 正则含逗号）；CARD_SELECTION/cdc_art39 卡 topics『 abusivas 商业行为』前导空格与『客服骚扰』映射（review-1 F7）未改——均不在本轮 F1–F5 验收范围"
+          ],
+          "impact": "不影响判定；随下次触碰顺手清理。"
+        },
+        {
+          "id": "N5",
+          "severity": "remark",
+          "title": "脚本 docstring 与新叙事不一致",
+          "independent_facts": [
+            "06_consumer_law.py 顶部 docstring 仍写『直连被拒（SSL/connection reset、http 502——如实记录，未绕过）』（第 5–7 行），与 LIVE_NARRATIVE（本轮 live 200）矛盾"
+          ],
+          "impact": "代码注释面非交付断言面；随 RF1 修复顺手同步。"
+        }
+      ],
+      "blocking_findings": [
+        "RF1",
+        "RF2"
+      ],
+      "minimal_fixes_named_not_applied": [
+        {
+          "id": "M-R1",
+          "file": "scripts/data_collection/06_consumer_law.py（cards source_via 与 report 生成面）+ 14 张卡 + validation_report",
+          "fix": "RF1：卡 source_via 改为按收据 live_attempt 生成的新叙事（如『Planalto live HTTPS 200（本轮实测，收据 live_attempt）；解析正文使用 Wayback 快照 <ts> 作为版本边界』）；validation_report.limitations[0] 与 norms[].retrieved_via 同步；重建卡与报告"
+        },
+        {
+          "id": "M-R2",
+          "file": "docs/data_sources/catalog.json DS-06 coverage.topics",
+          "fix": "RF2：coverage.topics 替换为 21 键新映射（与 knowledge/staging/business/br_consumer_law/topics_index.json 逐键一致）"
+        },
+        {
+          "id": "M-R3",
+          "file": "items §2/catalog cdc_composition/decreto_art1 卡 zh（可选一并）",
+          "fix": "N1/N2：130 组成补 42-A；decreto_art1 zh 改三类 aspectos 表述；N3 校正说明落盘到 validation_report.norms 或 items §2"
+        }
+      ],
+      "boundary": {
+        "checked": "未变层 6 文件 hash；14 卡 head/markers/2018 判定与独立重切分+宽容扫描逐项比对；decreto 四卡语义与快照条文对照；四面一致性（卡数/条数/主题映射）；F4 断言面全量 grep；inventory 20 文件 hash 复算；items/catalog 关键声称核对",
+        "not_checked": "未重审原始快照内容与未选中条文卡片（hash 未变，review-1 结论沿用）；未联网；未运行 producer 脚本（validate-only 会再生产物）；不审 DS-01–05；不启动 07",
+        "impact_of_not_checked": "本轮全部判定建立在 hash 未变的 review-1 独立实测与本轮文件现状独立重算之上；未运行脚本不影响判定"
+      },
+      "reviewer_writes_only": [
+        "docs/data_sources/reviews/06_consumer_law_review.json"
+      ],
+      "temp_verification_scripts_location": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\ds06_review（verify_round4.py、round4_out.json 及组装脚本）",
+      "gate": "本项本轮 verdict=fail（DS-06-review-2）：F1/F2/F3 本体/F5 修正经独立重算全部成立，未变层 hash 未变；残留阻断 2 项——RF1（SSL/502 旧硬断言仍存活于 14 卡 source_via、validation_report.limitations[0]/norms[].retrieved_via、catalog unreachable/planalto_note，与同产物新叙事自相矛盾）与 RF2（catalog coverage.topics 旧 19 主题映射未同步 21 键新映射，『客服/投诉→decreto_art3』等旧错挂在索引面继续存活）。请 producer 按 M-R1/M-R2（及可选 M-R3）修正后重新送审；审批者未代改任何产物、未自行修正后通过。修正重审通过前 root 不得开始第 07 项。本通过/退回仅适用于 review_history[0]（review-1）与本轮 fingerprints 所列 hash 范围；任何被审文件变化后原结论不得自动沿用。",
+      "history_dedup_note": "review_history[0]=DS-06-review-1 完整原对象（verdict=fail 及全部字段逐字保留，其内部 review_history=[] 为原样）；本顶层对象为 DS-06-review-2，不再向更深层嵌套复制。"
+    },
+    {
+      "item_id": "DS-06",
+      "verdict": "fail",
+      "verdict_detail": "退回修正（DS-06-review-3 增量复审：核验 producer 针对 DS-06-review-2 RF1/RF2 的第二轮修正）。RF2 闭合 ✓——catalog DS-06 coverage.topics 已替换为 21 键新映射，四面逐键相等（manifest==topics_index==validation_report==catalog，实测各 21 键），『客服/投诉』→decreto_art4、『网购信息披露』/『商品描述』→decreto_art2、『电商服务』→decreto_art4、『团购（compras coletivas）』→decreto_art3、『适用范围（电商）』→decreto_art1，前导空格键已清理；items §3『四面一致』声称随此成立。RF2 所指五处之外主体断言面亦已改 ✓——14/14 卡 source_via 全部改为『Planalto live HTTPS 200（本轮实测…）；解析正文使用 Wayback 官方页快照 <ts> 作为版本边界』（grep『拦截/不可达』0 命中）；validation_report.limitations[0] 改为按收据 live_attempt 的新叙事（历史观测标注）、norms[].retrieved_via ×2 同步；catalog coverage.unreachable 键已删除（null）；provenance_notes.planalto_live_blocked 改为『（RF1 更正）本轮 live HTTPS 实测两次 200…采集前探测的 SSL/HTTP 80 502 为历史观测、非本轮实测』；acquisition_index unreachable=[]/narrative/live_attempts 如实。回归检查通过：inventory 20/20 hash 复算相符；14 卡 head_ok/markers_eq 全部 true（markers 与审者独立宽容扫描逐项相等：art.6=4[2012,2021×3]/part+elem2018=3、art.33=1[2008]、art.39=6[1994×3,1995,1999,2017]）；CDC 130（=119 本体+11 后缀：42-A、54-A..54-G、104-A..104-C）/Decreto 9 四面一致未回归。但本轮 F4 验收标准（『叙事与收据一致、无 502/SSL 硬编码断言』）仍有一处未闭合：**RF3（阻断）——catalog DS-06 provider 字段仍为『Planalto（巴西总统府官方法律文本库）；经 Internet Archive 官方页快照获取（live SSL/502 如实记录）』**：无『历史观测』标注的 live SSL/502 硬断言，与同条目已修正的 provenance_notes/live_narrative 及收据 live_attempt（两 norm 均 200）直接矛盾——该字段为条目身份声明，下游按条目引用即读到旧断言；此为 review-2 RF1 五处清单之外的同性质残留（审者上轮 grep 面未覆盖 provider 字段，本轮断言面全量上下文抽查补获）。另有登记面计数残留 **N6（非阻断）——catalog format 字段仍写『条款卡×12（art. 级）』**（全 catalog 唯一 ×12），实际 14 卡（verified_scale.cards=14、coverage.cards=14、manifest/topics_index=14、items §3『14 张』）——过时计数与自身 verified_scale 矛盾。非阻断项 N1（CDC 130 组成说明漏 42-A，items §2 与 catalog cdc_composition 均未补）、N2（decreto_art1 zh 残留引用块表述）、N3（『收据附校正说明字段』仍未持久化——report.norms 无 correction 字段）、N4（law 尾逗号等 cosmetic）、N5（脚本 docstring 第 5–7 行仍写『直连被拒（SSL/connection reset、http 502——如实记录）』）维持非阻断并如实记录。修正 RF3（provider 字段新叙事）后重审；本结论仅适用于 fingerprints 锁定 hash。",
+      "current_review_id": "DS-06-review-3",
+      "review_id": "DS-06-review-3",
+      "reviewer": "原生 hub 派发的独立 pro 子代理（job hub-8-mx6846tb；session session-6cf02404-3c45-4718-8d37-569229b976b2；tier=pro / provider=yijing / model=glm-5.3-flash，身份以亲自读取的原生收据 docs/data_sources/runtime/06_pro_review_dispatch.json 为准）——与 DS-06-review-1/2 同一独立审查会话，非采集者/root/producer",
+      "reviewer_role": "独立真实性审批者（增量复审：核验 RF1/RF2 第二轮修正与当前文件；不重审原始数据、不做新工程功能、不启动 07）",
+      "reviewer_channel": "native pro",
+      "reviewer_session_id": "session-6cf02404-3c45-4718-8d37-569229b976b2",
+      "reviewer_job_id": "hub-8-mx6846tb",
+      "review_date": "2026-12-02T23:14:30+08:00",
+      "policy": "docs/data_sources/review_policy.md",
+      "scope": "仅 RF1/RF2 修正的增量核验：14 张卡 source_via、validation_report（limitations/norms.retrieved_via/topic_coverage/inventory）、acquisition_index、manifest/topics_index、catalog DS-06 条目（topics/provider/format/unreachable/provenance_notes）、items §3 声称；未变层 hash 核对（不重下载）。不改任何 producer 产物（本轮仅重写本 JSON，review_history=[review-1, review-2] 原样保留）。",
+      "method": "独立重算（脚本在 C:\\Users\\Administrator\\AppData\\Local\\Temp\\ds06_review，未改被审文件、未运行 producer 脚本、0 网络请求）：①11 文件 hash 对照 review-2 锁定值判定变化面（6 变 5 未变）；②inventory 20/20 复算；③自写切分器（完整 key+首现锚定）+宽容标记扫描独立重切分两 norm，14 卡 head/markers/2018 判定逐项比对；④四面主题映射逐键相等性实测；⑤catalog DS-06 断言面全量上下文抽查（SSL×4/502×5 每处上下文定性：历史观测标注 vs 裸断言）——由此补获 provider 字段残留；⑥catalog 全库 grep ×12；⑦非阻断项 N1–N5 现状核对。",
+      "checks": {
+        "changed_vs_unchanged_layers": "pass（变化 6：validation_report 12,262B/deab5ea2…、acquisition_index 871B/abcd41d2…、脚本 28,877B/efcdd619…、catalog 62,499B/cabceeb5…、manifest 2,366B/127b0e1a…、topics_index 1,310B/a00ced01…；未变 5：items 28971d02…、2 快照、2 收据——收据/快照 hash 与 review-1/2 锁定值逐一相同）",
+        "RF2_catalog_topics_fixed": "pass（catalog coverage.topics=21 键且与 manifest/topics_index/validation_report 逐键相等（实测 4×21）；新映射 decreto_art4 承接『客服/投诉』『电商服务』、decreto_art2 承接『网购信息披露』『商品描述』、decreto_art3=『团购（compras coletivas）』、decreto_art1=『适用范围（电商）』；前导空格键已清理；coverage.cards 14 卡 topics 与卡盘面一致；items §3 声称成立）",
+        "RF1_card_source_via_fixed": "pass（14/14 卡 source_via=新叙事，『拦截/不可达』0 命中；head_ok 14/14、markers_eq 14/14、2018 判定无回归）",
+        "RF1_report_and_index_fixed": "pass（validation_report.limitations[0]=按收据 live_attempt 新叙事+历史观测标注；norms[].retrieved_via ×2 新叙事；live_attempts_and_narrative 不变且如实；acquisition_index narrative/live_attempts/unreachable=[] 如实）",
+        "RF1_catalog_unreachable_provenance_fixed": "pass（coverage.unreachable 键已删除；provenance_notes.planalto_live_blocked=『（RF1 更正）本轮 live HTTPS 实测两次 200…采集前探测的 SSL/HTTP 80 502 为历史观测、非本轮实测』）",
+        "RF3_provider_field_stale_assertion": "FAIL（阻断残留：catalog DS-06 provider 字段=『Planalto（巴西总统府官方法律文本库）；经 Internet Archive 官方页快照获取（live SSL/502 如实记录）』——无『历史观测』标注的 live SSL/502 硬断言，与同条目 provenance_notes/live_narrative（live 200、历史观测标注）及收据 live_attempt（两 norm 均 200）直接矛盾；本轮 F4 验收标准『无 502/SSL 硬编码断言』在该字段未满足。最小修复：provider 改为按收据的新叙事（如『Planalto 官方文本库；本轮 live HTTPS 200（收据 live_attempt），解析正文使用 Wayback 官方页快照 2025-01 作为版本边界；采集前 SSL/502 观测为历史记录』））",
+        "N6_format_field_stale_count": "remark→非阻断修正项（catalog DS-06 format 字段仍写『条款卡×12（art. 级）』——全 catalog 唯一 ×12，实际 14 卡；verified_scale.cards/coverage.cards/manifest/topics_index/items 均 14。描述字段过时计数，与自身 verified_scale 矛盾；随 RF3 顺手同步为 ×14）",
+        "regression_checks": "pass（CDC 130/Decreto 9 四面一致未回归；cards_2018_applicability 14 条未回归；topic_coverage 21 键未回归；inventory 20/20；快照/收据/items hash 未变）",
+        "nonblocking_items_status": "记录（N1 未修：items §2/catalog cdc_composition 130 组成仍漏 42-A；N2 未修：decreto_art1 zh 仍为『将 arts.2º/3º/9º 规定的义务适用于电子商务（零售/其他形式的网络交易）』；N3 未修：校正说明字段仍未持久化（report.norms 无 correction/original 字段）；N4 未修：markers[].law 尾逗号、art39『客服骚扰』映射与 zh 残留（review-1 F7）；N5 未修：脚本 docstring 仍含『直连被拒（SSL/connection reset、http 502——如实记录）』。均维持非阻断、如实记录）",
+        "reviewer_writes_only": "pass（本轮仅重写 docs/data_sources/reviews/06_consumer_law_review.json：review_history=[review-1, review-2] 原样保留；未改 .md/任何 producer 产物/catalog/checklist/HANDOFF；未启动 07）"
+      },
+      "sources": [
+        {
+          "url": "data/external/br_consumer_law/（本地证据：2 快照+2 提取文本+2 收据）",
+          "slug": "local_evidence",
+          "live_status": null,
+          "verification": "hash 与 review-1/2 锁定值逐一相同（本轮 0 网络请求，按指示未重下载）；14 卡重验与独立切分/扫描均基于该快照文本"
+        },
+        {
+          "url": "docs/data_sources/catalog.json（DS-06 条目）",
+          "slug": "catalog_ds06",
+          "live_status": null,
+          "verification": "本轮变化文件（62,499B/cabceeb5…）；topics 已同步 21 键、unreachable 键删除、planalto_live_blocked/provenance 已改新叙事；残留 provider 字段硬断言与 format ×12 由全量上下文抽查捕获"
+        }
+      ],
+      "fingerprints": {
+        "unchanged_since_review1_2": {
+          "data/external/br_consumer_law/snapshots/cdc_lei_8078_1990.html": "173,334B/180ceb74656c65415fb58a4e7793826304f5021d13348742f7fe3f43ec57b17e",
+          "data/external/br_consumer_law/snapshots/cdc_lei_8078_1990_text.txt": "117,528B/3345f7f7f5db7dfed8011dc39a6e4aae66e7f2ae2e299bb2a67e0129153f9634",
+          "data/external/br_consumer_law/snapshots/decreto_7962_2013.html": "18,624B/53bfb7cc7594ed6ce3b4d3494daf4e082405489368ad401d42c8ee78bdd4b596",
+          "data/external/br_consumer_law/snapshots/decreto_7962_2013_text.txt": "7,277B/9db48e06b0ea02c038d7e05a53a410409552de662e53873ac1df41f00349e2b2",
+          "data/external/br_consumer_law/receipts/cdc_lei_8078_1990.receipt.json": "1,441B/541c22cd56ff146f9e234aedeaa7dbde252b8179668976f23083fb59334db4ed",
+          "data/external/br_consumer_law/receipts/decreto_7962_2013.receipt.json": "1,498B/cc7a921dc030d806ed5f019961e53b06fc86eac887a1de1e2d24f2d84b0526a2",
+          "docs/data_sources/items/06_consumer_law.md": "5,877B/28971d02f294d7460f312242d177b0b3234f5b73707e7692c0c783c1c95c8092"
+        },
+        "changed_this_round_independently_hashed": {
+          "data/external/br_consumer_law/validation_report.json": "12,262B/deab5ea2084d76448e0057477f00ae63a8d1fba72f6cbe484a57176d7e9164b8",
+          "data/external/br_consumer_law/acquisition_index.json": "871B/abcd41d281f51f6f240e4b1bd6c90ceed0aa5ae985edfc9d781d3ff7d315dbca",
+          "scripts/data_collection/06_consumer_law.py": "28,877B/efcdd61935c6ac53d0c148f8d22c3aa6a63df7ed48a5ffe5e594c4fc9a499d2f",
+          "docs/data_sources/catalog.json": "62,499B/cabceeb5d0b20549b3e92048e1121c0bacab7afa7feff7e732b3687f08998c5d",
+          "knowledge/staging/business/br_consumer_law/manifest.json": "2,366B/127b0e1a2732d27ece3b3dcc163d285430d77b9c0240bf993c1d67e3bdcdfe14",
+          "knowledge/staging/business/br_consumer_law/topics_index.json": "1,310B/a00ced01bc9d09befb42c35de4c5b41f2247592d96ee8b2237faa7fc47100f1e"
+        },
+        "cards_14_new_inventory_verified": "14 卡全部重写，新 hash 见 validation_report.outputs.files_inventory（审者复算 20/20 物理文件 bytes+SHA256 相符，含 cdc_art18=c636dcc2…/cdc_art6=111240a1…/decreto_art1=677977d4… 等）",
+        "dispatch_receipt": "docs/data_sources/runtime/06_pro_review_dispatch.json：hub-8-mx6846tb / session-6cf02404-3c45-4718-8d37-569229b976b2 / tier=pro"
+      },
+      "recomputed": {
+        "unchanged_hash_match": "7/7（含 items）",
+        "inventory_hash_match": "20/20",
+        "cards_head_markers_2018": "14/14 全部相符（art.6=4/part/elem2018=3；art.33=1[2008]；art.39=6[last2017]）",
+        "cdc_keys": "130=119 本体+11 后缀（42-A、54-A..G、104-A..C）",
+        "decreto_keys": "9（1º..9º；引用块 Art.10. 不计）",
+        "topics_four_surface_equal": "4×21 逐键相等（manifest/topics_index/validation_report/catalog）",
+        "ssl_502_context_audit_catalog": "9 命中逐处定性：8 处为历史观测标注语境 ✓；1 处 provider 字段为无标注裸断言（RF3）",
+        "network_requests_this_round": 0,
+        "producer_script_runs_this_round": 0,
+        "blocking_findings": 1,
+        "non_blocking_findings": 6
+      },
+      "findings": [
+        {
+          "id": "RF3",
+          "severity": "blocking",
+          "title": "F4 残留Ⅱ：catalog DS-06 provider 字段仍为『live SSL/502 如实记录』裸断言",
+          "observed_claims": [
+            "本轮验收标准：叙事与收据一致、无 502/SSL 硬编码断言（review-2 RF1 的延续）"
+          ],
+          "independent_facts": [
+            "catalog DS-06 provider 字段实测=『Planalto（巴西总统府官方法律文本库）；经 Internet Archive 官方页快照获取（live SSL/502 如实记录）』——无『历史观测』标注",
+            "收据 live_attempt（本轮事实基准）：cdc={200,null}、decreto={200,'http_200_len_16589'}——live 均 200",
+            "同条目已修正面：coverage.unreachable 键删除、provenance_notes.planalto_live_blocked=『（RF1 更正）…历史观测、非本轮实测』、limitations_summary[0]=『live 本轮 200…』——provider 字段与其直接矛盾",
+            "审者本轮对 catalog DS-06 全条目 SSL×4/502×5 逐处上下文定性：其余 8 处均为历史观测标注语境，唯一裸断言即 provider 字段（review-2 RF1 五处清单外、上轮 grep 面未覆盖处）"
+          ],
+          "impact": "条目身份字段对下游以『如实记录』口径传播与收据矛盾的旧断言；F4 验收标准未满足。最小修复：provider 改为按收据的新叙事并保留历史观测标注（一句即可），随重建落盘。"
+        },
+        {
+          "id": "N6",
+          "severity": "non_blocking_correction",
+          "title": "catalog format 字段『条款卡×12』过时计数（实际 14）",
+          "independent_facts": [
+            "全 catalog 唯一 ×12；verified_scale.cards=14、coverage.cards=14、manifest/topics_index cards_total=14、items §3『14 张』"
+          ],
+          "impact": "描述字段与自身 verified_scale 矛盾；随 RF3 同步为 ×14。"
+        },
+        {
+          "id": "N1",
+          "severity": "non_blocking_correction",
+          "title": "CDC 130 组成说明漏 42-A（未修，持续）",
+          "independent_facts": [
+            "items §2 与 catalog cdc_composition 仍写『主体 art.1º–119 + 54-A..54-G、104-A..104-C』=129≠130；实测后缀 keys 另含 42-A（共 11 个）"
+          ],
+          "impact": "数值对、枚举漏一；建议补 42-A。"
+        },
+        {
+          "id": "N2",
+          "severity": "non_blocking_correction",
+          "title": "decreto_art1 卡 zh 第二句残留引用块表述（未修，持续）",
+          "independent_facts": [
+            "zh『将 arts.2º/3º/9º 规定的义务适用于电子商务（零售/其他形式的网络交易）』来自 art.8º 引用块（Decreto 5.903 Art.10 PU）表述；art.1º 本体=三类 aspectos；主题/定性已正确"
+          ],
+          "impact": "释义精度残留；建议改三类 aspectos 表述。"
+        },
+        {
+          "id": "N3",
+          "severity": "remark",
+          "title": "『收据附校正说明字段』仍未持久化（持续）",
+          "independent_facts": [
+            "report.norms 无 correction/original 字段（实测键清单）；校正说明仅存在于脚本内存"
+          ],
+          "impact": "声称与产物小偏差；计数 9 本身四面已落盘。"
+        },
+        {
+          "id": "N4",
+          "severity": "remark",
+          "title": "cosmetic 残留（持续）",
+          "independent_facts": [
+            "markers[].law 尾逗号（『Lei 11.800,』『Lei 13.425,』）；cdc_art39 topics『客服骚扰』映射与 zh『含 pressure/骚扰』（review-1 F7）未改——不在 F1–F5 验收范围"
+          ],
+          "impact": "不影响判定；随下次触碰顺手清理。"
+        },
+        {
+          "id": "N5",
+          "severity": "remark",
+          "title": "脚本 docstring 旧叙事（持续）",
+          "independent_facts": [
+            "06_consumer_law.py 第 5–7 行仍写『直连被拒（SSL/connection reset、http 502——如实记录，未绕过）』，与 LIVE_NARRATIVE 矛盾"
+          ],
+          "impact": "代码注释面非交付断言面；维持非阻断。"
+        }
+      ],
+      "blocking_findings": [
+        "RF3"
+      ],
+      "minimal_fixes_named_not_applied": [
+        {
+          "id": "M-R4",
+          "file": "docs/data_sources/catalog.json DS-06 provider 字段",
+          "fix": "RF3：provider 改为按收据 live_attempt 的新叙事（如『Planalto（巴西总统府官方法律文本库）；本轮 live HTTPS 200（收据 live_attempt），解析正文使用 Internet Archive 官方页快照 2025-01 作为版本边界；采集前 SSL/502 观测为历史记录、非本轮实测』）"
+        },
+        {
+          "id": "M-R5",
+          "file": "docs/data_sources/catalog.json DS-06 format 字段（可随 M-R4 一并）",
+          "fix": "N6：『条款卡×12』改『条款卡×14』；建议同批补 N1（组成加 42-A）"
+        }
+      ],
+      "boundary": {
+        "checked": "变化/未变分层 hash；14 卡 head/markers/2018 与独立重切分+宽容扫描逐项比对；四面主题映射逐键相等；catalog DS-06 断言面 SSL/502 逐处上下文定性；inventory 20/20；非阻断项 N1–N5 现状",
+        "not_checked": "未重审原始快照内容（hash 未变，review-1 结论沿用）；未联网；未运行 producer 脚本；不审 DS-01–05；不启动 07",
+        "impact_of_not_checked": "本轮判定建立在 hash 未变的既有独立实测与本轮文件现状独立重算之上"
+      },
+      "reviewer_writes_only": [
+        "docs/data_sources/reviews/06_consumer_law_review.json"
+      ],
+      "temp_verification_scripts_location": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\ds06_review（verify_round5.py、round5_out.json、组装脚本）",
+      "gate": "本项本轮 verdict=fail（DS-06-review-3）：RF2 闭合、RF1 五处清单全部修复、F1/F2/F3/F5 维持成立且无回归（14 卡全量重验、四面 21 键逐键相等、CDC 130/Decreto 9、inventory 20/20）；残留阻断 1 项——RF3（catalog provider 字段『live SSL/502 如实记录』裸断言，与收据 live 200 矛盾），另有非阻断 N6（format『条款卡×12』）与持续备注 N1–N5。请 producer 按 M-R4（必做）/M-R5（可一并）修正后重新送审；审批者未代改任何产物、未自行修正后通过。修正重审通过前 root 不得开始第 07 项。本结论仅适用于 review_history（review-1/2）与本轮 fingerprints 所列 hash 范围；任何被审文件变化后原结论不得自动沿用。",
+      "history_dedup_note": "review_history[0]=DS-06-review-1、[1]=DS-06-review-2 完整原对象逐字保留（各自内部 review_history 字段为原样嵌套）；本顶层对象为 DS-06-review-3。"
+    }
+  ]
+}

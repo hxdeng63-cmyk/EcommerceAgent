@@ -1,0 +1,6 @@
+对原 M4-02-review-1 退修做独立复审，保留第一轮历史，当前 review_id=M4-02-review-2。执行者已闭合 turn5；报告 v2 ready_for_review，不能以第一轮证据替代本轮实际验证。
+一、B-01：独立以实际 M4 app 跑当前 m4_m13_global.sql，与独立源 C03 exclusions 对照三个排除数；确认 delivered_total96478=base96470+8+0+0；代码断言真正覆盖三列和自洽式。审阅变更范围和18case当前复跑证据，不改冻结 oracle。
+二、独立复验 NB01 非空 fixture：使用生产者保留的 m4_probe_dml_dup / m4_probe_dml_uniq（operator只读确认各1真实nonce sentinel），真实app分别做匹配sentinel的DELETE及INSERT/UPDATE和WHERE1=0，结果/errno/实际数据前后对照。只用此非业务fixture，不碰实际text/map/仓库表，不重建账户或改权限。必须区分SQLGuard全拒、SELECT-only grants、引擎no-op OK。若出现任何真实行改变，阻断且通知root，不得放行后续corpus写入。
+三、报告v2/MD/generator/artifacts指纹一致，pre扫描22/post最终2的实际结果与hash链无循环；新M4私有配置secret只内存注册，不输出；必要检查自有Temp工具/公开工件秘密泄露。保留原M4-01 hold历史字节不变，以release marker判断已释放。
+四、NB02/03/04/05/06措辞按真实边界：64引用/62独立路径，默认系统元数据面限制准确，DW-REP-SCORE-001仍未修仓内MAX字段，仅M4正确绕过。三M4视图、两空元数据表、授权、旧D7六views、源数据/D6/D7保护哈希全部不变。只审本阶段，不开03、不写执行物/源码/全局docs。
+若本阶段全部阻断已实际解决，给pass；剩余非阻断应保留边界，不发明超范围要求。后续M4-03必须在装载前后重跑隔离fixture写权限回归；这一要求记录清晰。输出只在reviews/M4-02_review.json/.md，当前报告真实SHA绑定、保留上一轮历史，结束回合待root放行。

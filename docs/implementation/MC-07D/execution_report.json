@@ -1,0 +1,103 @@
+{
+  "stage": "MC-07D",
+  "artifact": "execution_report",
+  "authority": "producer (native DSH-pro author; same session as MC-07B2/07C)",
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "actual_turn": 4,
+  "producer_route": {"provider": "yijing", "model": "glm-5.4", "tier": "pro",
+                     "source": "per formal MC-07D task statement (nativePro yijing/glm-5.4); not verifiable in-kernel — root native job/modelSelection to confirm"},
+  "self_approved": false,
+  "ready_for_review": true,
+  "stopped_writing": true,
+  "signing_scope": "仅签本批新链（metric graph/bridge/planner/contract）与投影/专用 verifier 为可装配组件；不称已集成默认入口、不称 KB 兼容、不称全 V1",
+  "scope_verified": [
+    {"path": "docs/implementation/runtime/MC-07D_scope_and_ownership.json", "sha256": "3e6b12a649ec58e7404436b2711abdd03ea953f56c5f284eee165244767d83be", "match": true},
+    {"path": "docs/implementation/runtime/MC-07C_root_adoption.json", "sha256": "9e0996784da24534ce220b5a18f360c7646e510c7beb90537e60b05b2e98a219", "match": true}
+  ],
+  "write_scope": {
+    "new_files_only": ["agent/commerce/metric_contracts.py", "agent/commerce/metric_planner.py", "agent/commerce/metric_graph.py",
+                       "services/commerce_metric_bridge.py", "services/unified_metric_projection.py", "services/unified_metric_fact_guard.py",
+                       "tests/test_metric_chain_integration.py", "tests/test_metric_fact_guard.py", "prompt/commerce/metric_planner_system_v1.md"],
+    "new_dirs": ["docs/implementation/MC-07D/", "Temp/mc_author/MC-07D/"],
+    "immutable_witnesses_verified": 95, "immutable_witnesses_all_unchanged": true, "existing_source_modifications": [],
+    "untouched": ["agent/commerce/graph.py/nodes.py/graph_state.py/planner.py/schemas.py", "services/unified_fact_guard.py", "services/unified_commerce_adapter.py",
+                  "services/commerce_worker.py", "commerce_contracts/facade/reports/model", "agent/unified/*", "all registry20/query20/core8/m19 sources", "KB/READY/journal/root ledgers/old 48"],
+    "forbidden_actions_taken": "none (no DB write/DDL/DML/service/hosts/proxy/external search/KB/git; no managed guard edit or monkeypatch; no default activation)",
+    "application_model_http": "none (allow_application_model_http=false)：模型路径仅以真实 BoundedChargedCommerceModel + 受控 httpx 传输替身验证，不伪称真实 HTTP/LLM",
+    "fixtures": "Temp/mc_author/MC-07D/testfixture_chain、testfixture_guard（隔离副本，tearDown 删除，实测无残留）；tasks/ 为真实运行产物"
+  },
+  "interfaces_verified_before_assembly": {
+    "run_commerce_graph": "agent/commerce/graph.py（6565899f…）：(question_raw, task_id, *, runtime, planner, knowledge, checkpointer, thread_id, observer, cancel_check, fns, app, out_dir)；节点经 config.configurable 取 facade_ctx/runtime/planner/fns/run_record；产物写盘依赖 final.report+charts；decision 读 plan.chain/intent、report.status、versions；_entry_failed/_finalize 协议复用",
+    "planner_node": "agent/commerce/nodes.py：planner.plan_question(question_raw) → {status, plan, trace{counters,kb}, error}；KB 版本接缝对 kb_state=None 如实记局限；新路由产出同形 outcome，被旧节点原样消费（真实接上 planner 路由）",
+    "CommerceWorker": "services/commerce_worker.py：_default_runner→run_commerce_graph；_finish 按 TERMINAL_BY_DECISION（complete_verified/partial→succeeded，clarify→awaiting_clarification，unsupported/failed→failed，cancelled→cancelled）；result_ref=report.json>plan.json>decision.json；plan.json→plan_ref；reopen_checkpoint_state；本批报告形状与之兼容",
+    "BoundedChargedCommerceModel": "agent/unified/model.py：(budget: TurnBudget, child_task_id: ct_+16hex, deadline, model_override)；继承冻结 CommerceModel.draft_with_repair（至多一轮 repair）；每笔 HTTP 前扣账（单 child ≤2），BudgetExhausted 在发送前抛出零传输",
+    "FactRef/verify_fact": "services/unified_fact_guard.py：13 字段 dataclass；load_report 核 SHA/task；source_field 点路径+[i]；旧来源域（stats.cohort.*/M13）有白名单",
+    "route_sql": "旧图仅认 monthly_ops/logistics_bad_review；metric_registry20 → 'failed'（实测），故新链必须新编译 app，fns 不能掩盖"
+  },
+  "new_files_sha256": {
+    "agent/commerce/metric_contracts.py": "12fe5fc7fc68d751b3bacf4596a421834bf83873e1153056dcdf59723c5fecbb",
+    "agent/commerce/metric_planner.py": "44d151a74752c318cd6dea7624d1901266c8ea97d994cdfbaed40ba2fef3d12f",
+    "agent/commerce/metric_graph.py": "68b62d63a1cca84a34d4928ed0a8ca7e145fef88f1629fd824f3b182de8835e4",
+    "services/commerce_metric_bridge.py": "a515a2f0dcff2acfb5898fdb14d02038a2161937e4545f02fd8fb76ecbb31cde",
+    "services/unified_metric_projection.py": "0227321c1bf6c2cf521da5516b32b7348ef4bb4d29d328f22480cf4df83b8f2a",
+    "services/unified_metric_fact_guard.py": "bdc7d9291acab4bd42da3edc1bb89e34c4487f0044d309d9b00dfcee3e2f2feb",
+    "tests/test_metric_chain_integration.py": "5e6666794809f0ea600ddc3dba2190c8a05d55cfb137ce8bd43623841b721043",
+    "tests/test_metric_fact_guard.py": "1564023a989c9431d4cba9c9b0aa086432fb1f836bc385de04c227e97667a2b6",
+    "prompt/commerce/metric_planner_system_v1.md": "b87982e52831e109aeac16133bb44b99a79caf653442e863de56ec0434954dc1"
+  },
+  "design": {
+    "chain": "START → planner(旧 planner_node 复用) ─ready→ sql → analysis → validate → report → END；clarify/unsupported/failed→END；StateGraph 真实 compile(checkpointer)（graph_structure 实证 7 节点 10 边）",
+    "entry": "run_metric_graph(question, task_id, *, planner, runtime, checkpointer, thread_id, observer, cancel_check, out_dir, fns, connection_factory) → 旧 run_commerce_graph(app=新编译图, planner=新路由, fns={snapshot,require_same,metric_connection_factory})；绑定漂移在入口以旧 _entry_failed 同形落结构化 failed decision",
+    "bridge_binding": "commerce_metric_bridge：MC-07C adoption 文件 SHA（9e099678…）==常量、adoption.source_sha256_map==常量、registry20.py/query20.py/注册表 JSON/两测试文件实际字节==常量，再经已签 registry20 三方一致；任一漂移 → MetricBridgeRefused BINDING_DRIFT 于连接前（factory0）。快照=fns.snapshot（含 parent514 manifest/registry/backends/M19 binding；d6.active_data_version=父 DV），fns.require_same 逐键相等",
+    "sql_node": "execute_metric_plan：plan 结构化字段 → 绑定复核 → 已签 query20.query_metric（工厂逐调用透传）→ 原 envelope（+binding）",
+    "metric_surface_v1": "report.metric_surface：version/task_id/report_id(ms_+sha)/plan(metric_code/id/window/group/params)/registry(sha/root_scope/backends/adoptions)/parent/fact_binding/grain/window/params/unit/value_kind/multi_row/row_count/rows/coverage(M19 另报)/summary/display{ratio_is_percent:false,null_literal:null}/sql_sha256/provenance/m19{measure,theme,source,rules_sha,run_id,binding_sha,multi_label}/m10{policy,base_period_ym,series_window}/m11{denominator}/raw_query20_envelope（完整原信封）",
+    "validate_node": "live binding 字节复核 + 快照一致 + plan↔envelope↔surface 三方守恒 + provenance（rows/sql/raw 原样）+ M19 source=binding/coverage 另报 + M10 policy + 展示策略；任一不符 fail-closed",
+    "report_node": "commerce_m5/report_chart@1 形状（contract/task_id/chain=metric_registry20/status/data_versions/sql_refs/stats/evidence/limitations）+ metric_surface；ChartDataset table（rows 原值，不×100）；MD 显式展示策略（比值非百分数、null 字面、原精度）；已签 validate_report_chain 复用",
+    "planner_router": "MetricPlannerRouter(model=<外部注入 owner 模型>, legacy_planner=None)：model 必填且须实现 draft_with_repair/identity（不自建 CommerceModel）；显式请求（Mxx code / 精确 metric_id / 注册名）确定性解析 → 零模型；窗口缺失 → 真实 draft_with_repair（Pydantic extra=forbid + query20._pre_validate 同源白名单）→ 仍无效 → clarify MISSING_WINDOW；非法 group/参数 → unsupported GROUP_NOT_SUPPORTED/PARAM_OUT_OF_WHITELIST；非 20 项 → 委托旧 planner 或 unsupported；月对齐合同（M10/M11）规划期即澄清；SQL/库/表/路径痕迹只记录不入参；BUDGET_EXHAUSTED/DEADLINE 显式 failed 零传输；cancel_check 于模型前",
+    "projection": "unified_metric_projection：逐行逐组件创建旧类 FactRef 真实对象（rows[i].value|ratio / numerator(_amount) / denominator(_amount)；M19 coverage.coverage/labelled/eligible）；source_field=metric_surface_v1.*；period=月行 YYYY-MM 或 window[start,end)；filters=group/window/params；category=行身份（M11 category/M18 payment_type/M19 theme）；display=raw；NULL→'null'",
+    "dedicated_guard": "unified_metric_fact_guard.verify_fact_dispatch（纯函数接缝）：metric_surface_v1.* → verify_metric_fact；其余 → 旧 verify_fact 原样委托（已知旧来源不可绕开）。verify_metric_fact：report SHA/task → surface 版本/链/task → 候选 DV+registry+来源合同（ROOT_ADOPTED 常量 + 实际字节；漂移 BINDING_DRIFT）→ metric code+id+unit → component↔字段 → 精确 locator（逐行下标）→ 行身份 → 时期 → filters 键封闭/值精确 → NULL 不伪造（NULL_AS_VALUE / NULL_DECLARED_FOR_VALUE）→ display（pct 拒绝）→ provenance 守恒。本批不改/不猴补旧 guard，不声明 compose_response 已接上"
+  },
+  "tests": {
+    "static_check_before_run": "两测试文件零 live 文件写（仅 MC-07D 隔离 fixture，tearDown 清理）、零真实 DB（合成 DB-API 替身）、零 HTTP（真实 BoundedChargedCommerceModel 仅替换 agent.unified.model.httpx.Client 传输层；扣账/attempt_log 走真实路径）",
+    "command": ".venv\\Scripts\\python.exe -B -m unittest tests.test_metric_fact_guard tests.test_metric_chain_integration -v",
+    "total": 22, "chain_integration": 15, "fact_guard": 7, "result": "OK",
+    "coverage": ["显式请求确定性零模型零扣账（remaining=12）", "窗口缺失走同一注入模型：identity 相等、扣账 1、trace.model_calls 无 content/request_summary", "repair 有界（2 次）→ 第 3 次 BudgetExhausted 零传输显式 failed", "两次无效 draft → clarify MISSING_WINDOW", "确定性拒绝（group/param/unknown/ambiguous/月对齐/过长/空）零模型；SQL 痕迹只记录不入参", "模型 draft 未知参数/非法 group/human_gold 被 validator 打回→repair", "旧 planner 委托 / 无旧 planner unsupported 零模型", "取消于模型前；model=None/非协议对象拒绝", "桥：隔离仓副本 query20.py 字节漂移/adoption map 篡改/注册表 unit 篡改 → BINDING_DRIFT factory0；原字节副本通过", "图：M01 真实 run_commerce_graph+新 app+SqliteSaver：complete_verified、9 件产物、report 契约、provenance 守恒、投影 3/3、checkpoint 重开", "M18 多行 6 事实（payment_type 身份）/M19 coverage 另报 3 事实/M19 theme 身份/M10 基期与 policy", "取消于 planner 后：cancelled、零连接、无 report.json、decision.cancelled_at_node=sql、checkpoint 无 report", "共享 checkpoint 两线程隔离（task/report_id 各自）", "绑定漂移于图中 → failed BINDING_DRIFT 零连接无 report", "旧双链轻量回归：graph.py SHA 不变、route_sql 不认新链、旧图仍可编译", "守卫正向：M04 标量/M18 多行/M19 coverage/M11 类目；负向：task/sha/metric/claim/component/locator/category/unit/period/window/param/未知 filter/DV/registry/backend/catalog/M19 binding/provenance/NULL 伪造 0/真实 0 声明 null/改值/dp4/pct/旧命名空间委托/BINDING_DRIFT/check_live=False"],
+    "evidence": "Temp/mc_author/MC-07D/unittest_run.txt",
+    "old_neighbour_suites": "core8 29 + registry20 11 + query20 13 + m19 22 = 75/75 OK（未改）"
+  },
+  "new_real_measurements": {
+    "probe": {"script": "Temp/mc_author/MC-07D/real_metric_chain_probe.py", "sha256": "da65397e92078c8d89669cc10595215d13213b244cc4b1bace19e1c7aa54a9a7",
+              "result": "Temp/mc_author/MC-07D/real_metric_chain_probe.json", "result_sha256": "faa0c1a954619c15b3e8aca2e9dd4f5e4f482ffec0a9f06d6a7e96ac33d0a55c",
+              "connection": "真 Doris 候选 514（已签 engine.default_connection_factory，计数包装逐调用透传）；模型=真实 BoundedChargedCommerceModel（零 HTTP 零扣账）",
+              "runs": 29, "complete_verified": 29, "facade_eq_direct_backend_same_params": 29,
+              "facts_projected": 304, "facts_verified_by_dedicated_guard": 304, "checks_ok": 32, "connections_total": 31,
+              "per_run": "nodes=[planner,sql,analysis,validate,report]；connections=1；report.json 投影+守卫全过；checkpoint 重开 has_report/report_id/surface 一致"},
+    "20_metrics_june_2018_minimal": {"M01": "scalar 856077.86 BRL / month 同值", "M02": "6099 orders", "M03": "7010 units", "M04": "140.36364322020003", "M05": "'1012090.68'（all_status '1023880.50'）", "M06": "'155900.43000000'", "M07": "'0.002918761148046051564780282147' ratio", "M08": "6061", "M09": "'0.006104603200791948523345982511'", "M10": "month 2018-06 mom -0.12425706082041116（prev 2018-05，comparable）", "M11": "month 65 行 share（category=UNKNOWN 变体 1 行，分母不缩）", "M12": "'9.239216293167347' days（natural_day '9.164534120734908'）", "M13": "71/6096=0.011646981627296589（month 同）", "M14": "'0.9883530183727034120734908136'", "M15": "4.2774792379091355", "M16": "662/6167=0.10734554888924923", "M17": "'0.1225614296351451973194341028'", "M18": "scalar 4 行 payment_type（month 4 行）", "M19": "theme_share 8 行（24 事实）/ coverage 另报 labelled 278 eligible 2672=0.10404191616766467 / theme=atraso_entrega 1 行", "M20": "'0.3979151154132539091586001489'"},
+    "thread_isolation": "共享 checkpoint.sqlite 两 thread_id：task/report_id 各自一致重开",
+    "cancel": "planner 后首个 checkpoint 取消：status=cancelled、零连接、无 report.json、decision.cancelled_at_node=sql、checkpoint 无 report",
+    "model": "charged_attempts=0，budget remaining=12（显式请求全程确定性）"
+  },
+  "reuse_basis": {
+    "numeric_oracles_by_sha": "registry20.py a62ce028…/query20.py aec991fb…/注册表 c5828d11…（MC-07C adoption source_sha256_map，本批逐字节绑定）；core8 bc70c72d…（MC-07B2 采纳 125 项真实证据）；m19_query 3b13988d…（MC-07B1 采纳 + fact binding 67078697…）；engine/catalog a2ffcb7e…/3e7fd7b5…（旧 v4 已签）",
+    "not_redone": "不重扫 9CSV/5391 行、不重跑旧 48/67/32 全套；本轮新实测仅为新图链同参比对（29/29）与投影/守卫（304/304）"
+  },
+  "self_identified_non_blocking_disclosures": [
+    "query20._pre_validate 本身不校验月对齐（由 core8 后端在 dispatch 前拒绝，码 core8_cand_adapter:window_not_month_aligned）；新规划器按 registry window_contract 在规划期即澄清 MISSING_WINDOW",
+    "M18 组件事实（numerator_amount/denominator_amount）沿用注册表 unit 'ratio'（后端行为 BRL 金额）；surface 未分组件声明单位",
+    "report.status 在 validate 通过时恒为 complete_verified；本链不产生 partial_with_limitations",
+    "规划器按注册名匹配为启发式（全名或 ≥3 字尾缀），可能过匹配；显式 code/metric_id 为推荐路径",
+    "专用守卫默认 check_live=True：若日后注册表合法演进，历史报告校验会按设计拒绝（BINDING_DRIFT）；可显式 check_live=False 仅核常量",
+    "M19 'June' 已签基线窗口为 2017-06（139/1428），本批 29 次运行窗口为 2018-06（labelled 278/eligible 2672），未重跑 2017-06（MC-07C 已精确比对）"
+  ],
+  "internal_iterations_fixed_before_submission": ["探针 strip_volatile 需递归到 raw_backend_result.provenance（engine elapsed/generated_at）", "M19 有效参数（measure/theme/source 默认）须在 plan 构造期与 facade 同一规则补齐，否则严格守恒拒绝", "投影/守卫需覆盖 M18 的 numerator_amount/denominator_amount 与 M19 行的 ratio 值字段", "守卫 backends 比对需含 binding 附带的 catalog 条目", "新链入口对绑定漂移以旧 _entry_failed 同形落结构化 failed 而非裸异常"],
+  "blocking_findings": [],
+  "pending": "root 派独立新 Flash 会话审；审后 root 才签",
+  "default_entry_state": {"local_default_metric_coverage": "8/20", "default_chat20_implemented": false, "kb_runtime_compat_claimed": false,
+                          "kb28_index800": "规划/检索状态与本批分开，未声称 KB 运行时兼容", "local_release_approved": false,
+                          "production_deployment_required": false, "full_project_complete": false,
+                          "managed_guard_modified": false, "compose_response_wired": false},
+  "not_done_by_design": ["不改旧 engine/catalog/cli/graph/nodes/planner/schemas/adapter/worker/fact_guard", "不接默认入口（需后续 managed 装配 + 真实 ask 验收）", "不声明 compose_response/默认 chat20 已接", "不做 metric 契约/独立 graph app/owner 预算包装/会话钉住/KB 映射（后续批）"],
+  "evidence_manifest": "docs/implementation/MC-07D/evidence_manifest.json",
+  "evidence_manifest_post_check": "docs/implementation/MC-07D/evidence_manifest_post_check.json",
+  "generated_at": "2026-12-15T01:29:27+08:00"
+}

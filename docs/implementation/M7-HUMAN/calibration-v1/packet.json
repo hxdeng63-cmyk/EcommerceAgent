@@ -1,0 +1,1038 @@
+{
+  "packet_id": "m7_human_calibration_v1",
+  "title": "M7 人工标注规范 / 已暴露样例确认包",
+  "human_confirmed": false,
+  "gold_status": "AWAITING_HUMAN_INPUT",
+  "agent_prepared": true,
+  "exposed_cases": true,
+  "counts_as_heldout": false,
+  "contains_sql_numeric_gold": false,
+  "self_declared_not_blind_evaluation": true,
+  "annotation_fields_all_empty": true,
+  "label_vocabulary": [
+    "相关",
+    "不相关",
+    "不确定"
+  ],
+  "item_count": 12,
+  "selection_rule": {
+    "pair_order": {
+      "rule": "按 pair_id 自然序（数字后缀按数值比较）升序，取前 4 个有真实候选的 pair",
+      "pair_ids_in_file_order": [
+        "P1",
+        "P10",
+        "P2",
+        "P3",
+        "P4",
+        "P5",
+        "P6",
+        "P7",
+        "P8",
+        "P9"
+      ],
+      "pair_ids_natural_order": [
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P5",
+        "P6",
+        "P7",
+        "P8",
+        "P9",
+        "P10"
+      ],
+      "pair_ids_pure_lexicographic_order": [
+        "P1",
+        "P10",
+        "P2",
+        "P3",
+        "P4",
+        "P5",
+        "P6",
+        "P7",
+        "P8",
+        "P9"
+      ],
+      "note": "若按纯字符串字典序，前 4 个为 P1, P10, P2, P3；本包采用自然序，前 4 个为 P1, P2, P3, P4。两种顺序都记录在此供核对。"
+    },
+    "pairs_taken": 4,
+    "query_rule": "每 pair 取源中 queries 列表第一个非空 query 文本",
+    "candidate_rule": "candidate_keys 按字典序，取前 3 个可在 candidate_members 找到且有非空已脱敏正文的唯一 candidate",
+    "max_items": 12,
+    "text_excerpt_max_chars": 300,
+    "shortage_explanation": null,
+    "selection_log": [
+      {
+        "pair_id": "P1",
+        "action": "selected",
+        "cases_index": 0,
+        "candidate_keys_total": 16,
+        "keys_found_with_text": 16,
+        "candidate_keys_sorted_lexicographic_first3_picked": [
+          "rk_012b61c7593e34f5_023231",
+          "rk_012b61c7593e34f5_027100",
+          "rk_012b61c7593e34f5_028098"
+        ],
+        "picked_count": 3,
+        "not_found_or_empty_within_sorted_scan": 0
+      },
+      {
+        "pair_id": "P2",
+        "action": "selected",
+        "cases_index": 2,
+        "candidate_keys_total": 13,
+        "keys_found_with_text": 13,
+        "candidate_keys_sorted_lexicographic_first3_picked": [
+          "rk_012b61c7593e34f5_008788",
+          "rk_012b61c7593e34f5_009245",
+          "rk_012b61c7593e34f5_009970"
+        ],
+        "picked_count": 3,
+        "not_found_or_empty_within_sorted_scan": 0
+      },
+      {
+        "pair_id": "P3",
+        "action": "selected",
+        "cases_index": 3,
+        "candidate_keys_total": 7,
+        "keys_found_with_text": 7,
+        "candidate_keys_sorted_lexicographic_first3_picked": [
+          "rk_012b61c7593e34f5_003402",
+          "rk_012b61c7593e34f5_022207",
+          "rk_012b61c7593e34f5_027143"
+        ],
+        "picked_count": 3,
+        "not_found_or_empty_within_sorted_scan": 0
+      },
+      {
+        "pair_id": "P4",
+        "action": "selected",
+        "cases_index": 4,
+        "candidate_keys_total": 10,
+        "keys_found_with_text": 10,
+        "candidate_keys_sorted_lexicographic_first3_picked": [
+          "rk_012b61c7593e34f5_025654",
+          "rk_012b61c7593e34f5_043249",
+          "rk_012b61c7593e34f5_055702"
+        ],
+        "picked_count": 3,
+        "not_found_or_empty_within_sorted_scan": 0
+      }
+    ]
+  },
+  "rule_under_confirmation": {
+    "relevance_policy_definition_from_source": "relevant=1 当且仅当该候选的 sanitized_text 本身表达了查询所问的语义（对本单的投诉/赞扬）；结构化过滤命中不直接构成相关；同义不同表述按语义判，不按词面命中判",
+    "relevance_policy_default_on_uncertain_from_source": 0,
+    "relevance_policy_bilingual_pairs_share_relevant": true,
+    "relevance_policy_note": "default_on_uncertain 是源策略对自动标注的默认处理；人工标注允许选「不确定」，是否沿用该默认由实际人员确认",
+    "relevance_policy_source": {
+      "file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\cases.json",
+      "json_path": "$.relevance_policy.definition",
+      "source_label_source": "agent_assisted",
+      "source_human_confirmed": false
+    },
+    "tech_spec_references": [
+      {
+        "file": "E:\\python\\code\\MultiAgent\\技术文档\\CommerceAgent_技术方案_V1.0.md",
+        "section": "15.1 评估总体原则",
+        "point": "人工可复核金标集；测试集冻结；禁止把测试问题及答案写入 KB/Prompt 示例"
+      },
+      {
+        "file": "E:\\python\\code\\MultiAgent\\技术文档\\CommerceAgent_技术方案_V1.0.md",
+        "section": "15.2 建议测试集",
+        "point": "评论主题人工集 200–400 条（完整版本目标而非已收集数据）；近义问题按组拆分避免开发/测试重复"
+      },
+      {
+        "file": "E:\\python\\code\\MultiAgent\\技术文档\\CommerceAgent_技术方案_V1.0.md",
+        "section": "15.4 RAG 评估",
+        "point": "Recall@K 依赖相关证据人工标注；金标不完备须说明；自动评估不能替代人工核验；中文问/葡语评论单独计算跨语言子集召回"
+      },
+      {
+        "file": "E:\\python\\code\\MultiAgent\\技术文档\\CommerceAgent_技术方案_V1.0.md",
+        "section": "15.8 T11",
+        "point": "中文提问与葡语评论：召回相关原文并正确标注译文"
+      },
+      {
+        "file": "E:\\python\\code\\MultiAgent\\技术文档\\CommerceAgent_技术方案_V1.0.md",
+        "section": "16.1 M7 / 16.3 G6",
+        "point": "M7 评估与交付：独立测试；G6 独立测试已运行，风险与缺陷公开"
+      }
+    ],
+    "human_confirmation_clause": {
+      "file": "E:\\python\\code\\MultiAgent\\技术文档\\CommerceAgent_V1.0.0_开发机交付与验收约定_2026-12-14.md",
+      "section": "V1.0.0 完成条件 第4条 原 M7 完成",
+      "text": "留出集和真实人工确认、SQL/RAG/Agent 与安全评估、消融及 Doris/MySQL 对照保留原要求；人工记录由实际人员提供，不用 AI 结果冒充。尚需人工参与的事项单独列出，其他工作继续。"
+    }
+  },
+  "ai_translation": {
+    "file": "ai_translations.json",
+    "ai_assisted": true,
+    "original_prevails": true,
+    "implies_label": false,
+    "translator_note": "agent lead 自身语言能力生成；AI 辅助、非人工",
+    "applied": 12
+  },
+  "exposed_evidence": {
+    "file": "E:\\python\\code\\MultiAgent\\evaluation\\commerce\\cases\\acceptance\\cases.json",
+    "fields_read": [
+      "$.label_source",
+      "$.human_confirmed",
+      "$.blind_test_statement"
+    ],
+    "label_source": "agent_assisted",
+    "human_confirmed": false,
+    "blind_test_statement": "非全新盲测：数值 oracle（M4 C01–C18）已在 M4 G4 crosscheck 公开；旧 M4 二十题（P1–P10 中/葡，评论语义检索、ranked 相关集公开）仅作回归；本批无 ranked 相关集，评论引用正确性按实际候选与源 hash 审计，不按当前检索结果反标 relevant。",
+    "note": "该声明写明旧 M4 二十题（P1–P10 中/葡）的评论语义检索与 ranked 相关集已公开，仅作回归；故本包样例属已暴露校准样例，不计入留出集。构建时只读取上述三个元数据字段，不读 cases[].expected 等任何数值。"
+  },
+  "inputs": {
+    "m4_cases": {
+      "exists": true,
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\cases.json",
+      "size_bytes": 37649,
+      "sha256": "f3d58527509e9ac67c54262d339267be8073e01a1ffd8c21df477690405439a8",
+      "mtime_local": "2026-12-04T13:23:27.972331+08:00"
+    },
+    "m4_candidate_members": {
+      "exists": true,
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\candidate_members.json",
+      "size_bytes": 35714,
+      "sha256": "45c887649dee3feb2fdcd42667d24a63f34440d42a316ac5eb06f8316a10e1d4",
+      "mtime_local": "2026-12-04T13:08:22.025354+08:00"
+    },
+    "tech_spec": {
+      "exists": true,
+      "path": "E:\\python\\code\\MultiAgent\\技术文档\\CommerceAgent_技术方案_V1.0.md",
+      "size_bytes": 113114,
+      "sha256": "9d9d1cb2e97ba4b46e6cb4ae2ff2a5433a8ca374fdec1f1860a01dfc0bb27ea2",
+      "mtime_local": "2026-12-02T13:22:00.339874+08:00"
+    },
+    "delivery_agreement": {
+      "exists": true,
+      "path": "E:\\python\\code\\MultiAgent\\技术文档\\CommerceAgent_V1.0.0_开发机交付与验收约定_2026-12-14.md",
+      "size_bytes": 5482,
+      "sha256": "fb907d8ec5e00bafa424a4592ec365062ea9c110555f39de81f558ea6fec7d1b",
+      "mtime_local": "2026-12-14T10:05:39.633757+08:00"
+    },
+    "acceptance_cases": {
+      "exists": true,
+      "path": "E:\\python\\code\\MultiAgent\\evaluation\\commerce\\cases\\acceptance\\cases.json",
+      "size_bytes": 67892,
+      "sha256": "343f3ecf0a8a8aec08401776d37f47adf8ca35cbda9776128283ceb86a7d10d5",
+      "mtime_local": "2026-12-05T03:25:26.947627+08:00"
+    },
+    "m5_source_oracles": {
+      "exists": true,
+      "path": "E:\\python\\code\\MultiAgent\\evaluation\\commerce\\cases\\oracle\\m5_source_oracles.py",
+      "size_bytes": 29595,
+      "sha256": "eb7e15d35478f8280608561482ba446902ba7bb464ceac3efc0519f67313d75a",
+      "mtime_local": "2026-12-05T03:00:43.677924+08:00"
+    }
+  },
+  "inputs_sha_before_after_match": true,
+  "fields_excluded_from_user_packet": [
+    "cases[].relevant_keys",
+    "cases[].judgments.*",
+    "cases[].uncertain_or_disputed",
+    "cases[].theme",
+    "cases[].candidate_selection",
+    "acceptance_cases.cases[].expected / numeric_refs / query_plan_expect",
+    "任何 oracle 结果或预测相关性/置信度/排序分数"
+  ],
+  "fields_excluded_note": "构建阶段从不访问上述字段；finalize 的泄露守卫仅读取 judgments.reason/evidence 以断言其不出现在输出中，不复制到任何文件",
+  "reply_format": "确认人标识｜确认时间｜HC001｜相关/不相关/不确定｜可选主题｜证据/理由",
+  "items": [
+    {
+      "item_id": "HC001",
+      "pair_id": "P1",
+      "query": {
+        "lang": "zh",
+        "text": "包裹早就超过承诺送达日期还没送到，而且商家不给任何解释、联系也不回复"
+      },
+      "query_bilingual_counterpart_for_reference": {
+        "lang": "pt",
+        "text": "O prazo de entrega já passou há tempo, a encomenda não chegou e a loja não dá satisfação nem responde o contato",
+        "json_path": "$.cases[0].queries[1].query"
+      },
+      "structured_filter": {
+        "score_band": [
+          "bad"
+        ],
+        "logistics": [
+          "late"
+        ],
+        "purchase_ym": [
+          "2018-03"
+        ]
+      },
+      "candidate_key": "rk_012b61c7593e34f5_023231",
+      "text_excerpt": "Empresa sem credibilidade.",
+      "text_original_length_chars": 26,
+      "text_excerpt_length_chars": 26,
+      "text_truncated_to_300": false,
+      "text_masking_applied": false,
+      "text_masking_records": [],
+      "ai_translation_zh": {
+        "text": "公司没有信誉。",
+        "ai_assisted": true,
+        "original_prevails": true,
+        "implies_label": false,
+        "source": "prepared_by_agent_not_human"
+      },
+      "context_from_source": {
+        "score": 1,
+        "band": "bad",
+        "lg": "late",
+        "state": "RJ",
+        "ym": "2018-03"
+      },
+      "source": {
+        "cases_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\cases.json",
+        "pair_json_path": "$.cases[0]",
+        "query_json_path": "$.cases[0].queries[0].query",
+        "filter_json_path": "$.cases[0].structured_filter",
+        "candidate_key_json_path": "$.cases[0].candidate_keys[12]",
+        "members_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\candidate_members.json",
+        "member_json_path": "$.P1[12]",
+        "text_json_path": "$.P1[12].text",
+        "context_json_paths": {
+          "score": "$.P1[12].score",
+          "band": "$.P1[12].band",
+          "lg": "$.P1[12].lg",
+          "state": "$.P1[12].state",
+          "ym": "$.P1[12].ym"
+        }
+      },
+      "label": null,
+      "topic_tags": null,
+      "evidence_or_reason": null,
+      "note": null
+    },
+    {
+      "item_id": "HC002",
+      "pair_id": "P1",
+      "query": {
+        "lang": "zh",
+        "text": "包裹早就超过承诺送达日期还没送到，而且商家不给任何解释、联系也不回复"
+      },
+      "query_bilingual_counterpart_for_reference": {
+        "lang": "pt",
+        "text": "O prazo de entrega já passou há tempo, a encomenda não chegou e a loja não dá satisfação nem responde o contato",
+        "json_path": "$.cases[0].queries[1].query"
+      },
+      "structured_filter": {
+        "score_band": [
+          "bad"
+        ],
+        "logistics": [
+          "late"
+        ],
+        "purchase_ym": [
+          "2018-03"
+        ]
+      },
+      "candidate_key": "rk_012b61c7593e34f5_027100",
+      "text_excerpt": "Nao volto a comprar com esta loja , demorando uma vida a enttega deste produto",
+      "text_original_length_chars": 78,
+      "text_excerpt_length_chars": 78,
+      "text_truncated_to_300": false,
+      "text_masking_applied": false,
+      "text_masking_records": [],
+      "ai_translation_zh": {
+        "text": "不会再在这家店买了，这个产品的送货拖了很久才送到〔原文 enttega 应为 entrega（送货），笔误〕",
+        "ai_assisted": true,
+        "original_prevails": true,
+        "implies_label": false,
+        "source": "prepared_by_agent_not_human"
+      },
+      "context_from_source": {
+        "score": 1,
+        "band": "bad",
+        "lg": "late",
+        "state": "SP",
+        "ym": "2018-03"
+      },
+      "source": {
+        "cases_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\cases.json",
+        "pair_json_path": "$.cases[0]",
+        "query_json_path": "$.cases[0].queries[0].query",
+        "filter_json_path": "$.cases[0].structured_filter",
+        "candidate_key_json_path": "$.cases[0].candidate_keys[2]",
+        "members_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\candidate_members.json",
+        "member_json_path": "$.P1[2]",
+        "text_json_path": "$.P1[2].text",
+        "context_json_paths": {
+          "score": "$.P1[2].score",
+          "band": "$.P1[2].band",
+          "lg": "$.P1[2].lg",
+          "state": "$.P1[2].state",
+          "ym": "$.P1[2].ym"
+        }
+      },
+      "label": null,
+      "topic_tags": null,
+      "evidence_or_reason": null,
+      "note": null
+    },
+    {
+      "item_id": "HC003",
+      "pair_id": "P1",
+      "query": {
+        "lang": "zh",
+        "text": "包裹早就超过承诺送达日期还没送到，而且商家不给任何解释、联系也不回复"
+      },
+      "query_bilingual_counterpart_for_reference": {
+        "lang": "pt",
+        "text": "O prazo de entrega já passou há tempo, a encomenda não chegou e a loja não dá satisfação nem responde o contato",
+        "json_path": "$.cases[0].queries[1].query"
+      },
+      "structured_filter": {
+        "score_band": [
+          "bad"
+        ],
+        "logistics": [
+          "late"
+        ],
+        "purchase_ym": [
+          "2018-03"
+        ]
+      },
+      "candidate_key": "rk_012b61c7593e34f5_028098",
+      "text_excerpt": "Não recebido",
+      "text_original_length_chars": 12,
+      "text_excerpt_length_chars": 12,
+      "text_truncated_to_300": false,
+      "text_masking_applied": false,
+      "text_masking_records": [],
+      "ai_translation_zh": {
+        "text": "未收到",
+        "ai_assisted": true,
+        "original_prevails": true,
+        "implies_label": false,
+        "source": "prepared_by_agent_not_human"
+      },
+      "context_from_source": {
+        "score": 1,
+        "band": "bad",
+        "lg": "late",
+        "state": "SP",
+        "ym": "2018-03"
+      },
+      "source": {
+        "cases_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\cases.json",
+        "pair_json_path": "$.cases[0]",
+        "query_json_path": "$.cases[0].queries[0].query",
+        "filter_json_path": "$.cases[0].structured_filter",
+        "candidate_key_json_path": "$.cases[0].candidate_keys[3]",
+        "members_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\candidate_members.json",
+        "member_json_path": "$.P1[3]",
+        "text_json_path": "$.P1[3].text",
+        "context_json_paths": {
+          "score": "$.P1[3].score",
+          "band": "$.P1[3].band",
+          "lg": "$.P1[3].lg",
+          "state": "$.P1[3].state",
+          "ym": "$.P1[3].ym"
+        }
+      },
+      "label": null,
+      "topic_tags": null,
+      "evidence_or_reason": null,
+      "note": null
+    },
+    {
+      "item_id": "HC004",
+      "pair_id": "P2",
+      "query": {
+        "lang": "zh",
+        "text": "收到的东西和我下单买的不一样，商家发错货了"
+      },
+      "query_bilingual_counterpart_for_reference": {
+        "lang": "pt",
+        "text": "O que recebi não é o produto que eu comprei no pedido, a loja mandou outro errado",
+        "json_path": "$.cases[2].queries[1].query"
+      },
+      "structured_filter": {
+        "score_band": [
+          "bad"
+        ],
+        "logistics": [
+          "on_time"
+        ],
+        "purchase_ym": [
+          "2018-07"
+        ]
+      },
+      "candidate_key": "rk_012b61c7593e34f5_008788",
+      "text_excerpt": "Produto não entregue\nNão chegou o produto poderiam enviar algum e-mail explicando",
+      "text_original_length_chars": 81,
+      "text_excerpt_length_chars": 81,
+      "text_truncated_to_300": false,
+      "text_masking_applied": false,
+      "text_masking_records": [],
+      "ai_translation_zh": {
+        "text": "产品未送达\n产品没到，他们本可以发一封邮件解释一下",
+        "ai_assisted": true,
+        "original_prevails": true,
+        "implies_label": false,
+        "source": "prepared_by_agent_not_human"
+      },
+      "context_from_source": {
+        "score": 1,
+        "band": "bad",
+        "lg": "on_time",
+        "state": "SP",
+        "ym": "2018-07"
+      },
+      "source": {
+        "cases_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\cases.json",
+        "pair_json_path": "$.cases[2]",
+        "query_json_path": "$.cases[2].queries[0].query",
+        "filter_json_path": "$.cases[2].structured_filter",
+        "candidate_key_json_path": "$.cases[2].candidate_keys[2]",
+        "members_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\candidate_members.json",
+        "member_json_path": "$.P2[2]",
+        "text_json_path": "$.P2[2].text",
+        "context_json_paths": {
+          "score": "$.P2[2].score",
+          "band": "$.P2[2].band",
+          "lg": "$.P2[2].lg",
+          "state": "$.P2[2].state",
+          "ym": "$.P2[2].ym"
+        }
+      },
+      "label": null,
+      "topic_tags": null,
+      "evidence_or_reason": null,
+      "note": null
+    },
+    {
+      "item_id": "HC005",
+      "pair_id": "P2",
+      "query": {
+        "lang": "zh",
+        "text": "收到的东西和我下单买的不一样，商家发错货了"
+      },
+      "query_bilingual_counterpart_for_reference": {
+        "lang": "pt",
+        "text": "O que recebi não é o produto que eu comprei no pedido, a loja mandou outro errado",
+        "json_path": "$.cases[2].queries[1].query"
+      },
+      "structured_filter": {
+        "score_band": [
+          "bad"
+        ],
+        "logistics": [
+          "on_time"
+        ],
+        "purchase_ym": [
+          "2018-07"
+        ]
+      },
+      "candidate_key": "rk_012b61c7593e34f5_009245",
+      "text_excerpt": "bom\nok",
+      "text_original_length_chars": 6,
+      "text_excerpt_length_chars": 6,
+      "text_truncated_to_300": false,
+      "text_masking_applied": false,
+      "text_masking_records": [],
+      "ai_translation_zh": {
+        "text": "好\n可以",
+        "ai_assisted": true,
+        "original_prevails": true,
+        "implies_label": false,
+        "source": "prepared_by_agent_not_human"
+      },
+      "context_from_source": {
+        "score": 2,
+        "band": "bad",
+        "lg": "on_time",
+        "state": "ES",
+        "ym": "2018-07"
+      },
+      "source": {
+        "cases_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\cases.json",
+        "pair_json_path": "$.cases[2]",
+        "query_json_path": "$.cases[2].queries[0].query",
+        "filter_json_path": "$.cases[2].structured_filter",
+        "candidate_key_json_path": "$.cases[2].candidate_keys[3]",
+        "members_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\candidate_members.json",
+        "member_json_path": "$.P2[3]",
+        "text_json_path": "$.P2[3].text",
+        "context_json_paths": {
+          "score": "$.P2[3].score",
+          "band": "$.P2[3].band",
+          "lg": "$.P2[3].lg",
+          "state": "$.P2[3].state",
+          "ym": "$.P2[3].ym"
+        }
+      },
+      "label": null,
+      "topic_tags": null,
+      "evidence_or_reason": null,
+      "note": null
+    },
+    {
+      "item_id": "HC006",
+      "pair_id": "P2",
+      "query": {
+        "lang": "zh",
+        "text": "收到的东西和我下单买的不一样，商家发错货了"
+      },
+      "query_bilingual_counterpart_for_reference": {
+        "lang": "pt",
+        "text": "O que recebi não é o produto que eu comprei no pedido, a loja mandou outro errado",
+        "json_path": "$.cases[2].queries[1].query"
+      },
+      "structured_filter": {
+        "score_band": [
+          "bad"
+        ],
+        "logistics": [
+          "on_time"
+        ],
+        "purchase_ym": [
+          "2018-07"
+        ]
+      },
+      "candidate_key": "rk_012b61c7593e34f5_009970",
+      "text_excerpt": "produto de ma qualidade\nloja pode até ser boa, porem o produto e de ma qualidade",
+      "text_original_length_chars": 80,
+      "text_excerpt_length_chars": 80,
+      "text_truncated_to_300": false,
+      "text_masking_applied": false,
+      "text_masking_records": [],
+      "ai_translation_zh": {
+        "text": "产品质量差\n店家也许还不错，但是产品质量差〔原文 ma 应为 má（差），缺重音〕",
+        "ai_assisted": true,
+        "original_prevails": true,
+        "implies_label": false,
+        "source": "prepared_by_agent_not_human"
+      },
+      "context_from_source": {
+        "score": 2,
+        "band": "bad",
+        "lg": "on_time",
+        "state": "MG",
+        "ym": "2018-07"
+      },
+      "source": {
+        "cases_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\cases.json",
+        "pair_json_path": "$.cases[2]",
+        "query_json_path": "$.cases[2].queries[0].query",
+        "filter_json_path": "$.cases[2].structured_filter",
+        "candidate_key_json_path": "$.cases[2].candidate_keys[9]",
+        "members_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\candidate_members.json",
+        "member_json_path": "$.P2[9]",
+        "text_json_path": "$.P2[9].text",
+        "context_json_paths": {
+          "score": "$.P2[9].score",
+          "band": "$.P2[9].band",
+          "lg": "$.P2[9].lg",
+          "state": "$.P2[9].state",
+          "ym": "$.P2[9].ym"
+        }
+      },
+      "label": null,
+      "topic_tags": null,
+      "evidence_or_reason": null,
+      "note": null
+    },
+    {
+      "item_id": "HC007",
+      "pair_id": "P3",
+      "query": {
+        "lang": "zh",
+        "text": "包裹到手时商品就已经有破损或缺陷，没法正常使用"
+      },
+      "query_bilingual_counterpart_for_reference": {
+        "lang": "pt",
+        "text": "O produto chegou com defeito ou danificado, não funciona direito",
+        "json_path": "$.cases[3].queries[1].query"
+      },
+      "structured_filter": {
+        "score_band": [
+          "bad"
+        ],
+        "logistics": [
+          "on_time"
+        ],
+        "purchase_ym": [
+          "2018-02"
+        ]
+      },
+      "candidate_key": "rk_012b61c7593e34f5_003402",
+      "text_excerpt": "Foi entregue apenas um dos itens. O segundo não foi.",
+      "text_original_length_chars": 52,
+      "text_excerpt_length_chars": 52,
+      "text_truncated_to_300": false,
+      "text_masking_applied": false,
+      "text_masking_records": [],
+      "ai_translation_zh": {
+        "text": "只送到了其中一件商品。第二件没有送到。",
+        "ai_assisted": true,
+        "original_prevails": true,
+        "implies_label": false,
+        "source": "prepared_by_agent_not_human"
+      },
+      "context_from_source": {
+        "score": 1,
+        "band": "bad",
+        "lg": "on_time",
+        "state": "GO",
+        "ym": "2018-02"
+      },
+      "source": {
+        "cases_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\cases.json",
+        "pair_json_path": "$.cases[3]",
+        "query_json_path": "$.cases[3].queries[0].query",
+        "filter_json_path": "$.cases[3].structured_filter",
+        "candidate_key_json_path": "$.cases[3].candidate_keys[1]",
+        "members_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\candidate_members.json",
+        "member_json_path": "$.P3[1]",
+        "text_json_path": "$.P3[1].text",
+        "context_json_paths": {
+          "score": "$.P3[1].score",
+          "band": "$.P3[1].band",
+          "lg": "$.P3[1].lg",
+          "state": "$.P3[1].state",
+          "ym": "$.P3[1].ym"
+        }
+      },
+      "label": null,
+      "topic_tags": null,
+      "evidence_or_reason": null,
+      "note": null
+    },
+    {
+      "item_id": "HC008",
+      "pair_id": "P3",
+      "query": {
+        "lang": "zh",
+        "text": "包裹到手时商品就已经有破损或缺陷，没法正常使用"
+      },
+      "query_bilingual_counterpart_for_reference": {
+        "lang": "pt",
+        "text": "O produto chegou com defeito ou danificado, não funciona direito",
+        "json_path": "$.cases[3].queries[1].query"
+      },
+      "structured_filter": {
+        "score_band": [
+          "bad"
+        ],
+        "logistics": [
+          "on_time"
+        ],
+        "purchase_ym": [
+          "2018-02"
+        ]
+      },
+      "candidate_key": "rk_012b61c7593e34f5_022207",
+      "text_excerpt": "O produto foi entregue com defeito. O prazo de 48 horas já passou e não recebi nenhuma ligação.",
+      "text_original_length_chars": 95,
+      "text_excerpt_length_chars": 95,
+      "text_truncated_to_300": false,
+      "text_masking_applied": false,
+      "text_masking_records": [],
+      "ai_translation_zh": {
+        "text": "产品送来时就有缺陷。48 小时的期限已经过了，我没有接到任何电话。",
+        "ai_assisted": true,
+        "original_prevails": true,
+        "implies_label": false,
+        "source": "prepared_by_agent_not_human"
+      },
+      "context_from_source": {
+        "score": 1,
+        "band": "bad",
+        "lg": "on_time",
+        "state": "SP",
+        "ym": "2018-02"
+      },
+      "source": {
+        "cases_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\cases.json",
+        "pair_json_path": "$.cases[3]",
+        "query_json_path": "$.cases[3].queries[0].query",
+        "filter_json_path": "$.cases[3].structured_filter",
+        "candidate_key_json_path": "$.cases[3].candidate_keys[0]",
+        "members_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\candidate_members.json",
+        "member_json_path": "$.P3[0]",
+        "text_json_path": "$.P3[0].text",
+        "context_json_paths": {
+          "score": "$.P3[0].score",
+          "band": "$.P3[0].band",
+          "lg": "$.P3[0].lg",
+          "state": "$.P3[0].state",
+          "ym": "$.P3[0].ym"
+        }
+      },
+      "label": null,
+      "topic_tags": null,
+      "evidence_or_reason": null,
+      "note": null
+    },
+    {
+      "item_id": "HC009",
+      "pair_id": "P3",
+      "query": {
+        "lang": "zh",
+        "text": "包裹到手时商品就已经有破损或缺陷，没法正常使用"
+      },
+      "query_bilingual_counterpart_for_reference": {
+        "lang": "pt",
+        "text": "O produto chegou com defeito ou danificado, não funciona direito",
+        "json_path": "$.cases[3].queries[1].query"
+      },
+      "structured_filter": {
+        "score_band": [
+          "bad"
+        ],
+        "logistics": [
+          "on_time"
+        ],
+        "purchase_ym": [
+          "2018-02"
+        ]
+      },
+      "candidate_key": "rk_012b61c7593e34f5_027143",
+      "text_excerpt": "A caixa do produto veio violada e não descrição da compra não informa que o cabo usb não vem junto.",
+      "text_original_length_chars": 99,
+      "text_excerpt_length_chars": 99,
+      "text_truncated_to_300": false,
+      "text_masking_applied": false,
+      "text_masking_records": [],
+      "ai_translation_zh": {
+        "text": "产品的包装盒送来时已被拆开〔violada：被拆封/破损〕，而且商品描述里没有说明不含 USB 数据线。",
+        "ai_assisted": true,
+        "original_prevails": true,
+        "implies_label": false,
+        "source": "prepared_by_agent_not_human"
+      },
+      "context_from_source": {
+        "score": 1,
+        "band": "bad",
+        "lg": "on_time",
+        "state": "SP",
+        "ym": "2018-02"
+      },
+      "source": {
+        "cases_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\cases.json",
+        "pair_json_path": "$.cases[3]",
+        "query_json_path": "$.cases[3].queries[0].query",
+        "filter_json_path": "$.cases[3].structured_filter",
+        "candidate_key_json_path": "$.cases[3].candidate_keys[6]",
+        "members_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\candidate_members.json",
+        "member_json_path": "$.P3[6]",
+        "text_json_path": "$.P3[6].text",
+        "context_json_paths": {
+          "score": "$.P3[6].score",
+          "band": "$.P3[6].band",
+          "lg": "$.P3[6].lg",
+          "state": "$.P3[6].state",
+          "ym": "$.P3[6].ym"
+        }
+      },
+      "label": null,
+      "topic_tags": null,
+      "evidence_or_reason": null,
+      "note": null
+    },
+    {
+      "item_id": "HC010",
+      "pair_id": "P4",
+      "query": {
+        "lang": "zh",
+        "text": "一单买了好几件东西，结果只送到了其中一部分，其余的没到"
+      },
+      "query_bilingual_counterpart_for_reference": {
+        "lang": "pt",
+        "text": "Comprei vários itens no mesmo pedido e chegou apenas uma parte, o resto não veio",
+        "json_path": "$.cases[4].queries[1].query"
+      },
+      "structured_filter": {
+        "score_band": [
+          "bad"
+        ],
+        "logistics": [
+          "on_time"
+        ],
+        "purchase_ym": [
+          "2017-11"
+        ]
+      },
+      "candidate_key": "rk_012b61c7593e34f5_025654",
+      "text_excerpt": "Comprei 2 produtos e recebi 1 caixa com a nota fiscal dos 2 produtos, porém com apenas 1 produto, o mais barato. Mandei email para a loja responsável, mas não obtive resposta...",
+      "text_original_length_chars": 177,
+      "text_excerpt_length_chars": 177,
+      "text_truncated_to_300": false,
+      "text_masking_applied": false,
+      "text_masking_records": [],
+      "ai_translation_zh": {
+        "text": "我买了 2 件商品，收到了 1 个盒子，里面有 2 件商品的发票，但只有 1 件商品，是便宜的那件。我给负责的店家发了邮件，但没有得到回复……",
+        "ai_assisted": true,
+        "original_prevails": true,
+        "implies_label": false,
+        "source": "prepared_by_agent_not_human"
+      },
+      "context_from_source": {
+        "score": 1,
+        "band": "bad",
+        "lg": "on_time",
+        "state": "SP",
+        "ym": "2017-11"
+      },
+      "source": {
+        "cases_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\cases.json",
+        "pair_json_path": "$.cases[4]",
+        "query_json_path": "$.cases[4].queries[0].query",
+        "filter_json_path": "$.cases[4].structured_filter",
+        "candidate_key_json_path": "$.cases[4].candidate_keys[6]",
+        "members_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\candidate_members.json",
+        "member_json_path": "$.P4[6]",
+        "text_json_path": "$.P4[6].text",
+        "context_json_paths": {
+          "score": "$.P4[6].score",
+          "band": "$.P4[6].band",
+          "lg": "$.P4[6].lg",
+          "state": "$.P4[6].state",
+          "ym": "$.P4[6].ym"
+        }
+      },
+      "label": null,
+      "topic_tags": null,
+      "evidence_or_reason": null,
+      "note": null
+    },
+    {
+      "item_id": "HC011",
+      "pair_id": "P4",
+      "query": {
+        "lang": "zh",
+        "text": "一单买了好几件东西，结果只送到了其中一部分，其余的没到"
+      },
+      "query_bilingual_counterpart_for_reference": {
+        "lang": "pt",
+        "text": "Comprei vários itens no mesmo pedido e chegou apenas uma parte, o resto não veio",
+        "json_path": "$.cases[4].queries[1].query"
+      },
+      "structured_filter": {
+        "score_band": [
+          "bad"
+        ],
+        "logistics": [
+          "on_time"
+        ],
+        "purchase_ym": [
+          "2017-11"
+        ]
+      },
+      "candidate_key": "rk_012b61c7593e34f5_043249",
+      "text_excerpt": "Nao gostei do pacote, veio todo amassado, mal embalado",
+      "text_original_length_chars": 54,
+      "text_excerpt_length_chars": 54,
+      "text_truncated_to_300": false,
+      "text_masking_applied": false,
+      "text_masking_records": [],
+      "ai_translation_zh": {
+        "text": "我不喜欢这个包裹，送来时整个压瘪了，包装得很差",
+        "ai_assisted": true,
+        "original_prevails": true,
+        "implies_label": false,
+        "source": "prepared_by_agent_not_human"
+      },
+      "context_from_source": {
+        "score": 2,
+        "band": "bad",
+        "lg": "on_time",
+        "state": "SP",
+        "ym": "2017-11"
+      },
+      "source": {
+        "cases_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\cases.json",
+        "pair_json_path": "$.cases[4]",
+        "query_json_path": "$.cases[4].queries[0].query",
+        "filter_json_path": "$.cases[4].structured_filter",
+        "candidate_key_json_path": "$.cases[4].candidate_keys[0]",
+        "members_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\candidate_members.json",
+        "member_json_path": "$.P4[0]",
+        "text_json_path": "$.P4[0].text",
+        "context_json_paths": {
+          "score": "$.P4[0].score",
+          "band": "$.P4[0].band",
+          "lg": "$.P4[0].lg",
+          "state": "$.P4[0].state",
+          "ym": "$.P4[0].ym"
+        }
+      },
+      "label": null,
+      "topic_tags": null,
+      "evidence_or_reason": null,
+      "note": null
+    },
+    {
+      "item_id": "HC012",
+      "pair_id": "P4",
+      "query": {
+        "lang": "zh",
+        "text": "一单买了好几件东西，结果只送到了其中一部分，其余的没到"
+      },
+      "query_bilingual_counterpart_for_reference": {
+        "lang": "pt",
+        "text": "Comprei vários itens no mesmo pedido e chegou apenas uma parte, o resto não veio",
+        "json_path": "$.cases[4].queries[1].query"
+      },
+      "structured_filter": {
+        "score_band": [
+          "bad"
+        ],
+        "logistics": [
+          "on_time"
+        ],
+        "purchase_ym": [
+          "2017-11"
+        ]
+      },
+      "candidate_key": "rk_012b61c7593e34f5_055702",
+      "text_excerpt": "Veio só um conjunto das toalhas, o resto não veio das coisas",
+      "text_original_length_chars": 60,
+      "text_excerpt_length_chars": 60,
+      "text_truncated_to_300": false,
+      "text_masking_applied": false,
+      "text_masking_records": [],
+      "ai_translation_zh": {
+        "text": "只来了一套毛巾，其余的东西没有到",
+        "ai_assisted": true,
+        "original_prevails": true,
+        "implies_label": false,
+        "source": "prepared_by_agent_not_human"
+      },
+      "context_from_source": {
+        "score": 1,
+        "band": "bad",
+        "lg": "on_time",
+        "state": "RS",
+        "ym": "2017-11"
+      },
+      "source": {
+        "cases_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\cases.json",
+        "pair_json_path": "$.cases[4]",
+        "query_json_path": "$.cases[4].queries[0].query",
+        "filter_json_path": "$.cases[4].structured_filter",
+        "candidate_key_json_path": "$.cases[4].candidate_keys[5]",
+        "members_file": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M4_semantic_label_support\\candidate_members.json",
+        "member_json_path": "$.P4[5]",
+        "text_json_path": "$.P4[5].text",
+        "context_json_paths": {
+          "score": "$.P4[5].score",
+          "band": "$.P4[5].band",
+          "lg": "$.P4[5].lg",
+          "state": "$.P4[5].state",
+          "ym": "$.P4[5].ym"
+        }
+      },
+      "label": null,
+      "topic_tags": null,
+      "evidence_or_reason": null,
+      "note": null
+    }
+  ]
+}

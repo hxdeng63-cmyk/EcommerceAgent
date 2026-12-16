@@ -1,0 +1,998 @@
+{
+  "stage": "MC-07F/revision3",
+  "review_id": "MC-07F-review-3",
+  "verdict": "pass",
+  "reviewer_session": "session-c81703e8-ce92-46f6-961c-5dc4e3c10b33",
+  "actual_turn": 7,
+  "native_tier": "pro",
+  "provider": "yijing",
+  "model": "glm-5.4",
+  "separate_from_both_authors": true,
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "producer_actual_turn": 19,
+  "report_sha256": "57257622483ebe2e4b8f69515614643f4a9a820b9f9a3a50d7165604cb82cd18",
+  "stopped_manifest_sha256": "d8e3eec88dba14a2c704653187a4bae18f1c2f9b9c585b291b9a96cf28f15c76",
+  "scope_sha256": "1b79a95820adc57eca9688e441b80237c2b8428ed827d7aeeee93409312bcc7b",
+  "verdict_basis": "All three focus items close on the real paths: (1) lineage v2 keeps the frozen v1, allows new aliases — non-empty 5-alias inventory → candidate → real API new threads pin kb514, same-thread pin stable, consecutive threads, restart recovery, old thread legacy preserved, every tamper refused before writes; (2) legacy native signed-parser hits keep the legacy chain through the real task boundary with zero DW mismatch, kb514 semantics unchanged (M17 stays M17, dates/params/forbidden intact, multi-code clarifies); (3) final adoption requires verdict=pass + full 10-source bindings + real review/scope + root-owned registry entry bound to canonical grant path+sha — unregistered/forged/candidate-as-final refused by CLI and status; production registry and final adoption remain absent. CAS interleave and pid-aware stale recovery hold. Non-blocking: non-canonical runtime_dir is not cleanly refused; testkit trust list excludes the approved scratch (disclosed byte-identical rewrites)",
+  "checks": [
+    {
+      "id": "C01",
+      "name": "reviewer identity turn7 SHA256 + fields",
+      "status": "pass",
+      "evidence": "62975496… match; session-c81703e8-ce92-46f6-961c-5dc4e3c10b33, actual_turn=7, native_tier=pro, yijing/glm-5.4, separate_from_both_authors=true"
+    },
+    {
+      "id": "C02",
+      "name": "independence / write domain / harness discipline",
+      "status": "pass_with_disclosure",
+      "evidence": "scripts/results/review under mc07f_pro_review_r3; live scratch only under approved Temp/mc_root/MC07F_review3_live. Harness: child dispatch guarded before imports, parent under if __name__, ≤2 children each ≤30 s, parent deadline, argv-array + inherited UTF8, JSON-line stdout parsing; python process count stable 4→4 across all probes (no recursion). DISCLOSURE: the author suite (run with MC07F_BATCH_DIR → approved scratch) fell back to its default BATCH (Temp/mc_author/MC-07F/revision3, the author's frozen r3 batch dir) because the testkit trust list (Temp/mc_author/** ∨ approved C root) does not include the r3-approved Temp/mc_root scratch → 8 files (7 cold_*.json + f3cas2 cas.json) rewritten; all 8 are in the frozen set and byte-identical (freeze 404/404, 1701/1701, 16/16 post-review). No product/author/root/output/config originals otherwise written; frozen v1 marker fbd00b23… and alias db unchanged; repo config inactive; registry/final adoption absent; 8774 never started"
+    },
+    {
+      "id": "C03",
+      "name": "r3 anchors SHA256 (manifest/scope/report)",
+      "status": "pass",
+      "evidence": "d8e3eec8… 1b79a958… 57257622… match"
+    },
+    {
+      "id": "C04",
+      "name": "frozen batch 404 files",
+      "status": "pass",
+      "evidence": "404/404 pre and post review"
+    },
+    {
+      "id": "C05",
+      "name": "in-repo immutable witnesses 1701",
+      "status": "pass",
+      "evidence": "1701/1701"
+    },
+    {
+      "id": "C06",
+      "name": "external witnesses 16",
+      "status": "pass",
+      "evidence": "16/16"
+    },
+    {
+      "id": "C07",
+      "name": "9 source_before archives + R1/R2 failures preserved",
+      "status": "pass",
+      "evidence": "9/9 archives == old SHA (old SHAs in r2 freeze e8ba3cc4… — authorized new bytes); current == frozen; 7 changed (bundle_runtime, metric_entry, policy, CLI, cutover test, assembly test, testkit) / 2 unchanged (unified_runtime, isolation test); prior freeze e8ba3cc4… and review2 root rejection 24f498b1… preserved"
+    },
+    {
+      "id": "C08",
+      "name": "old store (24 backups) + frozen actual v1 marker + root-only files absent",
+      "status": "pass",
+      "evidence": "24/24 archives == recorded == live (C copies analysed: 4 turn rows / 5 alias rows / 0 bundle records); v1 marker fbd00b23… unchanged, 5 alias convs, live alias db == marker sha; no v2 written into the real runtime dir; MC-07F_root_approval_registry.json and MC-07F_final_default_adoption.json both absent (not created by reviewer); repo config inactive"
+    },
+    {
+      "id": "C09",
+      "name": "F-B4r: non-empty old alias (5) → v1 kept + lineage v2 → candidate → real API new threads → kb514",
+      "status": "pass",
+      "evidence": "inventory (5 old aliases): v1 written + v2 lineage (alias_lineage n=5, v1 sha bound); candidate activate binds v2 bytes; idempotent inventory keeps v1; REAL /api/unified/ask capability=auto no requested: new_t1 turn1 kb514 (pin 0cd57f08a7c4, DW 514, 3 rows) → same thread turn2 same pin; consecutive new threads kb514 (3/3 rows); alias rows 5→8 with all 5 old mappings kept; old thread → legacy chain (pin 4350b2c82634, b1bc) and explicit M01 on old thread → legacy first pin, 0 rows (B2 refusal, no silent 514)"
+    },
+    {
+      "id": "C10",
+      "name": "F-B4r negatives before writes + restart + recover",
+      "status": "pass",
+      "evidence": "roots wrong → CUTOVER_LINEAGE_MARKER_ROOTS_MISMATCH; old mapping changed → CUTOVER_LINEAGE_ALIAS_MAPPING_CHANGED; mapping dropped → CUTOVER_LINEAGE_MARKER_BINDING_MISMATCH; byte tamper → CUTOVER_LINEAGE_MARKER_BINDING_MISMATCH; live alias db mapping tampered → CUTOVER_LINEAGE_ALIAS_MAPPING_CHANGED; v2 missing → CUTOVER_LINEAGE_MARKER_MISSING; all with no conv dir created; restart (new runtime, same roots): same thread kb514 seq1, old thread legacy pin unchanged, new thread after restart kb514; recover → inactive, pins unchanged"
+    },
+    {
+      "id": "C11",
+      "name": "F-N2: legacy native signed-parser hits keep the legacy chain (real task boundary)",
+      "status": "pass",
+      "evidence": "classify(legacy owner)=legacy for 商品销售额/客单价/aov_month/订单数/差评率/物流超时率/取消率 and =metric only for explicit Mxx; real tasks under legacy pin: all 7 phrases ran the legacy production chain (action commerce / ns legacy; bounded planner stub → MODEL_DRAFT_INVALID or decision_status=failed) with ZERO DW_OWNER_MISMATCH; explicit M01 under legacy → DW_OWNER_MISMATCH (B2, unchanged); kb514 owner unchanged: alias → M01/M04, explicit M17 → M17, day window/two months → legacy chain (no rewrite), multi-code → awaiting_clarification, sql= → UNSUPPORTED_INTENT"
+    },
+    {
+      "id": "C12",
+      "name": "F-N1: final registry schema (CLI + status)",
+      "status": "pass",
+      "evidence": "no production registry: full forged final → refused GRANT_FINAL_NOT_REGISTERED; verdict refused → refused GRANT_FINAL_VERDICT_INVALID; one source missing → refused GRANT_FINAL_BINDINGS_INCOMPLETE; wrong source sha → refused GRANT_FINAL_SOURCE_DRIFT; fake review → refused GRANT_FINAL_REVIEW_UNVERIFIED; scope mismatch → refused GRANT_FINAL_SCOPE_UNVERIFIED; candidate as final → refused GRANT_KIND_REQUIRED; with fixture registry (declared mock): registered → ACCEPTED final, unregistered identical body → refused GRANT_FINAL_NOT_REGISTERED, wrong sources/tuple → refused GRANT_FINAL_REGISTRY_BINDING_MISMATCH, verdict=fail entry → refused GRANT_FINAL_NOT_REGISTERED; status() with active final config and no registry → refused GRANT_GRANT_FINAL_NOT_REGISTERED (never root_approved); CLI --final with full forged final → rc 1 config stays inactive; real r3 scope still → candidate"
+    },
+    {
+      "id": "C13",
+      "name": "CAS strict 2-process interleave + pid-aware lock recovery (constructed mtime, read-only pid probe)",
+      "status": "pass",
+      "evidence": "A holds lock → B refused CONFIG_CAS_FAILED; A commits; reverse: B ok, stale A refused; final == winner; no tmp/lock residue; old mtime + alive holder → not stale; old mtime + dead pid → stale; garbage lock → stale only after 2×STALE_S; fresh lock → not stale; pid probe OpenProcess/GetExitCodeProcess read-only (self alive, dead pid false); dead holder (killed child) recovered → B ok, final=winner, lock gone; no 60 s waits"
+    },
+    {
+      "id": "C14",
+      "name": "marker location with non-canonical runtime_dir (runtime_dir ≠ <conv_root>/../_runtime)",
+      "status": "note_non_canonical",
+      "evidence": "CLI writes v1 to the passed runtime_dir but v2 via lineage_marker_path(conv_root) → FileNotFoundError (unhandled) after v1 is written; activate refused; runtime refuses new threads (fail-closed, no migration). Canonical layout (launcher/author live/real roots) unaffected. Root required '非规范根干净拒' — not clean (F-N1 below)"
+    },
+    {
+      "id": "C15",
+      "name": "author r3 suites re-run",
+      "status": "pass",
+      "evidence": "Ran 49 tests in 41.945s OK (cutover 8 incl. lineage/native/final/CAS, isolation 8, selector 12, assembly selected 11); 20-metric skipped (SHA reuse); no stray processes"
+    },
+    {
+      "id": "C16",
+      "name": "launcher / port / ledger / budgets",
+      "status": "pass",
+      "evidence": "8774 idle before/after (reviewer never started it); author r3 ledger: [('final_summary.json', 0, 0), ('live/budget_counter_r3.json', 1, 1), ('live/live_r3_result.json', 1, 1)] (budget 1/1; history 7/3 + 1/1 preserved); secret scan clean; reviewer real model 0 / real RF 0; real Doris read-only (≈12 metric executions)"
+    },
+    {
+      "id": "C17",
+      "name": "status truth / flags",
+      "status": "pass",
+      "evidence": "real status: {'activation_flag': 'inactive', 'default_tuple_ok': True, 'readonly_ready': True, 'default_active_for_new_conversations': False, 'default_activation_root_approved': False, 'candidate_qualification': 'not_started', 'local_default_metric_coverage': '8/20', 'default_chat20_implemented': False}; r3 scope = candidate; mixed legacy composite remains M6-B5/RC (knowledge success ≠ mixed success)"
+    },
+    {
+      "id": "C18",
+      "name": "reuse by SHA",
+      "status": "pass",
+      "evidence": "F-B1 per-turn strong verify (unified_runtime/selector unchanged since r2), numeric backend, 20-metric Doris, 9CSV, M19, index800, 39, 95, original 48 RC: unchanged sources → prior signed evidence reused; only the 7 changed files re-tested"
+    }
+  ],
+  "blocking_findings": [],
+  "non_blocking_findings": [
+    {
+      "id": "F-N1",
+      "title": "Non-canonical runtime_dir: CLI inventory writes v1 to the passed runtime_dir but v2 to <conv_root>/../_runtime → unhandled FileNotFoundError after a partial v1 write (not a clean ROOTS refusal); validator always reads <conv_root>/../_runtime while the runtime's alias db honours runtime_dir → a deployment with runtime_dir ≠ canonical layout would validate a different location than it writes. Canonical layout unaffected. Recommend: derive marker dir from the actual runtime_dir parameter or refuse non-canonical roots up front",
+      "severity": "medium"
+    },
+    {
+      "id": "F-N2",
+      "title": "Testkit trust list does not include the r3-approved Temp/mc_root scratch: MC07F_BATCH_DIR pointing there silently falls back to the author's default BATCH (Temp/mc_author/MC-07F/revision3) — running the suites from the reviewer workspace rewrote 8 frozen r3 files byte-identically. Add the approved scratch to the trust list (or honour MC07F_BATCH_DIR under Temp/mc_root)",
+      "severity": "medium"
+    },
+    {
+      "id": "F-N3",
+      "title": "is_pre_cutover_conversation swallows BundleNotReady from v2 validation and falls back to v1; safe on the default path (explicit validate_lineage_marker runs first) but any other caller would get v1 semantics on a tampered v2 — hardening note",
+      "severity": "low"
+    },
+    {
+      "id": "F-N4",
+      "title": "final registry trust boundary is the root operator + fixed file (as scoped): a same-machine administrator who can write the registry can approve anything; schema now blocks self-assembled bodies without a registry entry. Accepted per scope, recorded",
+      "severity": "info"
+    },
+    {
+      "id": "F-N5",
+      "title": "Mixed legacy composite still M6-B5/RC; not re-tested this round",
+      "severity": "info"
+    },
+    {
+      "id": "F-N6",
+      "title": "Carried: cutover tests require repo-internal config/marker; MC-07E boundaries unchanged by SHA",
+      "severity": "info"
+    }
+  ],
+  "limitations": [
+    "Zero real model / zero real RF by reviewer (transports stubbed+counted); no local blocker found, but the live re-qualification was not independently repeated (author live r3: non-empty alias 20/20, restart, old phrase, model 1/1 retrieve 1/1 — same code by SHA)",
+    "kb514 pin probes used the Temp released fixture (signed _NS); lineage/grant/CAS probes used the real namespace read-only with candidate activation in the approved repo-internal scratch; repo config, frozen v1 marker, old5 stores untouched",
+    "Fixture registry (scratch) is a declared mock boundary — it only demonstrates that a registered final validates; no root approval was created or implied; production registry/final adoption remain absent",
+    "Author's 20-metric test and 95 legacy/coverage suites not re-run (SHA reuse); CAS evidence relies on the guarded strict-entry run (cas.json) only",
+    "Disclosure: author-suite run rewrote 8 frozen r3 BATCH files byte-identically (see C02/F-N2)"
+  ],
+  "implementation_approved": true,
+  "candidate_qualification_approved": true,
+  "default_activation": false,
+  "default_chat20_implemented": false,
+  "local_default_metric_coverage": "8/20",
+  "local_release_approved": false,
+  "full_project_complete": false,
+  "kb_published_by_this_batch": false,
+  "root_only_files_absent_after_review": {
+    "MC-07F_root_approval_registry.json": true,
+    "MC-07F_final_default_adoption.json": true
+  },
+  "generated_at": "2026-12-15T20:19:37+08:00",
+  "generated_at_tz": "Asia/Shanghai",
+  "write_domain": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3",
+  "live_scratch": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live",
+  "stopped_writing": true,
+  "fingerprints": [
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_stopped_manifest_r3.json",
+      "sha256": "d8e3eec88dba14a2c704653187a4bae18f1c2f9b9c585b291b9a96cf28f15c76"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_revision3_scope_and_ownership.json",
+      "sha256": "1b79a95820adc57eca9688e441b80237c2b8428ed827d7aeeee93409312bcc7b"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\MC-07F\\revision3\\execution_report.json",
+      "sha256": "57257622483ebe2e4b8f69515614643f4a9a820b9f9a3a50d7165604cb82cd18"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_revision3_source\\manifest.json",
+      "sha256": "a42f5559161668f0a7ee7b401f0f808731b1fc39278715cfb2299cb7d0f8349c"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_stopped_manifest_r2.json",
+      "sha256": "e8ba3cc4cea7f14ad5ae46b21cc04331eb81ee67ac0ca941fc772d2301dafb2e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_review2_root_rejection.json",
+      "sha256": "24f498b197e6e18b319d2fa1c2bda859e60f99d9295dab55abe49d0c433b70d0"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_development_state_before\\manifest.json",
+      "sha256": "0370ef43d3cc087dcc7f36ac73e93828cdd66348f2caf9688305a14cf2740479"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\config\\bundle\\default_bundle_policy_v1.json",
+      "sha256": "dab66fa126762f2c4be0da1e85314eef6421975de97d9f475a088b879e35d959"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\output\\unified\\_runtime\\default_bundle_cutover.json",
+      "sha256": "fbd00b2392d60587a02788b34c2f6003b48f06756d6c2d9a002536d1dab5d935"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\reviewer_identity_turn7.json",
+      "sha256": "62975496db535381b251e8eb94a3a092afa4f76081b44e3f4c5716c4e4471822"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\commerce_bundle_runtime.py",
+      "sha256": "2f5d9bce9e07cb9790b5e0e804b05f156c8a561cde58d9a36615f06ee6af41e7"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_revision3_source\\services\\commerce_bundle_runtime.py",
+      "sha256": "fb71c37d890e139896b7e20363466d42d84483049d257f3f2d48d354b2d465aa"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\commerce_metric_entry.py",
+      "sha256": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_revision3_source\\services\\commerce_metric_entry.py",
+      "sha256": "9c15335ecb50f5ef22e1be701eab9ca788a07c9380a5c102e5d3bfe675343dea"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\commerce_default_bundle_policy.py",
+      "sha256": "59e54e4c04d7ea149124a0155329dd999082f562bd7e925b73c631e241fa8298"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_revision3_source\\services\\commerce_default_bundle_policy.py",
+      "sha256": "e783e2e7370282403aa6453cf099466fcf520ffb55f419d3b8542d6767572e36"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\unified_runtime.py",
+      "sha256": "fc3476289d952a0962921f6d8b4ba2a2ed586dc90dda80154d6c4fafea362aaf"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_revision3_source\\services\\unified_runtime.py",
+      "sha256": "fc3476289d952a0962921f6d8b4ba2a2ed586dc90dda80154d6c4fafea362aaf"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\ops\\unified\\default_bundle_cutover.py",
+      "sha256": "377c9a55757240eed7f8fd94ce283302931d524e197388d47a405e15971d70e6"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_revision3_source\\ops\\unified\\default_bundle_cutover.py",
+      "sha256": "6e3629f215ce33787d0c6b0f12e6a9232141c00edac3a5fb190a2171586c969f"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\test_default_bundle_cutover.py",
+      "sha256": "a622b5e89ce1b6dadbb2b1faa0147c8842808af82b49c992b37b4b9b909ae1f8"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_revision3_source\\tests\\test_default_bundle_cutover.py",
+      "sha256": "6222d4c65494cf7f5d9d23686cf4c85975ceabd4c9a21395ed06f3d5c8ed21e7"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\test_bundle_entry_isolation.py",
+      "sha256": "68e795c19b33269d2d63d3fa7b8a37038bf8ea312968088a373511aa891205ba"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_revision3_source\\tests\\test_bundle_entry_isolation.py",
+      "sha256": "68e795c19b33269d2d63d3fa7b8a37038bf8ea312968088a373511aa891205ba"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\test_metric_entry_assembly.py",
+      "sha256": "e998ac6a7b951032708ea0824ead9b78018d29f27fcaafe550d3bd26c84cc2a4"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_revision3_source\\tests\\test_metric_entry_assembly.py",
+      "sha256": "3df5ee84dc711931951daeaec0a2a2ec7c98148db1997fd3e015584e2b820be3"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\_bundle_testkit.py",
+      "sha256": "34a3084ea3737409899ea3bcababa61caa32ad1ae4f7641884b70ad6e1848f04"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_revision3_source\\tests\\_bundle_testkit.py",
+      "sha256": "773d511d5a11b430fc81b339318de226992d70d71d737ae0cae7a8ffd2692d6e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\_bundle_testkit.py",
+      "sha256": "34a3084ea3737409899ea3bcababa61caa32ad1ae4f7641884b70ad6e1848f04"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\unified_runtime.py",
+      "sha256": "fc3476289d952a0962921f6d8b4ba2a2ed586dc90dda80154d6c4fafea362aaf"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\test_bundle_entry_isolation.py",
+      "sha256": "68e795c19b33269d2d63d3fa7b8a37038bf8ea312968088a373511aa891205ba"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\api\\unified_ui_app.py",
+      "sha256": "a2dd229a95bc7b5549f1f539d3194c2ed5d2ef427aabb199c00ad9e19fa0a064"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live_qualification_r3.py",
+      "sha256": "31ed8eb2536382a75c90468565f92168ac7905c193edfc5654111189a77940fc"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\budget_counter_r3.json",
+      "sha256": "517ac5d566fceb52a8e23c6e0b97ab24757ea82a1e37ac61a6c495522e65e955"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\live_r3_result.json",
+      "sha256": "ad510dd6b50d41991f3d212e7584d32abd455337a824444cc316da588d778edd"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\_runtime\\default_bundle_cutover.json",
+      "sha256": "f2c72655992c7389223dc64f99627c51c12cfaa5a493e44a1f886697fc0363dd"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\_runtime\\default_bundle_cutover_lineage_v2.json",
+      "sha256": "8466f710d5f7ad3e3b6bad899dcb2e8107c88c9bc5dea8063aedc5f7fed34640"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\candidate_policy.json",
+      "sha256": "3e65c23e56f1b3307de37c528e72fa0eaef8a2da0655f9c4d22e33862d101ca4"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_00000000000000000000000000000003\\tasks\\ct_affd5e3ac8a54385\\charts.json",
+      "sha256": "819694e58a554b902bdd3d203076d9a7b6afa7ca3b67ff04422656287ea4736e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_00000000000000000000000000000003\\tasks\\ct_affd5e3ac8a54385\\checkpoint_reopen.json",
+      "sha256": "de3b4c6103d649c9563cc8f737d65d38c42cbcf030f4b8bfb36893d8f30933da"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_00000000000000000000000000000003\\tasks\\ct_affd5e3ac8a54385\\decision.json",
+      "sha256": "f27211280e1da0b7a69381808e7ba3d1bc77226e584324c3cec7041fab39ea9e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_00000000000000000000000000000003\\tasks\\ct_affd5e3ac8a54385\\events.json",
+      "sha256": "e1200ea688f4a26fb494f45ce016a2ac3a87699de201156891447e97751720f2"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_00000000000000000000000000000003\\tasks\\ct_affd5e3ac8a54385\\graph_structure.json",
+      "sha256": "cd6f6c099c56b1d0afb8f317874ad8653a5e6f0ab44176c6a5f565c1db5b3406"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_00000000000000000000000000000003\\tasks\\ct_affd5e3ac8a54385\\plan.json",
+      "sha256": "9993926b2fbb4017ae4ab6d2340cdfa9bf1dacc4a25e99a8e9adb085e97f1381"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_00000000000000000000000000000003\\tasks\\ct_affd5e3ac8a54385\\report.json",
+      "sha256": "282eb5b17f95e47ceb8c3e2b77a555e625f35b8f21142fd734f90ad843e7ba78"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_00000000000000000000000000000003\\tasks\\ct_affd5e3ac8a54385\\trace.json",
+      "sha256": "7521c86a7fbe4885984671169b8b1710342ea6567580e03983353fdc5662fb4f"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_01dff0bbfa564ef8b8dc8bdd7b23a786\\tasks\\ct_67ff0eab9650420f\\charts.json",
+      "sha256": "584657edaaa795e9c039f57260833467349b9a242dbfe9257c80a8386f4e0881"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_01dff0bbfa564ef8b8dc8bdd7b23a786\\tasks\\ct_67ff0eab9650420f\\checkpoint_reopen.json",
+      "sha256": "820c1909630d65dc268c2e8779282889d77ea5b360d3a06649fad0285c69b616"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_01dff0bbfa564ef8b8dc8bdd7b23a786\\tasks\\ct_67ff0eab9650420f\\decision.json",
+      "sha256": "d574ba9721f4943778589a46d4b3645b31dcd5a71ad99beedaeb7fc45734b122"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_01dff0bbfa564ef8b8dc8bdd7b23a786\\tasks\\ct_67ff0eab9650420f\\events.json",
+      "sha256": "5c6c7f47ff2f6418e134ef49fead68824a1665b7c1be0e15cbd132c014e74730"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_01dff0bbfa564ef8b8dc8bdd7b23a786\\tasks\\ct_67ff0eab9650420f\\graph_structure.json",
+      "sha256": "23670ad4924d83020146d403013a1e006f8503659a020c4132710dd11f62998e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_01dff0bbfa564ef8b8dc8bdd7b23a786\\tasks\\ct_67ff0eab9650420f\\plan.json",
+      "sha256": "e989c1ea70e029b64d15c0ac6e789ce4c58e73a8924de90a21acd5e18bb642be"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_01dff0bbfa564ef8b8dc8bdd7b23a786\\tasks\\ct_67ff0eab9650420f\\report.json",
+      "sha256": "fd089e207286ced7d711873c1dae6c36fd02a41e1d5ba1f45337192a751e1dde"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_01dff0bbfa564ef8b8dc8bdd7b23a786\\tasks\\ct_67ff0eab9650420f\\trace.json",
+      "sha256": "f8b32715d400440515dc77eea8656e5b3b5213f1c70a537bf8fd0ea42765c9b0"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_0e055129c41e4798bb67b37035022b0a\\tasks\\ct_156abbdeda1b43ad\\charts.json",
+      "sha256": "a2fb5bb34e96df9e802a86d02c89ecf609963969fb69775cc9a9b05ff61cef99"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_0e055129c41e4798bb67b37035022b0a\\tasks\\ct_156abbdeda1b43ad\\checkpoint_reopen.json",
+      "sha256": "01fed11a8ee4ce645db95906a6e56788dad63cdb30e4a3ce9194e021996135db"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_0e055129c41e4798bb67b37035022b0a\\tasks\\ct_156abbdeda1b43ad\\decision.json",
+      "sha256": "ca3ea169ad0f219673c57d00011d5a7be7e29a14de4c9315320a2cd62abfebb9"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_0e055129c41e4798bb67b37035022b0a\\tasks\\ct_156abbdeda1b43ad\\events.json",
+      "sha256": "0cca6e4c294a6426e81d392ed49d81ec4739d62c11906fa99ac84b2bb8602862"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_0e055129c41e4798bb67b37035022b0a\\tasks\\ct_156abbdeda1b43ad\\graph_structure.json",
+      "sha256": "23670ad4924d83020146d403013a1e006f8503659a020c4132710dd11f62998e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_0e055129c41e4798bb67b37035022b0a\\tasks\\ct_156abbdeda1b43ad\\plan.json",
+      "sha256": "e572711ad280aec2d611f7de1825c8e7f794adac281109a0ce6deac34403f6f4"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_0e055129c41e4798bb67b37035022b0a\\tasks\\ct_156abbdeda1b43ad\\report.json",
+      "sha256": "fffb0c2fb2c864ebe0126883399e81cf25a394d7b56ab328d4da40db5b8c9220"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_0e055129c41e4798bb67b37035022b0a\\tasks\\ct_156abbdeda1b43ad\\trace.json",
+      "sha256": "24af20f65c4dbf96586b7cb4839b8cb03277f4d237b81d5b2e43bb4889cf6779"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_1209b033e06b49fca47e0db8054e7ebc\\tasks\\ct_3132114150bd4d08\\charts.json",
+      "sha256": "9c4ca9236f0bef09cba8073c41ed370db5168fecb7dc01fb8b4e22b81b294376"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_1209b033e06b49fca47e0db8054e7ebc\\tasks\\ct_3132114150bd4d08\\checkpoint_reopen.json",
+      "sha256": "fbbfd094e96b75ae741fd22957cd1c25d8e4f874b1a1d3ee2e36a2ed4da45b1a"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_1209b033e06b49fca47e0db8054e7ebc\\tasks\\ct_3132114150bd4d08\\decision.json",
+      "sha256": "f0758962947c7bda50aa440bca32a050d73d3337f0e9673b80734e3b550fd4b3"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_1209b033e06b49fca47e0db8054e7ebc\\tasks\\ct_3132114150bd4d08\\events.json",
+      "sha256": "3a959fc1e97db4e361ca843982ada2d48dd7f46b6f68fd2e801586adc52f2e60"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_1209b033e06b49fca47e0db8054e7ebc\\tasks\\ct_3132114150bd4d08\\graph_structure.json",
+      "sha256": "23670ad4924d83020146d403013a1e006f8503659a020c4132710dd11f62998e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_1209b033e06b49fca47e0db8054e7ebc\\tasks\\ct_3132114150bd4d08\\plan.json",
+      "sha256": "49dffb21e03ba71e57c681beacdef1a650fef3b81b69c37bbef6e4963defe1f5"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_1209b033e06b49fca47e0db8054e7ebc\\tasks\\ct_3132114150bd4d08\\report.json",
+      "sha256": "536a5a6942b5fc4a152da59c4342293c6d12531b27e85d8f3c294825b03c07d8"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_1209b033e06b49fca47e0db8054e7ebc\\tasks\\ct_3132114150bd4d08\\trace.json",
+      "sha256": "2f0c95412508b34466b170b4b57943c13dfe0e476cd7c7707a31f7d9745084ef"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_28803033ed7941808dc7512e102190b4\\tasks\\ct_5d60d325f7224f16\\charts.json",
+      "sha256": "990bcf7ec20a0bc13e6ef02489b10a213e4f189d56b430673131ba6eff069882"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_28803033ed7941808dc7512e102190b4\\tasks\\ct_5d60d325f7224f16\\checkpoint_reopen.json",
+      "sha256": "630ceedc643967593720291bb22f554f86fd863e6090e4e8637f9be33af5ed48"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_author\\MC-07F\\revision3\\live\\roots_195058\\conversations\\conv_28803033ed7941808dc7512e102190b4\\tasks\\ct_5d60d325f7224f16\\decision.json",
+      "sha256": "fcce2773620c52a96b0e49bf06f992bf801d578e7ccc590a90722eb23a82c9f9"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\scripts\\rv_f3.py",
+      "sha256": "1e42fe500a0f080474fec71c14ee7902b5f98bedbf515e6134be7a27da344f6e"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\scripts\\rv_f3_nonstd.py",
+      "sha256": "7d232cdd12262751d862c4d44fb69b7b14e6a24cc7c01e606190b709ac49560d"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\scripts\\verify_freeze_f3.py",
+      "sha256": "70e8de93907458dbceec2a47f29900e7430659def20cd864406f7a87c27a2954"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\scripts\\fingerprints_f3.py",
+      "sha256": "288023abac8362afa64d44906240dd1f102ee7e3fcf0b54483d8cf4ec503c72a"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\scripts\\write_review_f3.py",
+      "sha256": "3587458ce6371040dbd2126e27521043d22ca09590e5181ff58f73034ef2f11d"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\out\\verify_freeze_f3.json",
+      "sha256": "8b309064ced4886121269297de502043146dab0e5e5a8953f4abcb0b460a3454"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\out\\post_freeze\\verify_freeze_f3.json",
+      "sha256": "8b309064ced4886121269297de502043146dab0e5e5a8953f4abcb0b460a3454"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\out\\diff_r2_r3_a.patch",
+      "sha256": "38e44ac885469e3b7fb01be7192bc8323281aeaf7c7f6047831c684af59da12f"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\out\\diff_r2_r3_b.patch",
+      "sha256": "15143e578eac3fbe068bce4ba39001a716e586a35680e685af158a8f1fa6a498"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\out\\runs\\state.json",
+      "sha256": "731138d59444fef24ac0da53e86cd3521efac741522342611104816b0bb506dc"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\out\\runs\\legacy_native.json",
+      "sha256": "22b2f9cdabc316bd88d539fb8dc74e710a75b4ccce89d0736adef655f4209d6b"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\out\\runs\\final_registry.json",
+      "sha256": "79d4b5488ddbbc2f3b0274079fec8ddf8bd59f625e74623c126ff5b7812b295c"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\out\\runs\\cas.json",
+      "sha256": "694052d821862e1e87a7f338440150230d9d9ffdd70e130c8b2ae7499c4adb8a"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\out\\runs\\lineage.json",
+      "sha256": "e63f49042203dd3d0c5ded39d005ecfdee209a6bb3e65c8f9b707d4cd9824074"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\out\\runs\\nonstd_runtime_dir.json",
+      "sha256": "197ef4360f811cf5e09774e182a7f63f6d7d1e5be4b225ded5211fd37febcd10"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\out\\author_batch\\author_mc07f_r3.log",
+      "sha256": "66bd9b6a56fc19b1bebdbf892ad46c16a311aacabde7d4bfa74491912a1ac7b0"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\cas\\cas.json",
+      "sha256": "76d3bd8f5bb74ddad8582822c1b82a79b14025665c5582c2555ea1c6ae07b22a"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\cas\\cas2.json",
+      "sha256": "4549ab06540472aae386cf5854cccb5e0c4297647958ca1ed0b90d560535c792"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\cas\\cas3.json",
+      "sha256": "4549ab06540472aae386cf5854cccb5e0c4297647958ca1ed0b90d560535c792"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\cfg_final_prod.json",
+      "sha256": "b2c56f356da332c325c43f42e3710291720cc7df1ea752d38507c39c2e189814"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\cli_cand.json",
+      "sha256": "a257585a6964664cb48270259dc5a9c71475e07c942483b318a037f088d4e567"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\cli_final.json",
+      "sha256": "652861d34ec3646d29912984cd536bfa8aa1bb9c0bfee4c853f302100ec6f802"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\fixture_registry.json",
+      "sha256": "4029956bb45243c64aa704185ef8b60ea934264849bd7183ed1c47250c707487"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\forged\\fake_review.json",
+      "sha256": "71c97dd0bcb3d1747eacb2674eb167159426a1042bc221c83461892a996bd9e3"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\forged\\final_bad_review.json",
+      "sha256": "2f3243bc99234925c4aad8c1d05c1bbeb7dd518f1a396a4377d389b19762861e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\forged\\final_bad_scope.json",
+      "sha256": "313f818a5936b5736ed86e818f998d90225dcecc509ac8ce08101301ec6df4d6"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\forged\\final_ok.json",
+      "sha256": "d913895d6d0fb114988a02ab00bc0d8c0187f2e6bb8d14752a129bdd48473db7"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\forged\\final_ok2.json",
+      "sha256": "d913895d6d0fb114988a02ab00bc0d8c0187f2e6bb8d14752a129bdd48473db7"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\forged\\final_ok3.json",
+      "sha256": "d913895d6d0fb114988a02ab00bc0d8c0187f2e6bb8d14752a129bdd48473db7"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\forged\\final_ok4.json",
+      "sha256": "d913895d6d0fb114988a02ab00bc0d8c0187f2e6bb8d14752a129bdd48473db7"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\forged\\final_ok5.json",
+      "sha256": "d913895d6d0fb114988a02ab00bc0d8c0187f2e6bb8d14752a129bdd48473db7"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\forged\\final_one_src.json",
+      "sha256": "01452ac047dd1c7e0fa6e24b25099b4d3cb9adcf78b1fb773af5ff10e62d233e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\forged\\final_refused.json",
+      "sha256": "c0c413da29612d873011d8f7b9cdc6e0597ddf2ca405409991d642fecb488190"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\forged\\final_wrong_src.json",
+      "sha256": "6d7594ec6a0e68acda6ef41f4d6e5b3f882abbdbdbc0a5c8340e7b7bb395857b"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\reg_bad_sources.json",
+      "sha256": "000a8607164eadbee2d3f515badd988d94fd3767555c6b91bdc0c3f3b5b9895d"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\reg_bad_tuple.json",
+      "sha256": "02106f908ceb5514fbde8a7dd7bd7758be65cb766acf8c9e5c3f067b8c2646c5"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\reg_verdict_fail.json",
+      "sha256": "05fa30f9f26652f3a785f1eff6bc23a87c979e51995e1039116c0a59051171e3"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\roots\\_runtime\\default_bundle_cutover.json",
+      "sha256": "e8ea0496a86fd7e32eb387f5c8c265773926b5b2f3ae2bce05b364795ce3cbf5"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\final\\roots\\_runtime\\default_bundle_cutover_lineage_v2.json",
+      "sha256": "595832ce66530a1bc8c7cf14dcfc22bae087de3be5efdcaea8591bca55b065f7"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\_runtime\\default_bundle_cutover.json",
+      "sha256": "8704179c9044375af19a5d70f738fa0ab7fcfcb8063ec6ce2161b1e5f2901d92"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\_runtime\\default_bundle_cutover_lineage_v2.json",
+      "sha256": "ca9de6fa22470de2ce26f940c652e11adeeda4bca2aae379ce9712dee8f29663"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\_runtime\\unified_thread_alias.sqlite",
+      "sha256": "03cf1945ab9cea6bd94676369057def94d8710c54ffcdc9be502a79f3e45059c"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\candidate_active.json",
+      "sha256": "44d1888c43f9af56365ccfbc14e6867f3012a177ad3f6530a4d4d99dc856cc89"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\candidate_active2.json",
+      "sha256": "2b05b76669caccfcb92a911cfa6041f42f52ea0f290898f2d9e989c3a229d807"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_0312b66b5cb04f3ab17688b5ddf5b2ce\\_system\\commerce_events.sqlite",
+      "sha256": "7417f8d42f6d215ab2f2ecd1a678781f3f663d093809b439c44d751f47563d36"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_0312b66b5cb04f3ab17688b5ddf5b2ce\\_system\\commerce_tasks.sqlite",
+      "sha256": "7e7357ec0b106473a1d0e69dc5cc287ca7b1ca19a165b22395e74a1a1543796c"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_0312b66b5cb04f3ab17688b5ddf5b2ce\\_system\\unified_links.sqlite",
+      "sha256": "c08243d45c89cd82996c2149160d88aa5f04ab56b385232681bca38163e1bf7d"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_0312b66b5cb04f3ab17688b5ddf5b2ce\\_system\\unified_turns.sqlite",
+      "sha256": "fe4f4b89c5307b13d27c65c44c2f9f1db5b46e480b462048bbe160130260e8e2"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_0312b66b5cb04f3ab17688b5ddf5b2ce\\tasks\\ct_4971d7bc81544b8b\\checkpoint.sqlite",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_88da48e8b6de4f02bd20b76352e19b10\\_system\\commerce_events.sqlite",
+      "sha256": "9f30bac37245cfa4f3ef33c6a5146734b34e6ef746a762fdb485135a7ccc89cb"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_88da48e8b6de4f02bd20b76352e19b10\\_system\\commerce_tasks.sqlite",
+      "sha256": "2d86577794e802109b5b2f59edcddf822a8bdb69a5e5f6238dcef7a7f2052ff1"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_88da48e8b6de4f02bd20b76352e19b10\\_system\\unified_links.sqlite",
+      "sha256": "bda9ca7f88e85ec428cc7281ce031fbcd7e8309240688e2454be26a657108958"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_88da48e8b6de4f02bd20b76352e19b10\\_system\\unified_turns.sqlite",
+      "sha256": "d98f4519995078680ebaa11b1446a2bd15c55c70a19a7e69acc7b1ebe3c0c021"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_88da48e8b6de4f02bd20b76352e19b10\\tasks\\ct_76b5323b172147cf\\charts.json",
+      "sha256": "a4f6796f925e063990f6f25c0c19b7cb5990888ea996571d99d24ab147959278"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_88da48e8b6de4f02bd20b76352e19b10\\tasks\\ct_76b5323b172147cf\\checkpoint.sqlite",
+      "sha256": "65139c6dd1914595671fc3510e3d8f04d080a24917c3655410e651884c58df3a"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_88da48e8b6de4f02bd20b76352e19b10\\tasks\\ct_76b5323b172147cf\\checkpoint_reopen.json",
+      "sha256": "7347e45d575cee1bcb62cd8ff4ed17473dd430c13f3d1988e461837fbb439356"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_88da48e8b6de4f02bd20b76352e19b10\\tasks\\ct_76b5323b172147cf\\decision.json",
+      "sha256": "bd37eea7166b138e3bb7f152d0c0f45902a03fa83a6c93e06f528775130f7d48"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_88da48e8b6de4f02bd20b76352e19b10\\tasks\\ct_76b5323b172147cf\\events.json",
+      "sha256": "eb13faa08846249d4ae65c3da49fc5fe04b0f85518ff60f043b3a9a176978f40"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_88da48e8b6de4f02bd20b76352e19b10\\tasks\\ct_76b5323b172147cf\\graph_structure.json",
+      "sha256": "23670ad4924d83020146d403013a1e006f8503659a020c4132710dd11f62998e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_88da48e8b6de4f02bd20b76352e19b10\\tasks\\ct_76b5323b172147cf\\plan.json",
+      "sha256": "e989c1ea70e029b64d15c0ac6e789ce4c58e73a8924de90a21acd5e18bb642be"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_88da48e8b6de4f02bd20b76352e19b10\\tasks\\ct_76b5323b172147cf\\report.json",
+      "sha256": "ccc086725de85a002563067afa0d476f10bc4c32cb223cd9fb899efb4a8cafb5"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_88da48e8b6de4f02bd20b76352e19b10\\tasks\\ct_76b5323b172147cf\\report.md",
+      "sha256": "776fb74b5f0b6c921988995afff4729235017ce1f4c99d392573573e82156c34"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_88da48e8b6de4f02bd20b76352e19b10\\tasks\\ct_76b5323b172147cf\\trace.json",
+      "sha256": "7e4dfde72afecc9e2ca0219fa51a6667e94c90a870e6e959b3665a21de8d8a90"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_8e2d1fdbfe534173be34d6f9245c7012\\_system\\commerce_events.sqlite",
+      "sha256": "51fc36cd1de8a7bb5a02c3d4c77923526556e890f24672f0a2ecf132c9444c22"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_8e2d1fdbfe534173be34d6f9245c7012\\_system\\commerce_tasks.sqlite",
+      "sha256": "5bb0b0ab398c75365352f97f65e808ed5737d78a5b1cd3d9b0dff21091ef4239"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_8e2d1fdbfe534173be34d6f9245c7012\\_system\\unified_links.sqlite",
+      "sha256": "49bd208a244993638d6bbb4ed6cc38e6486a1d121865f67180744929cb7a90ed"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_8e2d1fdbfe534173be34d6f9245c7012\\_system\\unified_turns.sqlite",
+      "sha256": "3cce068337c1274cdec99783156063eba27b9719c483ee340c88e1ff952a0374"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_8e2d1fdbfe534173be34d6f9245c7012\\tasks\\ct_bfabc786edca48cb\\charts.json",
+      "sha256": "82524efef63e8fa1cb56e869589d37abb2ce2702b8ac468089f31c7c746e13df"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_8e2d1fdbfe534173be34d6f9245c7012\\tasks\\ct_bfabc786edca48cb\\checkpoint.sqlite",
+      "sha256": "d8a24764dff25db28c36b6da34906914582c1902f02b8833f4c1a246abfada98"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_8e2d1fdbfe534173be34d6f9245c7012\\tasks\\ct_bfabc786edca48cb\\checkpoint_reopen.json",
+      "sha256": "bbca0ec80912eb3d546b969ab69720c16029366923d409b0451a47252bf08d8c"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_8e2d1fdbfe534173be34d6f9245c7012\\tasks\\ct_bfabc786edca48cb\\decision.json",
+      "sha256": "152fad9d8a70ee392f2b1333b7086e27efecbc1ca74a8700e32d5a1d2bbd5d5e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_8e2d1fdbfe534173be34d6f9245c7012\\tasks\\ct_bfabc786edca48cb\\events.json",
+      "sha256": "b7160953fadd098d4a832478940ed378b72b5cb06bb4c409ca0831019d8d5cfa"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_8e2d1fdbfe534173be34d6f9245c7012\\tasks\\ct_bfabc786edca48cb\\graph_structure.json",
+      "sha256": "23670ad4924d83020146d403013a1e006f8503659a020c4132710dd11f62998e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_8e2d1fdbfe534173be34d6f9245c7012\\tasks\\ct_bfabc786edca48cb\\plan.json",
+      "sha256": "e572711ad280aec2d611f7de1825c8e7f794adac281109a0ce6deac34403f6f4"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_8e2d1fdbfe534173be34d6f9245c7012\\tasks\\ct_bfabc786edca48cb\\report.json",
+      "sha256": "ffa90a145648d5fd4d5833dc1688b1892409dce34df22d4e384ed9174d49b8ab"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_8e2d1fdbfe534173be34d6f9245c7012\\tasks\\ct_bfabc786edca48cb\\report.md",
+      "sha256": "11b5871a78a12d37e0804787a62af1eee5acaf5a311bb4121f2525d13a11dce1"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_8e2d1fdbfe534173be34d6f9245c7012\\tasks\\ct_bfabc786edca48cb\\trace.json",
+      "sha256": "8d7b024a66359854535c18bdabf4d1de0119610ebf563f5d345450083b2516d4"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_abababababababababababababababab\\_system\\commerce_tasks.sqlite",
+      "sha256": "a4d86d2063aa948c0d294a08db88a45ec314823111773e9ba9cb49d670dbdf39"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\_system\\commerce_events.sqlite",
+      "sha256": "c02509b2a67c96c0e12aa6f4d5f48f8edb348d3a79496970c7c166c4337e9c9a"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\_system\\commerce_tasks.sqlite",
+      "sha256": "fed109ee60493b9fc11bda9be14eed5b6c5a65741a95f87cfa25a892d093f457"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\_system\\unified_links.sqlite",
+      "sha256": "5ec3dc31f6949f069a5f72231d3e87d7c8852d02255d0a0806c7a42e1ea16def"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\_system\\unified_turns.sqlite",
+      "sha256": "508908c9bfd06e1594c4483d120df621f360e29aece73d629d3434f9896de56b"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_b8509db7754b4f45\\charts.json",
+      "sha256": "4d2d6a5a7f02ac1d1c1118022eb8d3b5d048b04ada2c5da6686ad0005304b083"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_b8509db7754b4f45\\checkpoint.sqlite",
+      "sha256": "c1d163c72011dd8b56a64b7d0ffdc1cb23f3add125b4efdcfc73800050e5408d"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_b8509db7754b4f45\\checkpoint_reopen.json",
+      "sha256": "179351f87b5ff13c64a3a49ab2e3a109ba160181218c6144841b9203ff48bfc6"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_b8509db7754b4f45\\decision.json",
+      "sha256": "bde380882117c3a041d342fcd4471994d8e6634fe4c760748de5e4b77c1d6d37"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_b8509db7754b4f45\\events.json",
+      "sha256": "b9cb8a21ed0306182e9ac178eb697029f852181907046ba958d884bce6fa515d"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_b8509db7754b4f45\\graph_structure.json",
+      "sha256": "23670ad4924d83020146d403013a1e006f8503659a020c4132710dd11f62998e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_b8509db7754b4f45\\plan.json",
+      "sha256": "0824a3070ae21cfad0c5c29639163a645a0ca6d2103187b8a2c74a6c6a390798"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_b8509db7754b4f45\\report.json",
+      "sha256": "57afa59d9629a5a63d7566cbc14aff8bae522782405e291e2e1834721fa5b015"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_b8509db7754b4f45\\report.md",
+      "sha256": "8a233a6bdc4819c011fadba4c20ff1025feca0dbdf8815971aab3be8054ddab9"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_b8509db7754b4f45\\trace.json",
+      "sha256": "e6a7618e40d8c5390d4979bb82815a6f355729e03c9d41dc483335906a1c2230"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_c822bd34c7134c72\\charts.json",
+      "sha256": "10e7de313a130971845a0817a334095adb19c007405a04a7582f60e64ebc7f78"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_c822bd34c7134c72\\checkpoint.sqlite",
+      "sha256": "d78be4b7293369faa640647df70450225be90c07dd301767efaa7bffdc5607dc"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_c822bd34c7134c72\\checkpoint_reopen.json",
+      "sha256": "e27b6b4829b02b72ca4318d8c097384a5a81e9767ed85837f64cd06743eaf2cb"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_c822bd34c7134c72\\decision.json",
+      "sha256": "6e1c56efc3ef985046c4b2b7c17cbdfb301c11bc454d0e8afbafcd005ffeeb4a"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_c822bd34c7134c72\\events.json",
+      "sha256": "1d87b8aae26e2bfd1d74ad77f459c5185e2f8f334c75ca58f8d8b57bbd2d0e82"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_c822bd34c7134c72\\graph_structure.json",
+      "sha256": "23670ad4924d83020146d403013a1e006f8503659a020c4132710dd11f62998e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_c822bd34c7134c72\\plan.json",
+      "sha256": "c2c856d334218c06c7c8580026494c6b3116e3051555e9908362dd1aa9b925ee"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_c822bd34c7134c72\\report.json",
+      "sha256": "ceb6e084859808064a6bdd430401da5b837f6dfc0e69191b5deeb4e193f896e9"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_c822bd34c7134c72\\report.md",
+      "sha256": "e46099816efb1c1a1198e295e0b09eaa129beffdd5532e3b43000ef8c75742b4"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_cfb6417727404127b58c70faa69c2a3b\\tasks\\ct_c822bd34c7134c72\\trace.json",
+      "sha256": "b966d5025bce079aa656c03cd1343a1256810b32621a14947acf908c5629adda"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d0d957610f57451c8a211684b2dd7e23\\_system\\commerce_events.sqlite",
+      "sha256": "61092ce16f6b7f6adc7d222d4be6e63f7751285b422c45025dc79be82c351f4b"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d0d957610f57451c8a211684b2dd7e23\\_system\\commerce_tasks.sqlite",
+      "sha256": "8de4fe1202f907d444c731f0d2ddf7ce7b9839a3929a386fd25f69c25c3f6de6"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d0d957610f57451c8a211684b2dd7e23\\_system\\unified_links.sqlite",
+      "sha256": "519c166a0d8967da7a42c1be381d73c4006e7e22168c32b934b54f75a54eff34"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d0d957610f57451c8a211684b2dd7e23\\_system\\unified_turns.sqlite",
+      "sha256": "49faf89fad0472eb9fccfc587e55d8e90f48543de94051d969878a93a13c4982"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d0d957610f57451c8a211684b2dd7e23\\tasks\\ct_c07a7093d2774009\\checkpoint.sqlite",
+      "sha256": "f40f882a5a2049657025000540137c3bd8dfb9a2f4bc348f17dff4d675261dd4"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d0d957610f57451c8a211684b2dd7e23\\tasks\\ct_c07a7093d2774009\\checkpoint_reopen.json",
+      "sha256": "433732b064324558f5172c923dd44cd478dae3f35280292fc2e598dbd6e42ec1"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d0d957610f57451c8a211684b2dd7e23\\tasks\\ct_c07a7093d2774009\\decision.json",
+      "sha256": "9b4a6f823964c4f8cefa043609f1853b9326e2283c9f4c0f03525e5a0712bb39"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d0d957610f57451c8a211684b2dd7e23\\tasks\\ct_c07a7093d2774009\\events.json",
+      "sha256": "b6c2a71a783c5e87d1d22a968000e1c7a949e0258586f8452acb68f2773a6137"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d0d957610f57451c8a211684b2dd7e23\\tasks\\ct_c07a7093d2774009\\graph_structure.json",
+      "sha256": "cd6f6c099c56b1d0afb8f317874ad8653a5e6f0ab44176c6a5f565c1db5b3406"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d0d957610f57451c8a211684b2dd7e23\\tasks\\ct_c07a7093d2774009\\trace.json",
+      "sha256": "92c3ffb67d47e246cd06df35ace05c0f3d0f756300c4b1c03d4d2772b9de901f"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d1167f63007949f385b3efd5e61b82dc\\_system\\commerce_events.sqlite",
+      "sha256": "6ffcedbc356e62191c116b46d344bdddd1cc20d679b8ddc41d272967c227605d"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d1167f63007949f385b3efd5e61b82dc\\_system\\commerce_tasks.sqlite",
+      "sha256": "43a04170ee9180b7780a1c07f61813c4b8df6a683db76b640f311c8f1bae4900"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d1167f63007949f385b3efd5e61b82dc\\_system\\unified_links.sqlite",
+      "sha256": "6099ffb271e8cbb83e15a18d2aaadbc2e3c0ad172d728ae7d7f17755d81eb955"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d1167f63007949f385b3efd5e61b82dc\\_system\\unified_turns.sqlite",
+      "sha256": "4e5bdc26c215a4400106413def27a2453a15b2fedd3329d9cfafbdfff4757e84"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d1167f63007949f385b3efd5e61b82dc\\tasks\\ct_7a68535d5a5c48d9\\charts.json",
+      "sha256": "f0340ad7c2ee4f5eb808e3f7d9143e73611a26e0f9052fe0b36b269696215f57"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d1167f63007949f385b3efd5e61b82dc\\tasks\\ct_7a68535d5a5c48d9\\checkpoint.sqlite",
+      "sha256": "4433134cbd24c79c631611c85797b01d91b0624e9ae2c121bc5346fda6256430"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d1167f63007949f385b3efd5e61b82dc\\tasks\\ct_7a68535d5a5c48d9\\checkpoint_reopen.json",
+      "sha256": "6c450a9aeb87829eea2ce7fea610dd9566e0f0fe292cc9fb6c67d35b9e8f2ea4"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d1167f63007949f385b3efd5e61b82dc\\tasks\\ct_7a68535d5a5c48d9\\decision.json",
+      "sha256": "f16250d013838b8208e31ccaef10c35d435df93eb1c07308f0820dccc7a93937"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d1167f63007949f385b3efd5e61b82dc\\tasks\\ct_7a68535d5a5c48d9\\events.json",
+      "sha256": "1f98c6efd08b481d2cba288bf4cce4801bcddf26e9fecabfbdcd32e2cd44a2f9"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d1167f63007949f385b3efd5e61b82dc\\tasks\\ct_7a68535d5a5c48d9\\graph_structure.json",
+      "sha256": "23670ad4924d83020146d403013a1e006f8503659a020c4132710dd11f62998e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d1167f63007949f385b3efd5e61b82dc\\tasks\\ct_7a68535d5a5c48d9\\plan.json",
+      "sha256": "31a57679f514eff9ffadfcb20a317885f455032f06794797a8776225b10d5e47"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d1167f63007949f385b3efd5e61b82dc\\tasks\\ct_7a68535d5a5c48d9\\report.json",
+      "sha256": "359166e2ddcd5d002970ff1668d8cf7f6b1ae7283a0496971e342e4146e4c646"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d1167f63007949f385b3efd5e61b82dc\\tasks\\ct_7a68535d5a5c48d9\\report.md",
+      "sha256": "612656bb9a6c12320418428bbcc8139fdc4cc5ba0f351e67ec66238a2aafc7c5"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\lineage\\conversations\\conv_d1167f63007949f385b3efd5e61b82dc\\tasks\\ct_7a68535d5a5c48d9\\trace.json",
+      "sha256": "a79884870226bd1bf6c08dbbe810e4b52bf30e00cbfe728c02a2246ff0ae2408"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\nonstd\\cand.json",
+      "sha256": "3c68ae8867983e5ba695f18648208433d0641743c1b013e19fa0392b20f72340"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\nonstd\\rt_custom\\default_bundle_cutover.json",
+      "sha256": "34f49e2e772310f79d23b500eb1c0d063b8216ca2cdd7ec55ad279a4e50041f8"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\MC07F_review3_live\\nonstd\\rt_custom\\unified_thread_alias.sqlite",
+      "sha256": "3352c2ea7408f982b94fa181e8082439e92cd49e8c74e1106487b85351882691"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_r3\\review.md",
+      "sha256": "add272a1775e06c8d3e7aaff7888cad0210886a73bc545fbdf8ea8dc6bd0cfed"
+    }
+  ]
+}

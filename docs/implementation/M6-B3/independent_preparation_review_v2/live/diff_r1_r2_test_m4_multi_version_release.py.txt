@@ -1,0 +1,137 @@
+--- r1_archived/tests/test_m4_multi_version_release.py
++++ r2/tests/test_m4_multi_version_release.py
+@@ -31,4 +31,7 @@
+ sel = _load("m6_sel_t", CAND / "services/knowledge_bundle_selector.py")
+ meta = _load("m6_meta_t2", CAND / "services/m6_review_metadata_v2.py")
++AUTH = _load("m6_auth_t_r", CAND / "services/m6_authority_v2.py")
++import datetime as _dt
++NOW = _dt.datetime(2026, 12, 16, 6, 0, tzinfo=_dt.timezone.utc)
+ CV1, CV2, IV1, IV2 = "1" * 64, "2" * 64, "a" * 64, "b" * 64
+ TARGET = {"db": meta.NEW_DB, "tables": list(meta.TABLES)}
+@@ -36,5 +39,5 @@
+ 
+ def _authority(kind, cv, iv, ds="kb514_reviews_m6v2"):
+-    # SYNTHETIC: root issuance is emulated in tests only (the candidate code never issues authority at runtime)
++    # SYNTHETIC draft (shape only). It is NOT trust: acceptance requires an anchored trust view (FixtureTrust here; production policy is empty).
+     return {"record_type": "m6-release-authority", "authority": "root", "stage": "M6-B3", "kind": kind, "corpus_version": cv, "index_version": iv,
+             "dataset_name": ds, "target": TARGET, "expires_at": "2030-01-01T00:00:00+08:00"}
+@@ -46,7 +49,8 @@
+         self.rd = Path(self.tmp.name) / "candidate_release"
+         self.a1 = _authority("corpus", CV1, IV1); self.a2 = _authority("corpus", CV2, IV2)
+-        self.v1 = rel.write_version(self.rd, kind="corpus", version=CV1, manifest={"kind": "corpus", "version": CV1, "corpus_version": CV1, "index_version": IV1, "dataset_name": "kb514_reviews_m6v2", "target": TARGET}, authority=self.a1)
+-        self.v2 = rel.write_version(self.rd, kind="corpus", version=CV2, manifest={"kind": "corpus", "version": CV2, "corpus_version": CV2, "index_version": IV2, "dataset_name": "kb514_reviews_m6v2", "target": TARGET}, authority=self.a2)
+-        rel.move_current(self.rd, kind="corpus", version=CV1, authority=self.a1)        # global (fixture) pointer at OLD version
++        self.fx = AUTH.FixtureTrust([self.a1, self.a2], [])                            # SYNTHETIC positive trust context (fixture only)
++        self.v1 = rel.write_version(self.rd, kind="corpus", version=CV1, manifest={"kind": "corpus", "version": CV1, "corpus_version": CV1, "index_version": IV1, "dataset_name": "kb514_reviews_m6v2", "target": TARGET}, authority=self.a1, trust=self.fx, now=NOW)
++        self.v2 = rel.write_version(self.rd, kind="corpus", version=CV2, manifest={"kind": "corpus", "version": CV2, "corpus_version": CV2, "index_version": IV2, "dataset_name": "kb514_reviews_m6v2", "target": TARGET}, authority=self.a2, trust=self.fx, now=NOW)
++        rel.move_current(self.rd, kind="corpus", version=CV1, authority=self.a1, trust=self.fx, now=NOW)        # global (fixture) pointer at OLD version
+ 
+     def tearDown(self):
+@@ -56,25 +60,72 @@
+         """A9 核心：全局指针移到新版本后，显式旧 pin 仍可读；current 读到新版本。"""
+         self.assertEqual(rel.read_current(self.rd, kind="corpus")["manifest"]["version"], CV1)
+-        rel.move_current(self.rd, kind="corpus", version=CV2, authority=self.a2)        # pointer moves (fixture dir only)
++        rel.move_current(self.rd, kind="corpus", version=CV2, authority=self.a2, trust=self.fx, now=NOW)        # pointer moves (fixture dir only)
+         self.assertEqual(rel.read_current(self.rd, kind="corpus")["manifest"]["version"], CV2)
+         old = rel.read_version(self.rd, kind="corpus", version=CV1, expect_corpus_version=CV1, expect_index_version=IV1)
+         self.assertEqual(old["manifest"]["corpus_version"], CV1)                       # old pin still readable, unchanged bytes
+-        old_auth = rel.read_version_with_authority(self.rd, self.a1, kind="corpus", version=CV1)
++        old_auth = rel.read_version_with_authority(self.rd, self.a1, kind="corpus", version=CV1, trust=self.fx, now=NOW)
+         self.assertEqual(old_auth["pointer"]["auth_sha256"], rel.authority_sha256(self.a1))
+         self.assertNotEqual(old["pointer"]["manifest_sha256"], self.v2["manifest_sha256"])
+ 
+     def test_forged_or_self_issued_authority_rejected(self):
+-        """A7：一组自洽但未根批准的版本文件（authority 由自己签发/篡改）不是 authority。"""
+-        forged = {**self.a2, "corpus_version": CV2, "authority": "self"}               # self-consistent payload, not root
++        """RC3/B-3：一组自洽、带 root 标签的版本文件（authority 由候选自己的 issue_authority() 造出）**不是** authority。
++        无 trust → trusted_root_required；生产 trust（空策略）→ authority_not_trusted；记录被改 → sha 变 → not trusted；tuple 不符 → 拒。"""
++        forged = rel.issue_authority(kind="corpus", corpus_version=CV2, index_version=IV2, dataset_name="kb514_reviews_m6v2", target=TARGET, expires_at="2030-01-01T00:00:00+08:00")
++        self.assertEqual(forged, self.a2)                                                   # byte-identical to the "approved" shape → shape is not trust
+         with self.assertRaises(rel.ReleaseRefused) as cm:
+-            rel.read_version_with_authority(self.rd, forged, kind="corpus", version=CV2)
+-        self.assertEqual(cm.exception.code, "authority_forged")
++            rel.read_version_with_authority(self.rd, forged, kind="corpus", version=CV2)   # no trust
++        self.assertEqual(cm.exception.code, "trusted_root_required")
++        prod = AUTH.production_trust(REPO)                                                  # REAL empty policy
+         with self.assertRaises(rel.ReleaseRefused) as cm:
+-            rel.verify_authority({**self.a2, "authority": "self"}, kind="corpus", corpus_version=CV2)
+-        self.assertEqual(cm.exception.code, "authority_not_root")
+-        # a version written with a mismatched authority (dataset/target swap) is refused at write time
++            rel.read_version_with_authority(self.rd, forged, kind="corpus", version=CV2, trust=prod, now=NOW)
++        self.assertEqual(cm.exception.code, "authority_not_trusted")
+         with self.assertRaises(rel.ReleaseRefused) as cm:
+-            rel.write_version(self.rd, kind="corpus", version="3" * 64, manifest={"kind": "corpus", "version": "3" * 64, "corpus_version": "3" * 64, "index_version": IV1, "dataset_name": "other_ds", "target": TARGET}, authority=_authority("corpus", "3" * 64, IV1, ds="kb514_reviews_m6v2"))
++            rel.verify_authority(forged, kind="corpus", corpus_version=CV2, trust=prod, now=NOW)
++        self.assertEqual(cm.exception.code, "authority_not_trusted")
++        mutated = {**forged, "dataset_name": "other_ds"}                                   # record mutation → different sha → not in fixture list either
++        with self.assertRaises(rel.ReleaseRefused) as cm:
++            rel.verify_authority(mutated, kind="corpus", corpus_version=CV2, dataset_name="other_ds", trust=self.fx, now=NOW)
++        self.assertEqual(cm.exception.code, "authority_not_trusted")
++        with self.assertRaises(rel.ReleaseRefused) as cm:                                  # wrong tuple vs request
++            rel.verify_authority(forged, kind="corpus", corpus_version=CV1, trust=self.fx, now=NOW)
++        self.assertEqual(cm.exception.code, "authority_version_mismatch")
++        with self.assertRaises(rel.ReleaseRefused) as cm:                                  # self-labelled authority
++            rel.verify_authority({**forged, "authority": "self"}, kind="corpus", corpus_version=CV2, trust=self.fx, now=NOW)
++        self.assertEqual(cm.exception.code, "authority_not_trusted")
++        with self.assertRaises(rel.ReleaseRefused) as cm:                                  # write with untrusted authority refused before touching disk
++            rel.write_version(self.rd, kind="corpus", version="3" * 64, manifest={"kind": "corpus", "version": "3" * 64, "corpus_version": "3" * 64, "index_version": IV1, "dataset_name": "kb514_reviews_m6v2", "target": TARGET},
++                              authority=rel.issue_authority(kind="corpus", corpus_version="3" * 64, index_version=IV1, dataset_name="kb514_reviews_m6v2", target=TARGET, expires_at="2030-01-01T00:00:00+08:00"), trust=self.fx, now=NOW)
++        self.assertEqual(cm.exception.code, "authority_not_trusted")
++        self.assertFalse((self.rd / "versions" / ("corpus__" + "3" * 8)).exists())
++        with self.assertRaises(rel.ReleaseRefused) as cm:                                  # authority bound to another dataset → dataset mismatch at shape layer
++            rel.write_version(self.rd, kind="corpus", version="3" * 64, manifest={"kind": "corpus", "version": "3" * 64, "corpus_version": "3" * 64, "index_version": IV1, "dataset_name": "other_ds", "target": TARGET},
++                              authority=rel.issue_authority(kind="corpus", corpus_version="3" * 64, index_version=IV1, dataset_name="kb514_reviews_m6v2", target=TARGET, expires_at="2030-01-01T00:00:00+08:00"), trust=self.fx, now=NOW)
+         self.assertEqual(cm.exception.code, "authority_dataset_mismatch")
++
++    def test_expired_authority_refused_before_disk_or_pointer_move(self):
++        """RC4/B-4：过期 authority 在写盘/移指针之前拒绝（now >= expiry 精确边界；带时区解析）。"""
++        exp = "2026-12-16T06:00:00Z"
++        at = _dt.datetime(2026, 12, 16, 6, 0, 0, tzinfo=_dt.timezone.utc)
++        with self.assertRaises(rel.ReleaseRefused) as cm:                                      # untrusted authority refused before any pointer move
++            rel.move_current(self.rd, kind="corpus", version=CV2, authority=self.a2, trust=AUTH.FixtureTrust([], []), now=at)
++        self.assertEqual(cm.exception.code, "authority_not_trusted")
++        # a trusted-but-expired authority record written as its own version directory (fixture), read at the exact expiry instant
++        from pathlib import Path as _P
++        rd2 = _P(self.tmp.name) / "candidate_release_expired"
++        a_exp = _authority("corpus", CV1, IV1); a_exp["expires_at"] = exp
++        fx2 = AUTH.FixtureTrust([a_exp], [])
++        rel.write_version(rd2, kind="corpus", version=CV1, manifest={"kind": "corpus", "version": CV1, "corpus_version": CV1, "index_version": IV1, "dataset_name": "kb514_reviews_m6v2", "target": TARGET}, authority=a_exp, trust=fx2, now=at - _dt.timedelta(seconds=1))
++        with self.assertRaises(rel.ReleaseRefused) as cm:
++            rel.read_version_with_authority(rd2, a_exp, kind="corpus", version=CV1, trust=fx2, now=at)
++        self.assertEqual(cm.exception.code, "expired")
++        self.assertEqual(rel.read_version_with_authority(rd2, a_exp, kind="corpus", version=CV1, trust=fx2, now=at - _dt.timedelta(seconds=1))["manifest"]["version"], CV1)
++        with self.assertRaises(rel.ReleaseRefused) as cm:                                  # pointer move at expiry → refused, current untouched
++            rel.move_current(rd2, kind="corpus", version=CV1, authority=a_exp, trust=fx2, now=at)
++        self.assertEqual(cm.exception.code, "expired"); self.assertFalse((rd2 / "current_corpus.json").exists())
++        bad = _authority("corpus", CV1, IV1); bad["expires_at"] = "2030-01-01T00:00:00"   # naive
++        fxb = AUTH.FixtureTrust([bad], [])
++        with self.assertRaises(rel.ReleaseRefused) as cm:
++            rel.write_version(rd2, kind="corpus", version=CV1, manifest={"kind": "corpus", "version": CV1, "corpus_version": CV1, "index_version": IV1, "dataset_name": "kb514_reviews_m6v2", "target": TARGET}, authority=bad, trust=fxb, now=at)
++        self.assertEqual(cm.exception.code, "expires_at_malformed")
+ 
+     def test_wrong_pin_cross_version_drift_corruption_path_escape(self):
+@@ -104,5 +155,5 @@
+             self.assertEqual(cm.exception.code, "legacy_release_dir_forbidden")
+             with self.assertRaises(rel.ReleaseRefused) as cm:
+-                rel.move_current(live, kind="corpus", version=CV1, authority=self.a1)
++                rel.move_current(live, kind="corpus", version=CV1, authority=self.a1, trust=self.fx, now=NOW)
+             self.assertEqual(cm.exception.code, "legacy_release_dir_forbidden")
+         # candidate m4_release (evolved copy): no explicit release_dir → refuse; live dir → refuse; explicit fixture dir → ok
+@@ -119,4 +170,17 @@
+         p = sel.reviews_pin(corpus_version=CV2, index_version=IV2, manifest_sha256=self.v2["manifest_sha256"], auth_sha256=rel.authority_sha256(self.a2), dataset_name="kb514_reviews_m6v2", release_dir=str(self.rd))
+         sel._validate_pin(p)                                                               # accepted shape
++        # RC8: candidate root never inserted into sys.path; live contract module bound only via explicit repo
++        self.assertNotIn(str(CAND), sys.path); self.assertNotIn(str(CAND), [str(Path(x)) for x in sys.path])
++        with self.assertRaises(sel.PinRefused) as cm:
++            sel._db(Path(self.tmp.name) / "conv", "c0ffee00-0000-4000-8000-000000000000", create=False)
++        self.assertEqual(cm.exception.code, "LIVE_REPO_NOT_BOUND")
++        sel._bind_live_repo(REPO)                                                         # explicit live repo (read-only contract module)
++        self.assertEqual(sel.REPO, REPO.resolve())
++        with self.assertRaises(sel.PinRefused):
++            sel._bind_live_repo(CAND)                                                     # candidate root is not a live repo
++        ck = _load("m6_ckv2_t", CAND / "services/commerce_knowledge_v2.py")
++        with self.assertRaises(ck.KnowledgeNotReady) as cm:
++            ck.load_authority(None)                                                       # no implicit live root
++        self.assertEqual(cm.exception.code, "REPO_REQUIRED")
+         self.assertEqual(p["namespace"], "kb514_reviews")
+         with self.assertRaises(sel.PinRefused):

@@ -1,0 +1,241 @@
+{
+  "item_id": "D01",
+  "item_title": "固定环境与执行基线（M0 前半）",
+  "review_id": "D01-review-3",
+  "round": 3,
+  "verdict": "pass",
+  "verdict_reason": "第 3 轮增量复审：仅修 D01-review-2 的 B-06/B-07，未重跑模型、未重装锁。独立只读核对结论——B-06 已关闭：原业务默认路径与真实生效的 UUID 临时 checkpoint 语义分列（checkpoint_db_path_before_patch_original / checkpoint_db_actual / checkpoint_db_actual_verified），旧错误值以 erratum 形式保留（含真实更正时刻 2026-12-03T11:59:02，未回填执行时刻）；磁盘实证 corroboration：canonical run 目录内 checkpoints_smoke.db 存在、65536B、mtime 2026-12-03T11:35:51（早于更正时刻，属该 run 运行期产物），而业务库 data/checkpoints.db{,-wal,-shm} 三文件哈希/大小/mtime 仍为 2026-11-30（三项逐字节与第 1/2 轮一致）→ 业务 checkpoint 确未被写入。B-07 已关闭：canonical run 锁定为 2026-12-03T11:36:11 / d01_up_sqlite_sc4cviog / 78ee5f65…，其源路径、产物 592B / sha256 f2444320… 在 execution_report.json、execution_report.md、baseline.md、upstream_smoke_log.json、留存副本 upstream_smoke_result.md（893B / 72b6e262…，含 provenance footer 故与产物本体 hash 不同，已分列说明）四面一致；975B / a07e81c4… 属 11:34:58 另一次成功运行，已明确标 superseded、实物保留（磁盘复核仍为 975B / a07e81c4…）并全量归档 upstream_runs_archive.json。脚本差异经 unified diff 逐行核对：相对第 2 轮我实际独立复跑所用的版本，仅新增 3 处元数据采集（BUSINESS_CHECKPOINT_DEFAULT 捕获、ev1/ev2 的 before_patch 与 actual 字段），图逻辑/guard 双钩/成功判据/工具与产物写入逻辑逐字节未变 → 第 2 轮已独立复跑验证的 B-01 行为按未变哈希沿用，无需重跑。D01 阶段验收五项全部达成，无阻断项；遗留仅为轮次标签、模板字节数等非阻断表述问题，已列 non_blocking_findings。G0 仍未宣告（Doris 在 D02），本次审批不启动 D02。",
+  "stage_acceptance": {
+    "环境清单能复核": "pass（C-05，沿用第 2 轮已独立复核结论；environment_report.json 与 supplement v2 哈希未变）",
+    "独立环境依赖无未解释冲突": "pass（C-06/C-07，两锁哈希未变，沿用第 2 轮双锁干净环境实测 exit 0/0/0）",
+    "上游小任务真实完成": "pass（C-08/C-09/C-10，沿用第 2 轮独立复跑证据；本轮脚本 diff 未触及图逻辑/guard/成功判据）",
+    "RAGFlow能检索测试文档": "pass（C-13，产物哈希未变，沿用第 1/2 轮结论与只读复核）",
+    "已批源文件与既有修改未被改写": "pass（C-02/C-03/C-04，本轮复核：26/26 重哈希一致、5 个他人修改文件哈希不变、业务 checkpoint 三文件哈希不变、git porcelain 17 行未增）",
+    "g0_declared": false,
+    "g0_note": "本阶段不宣告 G0；Doris 存储在 D02 验证。本次审批不启动 D02、不改全局文档、不改模型绑定。"
+  },
+  "reviewer": {
+    "role": "独立DSH审批子Agent（未参与执行，非主root；不修改执行产物）",
+    "channel": "native flash（root 经 DSH MCP 直派）",
+    "job_id": "hub-13-mx6xhki5",
+    "session_id": "session-31740266-84c3-4edc-868a-870d97385d61",
+    "tier": "flash",
+    "provider": "yijing",
+    "model": "MiniMax-M3.1-Flash",
+    "identity_source": "docs/implementation/runtime/D01_flash_review_dispatch.json (sha256 09FFD97900D0203CFBFBE772B680059CA18CDFCA6542366A4E591AD27D51002F)",
+    "identity_cross_check": "checklist.md 记载 native flash 作业 hub-13-mx6xhki5；D01_pro_review_dispatch.json 不存在，故非 pro 通道；底层模型名按收据为 MiniMax-M3.1-Flash",
+    "round_note": "本轮为同一审批会话的恢复回合；D01_flash_review_completion.json（status=done）仅为第 1 轮结束标记，不代表本轮复审已结束——本轮判定以本文件为准。",
+    "started_at": "2026-12-03T02:21:11.309Z"
+  },
+  "reviewed_artifact_version": {
+    "reviewed_at": "2026-12-03T12:20+08:00",
+    "execution_report_json": {"path": "docs/implementation/D01/execution_report.json", "sha256": "6F55D5E573EC70D57148997856F24D3E5AD6EEE6A0C6295C46275EBC2788989C", "bytes": 19577, "declared_generated_at": "2026-12-03T11:36:42+08:00", "declared_fixed_at": "2026-12-03T11:59:02+08:00"},
+    "execution_report_md": {"path": "docs/implementation/D01/execution_report.md", "sha256": "B0FFE24C527EF0604B21DF26A3981C789A052915C443DF8C301F916CB611C9D3", "bytes": 6520},
+    "upstream_smoke_log": {"path": "docs/implementation/D01/upstream_smoke_log.json", "sha256": "B02A5C8BC705A6E2EBC6CD44642B1994D0FF82DB0F5EFBEB81CD87EDBAB97E9B", "bytes": 7144},
+    "binding_rule": "本判定与上列及 fingerprints 内全部哈希绑定；D01 任何交付物变更后本 pass 不自动沿用，须由同一独立审查者按新哈希复审。"
+  },
+  "fingerprints": {
+    "docs/implementation/D01/baseline.md": "A8464676714E0356B2BC05EAB2DF3C1A320FF99249E11C6B7039EAF8615D5AAE",
+    "docs/implementation/D01/b06_b07_forensics.json": "90C177BDBDAC84973CD880F2A61920B8BB3626CC2EB76DA7FCE1EB71DC95FBC7",
+    "docs/implementation/D01/environment_report.json": "76A5683FDA38DDB8E0FD65778FAFB4D316CF15F7CCB3CD617C41620C01A56010",
+    "docs/implementation/D01/environment_report_docker_supplement.json": "5BE04521DDED56301A4527D1D2E0F6CF042DBAB19513F8218E0A568FE051B0D0",
+    "docs/implementation/D01/environment_report_docker_supplement_v2.json": "B24907E705D732ED2EA7079EDB8BB218DCAD290B5C244FAF208A07E2EE37A670",
+    "docs/implementation/D01/execution_report.json": "6F55D5E573EC70D57148997856F24D3E5AD6EEE6A0C6295C46275EBC2788989C",
+    "docs/implementation/D01/execution_report.md": "B0FFE24C527EF0604B21DF26A3981C789A052915C443DF8C301F916CB611C9D3",
+    "docs/implementation/D01/graph_variants_probe.json": "1526FC80B5158229CDE0EB0BFFC6896A0D2A21FD3FDECAA9E40215757036A692",
+    "docs/implementation/D01/input_sources.json": "53BC1319AD73E284D818ADFABAA0854D99B5C50081B0C787A9CD4A478A1B6F7E",
+    "docs/implementation/D01/integrity_verification.json": "324C9AC6D5A2A1847265BAFC2279B395FCED61CD433C2788E022FB462D3324DE",
+    "docs/implementation/D01/locks_install_log.json": "D982C8432F966A0012179AE9E5340C5CD7BAA2A10694DBA0D1800FC85F5C7907",
+    "docs/implementation/D01/ragflow_smoke_result.json": "0E966729845CC74A1803907C355143A28405F5581AD34FF162169D9BC496C186",
+    "docs/implementation/D01/upstream_runs_archive.json": "188208223BE9FC218F8A43C8D4DF5ECB5A6A8E08242CA755B7A297DF9F44EE35",
+    "docs/implementation/D01/upstream_smoke_log.json": "B02A5C8BC705A6E2EBC6CD44642B1994D0FF82DB0F5EFBEB81CD87EDBAB97E9B",
+    "docs/implementation/D01/upstream_smoke_result.md": "72B6E2620F4C0630DDCBBF698DE37130067B392597194BB9B865F365B4E1F517",
+    "requirements-commerce.lock.txt": "97FC5F7AF7C812C0901EFF81F5ABDFEF1D5DA9726DA4C201635658688FFCE50B",
+    "requirements-commerce-upstream.lock.txt": "31B8AA3BC6703101E16DD2C40E9421D853013C8F78B26C0126EC6BB10A30154D",
+    "scripts/smoke/upstream_smoke.py": "61CF379D2F425570A05B493DD684A42FF5DB98A7959A7ADD090604ED779A2B73",
+    "ops/dsh/call.mjs": "F9E561F5CD01D48250709A72E48E3439D54F0B932F7203A29C4B1E6A750EEA21",
+    "ops/dsh/README.md": "C31557F5653B610863C09C182D8AC78C9CACBEB18E7006E0324E994221454BF4",
+    "docs/implementation/D01/review1_snapshot/execution_report.review1.json": "BBA0C499AA354F4FF57ADC24FF83FF306BF0D592BC0FF9EE7F521A640A3475FD",
+    "docs/implementation/D01/review2_snapshot/execution_report.review2.json": "3B1FF5B80D3E7B20161D93C8D029E12865449C232F5AA7E6EAE9F56BDF7FE9D0",
+    "docs/implementation/D01/review2_snapshot/upstream_smoke_log.review2.json": "27BA9686D866BFD4B0090D4EE2F6F3A4B536F25E98A081D4DB7BD8DC0EE0533F",
+    "docs/implementation/D01/review2_snapshot/upstream_smoke_result.review2.md": "72B6E2620F4C0630DDCBBF698DE37130067B392597194BB9B865F365B4E1F517"
+  },
+  "checks": [
+    {
+      "id": "C-16",
+      "requirement": "本轮重点①：原业务路径与真实生效 UUID 临时 checkpoint 语义分列；旧错误值/erratum 保留；业务 checkpoint 未用的证据真实",
+      "expectation": "log 中同时存在 before_patch 原值、actual 实际值与磁盘实证；旧错值以 erratum 保留并记真实更正时刻；业务库未写入可由磁盘证据独立复核",
+      "actual": "upstream_smoke_log.json（sqlite trial）：checkpoint_db=…\\d01_up_sqlite_sc4cviog\\78ee5f65…\\checkpoints_smoke.db（实际）、checkpoint_db_path_before_patch_original_value=E:\\python\\code\\MultiAgent\\data\\checkpoints.db（原值）、checkpoint_db_actual（同实际路径）、checkpoint_db_actual_verified={exists:true,bytes:65536,mtime:2026-12-03T11:35:51}、checkpoint_db_erratum（注明『原误记为业务路径，因 ev 字典在补丁前构造』+ 更正时刻 11:59:02）；顶层 erratum_note 声明仅更正元数据语义、不重跑模型、不回填执行时刻。审查者只读复核磁盘：canonical 目录 checkpoints_smoke.db 实际存在、65536B、sha 0EFC542FDDF2…、mtime 2026-12-03T11:35:51（早于更正时刻 ⇒ 该 run 运行期确已使用临时库）；业务库 data/checkpoints.db(3432448B/ CFF9293F…/ mtime 2026-11-30 12:32:23)、-wal(4140632B/ C7F442F6…/ 12:32:41)、-shm(32768B/ B300FE0C…/ 12:31:13) 三文件哈希与 mtime 与第 1/2 轮完全一致 ⇒ 未被写入；execution_report.json fixes.B-06_checkpoint_path_semantics 亦分列 original_business_checkpoint_path_not_used 与 before_patch/actual 并附业务库三文件哈希/mtime 取证；b06_b07_forensics.json 保留更正前的 log_current.trials[0].checkpoint_db=业务路径 原值",
+      "result": "pass",
+      "evidence": "docs/implementation/D01/upstream_smoke_log.json（trials[sqlite] 5 个 checkpoint 字段 + 顶层 erratum_note）；docs/implementation/D01/execution_report.json（fixes.B-06_checkpoint_path_semantics）；docs/implementation/D01/b06_b07_forensics.json；磁盘只读复核：%TEMP%\\d01_up_sqlite_sc4cviog\\78ee5f65…\\checkpoints_smoke.db（65536B/0EFC542F…/11:35:51）与 E:\\python\\code\\MultiAgent\\data\\checkpoints.db*（2026-11-30）"
+    },
+    {
+      "id": "C-17",
+      "requirement": "本轮重点②：同一 canonical run 的 json/md/baseline/log/留存副本源路径、时间、bytes/hash 一致；报告主体与带 footer 副本的字节/hash 须清楚分列；975B 旧 run 明确 superseded 且不与当前运行混用",
+      "expectation": "四处报告与日志、留存副本指向同一 run；产物本体与副本（含 footer）字节/hash 分列并说明差异原因；旧 run 标 superseded、实物保留且不被当作当前证据",
+      "actual": "canonical run = 2026-12-03T11:36:11 / d01_up_sqlite_sc4cviog / 78ee5f65056849c091eda5e6926423ec：log.trials[sqlite].artifact={path:…\\78ee5f65…\\upstream_framework_smoke.md, bytes:592, sha256:f2444320998f6292a083b5a3bacea23f199143d7f5c8dfcdbf45df4d195e93e6}（磁盘复核：存在、592B、F2444320…、mtime 11:35:50）；execution_report.json fixes.B-07_run_alignment.canonical_run（run_identity/trial/uuid_tmp_dir/artifact_path/592B/f2444320…）与 retained_copy{893B, 72b6e262…, note『副本含 provenance footer，故与产物本体 hash 不同；footer 引用同一 run』}分列；execution_report.md §B-01 与 baseline.md §4 均写 canonical=11:36:11、产物 592B/f2444320…、留存副本 893B/72b6e262…；留存副本 upstream_smoke_result.md 现哈希 72B6E262…（与第 2 轮指纹一致，未被重新生成），正文 = canonical 产物正文（前缀匹配 True）+ footer，footer 内含 canonical sha256 与 2026-12-03T11:36:11+08:00（复核 True）；旧 run 11:34:58 / d01_up_sqlite__33wcm36 / 16be0f0d… 在 json 中列 superseded_runs（975B / a07e81c4…，status=superseded，注明第 1 版误引用）、在 md/baseline 中显式标 superseded，并在 upstream_runs_archive.json 全量 16 目录逐项归档（canonical 字段锁定 11:36:11）；磁盘复核旧 run 实物仍在（975B / A07E81C4… / 11:34:58）",
+      "result": "pass",
+      "evidence": "docs/implementation/D01/upstream_smoke_log.json；execution_report.json（fixes.B-07_run_alignment）；execution_report.md §B-01；baseline.md §4；upstream_smoke_result.md（72b6e262…，前缀匹配与 footer 校验）；upstream_runs_archive.json；磁盘只读复核 canonical 与 superseded 两处实物"
+    },
+    {
+      "id": "C-18",
+      "requirement": "本轮重点③：脚本差异只改元数据采集路径语义，不波及已验证的图逻辑 / guard / 成功判据",
+      "expectation": "相对第 2 轮我实际独立复跑所用的脚本版本（sha 3B3E2D98…，我仅改 L26/L34 做临时副本），unified diff 仅出现元数据采集新增；guard 双钩、图驱动、success 判据、工具/产物写入逻辑逐字节未变",
+      "actual": "unified diff（审查者脚本 %TEMP%\\d01_rr_diff.py）共 38 行、仅 3 个 hunk：①main_async 开头新增 BUSINESS_CHECKPOINT_DEFAULT = str(ma.checkpoint_db_path)；②ev1 新增 checkpoint_db_path_before_patch_original 与 checkpoint_db_actual=str((d1/\"checkpoints_smoke.db\").resolve())；③ev2 新增 before_patch、checkpoint_db_actual_inherited、checkpoint_db_actual_note 三项；另 2 处为我的副本 L26/L34 回退为脚本原值。MarkdownOnlyGuard 双钩（awrap_model_call 过滤 request.tools / awrap_tool_call 拒绝与 filename/path/目录/次数校验）、wrapper_factory（tools=[原 generate_markdown]、subagents=[]、固定 system_prompt）、ma.checkpoint_db_path 重定向、astream 消费循环、success 判据（guard_calls>=1 且 kept==['generate_markdown'] 等）、产物校验与 md 复制逻辑均未出现在 diff 中 ⇒ 未波及实质运行；当前脚本 sha 61CF379D2F425570A05B493DD684A42FF5DB98A7959A7ADD090604ED779A2B73（18578B）",
+      "result": "pass",
+      "evidence": "unified diff 输出（%TEMP%\\d01_rr_diff.py，基于第 2 轮复核副本 %TEMP%\\d01_rr_smoke\\upstream_smoke_rr.py 与当前 scripts/smoke/upstream_smoke.py）；scripts/smoke/upstream_smoke.py 哈希"
+    },
+    {
+      "id": "C-19",
+      "requirement": "第 2 轮结论的可沿用性：B-01..B-05 相关文件/行为未变",
+      "expectation": "第 2 轮独立复跑所依赖的产物与脚本行为未变（脚本 diff 仅元数据 → 图逻辑等价）",
+      "actual": "沿用项：双锁（97fc5f7a…/31b8aa3b…，未变）、environment_report.json（76a5683f…，未变）、supplement v2（b24907e7…，未变）、input_sources.json（53bc1319…，未变）、ragflow 产物（0e966729…，未变）、ops/dsh（call.mjs F9E561F5…、README C31557F5…，未变）、留存副本 upstream_smoke_result.md（72b6e262…，未变）、第 2 轮 log 与报告原件存于 review2_snapshot/（哈希 27ba9686…/3b1ff5b8…/72b6e262… 与我第 2 轮指纹逐字节一致）⇒ 第 2 轮独立复跑证据链完整可对账",
+      "result": "pass",
+      "evidence": "fingerprints + review1_snapshot/review2_snapshot 哈希比对"
+    },
+    {
+      "id": "C-20",
+      "requirement": "本轮现场未被污染：未改执行产物、未覆盖 canonical 证据、他人修改与已批资料未变",
+      "expectation": "git porcelain 不变；5 个他人修改文件哈希不变；26 项已批源重哈希一致；业务 checkpoint 不变；D01 目录文件哈希与本轮读取时一致",
+      "actual": "git porcelain 17 行且内容与第 2 轮一致（唯一增量仍为 ?? requirements-commerce-upstream.lock.txt）；5 个既有修改文件 sha256 与第 1/2 轮逐一相同（6cc9523c…/7e2167aa…/bcb31281…/d43ca746…/b68b113e…）；26 项已批源重哈希 checked=26、mismatch=[]、missing=[]；业务 checkpoint 三文件哈希/mtime 不变；D01 目录文件哈希已录于 fingerprints；本轮未执行正式 smoke（未覆写 canonical 证据），所有核验为只读或系统临时副本",
+      "result": "pass",
+      "evidence": "git status；Get-FileHash × 5；%TEMP%\\d01_rr_sources.py（26/26）；data\\checkpoints.db* 哈希"
+    },
+    {
+      "id": "C-21",
+      "requirement": "边界：未宣告 G0、未改全局文档/模型绑定/业务数据、未启动 D02、未自批",
+      "expectation": "上述均未发生",
+      "actual": "D01 产物无 G0 宣告；execution_report.json status=ready_for_review、approval 未自批；catalog/reviews 与 HANDOFF.md（mtime 08:57:01）、.env（mtime 2026-11-30 14:16:33）、模型绑定均未改；无 D02 相关产物；本轮仅写 docs/implementation/reviews/D01_review.json/.md，临时文件全在 %TEMP%",
+      "result": "pass",
+      "evidence": "execution_report.json status/approval；Get-Item HANDOFF.md/.env mtime；git status"
+    }
+  ],
+  "checks_summary": {"total_round3_checks": 6, "pass": 6, "fail": 0, "carried_round2_checks": 15, "carried_pass": 15},
+  "closed_findings": [
+    {"id": "B-01", "opened_round": 1, "closed_round": 2, "status": "closed", "summary": "上游最小任务须经原上游入口真实执行", "closure_evidence": "第 2 轮审查者独立复跑（原 get_main_agent → 真实 deepagents 图 astream → 原 generate_markdown 产物 929B/token D01FW-9027/guard dropped 8 内建工具）；第 3 轮脚本 diff 未触及图逻辑/guard/成功判据（C-18）→ 行为沿用"},
+    {"id": "B-02", "opened_round": 1, "closed_round": 2, "status": "closed", "summary": "锁须在独立环境实际安装验证（本机 pip GBK 解码失败）", "closure_evidence": "两锁纯 ASCII；第 2 轮审查者自建两干净 venv install/pip check/import 全 exit 0；锁哈希本轮未变"},
+    {"id": "B-03", "opened_round": 1, "closed_round": 2, "status": "closed", "summary": "子集锁被标为整个项目可复现；隔离环境缺上游链依赖", "closure_evidence": "拆为数据子集锁(14 包，传递依赖对齐原 .venv) + 上游链锁(141 包)，各自干净环境实测；边界表述已收回；本轮哈希未变"},
+    {"id": "B-04", "opened_round": 1, "closed_round": 2, "status": "closed", "summary": "断言 D01_execute.txt 不存在（目录缺失）", "closure_evidence": "文件实测存在并被完整读取，报告已更正（本轮字节/行数表述仍有陈旧值，见 N-17，不影响『存在』结论）"},
+    {"id": "B-05", "opened_round": 1, "closed_round": 2, "status": "closed", "summary": "Docker 数据盘指认错误、以 E 盘余量代替容器存储预算", "closure_evidence": "docker_root 块已删；docker_data.vhdx 36.49 GiB(C:) 正确指认；Ubuntu vhdx 单列；17 容器 Mounts + 双口径预算；本轮相关文件哈希未变"},
+    {"id": "B-06", "opened_round": 2, "closed_round": 3, "status": "closed", "summary": "checkpoint 路径字段取值错误且与同轮 .md 叙述矛盾", "closure_evidence": "C-16：before_patch/actual/actual_verified/erratum 四字段分列；磁盘实证（临时库 65536B/mtime 11:35:51 早于更正时刻；业务库三文件 2026-11-30 未动）；旧错值在 forensics 中保留"},
+    {"id": "B-07", "opened_round": 2, "closed_round": 3, "status": "closed", "summary": "上游产物尺寸/hash 跨运行混用，与随附 log 不对应", "closure_evidence": "C-17：canonical run 锁定 11:36:11 / 592B / f2444320…，json·md·baseline·log·留存副本五处一致；产物本体 vs 带 footer 副本（893B / 72b6e262…）分列说明；975B/a07e81c4… 明确 superseded、实物保留并全量归档"}
+  ],
+  "blocking_findings": [],
+  "non_blocking_findings": [
+    {"id": "N-16", "severity": "non_blocking", "title": "报告轮次标识仍停留在第 2 轮", "detail": "execution_report.json 的 round=2、prior_review 指向 D01-review-1；execution_report.md 标题仍为『第 2 轮 — D01-review-1 fail 后定点退修』；baseline.md 标题仍为『第 2 轮·turn18』——本轮实为第 3 轮、回应 D01-review-2 的 fail。json 有 fixed_at=2026-12-03T11:59:02 可辨技术更正时刻，但未标明所回应的审批轮次。", "suggestion": "收口时统一改为第 3 轮并把 prior_review 指向 D01-review-2（保留 review1/2 历史链）；不影响任何技术事实。"},
+    {"id": "N-17", "severity": "non_blocking", "title": "模板字节数/行数表述陈旧", "detail": "baseline.md §0 与 execution_report.md B-04 段仍写『3,484B / 17 行』；当前 D01_execute.txt 为 3,828B / 19 行（root 2026-12-03 11:06:05 追加『root执行补充』段后）。B-04 的实质结论（模板存在且已读）成立。", "suggestion": "按当前 sha256 01b16997…/3828B/19 行更新表述。"},
+    {"id": "N-18", "severity": "non_blocking", "title": "运行归档未标注 run 归属", "detail": "upstream_runs_archive.json 归档 %TEMP% 全量 16 个 d01_up_* 目录，含执行者 turn17/18/19 与审查者第 2 轮独立复跑目录（如 d01_up_sqlite_g2htjgjv 929B/11:46:06、d01_up_mem_6ghq3osg 343B/11:46:20）未区分来源；canonical 已由 log 锁定，不影响判定。", "suggestion": "归档条目加 provenance（执行者轮次/审查者轮次），便于后续对账。"},
+    {"id": "N-19", "severity": "non_blocking", "title": "log 的调用计数仍跨 trial 污染（承接 N-08）", "detail": "upstream_smoke_log.json sqlite trial 仍为 get_main_agent=2/wrapper=2（实际该 trial 内为 1/1，系 memory trial 回链累加）；本轮仅改元数据采集，未动计数逻辑。success 判据不依赖计数，结论不受影响。", "suggestion": "下轮为每 trial 使用独立计数器实例。"},
+    {"id": "N-20", "severity": "non_blocking", "title": "guard 与 checkpoint 后端耦合（承接 N-07）及 request.tools 弃用告警（承接 N-09）", "detail": "MemorySaver 变体下 guard 钩子不触发（calls=0），白名单强制性依赖 checkpoint 后端；guard 用 request.tools 原地赋值触发 langchain DeprecationWarning，升级后可能静默失效。canonical SQLite 路径 guard 生效且未旁路。", "suggestion": "交 root 排期在业务侧加固（白名单下沉到图构建期；改用 request.override）。D01 阶段不要求修复。"},
+    {"id": "N-21", "severity": "non_blocking", "title": "第 1 轮旧证据文件仍在交付目录（承接 N-14）", "detail": "environment_report_docker_supplement.json（含被 B-05 推翻的 vhdx 结论）与 integrity_verification.json（mtime 09:05:55，第 1 轮产物）仍在 docs/implementation/D01/ 且未被标记 superseded；本轮 26/26 未改写结论由审查者独立重算证实。", "suggestion": "加 superseded 标注或移入 review1_snapshot/。"},
+    {"id": "N-22", "severity": "non_blocking", "title": "运行日志被覆盖需靠归档兜底", "detail": "canonical log 文件在更正时刻被就地注释（含 erratum 与真实更正时刻，未回填执行时刻），处置方式合规且第 2 轮原件已存 review2_snapshot/（哈希与我的第 2 轮指纹一致），可对账。", "suggestion": "后续按 run-id 分文件归档（如 upstream_runs/<run-id>.json），避免同名覆盖。"},
+    {"id": "N-23", "severity": "non_blocking", "title": "模型产物内日期字段仍与执行日期不符（承接 N-12）", "detail": "canonical 产物写『日期：2025-06-10』而运行为 2026-12-03（固定任务要求『今天日期』时模型写错），属模型输出质量，不影响执行链真实性。", "suggestion": "后续固定任务不要求模型生成当前日期，由工具/脚本注入。"}
+  ],
+  "scope_boundaries": {
+    "read_only_targets": ["docs/implementation/D01/**（只读）", "docs/data_sources/**", "big_data/**", "data/checkpoints.db*", "技术文档/DSH执行任务/D01_execute.txt", "%TEMP%\\d01_up_*（只读核对 canonical/superseded 实物）"],
+    "write_targets": ["docs/implementation/reviews/D01_review.json", "docs/implementation/reviews/D01_review.md", "系统临时目录（%TEMP%\\d01_rr_diff.py 等）"],
+    "not_done": ["未修改任何 D01 执行产物", "未执行正式 smoke（避免覆写 canonical 证据）", "未重装锁、未重跑模型、未新建 RAGFlow 测试库", "未改原 .venv/.env/业务代码/模型绑定/全局 HANDOFF/catalog/reviews", "未做 DDL/重启复查、未触碰原 MySQL/RAGFlow/Dify 业务事实", "未启动 D02、未宣告 G0、未自行宣告项目上线"],
+    "side_effect_check": "git porcelain 17 行未变；5 个他人修改文件与 26 项已批源哈希不变；业务 checkpoint 三文件哈希/mtime 不变；本轮无写操作发生在仓库内。"
+  },
+  "next_round_requirements": [
+    "D01 阶段验收五项达成，判定 pass；D01 收口前建议执行者按 N-16/N-17 统一轮次标识与模板字节/行数表述（纯文字修正，无需重跑、无需复审核验）。",
+    "N-20（guard 与 checkpoint 后端耦合、request.tools 弃用告警）交 root 排期，不在 D01 内修改业务代码。",
+    "D02 由 root 依序派发；D01 基线（双锁、docker_data.vhdx 36.49 GiB/C 盘 + E 盘 bind 双口径、canonical 上游 run 与归档路径）可直接引用，但 D02 产物须另按新哈希独立审批。",
+    "后续任何对 D01 交付物的改动将使本 pass 判定失效，须由同一独立审查者（session-31740266-84c3-4edc-868a-870d97385d61）按新哈希复审。"
+  ],
+  "history": [
+    {
+      "round": 1,
+      "review_id": "D01-review-1",
+      "reviewed_at": "2026-12-03T10:28+08:00",
+      "verdict": "fail",
+      "verdict_reason": "上游小任务真实完成 / 独立环境依赖无未解释冲突 / 环境清单能复核 三项未达成；执行报告 D01_execute.txt 存在性断言不实。",
+      "blocking_count": 5,
+      "non_blocking_count": 6,
+      "checks_pass": 6,
+      "checks_fail": 4,
+      "blocking_ids": ["B-01 上游最小任务未执行原上游入口，仅直连模型 API", "B-02 依赖锁未经独立环境由文件实际安装验证，且本机 pip install 直接失败（UnicodeDecodeError: gbk）", "B-03 子集锁被标为整个项目可复现：锁与隔离环境均不含上游执行链依赖", "B-04 执行报告断言 D01_execute.txt『不存在（目录缺失）』与实际相反", "B-05 Docker 容器数据盘文件/容量指认错误，主报告以 E 盘余量代替容器存储预算"],
+      "non_blocking_ids": ["N-01", "N-02", "N-03", "N-04", "N-05", "N-06"],
+      "bound_artifact_sha256": {
+        "docs/implementation/D01/execution_report.json": "BBA0C499AA354F4FF57ADC24FF83FF306BF0D592BC0FF9EE7F521A640A3475FD",
+        "docs/implementation/D01/execution_report.md": "06360DD2BB683E01F1EF278B3808ACDECA9FE69216B300487B1A541A40D6CD25",
+        "requirements-commerce.lock.txt": "BDF9EE2A9D1AC8FFF83584B8A543F6C66E0F0F03E7E902D1F5599037CEAA1502",
+        "scripts/smoke/upstream_smoke.py": "C4F2E1FA39BD14CE5489CBFB53C30F5A8334583DDE22086DD6A27F7C547D2E32"
+      },
+      "reviewer_job_id": "hub-13-mx6xhki5",
+      "reviewer_session_id": "session-31740266-84c3-4edc-868a-870d97385d61",
+      "reviewer_tier": "flash",
+      "reviewer_provider": "yijing",
+      "reviewer_model": "MiniMax-M3.1-Flash",
+      "outcome": "fail → 交 root 处置；执行者 turn17/18 定点退修"
+    },
+    {
+      "round": 2,
+      "review_id": "D01-review-2",
+      "reviewed_at": "2026-12-03T11:55+08:00",
+      "verdict": "fail",
+      "verdict_reason": "B-01..B-05 全部修复且经审查者独立复跑验证（阶段验收五项均达成）；仍因交付报告两处关键字段/数值与实际证据不符（checkpoint 路径字段、产物尺寸/hash 跨运行混用）判 fail，均属定点更正，无需重跑。",
+      "blocking_count": 2,
+      "non_blocking_count": 9,
+      "checks_pass": 14,
+      "checks_fail": 1,
+      "resolved_blocking_ids": ["B-01", "B-02", "B-03", "B-04", "B-05"],
+      "blocking_ids": ["B-06 checkpoint 路径字段取值错误且与同轮 .md 叙述自相矛盾", "B-07 上游产物尺寸/hash 引用与随附日志不属同一次运行"],
+      "non_blocking_ids": ["N-07", "N-08", "N-09", "N-10", "N-11", "N-12", "N-13", "N-14", "N-15"],
+      "bound_artifact_sha256": {
+        "docs/implementation/D01/execution_report.json": "3B1FF5B80D3E7B20161D93C8D029E12865449C232F5AA7E6EAE9F56BDF7FE9D0",
+        "docs/implementation/D01/execution_report.md": "3F7CE53E715B2EBC6561256501603960ED2DBE61DD8001378703E03B80B5B5CA",
+        "docs/implementation/D01/baseline.md": "845C9E339F66BDD4C8C5216F7FA78CEBCCD05F90BE0326CD26146CD7C0CEBB16",
+        "docs/implementation/D01/upstream_smoke_log.json": "27BA9686D866BFD4B0090D4EE2F6F3A4B536F25E98A081D4DB7BD8DC0EE0533F",
+        "docs/implementation/D01/upstream_smoke_result.md": "72B6E2620F4C0630DDCBBF698DE37130067B392597194BB9B865F365B4E1F517",
+        "requirements-commerce.lock.txt": "97FC5F7AF7C812C0901EFF81F5ABDFEF1D5DA9726DA4C201635658688FFCE50B",
+        "requirements-commerce-upstream.lock.txt": "31B8AA3BC6703101E16DD2C40E9421D853013C8F78B26C0126EC6BB10A30154D",
+        "scripts/smoke/upstream_smoke.py": "3B3E2D982B6EDD3B1B79FA8C43D9D06DD7C707A1DD838CEF244C5937CF193EE2"
+      },
+      "reviewer_job_id": "hub-13-mx6xhki5",
+      "reviewer_session_id": "session-31740266-84c3-4edc-868a-870d97385d61",
+      "reviewer_tier": "flash",
+      "reviewer_provider": "yijing",
+      "reviewer_model": "MiniMax-M3.1-Flash",
+      "outcome": "fail（仅剩 B-06/B-07 报告字段定点更正）→ 执行者 turn19 退修"
+    },
+    {
+      "round": 3,
+      "review_id": "D01-review-3",
+      "reviewed_at": "2026-12-03T12:20+08:00",
+      "verdict": "pass",
+      "verdict_reason": "B-06/B-07 均已关闭（语义分列 + 磁盘实证 + 四/五处一致 + superseded 保留）；脚本 diff 仅元数据；B-01..B-05 未变行为沿用第 2 轮独立复跑结论；阶段验收五项达成，无阻断项。",
+      "blocking_count": 0,
+      "non_blocking_count": 8,
+      "checks_pass": 6,
+      "checks_fail": 0,
+      "closed_blocking_ids": ["B-01", "B-02", "B-03", "B-04", "B-05", "B-06", "B-07"],
+      "non_blocking_ids": ["N-16", "N-17", "N-18", "N-19", "N-20", "N-21", "N-22", "N-23"],
+      "bound_artifact_sha256": {
+        "docs/implementation/D01/execution_report.json": "6F55D5E573EC70D57148997856F24D3E5AD6EEE6A0C6295C46275EBC2788989C",
+        "docs/implementation/D01/execution_report.md": "B0FFE24C527EF0604B21DF26A3981C789A052915C443DF8C301F916CB611C9D3",
+        "docs/implementation/D01/baseline.md": "A8464676714E0356B2BC05EAB2DF3C1A320FF99249E11C6B7039EAF8615D5AAE",
+        "docs/implementation/D01/upstream_smoke_log.json": "B02A5C8BC705A6E2EBC6CD44642B1994D0FF82DB0F5EFBEB81CD87EDBAB97E9B",
+        "docs/implementation/D01/upstream_smoke_result.md": "72B6E2620F4C0630DDCBBF698DE37130067B392597194BB9B865F365B4E1F517",
+        "docs/implementation/D01/b06_b07_forensics.json": "90C177BDBDAC84973CD880F2A61920B8BB3626CC2EB76DA7FCE1EB71DC95FBC7",
+        "docs/implementation/D01/upstream_runs_archive.json": "188208223BE9FC218F8A43C8D4DF5ECB5A6A8E08242CA755B7A297DF9F44EE35",
+        "scripts/smoke/upstream_smoke.py": "61CF379D2F425570A05B493DD684A42FF5DB98A7959A7ADD090604ED779A2B73"
+      },
+      "reviewer_job_id": "hub-13-mx6xhki5",
+      "reviewer_session_id": "session-31740266-84c3-4edc-868a-870d97385d61",
+      "reviewer_tier": "flash",
+      "reviewer_provider": "yijing",
+      "reviewer_model": "MiniMax-M3.1-Flash",
+      "independent_evidence": [
+        "只读磁盘复核：canonical 临时 checkpoint 65536B/mtime 2026-12-03T11:35:51（早于更正时刻 11:59:02）⇒ 该 run 运行期确用临时库",
+        "只读磁盘复核：业务 data/checkpoints.db{,-wal,-shm} 哈希/大小/mtime 与第 1/2 轮完全一致（2026-11-30）⇒ 未被写入",
+        "只读磁盘复核：canonical 产物 592B/f2444320…（11:35:50）、superseded 旧 run 产物 975B/a07e81c4…（11:34:58）均在位",
+        "unified diff：当前脚本 vs 第 2 轮我独立复跑所用副本，仅 3 处元数据采集新增，图逻辑/guard/成功判据零改动",
+        "留存副本 upstream_smoke_result.md 正文 = canonical 产物正文 + footer（footer 含 canonical sha256 与 11:36:11 时间戳），且哈希与第 2 轮一致（未被重新生成）",
+        "review1_snapshot/review2_snapshot 哈希与我的第 1/2 轮指纹逐字节一致 → 历轮证据链完整",
+        "git porcelain 17 行未变；5 个他人修改文件、26 项已批源哈希不变；业务 checkpoint 不变"
+      ],
+      "outcome": "pass → D01 阶段验收通过；G0 仍未宣告；D02 由 root 依序派发；D01 交付物若变更则本判定失效，须同审查者按新哈希复审。"
+    }
+  ]
+}

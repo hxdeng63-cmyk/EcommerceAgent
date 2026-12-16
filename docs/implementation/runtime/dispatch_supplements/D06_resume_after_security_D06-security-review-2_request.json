@@ -1,0 +1,17 @@
+{
+  "name": "dsh_session_prompt",
+  "arguments": {
+    "session": "session-82c25d25-4600-4dba-af08-0bef6fad90ec",
+    "task": "root已核验独立安全专项pass且所有绑定文件当前hash一致，已归档并移除active hold，详见docs/implementation/runtime/D06_security_release.json。现在授权你恢复原全部D06，安全专项不是G2。\n安全专项通过仅允许恢复，完整D06原目标全部仍需完成。阅读原完整派发 docs/implementation/runtime/dispatch_supplements/D06_execute_live.txt 与当前原件 D06_execute.txt，执行最终全量9源/分层/DQ/对账/三轮幂等与中断恢复/发布回退，结束只 ready_for_review 等独立全阶段审批。禁止开始D07。\nroot只读explorer在20:24:10版核查发现以下具体未完成点，不是新的需求，恢复前核实并修复：\n- convert_chunk每片重开CSV却未跳过row_start，只给gi加偏移，会多片重复geo源前缀。增加真正多分片首/尾/边界/整源保序守恒证据，不能仅总行数一致。items/payments/reviews追加source_row_no但TABLES列清单未包含会assert；ODS列顺序按真实SHOW CREATE显式映射。9表均保留source_file/source_row_no/batch_id，可在版本表追踪元数据/manifest设计明确，不能依靠UniqueKey覆盖掩盖重复源行。\n- 每片Status成功仍要强制转换行数=NumberTotalRows=NumberLoadedRows，filtered/unselected/rejected=0或逐条受批准解释；落错必须阻断，不能仅记录。HTTP200失败封装仍fail。\n- d06_transform_dq.py当时仅四ODS/DWD行数，DQ07写成支付方式分布，DQ10写成review_key唯一；须回到原定义：DQ01-07/DQ10逐条可执行门禁；支付应按订单预聚合，对 payment_value 与 items(price+freight) 的分差区间/缺失记录实际分布，不能误把差异全归异常或强制相等；DQ10是真实同快照重跑不变。任何DQ/reconcile失败需非零退出且不能publish，不可dq()只打印失败最后仍return0。\n- 与D04当前批准9个metric_id/7原件编码及MySQL/源参照逐项比较，不是仅把Doris数与旧常量并排。金额Decimal到分，计数0差异，比率按批准精度；M10采用当前m10_policy_v2_results/monthly_coverage_status，正式2018-08 NULL金额保留，非旧superseded M10结果。UNKNOWN与两未翻译PT保持，review_key零基稳定，DWS与事实对账。真实源计算或已批真实SQL值为独立oracle，不能模板自己比自己。\n- 当前 transform 直接TRUNCATE逻辑维表、publish=not_published_yet。先落实自有版本隔离：不可修改已发布活跃快照，候选ODS/DWD/DIM/桥/DWS写新版本物理对象，逻辑批准视图只在DQ后维护发布；精确定义active_data_version和query入口锁/维护窗口。切换非跨对象原子，必须实证失败恢复全部视图/指针一致；初次失败无旧版本时入口关闭，不声称可用。老D05小样/6探针保留或只读迁移，已批证据不重跑覆盖。\n- 故障中断后有manifest checkpoint与原事务判定、相同稳定label恢复，不换随机label掩盖失败；正常基线、同批重跑、故障恢复完整结果一致，run_id仅审计。不要复用4个旧未发布试跑产物作为新干净代次成功证据。\n- 身份绑定必须包括当前transform/transport/DDL/metrics/cleaning语义配置hash，不能只hash loader文件；时间/临时路径/凭据不入身份。预检重算9实际文件含geo，对比已批源。给身份测试（同输入稳定、geo漂移拒绝、契约/ETL变化身份改变）。\n- FE当前1/2GiB新profile与D02历史不同，实际负载RSS/重启计数分段采样和FE/BE Alive/其他17服务记录，不能只用无负载时点替代。配置/数据持久仅SELECT不重跑D05loader。\n安全复核通过的stdin/tmpfs/超时按精确容器名回收/脱敏语义不可回退；调整非传输loader业务流程后在最终D06测试和独立审查仍检查有效代码，旧安全pass不能自动给不同版本代码担保。禁止含凭据的URL/config/异常stdout落盘。root guard保留，只有active hold文件由root处理。\n当前execution_report还标ready_for_review但实际not_executed甚多；最终以真正单一d06_results/current manifest生成JSON/MD、实际完整文件hash、明确superseded旧结果，不能手工散写未执行pass。D06未完成前不请审。此提示是原要求的具体差距，不增加完整评论索引/跨六KB/DQ08/09范围。\n\nroot补充历史/活跃区分：原D05小样是当时独立审批历史，不要求数据库永远停留8单。D06旧未发布试跑若已改写原逻辑物理表，必须如实记录变化并隔离保留现状，不假称仍8单，也不把这些未发布数据当old active。已批D05源/报告/SQL工件和6个探针不覆盖；不要为“复原”历史重跑旧smoke。首个正式候选可先完整DQ后发布A，再以同源验证候选B做受控失败/回退演练，明确B是同源验证代次，非伪造新业务源；G2仍待独立审批，SQLAgent不接入。\n\n并行只读pro的发布设计已归档 docs/implementation/runtime/D06_release_readonly_design.md，但不是审批/不是已实测。root筛选意见在 D06_release_design_disposition.json。保留其23表/5视图/14原地TRUNCATE等事实；不要照搬23表全部RENAME（已有dws_*_v1重名、旧D06试跑状态不能假称oldactive），也不要扩大app至17个DIM/DWD/桥视图。建议更小实现：原物理对象冻结保留，23候选物理对象与必要候选视图走完整版本映射，DQ只查候选图；维护发布只替换现有5个稳定视图到完整不可变候选图（D07仅批准ADS/DWS子集），指针最后更新，持久journal保存实际old定义、gate在中间态/崩溃时拒绝读取，回退恢复所有定义及指针。具体命名由你落实，但不盲目大迁移，不删除旧对象，不引入任意SQL解析框架。执行前最小自有scratch DDL验证语法，结果如实留证。\n\n运行命令固定使用 E:/python/code/MultiAgent/.venv/Scripts/python.exe（或明确先激活该venv）。root已确认当前裸python指向miniconda且无mysql命名空间，项目venv有mysql.connector；不要安装到全局环境，报告不再用环境不明的裸python命令冒称可直接复现。\n",
+    "wait_seconds": 120,
+    "handoff": false
+  },
+  "timeout_ms": 180000,
+  "output_fields": [
+    "sessionId",
+    "delivered",
+    "done",
+    "waitedSeconds",
+    "error"
+  ]
+}

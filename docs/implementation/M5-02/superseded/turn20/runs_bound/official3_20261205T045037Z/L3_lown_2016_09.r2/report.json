@@ -1,0 +1,113 @@
+{
+ "contract": "commerce_m5/report_chart@1",
+ "task_id": "ct_8cafcb928af70ff4",
+ "chain": "logistics_bad_review",
+ "generated_at_utc": "2026-12-05T04:51:08+00:00",
+ "status": "partial_with_limitations",
+ "data_versions": {
+  "kb_version": null,
+  "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+  "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+  "d6_data_version": null
+ },
+ "sql_refs": [
+  {
+   "ref": "SELECT COUNT(*) AS eligible_orders,\n       SUM(o.score_rated) AS rated_orders,\n       SUM(1 - o.score_rated) AS unrated_orders,\n       SUM(CASE WHEN o.rep_review_score_d04 BETWEEN 1 AND 2 THEN 1 ELSE 0 END) AS bad_1_2_orders,\n       AVG(o.rep_review_score_d04) AS avg_rep_score_raw,\n       SUM(o.m13_eligible) AS m13_eligible_orders,\n       SUM(CASE WHEN o.late_group = 'late' THEN 1 ELSE 0 END) AS late_orders_full,\n       SUM(CASE WHEN o.late_group = 'on_time' THEN 1 ELSE 0 END) AS on_time_orders_full,\n       SUM(CASE WHEN o.late_group = 'late' THEN 1 ELSE 0 END)\n         - SUM(CASE WHEN o.late_group = 'late' AND o.score_rated = 1 THEN 1 ELSE 0 END) AS late_unrated,\n       SUM(CASE WHEN o.late_group = 'on_time' THEN 1 ELSE 0 END)\n         - SUM(CASE WHEN o.late_group = 'on_time' AND o.score_rated = 1 THEN 1 ELSE 0 END) AS on_time_unrated,\n       SUM(CASE WHEN o.late_group = 'late' AND o.score_rated = 1 THEN 1 ELSE 0 END) AS late_rated,\n       SUM(CASE WHEN o.late_group = 'on_time' AND o.score_rated = 1 THEN 1 ELSE 0 END) AS on_time_rated,\n       SUM(CASE WHEN o.late_group = 'late' AND o.rep_review_score_d04 BETWEEN 1 AND 2 THEN 1 ELSE 0 END) AS late_bad,\n       SUM(CASE WHEN o.late_group = 'on_time' AND o.rep_review_score_d04 BETWEEN 1 AND 2 THEN 1 ELSE 0 END) AS on_time_bad\nFROM commerce_dw.m4_v_order_scope o\nWHERE o.is_delivered = 1\n\n  AND o.purchase_ym = '2016-09';",
+   "sha256": "fb67af837c3419589ff2ac3085c06f184412e9ae2df02a1331f0cea45ae18c1e",
+   "template": "m4_stats_cohort.sql"
+  }
+ ],
+ "stats": {
+  "_filters": {
+   "requested": {
+    "months": [
+     "2016-09"
+    ],
+    "states": [],
+    "categories": [],
+    "window": {
+     "start": null,
+     "end_exclusive": null
+    },
+    "compare_groups": [
+     "late",
+     "on_time"
+    ]
+   },
+   "applied": {
+    "months": [
+     "2016-09"
+    ],
+    "states": [],
+    "categories": [],
+    "logistics_groups": [
+     "late",
+     "on_time"
+    ],
+    "window": {
+     "start": null,
+     "end_exclusive": null
+    }
+   },
+   "rejected": []
+  },
+  "late": {
+   "bad_review_rate_m16_d04": {
+    "value": 1.0,
+    "numerator": 1,
+    "denominator": 1,
+    "rate_4dp": "1.0000",
+    "unrated": 0,
+    "exploratory": true,
+    "unit": "ratio"
+   }
+  },
+  "on_time": {
+   "bad_review_rate_m16_d04": {
+    "value": null,
+    "numerator": 0,
+    "denominator": 0,
+    "rate_4dp": null,
+    "unrated": 0,
+    "exploratory": true,
+    "unit": "ratio"
+   }
+  },
+  "delta": {
+   "percentage_points_late_minus_on_time": {
+    "value": null,
+    "unit": "percentage_points"
+   }
+  },
+  "orders": {
+   "late_orders_full": {
+    "value": 1,
+    "unit": "count"
+   },
+   "on_time_orders_full": {
+    "value": 0,
+    "unit": "count"
+   }
+  }
+ },
+ "evidence": {
+  "review_citations": [],
+  "coverage": {
+   "candidates_total_incl_empty_text": 1,
+   "indexed_candidates": 0,
+   "coverage_ratio_raw": "0",
+   "loaded_sanitized_nonempty": 0,
+   "full_source_nonempty_count": null
+  }
+ },
+ "limitations": [
+  "M16 为订单级 D04 代表评分口径；观察关联非因果",
+  "评论证据仅 ≤800 已索引候选；覆盖率分列",
+  "全量原文非空 flag 未投影（full_source_nonempty_count=null）",
+  "needs_reviews=true 但未取得评论证据——不标完整已核（事实性 partial）"
+ ],
+ "markdown_ref": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\m5_02_runs\\official3_20261205T045037Z\\L3_lown_2016_09.r2\\report.md",
+ "chart_dataset_refs": [
+  "C:\\Users\\Administrator\\AppData\\Local\\Temp\\m5_02_runs\\official3_20261205T045037Z\\L3_lown_2016_09.r2\\charts.json"
+ ]
+}

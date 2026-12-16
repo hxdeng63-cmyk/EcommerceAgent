@@ -1,0 +1,39 @@
+{
+  "stage": "DV-01",
+  "verified_at": "2026-12-13T13:44:08+08:00",
+  "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+  "producer_actual_closed_turn": 16,
+  "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+  "reviewer_actual_closed_turn": 9,
+  "review": "docs/implementation/reviews/DV-01-review-2.json",
+  "review_sha256": "f5fd35d0f29c6b1367403b5c8381ea9d27e41c5717b0db3accdd57155191ab43",
+  "verdict": "fail",
+  "blocking_findings": [
+    {
+      "id": "DV-01-BLOCK-4",
+      "title": "release_ext 设计引用不存在的 ReleaseExecutor 类",
+      "detail": "revision3 design_proposal §3『复用 d06_release 的 ReleaseExecutor 状态机（gate_close/journal_write/view switch/graph_verify/pointer_write/gate_open）』——etl/ 与 services/ 全文无 ReleaseExecutor；实有可复用面为 run_publish/run_recover/run_rollback/converge_closed/apply_switch/restore_from_journal/plan_release/build_journal/RealAdapter 与 rewrite_def_to_cand/fetch_view_defs/_classify/bind_manifest/read_release_state/assert_target_writable 及步骤名常量 FAIL_AFTER_STEPS。引用不存在的符号使发布编排的复用边界不可实现。",
+      "required_fix": "把 §3 的复用清单改为实有符号（如 run_publish 编排 + RealAdapter 注入点 + converge_closed/apply_switch/restore_from_journal），或明确哪些编排步骤属新写代码并说明与旧 run_publish 的分叉点；不得引入不存在的类名/函数名"
+    }
+  ],
+  "stopped_manifest_sha256": "af3d28f1d448a2dec63416f33db996ef3314f024fa0d8b0972c7e37bafb18ef3",
+  "verified_fingerprints": 29,
+  "baseline": {
+    "pass": true,
+    "protected_files": 645,
+    "strict_legacy_bindings": 11342,
+    "managed_source_paths": 12,
+    "approved_stages": [
+      "U3-01",
+      "U3-02",
+      "U3-03",
+      "U3-04"
+    ],
+    "current_stage": "U3-04",
+    "review_fingerprints_current": 207,
+    "review_fingerprints_preserved_in_authorized_archives": 13
+  },
+  "scope": "Live Doris read-only score audit and successor DataVersion design",
+  "candidate_built": false,
+  "candidate_activated": false
+}

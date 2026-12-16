@@ -1,0 +1,15 @@
+你是同一原生DSH-pro，实施原计划批C：M12/M14/M17/M20（MC-04）。只有root在本文件末尾追加MC03通过签收与精确旧源归档绑定并派发后才开始。你与其他人共享仓库，不回滚他人变更。真实actual_turn预计13，以会话记录为准；不自审批。
+
+所有权：仅可演进末尾精确归档的services/commerce_metric_expansion四源文件，可在该package新增必要文件；新增config/metrics/commerce_metric_expansion_v3.json、tests/commerce_metric_expansion/test_logistics_reviews.py及C专属测试、docs/implementation/MC-04/**、Temp/mc_author/MC-04/**。既有v1/v2 catalog、全部旧A/B测试、MC01/02/03报告/脚本/证据必须原字节保留。protected645/旧入口/主注册表/Planner/API不改。不git commit/push；禁止数据库DDL/DML、active、GRANT、KB、网络配置变更，不重启任何服务，不重嵌。
+
+实现显式v3 profile，A3+B3+C4=10指标；默认v1=A3、v2=A3+B3保持原公共行为。profile隔离先于连接；新指标不得经v1/v2请求。固定candidate db commerce_dw_cand_g514423729791、完整DV514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0、manifest SHA bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2、已签MC01 revision3合同eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd。catalog版本/hash与warehouse DV分别表达；枚举与来源固定，不接任意SQL/库/表路径。若拆模块保持旧导入兼容；每个业务来源包括新增review表须显式限定候选库、受控只读守卫适配。
+
+先读真实schema/契约defaults+override及canonical SQL再写，不猜字段或旧接口：
+1) M12 m12_avg_delivery_duration：delivered且送达日有效且>=购买日，窗口归属order_purchase_timestamp；duration_caliber ts_precise/natural_day，默认ts_precise。主值单位days（自然日DATEDIFF；精确TIMESTAMPDIFF SECOND/86400.0），两口径分列，拒绝未知单位/参数。全窗同总体n=96470；精确12.558217098051976，自然日12.496848761272934（历史近似按DB实际精度、记录合理容差）。不要复用全状态预计算12.497336125046644/n96476为正式主值。空集AVG NULL；暴露有效样本数和时长总量或等价可复算支撑，不跨月简单平均均值。负时长/NULL排除，支持scalar/month。
+2) M14 m14_ontime_delivery_rate：与M13同源late_flag和m13_excluded_reason，delivered且m13_excluded_reason IS NULL。分子late_flag=0，分母COUNT(*)；全窗89936/96470，迟到6534，验证同窗与M13互补，不换分母。ratio fraction输出numerator/denominator/value，零分母NULL，支持scalar/month。
+3) M17 m17_review_record_bad_rate：评价行粒、score_valid=1，review_score<=2分子；时间review_creation_date，不能按订单购买日。review_key为评价唯一键，不能用有重复的review_id去重，避免额外联接扇出。June452/3440；核full真实值。空分母NULL，支持scalar/month。
+4) M20 m20_review_comment_coverage：同score_valid评价行和review_creation_date；text_caliber body_text默认：message非NULL且TRIM非空；any_text：body或title存在且TRIM非空。全窗body40968/99224、any42697/99224，June body1428/3440。不要混DS02脱敏资格42687、当前800索引、M19分类覆盖。空分母NULL；支持scalar/month。只声明实际实现维度，category/seller/customer_state等未实现全部拒绝。
+
+验证按受影响范围：旧A/B 28单测原样回归，14条A历史SQL+既有B已签SQL逐字节/参数/hash/DV核不变，真实A/B数据证据复用，只1个旧指标真实smoke。C4 full/2017-06/scalar/month真实调用；M12两个口径+样本数+加权重聚合、M14同分母互补、M17提交日对照、M20双口径/空白/仅标题/真实空窗；非可加/比例与零分母必须经真实query路径或独立受控fixture，不能只复制实现算法写测试。负向非法日期/窗口/参数枚举/metric/profile/维度/身份/注入，核factory调用数0。不要硬编码真实结果到运行时。不要全量重放旧53/48/MC01探针。每次实测即时存档，失败与修复分attempt保留；collector失败不要覆盖历史或无理由全组重跑。
+
+API/CLI先核实际签名再调用，不把不存在的符号留给Flash。最终一份execution_report.json/.md、一份evidence_manifest.json，SHA逐文件实算；源/测试/catalog冻结，写完停写。报告真实producer_session/provider/model/actual_turn/ready_for_review/stopped_writing/blocking_findings；本批candidate M12/M14/M17/M20、累计独立候选10项，production_metric_coverage=8/20、integration_pending=true、activation_approved=false、candidate_activated=false、full_project_complete=false；不得称正式18/20上线。M18与M19另批。交原Flash下一实际回合独立审，未通过不能推进。

@@ -1,0 +1,100 @@
+{
+ "stage": "U3-01",
+ "title": "默认混合请求接入，保留多轮和任务语义",
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer": {"name": "lead", "tier": "pro", "model": "glm-5.4", "provider": "yijing"},
+ "actual_turn": {
+  "value": 1,
+  "basis": "会话公开时间采样消息「Time sampled while preparing turn 1」（step 1/53/85 三次均为 turn 1）；作者无法自行读取自身公开 turnBoundary，open_turn_start_seq=8325 / actual_author_turn=1 取自 root 写入的 docs/implementation/runtime/u3_status.json，须由 root 以派发收据复核。",
+  "root_registered": {"actual_author_turn": 1, "author_public_open_turn_start_seq": 8325}
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "scope_statement": "仅默认入口整合。未修 MT-04，未补 RT-03/RT-10，未建新数仓或指标，未改全局 provider/model/preset，未 commit/push，未触碰 8772/Doris/RAGFlow/DSH 进程与数据。",
+ "changed_files": [
+  {"path": "agent/unified/context.py", "sha256": "ee07e0ccd2d337fb477e9370414f23c4fb720d42909312d3bf305c71648159b5", "added": 169, "removed": 28},
+  {"path": "agent/unified/conversation.py", "sha256": "a28e6b7864a1985e754947ac6465a957496f5dc5fbce2fbd448f0445a6f89ab1", "added": 58, "removed": 1},
+  {"path": "agent/unified/specialists.py", "sha256": "2836066fe9524192d14fc190fc17bd5ddca709ea2a7a732057de2ab8033299c1", "added": 25, "removed": 6, "note": "仅 commerce 子层原话/补全问题绑定（u1_turn_questions）；研究证据规则未动"},
+  {"path": "api/unified_router.py", "sha256": "ab6450d6f248b0f289c64c429685ac981c36b66811141afb5f0b91e541e91c5f", "added": 6, "removed": 1},
+  {"path": "services/unified_runtime.py", "sha256": "064393b1927da4d8aa6646bd4c26facb7068ace7f43b4f7de34ef29d28e1f427", "added": 86, "removed": 28},
+  {"path": "static/unified/app.js", "sha256": "10dc336298df73ab4bd18f0f977e8b9597636c5eb81d248848013540e70355ea", "added": 7, "removed": 0},
+  {"path": "static/unified/index.html", "sha256": "729ab57f41cbd423088ad2826e5695f29f0737646f0a7d7059c1c1998353f843", "added": 0, "removed": 0, "note": "未改（默认选项本即 auto/conversation）"}
+ ],
+ "new_files": [
+  "tests/test_u3_01_default_entry.py",
+  "evaluation/unified/u3_01_resolver_compat.py",
+  "evaluation/unified/u3_01_source_manifest.py",
+  "evaluation/unified/u3_01_evidence_manifest.py",
+  "evaluation/unified/u3_01_real_e2e.py",
+  "docs/implementation/U3-01/**",
+  "output/u3_01/**",
+  "Temp/u3_impl/U3-01/**"
+ ],
+ "files_outside_authorization_modified": [],
+ "design": [
+  "context.resolve_turn 新增需求侧能力分解 _needs（commerce/knowledge/research，分句级、确定性、无答案内容）：纯经营统计仍走受控 commerce 快速路径；纯口径→knowledge；纯公开资料→research；≥2 类能力→action=mixed。",
+  "mixed/research 轮在 ConversationSession.ask 内经持久历史→resolve_turn→orchestrator 钩子进入既有两阶段 Supervisor/研究子层：同一轮 owner 预算、同一绝对 deadline、既有 PhaseGate/task-target 门禁/数值与来源守卫全部复用，未提高预算、未新增全局重试（能力组合轮失败不整轮重试）。",
+  "补全问题=resolved_question；经营统计分句 commerce_question 经本轮 configurable(u1_turn_questions) 传给 commerce 子层，commerce 一次 submit（不靠失败后拆解 repair），user_utterance=用户原话逐字。",
+  "缺必需月份：mixed 需求且无同会话基线月份→提交前澄清（零 submit/零 SQL/零父模型调用），pending 挂起原话 deferred_question；下轮「YYYY年M月。」补齐为「月份+原话」并按能力集合重路由，只提交 1 个 commerce 任务。有基线月份则继承（记 source_turn）。",
+  "原话、补全问题、显式/继承条件、任务状态、已验证引用（含 report_sha256）与研究来源逐 turn 写入 unified_turns（既有表，无 schema 变更）。",
+  "同步 ask 未提供 thread_id 时生成并绑定真实 conversation，回显该 thread_id；非法 thread_id 返回 400。",
+  "显式 mode=supervisor、capability=commerce/knowledge/research 行为保持可用（未改其既有路径）。"
+ ],
+ "test_results": {
+  "controlled_offline": {
+   "unittest": {"command": ".venv/Scripts/python.exe -X utf8 -m unittest tests.test_u3_01_default_entry", "ran": 16, "ok": true, "log": "output/u3_01/offline/unittest_run.log",
+    "seams": "父模型=脚本化 BaseChatModel；研究/知识子层=记录型 RunnableLambda；commerce runner=fixture runner（写受控 report.json，标记 fixture）。commerce 提交/去重/links/turns/事件/恢复=真实 TaskStore 与 dispatcher。非实库成绩。",
+    "covered": ["auto 混合经 resolve_turn 进 Supervisor 且 1 个 commerce 任务", "原话/补全问题分列落 links", "同 thread 同题 dedup_existing", "混合基线换月继承", "缺月澄清零 submit 零父模型调用→补月恢复原混合意图仅 1 任务", "thread 隔离", "纯研究/纯口径不误澄清", "显式 mode/capability 兼容", "编排失败落库 state=failed 且不重试", "零路由诚实回执（非越界）", "重启恢复 running→interrupted 不重放", "HTTP thread_id 回显续接/400 校验/异步受理落 turn_index 与来源"]},
+   "resolver_compat": {"command": ".venv/Scripts/python.exe -X utf8 evaluation/unified/u3_01_resolver_compat.py output/u3_01/offline/resolver_compat.json", "runs": 144, "turn_diff_total": 10,
+    "result": "冻结 48 例逐 turn 回放对比 pre-dispatch context.py：差异仅出现在冻结通道为显式 supervisor/research/harness 的 10 个 run（RT-07/09/10、CE-01/04/05/07、FL-05/06/07 的 force=None 回放）；冻结 conversation-auto 通道各例零差异。原 48 用例/scorer/runner/正式结果未改未重跑。"}
+  },
+  "real_end_to_end": {
+   "model": "glm-5.4（进程参数）", "run_dir": "output/u3_01/real/run1", "model_heavy_turns": 4,
+   "service": {"start": "docs/implementation/U3-01/start_receipt.json", "stop": "docs/implementation/U3-01/stop_receipt.json", "pid": 42340, "port": 8774, "data_plane": "output/u3_01/conversations + output/u3_01/runtime", "legacy_8772_pid_untouched": "33352", "health_active_business_at_stop": 0},
+   "page": {"tool": "系统 Python312 Playwright 1.58.0 chromium headless", "defaults": {"capability": "auto", "mode": "conversation"}, "selects_touched": false,
+    "request": {"method": "POST", "url": "/api/unified/ask/async", "body": {"query": "2018年6月经营概况，并补充同期巴西物流背景", "capability": "auto", "mode": "conversation"}},
+    "result": {"routed": ["commerce_analysis_agent", "web_research_agent"], "task_id": "ct_18a3dbd19d734bff", "state": "succeeded", "guard_status": "published", "turn_index": 1,
+     "core_numbers": {"m01_monthly_goods_revenue_delivered_brl": "856077.86", "m02_valid_delivered_orders": "6099"},
+     "report_sha256": "7d6dd90442ea6c3f12dca5f5304aee97bf2d3c8d5e1b1c30c986cdfe5eaa9b86", "sql_sha256": "5114eb39b40b40ac5f5d23c2041673f8a0edc88ccca1559a41d33119900230d1",
+     "background_source": "https://agenciadenoticias.ibge.gov.br/agencia-sala-de-imprensa/2013-agencia-de-noticias/releases/21746-em-maio-setor-de-servicos-cai-3-8-frente-a-abril（页面来源面；published 2018-07-13 见响应 sources）"},
+    "raw": ["page.submission.json", "page.task_ui.json", "page.report.json", "page.conv_tasks.json", "page.conv_links.json", "page.conv_turns.json", "page.after.png", "page.result.json"]},
+   "api_thread_A": {"thread_id": "51cdbdb6-2033-4745-96dc-2792bd0b7112", "conversation_id": "conv_44ae975c68304b9f93c4ff2f803fe652",
+    "A1": {"query": "经营概况，并补充同期巴西物流背景", "no_thread_id": true, "returned_thread_id_used_next": true, "state": "awaiting_clarification", "task_id": null, "latency_s": 0.078, "rule": "clarify_needed_no_month_mixed"},
+    "A2": {"query": "2018年6月。", "resolved": "2018年6月经营概况，并补充同期巴西物流背景", "action": "mixed", "task_id": "ct_c606191be0aa4523", "state": "succeeded", "guard": "published", "latency_s": 37.028, "m01": "856077.86", "m02": "6099", "report_sha256": "a5e8694e21a7b846b2dc78451b548dbbf08825ffdfd0fce23a7398439b0aa547", "sql_sha256": "5114eb39b40b40ac5f5d23c2041673f8a0edc88ccca1559a41d33119900230d1", "events": 7},
+    "A3": {"query": "换成7月呢", "resolved": "2018年7月经营概况，并补充同期巴西物流背景", "action": "mixed", "task_id": "ct_6674504405fa4b2d", "state": "succeeded", "guard": "published", "latency_s": 37.675, "m01": "867953.46", "m02": "6159", "report_sha256": "64d99d17e5f8e9da782c1cdbeb202473e2a7c93cf31e215db8021c2b779b35a6", "sql_sha256": "def7853706587cdc19b4f1ec4ddec9c022d11dfc76fff8313f27a53efecaa92b", "inherited": {"period": ["2018-06"], "source_turn": 2}, "events": 7},
+    "commerce_tasks_in_thread": 2, "links_user_utterance_vs_resolved": [["2018年6月。", "2018年6月经营概况"], ["换成7月呢", "2018年7月经营概况"]],
+    "raw": ["api.A1/A2/A3.request.json", "api.A1/A2/A3.response.raw.json", "api.A.history.json", "api.A.thread_status.json", "A.A2.*", "A.A3.*"]},
+   "api_thread_B": {"query": "2017年11月配送超时情况", "capability": "commerce", "thread_id": "f2225a87-29d6-4572-afbb-c32a15de1f9f", "capability_effective": "commerce", "state": "succeeded", "isolated_from_A": true, "raw": ["api.B1.*", "B.B1.*"]},
+   "recomputed_checks": {"manifest": "output/u3_01/evidence_manifest.json", "all_checks_ok": true, "count": 17},
+   "retained_failed_attempts": ["api.result.attempt1_error.json（取证脚本元组解包错误；无模型请求受影响）", "api.result.attempt2_error.json（同类；A1-A3 原件从磁盘回放，未重复请求）"]
+  },
+  "not_run": ["原 48 用例 full48（RPM 约束，按任务书不要求；仅做解析层离线兼容对比）", "MT-04", "RT-03/RT-10", "CE-03 新评分"]
+ },
+ "evidence_manifest": {
+  "index": "output/u3_01/evidence_manifest.json",
+  "source_manifests": ["docs/implementation/U3-01/source_manifest_before_real.json", "docs/implementation/U3-01/source_manifest_after_real.json", "docs/implementation/U3-01/source_manifest_final.json"],
+  "runtime_source_unchanged_during_real_runs": true,
+  "changed_between_before_after_manifests": ["evaluation/unified/u3_01_real_e2e.py（取证脚本自身，两次仅修元组解包；运行期生产源码零变化）"],
+  "changed_frozen_files": [],
+  "diffs": "docs/implementation/U3-01/diffs/*.diff",
+  "changed_files_json": "docs/implementation/U3-01/changed_files.json",
+  "service_logs": ["docs/implementation/U3-01/unified_8774.stdout.log", "docs/implementation/U3-01/unified_8774.stderr.log"]
+ },
+ "limitations": [
+  "Supervisor 合成文本沿用既有行为：本轮实测其正文称「未包含报表数值，无法转述指标数字」且把报告路径前缀写成 output/conversations（实际为 output/u3_01/conversations）。数值区、报告 SHA、来源 URL/日期以结构化字段为准且全部校验通过；叙述文本不作为数值或路径依据。属既有合成层缺口，不在本项范围。",
+  "显式 mode=supervisor 仍沿用既有直通路径（不经 resolve_turn、不写 unified_turns），为保持冻结用例行为未改；默认入口的混合轮已全部经 resolve_turn 并落库。是否收拢显式 supervisor 由评审决定。",
+  "纯经营统计缺月（无基线月份）沿用既有路径：由真实 planner 输出澄清（会产生 awaiting_clarification 任务行）。提交前零 submit 澄清仅作用于 mixed 需求。",
+  "auto 下「宏观/外部统计 + 要来源」类问句（如冻结 CE-05 题面）会被判为 mixed：经营分句交 planner，可能如实失败，背景分句由研究子层交付。冻结通道该例用显式 research，不受影响。",
+  "意图分解为确定性词面规则（标记集见 context.py 顶部正则），覆盖经营统计/口径解释/公开背景三类；未覆盖表述落回既有 commerce 默认路径并由 planner 诚实拒绝。",
+  "研究来源中 kind=web 的条目可能无发布日期；带日期的 local_verified 条目在响应 sources 中给出 published_at。",
+  "真实实测规模：4 个真实模型重轮次（页面 1、thread A 2、thread B 1），页面异步路径实测 1 次；未做多轮并发与压力。",
+  "页面仅改 app.js 两处（澄清轮状态如实显示、mixed 能力名）；index.html 未改。"
+ ],
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  "Supervisor 合成正文不转述数值且路径前缀失真（见 limitations 第 1 条；原始响应 page.submission.json answer_summary 可复核）。",
+  "unified_runtime._with_guard 原先在混合轮仅有 web 片段来源时不产生 evidence，页面背景来源为空；本次在不可信 pack 场景下用来源视图生成证据记录，叙述数字授权集仍只取可信 pack（未放宽数值校验）。该变化同样作用于显式 supervisor 轮的输出面（新增 evidence，属增量）。"
+ ],
+ "handoff": "8774 已停止（pid 42340 已退出、端口释放），8772 pid 33352 未触碰；三任务 in_flight.released=true 且 worker_future_done=true，无悬挂 future；无残留 unified_ui_app 进程。未派发下一项，未自派审批。"
+}

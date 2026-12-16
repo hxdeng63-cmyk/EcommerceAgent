@@ -1,0 +1,43 @@
+{
+  "$id": "commerce_m5/report_chart@1",
+  "contract_version": "1.0.0",
+  "record_type": "M5-00 报告/图表数据集契约（数字只来自已核数据集；图表消费 Report 同源 ChartDataset）",
+  "report_schema": {
+    "type": "object",
+    "required": ["contract", "task_id", "chain", "generated_at_utc", "data_versions", "status"],
+    "additionalProperties": false,
+    "properties": {
+      "contract": {"const": "commerce_m5/report_chart@1"},
+      "task_id": {"type": "string", "pattern": "^ct_[0-9a-f]{16}$"},
+      "chain": {"enum": ["monthly_ops", "logistics_bad_review"]},
+      "generated_at_utc": {"type": "string"},
+      "status": {"description": "partial/failed 不冒称完整核证报告", "enum": ["complete_verified", "partial_with_limitations", "failed"]},
+      "data_versions": {"type": "object", "required": ["d6_data_version", "corpus_version", "index_version"], "additionalProperties": false, "properties": {"d6_data_version": {"type": "string"}, "corpus_version": {"type": "string"}, "index_version": {"type": "string"}}},
+      "sql_refs": {"type": "array", "items": {"type": "object", "required": ["ref", "sha256"], "properties": {"ref": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "template": {"type": "string"}}}},
+      "stats": {"type": "object", "description": "数字块：每组 {metric_key: {value, numerator?, denominator?, rate_4dp?, unrated?, exploratory?, source_dataset_ref}}；0 分母 rate=null", "type": "object"},
+      "evidence": {"type": "object", "properties": {"review_citations": {"type": "array", "items": {"type": "object", "required": ["review_key", "order_id", "doc_id", "chunk_id", "content_sha256"], "properties": {"review_key": {"type": "string"}, "order_id": {"type": "string"}, "doc_id": {"type": "string"}, "chunk_id": {"type": "string"}, "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "text_pt": {"type": "string"}, "similarity": {"type": ["number", "null"]}}}}, "coverage": {"type": "object", "properties": {"candidates_total_incl_empty_text": {"type": ["integer", "null"]}, "indexed_candidates": {"type": ["integer", "null"]}, "coverage_ratio_raw": {"type": ["string", "null"]}}}}},
+      "limitations": {"type": "array", "items": {"type": "string"}},
+      "markdown_ref": {"type": ["string", "null"]},
+      "chart_dataset_refs": {"type": "array", "items": {"type": "string"}}
+    }
+  },
+  "chart_dataset_schema": {
+    "type": "object",
+    "required": ["contract", "chart_id", "task_id", "type", "title", "series", "source"],
+    "additionalProperties": false,
+    "properties": {
+      "contract": {"const": "commerce_m5/report_chart@1"},
+      "chart_id": {"type": "string", "pattern": "^ch_[0-9a-f]{12}$"},
+      "task_id": {"type": "string", "pattern": "^ct_[0-9a-f]{16}$"},
+      "type": {"enum": ["bar", "line", "table"]},
+      "title": {"type": "string", "maxLength": 120},
+      "series": {"type": "array", "items": {"type": "object", "required": ["name", "points"], "additionalProperties": false, "properties": {"name": {"type": "string"}, "points": {"type": "array", "items": {"type": "object", "required": ["label", "value", "metric_key"], "additionalProperties": false, "properties": {"label": {"type": "string"}, "value": {"type": ["number", "null"]}, "metric_key": {"type": "string"}, "n_denominator": {"type": ["integer", "null"]}, "exploratory": {"type": "boolean"}}}}}}},
+      "source": {"type": "object", "required": ["dataset_ref"], "properties": {"dataset_ref": {"type": "string"}, "sql_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}}
+    }
+  },
+  "x-rules": [
+    "图表只消费同 task 已核 ChartDataset/数据集（不直接读检索或模型输出）；数字与报告同源",
+    "报告必须带 SQL 引用/版本/局限；validate 未过 → status=partial_with_limitations 或 failed，不得标 complete_verified",
+    "月度链数字不因多品类 JOIN 放大；物流链全量统计与 ≤800 索引覆盖分列"
+  ]
+}

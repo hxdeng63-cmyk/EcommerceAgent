@@ -1,0 +1,124 @@
+=== validate_metric_surface (lines 188-310) ===
+def validate_metric_surface(task_id: str, plan: dict, env: dict, surface: dict, *, live_binding: dict) -> list[dict]:
+    """plan ↔ query20 envelope ↔ surface 三方守恒 + 来源身份 + 描述块精确守恒（ROOT-DESC-01）；任一不符即 fail-closed。
+
+    描述块（m19/m10/m11）：期望值由 env.params、raw_backend_result.provenance 与签收常量**衍生**（不从 surface 复读），
+    逐键精确比对（None 与值严格区分）；缺块→DESC_BLOCK_MISSING、缺键→DESC_BLOCK_MISSING_KEY、多余键→DESC_BLOCK_UNKNOWN_KEY、
+    值不符→DESC_BLOCK_MISMATCH、非对应 metric 伪注入块→DESC_BLOCK_NOT_ALLOWED_FOR_METRIC；原始 provenance 本身与签收常量
+    不符→M19_/M10_/M11_PROVENANCE_IDENTITY_INVALID。正常 M19 theme_share/coverage 与 M10 报告必须通过。
+    """
+    problems: list[dict] = []
+    raw = env.get("raw_backend_result") or {}
+    prov = raw.get("provenance") or {}
+    params = env.get("params") or {}
+    code = env.get("metric_code")
+
+    def bad(code, detail):
+        problems.append(_safe_error(code, "validate", str(detail)[:200]))
+
+    if surface.get("version") != METRIC_SURFACE_VERSION or surface.get("task_id") != task_id or env.get("task_id") not in (None, task_id):
+        bad("SURFACE_IDENTITY_INVALID", "surface version/task_id")
+    pw, ew = plan.get("window") or {}, env.get("window") or {}
+    if env.get("metric_code") != plan.get("metric_code") or env.get("metric_id") != plan.get("metric_id") \
+            or env.get("grain") != plan.get("group") or env.get("params") != (plan.get("params") or {}) \
+            or (ew.get("start"), ew.get("end")) != (pw.get("start"), pw.get("end")) \
+            or (surface.get("grain"), surface.get("params"), (surface.get("window") or {}).get("start")) != (env.get("grain"), env.get("params"), ew.get("start")):
+        bad("PLAN_ENVELOPE_MISMATCH", "plan vs query20 envelope vs surface (code/id/grain/params/window)")
+    if env.get("registry_sha256") != live_binding.get("registry_sha256") \
+            or (env.get("binding") or {}).get("source_sha256_map") != live_binding.get("source_sha256_map") \
+            or surface.get("registry", {}).get("sha256") != live_binding.get("registry_sha256"):
+        bad("BINDING_DRIFT", "envelope/surface binding != live binding")
+    if surface.get("sql_sha256") != prov.get("sql_sha256") or surface.get("rows") != raw.get("rows") \
+            or surface.get("raw_query20_envelope") != env or surface.get("row_count") != env.get("row_count"):
+        bad("PROVENANCE_NOT_CONSERVED", "surface rows/sql/raw envelope must equal backend raw verbatim")
+    if env.get("metric_code") == "M19":
+        if prov.get("source") != "rules_v2" or prov.get("binding_sha256") != live_binding["fact_binding"]["sha256"] \
+                or (env.get("params") or {}).get("source") != "rules_v2" \
+                or surface.get("coverage") != (env.get("summary") or {}).get("backend_coverage"):
+            bad("M19_SOURCE_IDENTITY_INVALID", "M19 source/binding/coverage 另报")
+    if env.get("metric_code") == "M10" and prov.get("policy") != M10_POLICY:
+        bad("M10_POLICY_MISMATCH", prov.get("policy"))
+    if surface.get("unit") != env.get("unit") or (surface.get("display") or {}).get("ratio_is_percent") is not False:
+        bad("DISPLAY_POLICY_INVALID", "unit/display")
+
+    # ---- ROOT-DESC-01：描述块精确守恒（期望块衍生自 env.params/raw provenance/签收常量）----
+    from services.commerce_metric_expansion import core8_cand_adapter as _C8  # noqa: WPS433 — 签收常量（只读）
+    from services.commerce_metric_expansion import m19_query as _M19  # noqa: WPS433 — 签收常量（只读）
+
+    expected: dict = {}
+    if code == "M19":
+        fb = live_binding.get("fact_binding") or {}
+        bp = bridge.REPO / str(fb.get("path") or "")
+        try:
+            binding = json.loads(bp.read_text(encoding="utf-8")) if bp.is_file() and bridge.sha256_file(bp) == fb.get("sha256") else None
+        except ValueError:
+            binding = None
+        if binding is None:
+            bad("M19_BINDING_DRIFT", "fact binding 文件缺失/SHA 不符，无法衍生描述块")
+        else:
+            cs, mt = binding.get("classification_source") or {}, binding.get("materialized_target") or {}
+            themes = set((binding.get("verified_fact_values") or {}).get("themes") or [])
+            raw_ok = (params.get("source") == _M19.ALLOWED_SOURCE and prov.get("source") == _M19.ALLOWED_SOURCE
+                      and params.get("measure") in _M19.MEASURES
+                      and (params.get("theme") is None or params.get("theme") in themes)
+                      and prov.get("rules_sha256") == cs.get("rules_sha256") and prov.get("run_id") == mt.get("run_id")
+                      and prov.get("binding_sha256") == fb.get("sha256") and prov.get("multi_label_sum_may_exceed_one") is True)
+            if not raw_ok:
+                bad("M19_PROVENANCE_IDENTITY_INVALID", "M19 原始 provenance/params 与签收绑定不符（source/measure/theme/rules/run/binding/multi-label）")
+            expected["m19"] = {"measure": params.get("measure"), "theme": params.get("theme"), "source": params.get("source"),
+                               "rules_sha256": cs.get("rules_sha256"), "run_id": mt.get("run_id"),
+                               "binding_sha256": fb.get("sha256"), "multi_label_sum_may_exceed_one": True,
+                               "statement": M19_POLICY}
+    if code == "M10":
+        y, m = int(ew["start"][:4]), int(ew["start"][5:7])
+        base_ym = f"{y - 1}-12" if m == 1 else f"{y}-{m - 1:02d}"
+        series_window = {"start": f"{base_ym}-01", "end": ew.get("end"), "right_open": True}
+        if _C8.M10_POLICY != M10_POLICY:
+            bad("M10_POLICY_MISMATCH", "签收 core8 常量与本模块 policy 文字不一致")
+        raw_ok = (prov.get("policy") == M10_POLICY and prov.get("base_period_ym") == base_ym
+                  and prov.get("series_window") == series_window and prov.get("min_orders_both_sides") == _C8.M10_MIN_ORDERS)
+        if not raw_ok:
+            bad("M10_PROVENANCE_IDENTITY_INVALID", "M10 原始 provenance 与签收 policy/窗口派生基期/序列窗/阈值不符")
+        expected["m10"] = {"policy": M10_POLICY, "base_period_ym": base_ym, "series_window": series_window,
+                           "min_orders_both_sides": _C8.M10_MIN_ORDERS}
+    if code == "M11":
+        d07 = bridge.REPO / "services/sql/d07_category_monthly.sql"
+        d07_sha = bridge.sha256_file(d07) if d07.is_file() else None
+        if prov.get("d07_reference") != "services/sql/d07_category_monthly.sql" or prov.get("d07_reference_sha256") != d07_sha:
+            bad("M11_PROVENANCE_IDENTITY_INVALID", "M11 原始 provenance 的 d07 引用/SHA 与签收文件不符")
+        expected["m11"] = {"denominator": prov.get("denominator"), "d07_reference_sha256": d07_sha}
+    _MISSING = object()
+
+    def _same(a, b) -> bool:  # 严格递归：dict/list 逐键逐项；None 只等于 None；bool 不等于 int；int/float 仅数值等价；其余类型与值同
+        if isinstance(a, dict) and isinstance(b, dict):
+            return set(a) == set(b) and all(_same(a[k], b[k]) for k in a)
+        if isinstance(a, list) and isinstance(b, list):
+            return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+        if a is None or b is None:
+            return a is b
+        if isinstance(a, bool) or isinstance(b, bool):
+            return type(a) is type(b) and a == b
+        if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+            return a == b
+        return type(a) is type(b) and a == b
+
+    for name in ("m19", "m10", "m11"):
+        got = surface.get(name, _MISSING)
+        if name not in expected:               # 非对应 metric：不允许伪注入描述块
+            if got is not None:
+                bad("DESC_BLOCK_NOT_ALLOWED_FOR_METRIC", f"{code}: surface.{name} 必须为 None")
+            continue
+        if got is _MISSING or got is None or not isinstance(got, dict):
+            bad("DESC_BLOCK_MISSING", f"{code}: surface.{name} 缺失/非 dict")
+            continue
+        exp = expected[name]
+        missing = sorted(set(exp) - set(got))
+        extra = sorted(set(got) - set(exp))
+        if missing:
+            bad("DESC_BLOCK_MISSING_KEY", f"{name}: {missing}")
+        if extra:
+            bad("DESC_BLOCK_UNKNOWN_KEY", f"{name}: {extra}")
+        for k in sorted(set(exp) & set(got)):
+            if not _same(got[k], exp[k]):
+                bad("DESC_BLOCK_MISMATCH", f"{name}.{k}: surface={got[k]!r} expected={exp[k]!r}")
+    return problems

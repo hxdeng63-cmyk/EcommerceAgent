@@ -1,0 +1,93 @@
+{
+ "record_type": "kb514_execution_report",
+ "revision": 2,
+ "stage": "KB514-PLAN-REPAIR",
+ "title": "KB514 实施计划修复与缺证补齐（只规划，未实施）",
+ "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+ "actual_turn": 2,
+ "provider": null,
+ "model": null,
+ "tier": null,
+ "identity_note": "provider/model/tier 无法自核，置 null 待 root job 补证。",
+ "planning_only": true,
+ "self_approved": false,
+ "ready_for_review": true,
+ "stopped_writing": true,
+ "product_files_changed": false,
+ "runtime_compatibility_approved": false,
+ "local_release": false,
+ "full_project": false,
+ "inputs_verified": {
+  "fact_adoption": {"path": "docs/implementation/runtime/KB514_fact_inventory_limited_root_adoption.json", "sha256": "41ca92d894db7f583f1a6d4fa68ec64d8bacacfc3b64b38dca287fb25ac09fcd"},
+  "repair_decision": {"path": "docs/implementation/runtime/KB514_versioned_plan_repair_decision.json", "sha256": "37ca79a3e386e3eed846fa4cd81504741cf6ef92534860ee455f8dbd2a9617e3"},
+  "review_revision2": {"path": "review/revision2/review.json（工作区文件）", "sha256": "fd3217b3158ae9e6fd9d783ffa7cbc0f136e8046e49a017c628ed36b40217ee6"}
+ },
+ "scope_compliance": {
+  "writes": "仅 revision2/**",
+  "immutable_kept": "原 10 文件与 review 4+2 文件未改、未重跑原脚本（plan_verify.py V2/V3 逐字节核对 root 采纳副本）",
+  "e_repo_modified": false,
+  "ddl_dml_executed": false,
+  "http_or_model_api": false,
+  "service_or_hosts_or_proxy_change": false,
+  "kb_publish_or_embedding": false,
+  "git": false,
+  "secret_or_env_printed": false,
+  "core8_unfrozen_code_read": false,
+  "db_activity": {
+   "kind": "只读 DESCRIBE / SHOW / SELECT",
+   "database_scope": ["commerce_dw_cand_g514423729791", "commerce_dw_cand_gb1bc516f5a49_r01", "commerce_dw（m4_review_index_map、m4_review_sanitized_text、m4_v_review_evidence_v2）"],
+   "script_runs": 3,
+   "statements_executed": {"DESCRIBE": 21, "SELECT": 21, "SHOW": 4, "total": 46, "note": "第 2、3 次运行仅为修正检查判据/正则后复测同一组固定语句；最终结果以第 3 次为准"},
+   "bounded": "800 个 manifest review_key 的 IN 列表 + 797 个代表订单 IN 列表；行上限 1000；未扫 9CSV 或 99,224 行",
+   "connection": "已批准惰性工厂 services/m4_doris_client_cand.read_cfg()；解释器 E:/.venv python -B；配置值未打印",
+   "writes": 0
+  }
+ },
+ "what_changed_vs_turn1": [
+  "放弃 hybrid（改旧 live-slot 指针）：改为全新 knowledge/generated/commerce_kb_514/ + 新 reader/publisher/selector + 受管入口后续演进；原 645、旧 commerce_m5 三文件、旧 9 视图、legacy v2 均不动。",
+  "11 条 REUSE_EXACT 明确只代表正文 chunk；新增文档绑定规则：每条 doc 必须写实际 514 数值后端/受控只读面，core8 未签前 8 个 core 指标在 514 没有可运行面。",
+  "M07 真值改由已签合同派生：wiring_matrix20.json（M07=取消率）；MC-07A 错误行原件保持不可变。",
+  "m4_v_review_evidence_v2 定为 LEGACY_ONLY；给出 514 证据 provider 的 16 列必需字段映射与缺口。",
+  "会话 bundle 钉住改为真实持久路径：基于现有 unified_turns.sqlite / thread_alias 的实际签名给出 pin 记录、恢复、切换、回退与调用参数；新接口全部标 PLANNED。",
+  "800 评论索引行级对账已实测并写入 index800_check.json。"
+ ],
+ "block_status": [
+  {"id": "BLK-AUTH-645", "status": "PLAN_CLOSED__EXECUTION_REQUIRES_AUTHORIZATION", "evidence": "新命名空间在 645 之外、不写旧 live slot；受管入口演进仍需 source_evolution_authorization（G3）。"},
+  {"id": "BLK-RUNTIME-DV04", "status": "PLAN_RULE_SET__RUNTIME_NOT_APPROVED", "evidence": "runtime_compatibility_approved=false；core8 八指标 514 可运行面未签（G1）。"},
+  {"id": "BLK-M07-TRUTH", "status": "CLOSED_BY_DERIVED_MATRIX", "evidence": "revision2/wiring_matrix20.json（MC-01 + expansion v1–v4）；MC-07A/revision3/metric_wiring_matrix.json 原件未改。"},
+  {"id": "BLK-113-RETRIEVAL-PENDING", "status": "CLOSED_BY_MEASUREMENT_800_KEYS", "evidence": "revision2/index800_check.json 12/12：old b1bc vs new 514 逐键全等；仅限这 800 键。"},
+  {"id": "BLK-V2-VIEW-MIXED", "status": "CLOSED_BY_DECISION_D8__PROVIDER_PLANNED", "evidence": "legacy-only；provider 见 implementation_plan.json evidence_provider_514；运行期凭据面未签（G4）。"}
+ ],
+ "index800_summary": {
+  "checks_pass": "12/12",
+  "keys": 800,
+  "old_vs_new_514": "compared 800 / equal 800 / differing 0；raw 规范化行集 sha256 两侧相同",
+  "manifest_vs_db_raw_sha": "title 800/800、message 800/800、score 800/800（精确规范化；strip 不等）",
+  "index_map": "live 800 行 == 本地备份 == pointer/binding；行集 hash 相同",
+  "sanitized_text": "sha256(text) 与 manifest 记录 800/800；版本与 DS02 来源 hash 单一",
+  "representative_d04": "797/797 在候选 m4_v_order_scope 的代表评分与索引评分相等",
+  "hypothesis_refuted": "DV-02 报告称候选视图 index_ready=0；实测 800/800（候选视图引用主库已钉索引元数据表）",
+  "rowset_hashes": "见 index800_check.json hashes（index_map_backup=live；raw_old=raw_new）"
+ },
+ "open_execution_gates": ["G1 core8 签收", "G2 registry20/query facade 签收 + 数值 facade 通过", "G3 受管入口 source_evolution_authorization", "G4 候选库应用只读凭据面", "G5 真实 embedding/检索验收 + 重启恢复/回滚演练", "G6 DEV-INTEGRATION-01"],
+ "deliverables": [
+  "revision2/implementation_plan.json（≤25KB；source_scope 的 SHA/类别/ledger 由 plan_verify.py 实算填入并复核）",
+  "revision2/implementation_plan.md",
+  "revision2/wiring_matrix20.json（20 行；由已签合同派生）",
+  "revision2/index800_check.json（实测；脚本 revision2/index800_check.py）",
+  "revision2/execution_report.json / .md",
+  "revision2/plan_verify.py（构建 wiring + 核对 + evidence_manifest）",
+  "revision2/evidence_manifest.json（最后生成）"
+ ],
+ "not_claimed": [
+  "未发布、未 embedding、未写 E、未执行 DDL/DML；未读 core8 未冻结代码。",
+  "计划接口均为 PLANNED，仓库中不存在；现有源码没有 bundle 参数。",
+  "未生成任何新 doc；不称 20 运行时完成（默认入口 8/20）。",
+  "真实检索验收、本机重启恢复与回滚演练未执行，要求保留。",
+  "DV-04 未激活；旧 9 视图、旧 live slot、legacy v2 未动。"
+ ],
+ "root_next": [
+  "由独立 Flash3 审方案差异与新对账（revision2）；本产出者不派任务、不启动实施。",
+  "通过后 root 归档精确源并复制入 E；G1–G6 逐门裁定后才派实施。"
+ ]
+}

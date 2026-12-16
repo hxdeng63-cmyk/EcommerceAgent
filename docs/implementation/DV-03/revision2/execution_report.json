@@ -1,0 +1,354 @@
+{
+ "stage": "DV-03",
+ "revision": 2,
+ "title": "闭合 DV-03-BLOCK-1（诊断别名误绑 D04 列）与 root 纯函数复现（分类器接受 WHERE 1=0）——并如实记录一次生产视图误写事故及其还原",
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer": {
+  "name": "lead",
+  "tier": "pro",
+  "model": "glm-5.4",
+  "provider": "yijing"
+ },
+ "actual_turn": {
+  "value": 21,
+  "basis": "DV-03 首轮 CLOSED20；会话公开采样「preparing turn 21」。以 root 公开 CLOSED 回合核验为准。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "full_project_complete": false,
+ "blocking_findings": [],
+ "bindings": {
+  "review_fail": "docs/implementation/reviews/DV-03-review-1.json（2e568308…；verdict fail）",
+  "archived_failed_source": "docs/implementation/runtime/DV-03_failed_candidate20_source/manifest.json（f75e9ba9…）",
+  "root_probe": "Temp/dv_root/DV-03_classifier_predicate_probe.json（5f5fd7c0…；pure-function 控制复现，非线上篡改）",
+  "prior_delivery_untouched": "docs/implementation/DV-03（除 revision2）、旧 Temp 驱动与运行快照、DV-02 源/已签仓 字节不变"
+ },
+ "verdict": "两项阻断在源冻结后的一次真实重演练中闭合：发布态 m4_v_order_scope 的 rep_review_score_dwd_max 明确读候选 rep_review_score_max（经视图真实核验：代表评分 vs 旧 MAX 仍 113 笔差异，方向 57/0；候选 DWD rep vs D04 差异 0）；分类器改为 AST 规范化严格比较（含 WHERE/JOIN/聚合/DISTINCT/GROUP/HAVING），root 探针形态（语法合法 + WHERE 1=0）在真实演练库上被判 unknown，rollback 拒绝覆盖、recover 显式报告漂移、门保持 closed、读被拒。F1/F2/F3 全部通过；生产主库/活动文件/DV-02 候选前后一致。",
+ "fix_1_diag_alias": {
+  "root_finding": "发布态 m4_v_order_scope 的 rep_review_score_dwd_max 按库名改写后误读候选的 rep_review_score（已为 D04）→ 诊断自比较恒 0",
+  "implementation": [
+   "release_ext.candidate_has_rep_max(cur, target)：DESCRIBE 目标 dwd_fact_order 核对实际 schema",
+   "release_ext.transform_diagnostic_alias(defn, target, has_max)：仅精确匹配 `` `internal`.`db`.`alias`.`rep_review_score` AS `rep_review_score_dwd_max` `` 一处 → 候选有 rep_review_score_max 时改读该列；目标无该列（旧库）保持 rep_review_score；其它 rep_review_score 引用不动；>1 处拒绝",
+   "release_ext.assert_published_def_diag_alias(defn, target, has_max)：发布态定义文本断言（库==目标；列==rep_review_score_max 当且仅当目标有该列）",
+   "plan_view_defs 生成计划时变换并断言；verify_bindings 对 live 发布态定义再断言（diag_alias_bound_correctly）；cmd_rollback 回退后断言别名恢复旧列名且旧库无新列"
+  ],
+  "real_evidence": {
+   "F1_published_alias": "plan rewrite stats: diag_alias_hits=1, rewritten_to=rep_review_score_max",
+   "F1_diag_via_published_view": {
+    "rows": 99441,
+    "d04_vs_max_diff": 113,
+    "bad_d04_good_max": 57,
+    "bad_max_good_d04": 0,
+    "d04_lower": 113,
+    "d04_higher": 0
+   },
+   "F1_cand_dwd_rep_vs_d04_diff": 0,
+   "F2_diag_via_published_view": {
+    "rows": 99441,
+    "d04_vs_max_diff": 113,
+    "bad_d04_good_max": 57,
+    "bad_max_good_d04": 0,
+    "d04_lower": 113,
+    "d04_higher": 0
+   },
+   "F2_cand_dwd_rep_vs_d04_diff": 0,
+   "F3_alias_restored_to_old_column": true,
+   "F3_diag_via_view_after_rollback": {
+    "rows": 99441,
+    "d04_vs_max_diff": 113,
+    "bad_d04_good_max": 57,
+    "bad_max_good_d04": 0,
+    "d04_lower": 113,
+    "d04_higher": 0
+   },
+   "pre(old) diag": {
+    "rows": 99441,
+    "d04_vs_max_diff": 113,
+    "bad_d04_good_max": 57,
+    "bad_max_good_d04": 0,
+    "d04_lower": 113,
+    "d04_higher": 0
+   }
+  },
+  "negative_tests": [
+   "test_assert_refuses_misbound_alias",
+   "test_assert_refuses_new_column_on_old_db",
+   "test_assert_refuses_wrong_db_or_missing_alias",
+   "test_two_alias_occurrences_refused",
+   "test_transform_keeps_old_column_when_target_lacks_rep_max"
+  ]
+ },
+ "fix_2_classifier": {
+  "root_finding": "对合法计划定义追加 WHERE 1=0（列与表引用不变），semantic_view_state 仍返回 new——『列清单+物理引用集合』接受错误筛选",
+  "implementation": [
+   "release_ext.ast_normalize：sqlglot（sql_guard 已 pin 30.37.0，doris 方言）解析为 AST 后规范化——视图头去库名（单独比较）；去冗余自别名 x AS x（sqlglot 30 以 node.alias 取）；去列的表/db/catalog 限定与表 catalog（仅『回显 vs 书写计划』比较时——Doris 回显补 `alias`.`col` 与 `internal` 伪限定）；标识符去引号（Doris 不区分大小写）。『回显 vs 回显』（live vs backup）保留表限定",
+   "semantic_view_state：new ⇔ 物理引用集合==计划 ∧ 含目标库 ∧ AST 相等；old ⇔ 物理引用集合==备份 ∧ 不含目标库 ∧ AST 相等；否则 unknown。任何 WHERE/JOIN/聚合表达式/DISTINCT/GROUP/HAVING 变化都改变 AST → unknown",
+   "verify_bindings 的 view:* 与 rollback_verify 改用 AST 相等"
+  ],
+  "real_evidence": {
+   "valid_plan_vs_echo_all_9_views": "9/9 new（本地核对）",
+   "mutations_detected_unknown": [
+    "WHERE 1=0（root 探针形态）",
+    "WHERE 1=1",
+    "HAVING 1=1",
+    "DISTINCT",
+    "LEFT→INNER JOIN",
+    "MAX→MIN",
+    "MAX→SUM",
+    "GROUP BY 丢弃/改列",
+    "聚合表达式 +1",
+    "目标库改为其它候选"
+   ],
+   "live_rehearsal_probe": {
+    "tampered_def_applied": true,
+    "tampered_view_rows": 0,
+    "classified": "unknown",
+    "rollback_on_unknown": "REFUSED: unknown live 定义，拒绝覆盖: ['m4_v_order_scope']",
+    "gate_after": "closed",
+    "read_after": "REFUSED(GATE_NOT_OPEN)",
+    "after_restore_recover": {
+     "status": "released_via_recover",
+     "epoch": 19,
+     "bindings_ok": true
+    }
+   },
+   "recover_drift_report": {
+    "epoch": 21,
+    "recover_status": "nothing_to_do:released",
+    "live_drift_unknown": [
+     "m4_v_order_scope"
+    ],
+    "writes": "none（released journal：recover 不写；仅报告漂移）",
+    "rollback_on_unknown": "REFUSED: unknown live 定义，拒绝覆盖: ['m4_v_order_scope']",
+    "gate_after": "closed",
+    "read_after": "REFUSED(GATE_NOT_OPEN)",
+    "final": {
+     "rollback": "rolled_back",
+     "pointer": "commerce_dw_cand_gb1bc516f5a49_r01",
+     "read_ok": true
+    }
+   }
+  },
+  "negative_tests": [
+   "test_root_probe_where_1_0_is_unknown",
+   "test_predicate_join_aggregate_distinct_group_having_mutations（10 个 subTest）",
+   "test_old_echo_vs_backup_echo_with_table_quals",
+   "test_ast_normalize_strips_only_echo_artifacts"
+  ]
+ },
+ "final_rehearsal": {
+  "source_freeze": "docs/implementation/DV-03/revision2/source_freeze.json；final chain 构建前后源 SHA 相同",
+  "F1": {
+   "status": "released",
+   "epoch": 19,
+   "bindings_ok": true,
+   "diag_alias_bound_correctly": true,
+   "metrics_equal": true,
+   "read_while_closed": "REFUSED(GATE_NOT_OPEN)",
+   "read_after_release": {
+    "ok": true,
+    "idx": [
+     99224,
+     800,
+     800
+    ],
+    "metrics_equal": true
+   }
+  },
+  "F1b_unknown_def": "F1b_unknown_def_refused/step.json + F1b_recover_drift_report.json",
+  "F2": {
+   "fault_after": {
+    "state": "switching",
+    "epoch": 20,
+    "steps": [
+     "switch:dws_sales_monthly",
+     "switch:dws_logistics_monthly",
+     "switch:v_order_logistics",
+     "switch:ads_v_category_ranking",
+     "switch:m4_v_order_scope",
+     "switch:m4_v_category_member"
+    ],
+    "gate": "closed"
+   },
+   "recover": {
+    "status": "released_via_recover",
+    "epoch": 20,
+    "bindings_ok": true,
+    "metrics_equal": true
+   },
+   "read_after_recover": {
+    "ok": true,
+    "idx": [
+     99224,
+     800,
+     800
+    ],
+    "metrics_equal": true
+   }
+  },
+  "F3": {
+   "status": "rolled_back",
+   "restored": 8,
+   "read_ok": true,
+   "idx": [
+    99224,
+    800,
+    800
+   ],
+   "metrics_equal": true,
+   "pointer": "commerce_dw_cand_gb1bc516f5a49_r01",
+   "rv_problems": [],
+   "alias_restored_to_old_column": true,
+   "diag_via_view_after_rollback": {
+    "rows": 99441,
+    "d04_vs_max_diff": 113,
+    "bad_d04_good_max": 57,
+    "bad_max_good_d04": 0,
+    "d04_lower": 113,
+    "d04_higher": 0
+   }
+  },
+  "final_state": {
+   "views": {
+    "dws_sales_monthly": {
+     "sha256": "058aa8cecced852290fbf802e5d97728df67c57353d292016463726681ba5dec",
+     "→active": true,
+     "→cand": false
+    },
+    "dws_logistics_monthly": {
+     "sha256": "0cd63fe75438493100f32e0c5b333b53b1400fcbdc8c8e28d1b5e0986252d214",
+     "→active": true,
+     "→cand": false
+    },
+    "v_order_logistics": {
+     "sha256": "d747795da4d67ca16a8386d9bbf88d19befdb653414b0f70a143f52c94b018db",
+     "→active": true,
+     "→cand": false
+    },
+    "ads_v_category_ranking": {
+     "sha256": "6be584823777abaaad58f8bd890da6e4a0f70231e3a8327a95702e7346658483",
+     "→active": true,
+     "→cand": false
+    },
+    "m4_v_order_scope": {
+     "sha256": "7b1a62ddec8bea4f76384c1de58a097da15a4e23d526ab7ae4548f394a1bfac8",
+     "→active": true,
+     "→cand": false
+    },
+    "m4_v_category_member": {
+     "sha256": "4fc0c65df96ed8b86a634559656459c89dbb9d2de9c57a9d1033761093dbef96",
+     "→active": true,
+     "→cand": false
+    },
+    "m4_v_review_evidence": {
+     "sha256": "2ad1353ef6c017a3e0b7181448a9ab9df6bda37e1ca9707d81af67464d52a26f",
+     "→active": true,
+     "→cand": false
+    },
+    "ads_v_sales_overview": {
+     "sha256": "4cf23552f26fdf3da60b822c9a94cbbcc7d5bcc4ec044da24bc3ec86c06980d8",
+     "→active": true,
+     "→cand": false
+    },
+    "ads_v_category_monthly_d07": {
+     "sha256": "0c9dbb78a6509ad2112e6ec6fe97ca9b9de9de7e9f63eff6e22f55266496ced0",
+     "→active": true,
+     "→cand": false
+    }
+   },
+   "all_old": true,
+   "gate": {
+    "gate_state": "open",
+    "reason": "rolled_back",
+    "updated_at": "2026-12-13T22:46:26+08:00",
+    "epoch": 21
+   },
+   "pointer": {
+    "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+    "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+    "mode": "rehearsal",
+    "note": "revision2 FINAL start"
+   }
+  }
+ },
+ "production_incident_disclosed": {
+  "what": "revision2 一次演练探针用未限定库的 CREATE OR REPLACE VIEW（连接无默认库→落到 commerce_dw），改写了生产 commerce_dw.m4_v_order_scope（指向候选且含 WHERE 1=0）",
+  "detected_by": "重置演练库时发现生产定义含候选引用与 WHERE 1=0；随后按 SHA 比对 prod_state_before",
+  "restore": "从 epoch_0001 备份（sha 7b1a62dd… == DV-03 前生产 sha）取原文，显式 CREATE OR REPLACE VIEW `commerce_dw`.`m4_v_order_scope` 还原；live sha == 前值，99,441 行",
+  "exposure_window": "约 22:39–22:45（本回合内）；期间 U3 runtime 若读该视图会得 0 行——未观察到业务请求；无数据写入",
+  "root_cause_fix": "retarget_view_ddl 任何模式都输出库限定头 + assert_ddl_targets_namespace 执行前守卫 + 演练连接 database=演练库 + 重发布守卫；测试 TestDdlNamespaceGuard",
+  "prod_final": "9 视图 sha == DV-03 前；7 派生文件 == 前；active 不变"
+ },
+ "preservation": {
+  "checks": {
+   "prod_views_identical_to_pre_DV03": true,
+   "no_prod_view_tampered": true,
+   "no_prod_view→reh_or_cand": true,
+   "prod_files_identical": true,
+   "active_unchanged": true,
+   "active_cand_rows_99441": true,
+   "dv02_signed_sources_unchanged": true,
+   "dv02_manifest_unchanged": true,
+   "d06_release_unchanged": true,
+   "no_grant_mentions_reh_or_cand": true
+  },
+  "all_pass": true,
+  "historical_integrity_gate": {
+   "pass": true,
+   "protected_files": 645,
+   "strict_legacy_bindings": 11342,
+   "managed_source_paths": 12,
+   "approved_stages": [
+    "U3-01",
+    "U3-02",
+    "U3-03",
+    "U3-04"
+   ],
+   "current_stage": "U3-04",
+   "review_fingerprints_current": 207,
+   "review_fingerprints_preserved_in_authorized_archives": 13
+  }
+ },
+ "tests": {
+  "dv03": "tests/etl/test_dv03_release_ext.py 30 项（新增：诊断别名 8、分类器变异 5、DDL 命名空间守卫 4、重发布守卫 1）",
+  "dv02_regression": "50 项",
+  "combined": "80/80 OK（docs/implementation/DV-03/revision2/unittest_final.log）",
+  "full_48": "未跑（集中到集成发布候选节点）"
+ },
+ "controlled_vs_real": {
+  "real": [
+   "演练库真实 DDL/DML（仅 commerce_dw_dv03_rehearsal）",
+   "发布态/回退态经 m4_v_order_scope 真实诊断 SQL",
+   "WHERE 1=0 篡改真实应用到演练库并分类/拒绝",
+   "生产状态前后实算"
+  ],
+  "controlled": [
+   "fail_after 注入",
+   "分类器变异矩阵（纯函数）"
+  ],
+  "reused_by_sha": "M4 corpus/index 内容与 ID 映射证据（DV-03 首轮 prod_state_after.m4_corpus_index_identity_proof）按 SHA 复用；无重嵌入"
+ },
+ "still_open_before_activation": [
+  "生产 M4/KB 发布器 gate/journal 联调",
+  "生产 D06 目录 journal 兼容（doris_client.snapshot_versions）",
+  "生产 CLI 包装与 --state-dir 守卫",
+  "完整 48 例（集成发布候选节点）",
+  "本次为局部修复 + 隔离演练，不是生产切换完成"
+ ],
+ "limitations": [
+  "演练库 m4_v_review_evidence 的主库元数据表在演练库不存在 → index_ready=0；仅用于绑定/分类核验",
+  "Doris 回显规范化依赖 sqlglot doris 方言；新 SQL 形态须扩展规范化并保持变异仍被判 unknown",
+  "skip_reload 伪 ROW_COUNT_MISMATCH 为 DV-02 已披露旧局限，保留"
+ ],
+ "evidence_manifest": "docs/implementation/DV-03/revision2/evidence_manifest.json（最后生成；逐项字节比对见 evidence_manifest_post_check.json；不含 root 动态 DV_ROOT_NEXT.json）",
+ "handoff": "写完即停；交原 Flash 复审。",
+ "prior_delivery_untouched_precise": {
+  "untouched": "原 DV-03 的报告/证据清单/各 attempts 与 final 步骤快照（state/backup 副本）/生产状态快照/日志；旧 Temp 驱动与运行快照；DV-02 源与已签仓——字节不变",
+  "changed_as_authorized": [
+   "etl/dwd_rep_d04/release_ext.py（本回合授权修改；原字节由 root 归档 f75e9ba9…）",
+   "tests/etl/test_dv03_release_ext.py（本回合授权修改）"
+  ],
+  "changed_live_working_state": "docs/implementation/DV-03/rehearsal/{state,files_mirror}/**（10 个文件）——这是演练库的**实时工作状态**，按任务要求复用已有演练库并继续演练必然更新；其每个 epoch 的旧字节均已落盘在各步骤快照（原清单 evidence_files 指纹的 attempts/final/backup）与本 revision2 的快照中。不属于冻结证据。"
+ }
+}

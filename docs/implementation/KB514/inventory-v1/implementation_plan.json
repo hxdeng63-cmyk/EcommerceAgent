@@ -1,0 +1,336 @@
+{
+ "record_type": "kb514_implementation_plan",
+ "stage": "KB514-COMPAT-INVENTORY",
+ "status": "PLAN_ONLY_NOT_IMPLEMENTED",
+ "planning_only": true,
+ "self_approved": false,
+ "implementation_started": false,
+ "local_release_approved": false,
+ "full_project_complete": false,
+ "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+ "actual_turn": 1,
+ "provider": null,
+ "model": null,
+ "tier": null,
+ "workspace_inputs": {
+  "compatibility_matrix": "compatibility_matrix.json",
+  "current_snapshot": "current_snapshot.json",
+  "entry_decisions": "entry_decisions.json",
+  "generator": "kb514_build.py",
+  "verifier": "inventory.py"
+ },
+ "verdict": {
+  "headline": "现 KB（commerce-m5-kb-v1 / release_seq 4 / data_version b1bc… / 28 条）对目标 DW 514：REUSE_EXACT 11、REGENERATE 14、LEGACY_ONLY 3、BLOCKED 0（条目级）；接口级 BLOCKED 见 interface_blockers。",
+  "recommendation": "正式版本化再生成（新 kb_version + 新 RAGFlow dataset + 真实 embedding/retrieve 验收 + 指针切换/回滚）优于口头兼容；DV-04 的 KB 派生（改标签复用正文）不作为 514 KB 的交付物。",
+  "decided_by_producer": false,
+  "authority": "root"
+ },
+ "root_decisions_required": [
+  {"id": "D1", "decision": "是否采纳本矩阵作为 MC-07A limited adoption 中 deferred 的“Exact KB old/new document/metric compatibility map”。", "fact": "“KB 仅方法论参考可兼容”只对 11/28 成立；14 条必须再生成，3 条只能作旧索引版遗留标注。", "recommendation": "采纳矩阵；不批准 MC-07A 的 kb_dw_pairing 配对规则原文。", "evidence": {"path": "docs/implementation/runtime/MC-07A_limited_root_adoption.json", "sha256": "491f13c28189fcdd1bdf58e9a5a58375003a1517f0bfd01909f2493f16a8c936", "locator": "deferred_before_integration_authority"}},
+  {"id": "D2", "decision": "DV-04 激活时是否继续写 commerce_m5/{kb_manifest.json,release/current.json,release/gate.json}（现实现=rebind：data_version/versions/source_bindings 改标签、正文与 dataset 不变、seq 4→5）。", "fact": "演练 journal 的派生 manifest：正文 28/28 相同、content_sha256 28/28 相同、dataset 与 bindings 相同；24/28 条 entry.source_sha256 与其自身重绑后的 source_bindings 不一致；注册表 definition_sha256 未变而 8 个视图定义将改。", "options": {"a": "DV-04 publish 不写 KB 派生文件（需改 dv04_binding.py / release_ext.py DERIVED_FILES，属 DV 阶段新授权+独立复审）", "b": "保留 seq 5 改标签作为过渡（不推荐：产出混版 KB，再生成的 KB 只能排 seq 6）"}, "recommendation": "a", "evidence": {"path": "docs/implementation/DV-04/rehearsal/state/release_journal.json", "sha256": "86a3e9297851a59526e2b4cabf10979f3dea8f3f7e0a0c3c68f3484f0e161b57", "locator": "derived_plan + m4_kb_binding"}},
+  {"id": "D3", "decision": "KB live slot 9 个文件均在受保护基线 645 内：任何 publish/verify-views/smoke 都会改其字节并触发 u1_gate.baseline“Old protected artifact changed”。", "fact": "ops/dsh/u1_gate.py L83-97 对 protected645 逐件断言字节，保护文件无演进通道（u3_gate L49：U3 cannot release protected645）。", "recommendation": "发布前由 root 出具显式“受保护文件放行+旧字节归档清单”授权记录；在此之前 KB 发布 BLOCKED。", "evidence": {"path": "ops/dsh/u1_gate.py", "sha256": "d7474147fa61c4bddd72b39d3cb48024d290aca38885b892ff903cb7c1b7d7dd", "locator": "baseline L83-97"}},
+  {"id": "D4", "decision": "514 KB 的承载拓扑。", "options": {"hybrid": "不可变 bundle 目录 + 现 live slot 指针（reader/消费者零改）", "new_path_with_routing": "新路径+新 reader+改路由（需改受保护/受管消费者）"}, "recommendation": "hybrid", "fact": "services/commerce_knowledge.py 的路径常量与 KTYPES 硬编码且受 645 保护；沿同一路径换指针即可被现 reader 无改动消费。"},
+  {"id": "D5", "decision": "发布器复用边界。", "fact": "commerce_knowledge_release.py 的 classify_chunks/ensure_chunk/format_chunk_content/parse_chunk_header 绑定模块常量 KB_VERSION/HEADER_TAG；publish 无 bundle 参数且 allow_create 未使用。", "recommendation": "不改受保护发布器；新增 services/commerce_knowledge_release_v2.py，仅 import 复用已参数化函数。"},
+  {"id": "D6", "decision": "knowledge_explain 的进程级缓存是否在本批修。", "fact": "agent/unified/specialists.py L235-241 的 _KNOWLEDGE_CACHE 无失效机制，指针切换后 provenance 滞后；该文件属 U3 受管 12 路径。", "recommendation": "本批不动；登记为 U3 后续阶段演进项（需 source_evolution_authorization）。"},
+  {"id": "D7", "decision": "是否批准 12 个新指标 doc 的来源清单（expansion 合同 v1–v4 + M19 绑定）。", "fact": "旧 KB 28 条不含 M03/M05/M06/M07/M08/M09/M12/M14/M17/M18/M20/M19；默认入口覆盖 8/20。", "recommendation": "批准来源清单；数量是拟增，未发布。core8 八指标在 514 KB 中的“514 执行”表述须待 MC-07B2 core8 采纳。"},
+  {"id": "D8", "decision": "m4_v_review_evidence_v2 不在 DV-04 九视图切换集内：切换后其 FROM {TARGET_DB}.dwd_fact_review 仍指旧物理库。", "fact": "模板注释写明“数据版本变化须重装（fail-closed）”。", "options": {"a": "DV-04 激活前扩切换集重指候选库", "b": "在 514 中声明为 legacy-only"}, "recommendation": "a（否则与 v1 证据视图混版）", "evidence": {"path": "services/sql/m4_review_evidence_v2.sql", "sha256": "14e6446511885560a325ca040499efabd980cd31f42470f93edf9761002ba152", "locator": "L6 注释 + FROM {TARGET_DB}.dwd_fact_review"}},
+  {"id": "D9", "decision": "KB 文本是否允许内嵌时点/指针事实。", "fact": "metric:m4:m4_review_evidence_readiness 与 method:kb_scope_and_limits 内嵌 pointer seq/index_version/文件 SHA/观测时间，DV-04 派生后全部失真。", "recommendation": "改为引用式（按 index_version 钉住 + 运行时只读观测），静态 KB 不内嵌时点数值。"}
+ ],
+ "interface_blockers": [
+  {"id": "KB514-B1", "severity": "BLOCKED", "title": "现发布器不能发布新 kb_version", "fact": "classify_chunks 以模块常量 KB_VERSION='commerce-m5-kb-v1' 判 good/stray，ensure_chunk 会把非该版本的 chunk 当 stray 删除；DATASET_NAME/HEADER_TAG/路径均为模块常量；publish(rf=None, *, allow_create=True, force_new_seq=False) 无 bundle 参数。", "minimal_fix": "新增发布模块（bundle spec 参数化 kb_version/dataset_name/header_tag/路径），不改受保护文件。", "evidence": {"path": "services/commerce_knowledge_release.py", "sha256": "5b2a5379e2f422846cd468812aa4a3a3eafa1c16e6f91dd92ba2697f2e4eca4c", "locator": "L32-35, L101-116, L264-318, L374"}},
+  {"id": "KB514-B2", "severity": "BLOCKED", "title": "受保护基线 645 与任何 KB 写入冲突", "fact": "live slot 9 文件 + reader/发布器/构建器/CLI/测试 + 消费者 + 源注册表均在 645 内且字节一致；publish、verify-views、smoke、构建器都会改写其中文件。", "minimal_fix": "root 受保护放行授权 + 旧字节归档清单；新工具证据一律写非保护目录。", "evidence": {"path": "ops/dsh/u1_gate.py", "sha256": "d7474147fa61c4bddd72b39d3cb48024d290aca38885b892ff903cb7c1b7d7dd", "locator": "baseline L83-97"}},
+  {"id": "KB514-B3", "severity": "BLOCKED", "title": "现 reader 无 bundle/版本选择与会话钉住接口", "fact": "load_state()/CommerceKnowledge.__init__ 只读单一硬编码路径；KTYPES 固定 schema/metric/method；parse_chunk_header 只认 [commerce_m5_kb] 标签。", "minimal_fix": "沿用同一路径与头标签/四字段格式（kb_version 换新串）即可被现 reader 无改动消费；会话钉住由新增 services/commerce_knowledge_bundle.py 供给新代码。", "evidence": {"path": "services/commerce_knowledge.py", "sha256": "58a8c674bdd289192067f47e9720246258ad9d28ea1300e2ec00dbeae3351143", "locator": "L15-17, L32-52, L88-156"}},
+  {"id": "KB514-B4", "severity": "OPEN", "title": "knowledge_explain 进程级缓存无失效", "fact": "specialists._KNOWLEDGE_CACHE 进程生命周期内不重读指针。", "minimal_fix": "缓存按指针身份（manifest_sha256+release_seq）键控或切换即失效；需 U3 受管文件演进授权。", "evidence": {"path": "agent/unified/specialists.py", "sha256": "2836066fe9524192d14fc190fc17bd5ddca709ea2a7a732057de2ab8033299c1", "locator": "L235-241, L264-312"}},
+  {"id": "KB514-B5", "severity": "BLOCKED", "title": "v2 证据视图未纳入 DV-04 切换集（混版）", "fact": "DV-04 VIEWS_ALL 不含 m4_v_review_evidence_v2；候选库也无该视图。", "minimal_fix": "见 D8。", "evidence": {"path": "etl/dwd_rep_d04/release_ext.py", "sha256": "4850ee9b2185a16584bba464f8c61fef321dac6901ff4c9f76717c5178e68741", "locator": "L47-55"}},
+  {"id": "KB514-B6", "severity": "BLOCKED", "title": "DV-04 未激活：514 的 live 定义 SHA 与 index 指针尚不可取", "fact": "candidate_activated=false、activation_approved=false；RB-1（DNS）/RB-2（发布器联调）未闭合；本机 active DV 仍为 b1bc，生产 release_backups 目录不存在。", "minimal_fix": "KB514 发布排在 DV-04 激活与 DEV-INTEGRATION-01 之后；演练 plan 的定义 SHA 仅作预核对。", "evidence": {"path": "docs/implementation/runtime/DV-04_root_adoption.json", "sha256": "54329d3f668fbed3df8ce2dc7698a44bedf73b7b383fc3021c9712ef1b5e5302"}},
+  {"id": "KB514-B7", "severity": "BLOCKED", "title": "真实 embedding / retrieve 验收本轮不能做也不应声称", "fact": "新 dataset 需 RAGFlow 服务端 embedding（M4 索引身份记录的模型 BAAI/bge-m3@yijd@SILICONFLOW，dim 1024）；容器侧 DNS 依赖为 DV-04-RB-1，本机替代门 DEV-DNS-01 pending。", "minimal_fix": "实施阶段在 DEV-DNS-01 通过后按 verification.real_embedding_and_retrieve_acceptance 实测。", "evidence": {"path": "knowledge/generated/m4/release/manifests/index__b80e9cc0.json", "sha256": "daf24bbc79b8b4ed525721f450eade008ca9b797c4e667b9c27a6355394762fc", "locator": "identity.embedding"}},
+  {"id": "KB514-B8", "severity": "OPEN", "title": "core8 候选适配器未冻结", "fact": "MC-07B2/revision2 恢复进行中；本盘点完全未读 core8_cand_adapter.py 及其测试。", "minimal_fix": "core8 采纳前，514 KB 的 core8 八指标 doc 只写口径与父 manifest 绑定，不写“514 执行已等价”。", "evidence": {"path": "docs/implementation/runtime/MC-07B2_native_recovery_assignment.json", "sha256": "f29f09f8a68585d7790d74b0c358e6b93621ecb28ca2beb9d0d415346f348e6e"}},
+  {"id": "KB514-B9", "severity": "INCOMPATIBLE", "title": "DV-04 的 KB 派生是改标签复用正文", "fact": "演练 journal derived_plan：28 条 body_lines/content_sha256 全同，仅 data_version/versions/source_bindings/m4_index_observed 变；24/28 条 entry.source_sha256 与重绑后的 source_bindings 不一致；注册表 definition_sha256 未变。", "minimal_fix": "见 D2。", "evidence": {"path": "etl/dwd_rep_d04/dv04_binding.py", "sha256": "d9fd8ca25e048bf3fe5890d1bb8219b349c12f3c87f27a81b7b2dc278b986106", "locator": "L170-181, L304-324"}},
+  {"id": "KB514-B10", "severity": "OPEN", "title": "现构建器构建期连库且写受保护路径", "fact": "m5_build_entries.py L145-150 在构建时经 execute_corpus 做真实只读计数，L316-319 写 kb_manifest.json 与 staging/entries_staged.json（均受保护）。", "minimal_fix": "新构建器离线构建（文件源），live 观测移到发布前只读核验步骤并写入 bundle 证据目录。", "evidence": {"path": "scripts/knowledge/m5_build_entries.py", "sha256": "9dfe41dc84b5106a225c934c4e8684289ec1848d8fd3d419f30105131c23e4dc", "locator": "L139-186, L315-319"}}
+ ],
+ "actual_interfaces": [
+  {"file": "services/commerce_knowledge.py", "sha256": "58a8c674bdd289192067f47e9720246258ad9d28ea1300e2ec00dbeae3351143", "guard": ["PROTECTED645"], "symbols": [
+   {"line": "L17", "signature": "KTYPES = (\"schema\", \"metric\", \"method\")"},
+   {"line": "L15-16", "signature": "KB_RELEASE = REPO / \"knowledge/generated/commerce_m5/release\"; KB_MANIFEST = REPO / \"knowledge/generated/commerce_m5/kb_manifest.json\""},
+   {"line": "L32", "signature": "def load_state() -> dict", "note": "current released + gate open + gate.release_seq==current.release_seq + manifest 字节 sha==pointer.manifest_sha256 + kb_version 一致"},
+   {"line": "L63", "signature": "class CommerceKnowledge.__init__(self, rf=None)", "note": "构造时一次性载入 pointer/manifest（实例生命周期内即事实上的快照）"},
+   {"line": "L69", "signature": "def capabilities(self) -> dict"},
+   {"line": "L88", "signature": "def query(self, knowledge_type: str, question: str, *, top_k: int = 5, similarity_threshold: float = 0.2) -> dict", "note": "仅检索 pointer.dataset_id + 按 ktype 过滤的 doc_id；chunk 头四重判据 + body sha；越界即 KnowledgeNotReady(KNOWLEDGE_EVIDENCE_FAILCLOSED)"},
+   {"line": "L169", "signature": "def commerce_header_parse(first_line: str) -> dict | None"}]},
+  {"file": "services/commerce_knowledge_release.py", "sha256": "5b2a5379e2f422846cd468812aa4a3a3eafa1c16e6f91dd92ba2697f2e4eca4c", "guard": ["PROTECTED645"], "symbols": [
+   {"line": "L24-37", "signature": "KB_DIR/RELEASE_DIR/MANIFEST_PATH/GATE_PATH/CURRENT_PATH/JOURNAL_PATH/PRE_PUBLISH_BASELINE; DATASET_NAME='commerce_m5_knowledge_v1'; KB_VERSION='commerce-m5-kb-v1'; HEADER_TAG='[commerce_m5_kb]'; M4_DATASET_ID"},
+   {"line": "L76", "signature": "def format_chunk_content(entry: dict) -> str"}, {"line": "L84", "signature": "def parse_chunk_header(content: str) -> dict | None"},
+   {"line": "L101", "signature": "def classify_chunks(chunks: list, entry: dict) -> tuple[list, list]"}, {"line": "L138", "signature": "def make_client()"},
+   {"line": "L148", "signature": "def list_datasets_public(rf) -> list[dict]"}, {"line": "L163", "signature": "def list_documents(rf, dataset_id: str) -> list[dict]"},
+   {"line": "L176", "signature": "def list_chunks(rf, dataset_id: str, doc_id: str) -> list[dict]"}, {"line": "L192", "signature": "def ensure_dataset(rf, name: str) -> str"},
+   {"line": "L228", "signature": "def ensure_doc(rf, dataset_id: str, doc_name: str, blob: bytes, stats: dict) -> str"},
+   {"line": "L264", "signature": "def ensure_chunk(rf, dataset_id: str, doc_id: str, entry: dict, stats: dict) -> str"},
+   {"line": "L374", "signature": "def publish(rf=None, *, allow_create: bool = True, force_new_seq: bool = False) -> dict", "note": "allow_create 形参未被使用"},
+   {"line": "L449", "signature": "def rollback_drill(rf=None) -> dict", "note": "仅支持同内容回指（ROLLBACK_REQUIRES_SAME_CONTENT）"}, {"line": "L487", "signature": "def status() -> dict"}]},
+  {"file": "scripts/knowledge/m5_build_entries.py", "sha256": "9dfe41dc84b5106a225c934c4e8684289ec1848d8fd3d419f30105131c23e4dc", "guard": ["PROTECTED645"], "symbols": [
+   {"line": "L51", "signature": "def main() -> int"}, {"line": "L40", "signature": "def entry(ktype, entry_id, lsid, source_path, source_sha, title, versions, scope, tool_capability, body_lines)"},
+   {"line": "L136-138", "signature": "lines = [f\"定义：{e.get('definition', '')}\", ...]", "note": "definition=null 被渲染成字面 None（4 条目缺陷）"}]},
+  {"file": "scripts/knowledge/m5_publish_kb.py", "sha256": "e2750414c5f38e25b27df7c8bfa5c88f15b865433e69891d83821577bfaa974a", "guard": ["PROTECTED645"], "symbols": [
+   {"line": "L21", "signature": "def cmd_verify_views() -> int"}, {"line": "L88", "signature": "def cmd_precheck() -> int"}, {"line": "L105", "signature": "def cmd_publish(force_new_seq: bool = False) -> int"},
+   {"line": "L122", "signature": "def cmd_smoke() -> int"}, {"line": "L184", "signature": "def cmd_postcheck() -> int"},
+   {"line": "L199", "signature": "def main() -> int  # choices verify-views|precheck|publish|rebind|status|rollback-drill|smoke|postcheck; --force-new-seq"}]},
+  {"file": "etl/dwd_rep_d04/dv04_binding.py", "sha256": "d9fd8ca25e048bf3fe5890d1bb8219b349c12f3c87f27a81b7b2dc278b986106", "guard": ["UNBOUND_IN_3_LISTS"], "symbols": [
+   {"line": "L170", "signature": "def rebind_kb_manifest(old_manifest: dict, new_dv: str, new_m4_index_observed: dict) -> tuple[dict, str]"},
+   {"line": "L184", "signature": "def kb_content_binding_sha(entries: list) -> str"},
+   {"line": "L191", "signature": "def rebind_kb_current(old_current: dict, new_manifest: dict, new_m4_index_observed: dict, new_seq: int, published_at: str) -> tuple[dict, str]"},
+   {"line": "L257", "signature": "def derive_m4_kb_artifacts(new_dv: str, new_db: str, bound_at: str, published_at: str, repo: Path = REPO) -> dict"}]},
+  {"file": "etl/dwd_rep_d04/release_ext.py", "sha256": "4850ee9b2185a16584bba464f8c61fef321dac6901ff4c9f76717c5178e68741", "guard": ["UNBOUND_IN_3_LISTS"], "symbols": [
+   {"line": "L47-55", "signature": "VIEWS_REWRITE_DIRECT/VIEWS_REWRITE_M4/VIEWS_FOLLOW/VIEWS_REGENERATE_D07/MAIN_META_TABLES"},
+   {"line": "L57", "signature": "DERIVED_FILES"}, {"line": "L575", "signature": "def plan_derived_files(ns: Namespace, dv_ext: str, target_db: str, batch_id: str, epoch: int) -> dict"},
+   {"line": "L600", "signature": "def verify_bindings(ns: Namespace, cur, journal: dict, target_db: str, dv_ext: str) -> dict"},
+   {"line": "L652", "signature": "def _index_map_content_sha(cur, view_db: str) -> str | None"},
+   {"line": "L666", "signature": "def verify_metrics(cur, ns: Namespace, target_db: str, phys_db: str | None = None) -> dict", "note": "八项聚合对账（非逐行）"}]},
+  {"file": "etl/dwd_rep_d04/dv04_cli.py", "sha256": "dce9bdb87bc59d24723ae40a7a40b80c0772ccc7c2c1566f66da9a478e07d327", "guard": ["UNBOUND_IN_3_LISTS"], "symbols": [
+   {"line": "L294-338", "signature": "preflight/status/publish/recover/rollback/setup；--manifest --state-dir --view-db --mode {rehearsal,production} --execute --expected-active --expected-plan-hash --expected-epoch --expected-target --fail-after --retry-failed"}]},
+  {"file": "etl/dwd_rep_d04/dv04_read_adapter.py", "sha256": "ff671e985c6c9b9f9dc9aa75dda1b169486b5ac1b4cc69004f3d7b60960f5e6c", "guard": ["UNBOUND_IN_3_LISTS"], "symbols": [
+   {"line": "L32", "signature": "def kb_load_state(kb_release_dir: Path, kb_manifest_path: Path) -> dict", "note": "path-parameterized 复刻 load_state 判据"},
+   {"line": "L60", "signature": "def kb_query(kb_release_dir, kb_manifest_path, knowledge_type, question, rf)"}]},
+  {"file": "agent/commerce/planner.py", "sha256": "795e39612738c06f401c1b4c782534f9d8bb24f43771d61ae8533519764227fe", "guard": ["PROTECTED645"], "symbols": [
+   {"line": "L152", "signature": "class CommercePlanner.__init__(self, *, model: CommerceModel | None = None, knowledge=None, prompt_path: Path | None = None)"},
+   {"line": "L196", "signature": "def _kb_block(self, question: str, counters: dict) -> tuple[str, Optional[dict]]", "note": "L202: self.knowledge.query(\"method\", question, top_k=3)——Planner 只消费 method 类"}]},
+  {"file": "agent/commerce/nodes.py", "sha256": "65a38b4b432a37a2779d207fa9ef2f64e5d0df7efb9e297a0a8a46b3ef884d32", "guard": ["PROTECTED645"], "symbols": [
+   {"line": "L92", "signature": "def kb_provenance_from(runtime_kb_state: Any, planner_kb: dict | None, knowledge: Any = None) -> tuple[dict, list, dict | None]", "note": "双源只比 kb_version（L121）"},
+   {"line": "L140", "signature": "def kb_reload_check(prov: dict, kb_load_state) -> dict | None", "note": "validate 阶段重读 load_state，比 kb_version/release_seq/manifest_sha256，不同即 KB_VERSION_DRIFT（L150-153）"}]},
+  {"file": "agent/commerce/graph.py", "sha256": "6565899fe6191786395d00ae6c46b5f50dd4f97104d536570cd3d18d7156305d", "guard": ["PROTECTED645"], "symbols": [{"line": "L196-206", "signature": "knowledge/planner 均为 None 时构造 CommerceKnowledge() 与 CommercePlanner(knowledge=knowledge)"}]},
+  {"file": "services/unified_commerce_adapter.py", "sha256": "aef17efc910debbf9ff9eff7b33be40e2db99ad1cc497b504bb6ad464f164599", "guard": ["LEGACY_BINDING", "U3_MANAGED"], "symbols": [{"line": "L130-149", "signature": "def _build_planner(self): 每 task 构造 CommerceKnowledge() 后 build_v3_planner(model=…, knowledge=…)"}]},
+  {"file": "agent/unified/specialists.py", "sha256": "2836066fe9524192d14fc190fc17bd5ddca709ea2a7a732057de2ab8033299c1", "guard": ["LEGACY_BINDING", "U3_MANAGED"], "symbols": [
+   {"line": "L235", "signature": "def _knowledge(): 模块级 _KNOWLEDGE_CACHE（无失效）"},
+   {"line": "L273", "signature": "def knowledge_explain(query: str, knowledge_type: str = \"all\", top_k: int = 3) -> dict", "note": "默认 all + 指标别名定向 metric 检索"}]},
+  {"file": "services/commerce_facade.py", "sha256": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8", "guard": ["PROTECTED645"], "symbols": [{"line": "L72-79", "signature": "class CommerceRuntime.create(): kb_state = ck.load_state(); 失败记 not_ready 不阻断统计链"}]}
+ ],
+ "existing_publisher": {
+  "module": "services/commerce_knowledge_release.py",
+  "entry": "def publish(rf=None, *, allow_create: bool = True, force_new_seq: bool = False) -> dict",
+  "cli": "python -X utf8 scripts/knowledge/m5_publish_kb.py {verify-views|precheck|publish|rebind|status|rollback-drill|smoke|postcheck} [--force-new-seq]",
+  "constants_not_overridable": ["KB_DIR", "RELEASE_DIR", "MANIFEST_PATH", "GATE_PATH", "CURRENT_PATH", "JOURNAL_PATH", "PRE_PUBLISH_BASELINE", "DATASET_NAME", "KB_VERSION", "POINTER_VERSION", "HEADER_TAG", "M4_DATASET_ID"],
+  "idempotency": "current 已 released+open 且 content_binding_sha256 与 manifest_sha256 相同 → already_current（零远端变更、零 seq 递增）",
+  "remote_mutations": ["POST /datasets（仅缺失时）", "POST /datasets/{id}/documents（multipart 上传 doc）", "POST …/chunks（add_chunk）", "DELETE …/chunks（stray，body {chunk_ids, delete_all:false}）"],
+  "unknown_outcome_policy": "变更型请求不自动重试；异常后只读回读 reconcile，唯一确证才复用，否则 fail-closed",
+  "local_writes": ["release/current.json（L432，原子）", "release/gate.json（L435）", "release/journal.jsonl（追加）", "release/pre_publish_datasets.json", "release/post_publish_datasets.json"],
+  "rollback": "rollback_drill 仅同内容回指；不存在跨内容的真实回滚实现",
+  "reusable_by_import_without_modification": ["sha256_text", "atomic_write_json", "read_json", "make_client", "list_datasets_public", "list_documents", "list_chunks", "ensure_dataset(rf, name)", "ensure_doc(rf, dataset_id, doc_name, blob, stats)"],
+  "not_reusable": {"classify_chunks/ensure_chunk": "绑定模块常量 KB_VERSION", "format_chunk_content/parse_chunk_header": "绑定 HEADER_TAG/KB_VERSION", "append_journal/_capture_dataset_baseline/publish/rollback_drill/status": "绑定受保护路径与常量"}
+ },
+ "reader_constraints_for_a_regenerated_bundle": [
+  "chunk 头必须保持 “[commerce_m5_kb] entry_id=… | ktype=… | kb_version=… | content_sha256=…” 四字段格式与 [commerce_m5_kb] 标签（parse_chunk_header 只认该标签），kb_version 换为新串；否则现 reader 全部 fail-closed。",
+  "kb_version 必须与新串一致出现在 manifest.kb_version、pointer.kb_version、chunk 头三处；manifest 字节 sha 必须等于 pointer.manifest_sha256。",
+  "ktype 只能是 schema/metric/method：其他 ktype 会出现在 capabilities.knowledge_types，但 query() 以 KTYPES 拒绝（BAD_KNOWLEDGE_TYPE），只能经 all 命中。",
+  "entry 必含 entry_id/ktype/title/content_sha256/logical_source_id/source_path/versions/body_lines；content_sha256 = sha256(body_lines 以 \\n 连接)。",
+  "live slot 路径不可变（reader 常量）：knowledge/generated/commerce_m5/{kb_manifest.json,release/current.json,release/gate.json}。"
+ ],
+ "file_scope": [
+  {"path": "services/commerce_knowledge.py", "action": "DO_NOT_MODIFY", "sha256": "58a8c674bdd289192067f47e9720246258ad9d28ea1300e2ec00dbeae3351143", "guard": ["PROTECTED645"], "purpose": "现 reader；经同路径换指针继续无改动消费"},
+  {"path": "services/commerce_knowledge_release.py", "action": "DO_NOT_MODIFY", "sha256": "5b2a5379e2f422846cd468812aa4a3a3eafa1c16e6f91dd92ba2697f2e4eca4c", "guard": ["PROTECTED645"], "purpose": "仅 import 复用已参数化函数"},
+  {"path": "scripts/knowledge/m5_build_entries.py", "action": "DO_NOT_MODIFY", "sha256": "9dfe41dc84b5106a225c934c4e8684289ec1848d8fd3d419f30105131c23e4dc", "guard": ["PROTECTED645"], "purpose": "旧构建器（b1bc 版）保留原字节"},
+  {"path": "scripts/knowledge/m5_publish_kb.py", "action": "DO_NOT_MODIFY", "sha256": "e2750414c5f38e25b27df7c8bfa5c88f15b865433e69891d83821577bfaa974a", "guard": ["PROTECTED645"], "purpose": "旧 CLI；status/precheck/postcheck 可只读使用"},
+  {"path": "tests/commerce/test_knowledge_release.py", "action": "DO_NOT_MODIFY", "sha256": "be7093ba911c021cbc547a8c5071ab9cc361887163b03aa895ca43e5dcd244f3", "guard": ["PROTECTED645"], "purpose": "旧发布器/reader 12 项离线测试"},
+  {"path": "agent/commerce/planner.py", "action": "DO_NOT_MODIFY", "sha256": "795e39612738c06f401c1b4c782534f9d8bb24f43771d61ae8533519764227fe", "guard": ["PROTECTED645"], "purpose": "KB 消费者（仅 method，top_k=3）"},
+  {"path": "agent/commerce/nodes.py", "action": "DO_NOT_MODIFY", "sha256": "65a38b4b432a37a2779d207fa9ef2f64e5d0df7efb9e297a0a8a46b3ef884d32", "guard": ["PROTECTED645"], "purpose": "kb_reload_check 即现有会话内漂移检测"},
+  {"path": "agent/commerce/graph.py", "action": "DO_NOT_MODIFY", "sha256": "6565899fe6191786395d00ae6c46b5f50dd4f97104d536570cd3d18d7156305d", "guard": ["PROTECTED645"], "purpose": "KB 消费者"},
+  {"path": "services/commerce_facade.py", "action": "DO_NOT_MODIFY", "sha256": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8", "guard": ["PROTECTED645"], "purpose": "CommerceRuntime.create → load_state"},
+  {"path": "services/commerce_production_v3.py", "action": "DO_NOT_MODIFY", "sha256": "7c91e4d1eac8ea96bd16ffa7c8ac177203134cadfbb9241df6c6ee490c918c4b", "guard": ["PROTECTED645"], "purpose": "KB 消费者"},
+  {"path": "services/commerce_report_surface_v2.py", "action": "DO_NOT_MODIFY", "sha256": "61dc3d489a86968c60a0dd404aaba055e3956257899c9af19df55d826ea72c01", "guard": ["PROTECTED645"], "purpose": "KB 消费者"},
+  {"path": "agent/unified/specialists.py", "action": "EVOLVE_ONLY_AFTER_STAGE_AUTHORIZATION", "sha256": "2836066fe9524192d14fc190fc17bd5ddca709ea2a7a732057de2ab8033299c1", "guard": ["LEGACY_BINDING", "U3_MANAGED"], "purpose": "knowledge_explain 缓存失效（D6；U3 受管，需 source_evolution_authorization）"},
+  {"path": "services/unified_commerce_adapter.py", "action": "DO_NOT_MODIFY", "sha256": "aef17efc910debbf9ff9eff7b33be40e2db99ad1cc497b504bb6ad464f164599", "guard": ["LEGACY_BINDING", "U3_MANAGED"], "purpose": "每 task 构造 CommerceKnowledge()；本方案不需改"},
+  {"path": "services/unified_runtime.py", "action": "DO_NOT_MODIFY", "sha256": "d001f0faa897c53745ead1b666dd1ed122648dd025ef481d69b793b4e90cd4e9", "guard": ["LEGACY_BINDING", "U3_MANAGED"], "purpose": "MC-07B2 冻结见证文件；本方案不需改"},
+  {"path": "etl/dwd_rep_d04/dv04_binding.py", "action": "EVOLVE_ONLY_AFTER_STAGE_AUTHORIZATION", "sha256": "d9fd8ca25e048bf3fe5890d1bb8219b349c12f3c87f27a81b7b2dc278b986106", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "仅当 D2 选 a（DV-04 不再写 KB 派生文件）时演进；属 DV 阶段授权"},
+  {"path": "etl/dwd_rep_d04/release_ext.py", "action": "EVOLVE_ONLY_AFTER_STAGE_AUTHORIZATION", "sha256": "4850ee9b2185a16584bba464f8c61fef321dac6901ff4c9f76717c5178e68741", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "同上（DERIVED_FILES / VIEWS_ALL）"},
+  {"path": "etl/dwd_rep_d04/dv04_cli.py", "action": "DO_NOT_MODIFY", "sha256": "dce9bdb87bc59d24723ae40a7a40b80c0772ccc7c2c1566f66da9a478e07d327", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "DV-04 激活入口；preflight/status 只读"},
+  {"path": "etl/dwd_rep_d04/dv04_read_adapter.py", "action": "DO_NOT_MODIFY", "sha256": "ff671e985c6c9b9f9dc9aa75dda1b169486b5ac1b4cc69004f3d7b60960f5e6c", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "路径可注入的 KB 读门判据，可被新模块只读复用"},
+  {"path": "tests/etl/test_dv04_binding.py", "action": "DO_NOT_MODIFY", "sha256": "035e0e2044259085b60e83af30bfab012d443a462ba147fcd0e431371e8500f0", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "DV-04 绑定测试"},
+  {"path": "tests/test_u3_04_rt09_knowledge.py", "action": "DO_NOT_MODIFY", "sha256": "4927df1a49d0412e09b5154ea34f00c2a47f608805aa566497e32159eebb121f", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "知识投递包装测试（U3-04）"},
+  {"path": "services/m4_ragflow_transport.py", "action": "DO_NOT_MODIFY", "sha256": "966c7387f6e6b05fe9201817b289eb815a35327f6ffb6f14cf5430d2549aa74f", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "有界 RAGFlow transport（经 make_client 间接复用）"},
+  {"path": "services/m4_corpus_client.py", "action": "DO_NOT_MODIFY", "sha256": "e9a523697bd3b8bb15db27111e98bf9b18bd7f3c36ef653f74078644b27b8ed4", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "只读视图核验读面"},
+  {"path": "services/m4_doris_client_cand.py", "action": "DO_NOT_MODIFY", "sha256": "a586e43cb0cf7cc2245e4f9e2adb06bdfb9645b0754c238425c63c5faaad59de", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "候选库 3 视图白名单客户端（DV-02 adoption: candidate_client_sha256）"},
+  {"path": "services/monthly_analysis.py", "action": "DO_NOT_MODIFY", "sha256": "a54b93a6b4dc27228304f46195736be58e291d125b7e8af30e32ce54c2d143a2", "guard": ["PROTECTED645"], "purpose": "method 条目源"},
+  {"path": "services/m4_query_filters.py", "action": "DO_NOT_MODIFY", "sha256": "a62bf718f409d3c0e72e23cb34eb2a2018250e8dbc05dc9d9cfc26b7c7e8649c", "guard": ["PROTECTED645"], "purpose": "method 条目源"},
+  {"path": "config/metrics/commerce_metrics_v1.json", "action": "DO_NOT_MODIFY", "sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4", "guard": ["PROTECTED645"], "purpose": "base 合同（M13/M15 定义继承源）", "signed_sources": [{"path": "docs/implementation/reviews/M5-01_review.json", "sha256": "fff998d1d63e4dfbd94d080242a0008b86bfcb355bb4defe393072f8d673828a"}]},
+  {"path": "config/metrics/commerce_metrics_m4_v1.json", "action": "DO_NOT_MODIFY", "sha256": "0615401ab2a3714563c5ab1636f3e90ab56b91e5a1b8fbe706909322ea2ba4c8", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "M4 冻结合同（M16 cohort 规则源）", "signed_sources": [{"path": "docs/implementation/runtime/M5-01_root_gate_release.json", "sha256": "971559408d2dd9e88abe4edcb617e38712127817957d62878f3a2b50ce1bd578"}]},
+  {"path": "knowledge/generated/commerce_m5/kb_manifest.json", "action": "OVERWRITE_ONLY_AFTER_PROTECTED_RELEASE_GRANT", "sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7", "guard": ["PROTECTED645"], "purpose": "live slot：KB 发布时整体替换（D3）"},
+  {"path": "knowledge/generated/commerce_m5/release/current.json", "action": "OVERWRITE_ONLY_AFTER_PROTECTED_RELEASE_GRANT", "sha256": "4bd5f1e1603aec969d6342e45d4eebe601c3fb8ba7f702c341868ee44b3c4811", "guard": ["PROTECTED645"], "purpose": "live slot：指针切换（D3）"},
+  {"path": "knowledge/generated/commerce_m5/release/gate.json", "action": "OVERWRITE_ONLY_AFTER_PROTECTED_RELEASE_GRANT", "sha256": "373dc611d28667f4973dc8f8dce49027cb7295dd770c70c01ca6e1efb377ef33", "guard": ["PROTECTED645"], "purpose": "live slot：门（D3）"},
+  {"path": "knowledge/generated/commerce_m5/release/journal.jsonl", "action": "OVERWRITE_ONLY_AFTER_PROTECTED_RELEASE_GRANT", "sha256": "a17089d01efd7b4bad5b7c6e5b030544187451ff33baf39b94a3520daa85a55f", "guard": ["PROTECTED645"], "purpose": "live slot：journal 追加（D3）"},
+  {"path": "knowledge/generated/commerce_m5/staging/entries_staged.json", "action": "DO_NOT_MODIFY", "sha256": "60a1a4d22ad1007af4d74ac7bd12352489c0ba07cd16294f18d414ce9120cf95", "guard": ["PROTECTED645"], "purpose": "b1bc 版 staging 原字节保留；新 staging 写 bundle 目录"},
+  {"path": "knowledge/generated/commerce_m5/release/pre_publish_datasets.json", "action": "DO_NOT_MODIFY", "sha256": "bbecce57593ea66cfb28eb8f6a86cd22e4029e25b403e25650465ce98556b0ae", "guard": ["PROTECTED645"], "purpose": "旧发布证据保留；新基线写 bundle 证据目录"},
+  {"path": "knowledge/generated/commerce_m5/release/post_publish_datasets.json", "action": "DO_NOT_MODIFY", "sha256": "109a001600e0244608cec5066ff9d55fe0528df7c3b5ace2c240849264148953", "guard": ["PROTECTED645"], "purpose": "同上"},
+  {"path": "knowledge/generated/commerce_m5/release/retrieval_smoke_result.json", "action": "DO_NOT_MODIFY", "sha256": "2d99d83d9e839b49c151a0d802aa35ecf35da02f2761197b2772b1f1e7210c1d", "guard": ["PROTECTED645"], "purpose": "同上（旧 smoke 命令会改写它——勿对 live slot 运行）"},
+  {"path": "knowledge/generated/commerce_m5/release/verify_views_result.json", "action": "DO_NOT_MODIFY", "sha256": "b40bfde046333e6607a9a18362e3a8007432e431a53d76163a179727421a42cf", "guard": ["PROTECTED645"], "purpose": "同上（旧 verify-views 命令会改写它——勿对 live slot 运行）"},
+  {"path": "knowledge/generated/d07/d07_schema_registry.json", "action": "DO_NOT_MODIFY", "sha256": "147213afc352bb84b5745b2ede72c2d69d5fe6ef69b845d6a686a511922277f3", "guard": ["PROTECTED645"], "purpose": "schema 条目源；DV-04 publish 将改写它（见 D2/D3）"},
+  {"path": "knowledge/generated/d07/d07_metrics_registry.json", "action": "DO_NOT_MODIFY", "sha256": "17ba7a05348a3fa26bfba20f5360cad151c0f6c9455196c2c26548aea1f30dfe", "guard": ["PROTECTED645"], "purpose": "metric 条目源"},
+  {"path": "knowledge/generated/m4/v2/m4_schema_registry_v2.json", "action": "DO_NOT_MODIFY", "sha256": "70f6318b8e52350e28152df6aa9e97d0b4459e4019d3425566750c7358ff6a1e", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "schema 条目源"},
+  {"path": "knowledge/generated/m4/v2/m4_metrics_registry_v2.json", "action": "DO_NOT_MODIFY", "sha256": "ca51c08989a32c07f2d631c74b50be90db5368618c58b264dd67fd0c53fc1521", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "metric 条目源"},
+  {"path": "knowledge/generated/m4/release/index_pointer.json", "action": "DO_NOT_MODIFY", "sha256": "1dd2efcd2bcba47293c0b4ed420a7903ab7cc7f727c7e1235705b13913c284f1", "guard": ["PROTECTED645"], "purpose": "M4 index 指针：KB 只读引用，不内嵌；DV-04 publish 将改写它"},
+  {"path": "config/metrics/commerce_metric_expansion_v1.json", "action": "DO_NOT_MODIFY", "sha256": "ee4251e0ced7fb653ce9e0b1f11da70e5f16ef8e06368a67d5dfcf72ce361a18", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "M03/M05/M06 doc 源", "signed_sources": [{"path": "docs/implementation/runtime/MC-02_root_adoption.json", "sha256": "51146abae10322fc1babbfda1bee4d34520abed2d2f73a7fa91cf8d7a4f5f7cb"}]},
+  {"path": "config/metrics/commerce_metric_expansion_v2.json", "action": "DO_NOT_MODIFY", "sha256": "cbca73348b28c060e2a7a11dc1522db0cff6eac3696ea434ffee9c1d217e3274", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "M07/M08/M09 doc 源", "signed_sources": [{"path": "docs/implementation/runtime/MC-03_final_root_adoption.json", "sha256": "41258de61eb741773a29d80d07f9d614ea032dd62097f27268ac343b2ea8c141"}]},
+  {"path": "config/metrics/commerce_metric_expansion_v3.json", "action": "DO_NOT_MODIFY", "sha256": "7c9d8a5b649da697d9ba5fac028b53f92be440f2d92ea1a1617f6c0f20442fcf", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "M12/M14/M17/M20 doc 源", "signed_sources": [{"path": "docs/implementation/runtime/MC-04_final_root_adoption.json", "sha256": "df3fe1677785a299ce2837ce4450ffb7458417d3a58c2ed47354a15d01e3ae57"}]},
+  {"path": "config/metrics/commerce_metric_expansion_v4.json", "action": "DO_NOT_MODIFY", "sha256": "51694667dd54eefd8e49314f620322f86baea703b26f6999fa4434f09f065b2e", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "M18 doc 源（含 v1–v3 收编）", "signed_sources": [{"path": "docs/implementation/runtime/MC-05_final_root_adoption.json", "sha256": "bbf0a8eea5095484ef0afbc21ae266de0c6edb23bba12588d11d56115d9c7f66"}]},
+  {"path": "config/metrics/m19_implementation_contract_v1.json", "action": "DO_NOT_MODIFY", "sha256": "2729b705bdfc06688c856ee5e0941604bf6515a7ce6cfb842e72bcdc8aaf8972", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "M19 语义合同", "signed_sources": [{"path": "docs/implementation/runtime/M19_ADOPTED_FACT_BINDING_V1.json", "sha256": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32"}, {"path": "docs/implementation/runtime/MC-07B1_root_adoption.json", "sha256": "4762e854c94bc1cedf95b1533ee3cc6a4f9d70965d0384902eeb24edbe1a8080"}]},
+  {"path": "config/metrics/m19_complaint_rules_v2.json", "action": "DO_NOT_MODIFY", "sha256": "2127d8d5a6d0a9893a720a095d1b65bb327496a21e35a7903e510aa2dfee3250", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "M19 分类规则（非人工金标）"},
+  {"path": "services/commerce_metric_expansion/catalog.py", "action": "DO_NOT_MODIFY", "sha256": "3e7fd7b5f56c183e60f70f2da51737e5a9347efc07921a626f7f5eb0f6abd684", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "MC-07B2 冻结见证；指标目录"},
+  {"path": "services/commerce_metric_expansion/m19_query.py", "action": "DO_NOT_MODIFY", "sha256": "3b13988d0d6861e2bb730ad962db2877885f46e289643363f95ae53a1676b125", "guard": ["UNBOUND_IN_3_LISTS"], "purpose": "MC-07B2 冻结见证；M19 只读查询（正文未读）"},
+  {"path": "services/sql/d07_category_monthly.sql", "action": "DO_NOT_MODIFY", "sha256": "c424b0f005c165fd19d14d41ae9bcd2a684bb5bef9550964d6177de1b54da14e", "guard": ["PROTECTED645"], "purpose": "M11/D07 月表模板（DV-04 regenerate 模板）"},
+  {"path": "scripts/knowledge/kb514_build_entries.py", "action": "ADD_NEW", "sha256": null, "guard": ["NOT_PRESENT_IN_E"], "purpose": "离线构建 514 bundle（不写受保护路径）"},
+  {"path": "services/commerce_knowledge_release_v2.py", "action": "ADD_NEW", "sha256": null, "guard": ["NOT_PRESENT_IN_E"], "purpose": "参数化发布器（bundle spec；复用旧模块已参数化函数）"},
+  {"path": "scripts/knowledge/kb514_publish.py", "action": "ADD_NEW", "sha256": null, "guard": ["NOT_PRESENT_IN_E"], "purpose": "precheck/publish/verify-views/smoke/status/rollback CLI"},
+  {"path": "services/commerce_knowledge_bundle.py", "action": "ADD_NEW", "sha256": null, "guard": ["NOT_PRESENT_IN_E"], "purpose": "会话按版本钉住的只读访问（供新代码）"},
+  {"path": "tests/commerce/test_knowledge_release_v2.py", "action": "ADD_NEW", "sha256": null, "guard": ["NOT_PRESENT_IN_E"], "purpose": "新发布器离线测试（注入 rf）"},
+  {"path": "tests/commerce/test_knowledge_bundle.py", "action": "ADD_NEW", "sha256": null, "guard": ["NOT_PRESENT_IN_E"], "purpose": "钉住/漂移/回滚测试"},
+  {"path": "knowledge/generated/commerce_kb_514/bundles/commerce-kb-514-v1/kb_manifest.json", "action": "ADD_NEW", "sha256": null, "guard": ["NOT_PRESENT_IN_E"], "purpose": "不可变 bundle 清单"},
+  {"path": "knowledge/generated/commerce_kb_514/bundles/commerce-kb-514-v1/entries_staged.json", "action": "ADD_NEW", "sha256": null, "guard": ["NOT_PRESENT_IN_E"], "purpose": "staging"},
+  {"path": "knowledge/generated/commerce_kb_514/bundles/commerce-kb-514-v1/build_report.json", "action": "ADD_NEW", "sha256": null, "guard": ["NOT_PRESENT_IN_E"], "purpose": "构建证据（源 sha、父 manifest 绑定、条目来源）"}
+ ],
+ "protection_basis": {
+  "PROTECTED645": "U1 受保护基线 645 文件：docs/implementation/runtime/U1_pre_dispatch_snapshot/manifest.json（sha256 4966030349bb292df76c1750782f447e4ae14350c1ad00dabdee49fa9ea73da6，ledger u1_status.json 绑定）；ops/dsh/u1_gate.py baseline L83-97 逐件断言字节，保护文件无演进通道。",
+  "LEGACY_BINDING": "u1_status.json current_source_bindings（11354，扣除受管 12 后 strict=11342）字节绑定；改动需 archive + 授权。",
+  "U3_MANAGED": "u3_status.json source_evolution_authorization(s).scope 共 12 路径；演进需新的 source_evolution_authorization（旧字节归档+独立复审）。",
+  "UNBOUND_IN_3_LISTS": "不在上述三表；仍受各阶段 stopped manifest/采纳记录约束（如 DV-04_root_adoption stopped_manifest_sha256 d6c818e2…、MC-07B2 immutable_source_witnesses）。"
+ },
+ "bundle_design": {
+  "status": "PROPOSED_NOT_IMPLEMENTED",
+  "kb_version": "commerce-kb-514-v1",
+  "manifest_version": "commerce-kb-manifest-v2",
+  "dataset_name": "commerce_kb_514_v1",
+  "header": "[commerce_m5_kb] entry_id=<id> | ktype=<schema|metric|method> | kb_version=commerce-kb-514-v1 | content_sha256=<sha>",
+  "why_same_header_tag": "现 reader 的 parse_chunk_header 只认 [commerce_m5_kb]；kb_version 新串即可让四重判据区分新旧版本。",
+  "layout": {
+   "immutable_bundle": "knowledge/generated/commerce_kb_514/bundles/<kb_version>/{kb_manifest.json,entries_staged.json,build_report.json,publish_receipt.json}",
+   "evidence": "knowledge/generated/commerce_kb_514/evidence/<kb_version>/{verify_views_result.json,retrieval_smoke_result.json,pre_publish_datasets.json,post_publish_datasets.json}",
+   "pointer_backups": "knowledge/generated/commerce_kb_514/backups/<release_seq>/{kb_manifest.json,current.json,gate.json,journal.jsonl}（真实回滚用）",
+   "live_slot": "knowledge/generated/commerce_m5/{kb_manifest.json,release/current.json,release/gate.json,release/journal.jsonl}（路径由受保护 reader 常量决定，不可改）"
+  },
+  "manifest_additions": ["parent_binding{db,data_version,manifest_path,manifest_sha256}", "index_reference{pointer_path,index_version_expected}（引用，不入正文）", "entry.definition_form（执行 DDL 文本 / SHOW CREATE 回显）", "entry.legacy_pin（仅 LEGACY_ONLY 三条）"],
+  "entry_set_proposal": {"reuse_exact": 11, "regenerate": 14, "legacy_only": 3, "new_metric_docs_proposed": 12, "nominal_total": 40, "published": false},
+  "ordering": "DV-04 激活（live 视图重指、M4 index pointer→seq 3）先于 KB514 构建/发布；否则定义 SHA 与 index 引用再次失真。"
+ },
+ "build_steps": [
+  {"step": "S0", "kind": "PREREQUISITE", "items": ["D1–D9 root 决定", "DV-04 激活完成（active DV=514）", "DEV-DNS-01（embedding 通道）", "live slot 受保护放行授权", "core8 采纳（如写入 514 执行表述）"]},
+  {"step": "S1", "kind": "BUILD_OFFLINE", "tool": "scripts/knowledge/kb514_build_entries.py（拟增）", "inputs": ["config/metrics/*.json 与知识注册表（激活后字节）", "父 manifest（sha 必须等于 bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2）", "docs/implementation/DV-02/revision2/reconciliation.json（内嵌数值复核）", "M4 index_pointer.json（仅引用）", "本盘点 entry_decisions.json"], "outputs": ["bundle/kb_manifest.json", "bundle/entries_staged.json", "bundle/build_report.json"], "constraint": "零 DB/HTTP；不写受保护路径"},
+  {"step": "S2", "kind": "READONLY_PRECHECK", "items": ["父 manifest sha==adopted", "active DV==514", "M4 index pointer state=released", "REGENERATE 的 8 个 schema 条目：SHOW CREATE VIEW 回显(LF) sha 与演练 plan 预核对（仅预核对）", "受保护放行授权记录存在", "旧 dataset 仍在：commerce_m5_knowledge_v1 28/28、m4_review_corpus_v1 800/800"]},
+  {"step": "S3", "kind": "PUBLISH_REAL_EMBEDDING", "items": ["ensure_dataset('commerce_kb_514_v1')（唯一名回读确证）", "逐条 ensure_doc/ensure_chunk（四重判据+body sha 回读）", "未知 outcome 只读 reconcile、不盲重发"]},
+  {"step": "S4", "kind": "ACCEPTANCE", "items": ["见 verification.real_embedding_and_retrieve_acceptance"]},
+  {"step": "S5", "kind": "POINTER_SWITCH", "items": ["见 verification.pointer_switch"]},
+  {"step": "S6", "kind": "POSTCHECK", "items": ["旧 dataset 字节/计数不变", "load_state() 三方一致", "kb_reload_check 对旧 provenance 报 KB_VERSION_DRIFT", "journal 记录"]},
+  {"step": "S7", "kind": "RECOVERY_DRILL", "items": ["先在隔离命名空间演练真实回滚（恢复 backups/<seq> 指针四件并复核 load_state）"]}
+ ],
+ "verification": {
+  "read_only_prechecks": [
+   "python -X utf8 ops/dsh/u3_gate.py —— 受保护基线未漂移",
+   "python -X utf8 scripts/knowledge/m5_publish_kb.py status —— 现 live slot 三方一致（只读）",
+   "python -X utf8 scripts/knowledge/m5_publish_kb.py precheck —— RAGFlow dataset 清单（只 GET）",
+   "python -X utf8 etl/dwd_rep_d04/dv04_cli.py preflight --manifest docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json --mode production",
+   "kb514_build.py + inventory.py（本工作区，纯文件）"
+  ],
+  "real_embedding_and_retrieve_acceptance": {
+   "status": "NOT_EXECUTED_HERE (prohibited: HTTP/embedding probing in this inventory round)",
+   "criteria": [
+    "R1 每条目以其 title 作查询：top-1 entry_id==自身（N/N），provenance.kb_version==commerce-kb-514-v1、release_seq==新 seq、data_version==514…、manifest_sha256==bundle manifest 字节 sha。",
+    "R2 旧 smoke 4 问（m16 分母 / 代表评分排序 / 全量 vs 已索引 / 证据就绪）仍命中同一 entry_id；就绪问题的答案不再含内嵌 seq/version。",
+    "R3 负向：注入 kb_version=commerce-m5-kb-v1 的旧头 chunk → KnowledgeNotReady(KNOWLEDGE_EVIDENCE_FAILCLOSED)；body 改一字节 → 同样 fail-closed；gate closed → KNOWLEDGE_GATE_CLOSED；manifest 字节漂移 → KNOWLEDGE_MANIFEST_DRIFT。",
+    "R4 Planner 链：CommercePlanner._kb_block 取回 method 条目且 report.versions 记 kb_version/kb_release_seq/d6_data_version=514…。",
+    "R5 旧 dataset commerce_m5_knowledge_v1 仍 28/28 且内容未改；m4_review_corpus_v1 仍 800/800。",
+    "R6 切换前后各构造的 CommerceKnowledge 实例：切换前实例继续按旧 pointer 检索旧 dataset（钉住成立），validate 阶段 kb_reload_check 对旧 provenance 报 KB_VERSION_DRIFT。"
+   ]
+  },
+  "pointer_switch": {
+   "precondition": "S4 全过；旧 live slot 四件已复制到 backups/4/ 并记 sha",
+   "sequence": [
+    "1 写 knowledge/generated/commerce_m5/kb_manifest.json（bundle 清单原字节；LF）",
+    "2 原子写 knowledge/generated/commerce_m5/release/current.json：release_seq 4→5、kb_version、manifest_version、manifest_sha256、dataset_id/dataset_name（新 dataset）、content_binding_sha256、entry_count、bindings（全部新 doc/chunk id）、m4_index_observed（=激活后 index_pointer 的 seq/index_version/expected_counts）、data_version=514…、state=released、gate=open、published_at、journal='journal.jsonl'、mechanism_drill=false",
+    "3 原子写 knowledge/generated/commerce_m5/release/gate.json：gate_version、state=open、release_seq=5、reason='publish'、at",
+    "4 追加 release/journal.jsonl：{seq:5,action:'publish',at,kb_version,manifest_sha256,content_binding_sha256,dataset_id,stats}",
+    "5 复核 load_state() 三方一致；smoke/verify 证据写 bundle 证据目录（不写 release/）"
+   ],
+   "window": "步骤 2 与 3 之间 current.release_seq(5) != gate.release_seq(4) → reader fail-closed（KNOWLEDGE_GATE_CLOSED）；窗口内知识不可用但统计链不受阻。",
+   "index_pointer": "M4 index_pointer.json 不由 KB 发布器改写；它只随 DV-04（seq 3 / index_version 132d8670…）或 M4 发布工具变化。KB 发布前置条件=index_pointer.state=released，并把观测值写入 current.m4_index_observed。"
+  },
+  "session_pin": {
+   "existing_behavior": ["CommerceKnowledge 构造即快照（pointer+manifest），检索只打 pointer.dataset_id 与其 doc_id", "planner 记 kb_version（构造时）", "validate 阶段 kb_reload_check 比 kb_version/release_seq/manifest_sha256 → KB_VERSION_DRIFT", "knowledge_explain：进程级缓存、无失效"],
+   "proposed_contract": "services/commerce_knowledge_bundle.py：load_pinned(expect={kb_version,release_seq,manifest_sha256}) → PinnedKnowledge；assert_current() 在每次对外回答前重读 load_state 并比对四元组（kb_version/release_seq/manifest_sha256/data_version），不一致即 KnowledgeNotReady('KB_VERSION_DRIFT')；旧 dataset 在新发布中永不删改，保证已钉会话可继续检索。"
+  },
+  "failure_recovery": [
+   {"failure": "embedding/检索服务不可达（DEV-DNS-01 未过）", "effect": "不发布；指针不动", "recovery": "dataset 可能已创建为空 → 按唯一名回读确证后复用，不盲重发"},
+   {"failure": "部分 chunk reconcile 失败（CHUNK_RECONCILE_FAILED / ADD_UNKNOWN_OUTCOME）", "effect": "发布中止，live slot 未写", "recovery": "只读回读确证；无法确证则人工处置后再 publish（幂等）"},
+   {"failure": "切换后验收失败", "effect": "live slot 已指向新 bundle", "recovery": "从 backups/4/ 恢复四件 → load_state 复核 → 旧 dataset 28/28 仍在（零远端变更）"},
+   {"failure": "切换窗口内 reader 报 KNOWLEDGE_GATE_CLOSED", "effect": "知识面短暂不可用", "recovery": "步骤 3 完成即恢复；统计链不受阻（既有语义）"},
+   {"failure": "受保护完整性门失败（Old protected artifact changed）", "effect": "u3_gate baseline 不过", "recovery": "须先有 root 放行授权与归档；无授权不得发布"}
+  ]
+ },
+ "commands": {
+  "existing": [
+   {"command": "python -X utf8 scripts/knowledge/m5_publish_kb.py status", "writes": [], "network_or_db": "none"},
+   {"command": "python -X utf8 scripts/knowledge/m5_publish_kb.py precheck", "writes": [], "network_or_db": "RAGFlow GET /datasets"},
+   {"command": "python -X utf8 scripts/knowledge/m5_publish_kb.py postcheck", "writes": [], "network_or_db": "RAGFlow GET /datasets"},
+   {"command": "python -X utf8 scripts/knowledge/m5_publish_kb.py verify-views", "writes": ["knowledge/generated/commerce_m5/release/verify_views_result.json（受保护）"], "network_or_db": "Doris SELECT/SHOW"},
+   {"command": "python -X utf8 scripts/knowledge/m5_publish_kb.py smoke", "writes": ["knowledge/generated/commerce_m5/release/retrieval_smoke_result.json（受保护）"], "network_or_db": "RAGFlow retrieval（真实 embedding）"},
+   {"command": "python -X utf8 scripts/knowledge/m5_publish_kb.py publish [--force-new-seq] / rebind", "writes": ["live slot 四件 + pre/post_publish_datasets.json（均受保护）"], "network_or_db": "RAGFlow POST/DELETE"},
+   {"command": "python -X utf8 scripts/knowledge/m5_publish_kb.py rollback-drill", "writes": ["current/gate/journal（受保护）"], "network_or_db": "none（仅同内容回指）"},
+   {"command": "python -X utf8 scripts/knowledge/m5_build_entries.py", "writes": ["kb_manifest.json、staging/entries_staged.json（受保护）"], "network_or_db": "Doris 只读计数"},
+   {"command": "python -X utf8 etl/dwd_rep_d04/dv04_cli.py preflight --manifest <父manifest> --mode production", "writes": [], "network_or_db": "Doris 只读"},
+   {"command": "python -X utf8 etl/dwd_rep_d04/dv04_cli.py status --mode production", "writes": [], "network_or_db": "只读"},
+   {"command": "python -X utf8 ops/dsh/u3_gate.py", "writes": [], "network_or_db": "none（全仓文件哈希）"},
+   {"command": "python -X utf8 -m unittest tests.commerce.test_knowledge_release", "writes": [], "network_or_db": "none（离线注入 rf；12 个 test 函数，本轮未运行）"}
+  ],
+  "proposed_not_implemented": [
+   "python -X utf8 scripts/knowledge/kb514_build_entries.py --bundle knowledge/generated/commerce_kb_514/bundles/commerce-kb-514-v1 --parent-manifest docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json --expect-parent-sha bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+   "python -X utf8 scripts/knowledge/kb514_publish.py precheck --bundle knowledge/generated/commerce_kb_514/bundles/commerce-kb-514-v1",
+   "python -X utf8 scripts/knowledge/kb514_publish.py publish --bundle knowledge/generated/commerce_kb_514/bundles/commerce-kb-514-v1 --execute --expected-active 6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7 --expected-seq 4",
+   "python -X utf8 scripts/knowledge/kb514_publish.py smoke --bundle … / verify-views --bundle …",
+   "python -X utf8 scripts/knowledge/kb514_publish.py rollback --execute --expected-seq 5 --restore-from knowledge/generated/commerce_kb_514/backups/4",
+   "python -X utf8 -m unittest tests.commerce.test_knowledge_release_v2 tests.commerce.test_knowledge_bundle"
+  ]
+ },
+ "coverage_gap_12_metrics": {
+  "status": "PROPOSED_NOT_PUBLISHED",
+  "count": 12,
+  "kb28_metric_entries": 11,
+  "kb28_distinct_core_specs": ["M01", "M02", "M04", "M10", "M11", "M13", "M15", "M16"],
+  "warehouse_binding_for_expansion_contracts": {"physical_db": "commerce_dw_cand_g514423729791", "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0", "manifest_path": "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json", "manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2", "binding_mode": "immutable_candidate_explicit_qualification"},
+  "wiring_source": {"path": "docs/implementation/MC-07A/revision3/metric_wiring_matrix.json", "sha256": "d692b3675dbc330796fbd02a8a38834bedc14a778fe7a42664d709c250622dd3"},
+  "proposed_new_docs": [
+   {"code": "M03", "metric_id": "m03_goods_unit_sales_delivered", "name_zh": "商品销量", "backend": "engine_v5", "proposed_entry_id": "metric:expansion:m03_goods_unit_sales_delivered", "contract": "config/metrics/commerce_metric_expansion_v1.json"},
+   {"code": "M05", "metric_id": "m05_payment_value_sum", "name_zh": "支付记录金额", "backend": "engine_v5", "params": ["status_scope"], "proposed_entry_id": "metric:expansion:m05_payment_value_sum", "contract": "config/metrics/commerce_metric_expansion_v1.json"},
+   {"code": "M06", "metric_id": "m06_freight_amount_delivered", "name_zh": "运费金额", "backend": "engine_v5", "params": ["freight_caliber"], "proposed_entry_id": "metric:expansion:m06_freight_amount_delivered", "contract": "config/metrics/commerce_metric_expansion_v1.json"},
+   {"code": "M07", "metric_id": "m07_order_cancel_rate", "name_zh": "取消率", "backend": "engine_v5", "proposed_entry_id": "metric:expansion:m07_order_cancel_rate", "contract": "config/metrics/commerce_metric_expansion_v2.json"},
+   {"code": "M08", "metric_id": "m08_observed_distinct_customers", "name_zh": "观察期独立客户数", "backend": "engine_v5", "proposed_entry_id": "metric:expansion:m08_observed_distinct_customers", "contract": "config/metrics/commerce_metric_expansion_v2.json"},
+   {"code": "M09", "metric_id": "m09_observed_repeat_purchase_rate", "name_zh": "观察期复购率", "backend": "engine_v5", "proposed_entry_id": "metric:expansion:m09_observed_repeat_purchase_rate", "contract": "config/metrics/commerce_metric_expansion_v2.json"},
+   {"code": "M12", "metric_id": "m12_avg_delivery_duration", "name_zh": "平均配送时长", "backend": "engine_v5", "params": ["duration_caliber"], "proposed_entry_id": "metric:expansion:m12_avg_delivery_duration", "contract": "config/metrics/commerce_metric_expansion_v3.json"},
+   {"code": "M14", "metric_id": "m14_ontime_delivery_rate", "name_zh": "准时送达率（1−M13）", "backend": "engine_v5", "proposed_entry_id": "metric:expansion:m14_ontime_delivery_rate", "contract": "config/metrics/commerce_metric_expansion_v3.json"},
+   {"code": "M17", "metric_id": "m17_review_record_bad_rate", "name_zh": "评价记录差评率", "backend": "engine_v5", "proposed_entry_id": "metric:expansion:m17_review_record_bad_rate", "contract": "config/metrics/commerce_metric_expansion_v3.json"},
+   {"code": "M20", "metric_id": "m20_review_comment_coverage", "name_zh": "评论覆盖率", "backend": "engine_v5", "params": ["text_caliber"], "proposed_entry_id": "metric:expansion:m20_review_comment_coverage", "contract": "config/metrics/commerce_metric_expansion_v3.json"},
+   {"code": "M18", "metric_id": "m18_payment_type_value_share", "name_zh": "支付方式金额占比", "backend": "engine_v5", "params": ["status_scope"], "proposed_entry_id": "metric:expansion:m18_payment_type_value_share", "contract": "config/metrics/commerce_metric_expansion_v4.json"},
+   {"code": "M19", "metric_id": null, "name_zh": "投诉主题份额/覆盖（规则分类，非人工金标）", "backend": "m19_query", "proposed_entry_id": "metric:m19:theme_share", "metric_id_note": "已读文件中未出现 M19 的 metric_id 字符串；以 MC-07B1 采纳的 m19_query 为准", "contract": "config/metrics/m19_implementation_contract_v1.json", "fact_binding": "docs/implementation/runtime/M19_ADOPTED_FACT_BINDING_V1.json"}
+  ],
+  "core8_note": "M01/M02/M04/M10/M11/M13/M15/M16 在旧 KB 已有 doc；其 514 执行等价须待 MC-07B2 core8 采纳（本轮未读 core8 新代码）。",
+  "m19_source_note": "config/metrics/m19_implementation_contract_v1.json 签署时 availability=PLANNED_NOT_BUILT；其后 M19_ADOPTED_FACT_BINDING_V1=READY_APPROVED_FOR_READONLY_METRIC_IMPLEMENTATION，MC-07B1 采纳 m19_query_implemented=true（m19_engine_integration_implemented=false）。"
+ },
+ "stat_dv_vs_retrieval_index": {
+  "statistical_dv_change": {
+   "from": {"active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37", "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01", "evidence": {"path": "docs/implementation/D06/active_data_version.json", "sha256": "60ac1c35b788acb44825c77f696a2bc74882d7e009241926844e9b6d14882a62"}},
+   "to": {"db": "commerce_dw_cand_g514423729791", "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0", "objects": "23 表 + 3 本地视图（m4_v_category_member/m4_v_order_scope/m4_v_review_evidence）；无 D07 ADS/DWS 视图、无 m4_v_review_evidence_v2、无 operator 元数据表"},
+   "mechanism": "DV-04 重指 commerce_dw 9 视图：8 个定义改变（rewrite 7 + regenerate 1），ads_v_sales_overview 为 follow 不改",
+   "equality_evidence": {"dv02": {"path": "docs/implementation/DV-02/revision2/reconciliation.json", "sha256": "ff24392472e3c8781e54707f5247d07f4d914bb29aac044afe065c9ba6fe0bd6", "result": "10 项 all_equal=true"}, "dv04_rehearsal": {"path": "docs/implementation/DV-04/rehearsal/state/release_journal.json", "sha256": "86a3e9297851a59526e2b4cabf10979f3dea8f3f7e0a0c3c68f3484f0e161b57", "result": "verify.metrics.all_equal=true（演练命名空间，已回退）"}},
+   "not_evidenced": ["v_order_logistics 行级/计数", "m4_v_category_member EXISTS 去重路径", "orders_without_items=775 / delivered=0"],
+   "rep113": "rep<D04 代表评分><raw MAX 的订单数=113（active/候选一致）；逐单代表评分差异 0；bad(D04)=14,494 一致；仅 raw MAX 诊断口径受影响（bad_max=14,437，KB 禁用）"
+  },
+  "retrieval_index": {
+   "kb_knowledge_dataset": {"dataset_id": "b0c849f1b3994bc891ecf71fc469b5be", "docs": 28, "chunks": 28, "compatibility": "chunk 内容身份=头四字段+body sha 与 manifest 一致；DV-04 改标签下 dataset/chunks 不变→技术兼容但语义混版"},
+   "review_evidence_index": {"dataset_id": "162c16d3d4de4b49b5b2ac6491170773", "docs": 800, "chunks": 800, "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f", "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe", "identity_d6": {"data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37", "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01"}, "embedding": "BAAI/bge-m3@yijd@SILICONFLOW dim 1024", "metadata_tables": "commerce_dw.m4_review_index_map / m4_review_sanitized_text（800 行，index_version b80e9cc0…，data_version b1bc…）", "dv04_derived": "corpus_version 8c3f3c83…/index_version 132d8670…（重绑 identity.d6，不重嵌；dataset/doc id 与 doc_id_map_sha256 a530e2b3… 复用；演练 index_800_content_sha_equal_active=true）", "compatibility": "依赖 review_key 内容身份相等；800 是索引分母，不是 DV 分母"},
+   "affected_kb_entries": ["schema:m4:m4_v_review_evidence", "schema:m4:m4_v_review_evidence_v2", "schema:m4:m4_review_index_map", "schema:m4:m4_review_sanitized_text", "metric:m4:m4_review_evidence_readiness", "method:candidate_indexed_scope", "method:kb_scope_and_limits"],
+   "mixed_version_risk": "m4_v_review_evidence_v2 不在 DV-04 切换集：切换后 v1 读 514 基表、v2 读 b1bc 基表（D8/KB514-B5）"
+  },
+  "rule": "两轴分开验收：统计 doc 绑父 manifest sha；索引事实只按 index_version 引用，不入静态正文；不得用 800 当任何 DV 指标分母。"
+ },
+ "not_claimed": [
+  "未生成新正文、未做 embedding、未构建/发布代码；本轮仅盘点与规划。",
+  "E 仓零修改；未执行 DB/SQL、HTTP、模型 API 探测、服务网络、KB 发布重嵌、git。",
+  "core8 未冻结代码（services/commerce_metric_expansion/core8_cand_adapter.py 及其测试）完全未读，不作为已批来源。",
+  "未产人工 gold；12 个新 doc 是拟增清单，未发布。",
+  "六类知识覆盖（Schema/Metrics/Business/Analysis/Reviews/Reports）未完成：现 KB 仅 schema/metric/method 三类；评论扩容未完成；M6/M7 未完成，本盘点不代表其完成。",
+  "真实检索验收与本机版本恢复演练未执行，要求不取消。"
+ ]
+}

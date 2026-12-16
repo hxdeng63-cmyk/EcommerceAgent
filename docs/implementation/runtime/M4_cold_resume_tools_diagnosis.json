@@ -1,0 +1,19 @@
+{
+  "record_type": "root operational diagnosis; not independent approval or plugin fix",
+  "installed_dsh": "0.2.2-rc.3",
+  "installed_crew": "0.1.0-rc.15",
+  "affected_sessions": ["session-c84bced9-ff45-408c-9e1b-6e0cfebc419c", "session-32617817-6343-4fac-837c-3f0baae03a91"],
+  "facts": [
+    "After hub restart, cold-resumed sessions exposed MCP tools but no builtin shell/filesystem tools. Main executor closed turn6 with zero M4-03 business operations.",
+    "Fresh auxiliary pro session598 actually used glob/read/grep/write/edit/pwsh; fresh main pro sessionda2 confirmed builtin tool smoke passed.",
+    "Both affected main and fresh auxiliary caches record agentPreset=standard, so the earlier advisory claim that cache value was unknown is superseded by root inspection.",
+    "Installed standard/minimal presets include correctly gated Windows pwsh. No platform gate, plugin version exemption, permission rule or provider/model binding was changed."
+  ],
+  "source_diagnosis": {
+    "path": "C:/Users/Administrator/.dsh/profiles/web/node_modules/@zseven-w/dsh-crew/src/hub/index.mjs",
+    "lines": "286-310",
+    "finding": "Cold prompt path asks ctx.sessions.get(sessionId) before agents.resume loads the cold session. The code itself notes sessions.get only returns attached sessions. Thus recorded presetId remains undefined and setup skips presets.mount. Fresh spawn explicitly resolves and mounts its preset.",
+    "certainty": "Installed source path is consistent with observed cold-only absence and successful fresh sessions; no third-party patch applied."
+  },
+  "action": "Retire old cold-resumed writer closed turn6; fresh pro job hub-2-mx8hm9eq/session-da2c37a1-8b36-4e57-91d3-f82b45f0edfc owns M4-03 onward. New independent flash per stage; keep fresh sessions attached between continuations. No old job completion reinterpreted as new completion."
+}

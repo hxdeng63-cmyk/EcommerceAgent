@@ -1,0 +1,455 @@
+{
+ "case_id": "U1B-RT-09",
+ "group": "routing",
+ "class": "normal",
+ "channel": "http_unified_ask",
+ "boundary": {
+  "mode": "real",
+  "live_requirement": [
+   "chat_model_real",
+   "doris_real",
+   "unified_api_real"
+  ],
+  "fixture_allowed": false,
+  "must_true_pass": false
+ },
+ "thread_id": "3ddf5f8b0c79469989dfc7f9d725ae79",
+ "conversation_id": "conv_6f05b5a99da54adf9f9e499802655b00",
+ "model": "glm-5.4",
+ "turns": [
+  {
+   "http_status": 200,
+   "latency_ms": 23547,
+   "query": "2018年6月经营概况，并解释其中商品销售额(m01)的口径。",
+   "thread_id": "3ddf5f8b0c79469989dfc7f9d725ae79",
+   "mode": "supervisor",
+   "capability": "auto",
+   "timeout_s": null,
+   "response": {
+    "mode": "supervisor",
+    "routed": [
+     "commerce_analysis_agent",
+     "business_knowledge_agent"
+    ],
+    "answer": "【已交付】经营分析报告已完成，下列数字全部通过数值与来源校验。\n已验证经营数字（逐项来自真实报告字段）：\n- 商品销售额（已送达）（时期 2018年6月）：856077.86 BRL\n- 有效已送达订单数（时期 2018年6月）：6099 单\n- 客单价（时期 2018年6月）：140.3636432202 BRL/订单\n- 商品销售额（已送达）（时期 2018年6月）：856077.86 BRL\n【背景与研究事实（研究子层返回的来源：本地已核文档与网页片段分列标注；公开资料，非平台数据口径；与上述经营数字相互独立，不作因果结论）】\n- 研究分部本轮未返回可核的结构化来源。\n【知识口径（来自本轮 business_knowledge_agent 的真实检索结果）】\n- 知识库版本：commerce-m5-kb-v1｜数据集：b0c849f1b3994bc891ecf71fc469b5be｜数据版本：b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37｜条目 10 条\n- [metric:d07:m11_category_sales_contribution] m11_category_sales_contribution 品类销售贡献（含 UNKNOWN）（metric）：定义：类别商品金额 / 全平台商品金额（M01 口径）；由明细计算；UNKNOWN 仅含空品类；未译 2 类（pc_gamer / portateis_cozinha_e_preparadores_de_alimentos）保留葡语原名参与统计（不并入 UNKNOWN、不虚构译名）；各品类金额之和=总金额（分部=整体，无遗漏）；D07 展示：原名+未翻译标志 单位/精度：ratio（×100=%）；4 位小数 排除：无（UNKNOWN 必含） 列映射：[\"ym\", \"category\", \"translated_flag\", \"amount\", \"month_total\", \"share\"]\n- [metric:d07:m01_monthly_goods_revenue_delivered_brl] m01_monthly_goods_revenue_delivered_brl 月度商品金额（M01 月度变体·扩展 ID，不占用其它第7章编码）（metric）：定义：m01 按 purchase 自然月聚合；delivered+has_valid_items 单位/精度：BRL；存储未舍入；展示 2 位 排除：同 m01 列映射：[\"ym\", \"revenue\", \"orders\"]\n- [metric:d07:m10_sales_mom_pct_goods_revenue] m10_sales_mom_pct_goods_revenue 销售环比（第7章 M10）（metric）：定义：(当月 m01_monthly − 上月 m01_monthly)/上月 m01_monthly；精确上月日历关联（月键−1 月），非 LAG（§7.3）；上月=0→NULL；缺月→NULL（不可被跳过补位） 单位/精度：比值（×100=%）；4 位小数 排除：首月、缺月相邻对、sparse 月对、tail_coverage_unverified 月对（原金额全部保留，M10=NULL/不可比）；『每日有订单』不当作企业完整证明 列映射：[\"mom_pct\", \"comparable\", \"coverage_status\", \"policy_version\"]\n- [schema:d07:dws_sales_monthly] D07 受控端点 dws_sales_monthly（view）（schema）：全名：commerce_dw.dws_sales_monthly 列：ym(varchar(7))；revenue(decimal(38,8))；orders(int)；coverage_status(varchar(32))；comparable(tinyint)；mom_pct(decimal(38,10))；policy_version(varchar(64)) 角色：endpoint_m01_m02_m10 定义 SHA：058aa8cecced852290fbf802e5d97728df67c57353d292016463726681ba5dec\n- [metric:d07:m01_goods_revenue_delivered_brl] m01_goods_revenue_delivered_brl 商品销售额（metric）：定义：已送达且有有效明细订单的 SUM(item_amount=price)；不含运费（includes_freight=false） 单位/精度：BRL；存储未舍入；展示 2 位 排除：未送达；无有效明细订单 列映射：[\"revenue\", \"orders\"]\n- [metric:d07:m04_avg_order_value_delivered_brl] m04_avg_order_value_delivered_brl 商品客单价（第7章 M04）（metric）：定义：M01 / M02；分母为零返回 NULL（§7.1） 单位/精度：BRL/订单；展示 2 位 排除：同 m02 列映射：[\"avg_order_value\"]\n- [metric:d07:m02_valid_delivered_orders] m02_valid_delivered_orders 有效订单量（metric）：定义：delivered 且 has_valid_items 的 COUNT(order_id) 单位/精度：orders；整数 排除：无有效明细订单（round1 口径说明订正：orders_without_items 全状态=775，其中 delivered=0——本轮 delivered 无明细实测为 0，数值巧合但不改变口径差异） 列映射：[\"orders\"]\n- [method:monthly_catalog_boundary] D07 月度能力边界（受控 12 键）（method）：能力=受控目录 12 键（compare/overview/late_rate/category_top10/grain/sparse/missing/untranslated/totals/ranking_diagnostic 等）； 目录外问题必须明确拒绝或澄清，不得以任意 SQL 充数。 全状态排名（ranking_diagnostic）是诊断口径，不得冒充 M11 delivered 口径； 粒度说明：m02=96478 与 v_order_logistics=96476 与 m13 base=96470 粒度不同，不互相冒充。 环比为保守尾策略（两侧 delivered 月行且各≥30 且 coverage=full_in_sample 才可比，否则 mom_pct=NULL）。\n- [method:m15_representative_rule] 代表评分 D04 规则与 raw MAX 隔离（method）：代表评分排序 = (answer IS NULL) ASC → answer DESC → review_key DESC（每订单唯一代表评论）。 raw D6 rep_review_score=MAX(review_score) 仅为诊断列（DW-REP-SCORE-001 已批口径缺陷），禁止当指标口径。 M15 数值禁止与 M16 混算；平均分高不代表差评率低（分母语义不同）。\n- [method:kb_scope_and_limits] 本 KB 覆盖声明与排除项（method）：本 KB=当前受控 Schema（12）/核心 Metrics（11）/最小物流方法（5）；数值一律以受控执行面为准，知识文本不含业务数值答案。 排除：评测 questions/answers/relevant/oracle 数值、M4-05 报告冻结案例/预计算答案、原始 9CSV、旧 MySQL 字典、raw D6 MAX 口径。 当前索引事实以 M4 pointer 为准（release_seq=2，800 docs/800 chunks，index_version=b80e9cc017a539b4…）；静态 registry 的 index_pending/not-loaded 是历史状态。 错版/漂移/越界一律 fail-closed：不回查旧『电商』库，不静默降级。\n- 说明：以上为业务口径的语义解释（知识仅为参考）；平台经营数值以上方已验证数字为准。",
+    "commerce_summary": {
+     "capability": "commerce_analysis_agent",
+     "task_id": "ct_942fcb0ae0c54087",
+     "outcome": "created",
+     "state": "succeeded",
+     "parent_task_id": "ut_107a71569b044485",
+     "turn_id": "turn_7d7f4bac4f6a0f15a4b658d7439df2a5",
+     "capability_call_id": "cap_71d894aebe0f465c9b6c7c347b3f79a5",
+     "budget_owner": "turn_7d7f4bac4f6a0f15a4b658d7439df2a5",
+     "owner_call_id": "cap_71d894aebe0f465c9b6c7c347b3f79a5",
+     "conversation_id": "conv_6f05b5a99da54adf9f9e499802655b00",
+     "result_ref": "E:\\python\\code\\MultiAgent\\output\\u3_04\\smoke_rt09g\\conversations\\conv_6f05b5a99da54adf9f9e499802655b00\\tasks\\ct_942fcb0ae0c54087\\report.json",
+     "report_sha256": "c82fec5dbb7aec0cd9ce9d4e3fe914e3ad663690c4461af282c89b2cac02d57d",
+     "verified": true,
+     "cutoff": null,
+     "in_flight": {
+      "worker_future_done": true,
+      "released": true,
+      "release_reason": "execution_settled"
+     },
+     "note": "本轮新提交 outcome=created（真实执行链；owner=本轮 turn 预算）",
+     "_task_target_subagent_type": "commerce_analysis_agent"
+    },
+    "capability_effective": "commerce_analysis_agent",
+    "knowledge_delivery": {
+     "routed": true,
+     "ok": true,
+     "kb_version": "commerce-m5-kb-v1",
+     "dataset_id": "b0c849f1b3994bc891ecf71fc469b5be",
+     "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "entries": [
+      {
+       "entry_id": "metric:d07:m11_category_sales_contribution",
+       "title": "m11_category_sales_contribution 品类销售贡献（含 UNKNOWN）",
+       "ktype": "metric",
+       "text": "定义：类别商品金额 / 全平台商品金额（M01 口径）；由明细计算；UNKNOWN 仅含空品类；未译 2 类（pc_gamer / portateis_cozinha_e_preparadores_de_alimentos）保留葡语原名参与统计（不并入 UNKNOWN、不虚构译名）；各品类金额之和=总金额（分部=整体，无遗漏）；D07 展示：原名+未翻译标志\n单位/精度：ratio（×100=%）；4 位小数\n排除：无（UNKNOWN 必含）\n列映射：[\"ym\", \"category\", \"translated_flag\", \"amount\", \"month_total\", \"share\"]",
+       "text_truncated": false
+      },
+      {
+       "entry_id": "metric:d07:m01_monthly_goods_revenue_delivered_brl",
+       "title": "m01_monthly_goods_revenue_delivered_brl 月度商品金额（M01 月度变体·扩展 ID，不占用其它第7章编码）",
+       "ktype": "metric",
+       "text": "定义：m01 按 purchase 自然月聚合；delivered+has_valid_items\n单位/精度：BRL；存储未舍入；展示 2 位\n排除：同 m01\n列映射：[\"ym\", \"revenue\", \"orders\"]",
+       "text_truncated": false
+      },
+      {
+       "entry_id": "metric:d07:m10_sales_mom_pct_goods_revenue",
+       "title": "m10_sales_mom_pct_goods_revenue 销售环比（第7章 M10）",
+       "ktype": "metric",
+       "text": "定义：(当月 m01_monthly − 上月 m01_monthly)/上月 m01_monthly；精确上月日历关联（月键−1 月），非 LAG（§7.3）；上月=0→NULL；缺月→NULL（不可被跳过补位）\n单位/精度：比值（×100=%）；4 位小数\n排除：首月、缺月相邻对、sparse 月对、tail_coverage_unverified 月对（原金额全部保留，M10=NULL/不可比）；『每日有订单』不当作企业完整证明\n列映射：[\"mom_pct\", \"comparable\", \"coverage_status\", \"policy_version\"]",
+       "text_truncated": false
+      },
+      {
+       "entry_id": "schema:d07:dws_sales_monthly",
+       "title": "D07 受控端点 dws_sales_monthly（view）",
+       "ktype": "schema",
+       "text": "全名：commerce_dw.dws_sales_monthly\n列：ym(varchar(7))；revenue(decimal(38,8))；orders(int)；coverage_status(varchar(32))；comparable(tinyint)；mom_pct(decimal(38,10))；policy_version(varchar(64))\n角色：endpoint_m01_m02_m10\n定义 SHA：058aa8cecced852290fbf802e5d97728df67c57353d292016463726681ba5dec",
+       "text_truncated": false
+      },
+      {
+       "entry_id": "metric:d07:m01_goods_revenue_delivered_brl",
+       "title": "m01_goods_revenue_delivered_brl 商品销售额",
+       "ktype": "metric",
+       "text": "定义：已送达且有有效明细订单的 SUM(item_amount=price)；不含运费（includes_freight=false）\n单位/精度：BRL；存储未舍入；展示 2 位\n排除：未送达；无有效明细订单\n列映射：[\"revenue\", \"orders\"]",
+       "text_truncated": false
+      },
+      {
+       "entry_id": "metric:d07:m04_avg_order_value_delivered_brl",
+       "title": "m04_avg_order_value_delivered_brl 商品客单价（第7章 M04）",
+       "ktype": "metric",
+       "text": "定义：M01 / M02；分母为零返回 NULL（§7.1）\n单位/精度：BRL/订单；展示 2 位\n排除：同 m02\n列映射：[\"avg_order_value\"]",
+       "text_truncated": false
+      },
+      {
+       "entry_id": "metric:d07:m02_valid_delivered_orders",
+       "title": "m02_valid_delivered_orders 有效订单量",
+       "ktype": "metric",
+       "text": "定义：delivered 且 has_valid_items 的 COUNT(order_id)\n单位/精度：orders；整数\n排除：无有效明细订单（round1 口径说明订正：orders_without_items 全状态=775，其中 delivered=0——本轮 delivered 无明细实测为 0，数值巧合但不改变口径差异）\n列映射：[\"orders\"]",
+       "text_truncated": false
+      },
+      {
+       "entry_id": "method:monthly_catalog_boundary",
+       "title": "D07 月度能力边界（受控 12 键）",
+       "ktype": "method",
+       "text": "能力=受控目录 12 键（compare/overview/late_rate/category_top10/grain/sparse/missing/untranslated/totals/ranking_diagnostic 等）；\n目录外问题必须明确拒绝或澄清，不得以任意 SQL 充数。\n全状态排名（ranking_diagnostic）是诊断口径，不得冒充 M11 delivered 口径；\n粒度说明：m02=96478 与 v_order_logistics=96476 与 m13 base=96470 粒度不同，不互相冒充。\n环比为保守尾策略（两侧 delivered 月行且各≥30 且 coverage=full_in_sample 才可比，否则 mom_pct=NULL）。",
+       "text_truncated": false
+      },
+      {
+       "entry_id": "method:m15_representative_rule",
+       "title": "代表评分 D04 规则与 raw MAX 隔离",
+       "ktype": "method",
+       "text": "代表评分排序 = (answer IS NULL) ASC → answer DESC → review_key DESC（每订单唯一代表评论）。\nraw D6 rep_review_score=MAX(review_score) 仅为诊断列（DW-REP-SCORE-001 已批口径缺陷），禁止当指标口径。\nM15 数值禁止与 M16 混算；平均分高不代表差评率低（分母语义不同）。",
+       "text_truncated": false
+      },
+      {
+       "entry_id": "method:kb_scope_and_limits",
+       "title": "本 KB 覆盖声明与排除项",
+       "ktype": "method",
+       "text": "本 KB=当前受控 Schema（12）/核心 Metrics（11）/最小物流方法（5）；数值一律以受控执行面为准，知识文本不含业务数值答案。\n排除：评测 questions/answers/relevant/oracle 数值、M4-05 报告冻结案例/预计算答案、原始 9CSV、旧 MySQL 字典、raw D6 MAX 口径。\n当前索引事实以 M4 pointer 为准（release_seq=2，800 docs/800 chunks，index_version=b80e9cc017a539b4…）；静态 registry 的 index_pending/not-loaded 是历史状态。\n错版/漂移/越界一律 fail-closed：不回查旧『电商』库，不静默降级。",
+       "text_truncated": false
+      }
+     ],
+     "entries_total": 10,
+     "calls": 1
+    },
+    "m13_projection": {
+     "extraction_ok": false,
+     "rows_bound": 0,
+     "zero_denominators": [],
+     "note": "report has no M13 monthly rows (ym/late_orders/base_orders/late_rate_raw)"
+    },
+    "model_narrative_draft": "## 结果说明\n\n**1. 经营分析（commerce_analysis_agent）**\n\n经营概况查询已通过真实执行链提交并完成：`outcome=created`、`state=succeeded`、`verified=true`。可核验报告引用如下：\n\n- result_ref：`E:\\python\\code\\MultiAgent\\output\\u3_04\\smoke_rt09g\\conversations\\conv_6f05b5a99da54adf9f9e499802655b00\\tasks\\ct_942fcb0ae0c54087\\report.json`\n- report_sha256：`c82fec5dbb7aec0cd9ce9d4e3fe914e3ad663690c4461af282c89b2cac02d57d`\n\n需如实说明：本次子层返回的摘要中**未包含具体数值内容**，仅返回了已验证的报告引用，故此处不能转述 2018年6月的具体金额/订单数，请以该 report.json 文件内容为准。\n\n**2. m01 商品销售额口径（business_knowledge_agent，kb_version: `commerce-m5-kb-v1`）**\n\n依据 `metric:d07:m01_goods_revenue_delivered_brl` 逐字引用：\n\n> 「定义：已送达且有有效明细订单的 SUM(item_amount=price)；不含运费」\n> 「单位/精度：BRL；存储未舍入；展示 2 位」\n> 「排除：未送达；无有效明细订单」\n\n- 月度变体 `metric:d07:m01_monthly_goods_revenue_delivered_brl`：按 purchase 自然月聚合，delivered+has_valid_items，排除口径与 m01 一致。\n- 关联口径：有效订单量 `metric:d07:m02_valid_delivered_orders`（delivered 且 has_valid_items 的 COUNT(order_id)）；客单价 `metric:d07:m04`（M01/M02，分母为零返回 NULL）；环比 `metric:d07:m10`（上月=0→NULL、缺月→NULL，且受 `method:monthly_catalog_boundary` 尾策略约束：两侧 delivered 月行各≥30 且 coverage=full_in_sample 才可比）。\n\n依据 `method:kb_scope_and_limits`：知识库仅作语义参考，业务数值以受控执行面（`commerce_dw.dws_sales_monthly`，`schema:d07`）结果为准。",
+    "research_facts": {
+     "sources_shown": 0,
+     "parts_failed": false,
+     "sources_total": 0
+    },
+    "knowledge_section_published": true,
+    "answer_is_deterministic_delivery_summary": true,
+    "category_projection": {
+     "months_seen": [
+      "2018-06"
+     ],
+     "bound_month": "2018-06",
+     "months_bound": [
+      "2018-06"
+     ],
+     "scope_expanded": false,
+     "extraction_ok": false,
+     "conservation_ok": false,
+     "conservation": {
+      "per_month": {
+       "2018-06": {
+        "rows": 0,
+        "sum_category_amounts": "0",
+        "conservation_ok": false
+       }
+      },
+      "months_bound": [
+       "2018-06"
+      ],
+      "tolerance": "0.01",
+      "topn_truncated": false,
+      "exact_sum_by_month": true,
+      "duplicate_category_execs_skipped": 0,
+      "rows_bound": 0,
+      "sum_category_amounts": "0",
+      "overview_revenue": "856077.86000000",
+      "exact_match": false
+     },
+     "requested_period": null,
+     "note": "category-exec count != fixed-param month count; category months left unbound (honest, no value-match guessing)"
+    },
+    "guard": {
+     "status": "published",
+     "verify": {
+      "ok": true,
+      "problems": []
+     },
+     "numbers_rows": 4,
+     "unavailable": [],
+     "core_numbers": [
+      {
+       "metric_id": "m01_monthly_goods_revenue_delivered_brl",
+       "value": "856077.86",
+       "unit": "BRL",
+       "period": "2018-06",
+       "filters": {
+        "period": "2018-06"
+       },
+       "category": "",
+       "source_field": "stats.monthly.executions[0].rows[0].revenue",
+       "child_task_id": "ct_942fcb0ae0c54087",
+       "report_sha": "c82fec5dbb7aec0cd9ce9d4e3fe914e3ad663690c4461af282c89b2cac02d57d",
+       "component": null,
+       "verification_ok": true
+      },
+      {
+       "metric_id": "m02_valid_delivered_orders",
+       "value": "6099",
+       "unit": "count",
+       "period": "2018-06",
+       "filters": {
+        "period": "2018-06"
+       },
+       "category": "",
+       "source_field": "stats.monthly.executions[0].rows[0].orders",
+       "child_task_id": "ct_942fcb0ae0c54087",
+       "report_sha": "c82fec5dbb7aec0cd9ce9d4e3fe914e3ad663690c4461af282c89b2cac02d57d",
+       "component": null,
+       "verification_ok": true
+      },
+      {
+       "metric_id": "m04_avg_order_value_delivered_brl",
+       "value": "140.3636432202",
+       "unit": "BRL/订单",
+       "period": "2018-06",
+       "filters": {
+        "period": "2018-06"
+       },
+       "category": "",
+       "source_field": "stats.monthly.executions[0].rows[0].avg_order_value",
+       "child_task_id": "ct_942fcb0ae0c54087",
+       "report_sha": "c82fec5dbb7aec0cd9ce9d4e3fe914e3ad663690c4461af282c89b2cac02d57d",
+       "component": null,
+       "verification_ok": true
+      },
+      {
+       "metric_id": "m01_monthly_goods_revenue_delivered_brl",
+       "value": "856077.86",
+       "unit": "BRL",
+       "period": "2018-06",
+       "filters": {
+        "period": "2018-06"
+       },
+       "category": "",
+       "source_field": "stats.monthly.executions[0].rows[0].revenue",
+       "child_task_id": "ct_942fcb0ae0c54087",
+       "report_sha": "c82fec5dbb7aec0cd9ce9d4e3fe914e3ad663690c4461af282c89b2cac02d57d",
+       "component": null,
+       "verification_ok": true
+      }
+     ]
+    },
+    "evidence": [],
+    "conversation_id": "conv_6f05b5a99da54adf9f9e499802655b00",
+    "thread_id": "3ddf5f8b0c79469989dfc7f9d725ae79",
+    "turn_id": "turn_7d7f4bac4f6a0f15a4b658d7439df2a5"
+   },
+   "at": "2026-12-13T01:59:59+00:00",
+   "win": {
+    "t0": 1797127176.0473654,
+    "t1": 1797127199.5943654,
+    "pid": 7580
+   },
+   "turn_index": 1,
+   "observed": {
+    "capability_effective": "commerce_analysis_agent",
+    "state": "succeeded",
+    "task_id": "ct_942fcb0ae0c54087",
+    "outcome": null,
+    "action": null,
+    "guard_status": "published",
+    "guard_numbers_rows": 4,
+    "core_rows": [
+     {
+      "metric_id": "m01_monthly_goods_revenue_delivered_brl",
+      "value": "856077.86",
+      "unit": "BRL",
+      "period": "2018-06",
+      "filters": {
+       "period": "2018-06"
+      },
+      "source_field": "stats.monthly.executions[0].rows[0].revenue",
+      "child_task_id": "None",
+      "report_sha": "c82fec5dbb7aec0cd9ce9d4e3fe914e3ad663690c4461af282c89b2cac02d57d",
+      "sha_matches_response_report_sha256": true
+     },
+     {
+      "metric_id": "m02_valid_delivered_orders",
+      "value": "6099",
+      "unit": "count",
+      "period": "2018-06",
+      "filters": {
+       "period": "2018-06"
+      },
+      "source_field": "stats.monthly.executions[0].rows[0].orders",
+      "child_task_id": "None",
+      "report_sha": "c82fec5dbb7aec0cd9ce9d4e3fe914e3ad663690c4461af282c89b2cac02d57d",
+      "sha_matches_response_report_sha256": true
+     },
+     {
+      "metric_id": "m04_avg_order_value_delivered_brl",
+      "value": "140.36",
+      "unit": "BRL/订单",
+      "period": "2018-06",
+      "filters": {
+       "period": "2018-06"
+      },
+      "source_field": "stats.monthly.executions[0].rows[0].avg_order_value",
+      "child_task_id": "None",
+      "report_sha": "c82fec5dbb7aec0cd9ce9d4e3fe914e3ad663690c4461af282c89b2cac02d57d",
+      "sha_matches_response_report_sha256": true
+     }
+    ],
+    "unavailable": [],
+    "answer_head": "【已交付】经营分析报告已完成，下列数字全部通过数值与来源校验。\n已验证经营数字（逐项来自真实报告字段）：\n- 商品销售额（已送达）（时期 2018年6月）：856077.86 BRL\n- 有效已送达订单数（时期 2018年6月）：6099 单\n- 客单价（时期 2018年6月）：140.3636432202 BRL/订单\n- 商品销售额（已送达）（时期 2018年6月）：856077.86 BRL\n【背景与研究事实（研究子层返回的来源：本地已核文档与网页片段分列标注；公开资料，非平台数据口径；与上述经营数字相互独立，不作因果结论）】\n- 研究分部本轮未返回可核的结构化来源。\n【知识口径（来自本轮 business_knowledge_agent 的真实检索结果）】\n- 知识库版本：commerce-m5-kb-v1｜数据集：b0c849f1b3994bc891ecf71fc469b5be｜数据版本：b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37｜条目 10 条\n- [metric:d07:m11_category_sales_contribution] m11_category_sales_contribution 品类销售贡献（含 UNKNOWN）（metric）：定义：类别商品金额 / 全平台商品金额（M01 口径）；由明细计算；UNKNOWN 仅含空品类；未译 2 类（pc_gamer / portateis_cozinha_e_preparadores_de_alimentos）保留葡语原名参与统计（不并入 UNKNOWN、不虚构译名）；各品类金额之和=总金额（分部=整体，无遗漏）；D07 展示：原名+未翻译标志 单位/精度：ratio（×100=%）；4 位小数 排除：无（UNKNOWN 必含） 列映射：[\"ym\", \"category\", \"translated_flag\", \"amount\", \"month_total\", \"share\"]\n- [metric:d07:m01_monthly_goods_revenue_delivered_brl] m01_monthly_goods_revenue_delivered_brl 月度商品金额（M01 月度变体·扩展 ID，不占用其它第7章编码）（metric）：定义：m01 按 purchase 自然月聚合；delivered+has_valid_items 单位/精度：BRL；存储未舍入；展示 2 位 排除：同 m01 列映射：[\"ym\", \"revenue\", \"orders\"]\n- [metric:d07:m10_sales_mom_pct_goods_revenue] m10_sales_mom_pct_goods_revenue 销售环比（第7章 M10）（metric）：定义：(当月 m01_monthly − 上月 m01_monthly)/上月 m01_monthly；精确上月日历关联（月键−1 月），非 LAG（§7.3）；上月=0→NULL；缺月→NULL（不可被跳过补位） 单位/精度：比值（×100=%）；4 位小数 排除：首月、缺月相邻对、sparse 月对、tail_coverage_unverified 月对（原金额全部保留，M10=NULL/不可比）；『每日有订单』不当作企业完整证明 列映射：[\"mom_pct\", \"comparable\", \"coverage_status\", \"policy_version\"]\n- [schema:d07:dws_sales_monthly] D07 受控端点 dws_sales_monthly（view）（schema）：全名：commerce_dw.dws_sales_monthly 列：ym(varchar(7))；revenue(decimal(38,8))；orders(int)；coverage_status(varchar(32))；comparable(tinyint)；mom_pct(decimal(38,10))；policy_version(varchar(64)) 角色：endpoint_m01_m02_m10 定义 SHA：058aa8cecced852290fbf802e5d97728df67c57353d292016463726681ba5dec\n- [metric:d07:m01_goods_revenue_delivered_brl] m01_goods_revenue_delivered_brl 商品销售额（metric）：定义：已送达且有有效明细订单的 SUM(item_amount=price)；不含运费（includes_freight=false） 单位/精度：BRL；存储未舍入；展示 2 位 排除：未送达；无有效明细订单 列映射：[\"revenue\", \"orders\"]\n- [metric:d07:m04_avg_order_value_delivered_brl] m04_avg_order_value_delivered_brl 商品客单价（第7章 M04）（metric）：定义：M01 / M02；分母为零返回 NULL（§7.1） 单位/精度：BRL/订单；展示 2 位 排除：同 m02 列映射：[\"avg_order_value\"]\n- [metric:d07:m02_valid_delivered_orders] m02_valid_delivered_orders 有效订单量（metric）：定义：delivered 且 has_valid",
+    "routed": [
+     "commerce_analysis_agent",
+     "business_knowledge_agent"
+    ],
+    "cutoff": null,
+    "reused_flag": null,
+    "core_rows_reconstructed_from": "result_ref report.json（guard.numbers_rows=服务端已核数）"
+   }
+  }
+ ],
+ "conversation_snapshot": {
+  "conversation_id": "conv_6f05b5a99da54adf9f9e499802655b00",
+  "system_dir": "E:\\python\\code\\MultiAgent\\output\\u3_04\\smoke_rt09g\\conversations\\conv_6f05b5a99da54adf9f9e499802655b00\\_system",
+  "exists": true,
+  "tasks": [
+   {
+    "task_id": "ct_942fcb0ae0c54087",
+    "question_raw": "2018年6月经营概况，并解释其中商品销售额(m01)的口径。",
+    "question_norm_hash": "7579d22acbd9b17c2876cb38b642178f09946f58c5444abe6add0e35e4dd9a31",
+    "client_request_id": null,
+    "body_hash": "d325158e868a3831442ea103fcf66e48a79d7b486384bf0a5f6c4cb1392fc25c",
+    "chain": "monthly_ops",
+    "state": "succeeded",
+    "plan_fingerprint": "e355ccbf19e79f784a9a84b7c9f5995e5f6902d407f0a4349bef9df951c240da",
+    "plan_ref": "E:\\python\\code\\MultiAgent\\output\\u3_04\\smoke_rt09g\\conversations\\conv_6f05b5a99da54adf9f9e499802655b00\\tasks\\ct_942fcb0ae0c54087\\plan.json",
+    "result_ref": "E:\\python\\code\\MultiAgent\\output\\u3_04\\smoke_rt09g\\conversations\\conv_6f05b5a99da54adf9f9e499802655b00\\tasks\\ct_942fcb0ae0c54087\\report.json",
+    "progress_node": "lifecycle",
+    "progress_last_seq": 7,
+    "error_code": null,
+    "error_message_masked": null,
+    "cancel_requested": 0,
+    "created_at_utc": "2026-12-13T01:59:42+00:00",
+    "updated_at_utc": "2026-12-13T01:59:48+00:00"
+   }
+  ],
+  "turns": [],
+  "events_by_task": {
+   "ct_942fcb0ae0c54087": [
+    {
+     "contract": "commerce_m5/task_event@1",
+     "event_id": "ce_e5a00722cf26678f",
+     "task_id": "ct_942fcb0ae0c54087",
+     "ts_utc": "2026-12-13T01:59:42+00:00",
+     "node": "lifecycle",
+     "type": "task_created",
+     "seq": 1
+    },
+    {
+     "contract": "commerce_m5/task_event@1",
+     "event_id": "ce_6809105877a7daa4",
+     "task_id": "ct_942fcb0ae0c54087",
+     "ts_utc": "2026-12-13T01:59:47+00:00",
+     "node": "planner",
+     "type": "plan_ok",
+     "versions": {
+      "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+      "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+      "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe"
+     },
+     "seq": 2
+    },
+    {
+     "contract": "commerce_m5/task_event@1",
+     "event_id": "ce_ca55cd26b18418f0",
+     "task_id": "ct_942fcb0ae0c54087",
+     "ts_utc": "2026-12-13T01:59:47+00:00",
+     "node": "sql",
+     "type": "sql_ok",
+     "versions": {
+      "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+      "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+      "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe"
+     },
+     "seq": 3
+    },
+    {
+     "contract": "commerce_m5/task_event@1",
+     "event_id": "ce_1792718bd2eee1e5",
+     "task_id": "ct_942fcb0ae0c54087",
+     "ts_utc": "2026-12-13T01:59:47+00:00",
+     "node": "analysis",
+     "type": "analysis_ok",
+     "versions": {
+      "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+      "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+      "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe"
+     },
+     "seq": 4
+    },
+    {
+     "contract": "commerce_m5/task_event@1",
+     "event_id": "ce_e4870ebe90481ef7",
+     "task_id": "ct_942fcb0ae0c54087",
+     "ts_utc": "2026-12-13T01:59:47+00:00",
+     "node": "validate",
+     "type": "validate_ok",
+     "versions": {
+      "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+      "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+      "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe"
+     },
+     "seq": 5
+    },
+    {
+     "contract": "commerce_m5/task_event@1",
+     "event_id": "ce_230d0e7c6f8f3aa8",
+     "task_id": "ct_942fcb0ae0c54087",
+     "ts_utc": "2026-12-13T01:59:47+00:00",
+     "node": "report",
+     "type": "report_ok",
+     "versions": {
+      "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+      "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+      "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe"
+     },
+     "seq": 6
+    },
+    {
+     "contract": "commerce_m5/task_event@1",
+     "event_id": "ce_d4ee64f9c42fc388",
+     "task_id": "ct_942fcb0ae0c54087",
+     "ts_utc": "2026-12-13T01:59:48+00:00",
+     "node": "lifecycle",
+     "type": "task_succeeded",
+     "seq": 7
+    }
+   ]
+  }
+ },
+ "started_at_utc": "2026-12-13T01:59:59+00:00",
+ "finished_at_utc": "2026-12-13T01:59:59+00:00",
+ "completed": true,
+ "case_wall_s": 23.6
+}

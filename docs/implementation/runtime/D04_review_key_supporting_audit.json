@@ -1,0 +1,31 @@
+{
+  "record_type": "root supporting code audit; not an independent stage approval",
+  "date": "2026-12-03",
+  "auditor": "/root/upstream_smoke_path",
+  "scope": "D04-review-1 N-02 factual contradiction with approved DS02/D03 source-row mapping",
+  "source_sha256": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+  "mapping": "data/processed/olist_reviews/review_key_source_map.jsonl",
+  "counts": {
+    "rows": 99224,
+    "distinct_source_ordinal": 99224,
+    "distinct_review_key": 99224,
+    "key_matches_expected_source_hash_and_logical_index": 99224,
+    "source_ordinal_matches_logical_index": 99224,
+    "duplicate_ordinals": 0,
+    "duplicate_keys": 0,
+    "repeated_review_id_groups": 789,
+    "groups_with_two_rows": 764,
+    "groups_with_three_rows": 25,
+    "rows_in_repeated_review_id_groups": 1603,
+    "extra_rows_beyond_distinct_review_ids": 814
+  },
+  "review_script_projection_errors": [
+    "C:/Users/Administrator/AppData/Local/Temp/d04_review/src2.py:12-13",
+    "C:/Users/Administrator/AppData/Local/Temp/d04_review/revdup.py:17,23",
+    "C:/Users/Administrator/AppData/Local/Temp/d04_review/revcalc.py:20"
+  ],
+  "cause": "Keying a dictionary by nonunique review_id collapses distinct source rows, then reverse lookup creates false ordinal reuse.",
+  "correct_executor": "C:/Users/Administrator/AppData/Local/Temp/d04_exec.py:151-154 uses enumerate of logical CSV records",
+  "action": "Preserve approved DS02/D03 mapping. Original flash reviewer must independently recompute by source_ordinal/logical index and correct N-02 in its own next review.",
+  "stage_gate_unchanged": "D04 remains fail until genuine blockers and root contract notes are resolved and independently approved."
+}

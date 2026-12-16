@@ -1,0 +1,70 @@
+{
+ "stage": "MC-07B1",
+ "revision": 1,
+ "title": "MC-07B1：M19 只读查询模块真实实现（query_m19 公开接口+守卫+合成/真实双层验证）",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {"value": 27, "basis": "本会话第 27 个实际回合。"},
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "gate": {
+  "limited_root_adoption": "docs/implementation/runtime/MC-07A_limited_root_adoption.json（491f13c2… 复验一致——仅采纳 T2 可独立施工部分）",
+  "scope": "docs/implementation/runtime/MC-07B1_scope_and_ownership.json（c292506d… 复验一致——唯一源所有权=新 m19_query.py+test_m19_query.py+MC-07B1 文档/Temp）",
+  "binding": "M19_ADOPTED_FACT_BINDING_V1.json（67078697… 复验一致——唯一可用性权威）"
+ },
+ "implemented_public_interface": {
+  "module": "services/commerce_metric_expansion/m19_query.py",
+  "signature": "query_m19(measure: 'theme_share'|'coverage', start: 'YYYY-MM-DD', end: 'YYYY-MM-DD', group: 'scalar'|'month' = 'scalar', theme: str|None = None, source: 'rules_v2' = 'rules_v2', connect_fn=None) -> dict",
+  "cli": ".venv\\Scripts\\python.exe -X utf8 -m services.commerce_metric_expansion.m19_query --measure ... --start ... --end ... [--group ...] [--theme ...]（实测 rc0；负向 argparse rc2）",
+  "result_shape": "theme_share→rows[{result_index,theme,count(cnt),numerator,denominator,ratio}]+summary；coverage·scalar→coverage{labelled,eligible,coverage}；coverage·month→rows[{result_index,month_key,labelled,eligible,coverage}]；provenance{binding_sha/rules/run/label/fact_table/parent_db/DV/manifest/ready/grain/window/filters/unit/sql+sql_sha256/lineage_checks/empty_conventions/multi_label/statement}",
+  "di_note": "connect_fn 为唯一测试注入口（合成 sqlite）；生产缺省真实只读连接（导入零连接）"
+ },
+ "semantics": {
+  "S1": "每主题 DISTINCT 键 ÷ 同窗同 source/run/规则已分类 DISTINCT 键（多标签和可>100%；theme 仅过滤分子不缩分母——实测 embalagem 149/5079）",
+  "S2": "月分母=窗口∩该月独立（实测 2017-05/06/07 各月独立分母）",
+  "S3": "已分类 DISTINCT ÷ 全部资格 DISTINCT 单列（不以已分类 join 子集/rating 总体替代；实测 5079/40968）",
+  "S4": "逐月 coverage（实测 June 139/1428=0.097339）",
+  "empty_conventions": "空窗 eligible=0→coverage NULL（实测 2020 窗）；eligible>0 且 labelled=0→coverage 0.0；share 分母 0→零行；月组仅含有资格记录月份（契约注明）",
+  "time_attribution": "review_creation_date（[start,end) 右开）；月键=SUBSTR(CAST(creation AS CHAR),1,7)='YYYY-MM'"
+ },
+ "guards": {
+  "connection_front": "绑定物理 SHA（67078697… 每查询现算）/绑定字段/父 manifest 字节+内容 db-DV/规则 SHA/构建器三模块 as-built SHA/READY 精确路径+字节+内容（status+run+target）/journal append-only 延伸（adoption SHA=某行前缀哈希——逐行累进复算）",
+  "params": "measure/group/source（rules_v1|human_gold→source_unavailable 显式不可用）/window 格式与真实日历（start<end）/theme∈已签 8 主题（绑定 verified_fact_values.themes 权威）；Path 与坏 str 均具体错误码（不借 AttributeError）",
+  "no_glob_no_arbitrary": "不得 glob READY；不收任意 SQL/db/table/path（_repo_rel 仅仓库内相对路径拒穿越）；仅绑定元组全限定 SELECT",
+  "lineage": "每查询前双守卫（fail-closed 不修不重导）：事实表绑定同质计数=0+孤儿键计数=0；异常→lineage_mismatch",
+  "import_safe": "模块导入零连接（连接惰性）"
+ },
+ "validation": {
+  "unit": "tests/commerce_metric_expansion/test_m19_query.py 17/17（守卫层：计数器=0 证明连接前拒绝；绑定篡改拒绝+原字节恢复；合成 sqlite 语义层：S1 100%/50%/150%、coverage 2/3、theme 不缩分母、空窗 NULL、labelled=0→0.0、share 分母 0 零行、lineage fail-closed、provenance 形状——声明合成非金标）",
+  "real": "Temp/mc_author/MC-07B1/real_probe.py→real_probe_results.json（真 Doris 四形状全绿）：full share 8 主题精确 3279/1196/344/149/114/42/199/68 分母 5079；full coverage 5079/40968；June 139/1428+月主题对和 147；跨月 2017-05/06/07 独立分母+右开边界；空窗 NULL；theme 过滤 149/5079；CLI -m rc0+负向 rc2",
+  "value_provenance": "数值全部真实 SQL 现算（期望仅作断言锚）；无原评论/凭据输出（仅聚合+provenance）",
+  "no_rerun": "未跑 32/67/48；未重建已签事实；旧事实行集全重哈希未动"
+ },
+ "process_defects_fixed": [
+  "合成 sqlite 层全限定名/CAST 方言映射与 9 列 INSERT 形状（3 处 fixture 修正——非断言放松）",
+  "coverage NULL 分支 float(None)（None-safe 修复）",
+  "真实探针 CLI 子进程参数笔误（-X -utf8→-X utf8）+防御解码"
+ ],
+ "coverage": {
+  "m19_query_implemented_author_delivered": true,
+  "independent_approval_pending": true,
+  "candidate_metrics_unchanged": 11,
+  "local_default_metric_coverage": "8/20",
+  "local_release_approved": false,
+  "production_deployment_required": false,
+  "full_project_complete": false,
+  "engine_bridge_wiring_pending": "未接 engine/bridge/默认入口（本轮范围外——root 仅采纳 T2 独立施工）"
+ },
+ "scope_compliance": {
+  "changed": ["services/commerce_metric_expansion/m19_query.py（新）", "tests/commerce_metric_expansion/test_m19_query.py（新）", "docs/implementation/MC-07B1/**（新）", "Temp/mc_author/MC-07B1/**（新）"],
+  "not_changed": ["engine/catalog/cli/__init__/原构建器 3/全部旧测试/规则/父 manifest/READY/journal/历史审批（零字节改动——清单复核）", "DB（零 DDL/DML/导入/execute）/服务/网络/hosts/激活；未 git 提交"],
+  "others_changes_untouched": true
+ },
+ "blocking_findings": [],
+ "evidence_manifest": "docs/implementation/MC-07B1/evidence_manifest.json（逐项实算）",
+ "handoff": "写完即停。同 Flash36 独立审真实 SQL/数学分母/负向；不先替自己审批。"
+}

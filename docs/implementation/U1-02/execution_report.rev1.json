@@ -1,0 +1,103 @@
+{
+  "record_type": "U1-02 execution report (unified supervisor + three specialist capabilities + parent-child tool policy + same-turn budget wiring; delivery for independent review by same Flash C; not self-approved)",
+  "phase": "U1-02",
+  "phase_title": "统一Supervisor与三个专业能力",
+  "executor": {
+    "role": "实施A（原生DSH-pro live接替会话）",
+    "session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+    "actual_turn": 5,
+    "session_turn_history": "turn1=U1-00交接ack、turn2=U1-00整合rev3（pass）、turn3=U1-01 A3（C5 fail）、turn4=U1-01修复rev2（U1-01-review-2 通过，root finish-review 通过，2/8）、turn5=本报告",
+    "prior_approval_verified": {"path": "docs/implementation/reviews/U1-01_review.json", "sha256": "a9f12ee7a7455cd5499bf346c4c071a26797b1a20abfbc8b1778bfdb86166026", "match": true},
+    "prior_execution_report_verified": {"path": "docs/implementation/U1-01/execution_report.json", "sha256": "ffb3d39eba977d2e5ea781a3364abad5ff9874bc12862800ae3f03f613628c0e", "match": true},
+    "self_approval": false
+  },
+  "changed_files": [
+    {"path": "agent/unified/budget.py", "sha256": "50fac867aa023e55825ad5a4512446f3077af596eb85a0bdcc9414920da4179e", "bytes": 3625, "kind": "new", "summary": "契约 TurnBudget 复用/接线/导出（begin/end/current）；TurnDeadline 180s 截止时钟（常量=contract.TURN_DEADLINE_S；无第二套计数/分桶实现）"},
+    {"path": "agent/unified/model.py", "sha256": "52a36a07808c318fd62a65e29802063cd35f258a8ce891793ee49841da6110dd", "bytes": 12946, "kind": "new", "summary": "UnifiedBoundedChatModel（独立有界 BaseChatModel：httpx trust_env=False Timeout(read=30,connect=5) 单次尝试无隐藏重试；HTTP 前①截止检查②charge_chat 预扣；bind_tools=convert_to_openai_tool 标准；秘密沿用 m4_llm_client resolve/parse_env/register/掩码族）；BoundedChargedCommerceModel（冻结 CommerceModel 子类：复用 draft/repair 与单次传输，仅 _call_once 前原子预扣 commerce_analysis:<child_task_id>）"},
+    {"path": "agent/unified/tool_policy.py", "sha256": "e741b1a18e9bc904adfd6f2f8e93b2bf51c15afc0dc743cb51dd16d32637afef", "bytes": 5597, "kind": "new", "summary": "生产 ToolPolicyMiddleware（AgentMiddleware 子类）：父层 task 仅允许 3 指定 subagent_type（GP 运行前硬拒）；子层 targets=() 禁扩散；denied 工具（execute/shell/sql 等）双层拒绝；sync/async 双实现；StateBackend 断言辅助"},
+    {"path": "agent/unified/specialists.py", "sha256": "e94da070b6e3c237b9601be3c29c061b02d81257daad8729927d4eb6a813300c", "bytes": 17272, "kind": "new", "summary": "三能力：commerce=确定性 Runnable 包装 U1-01 持久桥（CompiledSubAgent，无额外聊天包装 LLM；分派 charge_capability_submit；owner/复用 alias 可追溯）；knowledge=真实只读 commerce_m5 KB（kb_version/entry 可核）+registry 摘要组合工具；research=真实只读 Tavily 搜索+允许公开抓取（SSRF 守卫：私网/环回/保留段/端口80/443/1MB；检索与抓取时间分字段）；knowledge/research 各为独立编译 deep agent（自带子层策略+有界模型）"},
+    {"path": "agent/unified/supervisor.py", "sha256": "c1575bd6160a5320d07f990276939c904c9989e4618626624330bfe94a7166b6", "bytes": 3471, "kind": "new", "summary": "可注入 create_deep_agent 工厂（不触碰旧 get_main_agent）；每 turn 编译：父层有界模型(supervisor桶)+父层策略+三 CompiledSubAgent；supervisor_config 显式传递预算/截止/会话（跨线程不丢上下文）；无 checkpointer（运行对象不进 checkpoint）"},
+    {"path": "services/unified_tasks.py", "sha256": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a", "bytes": 10048, "kind": "authorized_unchanged", "note": "root 授权演进（旧SHA已归档 u1_source_revisions/U1-02/）；本阶段零改动，按当前字节列入审查覆盖"},
+    {"path": "services/unified_dispatcher.py", "sha256": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73", "bytes": 26165, "kind": "authorized_unchanged", "note": "同上：零改动"},
+    {"path": "services/unified_commerce_adapter.py", "sha256": "d2ec8bff6a25365a58f315984f28c60f56bd262574f3d9f27eea6503beaa6fb4", "bytes": 9643, "kind": "authorized_evolved", "old_sha256": "16237db3fcde7add4f5822bc12eb768c44ff297e567a97ad2f8c95fa0efd10f7", "archive": "docs/implementation/runtime/u1_source_revisions/U1-02/services/unified_commerce_adapter.py", "impact": "①__init__ 增可选 turn_budget_provider；②_effective_runner 在 provider 提供时经 build_v3_planner(model=BoundedChargedCommerceModel(budget,child_task_id=task_id,deadline)) 注入本批新有界 Commerce 传输（KB 就绪则随 planner 注入，未就绪同已批语义降级）；无 provider 时行为与 U1-01 已批版逐字节等价"},
+    {"path": "docs/implementation/U1-02/probes/probe_u1_02_policy_budget.py", "sha256": "d7b0d5e372c9e5d87599b28d37ee528e8a5273f1feee337c373ae3c62812602e", "bytes": 18666, "kind": "new_probe_fixture", "summary": "16 checks 全过（GP硬拒/合法路由达桥/多toolcall双拦+execute canary零副作用/StateBackend/子层sync+async/扣账前置/分桶耗尽零HTTP/双错误码/截止时钟不计费/跨线程child绑定2+2+第3拒/ledger=传输笔数）"},
+    {"path": "docs/implementation/U1-02/probes/probe_u1_02_real_e2e.py", "sha256": "7f975d12f141b20416ac7d2330dbe360e9ade6687bd5d803a589f0e4a536dcb4", "bytes": 15714, "kind": "new_probe_real", "summary": "三能力真实最小E2E+supervisor真实路由+逐turn扣账对账+持久证据树"},
+    {"path": "docs/implementation/U1-02/probes/evidence/policy_budget_result.json", "sha256": "cfc3b75e821602a3f192c14d078d1ccaff9725a0b696154c072ddabff0d5b5ab", "bytes": 5887, "kind": "evidence"},
+    {"path": "docs/implementation/U1-02/probes/evidence/real_e2e/20261207T113449/real_e2e_result.json", "sha256": "78623ba705f0a2d57bbd89438f7f4e07223613afbca0c57ac47973d0bd0be311", "bytes": 19808, "kind": "evidence_binding_run", "summary": "绑定运行 11 checks 全过；内含 13 文件证据树 SHA manifest"},
+    {"path": "docs/implementation/U1-02/probes/evidence/real_e2e/20261207T113449/conversations/conv_d8cfd7862fe444f9879d31a6d5815411/tasks/ct_5a6b62f298874864/report.json", "sha256": "115c369bec3266348379f98bb8549dd78ab0ecf3f28bf3a138f828187737750a", "bytes": 3555, "kind": "real_artifact", "summary": "commerce 真实Report（同树 report.md/plan/decision/events/trace/charts/checkpoint.sqlite/checkpoint_reopen.json+任务/事件/links三库）"},
+    {"path": "docs/implementation/U1-02/execution_report.json", "sha256": "SELF(当前报告path-only不自指)", "bytes": null, "kind": "current_report"},
+    {"path": "docs/implementation/U1-02/execution_report.md", "sha256": "SELF_PAIR(path-only不自指)", "bytes": null, "kind": "current_report"}
+  ],
+  "source_evolution": {
+    "authorized_paths": [
+      {"path": "services/unified_tasks.py", "old": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a", "new": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a", "changed": false},
+      {"path": "services/unified_dispatcher.py", "old": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73", "new": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73", "changed": false},
+      {"path": "services/unified_commerce_adapter.py", "old": "16237db3fcde7add4f5822bc12eb768c44ff297e567a97ad2f8c95fa0efd10f7", "new": "d2ec8bff6a25365a58f315984f28c60f56bd262574f3d9f27eea6503beaa6fb4", "changed": true, "impact": "仅增 turn_budget_provider 注入缝与 _effective_runner 的 charged-planner 分支；无 provider 时行为等价已批版"}
+    ],
+    "untouched_approved_sources": "agent/unified/contract.py=7e4b8078…、__init__.py 未改（新模块直接 import，无包导出变更）；冻结179/五dirty/main_agent/原V1/正式cases/旧审批 645 baseline 双次 pass"
+  },
+  "commands": [
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-02/probes/probe_u1_02_policy_budget.py", "exit_code": 0, "checks": 16, "evidence": "probes/evidence/policy_budget_result.json", "iterations": "多次失败迭代（详见 failures F1-F6）后通过；最终绑定运行一次通过"},
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-02/probes/probe_u1_02_real_e2e.py", "exit_code": 0, "checks": 11, "evidence": "probes/evidence/real_e2e/20261207T113449/real_e2e_result.json", "runs": "共3次真实运行（全部证据目录持久保留，失败不删分母）：run1=20261207T113023（commerce成功；T2/T3/T4因分体工具超2聊天桶 BudgetExhausted——真实失败如实保留）；run2=20261207T113255（commerce+knowledge+supervisor路由成功；T3 真实 ReadTimeout 失败保留）；run3=20261207T113449（绑定，11/11 全过）"},
+    {"cmd": "python -X utf8 ops/dsh/u1_gate.py baseline", "exit_code": 0, "when": "turn开始+收口各一次", "stdout": "{\"baseline\": \"pass\", \"protected_files\": 645}"},
+    {"cmd": "pwsh Get-FileHash 全交付物+冻结件+审批件实算", "exit_code": 0, "result": "contract=7e4b8078…、commerce_model/worker 等冻结件与 baseline 一致、U1-01_review=a9f12ee7…、addendum=a61f3125… 全部无漂移"}
+  ],
+  "real_e2e_binding_run": {
+    "commerce": {"question": "2018年6月经营情况如何？", "task_id": "ct_5a6b62f298874864", "conversation_id": "conv_d8cfd7862fe444f9879d31a6d5815411", "state": "succeeded", "elapsed_s": 14.3, "result_ref": "probes/evidence/real_e2e/20261207T113449/conversations/conv_d8cfd7862fe444f9879d31a6d5815411/tasks/ct_5a6b62f298874864/report.json", "report_sha256": "115c369bec3266348379f98bb8549dd78ab0ecf3f28bf3a138f828187737750a", "planner_bucket": {"bucket": "commerce_analysis:ct_5a6b62f298874864", "used": 1, "limit": 2}, "ledger_reconcile": "charges==bucket_used==http尝试数"},
+    "knowledge": {"kb_version": "commerce-m5-kb-v1", "entry_count_total": 28, "answer_excerpt_ref": "result JSON turns.knowledge.answer（引用 method:m16_cohort_caliber / method:m15_representative_rule / method:monthly_catalog_boundary）", "chat_used": 2, "limit": 2},
+    "research": {"real_search": true, "real_fetch": true, "fetched_url": "http://www.revistaportuaria.com.br/noticia/data/2016", "status": 200, "retrieved_at_utc": "2026-12-07T03:35:51+00:00", "fetched_at_utc": "2026-12-07T03:35:57+00:00", "anti_fabrication_note": "模型如实声明：抓到的2016年档案页不得冒充2018年同期依据（时间字段分离+不虚称同期）", "chat_used": 2, "limit": 2},
+    "supervisor": {"routed": ["business_knowledge_agent"], "supervisor_chats": 2, "limit": 4, "answer_note": "真实路由+如实转述（margin_rate 无出处=如实说不编造）"}
+  },
+  "statistical_scope": {
+    "nf1_inheritance": "runtime/U1-01_statistical_scope_addendum.json（a61f3125…）已附并继承：A3 历史 4尝试/3成功 仅作者自报不可独立复核（留档可核1条 ct_10420614167e4e4b）；本轮不重述旧分母为成绩",
+    "turn5_new_real_runs_ledger": {
+      "e2e_runs": 3,
+      "task_submissions": 3,
+      "graph_succeeded": 3,
+      "graph_failed": 0,
+      "interrupted_unknown": 0,
+      "real_chat_http_attempts_charged": "逐笔见各 run JSON：run1≈8（knowledge2+research2+supervisor1+child2+commerce1）、run2≈8（commerce1+knowledge2+research2[含1笔真实ReadTimeout失败]+supervisor2+child2…以各JSON charges 为准）、run3=9（commerce1+knowledge2+research2+supervisor2+child2）；每笔扣账=每笔传输一一对应（机制探针E/G实证）",
+      "real_transport_failures": 1,
+      "real_transport_failure_detail": "run2 T3 research 首chat ReadTimeout(axonhub)——MODEL_UNAVAILABLE 如实保留；run3 同环节成功（新回合新预算，非隐藏重试）",
+      "pre_send_budget_rejections": "run1 3笔（分体工具超桶；设计缺陷已改组合工具，机制探针E实证拒绝零副作用零HTTP）",
+      "knowledge_lookups": 2, "web_searches": 2, "public_fetches": 2
+    },
+    "dev_vs_formal": "本轮全部为 dev 最小E2E；正式48例验收在 U1-07 对照冻结集执行；不冒充正式成绩"
+  },
+  "acceptance_gate_status": {
+    "meaning_note": "以下为本回合核验事实，供同一独立 Flash C 复审；非阶段审批，无自我pass。",
+    "三能力均真可调用": "pass（commerce真实Graph报告可核；knowledge真实KB 28条+registry 引用kb_version；research真实Tavily+抓取URL/时间；supervisor真实路由子能力）",
+    "允许名单父子全覆盖": "pass（父层3名硬名单+子层targets=()；机制探针A/B/D）",
+    "GP不可达": "pass（A：POLICY_REJECTED handler_called=False；GP零执行）",
+    "越权无真实IO": "pass（C：execute+task 双拦；金丝文件不存在；StateBackend虚拟默认断言）",
+    "预算在请求前生效": "pass（E/G：不可达端点+第3子任务/第5次分桶 拒绝零副作用零HTTP；扣账=传输逐笔对账）",
+    "无隐藏重试": "pass（传输 attempts=1；run2 ReadTimeout 未被自动重试掩盖，如实失败保留）",
+    "路由失败不伪装成功": "pass（run1/run2 失败如实记 fail 并保留；T4 路由成功与失败路径均有记录）"
+  },
+  "failures_and_repairs": [
+    {"id": "F1", "what": "探针/模块多次迭代失败：AIMessage tool_calls 需显式 content、ScriptedModel/UnifiedBoundedChatModel pydantic 未声明字段、AgentMiddleware 需 name/继承、task 工具需 description 形参", "fix": "逐项修复（均为新代码缺陷；不影响冻结面）", "result": "resolved"},
+    {"id": "F2", "what": "run1 T2/T3/T4：真实模型分两次调用不同工具导致 knowledge/research 桶(=2)耗尽 BudgetExhausted", "fix": "组合工具设计（knowledge_explain / web_research_pack 单调用含检索+registry / 搜索+抓取），使子层在契约桶限内收敛；run1 失败证据保留", "result": "resolved（设计适配，非放宽预算）"},
+    {"id": "F3", "what": "run2 T3：research 子层首chat真实 ReadTimeout(axonhub)", "fix": "不重试不掩盖（如实失败保留）；缩小工具返回体后 run3 新回合成功", "result": "真实失败保留+后续回合通过（非隐藏重试）"},
+    {"id": "F4", "what": "P2-G 首版会向真实端点发4笔真实调用（fixture 探针违背零外网意图）", "fix": "改实例级不可达 base_url（非类级补丁），4笔均为不可达端点传输失败（零外呼）；该4笔扣账已计", "result": "resolved"}
+  ],
+  "constraints_respected": {
+    "no_git_commit_push": true,
+    "no_dependency_or_global_config_change": true,
+    "no_service_restart_or_stop": true,
+    "no_frozen_source_edit": "contract/__init__/commerce_model/commerce_worker/commerce_tasks/645/正式cases 零字节改动（实核）",
+    "no_old_get_main_agent": true,
+    "no_second_budget_or_deadline_impl": "budget.py 仅复用契约 TurnBudget；TurnDeadline 为唯一 180s 时钟接线（常量=契约）",
+    "no_monkeypatch": "Commerce 有界传输经冻结子类+公开注入缝；无全局patch",
+    "no_secrets_output": true,
+    "no_advance_to_U1_03": true,
+    "evidence_preserved_no_rmtree": "三个 real_e2e 运行目录（含两次失败运行）全部持久保留"
+  },
+  "unfinished_and_next": [
+    "U1-03：多轮条件继承/澄清续接/会话持久化（completed上下文重启）",
+    "U1-04：数字/引用守卫（FactRef 全量）；U1-05：统一API/WS+NF2原因透出承接；U1-06：聊天页；U1-07：48例对照冻结集"
+  ],
+  "ready_for_review": true,
+  "ready_for_review_note": "全部新模块/探针/证据落盘并绑定实SHA；三项授权演进源（两项未改一项已改）均列入覆盖；统计口径承接 NF1；该状态仅为『可送同一独立审查』，不构成任何审查结论；不含任何需正式审批才能成立的自我pass",
+  "report_written_at_local": "2026-12-07T11:40:00+08:00",
+  "report_written_at_utc": "2026-12-07T03:40:00Z"
+}

@@ -1,0 +1,29 @@
+你是同一独立原生 DSH-flash session-a736fbed-11fa-490d-840c-f36d37b3afa3，上一审批已 CLOSED4。本轮预计 actual5，正式独立审批 U3-03。你不是作者，也不是唯一 Agent，不能改他人文件。作者已 CLOSED7 停写；源/报告精确绑定见末尾。
+
+先读 docs/implementation/runtime/u3_requests/U3-03_execute_task.txt、docs/implementation/U3-03/execution_report.json/.md、实际源码差异与真实请求/响应/报告。只允许写 docs/implementation/reviews/U3-03-review-1.json/.md 和 Temp/u3_review/U3-03/**。不改作者报告、生产源码、原48/scorer/645、旧审批、root台账。不 commit/push。
+
+独立核验：
+1. RT03 全期推断必须来自真实报告可验证的 query identity/固定参数/执行元数据/SQL，不能因缺月即判全期，也不能依赖外部未签名 plan 或用户题面。检查 fixed_params 只有 n、额外日期范围/过滤/嵌套月份/查询身份缺失或互相矛盾时的行为。月度/跨月/品类/单位/报告SHA防篡改仍有效。Top-N share 分母为完整总体，不能要求Top-N之和等于全额。独立SQL复算金额/占比，区分品类数与品类月行数（报告称1273个品类，须核实是否 COUNT(*) 月表行数）。
+2. M13 分子/有效配送日期分母/ratio类型与来源白名单、守恒、范围和月份必须完整绑定，不依赖M16字段。**按指标身份**强制来源验证：无component的M13 ratio改指 stats.decoy.rate 或 stats.cohort.m16_overall.rate_4dp 等非monthly路径也必须拒绝；不仅测带component的count。守卫不可因“不在当前生产输出面”就退回通用校验。合法M13/M16-only互不依赖无关字段，零分母如实不可用。
+3. 最终答复应与真实交付一致，不能把模型错误草稿当主文；失败/部分交付如实。混合请求除了经营数字，也必须真正回答研究问题，保留已验证研究事实、支持它们的URL/日期/时间适用范围，仅贴链接不能冒充研究正文已交付。纯知识/研究不误失败，不把现代来源泛称同期，不造因果结论，不扩大经营数字白名单。
+4. 真实 API 原始HTTP、SQLite任务/links/turns、报告与默认页面截图是否同一绑定版本；重复请求真正同task且无新增SQL/worker；生产运行前后SHA不变，取证脚本改版须据实区分。作者保留的失败/部分尝试不能覆盖。报告短SHA不是完整指纹，请实算全部。
+5. 至少独立跑新增10项+既有35项回归、一个作者未覆盖的边界（优先M13无component非monthly来源）、Doris只读SQL重算Top-N与M13及实际数据范围；作者真实页面充分一致时无需重新消耗模型。若需真实运行，仅自己8774及 Temp/u3_review/U3-03/**，不碰旧8772/Doris/RAG/DSH。运行 .venv/Scripts/python.exe -B -X utf8 ops/dsh/u3_gate.py，保护645与原始48保持不变。
+
+root代码初查疑点（你必须独立复现，不照抄结论）：_verify_m13_binding 在无component且source不以stats.monthly开头时直接return None；is_full_period_category_block目前仅n+列形状+无直接YYYY-MM判断；delivery_summary用数字替换混合主文且报告明确只保留来源脚注。这些若证实违反执行任务应列blocking fail，不能为了通过而自行改生产/扩大授权/降低验收。
+
+JSON至少stage=U3-03、review_id=U3-03-review-1、verdict、reviewer_session、actual_turn、producer_session、producer_actual_turn、report_sha256、checks（实际命令/结果路径）、blocking_findings、limitations、fingerprints（全部演进源、新测试/工具/证据/报告与你的独立输出）。实算哈希，不绑定可变root台账/latest指针，不自引用审批自身。MD与JSON一致。真实未通过就fail并列具体退修要求，保持同一审批者后续复核；不要更换模型逃避否决。
+
+只使用可用工具，禁止read_mcp_resource无效循环。完成停写CLOSED，root签收后才能推进U3-04。
+
+ROOT_VERIFIED_U3_03_BINDING
+{
+  "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+  "producer_actual_closed_turn": 7,
+  "report": "docs/implementation/U3-03/execution_report.json",
+  "report_sha256": "25bf8227c08e5a56d8fd61e332de47f27ee38b0cfa24868d7e97127035b6c84a",
+  "stopped_source_manifest": "docs/implementation/runtime/U3-03_review_stopped_candidate1/manifest.json",
+  "stopped_manifest_sha256": "1b7ad53a0d57e40d0e9cb7b85783869f6c6bda55a7d254326f7a345671d1d72a",
+  "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+  "expected_actual_review_turn": 5,
+  "prior_stage_complete": true
+}

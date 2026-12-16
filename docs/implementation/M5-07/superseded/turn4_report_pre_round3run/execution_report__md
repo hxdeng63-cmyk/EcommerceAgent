@@ -1,0 +1,49 @@
+# M5-07 turn4（round3 修复）执行报告
+
+- 生成（UTC）：2026-12-06T02:01:42+00:00；作者：整改生产集成作者（同一 session；非审批者；不自批；不写 reviews/global）
+- round3 授权：`docs/implementation/runtime/M5-07_repair_round3_authorization.json`（SHA 前16=`88eda45d55cd21e4…`）；**ready_for_review=false**；**FORBIDDEN（明令禁止；root 独立采用新 freeze 后另 turn 整轮 r3）**
+
+## 1. 逐 BF 回应（review-2）
+
+### BF-03_residual
+- 复审要求：F-08 共享栈真实健康/identity 证据；checks 由证据推导禁 proxy 硬编码；formal runner 与 harness 填充同源；不回填 r2
+- 已做：harness_v3 health_probe_v3（候选 CLOSED2 SHA=6986a0e6… 集成）：F-08 前后真实只读采样（Doris 批准视图 LIMIT 1 经 execute_approved+docker identity/StartedAt+端口owner；RAGFlow 容器 identity+API 端口+只读元数据 API）→ derive_checks 由证据推导，探针不可用=None（unknown 不冒充）；proxy 键改名 shared_files_unchanged 移入 real_guard_evidence（round2 诊断纪律）
+- 已做：finalize_shared_evidence 单一填充路径（harness_v3 提供；formal runner_v3 同源调用）——消除 r2『harness 有、formal runner 无』
+- 已做：runner_v3 F-08=run_f08_case_v3（pre→冻结 v2 run_f08_case_v2 原字节→post→证据推导），证据落 health_evidence/<case>/；措辞含『仅 kill 自有进程/前后可用/identity 与 StartedAt 一致/pointer 字节不变/单样本不证全时连续』
+- 已做：不回填 r2：r2 F-08 fail 原样保留
+- 证据：候选 F08 selftest 12/12（CLOSED2，0模型）+ 集成后 probe 真实采样冒烟（Doris SELECT 批准视图 250ms ok/容器 3 个/RAGFlow 元数据 200/pointer 5 文件/derive 全 true——health_probe_integration_smoke.json）+ 离线回放单测
+
+### BF-04
+- 复审要求：prompt 新版显式非ready合法形状（哨兵 intent+非null chain+rejected_reason取值域），不改 validation/expected，无 case 路由
+- 已做：prompt v3 规则 8+chain 硬性形状（候选 21/21 离线真实接口检查复用；集成收窄规则8 params 行=clarify 保留用户明示且链支持过滤字段，与 anchor 降级既有行为一致，避免过度禁止破坏 7/8 负例既有合法形状）；planner L306-308 哨兵降级既有路径闭环，生产零代码改动
+- 已做：真实模型端到端预检 P1：generic 不支持业务 → status=unsupported/intent="unsupported"/chain=monthly_ops/rejected_reason=UNSUPPORTED_INTENT 全过
+
+### BF-05
+- 复审要求：prompt 显式链条件字段形状（monthly 禁 compare；logistics 必 compare/needs_reviews；key/months 互斥），真实模型自行输出，无 NL 路由
+- 已做：prompt v3 规则 9+形状表（与契约 L210-216/L193-194 逐条对应；policy_v3 文本核验 failclosed）；候选 C2/C3/C4/C6/C7/C11 机械反例全过
+- 已做：真实模型端到端预检 P2：generic 双月金额对比 → ready month_pair_compare 且 params 无 compare/needs_reviews/metrics_logistics，真实 Doris 执行 complete_verified
+
+## 2. 实现与验证
+
+- 新层：见 artifact_index（prompt v3/policy_v3/production_v3/launcher_v3/harness_v3×2/runner_v3×2/round3 freeze+validator/tests/新文档）
+- 最小组合：production_runner_v3 把真实 v3 planner 传入已采用 surface_v2.production_runner_v2 公开 planner= 接缝；cohort_fns_v2 全套统计/图表/Delta/MD 函数对象同一性单测实证（零复制零改数零 override）
+- notdone（如实）：repair 反馈文本写入 planner_trace 可观测性：需要改旧 planner.py（冻结130）——按授权边界 notdone，不扩大范围
+- 单测 **66/66**（新 10+既有 56）；round3 validator **1604 检查 0 失败**；adopted130/f68f76 零漂移；旧面字节零改动
+- 真实模型预检 **2/2**（P1 哨兵信封 task=failed；P2 monthly 无 compare task=succeeded；generic 问句非正式成绩）
+- F-08 健康探针集成冒烟：Doris 批准视图 SELECT ok（250ms）/RAGFlow 元数据 200/pointer 5 文件
+
+## 3. 冻结（新命名空间）
+
+- `evaluation/commerce/round3/freeze_manifest.json`：**159 文件**/5 层（sealed_at=2026-12-06T01:59:19+00:00）；adopted130 全量基线零漂移；validator 1604 检查全过；待 root 独立采用
+
+## 4. r2 结果透明保留
+
+- 23/24 correct（≥22 达标）+ 零 wrong-success——不以此推 MVP 通过；7/8（O-03 fail：模型两次非法非ready形状——本轮 BF-04 修复面）；7/8（F-08 fail：共享栈健康证据缺失+runner 登记缺口——本轮 BF-03 修复面）；failed（monthly 携 compare 被gate拒——本轮 BF-05 修复面）；raw/score 原字节不动；不以单项达标代替终审
+
+## 5. 待 root
+
+- 独立采用 round3 新 freeze（evaluation/commerce/round3/freeze_manifest.json）
+- 采用后派 turn5 整轮 r3（run_formal40_v3；新 run_id/同 40 原题/真实模型）
+- 通过所有门禁后同一 flash（review-2 作者）复审 review-3；未达仍继续
+
+*本 MD 由 tools/gen_report_v8.py 从 execution_report.json 同一 JSON 机械渲染；生成时刻 2026-12-06T02:01:42+00:00。*

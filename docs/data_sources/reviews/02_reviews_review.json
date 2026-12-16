@@ -1,0 +1,1088 @@
+{
+  "item_id": "DS-02",
+  "verdict": "pass",
+  "current_review_id": "DS-02-review-2",
+  "review_history": [
+    {
+      "review_id": "DS-02-review-1",
+      "item_id": "DS-02",
+      "reviewer": "/root/approve_02_reviews",
+      "reviewer_role": "独立真实性审批者，未参与采集和加工",
+      "review_date": "2026-12-02T15:38:10+08:00",
+      "verdict": "fail",
+      "policy": "docs/data_sources/review_policy.md",
+      "scope": "第02项实际提交的来源、内容、加工、关联、关键统计及正式说明真实性；不扩为未来所有异常分支、安全审计、许可无限授权或下游入库验收。",
+      "method": "Independent standard-library csv strict parsing, Decimal aggregation, datetime.fromisoformat, counters/sets; streamed full JSONL and map in lockstep with source; no executor functions imported; no submitted files written.",
+      "subchecks": {
+        "official_source_and_review_csv": "pass",
+        "six_input_integrity_and_join_keys": "pass",
+        "full_record_transform_and_lineage": "pass",
+        "review_key_and_nonunique_review_id_preservation": "pass",
+        "items_no_fanout_and_decimal": "pass",
+        "timestamps_and_derived_timeliness": "pass",
+        "reported_numeric_counts": "pass",
+        "qa_samples": "pass",
+        "submitted_metadata_no_credentials": "pass",
+        "DS01_protected_files": "pass",
+        "formal_document_statistical_interpretation": "fail",
+        "formal_document_quality_count_claim": "fail"
+      },
+      "verification": {
+        "strict_json": "全量JSONL/映射/样本/报告/catalog严格解析，拒绝重复对象键与NaN/Infinity，0错误。",
+        "full_comparison": {
+          "source_rows": 99224,
+          "output_rows": 99224,
+          "mapping_rows": 99224,
+          "unique_output_review_keys": 99224,
+          "unique_mapping_review_keys": 99224,
+          "mismatches": {},
+          "fields": "从源逐记录重建review_key、源ID、评分/标记、两评价时间、清洗脱敏文本、待加工null、重复/关联标记、四订单日期、客户三字段、seller/product/category列表、items数量、Decimal金额、自然日delay及小时duration；映射重算序号和ID。所有动态字段0差异。",
+          "raw_text_to_model": "未将190MB全文或批量原始评论送入模型，只输出汇总与少量日期样本。"
+        },
+        "report_catalog_numeric_checks": {
+          "checks": 51,
+          "all_match": true,
+          "fields": [
+            "cleaning.total_review_rows",
+            "cleaning.output_rows",
+            "cleaning.text",
+            "cleaning.pii.occurrences_masked",
+            "cleaning.pii.rows",
+            "cleaning.score.distribution",
+            "cleaning.duplicates.review_id_distinct",
+            "cleaning.duplicates.rows_with_duplicated_review_id",
+            "cleaning.duplicates.distinct_duplicated_review_ids",
+            "cleaning.duplicates.review_ids_spanning_multiple_orders",
+            "cleaning.duplicates.review_id_conflict_groups_same_id_diff_content",
+            "cleaning.duplicates.fully_duplicated_rows_identical_all_columns",
+            "cleaning.timestamps.creation",
+            "cleaning.timestamps.answer",
+            "joins.orders.distinct_order_id_in_reviews",
+            "joins.orders.rows_order_matched",
+            "joins.orders.rows_order_unmatched",
+            "joins.orders.orders_total",
+            "joins.orders.orders_without_items",
+            "joins.orders.customer_unmatched_rows",
+            "joins.items_aggregation.orders_with_items",
+            "joins.items_aggregation.item_rows_consumed",
+            "joins.items_aggregation.max_item_rows_per_order",
+            "joins.items_aggregation.multi_seller_orders",
+            "joins.items_aggregation.reviews_on_multi_seller_orders",
+            "joins.categories.gap",
+            "joins.timeliness.delay_calendar_days_computed",
+            "joins.timeliness.delay_calendar_days_null_missing_endpoint",
+            "joins.timeliness.duration_hours_computed",
+            "joins.timeliness.duration_hours_null_missing_endpoint",
+            "outputs.inventory.qa_samples.jsonl",
+            "outputs.inventory.review_key_source_map.jsonl",
+            "outputs.inventory.reviews_context.jsonl",
+            "outputs.inventory.acquisition.json",
+            "outputs.inventory.kaggle_api_view.json",
+            "outputs.inventory.kaggle_page.html",
+            "catalog.source_rows",
+            "catalog.output_rows",
+            "catalog.text_presence.rows_with_title",
+            "catalog.text_presence.rows_with_message",
+            "catalog.text_presence.rows_both_missing",
+            "catalog.coverage.rows_order_matched",
+            "catalog.coverage.rows_order_unmatched",
+            "catalog.coverage.distinct_order_id_in_reviews",
+            "catalog.coverage.orders_without_items",
+            "catalog.coverage.orders_with_items",
+            "catalog.coverage.item_rows_consumed",
+            "catalog.coverage.max_item_rows_per_order",
+            "catalog.coverage.multi_seller_orders",
+            "catalog.coverage.reviews_on_multi_seller_orders",
+            "catalog.coverage.category_translation_gap_orders"
+          ]
+        },
+        "qa": "12条样本均与独立按源顺序确定的6完整上下文+4多商家+2空文本及200字符截断规则一致；主文本未截断。",
+        "reproducibility": "未执行会重写提交的--validate-only。以独立标准库重建全量期望值并比对现有提交；review_key按源hash+逻辑序号全量重算一致，脚本无随机步骤。",
+        "time_contract": "源/实际提交无非法时间；缺失日期及缺端点派生值均正确NULL。没有独立逐行时间flag不单独构成失败；R2仅针对未交付计数的正式声明。",
+        "unprocessed_fields": "translation/topics/complaint_category全量明确null；空正文=null且has_message=false，无中性情感伪标签。多商家/多品类只作订单背景，未归责。",
+        "metadata_credentials": "对3个metadata文件进行内容和签名/凭据模式检查，未发现临时签名值、Authorization/API token、私钥。页面字体/缩略图/统计/版本的普通静态URL参数存在，不当成临时凭据。"
+      },
+      "inputs": {
+        "reviews": {
+          "path": "big_data/olist_order_reviews_dataset.csv",
+          "bytes": 14451670,
+          "sha256": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+          "columns": [
+            "review_id",
+            "order_id",
+            "review_score",
+            "review_comment_title",
+            "review_comment_message",
+            "review_creation_date",
+            "review_answer_timestamp"
+          ],
+          "rows_excluding_header": 99224
+        },
+        "orders": {
+          "path": "big_data/olist_orders_dataset.csv",
+          "bytes": 17654914,
+          "sha256": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+          "columns": [
+            "order_id",
+            "customer_id",
+            "order_status",
+            "order_purchase_timestamp",
+            "order_approved_at",
+            "order_delivered_carrier_date",
+            "order_delivered_customer_date",
+            "order_estimated_delivery_date"
+          ],
+          "rows_excluding_header": 99441
+        },
+        "customers": {
+          "path": "big_data/olist_customers_dataset.csv",
+          "bytes": 9033957,
+          "sha256": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+          "columns": [
+            "customer_id",
+            "customer_unique_id",
+            "customer_zip_code_prefix",
+            "customer_city",
+            "customer_state"
+          ],
+          "rows_excluding_header": 99441
+        },
+        "order_items": {
+          "path": "big_data/olist_order_items_dataset.csv",
+          "bytes": 15438671,
+          "sha256": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+          "columns": [
+            "order_id",
+            "order_item_id",
+            "product_id",
+            "seller_id",
+            "shipping_limit_date",
+            "price",
+            "freight_value"
+          ],
+          "rows_excluding_header": 112650
+        },
+        "products": {
+          "path": "big_data/olist_products_dataset.csv",
+          "bytes": 2379446,
+          "sha256": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+          "columns": [
+            "product_id",
+            "product_category_name",
+            "product_name_lenght",
+            "product_description_lenght",
+            "product_photos_qty",
+            "product_weight_g",
+            "product_length_cm",
+            "product_height_cm",
+            "product_width_cm"
+          ],
+          "rows_excluding_header": 32951
+        },
+        "category_translation": {
+          "path": "big_data/product_category_name_translation.csv",
+          "bytes": 2613,
+          "sha256": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278",
+          "columns": [
+            "product_category_name",
+            "product_category_name_english"
+          ],
+          "rows_excluding_header": 71
+        }
+      },
+      "source_join_key_integrity": {
+        "orders": {
+          "key": "order_id",
+          "rows": 99441,
+          "distinct": 99441,
+          "missing": 0,
+          "duplicate_key_groups": 0
+        },
+        "customers": {
+          "key": "customer_id",
+          "rows": 99441,
+          "distinct": 99441,
+          "missing": 0,
+          "duplicate_key_groups": 0
+        },
+        "products": {
+          "key": "product_id",
+          "rows": 32951,
+          "distinct": 32951,
+          "missing": 0,
+          "duplicate_key_groups": 0
+        },
+        "category_translation": {
+          "key": "product_category_name",
+          "rows": 71,
+          "distinct": 71,
+          "missing": 0,
+          "duplicate_key_groups": 0
+        }
+      },
+      "recomputed": {
+        "source_review_rows": 99224,
+        "output_rows": 99224,
+        "mapping_rows": 99224,
+        "unique_output_review_keys": 99224,
+        "unique_mapping_review_keys": 99224,
+        "text_presence": {
+          "rows_with_title": 11566,
+          "rows_with_message": 40950,
+          "rows_both_missing": 56537
+        },
+        "pii_occurrences": {
+          "url": 3,
+          "email": 0,
+          "cpf": 0,
+          "phone": 5
+        },
+        "pii_rows": 6,
+        "pii_source_ordinals": [
+          25360,
+          44823,
+          77494,
+          85634,
+          94811,
+          96872
+        ],
+        "score_distribution": {
+          "1": 11424,
+          "2": 3151,
+          "3": 8179,
+          "4": 19142,
+          "5": 57328
+        },
+        "score_status": {
+          "valid": 99224,
+          "missing": 0,
+          "invalid": 0
+        },
+        "duplicates": {
+          "review_id_distinct": 98410,
+          "rows_with_duplicated_review_id": 1603,
+          "distinct_duplicated_review_ids": 789,
+          "review_ids_spanning_multiple_orders": 789,
+          "review_id_conflict_groups_same_id_diff_content": 789,
+          "fully_duplicated_rows_identical_all_columns": 0
+        },
+        "review_timestamps": {
+          "creation": {
+            "valid": 99224,
+            "missing": 0,
+            "invalid": 0
+          },
+          "answer": {
+            "valid": 99224,
+            "missing": 0,
+            "invalid": 0
+          }
+        },
+        "source_order_timestamps": {
+          "order_purchase_timestamp": {
+            "valid": 99441,
+            "missing": 0,
+            "invalid": 0
+          },
+          "order_delivered_carrier_date": {
+            "valid": 97658,
+            "missing": 1783,
+            "invalid": 0
+          },
+          "order_delivered_customer_date": {
+            "valid": 96476,
+            "missing": 2965,
+            "invalid": 0
+          },
+          "order_estimated_delivery_date": {
+            "valid": 99441,
+            "missing": 0,
+            "invalid": 0
+          }
+        },
+        "review_context_timestamps": {
+          "order_purchase_timestamp": {
+            "valid": 99224,
+            "missing": 0,
+            "invalid": 0
+          },
+          "order_delivered_carrier_date": {
+            "valid": 97468,
+            "missing": 1756,
+            "invalid": 0
+          },
+          "order_delivered_customer_date": {
+            "valid": 96359,
+            "missing": 2865,
+            "invalid": 0
+          },
+          "order_estimated_delivery_date": {
+            "valid": 99224,
+            "missing": 0,
+            "invalid": 0
+          }
+        },
+        "record_time_missing_invalid_flag_keys": [],
+        "joins": {
+          "order_matched": 99224,
+          "customer_matched": 99224,
+          "review_rows_without_items": 759,
+          "order_unmatched": 0,
+          "customer_unmatched": 0
+        },
+        "distinct_review_order_ids": 98673,
+        "orders_total": 99441,
+        "orders_without_items": 775,
+        "orders_with_items": 98666,
+        "item_rows": 112650,
+        "max_item_rows_per_order": 21,
+        "multi_seller_orders_total": 1278,
+        "multi_seller_orders_with_reviews": 1264,
+        "multi_seller_orders_review_count_distribution": {
+          "0": 14,
+          "1": 1251,
+          "2": 12,
+          "3": 1
+        },
+        "reviews_on_multi_seller_orders": 1278,
+        "multi_category_orders_total": 727,
+        "reviews_on_multi_category_orders": 732,
+        "category_translation_gap_orders_in_output": 22,
+        "category_translation_gap_review_rows": 22,
+        "review_rows_with_items_and_no_category": 1388,
+        "items_missing_product": 0,
+        "items_missing_category": 1603,
+        "item_money_quality": {
+          "price": {
+            "valid": 112650
+          },
+          "freight_value": {
+            "valid": 112650
+          }
+        },
+        "timeliness": {
+          "delay_computed": 96359,
+          "duration_computed": 96359,
+          "delay_null": 2865,
+          "duration_null": 2865
+        },
+        "qa_rows": 12,
+        "qa_counts": {
+          "valid_full_context": 6,
+          "multi_seller_order_no_fanout": 4,
+          "empty_text_not_neutral": 2
+        },
+        "time_samples": [
+          {
+            "source_ordinal": 0,
+            "purchase": "2018-01-11 15:30:49",
+            "delivered": "2018-01-17 18:42:41",
+            "estimated": "2018-02-02 00:00:00",
+            "delay_calendar_days": -16,
+            "duration_hours": 147.198
+          },
+          {
+            "source_ordinal": 1,
+            "purchase": "2018-02-28 12:25:19",
+            "delivered": "2018-03-09 23:17:20",
+            "estimated": "2018-03-14 00:00:00",
+            "delay_calendar_days": -5,
+            "duration_hours": 226.867
+          },
+          {
+            "source_ordinal": 2,
+            "purchase": "2018-02-03 09:56:22",
+            "delivered": "2018-02-16 17:28:48",
+            "estimated": "2018-03-09 00:00:00",
+            "delay_calendar_days": -21,
+            "duration_hours": 319.541
+          }
+        ],
+        "first_review_ordinal_with_no_items": 305
+      },
+      "official_evidence": {
+        "checked_at": "2026-12-02T15:36:41.954846+08:00",
+        "authentication": "anonymous; new requests.Session per endpoint; trust_env=False; no auth or supplied cookies",
+        "page": {
+          "requested_url": "https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce",
+          "status_code": 200,
+          "final_url_host": "www.kaggle.com",
+          "final_url_path": "/datasets/olistbr/brazilian-ecommerce",
+          "final_url_query_keys": [],
+          "response_headers": {
+            "Content-Type": "text/html; charset=utf-8",
+            "Date": "Wed, 02 Dec 2026 07:36:43 GMT"
+          },
+          "bytes": 13410,
+          "sha256": "545d279c3dcc616030444d8ea4f3e06f6a63714263dd401269596ff2be87960d",
+          "jsonld_selected": [
+            {
+              "@type": "Dataset",
+              "name": "Brazilian E-Commerce Public Dataset by Olist",
+              "url": "https://www.kaggle.com/olistbr/brazilian-ecommerce",
+              "version": 2,
+              "license": {
+                "@type": "CreativeWork",
+                "name": "CC BY-NC-SA 4.0",
+                "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+              },
+              "identifier": [
+                "55151"
+              ],
+              "creator": {
+                "@type": "Organization",
+                "name": "Olist",
+                "url": "https://www.kaggle.com/organizations/olistbr",
+                "image": "https://storage.googleapis.com/kaggle-organizations/1942/thumbnail.png?r=51"
+              },
+              "dateModified": "2021-10-01T19:08:27.97Z"
+            }
+          ]
+        },
+        "api": {
+          "requested_url": "https://www.kaggle.com/api/v1/datasets/view/olistbr/brazilian-ecommerce",
+          "status_code": 200,
+          "final_url_host": "www.kaggle.com",
+          "final_url_path": "/api/v1/datasets/view/olistbr/brazilian-ecommerce",
+          "final_url_query_keys": [],
+          "response_headers": {
+            "Content-Type": "application/json",
+            "Date": "Wed, 02 Dec 2026 07:36:43 GMT"
+          },
+          "bytes": 17017,
+          "sha256": "f40bdac169aedcc4aec617318cfdf4d77d89c6500706436bd40459a302e0d0cb",
+          "selected_fields": {
+            "title": "Brazilian E-Commerce Public Dataset by Olist",
+            "id": 55151,
+            "ref": "olistbr/brazilian-ecommerce",
+            "currentVersionNumber": 2,
+            "lastUpdated": "2021-10-01T19:08:27.97Z",
+            "licenseName": "CC BY-NC-SA 4.0",
+            "ownerName": "Olist",
+            "ownerRef": "olistbr",
+            "creatorName": "Francisco Magioli",
+            "totalBytes": 126186995
+          },
+          "selected_fields_equal_saved": true
+        },
+        "reviewer_optional_single_review_csv_comparison": {
+          "checked_at": "2026-12-02T15:37:26.658381+08:00",
+          "requested_url": "https://www.kaggle.com/api/v1/datasets/download/olistbr/brazilian-ecommerce/olist_order_reviews_dataset.csv?datasetVersionNumber=2",
+          "purpose": "Optional independent content-level comparison of review CSV only; no other table downloaded",
+          "raw_response_persisted": false,
+          "status_code": 200,
+          "final_url_host": "storage.googleapis.com",
+          "final_url_path": "/kaggle-data-sets/55151/2669146/compressed/olist_order_reviews_dataset.csv.zip",
+          "final_url_query_keys": [
+            "X-Goog-Algorithm",
+            "X-Goog-Credential",
+            "X-Goog-Date",
+            "X-Goog-Expires",
+            "X-Goog-Signature",
+            "X-Goog-SignedHeaders"
+          ],
+          "download_bytes": 6733913,
+          "download_sha256": "b80140077dd7b008eb456047326264a21e1cedea8fba7243497cbd671891efe2",
+          "archive_members": [
+            "olist_order_reviews_dataset.csv"
+          ],
+          "csv_bytes": 14451670,
+          "csv_sha256": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+          "equals_local_bytes": true,
+          "local_csv_sha256": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+          "columns": [
+            "review_id",
+            "order_id",
+            "review_score",
+            "review_comment_title",
+            "review_comment_message",
+            "review_creation_date",
+            "review_answer_timestamp"
+          ],
+          "official_rows_excluding_header": 99224,
+          "logical_header_and_records_equal": true,
+          "logical_row_differences": 0
+        },
+        "saved_metadata_evidence": [
+          {
+            "path": "data/processed/olist_reviews/metadata/acquisition.json",
+            "bytes": 740,
+            "sha256": "461166ee179a943a6a3e00b6703487cf90a959b4a9ed57bad4b98f31e631309b",
+            "credential_pattern_hits": {
+              "gcs_signature": 0,
+              "aws_signature": 0,
+              "private_key": 0,
+              "authorization_bearer": 0,
+              "api_key_value": 0
+            },
+            "url_query_parameter_names": {}
+          },
+          {
+            "path": "data/processed/olist_reviews/metadata/kaggle_api_view.json",
+            "bytes": 17017,
+            "sha256": "6b8509925f51ef8cf8a7594a9e8661a0e1b012f95b485eef24eec6c50cc10422",
+            "credential_pattern_hits": {
+              "gcs_signature": 0,
+              "aws_signature": 0,
+              "private_key": 0,
+              "authorization_bearer": 0,
+              "api_key_value": 0
+            },
+            "url_query_parameter_names": {
+              "storage.googleapis.com": [
+                "t"
+              ]
+            }
+          },
+          {
+            "path": "data/processed/olist_reviews/metadata/kaggle_page.html",
+            "bytes": 13595,
+            "sha256": "dc1e7544d6bc5cbe168031a6463e12334b45ddefe007234a6cbf2ef6004b00ad",
+            "credential_pattern_hits": {
+              "gcs_signature": 0,
+              "aws_signature": 0,
+              "private_key": 0,
+              "authorization_bearer": 0,
+              "api_key_value": 0
+            },
+            "url_query_parameter_names": {
+              "fonts.googleapis.com": [
+                "display",
+                "family"
+              ],
+              "www.google.com": [
+                "render"
+              ],
+              "www.googletagmanager.com": [
+                "id"
+              ],
+              "storage.googleapis.com": [
+                "r",
+                "t"
+              ],
+              "www.kaggle.com": [
+                "datasetVersionNumber"
+              ]
+            }
+          }
+        ],
+        "acquisition_boundary": "执行者本项未下载完整数据集，输入为用户已有九表中的六表并锁hash。审批者额外独立比对仅是官方评论单文件，与本地评论CSV逐字节相同；不声称其余五表或九表已比对官方新下载。",
+        "response_persistence": "审批者新取响应只在内存使用，保存hash、稳定字段和安全URL主机/路径/参数名；不复制长原始元数据，不持久化临时签名值。提交原metadata用路径/hash引用。",
+        "license": {
+          "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+          "checked": "官方页面JSON-LD与view API均标CC BY-NC-SA 4.0；Creative Commons deed与文档署名（许可链接/改动说明）、非商业、改编再分发相同许可记录一致。具体用途需分别核验，无无限授权保证。"
+        }
+      },
+      "reviewed_file_fingerprints": [
+        {
+          "path": "data/processed/olist_reviews/metadata/acquisition.json",
+          "bytes": 740,
+          "sha256": "461166ee179a943a6a3e00b6703487cf90a959b4a9ed57bad4b98f31e631309b"
+        },
+        {
+          "path": "data/processed/olist_reviews/metadata/kaggle_api_view.json",
+          "bytes": 17017,
+          "sha256": "6b8509925f51ef8cf8a7594a9e8661a0e1b012f95b485eef24eec6c50cc10422"
+        },
+        {
+          "path": "data/processed/olist_reviews/metadata/kaggle_page.html",
+          "bytes": 13595,
+          "sha256": "dc1e7544d6bc5cbe168031a6463e12334b45ddefe007234a6cbf2ef6004b00ad"
+        },
+        {
+          "path": "data/processed/olist_reviews/qa_samples.jsonl",
+          "bytes": 24592,
+          "sha256": "52f5c9c623793a061c1122ae65692e5ca5a4bd6a0c9ed6e45626f0592a978a44"
+        },
+        {
+          "path": "data/processed/olist_reviews/review_key_source_map.jsonl",
+          "bytes": 19732863,
+          "sha256": "8b8095fbe1d7206a35ad6bd7f35242b0aeff94d649534e715cb7d67a2a84a85b"
+        },
+        {
+          "path": "data/processed/olist_reviews/reviews_context.jsonl",
+          "bytes": 190333318,
+          "sha256": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50"
+        },
+        {
+          "path": "data/processed/olist_reviews/validation_report.json",
+          "bytes": 17556,
+          "sha256": "bd03df68f70fb885decbeabb19f0d2cc1e3f0cf47da88a7d74896a0e80898142"
+        },
+        {
+          "path": "scripts/data_collection/02_reviews.py",
+          "bytes": 34260,
+          "sha256": "587828166e162f1835a4d4c1b87f72ee9f36a8488161d94cf30406de4b2cac4c"
+        },
+        {
+          "path": "docs/data_sources/items/02_reviews.md",
+          "bytes": 8744,
+          "sha256": "9a8d8b65c6477f56c9e57128974cf1f56a1e79653cc778a63c72ae0aea93ff81"
+        }
+      ],
+      "catalog_DS02_canonical_json_sha256": "9c28211ec6d0096aac9f5b45b1096c804e0346529ed1ccd3013fe55911682000",
+      "DS01_protection": {
+        "baseline_review": "DS-01-review-3",
+        "baseline_record": "docs/data_sources/reviews/01_marketing_funnel_review.json",
+        "baseline_record_sha256": "2ade88116e0a723a624579b77186e0ccc4be56baf67c229a5368b7c8cda0042d",
+        "all_13_protected_files_unchanged": true,
+        "checks": [
+          {
+            "path": "data/external/olist_marketing_funnel/extracted/olist_closed_deals_dataset.csv",
+            "bytes": 171352,
+            "sha256": "1433f402d8fff00ca167579de641d9525f6e846368958c166f699ef1b0c31f3d",
+            "matches_DS01_final_review": true
+          },
+          {
+            "path": "data/external/olist_marketing_funnel/extracted/olist_marketing_qualified_leads_dataset.csv",
+            "bytes": 703836,
+            "sha256": "5537753b7549ce4068e52e2402c29f2773c5375fc0575520ae8f3f301f666573",
+            "matches_DS01_final_review": true
+          },
+          {
+            "path": "data/external/olist_marketing_funnel/metadata/archive_listing.json",
+            "bytes": 159,
+            "sha256": "f6f0eae10ffdeb803a3c4d6e18e2b68e1f2e188da5aca8e9bc84f282c236b017",
+            "matches_DS01_final_review": true
+          },
+          {
+            "path": "data/external/olist_marketing_funnel/metadata/download_http_headers.json",
+            "bytes": 1375,
+            "sha256": "d7c0dcf7cf0fcc6644effd116db0402a95223e51f2813a824edbd932029e481c",
+            "matches_DS01_final_review": true
+          },
+          {
+            "path": "data/external/olist_marketing_funnel/metadata/kaggle_api_view.json",
+            "bytes": 11920,
+            "sha256": "78352ad314ba56c8ed3ddb852836a11e9638ee1e81a5de8fba4485e0225e4827",
+            "matches_DS01_final_review": true
+          },
+          {
+            "path": "data/external/olist_marketing_funnel/metadata/kaggle_page.html",
+            "bytes": 12849,
+            "sha256": "3c1c5b6c06049254116e977bebe07b114981cea2a15e33ba5d4db13503192192",
+            "matches_DS01_final_review": true
+          },
+          {
+            "path": "data/external/olist_marketing_funnel/raw/marketing-funnel-olist.zip",
+            "bytes": 284562,
+            "sha256": "d476efe8d16ab267ce10535859ed3dd2d6e186bbb50c9d405a1e7bc05c200171",
+            "matches_DS01_final_review": true
+          },
+          {
+            "path": "data/external/olist_marketing_funnel/validation_report.json",
+            "bytes": 22206,
+            "sha256": "ef28b9358cd2624bc06c34ad748d9d2bb664827476c2fde162ca7406335570ba",
+            "matches_DS01_final_review": true
+          },
+          {
+            "path": "scripts/data_collection/01_marketing_funnel.py",
+            "bytes": 49546,
+            "sha256": "c6fbdaf0fe1cc1c2e4a45e5b41a3438bcac2088466a55ad067f88fccfaa22462",
+            "matches_DS01_final_review": true
+          },
+          {
+            "path": "docs/data_sources/items/01_marketing_funnel.md",
+            "bytes": 14765,
+            "sha256": "0352e97da6eecf4bf1d5e674e8ddc97832bf60e1e587b772a84daa70874ef109",
+            "matches_DS01_final_review": true
+          },
+          {
+            "path": "big_data/olist_sellers_dataset.csv",
+            "bytes": 174703,
+            "sha256": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+            "matches_DS01_final_review": true
+          },
+          {
+            "path": "big_data/olist_order_items_dataset.csv",
+            "bytes": 15438671,
+            "sha256": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+            "matches_DS01_final_review": true
+          },
+          {
+            "path": "big_data/olist_orders_dataset.csv",
+            "bytes": 17654914,
+            "sha256": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+            "matches_DS01_final_review": true
+          }
+        ],
+        "note": "共享catalog新增DS-02，不因整文件hash变化推翻DS-01。未重审DS-01全数据。"
+      },
+      "remaining_blocking_findings": [
+        {
+          "id": "R1",
+          "severity": "blocking",
+          "location": "docs/data_sources/items/02_reviews.md:62",
+          "observed": "“1,278个多商家订单、其上1,278评论”不能解读成“每单一评”：实际14单无评、1,251单1评、12单2评、1单3评，有评订单1,264。",
+          "required_fix": "删除“每单一评”，写清两个1,278分母不同；无扇出按每条源评论/review_key一行证明。主JSONL/映射/金额/时效正确，无需重做。"
+        },
+        {
+          "id": "R2",
+          "severity": "blocking",
+          "location": "docs/data_sources/items/02_reviews.md:49",
+          "observed": "文档声称4订单时间列缺失/非法“按列计数”，但局部_c被丢弃，正式报告只交付评价时间及派生时效计数。NULL实际正确，无非法日期。",
+          "required_fix": "最小可把说明改成实际交付范围：订单缺失日期置NULL；当前台账只列评价时间与派生时效计数。或在报告补交真实订单日期逐列计数并同步脚本/说明。不要求新增逐行flag，原任务允许NULL。"
+        }
+      ],
+      "no_other_blocking_findings": true,
+      "minimum_resubmission": "修正文档R1/R2；若选择补交时间逐列计数则同步报告/脚本/说明。旧审批保留。主JSONL、映射和原输入hash不变时复审只核对改动及新增汇总，无需再处理190MB。",
+      "boundary": "当前fail仅针对两处实际正式说明失真；已过检查在相应文件hash不变时可复用。最终pass前不得启动03。",
+      "reviewer_writes_only": [
+        "docs/data_sources/reviews/02_reviews_review.md",
+        "docs/data_sources/reviews/02_reviews_review.json"
+      ]
+    },
+    {
+      "review_id": "DS-02-review-2",
+      "item_id": "DS-02",
+      "reviewer": "dsh-flash / native flash (session-cb29e111-7926-459f-96d0-f8ee600fce68)",
+      "reviewer_role": "独立真实性审批 subagent；未参与采集、加工或退修（采集/检索/退修由 dsh-pro 承担，root 协调与放行）",
+      "reviewer_channel": "native flash，沿用 yijing 绑定 MiniMax-M3.1-Flash（据 HANDOFF.md:35 对本次第 02 项复审派发的记载）",
+      "reviewer_session_id": "session-cb29e111-7926-459f-96d0-f8ee600fce68",
+      "reviewer_job_id": "hub-2-mx603tva",
+      "reviewer_job_id_provenance": "root HANDOFF.md:35 记载的本次复审派发 job；会话标识与本进程 DSH_SESSION_ID 环境变量一致",
+      "review_date": "2026-12-02T18:50:06+08:00",
+      "verdict": "pass",
+      "policy": "docs/data_sources/review_policy.md",
+      "scope": "第02项增量真实性复审：初审锁定项未变核对 + R1/R2 退修修正的源级独立重算与产物级复核；不重做190MB全量验证，不扩为未来异常分支/安全审计/下游入库验收，不涉及第03项。",
+      "method": "Independent standard-library csv strict parsing, defaultdict/set aggregation, datetime.fromisoformat classification; streamed aggregate verification of delivered JSONL artifacts; script read-only review (never executed); SHA256 recomputed for every in-scope file; no executor functions imported; no submitted file written; no 190MB text sent to the model; temp verification scripts written only to the system temp dir.",
+      "subchecks": {
+        "locked_artifacts_unchanged": "pass",
+        "R1_multi_seller_review_distribution": "pass",
+        "R1_two_denominators_distinguished": "pass",
+        "R1_no_fanout_evidence_per_review_key": "pass",
+        "R2_orders_granularity_timestamp_counts": "pass",
+        "R2_review_context_granularity_timestamp_counts": "pass",
+        "R2_script_computes_from_source_and_persists": "pass",
+        "R2_no_undelivered_per_row_flag_claim": "pass",
+        "report_doc_catalog_date_and_value_consistency": "pass",
+        "official_source_and_license_metadata": "pass",
+        "DS01_protected_files": "pass",
+        "credential_leak": "pass"
+      },
+      "verification": {
+        "R1_source_recompute": {
+          "method": "olist_order_items_dataset.csv 按 order_id 聚合 distinct seller_id；olist_order_reviews_dataset.csv 按 order_id 统计评论行数",
+          "multi_seller_orders": 1278,
+          "multi_seller_orders_with_reviews": 1264,
+          "reviews_per_order_histogram": {
+            "0": 14,
+            "1": 1251,
+            "2": 12,
+            "3": 1
+          },
+          "reviews_on_multi_seller_orders": 1278,
+          "distinct_order_ids_in_reviews": 98673,
+          "review_rows_unmatched_to_orders": 0
+        },
+        "R1_artifact_recompute": {
+          "method": "流式读 reviews_context.jsonl（仅聚合，不入模型）",
+          "rows": 99224,
+          "unique_review_keys": 99224,
+          "duplicate_review_keys": 0,
+          "map_rows": 99224,
+          "map_unique_review_keys": 99224,
+          "rows_with_seller_ids_gt1": 1278,
+          "distinct_orders_with_seller_ids_gt1": 1264,
+          "review_row_histogram_over_those_orders": {
+            "1": 1251,
+            "2": 12,
+            "3": 1
+          },
+          "max_reviews_per_order": 3,
+          "doc_referenced_order_b18dcdf73be66366873cd26c5724d1dc": {
+            "output_rows": 1,
+            "seller_ids": 2,
+            "item_rows": 4
+          },
+          "no_fanout_evidence": "源 99,224 行 = 主 JSONL 99,224 行 = 映射 99,224 行，每 review_key 恰一行输出"
+        },
+        "R2_source_recompute": {
+          "method": "datetime.fromisoformat 严格解析；空白=missing，非空不可解析=invalid",
+          "orders_timestamp_parse_counts_orders_granularity_99441": {
+            "order_purchase_timestamp": {
+              "valid": 99441,
+              "missing": 0,
+              "invalid": 0
+            },
+            "order_delivered_carrier_date": {
+              "valid": 97658,
+              "missing": 1783,
+              "invalid": 0
+            },
+            "order_delivered_customer_date": {
+              "valid": 96476,
+              "missing": 2965,
+              "invalid": 0
+            },
+            "order_estimated_delivery_date": {
+              "valid": 99441,
+              "missing": 0,
+              "invalid": 0
+            }
+          },
+          "review_context_timestamp_counts_reviews_granularity_99224": {
+            "order_purchase_timestamp": {
+              "valid": 99224,
+              "missing": 0,
+              "invalid": 0
+            },
+            "order_delivered_carrier_date": {
+              "valid": 97468,
+              "missing": 1756,
+              "invalid": 0
+            },
+            "order_delivered_customer_date": {
+              "valid": 96359,
+              "missing": 2865,
+              "invalid": 0
+            },
+            "order_estimated_delivery_date": {
+              "valid": 99224,
+              "missing": 0,
+              "invalid": 0
+            }
+          }
+        },
+        "R2_artifact_recompute": {
+          "output_rows_null_order_purchase": 0,
+          "output_rows_null_order_carrier": 1756,
+          "output_rows_null_order_delivered": 2865,
+          "output_rows_null_order_estimated": 0,
+          "output_rows_null_all_four": 0,
+          "output_rows_delay_null": 2865,
+          "output_rows_duration_null": 2865,
+          "matches_report_and_source_recompute": true
+        },
+        "R2_script_review_read_only": {
+          "executed": false,
+          "reason": "该脚本任何模式（含 --validate-only）都会重写提交产物，审批者不就地执行",
+          "orders_granularity_source": "L399-408 parse_ts(orders[col]) 得逐列 valid/missing/invalid，并留存非法订单集合",
+          "review_context_granularity_source": "L458-486 以匹配订单日期逐评论行累计 ctx_missing/ctx_invalid",
+          "multi_seller_distribution_source": "L448-452 由源表 agg 聚合与 reviews 直接统计，非硬编码",
+          "persistence": "L679-684、L698-704 写入报告字典；L739 落盘 validation_report.json",
+          "per_row_time_flag": "记录级 flags 实为 review_id_duplicated/full_duplicate_row/review_id_conflict_group/order_matched/customer_matched；时间缺失以 NULL 表达，未虚构逐行 flag"
+        },
+        "consistency_cross_checks": {
+          "report_keys_checked": [
+            "joins.items_aggregation.multi_seller_review_distribution_from_source",
+            "joins.items_aggregation.fanout_note",
+            "joins.orders.orders_timestamp_parse_counts_orders_granularity_99441",
+            "joins.orders.review_context_timestamp_counts_reviews_granularity_99224",
+            "joins.orders.granularity_note",
+            "cleaning.score.distribution",
+            "cleaning.text",
+            "cleaning.pii.occurrences_masked",
+            "joins.items_aggregation.orders_with_items",
+            "joins.items_aggregation.max_item_rows_per_order",
+            "joins.timeliness"
+          ],
+          "doc_sections_checked": [
+            "02_reviews.md §1 来源核验",
+            "§2 输入台账",
+            "§4 review_key 与重复处理",
+            "§5 清洗规则与实测",
+            "§6 订单上下文关联",
+            "§7 交付物",
+            "§8 许可记录",
+            "§9 局限"
+          ],
+          "catalog_DS02_fields_checked": [
+            "coverage.multi_seller_review_distribution_from_source",
+            "coverage.no_fanout_check",
+            "coverage.orders_timestamp_parse_counts_orders_granularity_99441",
+            "coverage.review_context_timestamp_counts_reviews_granularity_99224",
+            "time_range.context_dates",
+            "limitations_summary",
+            "provenance_notes"
+          ],
+          "artifact_aggregates_matching_report_and_initial_review": {
+            "score_distribution": {
+              "1": 11424,
+              "2": 3151,
+              "3": 8179,
+              "4": 19142,
+              "5": 57328
+            },
+            "rows_with_title": 11566,
+            "rows_with_message": 40950,
+            "rows_both_missing": 56537,
+            "mask_tokens_in_output": {
+              "[url]": 3,
+              "[phone]": 5,
+              "[email]": 0,
+              "[cpf]": 0
+            },
+            "rows_with_any_mask_token": 6,
+            "rows_with_null_price_and_freight": 759,
+            "qa_rows": 12,
+            "qa_case_histogram": {
+              "valid_full_context": 6,
+              "multi_seller_order_no_fanout": 4,
+              "empty_text_not_neutral": 2
+            }
+          },
+          "timestamp_consistency": {
+            "doc_claim_validate_only_time": "2026-12-02T15:44:05+08:00",
+            "report_field_matched": "source.download_strategy_used[0].validated_at",
+            "report_generated_at": "2026-12-02T15:45:16+08:00",
+            "artifact_write_times": "reviews_context.jsonl 15:45:14；review_key_source_map.jsonl / qa_samples.jsonl / validation_report.json 15:45:16",
+            "consistent": true,
+            "note": "两个时刻为同一次 validate-only 运行的开始（来源证据恢复）与落盘时间，差异为写入 190MB 产物的耗时，非冲突"
+          },
+          "official_metadata_reread": {
+            "method": "直接读取已保存 metadata/kaggle_api_view.json（非引用报告）",
+            "title": "Brazilian E-Commerce Public Dataset by Olist",
+            "id": 55151,
+            "ref": "olistbr/brazilian-ecommerce",
+            "currentVersionNumber": 2,
+            "lastUpdated": "2021-10-01T19:08:27.97Z",
+            "licenseName": "CC BY-NC-SA 4.0",
+            "ownerName": "Olist",
+            "ownerRef": "olistbr",
+            "creatorName": "Francisco Magioli",
+            "initial_review_carry_over": "三个 metadata 文件字节未变，按 policy 引用初审已独立完成的匿名官方页面 + datasets/view API 核查（HTTP 200、许可 CC BY-NC-SA 4.0）",
+            "license_scope": "仅转述来源标示条件（署名/非商业/相同方式共享），不构成任何用途的授权或合规保证"
+          }
+        }
+      },
+      "file_fingerprints": {
+        "unchanged_locked": [
+          {
+            "path": "data/processed/olist_reviews/reviews_context.jsonl",
+            "bytes": 190333318,
+            "sha256": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50"
+          },
+          {
+            "path": "data/processed/olist_reviews/review_key_source_map.jsonl",
+            "bytes": 19732863,
+            "sha256": "8b8095fbe1d7206a35ad6bd7f35242b0aeff94d649534e715cb7d67a2a84a85b"
+          },
+          {
+            "path": "data/processed/olist_reviews/qa_samples.jsonl",
+            "bytes": 24592,
+            "sha256": "52f5c9c623793a061c1122ae65692e5ca5a4bd6a0c9ed6e45626f0592a978a44"
+          },
+          {
+            "path": "data/processed/olist_reviews/metadata/acquisition.json",
+            "bytes": 740,
+            "sha256": "461166ee179a943a6a3e00b6703487cf90a959b4a9ed57bad4b98f31e631309b"
+          },
+          {
+            "path": "data/processed/olist_reviews/metadata/kaggle_api_view.json",
+            "bytes": 17017,
+            "sha256": "6b8509925f51ef8cf8a7594a9e8661a0e1b012f95b485eef24eec6c50cc10422"
+          },
+          {
+            "path": "data/processed/olist_reviews/metadata/kaggle_page.html",
+            "bytes": 13595,
+            "sha256": "dc1e7544d6bc5cbe168031a6463e12334b45ddefe007234a6cbf2ef6004b00ad"
+          },
+          {
+            "path": "big_data/olist_order_reviews_dataset.csv",
+            "bytes": 14451670,
+            "sha256": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7"
+          },
+          {
+            "path": "big_data/olist_orders_dataset.csv",
+            "bytes": 17654914,
+            "sha256": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf"
+          },
+          {
+            "path": "big_data/olist_customers_dataset.csv",
+            "bytes": 9033957,
+            "sha256": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2"
+          },
+          {
+            "path": "big_data/olist_order_items_dataset.csv",
+            "bytes": 15438671,
+            "sha256": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279"
+          },
+          {
+            "path": "big_data/olist_products_dataset.csv",
+            "bytes": 2379446,
+            "sha256": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc"
+          },
+          {
+            "path": "big_data/product_category_name_translation.csv",
+            "bytes": 2613,
+            "sha256": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+          }
+        ],
+        "changed_by_resubmission": [
+          {
+            "path": "scripts/data_collection/02_reviews.py",
+            "bytes": 36722,
+            "sha256": "afefdd261ebee0eb3249c4f076eb369b1739118573028e63927fe4e6d079f06f",
+            "previous_review1_sha256": "587828166e162f1835a4d4c1b87f72ee9f36a8488161d94cf30406de4b2cac4c"
+          },
+          {
+            "path": "data/processed/olist_reviews/validation_report.json",
+            "bytes": 19425,
+            "sha256": "9632ffedb3b9eab7af46f59901da52ae93fd5ca091bcbb233d763dc08b02d0ee",
+            "previous_review1_sha256": "bd03df68f70fb885decbeabb19f0d2cc1e3f0cf47da88a7d74896a0e80898142"
+          },
+          {
+            "path": "docs/data_sources/items/02_reviews.md",
+            "bytes": 9703,
+            "sha256": "5d4124e50501bf989e23a4d090de0dc3a59fc5a3cd9bcd48e3cf3f3a8461a033",
+            "previous_review1_sha256": "9a8d8b65c6477f56c9e57128974cf1f56a1e79653cc778a63c72ae0aea93ff81"
+          },
+          {
+            "path": "docs/data_sources/catalog.json",
+            "bytes": 19389,
+            "sha256": "5818d60cf8548652daf4d19d302ddda85896bc17111e6f41d8397cb9a68b9cd9",
+            "previous_review1_sha256": "（初审未记录整文件 hash；初审仅记录 DS-02 条目 canonical hash 9c28211ec6d0096aac9f5b45b1096c804e0346529ed1ccd3013fe55911682000，对应修正前条目）"
+          }
+        ],
+        "catalog_canonical_json_sha256": {
+          "canonicalization": "json.dumps(entry, sort_keys=True, ensure_ascii=False, separators=(',',':')).encode('utf-8')",
+          "DS-02": "a1a88d248b2706af605a7d8d3ad2b944ac9c5c2472961856125ebfe3d26c4959",
+          "DS-01": "4a5448f37eafdedda0dfff01730422a7c79e67fa4596fc924bd2fbb8577ba9a3",
+          "catalog_file_sha256": "5818d60cf8548652daf4d19d302ddda85896bc17111e6f41d8397cb9a68b9cd9",
+          "note": "初审旧值对应修正前 DS-02 条目且其规范化方式未声明，故不做跨版本数值比对；实质变化以逐值核对（报告/文档/目录三处）为准"
+        }
+      },
+      "DS01_protection": {
+        "baseline_review": "DS-01-review-3",
+        "all_13_protected_files_unchanged": true,
+        "protected_files_sha256": {
+          "data/external/olist_marketing_funnel/extracted/olist_closed_deals_dataset.csv": "1433f402d8fff00ca167579de641d9525f6e846368958c166f699ef1b0c31f3d",
+          "data/external/olist_marketing_funnel/extracted/olist_marketing_qualified_leads_dataset.csv": "5537753b7549ce4068e52e2402c29f2773c5375fc0575520ae8f3f301f666573",
+          "data/external/olist_marketing_funnel/metadata/archive_listing.json": "f6f0eae10ffdeb803a3c4d6e18e2b68e1f2e188da5aca8e9bc84f282c236b017",
+          "data/external/olist_marketing_funnel/metadata/download_http_headers.json": "d7c0dcf7cf0fcc6644effd116db0402a95223e51f2813a824edbd932029e481c",
+          "data/external/olist_marketing_funnel/metadata/kaggle_api_view.json": "78352ad314ba56c8ed3ddb852836a11e9638ee1e81a5de8fba4485e0225e4827",
+          "data/external/olist_marketing_funnel/metadata/kaggle_page.html": "3c1c5b6c06049254116e977bebe07b114981cea2a15e33ba5d4db13503192192",
+          "data/external/olist_marketing_funnel/raw/marketing-funnel-olist.zip": "d476efe8d16ab267ce10535859ed3dd2d6e186bbb50c9d405a1e7bc05c200171",
+          "data/external/olist_marketing_funnel/validation_report.json": "ef28b9358cd2624bc06c34ad748d9d2bb664827476c2fde162ca7406335570ba",
+          "scripts/data_collection/01_marketing_funnel.py": "c6fbdaf0fe1cc1c2e4a45e5b41a3438bcac2088466a55ad067f88fccfaa22462",
+          "docs/data_sources/items/01_marketing_funnel.md": "0352e97da6eecf4bf1d5e674e8ddc97832bf60e1e587b772a84daa70874ef109",
+          "big_data/olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+          "big_data/olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+          "big_data/olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf"
+        },
+        "ds01_review_record_unchanged_sha256": "2ade88116e0a723a624579b77186e0ccc4be56baf67c229a5368b7c8cda0042d",
+        "catalog_DS01_entry_cross_check": "DS-01 条目 coverage 数值与其自身未变的 validation_report.json 仍逐值相符，未因本次退修而改变",
+        "note": "共享 catalog 变化仅限 DS-02 条目与共享字段；未重审 DS-01 全数据。"
+      },
+      "review_history_preserved": {
+        "DS-02-review-1": "fail —— 保留原判定、范围、51 项数值核对与 R1/R2 阻断项记录，未修改",
+        "note": "旧审批结论不因新结论自动改写；本条为增量复审，旧 fail 记录原样保留"
+      },
+      "remaining_blocking_findings": [],
+      "non_blocking_remarks": [
+        "文档 §9.3 与 catalog limitations_summary 措辞『按 NULL/flag 记录』：记录级无独立逐行时间 flag 字段（时间缺失以 order_context.*/timeliness.* 的 null 表达）；相关计数已真实交付并经独立重算，建议收紧措辞为『按 NULL 记录』。",
+        "文档 §3『已连续两次 --validate-only 复跑』：复跑次数无运行日志留痕，不可独立复核；其实质结论（重跑后三个 JSONL 字节不变）已由本次哈希核对证实。材料性低。",
+        "脚本 --validate-only 仍会重写全部产物（报告与三个 JSONL），名称易被误解为只读校验；审批者不应就地执行。属工程改进建议。",
+        "报告 files_inventory 按设计不含自身 hash（避免自引用），当前哈希以本审批记录为准。"
+      ],
+      "no_other_blocking_findings": true,
+      "boundary": "本次 pass 仅针对第02项实际提交资料的来源真实性、内容与统计真实性及可复核性（初审锁定项未变 + R1/R2 修正的独立重算）。未重新下载官方 CSV、未重新联网核验 Kaggle、未重做 190MB 逐字段重建（字节未变，引用初审全量结论）、未执行任何会重写提交的脚本模式、未验 Doris/RAGFlow 入库与 Embedding、未扩展为所有未来异常分支的安全审计。pass 之后由 root 决定是否启动第 03 项；本审批未启动任何后续采集项。",
+      "reviewer_writes_only": [
+        "docs/data_sources/reviews/02_reviews_review.md",
+        "docs/data_sources/reviews/02_reviews_review.json"
+      ],
+      "temp_verification_scripts_location": "系统临时目录（%TEMP%\\ds02_recheck\\recompute.py, artifact_check.py），未写入仓库"
+    }
+  ]
+}

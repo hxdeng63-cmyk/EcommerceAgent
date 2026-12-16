@@ -1,0 +1,10 @@
+# D06 transform 集成前窄审计（短摘要）
+
+- 性质：**supporting audit, not D06/G2 approval**。只读核查冻结版 `etl/d06_transform_dq.py`（428 行）、`etl/identity_d06.py`（v3）、`resolve_loaded_target`、现存 `d06_results.json`（22:27:44，旧版代码产物，provisional=true）；未运行任何代码/测试/SQL 写入。
+- **确定的运行错误（集成阻断）**：① `runtime/D06_D04_oracle_map.json` 的 mysql json_path 为描述性伪路径（如 `…[0..22]（ym/…）`），`jp()` 的 `int()` 解析必抛 ValueError——循环第 4 项 m01_monthly 即崩（m13/m15 同型）；② m10 条目无 `oracle` 键 → `me["oracle"]` KeyError；③ `doris_for()` 无 m10 分支 → None==None **假 match=true**。**冻结版从未端到端跑通**；现存 d06_results 是 oracle_map 引入前的旧版结构。
+- **粒度混用（确定）**：M15 用了 x01 粒度（AVG 全评价行）、x01 用了订单数 COUNT——数值巧合 4.0864 会假通过；且 `dwd_fact_order.rep_review_score=MAX(review_score)`（L160）并非批准的代表排序（answer DESC→review_key DESC），与 L407 的标签声明不符。
+- **比较/门禁缺口**：M11 oracle 行键为 `cat_rev/share`（ym×category 多行），代码取 `goods_revenue_brl/contribution` 且按类吞并月行→必然错比；M13 `match=None`（record-not-compared，note 文案虚称已核对）；**gate 只含 m01/m02/m04（L413）**，其余 6 项不拦发布；**`publish_allowed` 未含 dq10_pending（L416）**，现存结果已出现 `publish_allowed=true + dq10_pending=true` 的矛盾；DQ04/05/06 硬编码 True（DQ05 记 c/k 从不比较、DQ04 note 引用已不存在的 `monthly_vs_dws` 键）；dwd batch_id 写 `cand_{dv12}` 与 loader `b_{raw16}_{etl8}` 身份脱钩（BATCH_LOADER 赋值后未用）。
+- **identity/绑定=真检查**：无显式 manifest 拒跑（拒绝 mtime 猜测）；db 必须等于派生候选 `commerce_dw_cand_g{dv12}`、dv 全等、九源逐文件 sha256 对 table_manifests、语义盐（含 oracle_map/coverage/m13_guidance/DDL/loader/transform/transport/identity+release/dq10）逐键比对；主库结构性不可写（连接 DB 仅能来自派生候选名）。注意：修本审计项后 dv 变更→新候选代次需重载（预期语义）。
+- **geo/T12**：`geo_multiset_exact` 已实现非骨架（源 CSV Decimal 归一 vs DECIMAL(20,15) cast 分组计数），但 transform/DQ 链未调用（progress 记"方法待跑"）；DECIMAL(20,15) 边界需沿用此前 norm9 归一口径。T12 接口存在（candidate_db/precheck/resolve_loaded_target/geo_multiset_exact 均可导入），fixture 依 d06_progress 为 pending——实现已交付、测试未闭环。
+- **最小修正次序建议**：runtime map 路径机器化+m10 补 policy-v2 oracle 键 → m10/m11/m13/m15/x01 按正确粒度实比 → gate 收敛为全 9 metric+dq10 → DQ05/06 补断言 → geo 终验接线；发布器（新 pro）独立复核 dq10，不信任 transform 的 publish_allowed。
+- 逐条行号/条件/影响/最小修复与分类（运行错误 vs 占位 vs 已实现未跑）见同目录 `D06_transform_preintegration_audit.json`。

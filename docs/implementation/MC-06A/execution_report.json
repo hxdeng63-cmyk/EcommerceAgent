@@ -1,0 +1,94 @@
+{
+ "stage": "MC-06A",
+ "revision": 1,
+ "title": "MC-06A：M19 受控构建器与可执行 dry-run/精确写计划（零数据库写入）",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 17,
+  "basis": "本会话第 17 个实际回合（…MC-05=15-16；本轮=17）。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "gate": {
+  "mc05_final_adoption": "docs/implementation/runtime/MC-05_final_root_adoption.json（bbf0a8ee… 复验一致）",
+  "mc05_review2": "docs/implementation/reviews/MC-05-review-2.json（25e6672e… 复验一致——Flash26 过审）",
+  "scope": "docs/implementation/runtime/MC-06A_scope_and_ownership.json（0505d0c2… 复验一致）",
+  "pre_dispatch": "docs/implementation/runtime/MC-06A_pre_dispatch_source/manifest.json（29b43ec5…——4 源历史见证，未授予演进；engine/catalog/cli/__init__ 零改动）",
+  "root_execution_conditions": "MC-05_root_execution_conditions.json（52c69545…——权威基线 5391/5079/June 147；5481 笔误不采纳）",
+  "rules_source_decision": "M19_rules_source_version_decision_20261214.json（6a14f22d…）"
+ },
+ "deliverables": {
+  "rules_productized": "services/commerce_metric_expansion/m19_rules.py（冻结 SHA 装载校验 2127d8d5…；require OR 组共现 AND NOT 分域排除——与已批 SQL 谓词机械等价；独立于 Temp 研究脚本）",
+  "rules_config_copy": "config/metrics/m19_complaint_rules_v2.json（从已批规则逐字节复制——SHA 复验 2127d8d5a6d0a9893a720a095d1b65bb327496a21e35a7903e510aa2dfee3250）",
+  "implementation_contract": "config/metrics/m19_implementation_contract_v1.json（availability=PLANNED_NOT_BUILT；链接 MC01 合同 SHA eb25ee54… 原件不改；source=rules_v2+物理 rules SHA+资格/分母/提交日/多标签/coverage/未来物理绑定+验收基线+门）",
+  "builder_cli": "services/commerce_metric_expansion/m19_rules_build.py（--mode dry_run|execute|verify --rules --plan --grant --journal-dir --run-id --out-dir；默认零写；execute 须 root grant 逐项绑定 plan_sha256/code_sha256/rules_sha256/derived_db/table/run_id/语句数——缺/错在建连接前受控拒绝；verify 只读——本轮目标未建如实 NOT_BUILT）",
+  "tests": "tests/commerce_metric_expansion/test_m19_rules_build.py（11 新用例：冻结 SHA/篡改拒绝/root 反例语义/SQL-Python 等价（sqlite）/execute 无 grant/坏路径/坏 grant/verify 缺 plan/非法 mode/rowset hash 规范/canon plan sha 稳定）",
+  "research": "Temp/mc_author/MC-06A/{doris_version_probe.py,.json, m19_transaction_research.json}"
+ },
+ "dry_run_real": {
+  "commands": [
+    ".venv\\Scripts\\python.exe services\\commerce_metric_expansion\\m19_rules_build.py --mode dry_run --rules config\\metrics\\m19_complaint_rules_v2.json --run-id 0mc06a000002 --journal-dir Temp\\mc_author\\MC-06A\\journal --out-dir Temp\\mc_author\\MC-06A",
+    ".venv\\Scripts\\python.exe services\\commerce_metric_expansion\\m19_rules_build.py --mode verify --plan Temp\\mc_author\\MC-06A\\m19_execution_plan_0mc06a000002.json --journal-dir Temp\\mc_author\\MC-06A\\journal",
+    ".venv\\Scripts\\python.exe services\\commerce_metric_expansion\\m19_rules_build.py --mode execute --rules config\\metrics\\m19_complaint_rules_v2.json  # → refused execute_requires_grant（exit 2）"],
+  "readonly": "全部 Doris 调用=SELECT/SHOW（版本探测 SHOW FRONTENDS；verify SHOW TABLES）；负向 execute 未触库",
+  "results": {
+    "full": {"eligible": 40968, "classified": 5079, "pairs": 5391, "sql_python_equivalent": true},
+    "june": {"eligible": 1428, "classified": 139, "pairs": 147},
+    "root_baseline_match": "5391/5079/40968/1428/139/147 全中（52c69545 权威基线）——5481 未用作门槛",
+    "final_run_id": "0mc06a000002（WITH LABEL 版计划）",
+    "plan": {"file": "Temp/mc_author/MC-06A/m19_execution_plan_0mc06a000002.json",
+              "plan_sha256": "68ca0cb6934933b60e77dd0e5c723a3d2cae9208357c975d6e45a533b107cf61",
+              "rowset_hash": "17979475d27d314bea305b29cc510afc977ffa397e3cbdb07e73b79b116f222d",
+              "target": "commerce_dw_cand_g514423729791_m19v1.dwd_rt_rc2_0mc06a000002",
+              "contents": "完全展开 CREATE DATABASE/CREATE TABLE/INSERT…WITH LABEL m19_rc2_<run>…SELECT（8 主题 UNION ALL 谓词机械展开）/prechecks/verify SELECTs（含 SHOW TRANSACTION 按 label 观测）/回退计划（仅计划）/expected（5391+8 主题+June+rowset_hash+hash 定义）"},
+    "verify": "NOT_BUILT（如实——不制造 READY）",
+    "output_hygiene": "本地证据/计划零原评论/凭据（仅 key/theme/计数/SQL/hash）——message 仅内存计算"}
+ },
+ "transaction_research": {
+  "real_version": "SHOW FRONTENDS Version=doris-4.1.5-release-917b20be838（SELECT VERSION()=5.7.99 仅协议串——未误当 Doris 版本）",
+  "official_basis": [
+    "INSERT（4.x，页更新 2026-12-08）：同步导入；返回 label/status(visible|committed)/txnId；WITH LABEL 库内唯一；超时 max(insert_timeout 4h, query_timeout 5m)；严格模式默认 true（不静默丢行）",
+    "SHOW TRANSACTION（4.x）：按 id/label 查 TransactionStatus∈PREPARE/COMMITTED/VISIBLE/ABORTED——UNKNOWN 恢复观测路径成立",
+    "Load Transactions：同 label 重提交去重（重试幂等）"],
+  "links": ["https://doris.apache.org/docs/4.x/sql-manual/sql-statements/data-modification/DML/INSERT/",
+             "https://doris.apache.org/docs/4.x/sql-manual/sql-statements/transaction/SHOW-TRANSACTION/",
+             "https://doris.apache.org/docs/dev/key-features/load-transaction/"],
+  "adopted": "单条同步 INSERT WITH LABEL m19_rc2_<run12>；超时 UNKNOWN→SHOW TRANSACTION 按 label 观测+verify 数据核验→才 READY",
+  "untested_kept": "本机原子性/部分提交、超时恢复实操、同 label 去重、故障中断——全部 UNTESTED 留执行批（DOC-CLAIMED 不当本地实测）"
+ },
+ "process_defects_fixed": [
+  "match_theme 两轮语义 bug（组共现误作 AND；无组主题 groups_ok 空真）——fixture/等价测试捕获修复（require OR 组共现）",
+  "CLI 相对路径未归一（dry-run 证据组装层 ValueError——业务 SELECT 集不变；run 0mc06a000001 保留为过程版）",
+  "verify 对派生库不存在直接崩→捕获 Unknown database 如实 NOT_BUILT",
+  "execute 对缺 statements 键的坏 plan KeyError→受控 plan_invalid",
+  "计划指纹统一 canonical 序列化（生成/执行/grant 三侧同函数；无自引用 file-sha）"
+ ],
+ "coverage": {
+  "builder_implemented": true,
+  "m19_implemented": false,
+  "m19_ddl_executed": false,
+  "signed_candidate_metrics_unchanged": 11,
+  "local_default_metric_coverage": "8/20",
+  "legacy_production_metric_coverage": "8/20",
+  "production_deployment_required": false,
+  "integration_pending": true,
+  "local_release_approved": false,
+  "activation_approved": false,
+  "candidate_activated": false,
+  "full_project_complete": false
+ },
+ "scope_compliance": {
+  "changed": ["services/commerce_metric_expansion/{m19_rules,m19_rules_build}.py（新）", "config/metrics/{m19_complaint_rules_v2.json 逐字节复制, m19_implementation_contract_v1.json}（新）", "tests/commerce_metric_expansion/test_m19_rules_build.py（新）", "docs/implementation/MC-06A/**", "Temp/mc_author/MC-06A/**"],
+  "not_changed": ["engine/catalog/cli/__init__ 四源（历史见证——零改动）", "四版 catalog、全部旧测试、MC01-05 全部工件（字节复验）", "protected645/注册表/Planner/API 默认入口", "Doris/KB/active/GRANT/网络（零写零重启零重嵌）；未 git commit/push"],
+  "reused": "M18/67 测试与已过真实值按 SHA 复用（未全组重跑）；本轮新增 11 用例并入 78/78",
+  "others_changes_untouched": true
+ },
+ "blocking_findings": [],
+ "evidence_manifest": "docs/implementation/MC-06A/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停；交同 Flash27 审构建器/执行计划；过审后 root 绑定计划 SHA 与精确目标才执行本机建设（本报告 CLI replay 命令即执行批入口）。"
+}

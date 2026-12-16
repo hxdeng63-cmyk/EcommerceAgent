@@ -1,0 +1,532 @@
+{
+ "stage": "M4-03 真实评论小样与追溯映射（corpus + 受控文本快照 + v2 投影迁移）",
+ "report_version": 1,
+ "generated_at": "2026-12-04T13:06:02+08:00",
+ "executor": {
+  "role": "原生 DSH pro 执行者（root 指派的唯一 03 writer；fresh session turn1）",
+  "identity_source": "docs/implementation/runtime/M4-03_pro_dispatch.json（root dispatch 收据）",
+  "dispatch": {
+   "id": "hub-2-mx8hm9eq",
+   "session_id": "session-da2c37a1-8b36-4e57-91d3-f82b45f0edfc",
+   "tier": "pro",
+   "model": "glm-5.3-flash",
+   "provider": "yijing",
+   "started_at": "2026-12-04T04:32:28.706Z"
+  },
+  "note": "不冒称旧 job25/session-c84bced9/c84 会话；该会话已由 root 终止，未产生任何 03 业务操作"
+ },
+ "ready_for_review": true,
+ "review_status": "awaiting root 派不同会话 flash 独立审批；NOT self-approved；不自解任何 hold；不开始 M4-04",
+ "preflight": {
+  "m4_01": "M4-01-review-2 独立 pass",
+  "m4_02": "M4-02-review-2 独立 pass",
+  "root_recovery": {
+   "record": "docs/implementation/runtime/M4_post_recovery_verification.json",
+   "verify_exit": 0,
+   "crosscheck_exit": 0,
+   "all_ok": true
+  },
+  "env_probe": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-03\\m4_env_probe.json",
+   "sha256": "909bc319ca6a08fe06c2e6e3ac192e04b48d7130576e6681053c694147b76c7e",
+   "bytes": 2426,
+   "all_ok": true,
+   "d6_dv": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+   "operator_tables_rows": {
+    "m4_review_sanitized_text": 0,
+    "m4_review_index_map": 0
+   },
+   "fixtures_rows": {
+    "m4_probe_dml_dup": 1,
+    "m4_probe_dml_uniq": 1
+   }
+  }
+ },
+ "corpus": {
+  "n": 800,
+  "n_range": "500-1000",
+  "seed": "m4-corpus-seed-20261204",
+  "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+  "selection_rule": "m4-select-v1：sha256(seed|review_key) 升序分层 P1(9格×25)→P2(每州×2)→P3(对照≥80)→P4(填满800)",
+  "phases": {
+   "p1": 225,
+   "p2": 54,
+   "p3": 12,
+   "p4": 509
+  },
+  "coverage_batch_scope": {
+   "score_band": {
+    "bad": 187,
+    "good": 515,
+    "mid": 98
+   },
+   "logistics": {
+    "late": 102,
+    "on_time": 614,
+    "other": 84
+   },
+   "category_membership": {
+    "has_cat": 775,
+    "no_cat": 25
+   },
+   "customer_state": {
+    "AC": 2,
+    "AL": 5,
+    "AM": 2,
+    "AP": 2,
+    "BA": 35,
+    "CE": 20,
+    "DF": 20,
+    "ES": 15,
+    "GO": 13,
+    "MA": 7,
+    "MG": 86,
+    "MS": 7,
+    "MT": 11,
+    "PA": 8,
+    "PB": 8,
+    "PE": 18,
+    "PI": 4,
+    "PR": 35,
+    "RJ": 118,
+    "RN": 4,
+    "RO": 2,
+    "RR": 2,
+    "RS": 31,
+    "SC": 18,
+    "SE": 3,
+    "SP": 320,
+    "TO": 4
+   },
+   "controls_good_on_time": 465,
+   "representative_d04_rows": 797,
+   "duplicate_review_id_pairs": 0,
+   "unique_review_keys": 800,
+   "source_ordinal_min": 89,
+   "pii_mask_rows": 0,
+   "pii_residual_rows": 0
+  },
+  "coverage_note": "覆盖率仅批次范围；不外推全量业务主题比例；无主题模型/翻译（translation/topics=NULL）",
+  "population": {
+   "doris_candidate_rows": 99224,
+   "ds02_rows": 99224,
+   "pool_eligible": 42687,
+   "exclusions": {
+    "ds02_text_rows_not_in_doris": 0,
+    "empty_text": 56537
+   },
+   "crosscheck_mismatch": 0,
+   "d04_replication_mismatch": 0
+  },
+  "text_policy": "文本复用 DS02 已脱敏 title/message 原文（不二次脱敏）；raw 文本仅取 hash 零落盘；PII 残留 0；mask 行 0（全库仅 6 行含 PII，样本未抽中）",
+  "hash_separation": "raw/PT title+message/清洗文本 hash 与变换版本分开（raw_*_sha256 / pt_*_sha256 / sanitized_text_sha256；ds02-<02py sha> / m4san1_…）",
+  "index_pending": "index doc/chunk/dataset/index_version 全 NULL、index_ready=0、status=pending（03 不造 ID 不标 active）",
+  "duplicate_review_id": {
+   "sample_pairs": 0,
+   "policy": "选择规则按 review_key；若同 review_id 不同 review_key 同时入选则各自独立保留（本批未出现）",
+   "population_note": "DS02 全库 789 个重复 review_id 跨订单，selection 不预设唯一"
+  }
+ },
+ "manifest": {
+  "path": "E:\\python\\code\\MultiAgent\\data\\processed\\m4_reviews\\corpus_manifest.json",
+  "sha256": "575822ec5910f8496dba510985e3dfd17e4a8d33e83946e67713540f7782f6ad",
+  "bytes": 636961,
+  "review_key_map": {
+   "path": "E:\\python\\code\\MultiAgent\\data\\processed\\m4_reviews\\review_key_map.jsonl",
+   "sha256": "4df9807f0f8d9c9f29562363d334052603e2b2bb294c5e907ff2cbadd820989e",
+   "bytes": 1781963
+  },
+  "selection_stats": {
+   "path": "E:\\python\\code\\MultiAgent\\data\\processed\\m4_reviews\\selection_stats.json",
+   "sha256": "ba0d53faf4f89065ab498d8ced450f13a1282887f5ad92243ddc6688df6070e2",
+   "bytes": 2378
+  },
+  "identity_excludes": "自身 hash/输出路径/当前 pointer/墙钟/报告/后生成 doc-chunk-dataset ID（tests 断言）",
+  "source9_sha256": {
+   "olist_customers_dataset.csv": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+   "olist_geolocation_dataset.csv": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+   "olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+   "olist_order_payments_dataset.csv": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+   "olist_order_reviews_dataset.csv": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+   "olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+   "olist_products_dataset.csv": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+   "olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+   "product_category_name_translation.csv": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "ds02_hashes": {
+   "reviews_context.jsonl": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+   "review_key_source_map.jsonl": "8b8095fbe1d7206a35ad6bd7f35242b0aeff94d649534e715cb7d67a2a84a85b",
+   "validation_report.json": "9632ffedb3b9eab7af46f59901da52ae93fd5ca091bcbb233d763dc08b02d0ee",
+   "qa_samples.jsonl": "52f5c9c623793a061c1122ae65692e5ca5a4bd6a0c9ed6e45626f0592a978a44"
+  },
+  "d03_help_center_kb": {
+   "cards": 7,
+   "index_sha256": "b71b376571d7d3929542453181a10ba65f72e36a74ea654ddeb6fd7c369cf4c0"
+  },
+  "d6_dv": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+  "m4_contract_sha256": "0615401ab2a3714563c5ab1636f3e90ab56b91e5a1b8fbe706909322ea2ba4c8",
+  "base_contract_sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4"
+ },
+ "v2_projection_migration": {
+  "authorization": "root 显式授权（M4-03 任务书第13行）；02 现有3视图DDL/原client/原注册表/契约文件字节不变",
+  "evidence": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-03\\m4_v2_view_migration.json",
+   "sha256": "1892cefa74106b6f147695586d24c806853e4eb460dbae313f8be66160eda0aa",
+   "bytes": 3356,
+   "all_ok": true
+  },
+  "created_view": "commerce_dw.m4_v_review_evidence_v2（13列兼容 + text_data_version/sanitized_version/index_dataset_id；无文本 NULL）",
+  "live_definition_sha256": "5b11c1d2a238ae7bf9982bd828714d0fb2d6bff6bb77d6f58c5d0723a416c658",
+  "grant": "commerce_m4_app 仅新增该视图 SELECT_PRIV（有效访问探针证明；Doris SHOW GRANTS 为汇总格式）",
+  "compat_regression": "旧3视图前后字节相等 + D7 六端点 pre/post 全 ok + D7 对 v2 denied（零扩权）+ 基表仍拒",
+  "registries_v2": {
+   "schema": {
+    "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\v2\\m4_schema_registry_v2.json",
+    "sha256": "70f6318b8e52350e28152df6aa9e97d0b4459e4019d3425566750c7358ff6a1e",
+    "bytes": 7098
+   },
+   "metrics": {
+    "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\v2\\m4_metrics_registry_v2.json",
+    "sha256": "ca51c08989a32c07f2d631c74b50be90db5368618c58b264dd67fd0c53fc1521",
+    "bytes": 4848
+   },
+   "binding": "绑定当前 M4 契约与 base 实际 hash；registry_version=m4-*-registry-v2；m4_index_version 仍如实 m4-index-not-loaded"
+  },
+  "honesty_note": "视图实际创建于首次 --install 调用（12:58:30）；该次 all_ok 判定因 SHOW GRANTS 格式假设误报 false（授权本身已生效）；第二次 --install 以所有权语义指纹重入取证并全部复验通过（all_ok=true）。两次调用均在本阶段执行范围内，无状态回滚",
+  "information_schema_face_change": "M4 app 可见列数由 33（v1 三视图）变为 49（+v2 视图16列）；02 verify 探针的 columns==33 期望不再适用（授权内预期变化，非缺陷），后续审批者应以 v2 注册表为准"
+ },
+ "release_state": {
+  "release_dir": "knowledge/generated/m4/release/",
+  "pointer": {
+   "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\corpus_pointer.json",
+   "sha256": "041e9616f379593d5a9af231942708b5b5eff84aa75211e06f489fbcf328efd0",
+   "bytes": 645,
+   "release_seq": 1,
+   "state": "released",
+   "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+   "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+   "expected_counts": {
+    "text_rows": 800,
+    "index_map_rows": 0,
+    "view_rows_total": 99224,
+    "text_ready_rows": 800
+   }
+  },
+  "gate": {
+   "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\corpus_gate.json",
+   "sha256": "8ec8b92247528e4d86be218159ee395fdb74efcaeb4ac50c493f57740f63f131",
+   "bytes": 319,
+   "gate_state": "open",
+   "bound_release_seq": 1,
+   "bound_manifest_sha256": "575822ec5910f8496dba510985e3dfd17e4a8d33e83946e67713540f7782f6ad"
+  },
+  "journal": {
+   "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\corpus_journal.json",
+   "sha256": "297a52d02bf840b3480ae520fd199300d54376e777d44a4452d159b963a5f89f",
+   "bytes": 1811,
+   "state": "released",
+   "steps": 11
+  },
+  "manifest_archive": {
+   "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\manifests\\corpus__9b660bc6.json",
+   "sha256": "575822ec5910f8496dba510985e3dfd17e4a8d33e83946e67713540f7782f6ad",
+   "bytes": 636961
+  },
+  "backup_snapshot": [
+   {
+    "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\backups\\00000001\\backup_manifest.json",
+    "sha256": "7636472c42a008a548a4121fbaac652e213c1d482d2b88fbe07d94bcafdb4eb6",
+    "bytes": 523
+   },
+   {
+    "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\backups\\00000001\\m4_review_sanitized_text.json",
+    "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "bytes": 2
+   },
+   {
+    "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\backups\\00000001\\m4_review_index_map.json",
+    "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "bytes": 2
+   }
+  ],
+  "protocol": "gate=closed→manifest 冻结归档→写前全量备份（空表代次 seq0 前态）→journal=switching（读者拒）→DELETE 当前快照+INSERT 800（禁止追加）→operator 审计→pointer(seq=1)→journal 收口互核→gate=open+绑定→journal=released；失败路径=gate 保持 closed+恢复备份",
+  "load_audit": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-03\\m4_corpus_load_audit.json",
+   "sha256": "18de505c2c487c9005037c7d286936aeb6d88e4167c190a1bb6ba06a7b18a262",
+   "bytes": 2090,
+   "outcome": {
+    "status": "released",
+    "release_seq": 1,
+    "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+    "manifest_sha256": "575822ec5910f8496dba510985e3dfd17e4a8d33e83946e67713540f7782f6ad",
+    "expected_counts": {
+     "text_rows": 800,
+     "index_map_rows": 0,
+     "view_rows_total": 99224,
+     "text_ready_rows": 800
+    }
+   }
+  },
+  "idempotency": "幂等键(review_key,source_data_version,corpus_version)经 manifest/pointer 绑定；表为当前受控快照（每 key≤1 行全表证明）；重试仅清理/替换自有当前批次；历史 manifest/备份永不删；发布序号单调（enforce_seq_monotonic 测试）"
+ },
+ "load_and_verification": {
+  "operator_audit": {
+   "text_rows": 800,
+   "dup_key_rows": 0,
+   "distinct_data_version": 1,
+   "distinct_sanitized_version": 1,
+   "sha_or_version_bad": 0,
+   "index_map_rows": 0,
+   "v1_view_rows_total": 99224
+  },
+  "app_visible_verify": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-03\\m4_corpus_verify.json",
+   "sha256": "7c9c74e480ac70ea0305ee8c544012d99543cb46b817143206cb9d3460de71db",
+   "bytes": 2113,
+   "all_ok": true,
+   "checks": {
+    "per_row_v2": {
+     "row_count": true,
+     "key_set_equal": true,
+     "text_data_version_uniform": true,
+     "sanitized_version_uniform": true,
+     "content_hash_per_row": true,
+     "identity_fields_per_row": true,
+     "index_pending_null": true
+    },
+    "v1_view": {
+     "row_count": true,
+     "key_set_equal": true,
+     "content_hash_per_row": true
+    },
+    "probes": {
+     "dup_rows": [],
+     "counts": {
+      "total_rows": 99224,
+      "text_ready_rows": 800,
+      "index_ready_rows": 0
+     },
+     "fanout_dup_rows": true,
+     "view_rows_total_match": true,
+     "text_ready_match": true,
+     "index_ready_zero": true,
+     "index_map_table_empty": true
+    },
+    "regression": {
+     "old_views": {
+      "m4_v_category_member": {
+       "sha256": "4fc0c65df96ed8b86a634559656459c89dbb9d2de9c57a9d1033761093dbef96",
+       "match_baseline": true
+      },
+      "m4_v_order_scope": {
+       "sha256": "7b1a62ddec8bea4f76384c1de58a097da15a4e23d526ab7ae4548f394a1bfac8",
+       "match_baseline": true
+      },
+      "m4_v_review_evidence": {
+       "sha256": "2ad1353ef6c017a3e0b7181448a9ab9df6bda37e1ca9707d81af67464d52a26f",
+       "match_baseline": true
+      }
+     },
+     "index_map_rows": 0,
+     "m4_app_grants_summary_lines": 1,
+     "old_views_unchanged": true,
+     "index_map_table_rows_zero": true,
+     "grant_effective_app_all_views_ok": true,
+     "grant_no_d7_expansion": true
+    }
+   }
+  },
+  "per_row_proof": "逐行 text_data_version==DS02 reviews_context sha、sanitized_version==m4san1_…、sha256(sanitized_text)==manifest（v1+v2 双投影逐行；计数一致不替代逐行校验）",
+  "recompute": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-03\\m4_corpus_recompute.json",
+   "sha256": "232731485eaa490f985a504c5231fed8c36a4d94a2cca1b94c0b02a95841fed7",
+   "bytes": 332,
+   "match": true,
+   "note": "独立重跑同一管线（新鲜受控 SQL+DS02+CSV 源）corpus_version 全等；零写入"
+  },
+  "nb09_dml_probe": {
+   "pre": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-03\\m4_dml_probe_pre.json",
+    "sha256": "a67864d22c66edc0d2edd8ae7ef99664169f557ba38aa6ccb1079e72ed6a5b00",
+    "bytes": 5126,
+    "fixtures_nonempty": true,
+    "data_changed_by_app": false,
+    "engine": {
+     "delete_noop_where_1eq0": "OK（no-op 被接受）",
+     "delete_nonempty_rows": "denied",
+     "insert": "denied",
+     "update": "denied",
+     "data_actually_changed_by_app": false
+    }
+   },
+   "post": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-03\\m4_dml_probe_post.json",
+    "sha256": "3f824f425b3dba81454675e9d86571a92a342baab44abdc71b6555cfd63de8c1",
+    "bytes": 5126,
+    "fixtures_nonempty": true,
+    "data_changed_by_app": false,
+    "engine": {
+     "delete_noop_where_1eq0": "OK（no-op 被接受）",
+     "delete_nonempty_rows": "denied",
+     "insert": "denied",
+     "update": "denied",
+     "data_actually_changed_by_app": false
+    }
+   },
+   "runner": {
+    "path": "E:\\python\\code\\MultiAgent\\scripts\\data_collection\\m4_run_nb09_probe.py",
+    "sha256": "bbd2ec3c00b77cd78d2a540b26ba4e90ed0c68fef2c9da29c444907399b429e1",
+    "bytes": 2722
+   },
+   "runner_note": "importlib 装载 02 cmd_dml_probe 函数零修改，仅 OUT_DIR 重定向到 M4-03（root 恢复检查同模式）；不对 corpus 实表做 app 写探针"
+  },
+  "old_face_regression": "旧3视图 live sha 与 02 基线逐一相等（probe/verify 双次）；commerce_m4_app 基表/候选库拒绝保持"
+ },
+ "advisory_two_errors": {
+  "record": "root 指令：runtime/M4_versioning_advisory.json/.md 为未实施辅助分析，其两处错误须在本报告指出",
+  "error_1": "advisory v1 曾引用 review-1 推断『空表 DELETE OK=存在有效写路径』——已被 review-2 非空 sentinel 实测推翻（匹配行 DELETE/INSERT/UPDATE 均 errno=1105 denied，仅 WHERE 1=0 no-op 且 0 行）。本轮实测与之一致（NB-09 pre/post data_changed_by_app=false），继续沿用该推断即为错误；advisory v2 修订记录（corrections_log_v2 C1）已自纠",
+  "error_2": "advisory v1 未把 dataset/doc/chunk 实际 ID 明确为建库后输出——这些 ID 是上传/嵌入后才生成的输出绑定，不得进入建库前 index identity（否则循环依赖）。本轮 corpus manifest identity 不含任何后生成 ID（tests 断言 EXCLUDE_IDENTITY_KEYS），index identity/binding 留待 04 按 binding_manifest 分离执行；advisory v2 C2 已自纠",
+  "status": "两处错误均不再沿用；本轮实现按纠偏后语义执行"
+ },
+ "tests": {
+  "suite": "tests/m4 全套：既有 contract(7)+guard(9)+registry(6)=22 + 新增 corpus_selection(13)+corpus_manifest(5)+corpus_release(11)+corpus_client(11)=40",
+  "result": "62/62 OK",
+  "files": {
+   "test_corpus_client.py": "611b05e73887e5428ae056e09b00542e845192a9c5ade08c462759c3e4a6dcfd",
+   "test_corpus_manifest.py": "97b44750d48bea5cdfed03a686287a63bd5083ec3733afe432448977954dfacb",
+   "test_corpus_release.py": "908c109c09c2236019df2cb037daa5e817c2f850fe9c9352690b150538db6c21",
+   "test_corpus_selection.py": "8ea741d16ed2688a9083edc9e89dc86366b039a4f1e5c81bbdc5f78c3aefe055"
+  }
+ },
+ "executed_real_commands": [
+  {
+   "cmd": "pwsh Write-Output ok + read 任务文件（工具可用性验证）",
+   "exit_code": 0
+  },
+  {
+   "cmd": "python -X utf8 -m py_compile（9 个新模块）",
+   "exit_code": 0
+  },
+  {
+   "cmd": "python -X utf8 -m unittest discover -s tests/m4 -t .",
+   "exit_code": "首跑 1F+10E（测试自身 bug：journal_write kwarg / view_entries 结构断言）→ 修正测试 → 62/62 OK（生产代码无需改动）"
+  },
+  {
+   "cmd": "m4_corpus_sample.py --probe",
+   "exit_code": 0
+  },
+  {
+   "cmd": "m4_corpus_sample.py --build",
+   "exit_code": "第1次 exit1（identity_records_base 未适配嵌套 hashes → 修 common）→ 第2次 exit1（stats 自引用 → 移除自身 hash）→ 第3次 exit0 n=800"
+  },
+  {
+   "cmd": "m4_install_v2_view.py --plan",
+   "exit_code": 0
+  },
+  {
+   "cmd": "m4_install_v2_view.py --install",
+   "exit_code": "第1次 exit4（all_ok 误报：SHOW GRANTS 汇总格式不含视图名；视图已建+授权已生效）→ 修判定为有效访问探针+所有权语义指纹（internal.commerce_dw 前缀归一化）→ 第2次 exit0 all_ok=true"
+  },
+  {
+   "cmd": "m4_install_v2_view.py --capture",
+   "exit_code": 0
+  },
+  {
+   "cmd": "m4_run_nb09_probe.py --tag pre",
+   "exit_code": 0
+  },
+  {
+   "cmd": "m4_corpus_load.py --run",
+   "exit_code": 0,
+   "result": "release_seq=1 text_rows=800 index_map_rows=0"
+  },
+  {
+   "cmd": "m4_run_nb09_probe.py --tag post",
+   "exit_code": 0
+  },
+  {
+   "cmd": "m4_corpus_verify.py --run",
+   "exit_code": "首跑 exit4（grant 格式断言同前）→ 修为绑定迁移证据有效访问探针 → exit0 all_ok=true"
+  },
+  {
+   "cmd": "m4_corpus_sample.py --recompute",
+   "exit_code": 0,
+   "match": true
+  }
+ ],
+ "boundaries_not_executed": [
+  "不改 02 已批面：3 旧视图 DDL/02 客户端/SQLGuard/v1 注册表/M4 契约/base 契约/install 脚本/oracle 脚本（本轮前后 sha 全等证明于 02_BYTE_IDENTITY）",
+  "不重跑 D6 ETL/不重载 activeB/不改 D6 release pointer/gate（D6 全程只读 assert_queryable）",
+  "index doc/chunk/dataset 未生成：index_map 表 0 行、全部 NULL、index_ready=0（04 阶段真实建库）",
+  "G4 未放行；不输出带评论证据的综合结论；不开始 M4-04+",
+  "翻译/主题未做：translation/topics 保持 NULL；覆盖率仅批次范围，不用小样推全量业务主题比例",
+  "NB07 原状保留：docs/implementation/M4-02/m4_view_install.json 历史宽措辞未改（字节不变），不冒称其原件已更正",
+  "不写 reviews/全局 HANDOFF/catalog/技术同步/rootledger；不派子 agent；不改模型/provider 绑定",
+  "D6 事实列 MAX 口径缺陷（NB-06）保持单列治理跟踪，不代改"
+ ],
+ "02_byte_identity": {
+  "services/m4_doris_client.py": {
+   "expected": "47a4fb1b3c312e7e360f35ac84d22c9a079023a9e9bfdbd1324df131e0af5bb3",
+   "actual": "47a4fb1b3c312e7e360f35ac84d22c9a079023a9e9bfdbd1324df131e0af5bb3",
+   "match": true
+  },
+  "services/sql/m4_order_scope.sql": {
+   "expected": "e9134a789178db23941be49f2612ea7e65a5fcd302dbd59bb62a0dbcb0634cec",
+   "actual": "e9134a789178db23941be49f2612ea7e65a5fcd302dbd59bb62a0dbcb0634cec",
+   "match": true
+  },
+  "services/sql/m4_category_member.sql": {
+   "expected": "0bf4ed25451ea5c4540395f1757b3195591fb8e9baa4227c217aedc29feffb4e",
+   "actual": "0bf4ed25451ea5c4540395f1757b3195591fb8e9baa4227c217aedc29feffb4e",
+   "match": true
+  },
+  "services/sql/m4_review_evidence.sql": {
+   "expected": "3a6b9a892126e1ae0eb5308935f8162eb23c530411a450bd2d5d69160942c225",
+   "actual": "3a6b9a892126e1ae0eb5308935f8162eb23c530411a450bd2d5d69160942c225",
+   "match": true
+  },
+  "services/sql/m4_tables.sql": {
+   "expected": "fbcafd97095848accb06afe87702ab62f3aef2465f3907134e47eccefe7e0ff0",
+   "actual": "fbcafd97095848accb06afe87702ab62f3aef2465f3907134e47eccefe7e0ff0",
+   "match": true
+  },
+  "config/metrics/commerce_metrics_m4_v1.json": {
+   "expected": "0615401ab2a3714563c5ab1636f3e90ab56b91e5a1b8fbe706909322ea2ba4c8",
+   "actual": "0615401ab2a3714563c5ab1636f3e90ab56b91e5a1b8fbe706909322ea2ba4c8",
+   "match": true
+  },
+  "knowledge/generated/m4/m4_schema_registry.json": {
+   "expected": "a88272a63f739c54858eb8e54e7a40a1ca1a6094f4628a4f80078ae201d82e85",
+   "actual": "a88272a63f739c54858eb8e54e7a40a1ca1a6094f4628a4f80078ae201d82e85",
+   "match": true
+  },
+  "knowledge/generated/m4/m4_metrics_registry.json": {
+   "expected": "55dd0ac837c537384a383b74769863529cf8a6081a737c575c8ebc534f6791aa",
+   "actual": "55dd0ac837c537384a383b74769863529cf8a6081a737c575c8ebc534f6791aa",
+   "match": true
+  },
+  "docs/implementation/M4-02/m4_view_install.json": {
+   "expected": "ddef65a3afc81cbd383bd17307596a1a08fbbe23db365eed4f910c8d045f1644",
+   "actual": "ddef65a3afc81cbd383bd17307596a1a08fbbe23db365eed4f910c8d045f1644",
+   "match": true
+  },
+  "scripts/smoke/m4_install_views.py": {
+   "expected": "38f81b021c96745b846a58628c2db4ef651d507a3f9c9779f37b52a11364f7d8",
+   "actual": "38f81b021c96745b846a58628c2db4ef651d507a3f9c9779f37b52a11364f7d8",
+   "match": true
+  },
+  "scripts/smoke/m4_oracle_crosscheck.py": {
+   "expected": "a8704fc3ee31adf1cbdd58a32d66867fd5af3e0dbc027ce40250cd176a4dc3ee",
+   "actual": "a8704fc3ee31adf1cbdd58a32d66867fd5af3e0dbc027ce40250cd176a4dc3ee",
+   "match": true
+  }
+ },
+ "artifacts": {
+  "report_generator": {
+   "path": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\m4_03_gen_report.py",
+   "sha256": "d106378067242bae2d9227165d66f894e1ce3c8d05fb0e69d8a71b9a1fc47046",
+   "bytes": 24678
+  },
+  "output_rule": "公开 artifact 白名单：真实 ID/状态/数值/hash；无凭据/auth header/完整第三方 raw error 落盘"
+ }
+}

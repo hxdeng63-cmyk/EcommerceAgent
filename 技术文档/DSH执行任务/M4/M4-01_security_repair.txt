@@ -1,0 +1,9 @@
+root安全收尾指令，仍仅M4-01，不是M4-02。你原hub25已真实done/closed turn1，所以未执行cancel；现在同一会话turn2定点修复，原job仅代表turn1，不虚构新job。现有能力结果先保留，不重新建dataset/不盲目全重跑。root当前M4_security_hold在独立审批前禁止推进后阶段。
+只读代码审计确认：m4_capability_probe.py:80-84未知SDK对象通过公共__dict__递归展开或repr；字典键str也可能调用自定义对象；services/m4_llm_client.py:42仅sk-/ragflow-/Bearer正则mask未覆盖任意密码/Basic/Cookie/无前缀token。此为具体序列化通道风险，**实际既有artifact泄漏尚未核实**，不要先声称泄漏/无泄漏。
+先修以下再任何新探针运行：
+1. 禁止通用__dict__/vars/repr/str(未知对象)序列化，未知对象固定类型占位/拒绝；所需SDK属性逐字段提取为明确JSON primitives，不转存client/session/auth对象；字典只接受已知string键、敏感字段删去。各公开artifact按结果schema/字段白名单输出，允许必要真实ID/状态/模型名/数值/维度/非敏感源评论字段，禁止SDK全对象/原始response/header/config落盘。mask只是补防线，已知实际私密值内存注册后脱敏，不靠三种prefix猜。
+2. 对已生成自有M4产物做**私有内存精确凭据扫描**：只读既有本地私有配置及docker私有env所需secret值，不将其放命令参数/输出/文件。检查M4-01 docs/脚本/自己Temp公开产物，实际raw值/JSON转义/URLuserinfo/Basic编码等合理形式；输出仅文件路径+secret类别+匹配数量，禁止展示value/片段/secret hash/前缀。不要读DSH私有analysis或转储认证日志。若发现实际匹配，只处理自有M4新产物，按Windows路径边界验证后放repo外owner-only ACL隔离或安全重生/脱敏；保留私有forensic副本和公开path/count说明，不动用户原数据/已批工件。若无匹配明确扫描范围与局限，不声称整个系统无泄漏。
+3. 新增有意义离线回归：SDK-like对象带无prefix假secret及会raise的repr/__str__不得被调用，敏感dict键/嵌套字段/Basic假canary都不进入公开JSON，正常必需ID/模型/能力字段保留。禁止用真实secret作为测试fixture。使用只读计数验证已有credential没有进argv/stdout。
+4. 整理现有真实能力证据；仅必要受序列化影响probe重跑到新run输出，**不要重复创建测试KB/doc/chunk或全重跑LLM**。旧失败日志明确superseded/不作为current，现有自有probe IDs保留给独立审批。补充实际向量维度如仅ESmapping须准确称“观测映射维度”，如能从指定probechunk的实际向量数组len验证（只输出len，不dump向量）可升级为实际存储向量长度；区分模型目录声明/物理映射/真实向量三类。模型已1次HTTP200意图匹配只称连通探针，未完整NL评测；D07calls是成功计数0，不等于没尝试，当前记录尝试/响应/成功分列。
+5. 当前可行路线据真实document_ids正反探针+embedding选择，例如一评一doc的候选内检索；metadata_condition若inconclusive如实不称chunk硬过滤，reranker未配置可为未执行/optional不编成功。sdk0.26与nightlyAPI差异/最小payload/failures/本轮新跑与复用命令分列，不修改现有服务/model配置。
+输出current execution_report.json/.md+安全整改与扫描/离线测试结果+公开白名单安全产物hash，ready_for_review=true停等root新flash独立全M4-01审批。不要自己放行securityhold、不写reviews/global、不开始02、不改protected文件/原KB/原数据。JSON/MD版本和source provenance一致，从当前机器结果生成。

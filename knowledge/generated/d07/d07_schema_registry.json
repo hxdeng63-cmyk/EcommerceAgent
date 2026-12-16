@@ -1,0 +1,204 @@
+{
+ "registry_version": "d07-schema-registry-v2",
+ "captured_at": "2026-12-04T04:04:42+08:00",
+ "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+ "captured_physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+ "gate_state_at_capture": "open",
+ "endpoint_policy": "5 个当前发布态稳定视图 + 本阶段自有只读投影 ads_v_category_monthly_d07（root 授权唯一新增；delivered 口径 M11）；不含候选物理库/主库基表/探针/历史库",
+ "install_evidence": "docs/implementation/D07/d07_ads_view_install.json",
+ "engine_image_pin": "apache/doris:fe-4.1.5 / be-4.1.5（SELECT VERSION()=5.7.99 仅协议兼容串）",
+ "entries": [
+  {
+   "view": "ads_v_category_monthly_d07",
+   "fq_name": "commerce_dw.ads_v_category_monthly_d07",
+   "kind": "view",
+   "columns": [
+    {
+     "name": "ym",
+     "type": "varchar(65533)"
+    },
+    {
+     "name": "category",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "translated_flag",
+     "type": "tinyint"
+    },
+    {
+     "name": "amount",
+     "type": "decimal(38,8)"
+    },
+    {
+     "name": "month_total",
+     "type": "decimal(38,8)"
+    },
+    {
+     "name": "share",
+     "type": "decimal(38,10)"
+    }
+   ],
+   "definition_sha256": "0c9dbb78a6509ad2112e6ec6fe97ca9b9de9de7e9f63eff6e22f55266496ced0",
+   "definition_bytes": 1265,
+   "d07_role": "m11_delivered_projection_d07_owned"
+  },
+  {
+   "view": "ads_v_category_ranking",
+   "fq_name": "commerce_dw.ads_v_category_ranking",
+   "kind": "view",
+   "columns": [
+    {
+     "name": "category",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "amount",
+     "type": "decimal(38,8)"
+    },
+    {
+     "name": "share",
+     "type": "decimal(38,10)"
+    },
+    {
+     "name": "rnk",
+     "type": "bigint"
+    }
+   ],
+   "definition_sha256": "6be584823777abaaad58f8bd890da6e4a0f70231e3a8327a95702e7346658483",
+   "definition_bytes": 826,
+   "d07_role": "diagnostic_allstatus_not_m11"
+  },
+  {
+   "view": "ads_v_sales_overview",
+   "fq_name": "commerce_dw.ads_v_sales_overview",
+   "kind": "view",
+   "columns": [
+    {
+     "name": "ym",
+     "type": "varchar(7)"
+    },
+    {
+     "name": "revenue",
+     "type": "decimal(38,8)"
+    },
+    {
+     "name": "orders",
+     "type": "int"
+    },
+    {
+     "name": "coverage_status",
+     "type": "varchar(32)"
+    },
+    {
+     "name": "comparable",
+     "type": "tinyint"
+    },
+    {
+     "name": "m10_mom_pct",
+     "type": "decimal(38,10)"
+    },
+    {
+     "name": "policy_version",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "avg_order_value",
+     "type": "decimal(38,10)"
+    }
+   ],
+   "definition_sha256": "b51c9a51b0c5ebb147f40a6bc72d4f5c56b6d9919d6be7efdb9d04bbb9c212a3",
+   "definition_bytes": 856,
+   "d07_role": "endpoint_m04_m10_follow"
+  },
+  {
+   "view": "dws_logistics_monthly",
+   "fq_name": "commerce_dw.dws_logistics_monthly",
+   "kind": "view",
+   "columns": [
+    {
+     "name": "ym",
+     "type": "varchar(7)"
+    },
+    {
+     "name": "late_orders",
+     "type": "int"
+    },
+    {
+     "name": "base_orders",
+     "type": "int"
+    },
+    {
+     "name": "late_rate_raw",
+     "type": "decimal(38,10)"
+    }
+   ],
+   "definition_sha256": "0cd63fe75438493100f32e0c5b333b53b1400fcbdc8c8e28d1b5e0986252d214",
+   "definition_bytes": 591,
+   "d07_role": "endpoint_m13"
+  },
+  {
+   "view": "dws_sales_monthly",
+   "fq_name": "commerce_dw.dws_sales_monthly",
+   "kind": "view",
+   "columns": [
+    {
+     "name": "ym",
+     "type": "varchar(7)"
+    },
+    {
+     "name": "revenue",
+     "type": "decimal(38,8)"
+    },
+    {
+     "name": "orders",
+     "type": "int"
+    },
+    {
+     "name": "coverage_status",
+     "type": "varchar(32)"
+    },
+    {
+     "name": "comparable",
+     "type": "tinyint"
+    },
+    {
+     "name": "mom_pct",
+     "type": "decimal(38,10)"
+    },
+    {
+     "name": "policy_version",
+     "type": "varchar(64)"
+    }
+   ],
+   "definition_sha256": "058aa8cecced852290fbf802e5d97728df67c57353d292016463726681ba5dec",
+   "definition_bytes": 899,
+   "d07_role": "endpoint_m01_m02_m10"
+  },
+  {
+   "view": "v_order_logistics",
+   "fq_name": "commerce_dw.v_order_logistics",
+   "kind": "view",
+   "columns": [
+    {
+     "name": "order_id",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "actual_date",
+     "type": "date"
+    },
+    {
+     "name": "estimated_date",
+     "type": "date"
+    },
+    {
+     "name": "lag_days",
+     "type": "int"
+    }
+   ],
+   "definition_sha256": "d747795da4d67ca16a8386d9bbf88d19befdb653414b0f70a143f52c94b018db",
+   "definition_bytes": 959,
+   "d07_role": "endpoint_order_grain_diagnostic"
+  }
+ ]
+}

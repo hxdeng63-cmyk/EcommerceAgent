@@ -1,0 +1,558 @@
+{
+ "reviewer": "session-cc8eb927-dd3c-4f36-b519-df74dcfee266",
+ "stage": "M6-B3",
+ "phase": "execution_implementation",
+ "revision": 3,
+ "actual_turn": 7,
+ "checks": [
+  {
+   "id": "executor_services_and_cli_never_call_the_rf_sdk_as_a_function",
+   "ok": true,
+   "found": {}
+  },
+  {
+   "id": "legacy_build_index_rf_path_is_unreferenced_by_candidate_main_and_has_no_mutation_gate",
+   "ok": true,
+   "note": "the only RF-calling code in the candidate is the retained legacy pipeline (reachable only from _LIVE_REFERENCE_main / cmd_* reference copies); it is not wired to the r3 executor, grant binding or pagination rules"
+  },
+  {
+   "id": "no_rf_batch_orchestrator_function_exists_in_executor",
+   "ok": true,
+   "candidates": []
+  },
+  {
+   "id": "cli_main_never_reaches_a_driver_after_grant_and_plan_validation",
+   "ok": true,
+   "note": "root observation 1 replayed: grant approved + plan validated -> unconditional actual_execution_not_authorized; no writer/reader/RF client construction, no driver call"
+  },
+  {
+   "id": "run_fixture_only_exercises_load_primitives_despite_docstring_claiming_rf_and_release",
+   "ok": true,
+   "calls": [
+    "load_execution_plan(",
+    "require_grant_for_plan(",
+    "build_load_plan(",
+    "apply_load("
+   ]
+  },
+  {
+   "id": "author_execution_tests_have_no_rf_store_and_no_end_to_end_index_test",
+   "ok": true,
+   "note": "RF side is tested only through the pure helpers (paginate_unique/prove_one_chunk) with synthetic lambdas"
+  },
+  {
+   "id": "plan_load_ok_with_exact_file_sha_and_subplans",
+   "ok": true
+  },
+  {
+   "id": "plan_file_sha_mismatch_refused",
+   "ok": true
+  },
+  {
+   "id": "mutated_subplan_with_stale_digest_refused",
+   "ok": true
+  },
+  {
+   "id": "subplan_key_removed_refused",
+   "ok": true
+  },
+  {
+   "id": "planned_sql_template_drift_refused",
+   "ok": true
+  },
+  {
+   "id": "index_action_drift_refused",
+   "ok": true
+  },
+  {
+   "id": "self_consistent_mutated_plan_refused_by_grant_bound_top_sha",
+   "ok": true
+  },
+  {
+   "id": "build_load_plan_carries_exact_keys_and_percent_placeholders",
+   "ok": true
+  },
+  {
+   "id": "batch_missing_records_refused",
+   "ok": true
+  },
+  {
+   "id": "unexpected_extra_record_refused",
+   "ok": true
+  },
+  {
+   "id": "unsorted_or_malformed_keys_refused",
+   "ok": true
+  },
+  {
+   "id": "expected_iv_comes_from_plan_not_grant_self_value",
+   "ok": true
+  },
+  {
+   "id": "apply_load_positive_all_batches_loaded_unpublished_with_exact_readback",
+   "ok": true,
+   "status": "all_loaded_unpublished"
+  },
+  {
+   "id": "writer_received_parameterized_inserts_with_all_fields",
+   "ok": true
+  },
+  {
+   "id": "readback_missing_row_stops_unpublished_with_true_receipt",
+   "ok": true
+  },
+  {
+   "id": "readback_wrong_text_sha_refused",
+   "ok": true
+  },
+  {
+   "id": "writer_exception_escapes_apply_load_as_a_raw_exception_no_controlled_receipt",
+   "ok": true,
+   "observed": "RuntimeError",
+   "note": "a raw RuntimeError from the writer adapter escapes apply_load (no controlled failed_batch state/receipt); a mid-run writer failure in a later batch would lose the earlier receipts for the caller unless it catches the exception itself"
+  },
+  {
+   "id": "expired_on_guard1_of_batch1_stops_controlled_with_batch0_retained_unpublished",
+   "ok": true,
+   "status": "stopped_expired"
+  },
+  {
+   "id": "expired_on_guard2_of_a_batch_escapes_as_a_raw_refusal_without_receipt_finding",
+   "ok": true,
+   "observed": "expired",
+   "rows_written": 3,
+   "note": "second batch_guard(cur) (line 181-182) is outside the try/except; the refusal escapes apply_load: the caller gets an exception instead of a state with the batch-0 receipts (here 3 rows already inserted, unpublished). Author's test expires only before guard#1."
+  },
+  {
+   "id": "resume_verifies_existing_rows_by_content",
+   "ok": true
+  },
+  {
+   "id": "resume_mismatch_refused_not_replaced",
+   "ok": true
+  },
+  {
+   "id": "paginate_unique_enumerates_all_unique_ids_across_short_page",
+   "ok": true
+  },
+  {
+   "id": "same_display_name_different_id_is_a_collision_not_dedup",
+   "ok": true
+  },
+  {
+   "id": "stalled_page_refused",
+   "ok": true
+  },
+  {
+   "id": "page_cap_refused",
+   "ok": true
+  },
+  {
+   "id": "overlapping_pages_are_idempotent_for_same_id",
+   "ok": true
+  },
+  {
+   "id": "batch_subset_exact_ids",
+   "ok": true
+  },
+  {
+   "id": "batch_docs_missing_refused",
+   "ok": true
+  },
+  {
+   "id": "prove_one_chunk_positive",
+   "ok": true
+  },
+  {
+   "id": "two_chunks_refused",
+   "ok": true
+  },
+  {
+   "id": "chunk_content_sha_mismatch_refused",
+   "ok": true
+  },
+  {
+   "id": "mutation_gate_allows_exactly_the_granted_actions_and_refuses_others",
+   "ok": true,
+   "create_dataset": "ACCEPTED",
+   "upload": "ACCEPTED",
+   "parse": "ACCEPTED",
+   "probe": "ACCEPTED",
+   "load_index_map": "ACCEPTED",
+   "load_text": "ACCEPTED",
+   "delete_everything": "grant_action_forbidden"
+  },
+  {
+   "id": "mutation_gate_expired_refuses_parse_mutation",
+   "ok": true
+  },
+  {
+   "id": "release_positive_payload_bound_by_anchored_authority",
+   "ok": true
+  },
+  {
+   "id": "dataset_substituted_in_payload_refused_even_with_self_consistent_local_hashes",
+   "ok": true
+  },
+  {
+   "id": "swapped_binding_docs_refused_even_with_recomputed_binding_hash",
+   "ok": true
+  },
+  {
+   "id": "root_labelled_unanchored_release_authority_refused",
+   "ok": true
+  },
+  {
+   "id": "missing_binding_refused",
+   "ok": true
+  },
+  {
+   "id": "pointer_binding_drift_refused",
+   "ok": true
+  },
+  {
+   "id": "expired_release_authority_refused",
+   "ok": true
+  },
+  {
+   "id": "release_payload_excludes_auth_envelope_no_cycle",
+   "ok": true
+  },
+  {
+   "id": "production_anchor_derives_repo_and_has_null_registries",
+   "ok": true
+  },
+  {
+   "id": "repo_redirection_refused",
+   "ok": true
+  },
+  {
+   "id": "nothing_approved_when_registries_null",
+   "ok": true
+  },
+  {
+   "id": "cli_with_approved_grant_and_valid_plan_still_refuses_actual_execution_not_authorized_no_driver_wired",
+   "ok": true,
+   "code": "actual_execution_not_authorized",
+   "note": "root observation 1 replayed with an emulated non-null registry: no writer/reader/RF client is built and no driver is called; the delivered CLI cannot execute even under a future valid permit without further code"
+  },
+  {
+   "id": "cli_all_mutating_commands_refused_with_null_registries_zero_connection",
+   "ok": true,
+   "plan_ok": null,
+   "plan_missing": "plan_required",
+   "repo_redirect": "repo_redirection_refused",
+   "load_no_grant": "registry_not_anchored",
+   "index_no_grant": "registry_not_anchored",
+   "release_no_grant": "registry_not_anchored",
+   "provision_no_grant": "registry_not_anchored",
+   "publish_no_grant": "registry_not_anchored",
+   "load_with_grant": "registry_not_anchored",
+   "provision_with_grant": "registry_not_anchored",
+   "live_path": "PATH_FORBIDDEN"
+  },
+  {
+   "id": "cli_plan_ok_repo_redirect_refused_missing_plan_live_path",
+   "ok": true
+  },
+  {
+   "id": "cli_exposes_no_fixture_or_clock_or_trust_flag",
+   "ok": true
+  },
+  {
+   "id": "planned_grants_canonical_and_minimal",
+   "ok": true
+  },
+  {
+   "id": "create_user_uses_quoted_percent_s_placeholder_inside_single_quotes",
+   "ok": true,
+   "note": "mysql.connector (paramstyle 'format') already quotes a bound str; wrapping %s in single quotes sends ''<pwd>'' which Doris parses as an empty string followed by an identifier -> CREATE USER fails or sets an unintended credential; the correct form is IDENTIFIED BY %s"
+  },
+  {
+   "id": "profile_written_by_provisioning_is_rejected_by_the_metadata_reader_factory",
+   "ok": true,
+   "observed": "TARGET_INVALID",
+   "note": "provisioning writes target={db,tables}; load_m6_profile requires target.parent_db / parent_data_version / parent_manifest_sha256 -> the only profile writer and the only profile reader in the candidate disagree; a provisioned reader/writer could never connect"
+  },
+  {
+   "id": "show_grants_parse_exact_reader_writer",
+   "ok": true
+  },
+  {
+   "id": "show_grants_wildcard_and_role_refused",
+   "ok": true
+  },
+  {
+   "id": "show_grants_missing_table_or_extra_priv_refused",
+   "ok": true
+  },
+  {
+   "id": "show_grants_parser_accepts_realistic_backticked_catalog_prefixed_rows",
+   "ok": true,
+   "observed": "ACCEPTED"
+  },
+  {
+   "id": "run_provisioning_never_called_by_cli_and_requires_permit",
+   "ok": true
+  },
+  {
+   "id": "profile_acl_restriction_launches_a_nested_os_subprocess_on_windows",
+   "ok": true,
+   "note": "each profile write launches icacls (2 launches for reader+writer) -> counts toward the 2-child budget in any real provisioning run; fixture tests that write profiles also launch it"
+  },
+  {
+   "id": "publish_first_version_ok",
+   "ok": true
+  },
+  {
+   "id": "publish_same_bytes_idempotent",
+   "ok": true
+  },
+  {
+   "id": "publish_same_version_different_bytes_refused",
+   "ok": true
+  },
+  {
+   "id": "publish_prefix_collision_refused",
+   "ok": true
+  },
+  {
+   "id": "publish_other_full_version_ok",
+   "ok": true
+  },
+  {
+   "id": "publish_short_version_refused",
+   "ok": true
+  },
+  {
+   "id": "no_candidate_module_inserts_the_candidate_root_or_subdirs_on_import",
+   "ok": true,
+   "leaks": []
+  },
+  {
+   "id": "sys_path_inserts_remaining_are_only_legacy_live_compat_paths",
+   "ok": true,
+   "remaining": []
+  }
+ ],
+ "facts": [
+  {
+   "rf_sdk_calls_in_executor_services_and_cli": {},
+   "rf_sdk_calls_in_legacy_build_index_copy": {
+    "m4_build_index.py": [
+     {
+      "call": "list_documents",
+      "line": 181,
+      "in": [
+       "_list_all_docs"
+      ]
+     },
+     {
+      "call": "upload_documents",
+      "line": 208,
+      "in": [
+       "_build_chunks"
+      ]
+     },
+     {
+      "call": "list_chunks",
+      "line": 273,
+      "in": [
+       "_build_chunks"
+      ]
+     },
+     {
+      "call": "list_chunks",
+      "line": 338,
+      "in": [
+       "_build_chunks"
+      ]
+     },
+     {
+      "call": "async_parse_documents",
+      "line": 233,
+      "in": [
+       "_build_chunks"
+      ]
+     },
+     {
+      "call": "list_chunks",
+      "line": 292,
+      "in": [
+       "_build_chunks"
+      ]
+     }
+    ]
+   },
+   "executor_functions": [
+    "_canon",
+    "digest",
+    "file_sha256",
+    "_utcnow",
+    "load_execution_plan",
+    "require_grant_for_plan",
+    "build_load_plan",
+    "_rows",
+    "apply_load",
+    "verify_resume_rows",
+    "paginate_unique",
+    "verify_batch_subset",
+    "prove_one_chunk",
+    "release_payload",
+    "release_payload_digest",
+    "verify_release_against_authority"
+   ]
+  },
+  {
+   "orchestrator_candidates_in_executor": []
+  },
+  {
+   "run_fixture_calls": [
+    "load_execution_plan(",
+    "require_grant_for_plan(",
+    "build_load_plan(",
+    "apply_load("
+   ]
+  },
+  {
+   "expiry_on_second_guard": {
+    "observed": "expired",
+    "rows_written_before_escape": 3
+   }
+  },
+  {
+   "cli_with_non_null_registry_emulated": {
+    "exit": 2,
+    "code": "actual_execution_not_authorized",
+    "stdout": "{\"record_type\": \"M6-B3 execution CLI\", \"phase\": \"execution_implementation\", \"revision\": 3, \"producer_session\": \"session-c77b0dfa-e892-458b-9dc0-ae5e717486b6\", \"actual_turn\": 7, \"cmd\": \"load\", \"execution_approved\": false, \"actual_execution_authorized\": false, \"metadata_execution_approved\": false, \"ragflow_execution_approved\": false, \"status\": \"REFUSED\", \"code\": \"actual_execution_not_authorized\", \"d"
+   }
+  },
+  {
+   "cli_probes": {
+    "plan_ok": {
+     "exit": 0,
+     "code": null,
+     "d2_exists_after": true
+    },
+    "plan_missing": {
+     "exit": 2,
+     "code": "plan_required",
+     "d2_exists_after": true
+    },
+    "repo_redirect": {
+     "exit": 2,
+     "code": "repo_redirection_refused",
+     "d2_exists_after": true
+    },
+    "load_no_grant": {
+     "exit": 2,
+     "code": "registry_not_anchored",
+     "d2_exists_after": true
+    },
+    "index_no_grant": {
+     "exit": 2,
+     "code": "registry_not_anchored",
+     "d2_exists_after": true
+    },
+    "release_no_grant": {
+     "exit": 2,
+     "code": "registry_not_anchored",
+     "d2_exists_after": true
+    },
+    "provision_no_grant": {
+     "exit": 2,
+     "code": "registry_not_anchored",
+     "d2_exists_after": true
+    },
+    "publish_no_grant": {
+     "exit": 2,
+     "code": "registry_not_anchored",
+     "d2_exists_after": true
+    },
+    "load_with_grant": {
+     "exit": 2,
+     "code": "registry_not_anchored",
+     "d2_exists_after": true
+    },
+    "provision_with_grant": {
+     "exit": 2,
+     "code": "registry_not_anchored",
+     "d2_exists_after": true
+    },
+    "live_path": {
+     "exit": "json-exit",
+     "code": "PATH_FORBIDDEN",
+     "d2_exists_after": true
+    }
+   }
+  },
+  {
+   "d2_files_after_cli_probes": "D2_REMOVED",
+   "gp_exists": false,
+   "pl_exists": false,
+   "d2": "E:\\python\\code\\MultiAgent\\Temp\\mc_root\\M6_B3_execution_implementation_review1_live\\tmpfih5do8_"
+  },
+  {
+   "profile_written_by_provisioning_vs_metadata_factory": "TARGET_INVALID"
+  },
+  {
+   "show_grants_backticked_catalog_prefixed": "ACCEPTED"
+  },
+  {
+   "sys_path_insertions_on_import": [
+    [
+     "__init__.py",
+     []
+    ],
+    [
+     "commerce_knowledge_v2.py",
+     []
+    ],
+    [
+     "knowledge_bundle_selector.py",
+     []
+    ],
+    [
+     "m4_release.py",
+     []
+    ],
+    [
+     "m6_authority_v2.py",
+     []
+    ],
+    [
+     "m6_corpus_v2.py",
+     []
+    ],
+    [
+     "m6_review_execution_v2.py",
+     []
+    ],
+    [
+     "m6_review_metadata_v2.py",
+     []
+    ],
+    [
+     "m6_review_provisioning_v2.py",
+     []
+    ],
+    [
+     "review_evidence_514.py",
+     []
+    ],
+    [
+     "m6_execute_cli.py",
+     []
+    ],
+    [
+     "m6_reviews_cli.py",
+     []
+    ]
+   ]
+  }
+ ],
+ "n_checks": 71,
+ "n_failed": 0,
+ "failed_ids": [],
+ "real_io": 0
+}

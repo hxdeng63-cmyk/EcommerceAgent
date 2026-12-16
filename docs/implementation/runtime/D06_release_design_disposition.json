@@ -1,0 +1,18 @@
+{
+  "record_type": "root disposition of read-only design; implementation not yet executed; not approval",
+  "research_session": "session-86b6899c-b980-44b9-a3c4-14d926e65792",
+  "research_turn": 3,
+  "research_sha256": "1638acc7470cd97f9b4f868ff4bb832bf5d6e58d618dbfe7f5586ac9da8e062e",
+  "accepted_facts": [
+    "23 base tables + 5 views + 6 D02 probes historical snapshot",
+    "14 transform tables currently TRUNCATE without version isolation",
+    "dws stable views already target physical _v1 tables"
+  ],
+  "not_adopted": [
+    "Do not rename all 23 current tables: current names include dws_*_v1 and existing unpublished D06 changes; cannot call them approved old active warehouse.",
+    "Do not expand app access to 17 DIM/DWD/bridge views: D07 contract remains approved ADS/DWS only.",
+    "Do not blindly rename X_v1 to X_v1 or suffix it twice."
+  ],
+  "preferred_minimal_strategy": "Keep existing base objects and historical evidence. Build 23 versioned candidate physical tables plus required candidate views with explicit logical mapping. At maintenance publish, switch only existing 5 stable views to immutable candidate graph, journal actual definitions and pointer; gate stays closed on half-switch and crash, rollback restores actual old view definitions/pointer. D07 uses subset of approved ADS/DWS.",
+  "limitations": "Research is source-only; candidate DDL, replacement-view syntax, recovery and gates require real stage execution/tests."
+}

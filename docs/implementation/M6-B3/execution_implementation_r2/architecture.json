@@ -1,0 +1,41 @@
+{
+ "record_type": "m6_b3_candidate_architecture_r4",
+ "stage": "M6-B3",
+ "phase": "execution_implementation",
+ "revision": 4,
+ "producer_session": "session-97d04c99-5270-4a8a-b1b7-a1de45995953",
+ "actual_turn": 2,
+ "implemented": true,
+ "ready_for_review": true,
+ "stopped_writing": true,
+ "self_approved": false,
+ "execution_approved": false, "actual_execution_authorized": false, "metadata_execution_approved": false, "ragflow_execution_approved": false, "metadata_applied": false, "ragflow_published": false,
+ "full_b3_complete": false, "default_integration": false, "default_activation": false, "local_release_approved": false, "full_project_complete": false,
+ "prior": "r1/r2/r3 architecture records (read-only); r3 tree frozen for the original reviewer",
+ "principle": "ONE shared operator path for the production CLI and for fixture tests; production trust = protected root anchor + anchored registries (null now → refuse before any adapter); production adapters are lazy and only built after permit + plan binding + input witnesses + action checks",
+ "components": {
+  "ops/reviews/m6_execute_cli.py": "production entry: plan (zero connection) / provision / load --stage probe|full / index --stage probe|full / release / spotcheck; registry-null refusal precedes adapter construction; dispatches to Operator",
+  "ops/reviews/m6_reviews_cli.py": "r4 plan builder (inputs witnesses, deterministic probe, subplan digests, live/candidate witnesses, commands, stages, budget) + read (anchor-backed trust) + apply/index → delegate_to_execute_cli",
+  "services/m6_review_operator_v2.py": "Operator (provision/load/index/release/spot_check), Adapters protocol, RfPort (SDK 0.26 shapes), FileReceiptStore, lazy production_adapters, live witness verification, sys.path-restoring live loader",
+  "services/m6_review_execution_v2.py": "plan binding + input witnesses + corpus loaders, probe selection, exact-key load plan, apply_load (resume, guarded adapters, receipts), index-map plan/apply, unique-ID pagination, one-chunk proof, run_state, MutationGate (real clock), release payload/digest/reconstruction, release_version, spot-check sampling",
+  "services/m6_review_provisioning_v2.py": "RootAnchor (protected path/ownership; registry path sandbox + file SHA from anchor; tuple + real-clock expiry), provisioning driver (one statement per action, %s, Doris SHOW ALL GRANTS parsing, parent-bound profile target, per-action attempts/receipts), File/MemoryProfileStore, publish_version_dir",
+  "services/m6_review_metadata_v2.py": "identities, plan text (no IF NOT EXISTS), %s-only plan_load with keys, load_m6_profile(store=…) with parent trio, Grant gate, keyset reader; direct apply_load → operator_required",
+  "services/m6_authority_v2.py": "CANONICAL names, record_sha256 (both self-hash keys excluded), TrustPolicy/FixtureTrust (tests), RegistryTrustView (production; release registry tuple must bind release_payload_sha256)",
+  "services/m4_release.py": "m6 section: full64 version dirs, exclusive staging → atomic rename, immutable/idempotent; read_version_with_authority recomputes the payload from manifest+binding (substituted dataset/binding refused)",
+  "copy_only": "m6_corpus_v2.py, m4_corpus_sample.py, test_m6_review_corpus_v2.py, __init__.py ×8 — exact r3 bytes"
+ },
+ "data_flow": [
+  "root anchor (registries null → refuse) → anchored permit record (canonical SHA + tuple + finite expiry) → execution_plan.json (file SHA bound) → subplans recomputed (load / index_actions / index_identity / planned_statements / inputs / probe) → frozen corpus witnesses recomputed → lazy adapters → Operator",
+  "provision: permit(initialize) → preflight (foreign objects refuse) → CREATE db/tables/users (one statement each; IDENTIFIED BY %s) → GRANT ×4 → SHOW ALL GRANTS exact → exclusive profiles (parent trio + plan sha) → owned receipt PENDING ROOT ADOPTION",
+  "load: permit(probe|load_text) → exact-key plan (probe = deterministic ≤3 batch-0 keys) → reader pre-read + verify (resume) → gate → INSERT only missing (%s executemany) → reader readback exact keys/count/distinct/version/textSHA/source/parent/batch → receipts (failed_* / stopped_* retained)",
+  "index: permit(create_dataset/upload/parse/load_index_map) → dataset preflight (owned receipt or refuse) → gate → create_dataset(ParserConfig) → readback → gate per upload RPC → gate per parse RPC → read-only poll → one-chunk/content-SHA proof → batch subset / cumulative unique IDs → gate → index map (resume) + reader verification → receipts",
+  "release: receipts → release_payload (actual dataset/doc/chunk IDs + metadata/source binding + parent/CV/IV) → anchored release authority (tuple binds the payload digest) → binding/manifest/pointer → full64 atomic immutable version dir → reader-side reconstruction → receipt (no activation)",
+  "spot_check: deterministic sample (max(40, 2%) → 854) → chunk receipt content/header/body SHA == planned entry → privacy rescan (injected) → mapping row == receipt"
+ ],
+ "trust": {
+  "anchor": "docs/implementation/runtime/M6-B3_ROOT_TRUST_ANCHOR.json — protected root-owned path/ownership; schema/issuer/stage/trusted_repository_root checked; file SHA NOT pinned in code (no hash cycle); assumption: protected file, not a signature",
+  "registries": "execution (permit records) / release (authority records): path sandboxed to docs/implementation/runtime, file-byte SHA from the anchor, records approved by canonical-record SHA + tuple + finite expiry (real clock at every mutation)",
+  "no_bypass": "grant=None / trust=None / batch_guard=None all refuse; expected plan/CV/IV come from the plan; no FixtureTrust / injected clock / caller policy-sha in production"
+ },
+ "isolation": {"live_app_imports_candidate": false, "candidate_inserts_sys_path": false, "writes": "31 r4 paths + two execution_implementation_r2 dirs", "real_io_this_phase": 0}
+}

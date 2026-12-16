@@ -1,0 +1,287 @@
+{
+  "review_id": "U1-PLAN-review-1",
+  "review_kind": "plan_review",
+  "stage": "U1-PLAN",
+  "review_scope": "仅对下一步方案做独立审查。本审查不是 U1 八阶段的实施或通过结论；U1 实施进度仍为 0/8。八个编号是施工阶段，不是八个产品 Agent。",
+  "verdict": "fail",
+  "verdict_reason": "方案对已交付 M5 与旧骨架差异的描述经定点源码核对基本准确，DSH 分工/命令/逐项独立审批机制与防伪造设计充分，call.mjs 调用契约匹配且当前可执行，无循环门禁；但存在 2 项阻断：(B1) 去重键/命名空间作用域未定义，与已交付 services/commerce_tasks.py 的全局 question_norm_hash 去重语义冲突，两种读法必有一种直接违反方案自设的跨会话不混用与治理 16/16；(B2) 48 例冻结件无持久落盘与 SHA 锚点，U1-07 的『冻结用例不改』在本批不可核，构成伪造成交缺口。两项均为方案文本级定点修订，不需要重做任何 M5 工作。",
+  "plan_path": "E:/python/code/MultiAgent/技术文档/CommerceAgent_U1_统一主Agent与多轮编排推进方案_V1.0.md",
+  "plan_sha256": "59b5c6f5ac19df11d5fff0ba45d4fe183b3cb068c079f4e8d808d1ba0f70c056",
+  "plan_bytes": 18544,
+  "plan_sha256_recomputed_by_reviewer": true,
+  "task_package_path": "E:/python/code/MultiAgent/技术文档/DSH执行任务/U1/",
+  "task_package_file_count": 11,
+  "reviewer_session": "session-c9f00221-a892-4dc0-9c4c-2a682e7aa76b",
+  "reviewer_tier": "flash",
+  "reviewer_model": "MiniMax-M3.1-Flash",
+  "reviewer_provider": "yijing",
+  "reviewer_role": "独立原生 DSH-flash 方案审查者 C（非实施者 A、非支持 B、非 48 例作者）",
+  "dispatch_job_id": "hub-31-mxbhv085",
+  "dispatch_receipt": "Temp/u1_plan_review/dispatch.json",
+  "actual_review_turn": 1,
+  "turn_boundary_evidence": "DSH 公开 turnBoundary: openTurnStartSeq=5, lastTurn=1",
+  "review_artifacts": {
+    "review_md": "Temp/u1_plan_review/audit/review.md",
+    "review_json": "Temp/u1_plan_review/audit/review.json"
+  },
+  "implementation_status": {
+    "u1_stages_dispatched": 0,
+    "u1_stages_passed": 0,
+    "u1_stages_total": 8,
+    "note": "本轮只审方案，未实施任何 U1 阶段；不得据此声称 U1-00..U1-07 中任何一阶段已实施或已通过审批。"
+  },
+  "actions_performed": [
+    "重算方案与 11 个任务包文件的 SHA256（只读）",
+    "定点只读核对 deepagents 0.4.3 / langchain 1.2 的 create_deep_agent 装配、SubAgentMiddleware task 工具与 AgentMiddleware.wrap_tool_call",
+    "定点只读核对 services/commerce_tasks.py、commerce_worker.py、commerce_model.py、m4_llm_client.py、api/commerce_app.py、agent/commerce/graph.py、agent/llm.py、agent/main_agent.py、api/server.py",
+    "核对 docs/implementation/runtime/m5_status.json 与 docs/implementation/M5-07/formal_round4_results_and_ops.md（台账核对，未重跑）",
+    "核对 evaluation/commerce/round4/freeze_manifest.json 的 179 文件清单",
+    "核对 ops/dsh/call.mjs 的实际参数契约并实测 node 语法、JSON 解析、BOM、SDK 解析与 hub 端口可达性",
+    "核对端口 8772/8773 监听状态"
+  ],
+  "actions_not_performed": [
+    "未实施 U1 任何阶段",
+    "未启动任何服务",
+    "未调用业务 LLM / SQL / RAG / 网络",
+    "未重跑 M5 任何旧测试或旧评测",
+    "未修改生产代码、旧件、任务包或计划原文",
+    "未运行方案 §6.1/§6.2/§6.4 的任何派发命令",
+    "未提交 git，未回滚他人修改",
+    "未读取或输出任何 env 值、密钥、私有思维链"
+  ],  "blocking_findings": [
+    {
+      "id": "U1-PLAN-B1",
+      "title": "去重键 / 命名空间作用域未定义；与已交付 M5 去重语义冲突，两种读法必有一种直接违反方案自设的跨会话不混用与治理 16/16",
+      "severity": "blocking",
+      "focus_items": ["去重", "跨会话逻辑隔离", "多轮条件与原图 question_raw 关系", "全局并发"],
+      "locations": [
+        "技术文档/CommerceAgent_U1_统一主Agent与多轮编排推进方案_V1.0.md §3.2 第 1-2 句：『每conversation固定持久namespace。同题所有状态沿用已有去重语义，不能按turn改库/加nonce逃避失败或重做。』",
+        "技术文档/DSH执行任务/U1/U1-01_execute.txt 任务段：『每conversation固定持久namespace，所有状态同题复用；失败/取消/重启中断同样不得换namespace重试。跨会话隔离…』",
+        "技术文档/DSH执行任务/U1/U1-03_execute.txt 任务段：『旧任务只能与resolved_question匹配复用，不能把上轮旧数当新结果。』",
+        "技术文档/DSH执行任务/U1/stages.json → U1-01.gate：『全局并发/FIFO/同题去重与隔离经实际调度验证』"
+      ],
+      "evidence": [
+        "services/commerce_tasks.py:68-75 — normalize_question = strip；norm_hash = sha256(normalize(question_raw))。",
+        "services/commerce_tasks.py:95-114 — commerce_tasks 表无 namespace / thread_id / conversation 列；索引 ix_tasks_norm_active(question_norm_hash, state)。",
+        "services/commerce_tasks.py create_or_reuse 第 3 步（约 :186）— SELECT * FROM commerce_tasks WHERE question_norm_hash=? ORDER BY created_at_utc LIMIT 1：任意状态（含 failed/cancelled/interrupted）命中即复用，作用域是整个 store，与会话无关。",
+        "api/commerce_app.py:60-64 — 已交付 8772 服务用单一 TaskStore(data/\"commerce_tasks.sqlite\")，全服务一个 store，当前不存在任何 per-conversation namespace。",
+        "services/commerce_worker.py:85,99 — CommerceWorker 在构造期绑定 self.tasks，ThreadPoolExecutor(max_workers=self.max_workers)；无法在同一 worker 内按会话切 store。",
+        "evaluation/commerce/round4/freeze_manifest.json — services/commerce_tasks.py(sha 8b1c326e…) 与 services/commerce_worker.py(sha 7fcc463e…) 均在冻结 179 内；方案 §2 禁止修改这两个文件，故无法靠改既有去重实现消歧。"
+      ],
+      "why_blocking": [
+        "读法 A（共享一个 store，保留 M5 全局去重）：两个会话用同一规范化问句会拿到同一 task_id、同一 report_sha，直接违反 §7 行 8『同时开两会话 → 条件/报告不混用』、§3.2『跨会话逻辑隔离』，并命中 §7 零容忍项『跨会话逻辑污染』；治理 16 例中的『兼容逻辑隔离 8』必失。",
+        "读法 B（每会话独立 store，符合 Temp/u1_unified_plan_feasibility/audit/feasibility.md B.5『namespace=构造期选定 SQLite 路径』）：同题复用只在会话内成立，M5 全局去重作用域不继承；又因 worker 与 store 构造期绑定，须每会话一个 worker 实例，再由新 dispatcher 的进程级信号量兜住全局 2（addendum.md 校正 2 的选项 ①b）。此读法可实现，但方案正文没有写出来。",
+        "U1-03『旧任务只能与resolved_question匹配复用』在读法 B 下对 M5 遗留任务行不成立，在读法 A 下恰是跨会话串号来源；『旧任务』必须限定为『同一会话内先前 turn 的任务』。",
+        "不改则 U1-01 门禁无法客观判定（读法 A 必被自己的隔离用例打回），B 起草的 8 例治理 oracle 也失去唯一真值定义。"
+      ],
+      "required_revisions": [
+        {
+          "file": "技术文档/CommerceAgent_U1_统一主Agent与多轮编排推进方案_V1.0.md",
+          "anchor": "§3.2 第 1-2 句",
+          "action": "替换为：『去重键 = (conversation_namespace, normalize(resolved_question))。namespace 在会话创建时固定为该会话专属的持久任务存储（沿用 feasibility.md B.5『namespace=构造期选定 SQLite 路径』模式），在整个会话生命周期内不变；不得按 turn 换库或加 nonce。因此 M5 现有『按 question_norm_hash 全局去重』的作用域不适用于统一服务：同题复用只在同一 conversation 内成立；跨会话同题必须各自新建任务、各自产生 report_sha，任何一方不得取用对方的 task_id / result_ref。同一会话内跨 turn 的复用判定沿用既有 create_or_reuse 三步语义（crid 回放 → 旧列 → 规范化问句）不变。』"
+        },
+        {
+          "file": "技术文档/DSH执行任务/U1/U1-01_execute.txt",
+          "anchor": "任务段",
+          "action": "追加：『实测并留证：(a) 两个 conversation 用同一规范化问句各得不同 task_id、各自不同 report_sha；(b) 同 conversation 重复提交同一 resolved_question 复用同一 task_id 且不产生新 SQL；(c) 若采用每会话独立 store，登记 store 路径与 M5 原库的关系（并存/只读/迁移）及 namespace 生命周期证据；(d) 进程级活跃业务执行计数在并发下始终 ≤2。』"
+        },
+        {
+          "file": "技术文档/DSH执行任务/U1/U1-03_execute.txt",
+          "anchor": "任务段『旧任务只能与resolved_question匹配复用，不能把上轮旧数当新结果。』",
+          "action": "改为：『同一 conversation 内先前的 turn 任务只能与本轮 resolved_question 匹配复用；不得跨 conversation 复用，也不得取用 M5 遗留任务行的结果。』"
+        },
+        {
+          "file": "技术文档/DSH执行任务/U1/stages.json",
+          "anchor": "U1-01.gate",
+          "action": "追加：『同题去重作用域=会话内；跨会话同题不复用（有实测）。』"
+        }
+      ]
+    },
+    {
+      "id": "U1-PLAN-B2",
+      "title": "48 例冻结件没有持久落盘与 SHA 锚点，U1-07 的『冻结用例不改』在本批不可核（伪造成交缺口）",
+      "severity": "blocking",
+      "focus_items": ["48例门槛", "每能力实际成功", "伪造完成", "逐项独立审批"],
+      "locations": [
+        "技术文档/CommerceAgent_U1_统一主Agent与多轮编排推进方案_V1.0.md §5 表 U1-00 行与 U1-07 行；§7 末段『用例/oracle在调prompt前冻结，开发集分开』。",
+        "技术文档/DSH执行任务/U1/stages.json → U1-00.owner（仅 agent/unified/contract*.py、docs/implementation/U1-00/）。",
+        "技术文档/DSH执行任务/U1/U1-00_execute.txt：『B独立起草48验收用例/oracle绑定在Temp，root复核后冻结，再调prompt。』",
+        "技术文档/DSH执行任务/U1/U1-07_execute.txt：『新增 evaluation/unified/ 实际runner/评分与原始输出（冻结用例不改）。』"
+      ],
+      "evidence": [
+        "U1-00 所有权清单不含任何 evaluation/ 路径；48 例唯一落点是 Temp/u1_support/（当前不存在，待 B 派发时创建），而 ops/dsh/README.md 明确『临时目录易失』。",
+        "U1-02 起就要按冻结用例调 prompt（§7），但 U1-02..U1-06 所有权清单里没有任何一处持有该冻结件的 SHA 锚。",
+        "到 U1-07 才出现 evaluation/unified/，而 U1-07.gate 只说『冻结用例不改』，未说明冻结件的原始位置与冻结 SHA。"
+      ],
+      "why_blocking": [
+        "若冻结点只在 Temp，则 U1-02..U1-06 任一阶段都无法把『本轮跑的用例』绑定到『U1-00 冻结的那批用例』。",
+        "U1-07 再把用例放进 evaluation/unified/，等于允许在看到结果之后才确定用例文件位置与内容，直接削弱 §7『不换题/nonce挑最好轮』与『用例/oracle在调prompt前冻结』的取证基础。",
+        "C 在中间五个阶段将无 SHA 可核，只能以字面『冻结』为准 —— 这正是 U1_common_review.txt 禁止的『字面含 pass / 手写 dict』式批准的同类缺口。"
+      ],
+      "required_revisions": [
+        {
+          "file": "技术文档/DSH执行任务/U1/stages.json",
+          "anchor": "U1-00.owner 与 U1-00.gate",
+          "action": "owner 追加 evaluation/unified/cases/（cases.json、oracle、freeze_manifest.json）；gate 追加：『48例已落到 evaluation/unified/cases/ 并生成 freeze_manifest.json（含每例 SHA、冻结时刻、冻结责任方、正常32/治理16 的分母与阈值 30/32 与 16/16、正式集与开发集分离登记、每例覆盖的能力标注）。』"
+        },
+        {
+          "file": "技术文档/DSH执行任务/U1/U1-00_execute.txt",
+          "anchor": "任务段『B独立起草48验收用例/oracle绑定在Temp，root复核后冻结，再调prompt。』",
+          "action": "改为：『B 的草案写在 Temp/u1_support/；root 复核后必须落盘到 evaluation/unified/cases/ 并生成含 SHA 的 freeze_manifest.json；此后任何阶段只读该 manifest，不得改写用例内容与阈值。』"
+        },
+        {
+          "file": "技术文档/DSH执行任务/U1/U1-07_execute.txt",
+          "anchor": "交付段",
+          "action": "补：『交付时逐例回填与 freeze_manifest.json 的用例 SHA 比对，证明本轮 48 例与 U1-00 冻结件逐字节一致。』"
+        },
+        {
+          "file": "技术文档/CommerceAgent_U1_统一主Agent与多轮编排推进方案_V1.0.md",
+          "anchor": "§7 末段",
+          "action": "补：『冻结锚点 = evaluation/unified/cases/freeze_manifest.json；U1-02..U1-07 的执行报告必须回填该锚点的 SHA 比对。』"
+        }
+      ]
+    }
+  ],  "non_blocking_findings": [
+    {
+      "id": "U1-PLAN-N1",
+      "title": "§6.1 的『参数摘要』与 U1-00_spawn_pro.json 不一致（cwd 写法不同且省略 output_fields）",
+      "severity": "non_blocking",
+      "locations": ["方案 §6.1 代码块", "技术文档/DSH执行任务/U1/U1-00_spawn_pro.json"],
+      "evidence": "方案摘要写 \"cwd\": \"E:/python/code/MultiAgent\" 且省略 output_fields；实际文件为 \"cwd\": \"E:\\\\python\\\\code\\\\MultiAgent\" 且含 output_fields(id,sessionId,tier,model,provider,status,error)。两种 cwd 在 Windows 下都可用，不阻断执行。",
+      "impact": "照抄摘要会漏 output_fields，导致 §6.1 的『保存job/session/tier/provider/model/status』落不到 receipt_file。",
+      "suggestion": "§6.1 直接贴该文件逐字内容，或注明『摘要省略 output_fields，实际以文件为准』。"
+    },
+    {
+      "id": "U1-PLAN-N2",
+      "title": "预算的『计入边界』未写明：既有 commerce 栈的模型调用与统一层是两条独立 HTTP 路径",
+      "severity": "non_blocking",
+      "focus_items": ["实际预算"],
+      "evidence": "services/commerce_model.py 走 m4_llm_client（r4 实测 timeout_s=30.0, max_attempts=2），与统一层 Supervisor 的 BaseChatModel 互不相通；若 CommerceModel 的尝试不扣共享计数，『实际chat请求总<=12』会被系统性低估（典型 12+N）。",
+      "impact": "U1-02 门禁『预算在请求前生效，无隐藏重试』缺少可判定的口径；且 L-12 式失败下单个 Commerce 子任务就可能吃满其 2 次配额。",
+      "suggestion": "U1-02 增写：『共享计数在真正发起 HTTP 前扣减；统一层与既有 commerce 栈的模型调用都从同一进程级计数器扣；扣减点、计数口径（尝试 vs 响应）与失败计入规则写进 contract』，并要求『统一层计数 = 实际发出请求数』的对照证据。"
+    },
+    {
+      "id": "U1-PLAN-N3",
+      "title": "『全局并发<=2』只写了『单进程』，未绑定部署形态",
+      "severity": "non_blocking",
+      "focus_items": ["全局并发"],
+      "evidence": "方案 §3.2 写『单进程总活跃业务执行<=2』；services/commerce_worker.py:99 的 ThreadPoolExecutor(max_workers=...) 是每实例线程池。",
+      "impact": "若 U1-05 统一服务以 uvicorn 多 worker 启动，实际并发=2×N，正是方案 §3.2 自己点名的失败形态。",
+      "suggestion": "U1-05 增写『统一服务必须单进程启动（单 worker），启动器与交付文档写明；若将来多进程化，全局上限改为存储层租约，不得依赖进程内存计数』，并在 U1-05/U1-07 证据中给出进程数 + 活跃计数日志。"
+    },
+    {
+      "id": "U1-PLAN-N4",
+      "title": "『回合180s截止』缺少『回合已截止但已提交 child 仍在跑』的显式用户态表达",
+      "severity": "non_blocking",
+      "focus_items": ["实际预算及180秒边界"],
+      "evidence": "方案 §3.4 已声明截止是协作取消、不能强停远端在途请求；但 §7 场景表无该状态行。r4 run_manifest 实测单次 Commerce 图 created→finished 为 M-01 10s / M-02 11s / M-03 6s / M-04 12s，180s 余量充足。",
+      "impact": "表达缺口（非可行性缺口）：用户在该态下看到的界面行为未定义。",
+      "suggestion": "§7 增一行该用户态；U1-07 统计每 turn 实测时延分布以锚定 180s 常量。"
+    },
+    {
+      "id": "U1-PLAN-N5",
+      "title": "48 例里『每能力至少一次真实端到端成功』无强制占位要求",
+      "severity": "non_blocking",
+      "focus_items": ["48例门槛", "每能力实际成功"],
+      "evidence": "方案 §7 有该原则，但 48 例冻结件无能力占位机制（冻结锚点本身见 B2）。",
+      "impact": "30/32 的容差理论上可掩盖某能力整体不可用。",
+      "suggestion": "在 freeze_manifest.json 中逐例标注能力归属，并至少各保留 1 例 commerce / knowledge / research 的端到端成功例 + 1 例『该能力失败但不得报整体成功』的治理例。"
+    },
+    {
+      "id": "U1-PLAN-N6",
+      "title": "§6.4 的 watch_session.py 对『缓存未落盘』无健壮性处理",
+      "severity": "non_blocking",
+      "evidence": "watch_session.py 第 8-9 行直接 read_text 一个 C:/Users/Administrator/.dsh/storages/session_projcache/sessions/<sid>.json，无存在性检查；会话刚 spawn 时该缓存可能尚未落盘 → FileNotFoundError。脚本存在、PATH 上的 python 已装 zstandard、投影缓存目录存在（302 文件）。",
+      "impact": "边界健壮性问题，可能被误读为『会话失败』。",
+      "suggestion": "§6.4 注明『缓存未落盘视为无 turnBoundary，不得据此判失败』，并把 §6.1/§6.2 的 receipt_file + dsh_worker_result 作为主路径。"
+    },
+    {
+      "id": "U1-PLAN-N7",
+      "title": "最终推荐入口端口未固定：实测 8773 已被占用",
+      "severity": "non_blocking",
+      "evidence": "端口实测：8772 LISTENING(pid 6624)、8773 LISTENING(pid 34780)。方案 §2/§5 已写『暂定8773，U1-00实查占用后绑定』，方向正确，但 U1-00/U1-05/U1-07 之间无固定记录载体。",
+      "impact": "端口在阶段间漂移的风险。",
+      "suggestion": "U1-00 交付物固定『端口实查记录（时间、端口、占用进程名、选定新端口）』，避免后续阶段端口漂移。"
+    }
+  ],  "focus_item_assessment": {
+    "父子policy与general-purpose参数硬拒": "达标。deepagents/graph.py:87 create_deep_agent 含 middleware 参数；:253 唯一继承点 subagent_middleware.extend(spec.get('middleware', [])) 证明用户 middleware 不自动进子代理；:215-220 与 :264 证明 general-purpose 恒被注册且其 gp_middleware 栈无法注入自定义 policy；deepagents/middleware/subagents.py:430-441 显示 task 工具的 subagent_type 是普通 str 参数且不存在的类型由工具自身报错——但 GP 恰好存在，故方案 §3.1 在父层硬拒 subagent_type 是必要且可行的；langchain/agents/middleware/types.py:649/731 提供 wrap_tool_call/awrap_tool_call 执行前机械裁决钩子。方案做法正确，且强于 addendum 的『显式声明残留面』建议。",
+    "全局并发": "方案口径准确。services/commerce_worker.py:85 max_workers=2 与 :99 ThreadPoolExecutor(max_workers=...) 证明其为每实例线程池、无跨实例限流；方案 §3.2 与 U1-01『不能用多实例 max_workers=2 冒充全局 2』属实。既有 Worker 无 per-thread_id FIFO，同会话串行确属新增职责，落点应在新增 adapter/dispatcher。遗留缺口见 N3（未绑定单进程部署）。",
+    "多轮条件与原图question_raw关系": "方案成立且可执行。question_raw 是既有图的真实入参名：agent/commerce/graph.py:134 initial_state(question_raw, task_id)、:167 run_commerce_graph(question_raw, task_id, ...)、agent/commerce/graph_state.py:24、agent/commerce/nodes.py:187 planner.plan_question(state['question_raw'])。方案把补齐后的 resolved_question 作为 question_raw 传入且不动 planner/prompt 一字，符合冻结 179。既有状态机含 awaiting_clarification，与『缺条件就澄清、不静默猜』一致。跨会话复用边界的歧义见 B1。",
+    "去重": "未达标（见 B1）。已交付语义为全局 question_norm_hash 去重、无 namespace 维度（services/commerce_tasks.py:68-75/95-114/约:186），与方案 §3.2 的『每conversation固定持久namespace + 沿用已有去重语义』两种读法互斥。",
+    "实际预算及180秒边界": "数值自洽、边界余量充足，计入口径有缺口。Supervisor4+knowledge2+research2+Commerce(2×2)=12 与『实际chat请求总<=12』一致；与 r4 实测 timeout_s=30.0/max_attempts=2/正常例 model_attempts=1 吻合；单次 Commerce 图实测 6-12s，180s 充足。口径缺口见 N2（哪一层扣账未写明）、N4（截止后 child 仍跑的用户态缺失）。",
+    "数字引用守恒": "方案口径足够严。§3.3 要求 FactRef 绑定 metric_id/filters/period/unit/value/source_field/child_task_id/report_sha，并明确『不是答案中的数字在某结果里出现过就算通过』；U1-04 要求验证具体字段关系、真实 Report + 实际 search/KB 集成检查 + 针对性故障注入；零容忍项含数字/引用篡改漏检、SQL 失败不得用网页或模型猜数填补、混合请求部分失败须显式。可加固点：与既有 validate 节点的引用一致性检查的职责边界未声明（未实测建议）。",
+    "48例门槛和每能力实际成功": "算术与防掩盖机制达标，但冻结锚点缺失（见 B2）。12+12+8+8+8=48；正常32≥30/32；治理16=16/16；与 §6.3 给 B 的起草口径逐项一致；§7 另设『每个能力至少一次真实端到端成功』与五项零容忍，模型不可用等失败仍计原分母，fixture 与旧 SHA 复用不算本轮新成功。",
+    "无法执行的命令或依赖": "未发现。ops/dsh/call.mjs 真实支持 task_file/receipt_file/output_fields/timeout_ms/previous_approval_record；node --check 通过；@modelcontextprotocol/sdk 从 createRequire 锚点实际解析成功（Client、StdioClientTransport 均为 function）；node v24.14.1 在 PATH；DSH hub 127.0.0.1:3080 实测可达；python(miniconda3) 已装 zstandard 且 watch_session.py 存在；docs/implementation/runtime/、runtime/u1_requests/、reviews/ 均存在；U1-00_spawn_pro.json 与 stages.json 实测无 BOM，task_file 存在、receipt 目录存在。可加固项见 N1、N6。",
+    "循环门禁": "无。U1-00 spawn 不带 previous_approval_record（首阶段正确）；U1-01..07 带上一阶段 review 路径，桥接脚本只做基础 pass 检查，方案 §6.2 明确实际身份独立/回合结束/报告绑定/当前 SHA 由 root 额外复核；C 的审查任务文件由 root 派发前生成，方案未伪称未来文件已存在。",
+    "伪造完成": "机制充分，但有两处取证缺口。已有：不可仅凭作者总结/截图/字面含 pass/手写 dict 批准；历史证据只能以 SHA 复用不可说本轮重跑；失败仍计原分母；fixture 不冒充新实测；每能力至少一次真实端到端成功；验收通过前不切默认入口；root 协调记录写 runtime 不得伪装独立审批。缺口：48 例冻结锚点（B2）与预算计入边界（N2）。",
+    "准确反映已交付M5与旧骨架差异": "准确。m5_status.json（M5_complete=true, full_project_complete=false, 八阶段 pass）、M5-07/formal_round4_results_and_ops.md §2（23/24、8/8、8/8、wrong-success 0、L-12 计入分母）、round4/freeze_manifest.json（179 文件）、agent/main_agent.py:47-56、api/server.py:29/69-72/85、agent/commerce/graph.py 六节点、services/commerce_model.py:50（无 bind_tools）、agent/llm.py:12-26（600s/8 次传输重试/5 次 SDK 重试）、ops/dsh/m5_gate.py:13-14（只适配 M5）——逐条与方案表述一致。"
+  },
+  "verified_facts": [
+    "计划文件实算 SHA256 = 59b5c6f5ac19df11d5fff0ba45d4fe183b3cb068c079f4e8d808d1ba0f70c056，与派发给定值一致（18544 字节）。",
+    "M5 台账 m5_status.json：八阶段 M5-00..M5-07 全部 status=pass；M5_complete=true；full_project_complete=false；当前阶段 M5-07。",
+    "r4 真实成绩（台账核对，未重跑）：业务 23/24（分母 24，target≥22）、负向 8/8、故障/生命周期 8/8、wrong-success 硬阻断 0；唯一 incorrect = ACC-V-L-12（state=failed，model_attempts=2/llm_responses=0，传输级失败，如实保留不重跑）。",
+    "r4 运行实况：run_id r4_20261206T025107Z，10:51:12→11:01:14（约 10 分钟），唯一 ID 40/40、零 dedup、abort=null。",
+    "r4 每例实测单次 Commerce 图 created→finished：ACC-V-M-01 10s、ACC-V-M-02 11s、ACC-V-M-03 6s、ACC-V-M-04 12s；model_identity timeout_s=30.0, max_attempts=2, transport=httpx direct trust_env=False；正常例 counters model_attempts=1/llm_responses=1/drafts_parsed=1/plans_contract_valid=1。",
+    "既有 Commerce 图节点：planner→sql→(retrieve)→analysis→validate→report；唯一 LLM 调用点为 nodes.py:187 planner.plan_question(state['question_raw'])；analysis/validate/report 为确定性程序。",
+    "既有去重实现：normalize_question=strip；norm_hash=sha256(normalize(question_raw))；commerce_tasks 表无 namespace/thread/conversation 列；索引 ix_tasks_norm_active(question_norm_hash,state)；create_or_reuse 第三步按 question_norm_hash 在任意状态下取最早行。",
+    "既有服务形态：api/commerce_app.py 以单一 TaskStore(data/'commerce_tasks.sqlite') + EventStore + AtomicStore + CommerceWorker(max_workers=2) 启动；启动时 queued/running→interrupted、不自动重放业务。",
+    "框架：deepagents 0.4.3；create_deep_agent(..., middleware: Sequence[AgentMiddleware]=(), subagents: ...)；用户 middleware 不继承到子代理（唯一继承点 graph.py:253）；general_purpose_spec 恒被加入（graph.py:264）且其固定栈不可注入自定义 policy；task 工具 subagent_type 为普通 str。",
+    "langchain 1.2：AgentMiddleware 提供同步 wrap_tool_call（types.py:649）与异步 awrap_tool_call（types.py:731），可在工具执行前机械裁决。",
+    "services/commerce_model.py:50 class CommerceModel 为普通类（identity/_call_once/draft_with_repair），非 BaseChatModel、无 bind_tools；旧 agent/llm.py 的实例为 timeout=600.0/connect=15.0/httpx retries=8/init_chat_model max_retries=5。",
+    "冻结基线：evaluation/commerce/round4/freeze_manifest.json 含 179 文件，含 services/commerce_tasks.py(sha 8b1c326e…) 与 services/commerce_worker.py(sha 7fcc463e…)；旧 5 dirty 五个文件均存在。",
+    "ops/dsh/call.mjs 实际契约：读取 argv[2] 的 JSON；若 previous_approval_record.verdict !== 'pass' 则抛错拒发；task_file 覆写 arguments.task；receipt_file 仅在 payload 含 id+sessionId 时落盘；output_fields 过滤输出；timeout_ms 默认 180000；node --check 通过；SDK 解析成功。",
+    "依赖在位：node v24.14.1；DSH hub 127.0.0.1:3080 可达；python=miniconda3 且含 zstandard；watch_session.py 存在；docs/implementation/runtime/、runtime/u1_requests/、reviews/ 存在；Temp/u1_support/ 不存在（待 B 派发时创建）。",
+    "端口实测：8772 LISTENING(pid 6624)、8773 LISTENING(pid 34780) —— 方案『暂定8773，U1-00实查占用后绑定』的预防措施是必要的。",
+    "本审查者派发收据（Temp/u1_plan_review/dispatch.json）：job hub-31-mxbhv085，session session-c9f00221-a892-4dc0-9c4c-2a682e7aa76b，tier flash，model MiniMax-M3.1-Flash，provider yijing；公开 turnBoundary lastTurn=1。"
+  ],  "fingerprints": [
+    {"path": "技术文档/CommerceAgent_U1_统一主Agent与多轮编排推进方案_V1.0.md", "sha256": "59b5c6f5ac19df11d5fff0ba45d4fe183b3cb068c079f4e8d808d1ba0f70c056", "bytes": 18544},
+    {"path": "技术文档/DSH执行任务/U1/stages.json", "sha256": "67049e178077b082ca93977b1175d1a26e2ff21782fe3a9775dba9f6b9b5c430", "bytes": 4355},
+    {"path": "技术文档/DSH执行任务/U1/U1_common_review.txt", "sha256": "8fada8198df25981e68317e0d2b0038e6b21f67c0fc7a4e2b54e1d22c00c6813", "bytes": 1761},
+    {"path": "技术文档/DSH执行任务/U1/U1-00_execute.txt", "sha256": "27c0618b96e353eb6b23c1d7be8f4cdab0ea7345ccee90ff4a2fcf87917da404", "bytes": 2937},
+    {"path": "技术文档/DSH执行任务/U1/U1-00_spawn_pro.json", "sha256": "256a05a165335c4993cc675388777ef9bd9db11caf984c8e4fc45b01c4e5971b", "bytes": 503},
+    {"path": "技术文档/DSH执行任务/U1/U1-01_execute.txt", "sha256": "4f8f952e0f79b62f2c69b83318217bafdedffe56f795f85f7fa125a69c89052e", "bytes": 2977},
+    {"path": "技术文档/DSH执行任务/U1/U1-02_execute.txt", "sha256": "ef70564aec8997b571b37c5d012f1e61da97bd605c26ca378e93347b268d0a89", "bytes": 3537},
+    {"path": "技术文档/DSH执行任务/U1/U1-03_execute.txt", "sha256": "4e87c6ce6f0945e091d9440a6ffcdc36407e02cc43fa3735d88c57a5aaa9e6f4", "bytes": 2916},
+    {"path": "技术文档/DSH执行任务/U1/U1-04_execute.txt", "sha256": "b585d89b29a4e3ba2d98b16117e0b675965770ba376f856d102e801224040997", "bytes": 2883},
+    {"path": "技术文档/DSH执行任务/U1/U1-05_execute.txt", "sha256": "5ad37d6ccf4753dfde77a91033695e066fa6f0c21336a5f763cc12018ccaaa2e", "bytes": 2834},
+    {"path": "技术文档/DSH执行任务/U1/U1-06_execute.txt", "sha256": "b0969c7c2d04f603c8873771cab70983e17ffd177ecff7e82971d97653f477b4", "bytes": 2747},
+    {"path": "技术文档/DSH执行任务/U1/U1-07_execute.txt", "sha256": "5245e9a49d6aba02ffa870c59498daa669e795c0f3d96bc65b37b81bd2c2f15a", "bytes": 3351},
+    {"path": "ops/dsh/call.mjs", "sha256": "098489113133f0873e6079e2fb016ab246eaef7d286198bf1b47c7fbb2753521", "bytes": 2741},
+    {"path": "ops/dsh/README.md", "sha256": "c31557f5653b610863c09c182d8ac78c9cacbeb18e7006e0324e994221454bf4", "bytes": 2428},
+    {"path": "Temp/u1_unified_plan_feasibility/audit/feasibility.md", "sha256": "7ce3e6faad7ad668f40e95b5c863c45366a30c24b2216e175e58fae878a72dff", "bytes": 6570},
+    {"path": "Temp/u1_unified_plan_feasibility/audit/addendum.md", "sha256": "ad7bd0b9eed7d707751e48fa1635dc0fea9f9e6fb7f2d8ded443a0f2322646c6", "bytes": 4699},
+    {"path": "services/commerce_tasks.py", "sha256": "8b1c326e47b6e9e6d50bc59d26b8a2858eae1b1516d794fd6efd8e4e2a300aaf", "bytes": 17075},
+    {"path": "services/commerce_worker.py", "sha256": "7fcc463ecdf9d43dd6294dc0cef6e6ca8c6619986bc2d07ebfbb7ba36de854a1", "bytes": 13644},
+    {"path": "services/commerce_model.py", "sha256": "24b5dd73d57b3cd2d033cb0adf3db0681607510dc122228e8dab180be92dd43e", "bytes": 8872},
+    {"path": "services/m4_llm_client.py", "sha256": "f259eb13335950bb291758a257d65ed312abdd8d092d4e414d006eabf14e4b51", "bytes": 15101},
+    {"path": "api/commerce_app.py", "sha256": "c716ef6b64300f975354ef8ab99e5dca173e0093409198ba7a92a5cab8204ec3", "bytes": 5230},
+    {"path": "api/server.py", "sha256": "7e2167aaa6f32f3620b5780750339a1e23472e1712cf05139f6c8bcc79da6a3b", "bytes": 10025},
+    {"path": "agent/main_agent.py", "sha256": "4dd3003d2dfb02e5c9cf28ccae77531950c6e4b55576abcc76a717e4ffdbfdb4", "bytes": 10101},
+    {"path": "agent/llm.py", "sha256": "6cc9523cb883f7a5abafb10a0dbf12d72ffd77ec27cf727066ae5108187303fa", "bytes": 823},
+    {"path": "agent/commerce/graph.py", "sha256": "6565899fe6191786395d00ae6c46b5f50dd4f97104d536570cd3d18d7156305d", "bytes": 17965},
+    {"path": "docs/implementation/runtime/m5_status.json", "sha256": "aad7ea04ef6180060e405527a3a64147108ce0a40d26b05fc6efc837b260a40b", "bytes": 31839},
+    {"path": "evaluation/commerce/round4/freeze_manifest.json", "sha256": "b2eb80f3a654aaddf4e29f2fe326905439aa5fb44f8d2a05e2ba25a849be96f3", "bytes": 34201},
+    {"path": ".venv/Lib/site-packages/deepagents/graph.py", "sha256": "9491b3a8b9393c98a153776cc764b6e2be53a1b7a1dce15e742c4ab2a2bafc1b", "bytes": 14508},
+    {"path": ".venv/Lib/site-packages/deepagents/middleware/subagents.py", "sha256": "cb0ba531414830e4a333899432c12a488f3fc879c7f13c804b5e1a9e848ed237", "bytes": 32531},
+    {"path": ".venv/Lib/site-packages/langchain/agents/middleware/types.py", "sha256": "5d7626c39879687b6e23ace7693f4e64a9cffe4256960bd2ac986b61f24e1985", "bytes": 72083}
+  ],  "limitations": [
+    "本审查仅为方案级审查，不是 U1 八阶段的实施或通过结论；U1 实施进度仍为 0/8，八个编号是施工阶段而非八个产品 Agent。",
+    "本轮未实施 U1、未启动任何服务、未调用业务 LLM/SQL/RAG/网络、未改生产/旧件/任务包/计划原文、未提交 git、未回滚他人修改。",
+    "本轮未重跑 M5 任何旧测试或旧评测；M5 8/8 与 r4 成绩系核对既有台账与产物（m5_status.json、docs/implementation/M5-07/formal_round4_results_and_ops.md、output/commerce/formalrun40_v4/r4_20261206T025107Z/run_manifest.json），不主张本轮重测。",
+    "未运行方案 §6.1/§6.2/§6.4 的任何派发命令（仅做只读契约与依赖核对），故这些命令的真实 job/session/tier/status 未核。",
+    "未核 flash 此刻的额度可用性（m5_status.json 记载 M5-00/01/03/04/05/06 各阶段 flash 曾 quota_exhausted，M5-02/07 成功）；本会话 tier=flash 已由真实派发收据确认，但后续阶段额度仍可能波动。",
+    "未核 Temp/u1_support/ 的 48 例草案（当前不存在），故 B2 仅就『落盘与 SHA 锚定机制缺失』判定，不就『用例质量』判定。",
+    "未核 8773 占用进程的业务身份（仅确认端口 LISTENING 与 pid），未对其做任何操作。",
+    "未实测既有 validate 节点的引用一致性检查与 U1-04 新 FactRef 守卫的职责重叠，属未实测建议。",
+    "reviewer_tier/model/provider 取自 Temp/u1_plan_review/dispatch.json 真实派发收据与本会话运行时身份；DSH 公开投影缓存未暴露独立 tier 字段。",
+    "本轮未输出任何 env 值、密钥或私有思维链；仅读取 DSH 公开元数据（派发收据、公开 turnBoundary、公开会话标题）与公开源码/产物。"
+  ],
+  "release_conditions": [
+    "由 root 按 B1（方案 §3.2、U1-01_execute.txt、U1-03_execute.txt、stages.json U1-01.gate 共 4 处）与 B2（stages.json U1-00.owner/gate、U1-00_execute.txt、U1-07_execute.txt、方案 §7 共 4 处）修改原文；N1-N7 建议同一轮一并吸收，其中 N1/N2/N3 应在 U1-02/U1-05 派发前落地。",
+    "修改后回到本审查上下文（同一 session-c9f00221-a892-4dc0-9c4c-2a682e7aa76b）由本审查者复审；本 fail 记录保留不删，不得删除或以新 review 覆盖。",
+    "复审只需复核 B1/B2 修订点与新引入的 SHA/端口/部署约束，无需重跑本轮已核事实。",
+    "复审 pass 后方可按方案 §6.1 派发 U1-00；本审查不构成 U1-00 的放行。"
+  ],
+  "self_modification_statement": "本审查者未修改计划原文、任务包、生产代码或旧件；未自修自批。按约定，root 修改原文后须回到同一审查上下文由本审查者复审，先前 fail 记录保留。",
+  "reviewer_closing": "独立审查者 C · session-c9f00221-a892-4dc0-9c4c-2a682e7aa76b · flash · actual_review_turn=1 · 结束回合"
+}

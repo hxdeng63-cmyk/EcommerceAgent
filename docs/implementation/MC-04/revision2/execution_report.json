@@ -1,0 +1,73 @@
+{
+ "stage": "MC-04",
+ "revision": 2,
+ "title": "MC-04 revision2：root 补充拒收两项缺陷修复——M12 精确整数支撑+应用层 Decimal/provenance 如实",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 14,
+  "basis": "本会话第 14 个实际回合（…MC-02=10-11；MC-03=12；MC-04=13；本轮=14）。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "gate": {
+  "root_rejection": "docs/implementation/runtime/MC-04_review1_root_supplemental_rejection.json（cbfc8582… 复验一致；Flash23 数值 pass 保留原字节）",
+  "source_authorization": "docs/implementation/runtime/MC-04_revision2_source/manifest.json（308efad4… 复验一致——单一路径 engine.py 旧字节见证）",
+  "dev_scope": "docs/implementation/runtime/DEV_V1_RELEASE_SCOPE_20261214.json（d41056c6… 复验一致——用户目标当前开发机 v1.0.0，无生产机部署要求）",
+  "originals_unchanged": "原首审 pass/报告/attempt/临时指纹采纳及 v1/v2/v3 catalog、全部旧 A/B/C 测试字节保持（manifest 逐项复验）"
+ },
+ "defect_fixes": {
+  "ROOT-MC04-1_m12_support_precision": {
+    "wrong_before": "SQL 端 SUM(秒)/86400.0 返回定点 scale4 的 1211491.2034（总秒被截断）；月累计差 1.19e-8 被错误归因为『双精度累计舍入』并用放宽容差掩盖——root 独立 SQL 得精确总秒 104672839978/精确总天 1211491.203449074…",
+    "fix": "SQL 改回原始整数支撑：ts 口径 SUM(TIMESTAMPDIFF(SECOND,…)) AS total_days_source_seconds（整数，无除法）；natural 口径 SUM(DATEDIFF(…)) AS total_days_natural（整数）。total_days 由应用层 Decimal(总秒)/86400 精确生成",
+    "real_verified": {
+      "ts_full": "value=12.558217098051976（基线，容差 1e-12）/n=96470/总秒=104672839978/total_days=1211491.203449074074074074074（精确往返：total_days×86400==104672839978 逐位相等）",
+      "natural_full": "value=12.496848761272934（基线）/n=96470/整数总天=1205571",
+      "month_weighted_exact": "Σ月整数秒/Σn/86400=12.55821709805197547500854228 vs scalar 12.558217098051976——rel_diff=4.18e-17（紧容差 1e-12 内，非放宽；差异仅剩 scalar 本身 double 表示误差）",
+      "field_compat": "value/n/total_days 公开字段不变；新增 total_seconds/ts、total_days_natural/natural 精确支撑字段；avg_null_retained 标记"
+    },
+    "attribution_corrected": "旧『双精度月累计舍入』归因撤回——真实成因是 DB 定点 scale4 截断（本报告如实更正，旧报告原字节保留）"
+  },
+  "ROOT-MC04-2_provenance_truthfulness": {
+    "wrong_before": "M12 空窗 value=NULL 被置 empty_set_coalesced_per_contract=true（谎报补零）",
+    "fix": "M12 空窗：value=NULL 保留 + empty_set_coalesced_per_contract=**false** + 新增显式 avg_null_retained=true；n=0/总量 0 照实。A 批 SUM 真补零（M06 空窗→'0'）仍 true；M07/M09/M14/M17/M20 零分母：value=NULL+zero_denominator_null=true（独立标记），coalesced 恒 false；分子空集补 0 与主值 NULL 分开不谎报",
+    "real_verified": "真实空窗 2019-01 实调：value=None/n=0/total_days='0'/coalesced=false/avg_null_retained=true ✓；受控 fake 连接全路径复测 A 批 M06 真补零 true 与五个 ratio 指标零分母标记（真实 query 装配路径，非复制算法）"
+  },
+  "path_identity_correction": "root 指出的独立用例缺陷（str 传入先 AttributeError）：MetricEngine 归一 catalog_path 为 Path 后走标准受控拒绝（str→CatalogError catalog_missing，不再 AttributeError）；新增 TestPathIdentity 覆盖"
+ },
+ "historical_sql_invariance": {
+  "method": "对 MC-04 末轮 attempt 历史签收原文 provenance.sql 逐条比较（新测试 TestHistoricalSqlInvariance——非仅可编译）",
+  "result": "A/B/M14/M17/M20 全部逐字节不变（≥10 样本）；M12 SQL 预期变更（本修复目标——历史样本在场佐证变更范围仅 M12）",
+  "value_reuse": "A/B/M14/M17/M20 真实数值证据按 同SQL+参数+DV 复用；本轮仅补 1 条旧 A smoke（M03 2017-06=3489 ✓）"
+ },
+ "verification_summary": {
+  "unit": "unittest 54/54（旧 A/B/C 44 原样 + 新 10：精确支撑 Decimal 往返/月度加权精确/SQL 不含 DB 除法/natural 整数/空窗 provenance 三族语义/历史原文 SQL 比较/Path 身份）——原 C16 测试零改动通过（_avg_row 兼容旧受控 fixture 签名）",
+  "real": "revision2 真实 9/9（M12 双口径 full/Jun、月度精确加权、真实空窗 provenance、A smoke、SQL/DV/manifest hash 存档）——每次调用即时落盘，单 attempt 一次全绿",
+  "not_run": "未整组重放旧 19 条/53/48/MC01 探针"
+ },
+ "coverage": {
+  "candidate_metrics_adopted_so_far": ["M03", "M05", "M06", "M07", "M08", "M09"],
+  "mc04_batch_pending_final_signoff": ["M12", "M14", "M17", "M20"],
+  "coverage_statement": "未最终签收前新增候选仍 6 项；不称 MC-04 已正式完成；M18/M19 不推进（未授权）",
+  "local_default_metric_coverage": "8/20",
+  "legacy_production_metric_coverage": "8/20",
+  "production_deployment_required": false,
+  "integration_pending": true,
+  "local_release_approved": false,
+  "activation_approved": false,
+  "candidate_activated": false,
+  "full_project_complete": false
+ },
+ "scope_compliance": {
+  "changed": ["services/commerce_metric_expansion/engine.py（唯一授权演进路径；M12 SQL/装配/provenance/Path 归一）", "tests/commerce_metric_expansion/test_mc04_precision_and_provenance.py（新）", "docs/implementation/MC-04/revision2/**", "Temp/mc_author/MC-04/revision2/**"],
+  "not_changed": ["catalog.py/cli.py/__init__.py 及 v1/v2/v3 catalog（字节复验）", "全部旧 A/B/C 测试（含 C16——靠 _avg_row 兼容签名而非改测试）", "protected645/旧入口/主注册表", "Doris/active/GRANT/KB/网络（零写零重启）", "未 git commit/push"],
+  "others_changes_untouched": true
+ },
+ "blocking_findings": [],
+ "evidence_manifest": "docs/implementation/MC-04/revision2/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停；交同 Flash actual24 仅审修复差异/受影响真实调用（含正确 Path 身份测试与历史原文 SQL 比较）。"
+}

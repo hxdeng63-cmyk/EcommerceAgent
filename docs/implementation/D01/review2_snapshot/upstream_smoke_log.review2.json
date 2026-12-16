@@ -1,0 +1,154 @@
+{
+ "executed_at": "2026-12-03T11:36:11+08:00",
+ "model": "glm-5.3-flash",
+ "engine_python": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\d01_venv_up\\Scripts\\python.exe",
+ "engine": "原 agent.main_agent.get_main_agent（factory 包装注入）+ 真实 deepagents 图 astream",
+ "packages": {
+  "deepagents": "0.4.3",
+  "langchain": "1.2.10",
+  "langchain-core": "1.2.14",
+  "langgraph": "1.0.9",
+  "langgraph-checkpoint-sqlite": "3.0.3",
+  "aiosqlite": "0.22.1"
+ },
+ "route_note": "经原 get_main_agent 函数（factory 包装注入受限工具+末尾 MarkdownOnlyGuard）取真实图并 astream；run_deep_agent 外壳与 /api/task HTTP 层未执行（避免写 repo 业务现场）——该边界如实声明，不宣称完整业务入口/持久化链已通过；default SQLite 业务路径仍是已知未验/问题",
+ "trials": [
+  {
+   "trial": "sqlite",
+   "outdir": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\d01_up_sqlite_sc4cviog\\78ee5f65056849c091eda5e6926423ec",
+   "checkpoint_db": "E:\\python\\code\\MultiAgent\\data\\checkpoints.db",
+   "get_main_agent_calls": 2,
+   "wrapper_factory_calls": 2,
+   "events": [
+    {
+     "node": "model",
+     "ai_tool_call": "generate_markdown",
+     "tool_call_id": "call_cea6738b57e141b79c1c7972",
+     "args_keys": [
+      "content",
+      "filename"
+     ]
+    },
+    "temp sqlite connection closed"
+   ],
+   "guard": {
+    "calls": 1,
+    "blocked": [],
+    "model_filter": {
+     "kept": [
+      "generate_markdown"
+     ],
+     "dropped": [
+      "write_todos",
+      "ls",
+      "read_file",
+      "write_file",
+      "edit_file",
+      "glob",
+      "grep",
+      "task"
+     ],
+     "frozen_fallback": false
+    }
+   },
+   "tool_messages": [
+    {
+     "tool_call_id": "call_cea6738b57e141b79c1c7972",
+     "name": "generate_markdown",
+     "content": "Markdown文件 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\d01_up_sqlite_sc4cviog\\78ee5f65056849c091eda5e6926423ec\\upstream_framework_smoke.md' 已成功生成并保存。",
+     "status": "success"
+    }
+   ],
+   "final_ai_head": "已生成 `upstream_framework_smoke.md`，包含交付订单数定义、唯一标记 D01FW-9027 与今日日期。",
+   "final_ai_chars": 66,
+   "usage_metadata": {
+    "input_tokens": 1912,
+    "output_tokens": 32,
+    "total_tokens": 1944,
+    "input_token_details": {
+     "audio": 0,
+     "cache_read": 0
+    },
+    "output_token_details": {
+     "audio": 0,
+     "reasoning": 0
+    }
+   },
+   "latency_seconds": 19.9,
+   "artifact": {
+    "path": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\d01_up_sqlite_sc4cviog\\78ee5f65056849c091eda5e6926423ec\\upstream_framework_smoke.md",
+    "exists": true,
+    "bytes": 592,
+    "sha256": "f2444320998f6292a083b5a3bacea23f199143d7f5c8dfcdbf45df4d195e93e6",
+    "token_found": true,
+    "written_by_smoke": false
+   },
+   "success": true,
+   "success_rule": "astream 完成 + AIMessage generate_markdown 调用 + 同 id ToolMessage 成功 + 最后非空 AI 响应 + 原工具产物非空/含标记/hash 在案（smoke 未伪造）",
+   "exit_status": "completed"
+  },
+  {
+   "trial": "memory",
+   "outdir": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\d01_up_mem_wegj_z3_\\42b0fad09fe6460c83fea92a44b55bc4",
+   "checkpoint_db": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\d01_up_sqlite_sc4cviog\\78ee5f65056849c091eda5e6926423ec\\checkpoints_smoke.db",
+   "get_main_agent_calls": 1,
+   "wrapper_factory_calls": 1,
+   "events": [
+    "wrapper: checkpointer 覆盖为 MemorySaver（root 授权隔离配置；默认 SQLite 业务路径仍是已知未验/问题）",
+    {
+     "node": "model",
+     "ai_tool_call": "generate_markdown",
+     "tool_call_id": "call_73e3a6eaa2d6450d9dd32112",
+     "args_keys": [
+      "content",
+      "filename"
+     ]
+    },
+    "temp sqlite connection closed"
+   ],
+   "guard": {
+    "calls": 0,
+    "blocked": [],
+    "model_filter": null
+   },
+   "tool_messages": [
+    {
+     "tool_call_id": "call_73e3a6eaa2d6450d9dd32112",
+     "name": "generate_markdown",
+     "content": "Markdown文件 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\d01_up_mem_wegj_z3_\\42b0fad09fe6460c83fea92a44b55bc4\\upstream_framework_smoke.md' 已成功生成并保存。",
+     "status": "success"
+    }
+   ],
+   "final_ai_head": "已生成 `upstream_framework_smoke.md`，包含交付订单数指标定义、唯一标记 D01FW-9027 及今日日期。",
+   "final_ai_chars": 68,
+   "usage_metadata": {
+    "input_tokens": 1848,
+    "output_tokens": 71,
+    "total_tokens": 1919,
+    "input_token_details": {
+     "audio": 0,
+     "cache_read": 0
+    },
+    "output_token_details": {
+     "audio": 0,
+     "reasoning": 0
+    }
+   },
+   "latency_seconds": 20.2,
+   "artifact": {
+    "path": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\d01_up_mem_wegj_z3_\\42b0fad09fe6460c83fea92a44b55bc4\\upstream_framework_smoke.md",
+    "exists": true,
+    "bytes": 370,
+    "sha256": "5ba1c6e4145431fb2616ac9533262265a2f79926de9451d21753345704e4ed76",
+    "token_found": true,
+    "written_by_smoke": false
+   },
+   "success": false,
+   "success_rule": "astream 完成 + AIMessage generate_markdown 调用 + 同 id ToolMessage 成功 + 最后非空 AI 响应 + 原工具产物非空/含标记/hash 在案（smoke 未伪造）",
+   "exit_status": "completed"
+  }
+ ],
+ "active_trial": "sqlite",
+ "success": true,
+ "success_rule": "真实图 astream + AIMessage generate_markdown 调用 + 同 tool_call_id ToolMessage 成功 + 最后非空 AI 响应 + 原 generate_markdown 产物校验（UUID 目录、非空、token、hash）"
+}

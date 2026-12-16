@@ -1,0 +1,1340 @@
+{
+ "stage": "M6-B2",
+ "revision": 2,
+ "artifact": "implementation_execution_report",
+ "surface": "analysis_surface_v1",
+ "rule_versions": {
+  "rfm_segment": "analysis_rules_v1",
+  "customer_cohort_retention": "analysis_rules_v1",
+  "abc_product": "analysis_rules_v1",
+  "abc_category": "analysis_rules_v1",
+  "abc_seller": "analysis_rules_v1",
+  "logistics_compare": "analysis_rules_v2",
+  "anomaly_scan": "analysis_rules_v2",
+  "sales_decomp": "analysis_rules_v1"
+ },
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "actual_turn": 4,
+ "producer": "DSH-pro (yijing/glm-5.4), native session, same author as r1",
+ "implemented": true,
+ "ready_for_review": true,
+ "stopped_writing": true,
+ "self_approved": false,
+ "default_integration": false,
+ "default_activation": false,
+ "local_release_approved": false,
+ "full_project_complete": false,
+ "review": "same independent reviewer (session-cc8eb927…) actual4 re-reviews the stopped revision2; root alone adopts",
+ "prior_failure": {
+  "review": "docs/implementation/M6-B2/independent_review_v1/review.json",
+  "review_sha256_ok": true,
+  "verdict": "fail",
+  "blocking": [
+   "B-1"
+  ],
+  "non_blocking": [
+   "NB-1",
+   "NB-2",
+   "NB-3",
+   "NB-4",
+   "NB-5",
+   "NB-6",
+   "NB-7",
+   "NB-8",
+   "NB-9",
+   "NB-10",
+   "NB-11",
+   "NB-12"
+  ],
+  "root_disposition": "docs/implementation/runtime/M6-B2_review1_root_disposition.json",
+  "disposition_sha256_ok": true,
+  "disposition_verdict": "fail",
+  "note": "failed originals untouched (read-only); r1 source bytes archived by root at docs/implementation/runtime/M6-B2_revision2_source/manifest.json"
+ },
+ "scope": {
+  "path": "docs/implementation/runtime/M6-B2_revision2_scope_and_ownership.json",
+  "sha256": "644641f4c1423ccc63b0973f407e0f92301442ef4c49a0f5b09480704a98c62e",
+  "allowed_existing_files": [
+   "services/analysis_surface.py",
+   "services/sql/analysis_logistics_compare.sql",
+   "services/sql/analysis_anomaly_scan.sql",
+   "tests/test_ops_analysis_tools.py"
+  ],
+  "new_files": [],
+  "allowed_output_dirs": [
+   "docs/implementation/M6-B2/revision2",
+   "Temp/kb514_author/M6-B2/revision2"
+  ],
+  "writes_outside_scope": 0,
+  "evolved_files": [
+   {
+    "path": "services/analysis_surface.py",
+    "r1_sha256": "a4d881c8ae41f135b6ef796c0513c6669198c895e51ff6f7f4502f0eadb770d1",
+    "r2_sha256": "4e8fbe58ac0e5fc4311cd2a55a379a7a61b49d74ddeab9f3fd5976df7c2fd41a"
+   },
+   {
+    "path": "services/sql/analysis_logistics_compare.sql",
+    "r1_sha256": "92a7e775e1eac488ab50dffe14a94e92c571d9228501790db8bc844e06376500",
+    "r2_sha256": "1a2f292a3a01c74c2eccb728577b20f8c4e8f050f4524652f2f8b723328850ce"
+   },
+   {
+    "path": "services/sql/analysis_anomaly_scan.sql",
+    "r1_sha256": "b1edee1286e184567182b57a6e15b4ba044563a05894d1d99b75aa211d8c40af",
+    "r2_sha256": "917ccd0caadf66c1bb6d667e72100db52327e75709e6f9b9fd245bfe40e3b20f"
+   },
+   {
+    "path": "tests/test_ops_analysis_tools.py",
+    "r1_sha256": "ed0f05d9c7bfb4cc83f61a16332e395fe6925b39c7fd2b237fc5578675edd353",
+    "r2_sha256": "cf7f86f9c8827778fc4556035b96d48b89f1ce2612e81bd6cd85e4f8574f70fc"
+   }
+  ],
+  "read_only_files_unchanged": {
+   "ops/analysis/run_analysis.py": true,
+   "services/sql/analysis_sales_decomp.sql": true,
+   "tests/test_analysis_surface.py": true,
+   "tests/test_customer_analysis_tools.py": true,
+   "services/sql/cand/m4_order_scope.sql": true,
+   "services/sql/analysis_rfm.sql": true,
+   "services/sql/analysis_customer_cohort.sql": true,
+   "services/sql/analysis_abc_product.sql": true,
+   "services/sql/analysis_abc_category.sql": true,
+   "services/sql/analysis_abc_seller.sql": true,
+   "docs/implementation/M6-B2/implementation/evidence_manifest.json": true,
+   "docs/implementation/M6-B2/implementation/execution_report.json": true,
+   "docs/implementation/M6-B2/independent_review_v1/review.json": true
+  },
+  "repair_conditions": [
+   "Scores/comments are observed at response event time, not questionnaire creation time. Review event eligible iff creation and answer timestamps are both known, creation<=answer, creation<as_of00:00 and answer<as_of00:00. Unknown/inconsistent/future event exclusions explicit; no fallback that invents a known response time.",
+   "Filter review event eligibility BEFORE signed D04 ranking (score_valid=1 then nonnull-answer priority, answer DESC, review_key DESC). Earlier eligible answer of an order survives a later ineligible future answer. Preserve view only for logistics/order dimensions, never whole-history score fields as an as_of rating source.",
+   "Same event policy applies to logistics rated/bad/Wilson, anomaly rated/bad/score mean/rates, separate review family and covariates/explanations. Valid-score rows and any-observed-review rows have explicit distinct definitions. Independent controls, row/order exclusion counts and population conservation; zero rated is not zero bad rate.",
+   "Fix NB-5 robust_rule None baseline handling now: missing metrics never become numeric zero or internal_error. Expose effective valid baseline_n; require at least3 valid baseline observations per metric, otherwise explicit unavailable status/anomaly null; preserve constant MAD and empty target semantics. Exclude unavailable metrics from candidate explanations.",
+   "Fix NB-4 injected factory provenance now with an explicit additive fixture/injected marker (including controlled refusals if practical); real entry marked distinctly. Never let a fixture envelope be presented as real DW. Keep B1 numeric contracts unchanged.",
+   "Version changed review/robust rules distinctly (per-tool if appropriate); retain B1 and sales_decomp rule meanings. Correct template/envelope observation claims. New evidence UTF-8 without BOM; preserve original BOM files and all prior failures.",
+   "Add meaningful timestamp/ranking/NULL/midnight/invalid-score/no-rated/partial-baseline fixtures, marked synthetic; independently control real historical cutoffs2016-12-15 and2017-06-01 or2018-01-01; full2018-12-01 results reconcile with r1 where rows still eligible, explain any policy exclusions rather than forcing equality.",
+   "NB-2 missing view witness added to this root scope. Other nonblocking findings retained; NB-3 deterministic row hashes and remaining file-mode/B5 integration issues deferred to B5. No sales SQL, B1 templates, old tests, runtime, grants, or old evidence changes."
+  ]
+ },
+ "interface_preflight": {
+  "artifact": "evidence/static_guard_and_witness.json",
+  "all_ok": true,
+  "statements_guarded_ok": {
+   "b1_statements_guarded_ok": 25,
+   "b2_statements_guarded_ok": 24
+  },
+  "allowed_objects": [
+   "bridge_order_category",
+   "dim_customer",
+   "dwd_fact_order",
+   "dwd_fact_order_item",
+   "dwd_fact_payment",
+   "dwd_fact_review",
+   "m4_v_order_scope"
+  ],
+  "dependency_witnesses": {
+   "services/commerce_metric_entry.py": true,
+   "services/commerce_runtime_readonly.py": true,
+   "services/sql_guard.py": true,
+   "services/commerce_metric_expansion/registry20.py": true,
+   "ops/doris/prepare_readonly_514.py": true,
+   "etl/d06_transform_dq.py": true,
+   "services/sql/cand/m4_order_scope.sql": true
+  },
+  "templates": {
+   "rfm_segment": {
+    "path": "services/sql/analysis_rfm.sql",
+    "sha256": "24dbacd9916af4a396c2ac2489a06f17cb992427cba16d563ad9b335af357d6c",
+    "n": 6
+   },
+   "customer_cohort_retention": {
+    "path": "services/sql/analysis_customer_cohort.sql",
+    "sha256": "3d46e78b63071abe4312e4f21827b594bec9b16ffbf673e229fdb5c52d9d3749",
+    "n": 4
+   },
+   "abc_product": {
+    "path": "services/sql/analysis_abc_product.sql",
+    "sha256": "7889b98554ca22f97e34a753b6bce515db4da9cdb83987bd2ae8568fe583e568",
+    "n": 4
+   },
+   "abc_category": {
+    "path": "services/sql/analysis_abc_category.sql",
+    "sha256": "82bb4ecf0a1133d0dee050b7a94827e5dc972d410210cc82ec1fcd917ed49d6c",
+    "n": 7
+   },
+   "abc_seller": {
+    "path": "services/sql/analysis_abc_seller.sql",
+    "sha256": "4b211d964d83c8da144c3d9f7ee1326b8ffa077bece46561fec48e4d8ea963c5",
+    "n": 4
+   },
+   "logistics_compare": {
+    "path": "services/sql/analysis_logistics_compare.sql",
+    "sha256": "1a2f292a3a01c74c2eccb728577b20f8c4e8f050f4524652f2f8b723328850ce",
+    "n": 6
+   },
+   "anomaly_scan": {
+    "path": "services/sql/analysis_anomaly_scan.sql",
+    "sha256": "917ccd0caadf66c1bb6d667e72100db52327e75709e6f9b9fd245bfe40e3b20f",
+    "n": 12
+   },
+   "sales_decomp": {
+    "path": "services/sql/analysis_sales_decomp.sql",
+    "sha256": "3123ca4ad1ee15c4ea520f34f6bb98ed0f56b511a59c7b37a2672e8fbbd12eee",
+    "n": 6
+   }
+  }
+ },
+ "repair_mapping": {
+  "B-1": "logistics_compare + anomaly_scan: review_event_v1 applied before D04 ranking; view score fields no longer read; template/envelope claims corrected (window.no_future_leakage now names reviews); historical cutoffs re-run with independent controls",
+  "NB-4": "injected connection_factory flagged additively in every envelope (refusal and success); real entry marked distinctly; B1 numeric contracts unchanged",
+  "NB-5": "robust_z_mad_v2 None-safe; effective baseline_n_valid per metric; <3 valid -> explicit unavailable, no anomaly/explanations",
+  "NB-2": "view SQL witness added by root to the revision2 scope (immutable_source_witnesses); pinned at runtime by DEPENDENCY_WITNESSES",
+  "NB-1": "new evidence UTF-8 without BOM (verified); original BOM files preserved untouched",
+  "NB-3": "retained (deterministic row hashes deferred to B5)",
+  "NB-6/NB-7/NB-8/NB-9/NB-10/NB-12": "retained as info (no change this revision)",
+  "NB-11": "retained (CLI file mode -> B5)"
+ },
+ "results": {
+  "logistics_2016-12-15": {
+   "status": "ok",
+   "rule_version": "analysis_rules_v2",
+   "as_of_ts": "2016-12-15 00:00:00",
+   "window_start": "2016-09-15",
+   "groups": {
+    "on_time": {
+     "numerator": 40,
+     "denominator": 244,
+     "rate": "0.1639344262295081967213114754",
+     "wilson_lo": 0.12275890007200672,
+     "wilson_hi": 0.21552775793766427,
+     "orders_total": 262,
+     "unrated_orders": 18,
+     "bad_rate_pp": "16.39344262295081967213114754"
+    },
+    "late": {
+     "numerator": 2,
+     "denominator": 3,
+     "rate": "0.6666666666666666666666666667",
+     "wilson_lo": 0.2076596008020477,
+     "wilson_hi": 0.9385080552796037,
+     "orders_total": 3,
+     "unrated_orders": 0,
+     "bad_rate_pp": "66.66666666666666666666666667"
+    }
+   },
+   "bad_rate_difference_pp": "50.27322404371584699453551913",
+   "low_n_rule": {
+    "rule": "low_n_rule_v1",
+    "min_rated": 30,
+    "source": "config/metrics/commerce_metrics_m4_v1.json cohort_rules.low_n_rule",
+    "exploratory": true,
+    "groups_below_min": [
+     "late"
+    ]
+   },
+   "review_event_exclusions": {
+    "future_event/valid_score": {
+     "n_review_rows": 15,
+     "n_orders": 15
+    },
+    "observed/valid_score": {
+     "n_review_rows": 249,
+     "n_orders": 247
+    }
+   },
+   "review_boundary": {
+    "n_creation_eq_asof": 0,
+    "n_answer_eq_asof": 0,
+    "n_creation_date_granular": 99139,
+    "n_review_rows_known": 99224,
+    "max_observable_answer": "2016-12-14 15:30:14",
+    "min_future_answer": "2016-12-15 19:57:06",
+    "note": "events with creation or answer EXACTLY at as_of 00:00:00 are excluded by the strict '<'; creation timestamps are date-granular (== midnight) in this DW, so a real exact-midnight instance exists only for creation; an answer exactly at midnight has no real instance (synthetic fixture only)"
+   },
+   "verification": [
+    {
+     "check": "on_time_orders_match_independent_control",
+     "ok": true,
+     "view": 262,
+     "control": 262
+    },
+    {
+     "check": "on_time_rated_match_independent_control",
+     "ok": true,
+     "view": 244,
+     "control": 244
+    },
+    {
+     "check": "on_time_bad_match_independent_control",
+     "ok": true,
+     "view": 40,
+     "control": 40
+    },
+    {
+     "check": "late_orders_match_independent_control",
+     "ok": true,
+     "view": 3,
+     "control": 3
+    },
+    {
+     "check": "late_rated_match_independent_control",
+     "ok": true,
+     "view": 3,
+     "control": 3
+    },
+    {
+     "check": "late_bad_match_independent_control",
+     "ok": true,
+     "view": 2,
+     "control": 2
+    },
+    {
+     "check": "groups_partition_eligible",
+     "ok": true,
+     "groups_total": 265,
+     "eligible_exclusions": 265
+    },
+    {
+     "check": "rated_within_total",
+     "ok": true
+    },
+    {
+     "check": "bad_within_rated",
+     "ok": true
+    },
+    {
+     "check": "observed_valid_score_orders_equal_sum_rated",
+     "ok": true,
+     "observed_valid_score_orders": 247,
+     "sum_rated": 247
+    },
+    {
+     "check": "review_event_rows_partition",
+     "ok": true
+    }
+   ],
+   "sql": [
+    [
+     "log_groups",
+     2
+    ],
+    [
+     "log_control",
+     2
+    ],
+    [
+     "log_exclusions",
+     1
+    ],
+    [
+     "log_time_travel",
+     1
+    ],
+    [
+     "log_review_exclusions",
+     2
+    ],
+    [
+     "log_review_boundary",
+     1
+    ]
+   ],
+   "data_provenance": "readonly_factory:REAL_DW"
+  },
+  "logistics_2018-01-01": {
+   "status": "ok",
+   "rule_version": "analysis_rules_v2",
+   "as_of_ts": "2018-01-01 00:00:00",
+   "window_start": "2016-09-15",
+   "groups": {
+    "on_time": {
+     "numerator": 3516,
+     "denominator": 38599,
+     "rate": "0.09109044275758439337806678930",
+     "wilson_lo": 0.08826049363896321,
+     "wilson_hi": 0.09400177496440182,
+     "orders_total": 39432,
+     "unrated_orders": 833,
+     "bad_rate_pp": "9.109044275758439337806678930"
+    },
+    "late": {
+     "numerator": 963,
+     "denominator": 1685,
+     "rate": "0.5715133531157270029673590504",
+     "wilson_lo": 0.5477488512442901,
+     "wilson_hi": 0.5949525247441279,
+     "orders_total": 1765,
+     "unrated_orders": 80,
+     "bad_rate_pp": "57.15133531157270029673590504"
+    }
+   },
+   "bad_rate_difference_pp": "48.04229103581426095892922611",
+   "low_n_rule": {
+    "rule": "low_n_rule_v1",
+    "min_rated": 30,
+    "source": "config/metrics/commerce_metrics_m4_v1.json cohort_rules.low_n_rule",
+    "exploratory": false,
+    "groups_below_min": []
+   },
+   "review_event_exclusions": {
+    "future_event/valid_score": {
+     "n_review_rows": 626,
+     "n_orders": 622
+    },
+    "observed/valid_score": {
+     "n_review_rows": 40587,
+     "n_orders": 40284
+    }
+   },
+   "review_boundary": {
+    "n_creation_eq_asof": 5,
+    "n_answer_eq_asof": 0,
+    "n_creation_date_granular": 99139,
+    "n_review_rows_known": 99224,
+    "max_observable_answer": "2017-12-31 23:27:08",
+    "min_future_answer": "2018-01-01 00:03:02",
+    "note": "events with creation or answer EXACTLY at as_of 00:00:00 are excluded by the strict '<'; creation timestamps are date-granular (== midnight) in this DW, so a real exact-midnight instance exists only for creation; an answer exactly at midnight has no real instance (synthetic fixture only)"
+   },
+   "verification": [
+    {
+     "check": "on_time_orders_match_independent_control",
+     "ok": true,
+     "view": 39432,
+     "control": 39432
+    },
+    {
+     "check": "on_time_rated_match_independent_control",
+     "ok": true,
+     "view": 38599,
+     "control": 38599
+    },
+    {
+     "check": "on_time_bad_match_independent_control",
+     "ok": true,
+     "view": 3516,
+     "control": 3516
+    },
+    {
+     "check": "late_orders_match_independent_control",
+     "ok": true,
+     "view": 1765,
+     "control": 1765
+    },
+    {
+     "check": "late_rated_match_independent_control",
+     "ok": true,
+     "view": 1685,
+     "control": 1685
+    },
+    {
+     "check": "late_bad_match_independent_control",
+     "ok": true,
+     "view": 963,
+     "control": 963
+    },
+    {
+     "check": "groups_partition_eligible",
+     "ok": true,
+     "groups_total": 41197,
+     "eligible_exclusions": 41197
+    },
+    {
+     "check": "rated_within_total",
+     "ok": true
+    },
+    {
+     "check": "bad_within_rated",
+     "ok": true
+    },
+    {
+     "check": "observed_valid_score_orders_equal_sum_rated",
+     "ok": true,
+     "observed_valid_score_orders": 40284,
+     "sum_rated": 40284
+    },
+    {
+     "check": "review_event_rows_partition",
+     "ok": true
+    }
+   ],
+   "sql": [
+    [
+     "log_groups",
+     2
+    ],
+    [
+     "log_control",
+     2
+    ],
+    [
+     "log_exclusions",
+     1
+    ],
+    [
+     "log_time_travel",
+     1
+    ],
+    [
+     "log_review_exclusions",
+     2
+    ],
+    [
+     "log_review_boundary",
+     1
+    ]
+   ],
+   "data_provenance": "readonly_factory:REAL_DW"
+  },
+  "logistics_2018-12-01_full": {
+   "status": "ok",
+   "rule_version": "analysis_rules_v2",
+   "as_of_ts": "2018-12-01 00:00:00",
+   "window_start": "2016-09-01",
+   "groups": {
+    "on_time": {
+     "numerator": 8289,
+     "denominator": 89443,
+     "rate": "0.09267354628087161656026743289",
+     "wilson_lo": 0.09079064560152939,
+     "wilson_hi": 0.09459143372493403,
+     "orders_total": 89936,
+     "unrated_orders": 493,
+     "bad_rate_pp": "9.267354628087161656026743289"
+    },
+    "late": {
+     "numerator": 3983,
+     "denominator": 6381,
+     "rate": "0.6241968343519824478921799091",
+     "wilson_lo": 0.612241941899808,
+     "wilson_hi": 0.6360022800158849,
+     "orders_total": 6534,
+     "unrated_orders": 153,
+     "bad_rate_pp": "62.41968343519824478921799091"
+    }
+   },
+   "bad_rate_difference_pp": "53.15232880711108313319124762",
+   "low_n_rule": {
+    "rule": "low_n_rule_v1",
+    "min_rated": 30,
+    "source": "config/metrics/commerce_metrics_m4_v1.json cohort_rules.low_n_rule",
+    "exploratory": false,
+    "groups_below_min": []
+   },
+   "review_event_exclusions": {
+    "observed/valid_score": {
+     "n_review_rows": 96353,
+     "n_orders": 95824
+    }
+   },
+   "review_boundary": {
+    "n_creation_eq_asof": 0,
+    "n_answer_eq_asof": 0,
+    "n_creation_date_granular": 99139,
+    "n_review_rows_known": 99224,
+    "max_observable_answer": "2018-10-29 12:27:35",
+    "min_future_answer": null,
+    "note": "events with creation or answer EXACTLY at as_of 00:00:00 are excluded by the strict '<'; creation timestamps are date-granular (== midnight) in this DW, so a real exact-midnight instance exists only for creation; an answer exactly at midnight has no real instance (synthetic fixture only)"
+   },
+   "verification": [
+    {
+     "check": "on_time_orders_match_independent_control",
+     "ok": true,
+     "view": 89936,
+     "control": 89936
+    },
+    {
+     "check": "on_time_rated_match_independent_control",
+     "ok": true,
+     "view": 89443,
+     "control": 89443
+    },
+    {
+     "check": "on_time_bad_match_independent_control",
+     "ok": true,
+     "view": 8289,
+     "control": 8289
+    },
+    {
+     "check": "late_orders_match_independent_control",
+     "ok": true,
+     "view": 6534,
+     "control": 6534
+    },
+    {
+     "check": "late_rated_match_independent_control",
+     "ok": true,
+     "view": 6381,
+     "control": 6381
+    },
+    {
+     "check": "late_bad_match_independent_control",
+     "ok": true,
+     "view": 3983,
+     "control": 3983
+    },
+    {
+     "check": "groups_partition_eligible",
+     "ok": true,
+     "groups_total": 96470,
+     "eligible_exclusions": 96470
+    },
+    {
+     "check": "rated_within_total",
+     "ok": true
+    },
+    {
+     "check": "bad_within_rated",
+     "ok": true
+    },
+    {
+     "check": "observed_valid_score_orders_equal_sum_rated",
+     "ok": true,
+     "observed_valid_score_orders": 95824,
+     "sum_rated": 95824
+    },
+    {
+     "check": "review_event_rows_partition",
+     "ok": true
+    }
+   ],
+   "sql": [
+    [
+     "log_groups",
+     2
+    ],
+    [
+     "log_control",
+     2
+    ],
+    [
+     "log_exclusions",
+     1
+    ],
+    [
+     "log_time_travel",
+     1
+    ],
+    [
+     "log_review_exclusions",
+     1
+    ],
+    [
+     "log_review_boundary",
+     1
+    ]
+   ],
+   "data_provenance": "readonly_factory:REAL_DW"
+  },
+  "anomaly_2017-06-01_target_2017-05": {
+   "status": "ok",
+   "rule_version": "analysis_rules_v2",
+   "target_month": "2017-05",
+   "baseline": {
+    "requested": 6,
+    "min_required": 3,
+    "used": [
+     "2016-10",
+     "2016-12",
+     "2017-01",
+     "2017-02",
+     "2017-03",
+     "2017-04"
+    ],
+    "available": 6,
+    "unavailable": false,
+    "eligibility": "complete calendar months within [2016-09-01, 2017-06-01) strictly before the target month; need >= 3",
+    "per_metric_valid_n": {
+     "delivered_orders": 6,
+     "delivered_amount": 6,
+     "avg_item_price": 6,
+     "late_rate": 6,
+     "bad_review_rate": 6
+    }
+   },
+   "metrics": {
+    "delivered_orders": {
+     "target": 2402,
+     "baseline_n_valid": 6,
+     "median": "1200",
+     "mad": "1008.5",
+     "threshold": "3738.005250",
+     "status": "evaluated",
+     "anomaly": false
+    },
+    "delivered_amount": {
+     "target": "318603.17",
+     "baseline_n_valid": 6,
+     "median": "172831.03",
+     "mad": "147975.56",
+     "threshold": "548471.4131400",
+     "status": "evaluated",
+     "anomaly": false
+    },
+    "avg_item_price": {
+     "target": "118.2639829250185597624350408",
+     "baseline_n_valid": 6,
+     "median": "124.9169954041349691644953060",
+     "mad": "3.19128168205788591484730675",
+     "threshold": "11.82848555454755414338154247",
+     "status": "evaluated",
+     "anomaly": false
+    },
+    "late_rate": {
+     "target": "0.009575353871773522064945878435",
+     "baseline_n_valid": 6,
+     "median": "0.02860606060606060606060606060",
+     "mad": "0.01636859518912635249932933918",
+     "threshold": "0.06067019806849682553876419567",
+     "status": "evaluated",
+     "anomaly": false
+    },
+    "bad_review_rate": {
+     "target": "0.08951406649616368286445012788",
+     "baseline_n_valid": 6,
+     "median": "0.1155427631578947368421052632",
+     "mad": "0.0083366493084169457250522352",
+     "threshold": "0.03089979066164740932990610977",
+     "status": "evaluated",
+     "anomaly": false
+    }
+   },
+   "anomalies": [],
+   "candidate_explanations": [],
+   "review_event_exclusions": {
+    "future_event/valid_score": {
+     "n_review_rows": 505,
+     "n_orders": 502
+    },
+    "observed/valid_score": {
+     "n_review_rows": 9378,
+     "n_orders": 9322
+    }
+   },
+   "review_boundary": {
+    "n_creation_eq_asof": 157,
+    "n_answer_eq_asof": 0,
+    "n_creation_date_granular": 99139,
+    "n_review_rows_known": 99224,
+    "max_observable_answer": "2017-05-31 23:59:14",
+    "min_future_answer": "2017-06-01 00:12:34",
+    "note": "events with creation or answer EXACTLY at as_of 00:00:00 are excluded by the strict '<'; creation is date-granular in this DW (real midnight instances are creation-side); an answer exactly at midnight has no real instance (synthetic fixture only)"
+   },
+   "verification": [
+    {
+     "check": "target_month_orders_match_control",
+     "ok": true,
+     "series": 2402,
+     "control": 2402
+    },
+    {
+     "check": "target_month_amount_match_control",
+     "ok": true,
+     "series": "318603.17",
+     "control": "318603.17"
+    },
+    {
+     "check": "target_month_item_rows_match_control",
+     "ok": true,
+     "series": 2694,
+     "control": 2694
+    },
+    {
+     "check": "no_future_leakage",
+     "ok": true,
+     "max_purchase_ts": "2017-05-29 21:09:38",
+     "target_month": "2017-05"
+    },
+    {
+     "check": "rated_within_orders_and_bad_within_rated_every_month",
+     "ok": true
+    },
+    {
+     "check": "observed_valid_score_orders_not_less_than_sum_rated",
+     "ok": true,
+     "observed_valid_score_orders": 9322,
+     "sum_rated": 9322
+    }
+   ],
+   "sql": [
+    [
+     "an_orders",
+     8
+    ],
+    [
+     "an_rep",
+     8
+    ],
+    [
+     "an_reviews",
+     8
+    ],
+    [
+     "an_review_exclusions",
+     2
+    ],
+    [
+     "an_items",
+     8
+    ],
+    [
+     "an_payments",
+     7
+    ],
+    [
+     "an_states",
+     153
+    ],
+    [
+     "an_categories",
+     293
+    ],
+    [
+     "an_control",
+     1
+    ],
+    [
+     "an_obs_range",
+     1
+    ],
+    [
+     "an_review_boundary",
+     1
+    ],
+    [
+     "an_time_travel",
+     1
+    ]
+   ]
+  },
+  "anomaly_2018-12-01_target_2017-11": {
+   "status": "ok",
+   "rule_version": "analysis_rules_v2",
+   "target_month": "2017-11",
+   "baseline": {
+    "requested": 6,
+    "min_required": 3,
+    "used": [
+     "2017-05",
+     "2017-06",
+     "2017-07",
+     "2017-08",
+     "2017-09",
+     "2017-10"
+    ],
+    "available": 6,
+    "unavailable": false,
+    "eligibility": "complete calendar months within [2016-09-01, 2018-12-01) strictly before the target month; need >= 3",
+    "per_metric_valid_n": {
+     "delivered_orders": 6,
+     "delivered_amount": 6,
+     "avg_item_price": 6,
+     "late_rate": 6,
+     "bad_review_rate": 6
+    }
+   },
+   "metrics": {
+    "delivered_orders": {
+     "target": 7288,
+     "baseline_n_valid": 6,
+     "median": "4011",
+     "mad": "324",
+     "threshold": "1200.90600",
+     "status": "evaluated",
+     "anomaly": true
+    },
+    "delivered_amount": {
+     "target": "987648.07",
+     "baseline_n_valid": 6,
+     "median": "521929.475",
+     "mad": "62897.575",
+     "threshold": "233129.86173750",
+     "status": "evaluated",
+     "anomaly": true
+    },
+    "avg_item_price": {
+     "target": "116.5503976870427189048855322",
+     "baseline_n_valid": 6,
+     "median": "121.5638813079929233355865875",
+     "mad": "4.3467852192574329036199984",
+     "threshold": "16.11135941517767505726752407",
+     "status": "evaluated",
+     "anomaly": false
+    },
+    "late_rate": {
+     "target": "0.1240395170142700329308452250",
+     "baseline_n_valid": 6,
+     "median": "0.03010214984827114587340257298",
+     "mad": "0.001607812572252279324865361215",
+     "threshold": "0.005959357299053073317613461343",
+     "status": "evaluated",
+     "anomaly": true
+    },
+    "bad_review_rate": {
+     "target": "0.1656763852425037999170927180",
+     "baseline_n_valid": 6,
+     "median": "0.1016868666629013341567351419",
+     "mad": "0.003966797802829241373032602005",
+     "threshold": "0.01470293605618658314914533933",
+     "status": "evaluated",
+     "anomaly": true
+    }
+   },
+   "anomalies": [
+    "delivered_orders",
+    "delivered_amount",
+    "late_rate",
+    "bad_review_rate"
+   ],
+   "candidate_explanations": [
+    "avg_rep_score",
+    "item_rows",
+    "n_products",
+    "orders_with_payment",
+    "orders_with_review",
+    "payment_rows",
+    "review_rows_any",
+    "review_rows_valid"
+   ],
+   "review_event_exclusions": {
+    "observed/valid_score": {
+     "n_review_rows": 96353,
+     "n_orders": 95824
+    }
+   },
+   "review_boundary": {
+    "n_creation_eq_asof": 0,
+    "n_answer_eq_asof": 0,
+    "n_creation_date_granular": 99139,
+    "n_review_rows_known": 99224,
+    "max_observable_answer": "2018-10-29 12:27:35",
+    "min_future_answer": null,
+    "note": "events with creation or answer EXACTLY at as_of 00:00:00 are excluded by the strict '<'; creation is date-granular in this DW (real midnight instances are creation-side); an answer exactly at midnight has no real instance (synthetic fixture only)"
+   },
+   "verification": [
+    {
+     "check": "target_month_orders_match_control",
+     "ok": true,
+     "series": 7288,
+     "control": 7288
+    },
+    {
+     "check": "target_month_amount_match_control",
+     "ok": true,
+     "series": "987648.07",
+     "control": "987648.07"
+    },
+    {
+     "check": "target_month_item_rows_match_control",
+     "ok": true,
+     "series": 8474,
+     "control": 8474
+    },
+    {
+     "check": "no_future_leakage",
+     "ok": true,
+     "max_purchase_ts": "2018-08-29 15:00:37",
+     "target_month": "2017-11"
+    },
+    {
+     "check": "rated_within_orders_and_bad_within_rated_every_month",
+     "ok": true
+    },
+    {
+     "check": "observed_valid_score_orders_not_less_than_sum_rated",
+     "ok": true,
+     "observed_valid_score_orders": 95824,
+     "sum_rated": 95824
+    }
+   ],
+   "sql": [
+    [
+     "an_orders",
+     23
+    ],
+    [
+     "an_rep",
+     23
+    ],
+    [
+     "an_reviews",
+     23
+    ],
+    [
+     "an_review_exclusions",
+     1
+    ],
+    [
+     "an_items",
+     23
+    ],
+    [
+     "an_payments",
+     22
+    ],
+    [
+     "an_states",
+     556
+    ],
+    [
+     "an_categories",
+     1273
+    ],
+    [
+     "an_control",
+     1
+    ],
+    [
+     "an_obs_range",
+     1
+    ],
+    [
+     "an_review_boundary",
+     1
+    ],
+    [
+     "an_time_travel",
+     1
+    ]
+   ]
+  },
+  "sales_unchanged": {
+   "status": "ok",
+   "rule_version": "analysis_rules_v1",
+   "amounts": {
+    "amount_a": "1713681.26",
+    "amount_b": "1751082.13",
+    "delta": "37400.87000000"
+   },
+   "verification": [
+    {
+     "check": "bridge_grain_no_fanout",
+     "ok": true,
+     "rows": 26600,
+     "order_category": 26600
+    },
+    {
+     "check": "period_a_amount_equals_independent_control",
+     "ok": true,
+     "categories": "1713681.26000000",
+     "control": "1713681.26"
+    },
+    {
+     "check": "period_a_qty_equals_independent_control",
+     "ok": true,
+     "categories": 14661,
+     "control": 14661
+    },
+    {
+     "check": "period_a_orders_non_additive_lower_bound",
+     "ok": true,
+     "categories_sum_non_additive": 12904,
+     "control_distinct": 12801
+    },
+    {
+     "check": "period_b_amount_equals_independent_control",
+     "ok": true,
+     "categories": "1751082.13000000",
+     "control": "1751082.13"
+    },
+    {
+     "check": "period_b_qty_equals_independent_control",
+     "ok": true,
+     "categories": 15555,
+     "control": 15555
+    },
+    {
+     "check": "period_b_orders_non_additive_lower_bound",
+     "ok": true,
+     "categories_sum_non_additive": 13696,
+     "control_distinct": 13624
+    },
+    {
+     "check": "residual_within_tolerance_and_conserves",
+     "ok": true
+    },
+    {
+     "check": "delta_equals_control_difference",
+     "ok": true,
+     "delta": "37400.87000000"
+    }
+   ]
+  }
+ },
+ "reconciliation_with_r1": {
+  "full_window_2018-12-01_logistics": {
+   "r1": {
+    "on_time": [
+     89936,
+     89443,
+     8289
+    ],
+    "late": [
+     6534,
+     6381,
+     3983
+    ]
+   },
+   "r2": {
+    "on_time": [
+     89936,
+     89443,
+     8289
+    ],
+    "late": [
+     6534,
+     6381,
+     3983
+    ]
+   },
+   "equal": true,
+   "why": "no review in the DW is created/answered on/after 2018-12-01 (max answer 2018-10-29 12:27:35) → every row still eligible under review_event_v1"
+  },
+  "full_window_2018-12-01_anomaly": {
+   "anomalies_equal": true
+  },
+  "sales_unchanged": {
+   "amounts_equal_to_r1": true
+  },
+  "superseded_r1_evidence": {
+   "file": "docs/implementation/M6-B2/implementation/evidence/logistics_compare_small_sample.json (read-only, preserved)",
+   "r1_on_time": {
+    "orders_total": 262,
+    "rated": 259,
+    "bad": 42
+   },
+   "r2_on_time": {
+    "orders_total": 262,
+    "rated": 244,
+    "bad": 40
+   },
+   "explanation": "r1 used whole-history view scores: 15 orders carried answers dated after as_of 2016-12-15 (future_event, excluded and counted); order population unchanged (262/3)"
+  }
+ },
+ "tests": {
+  "files": {
+   "tests_b1.log": {
+    "ran": 51,
+    "seconds": 3.165,
+    "ok": true,
+    "skipped": false,
+    "child_process": true,
+    "hard_deadline_s": 600,
+    "nested_subprocesses": 0
+   },
+   "tests_ops.log": {
+    "ran": 24,
+    "seconds": 0.771,
+    "ok": true,
+    "skipped": false,
+    "child_process": true,
+    "hard_deadline_s": 600,
+    "nested_subprocesses": 0
+   }
+  },
+  "total": 75,
+  "all_ok": true,
+  "execution": "exactly 2 child processes (B1 two files in one process, ops file in another), Start-Process + WaitForExit(600000) hard deadline, no nested subprocess, -B, logs -> Temp/kb514_author/M6-B2/revision2",
+  "synthetic_fixtures": [
+   "late future answer does not shadow earlier eligible answer (B-1 core)",
+   "NULL creation / NULL answer -> unknown_timestamp",
+   "creation > answer -> date_contradiction",
+   "answer exactly at as_of 00:00:00 -> excluded; last second before -> included",
+   "creation exactly at midnight -> excluded",
+   "only invalid-score events -> observed but unrated (not 0)",
+   "D04 ordering among eligible only (latest answer, review_key DESC tie)",
+   "robust_rule None baseline: not TypeError, not zero; <3 valid -> unavailable; constant MAD; empty target",
+   "NB-4 injected factory: refusal and scripted success both flagged SYNTHETIC",
+   "zero rated -> rate/Wilson NULL"
+  ],
+  "real_dw_independent_controls": [
+   "log_groups vs anti-join control per group (every run)",
+   "observed valid-score orders == Σ rated (every run)",
+   "Python mirror cross-check at 2016-12-15: raw review rows fetched by hand SQL → review_event_v1 mirror → per-group rated/bad == tool",
+   "anomaly target month orders/amount/item rows == independent control; per-month rated<=orders, bad<=rated",
+   "real midnight witnesses: creation-at-midnight at 2018-01-01 (5) and 2017-06-01 (157); answer-at-midnight none (synthetic only)",
+   "sales amounts unchanged vs r1"
+  ]
+ },
+ "commands": {
+  "stage": "M6-B2",
+  "revision": 2,
+  "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+  "actual_turn": 4,
+  "python": ".venv/Scripts/python.exe -B -X utf8 (PYTHONDONTWRITEBYTECODE=1)",
+  "cli_runs_stdout_only": [
+   {
+    "argv": [
+     "ops/analysis/run_analysis.py",
+     "--tool",
+     "logistics_compare",
+     "--start",
+     "2016-09-15",
+     "--as-of",
+     "2016-12-15"
+    ],
+    "exit_code": 0,
+    "mode": "stdout",
+    "captured_by_shell_utf8_no_bom_to": "docs/implementation/M6-B2/revision2/evidence/lg_small"
+   },
+   {
+    "argv": [
+     "ops/analysis/run_analysis.py",
+     "--tool",
+     "logistics_compare",
+     "--start",
+     "2016-09-15",
+     "--as-of",
+     "2018-01-01"
+    ],
+    "exit_code": 0,
+    "mode": "stdout",
+    "captured_by_shell_utf8_no_bom_to": "docs/implementation/M6-B2/revision2/evidence/lg_2018"
+   },
+   {
+    "argv": [
+     "ops/analysis/run_analysis.py",
+     "--tool",
+     "logistics_compare",
+     "--start",
+     "2016-09-01",
+     "--as-of",
+     "2018-12-01"
+    ],
+    "exit_code": 0,
+    "mode": "stdout",
+    "captured_by_shell_utf8_no_bom_to": "docs/implementation/M6-B2/revision2/evidence/lg_full"
+   },
+   {
+    "argv": [
+     "ops/analysis/run_analysis.py",
+     "--tool",
+     "anomaly_scan",
+     "--start",
+     "2016-09-01",
+     "--as-of",
+     "2017-06-01",
+     "--target-month",
+     "2017-05"
+    ],
+    "exit_code": 0,
+    "mode": "stdout",
+    "captured_by_shell_utf8_no_bom_to": "docs/implementation/M6-B2/revision2/evidence/an_hist"
+   },
+   {
+    "argv": [
+     "ops/analysis/run_analysis.py",
+     "--tool",
+     "anomaly_scan",
+     "--start",
+     "2016-09-01",
+     "--as-of",
+     "2018-12-01",
+     "--target-month",
+     "2017-11"
+    ],
+    "exit_code": 0,
+    "mode": "stdout",
+    "captured_by_shell_utf8_no_bom_to": "docs/implementation/M6-B2/revision2/evidence/an_full"
+   },
+   {
+    "argv": [
+     "ops/analysis/run_analysis.py",
+     "--tool",
+     "sales_decomp",
+     "--start-a",
+     "2017-11-01",
+     "--end-a",
+     "2018-01-01",
+     "--start-b",
+     "2018-01-01",
+     "--end-b",
+     "2018-03-01",
+     "--as-of",
+     "2018-12-01"
+    ],
+    "exit_code": 0,
+    "mode": "stdout",
+    "captured_by_shell_utf8_no_bom_to": "docs/implementation/M6-B2/revision2/evidence/sd"
+   }
+  ],
+  "cli_file_mode": "NOT used; CLI file (ops/analysis/run_analysis.py) is read-only this revision and untouched",
+  "tests": [
+   {
+    "argv": [
+     "-m",
+     "unittest",
+     "tests/test_analysis_surface.py",
+     "tests/test_customer_analysis_tools.py",
+     "-v"
+    ],
+    "log": "evidence/tests_b1.log",
+    "ran": 51,
+    "seconds": 3.165,
+    "ok": true,
+    "skipped": false,
+    "child_process": true,
+    "hard_deadline_s": 600,
+    "nested_subprocesses": 0
+   },
+   {
+    "argv": [
+     "tests/test_ops_analysis_tools.py",
+     "-v"
+    ],
+    "log": "evidence/tests_ops.log",
+    "ran": 24,
+    "seconds": 0.771,
+    "ok": true,
+    "skipped": false,
+    "child_process": true,
+    "hard_deadline_s": 600,
+    "nested_subprocesses": 0
+   }
+  ],
+  "test_execution_policy": "exactly 2 child processes (B1 two files in one process, ops file in another), Start-Process + WaitForExit(600000) hard deadline, no nested subprocess, -B, logs -> Temp/kb514_author/M6-B2/revision2",
+  "static_evidence": "Temp/kb514_author/M6-B2/revision2/static_guard_and_witness.py -> evidence/static_guard_and_witness.json",
+  "full48_run": false,
+  "whole20_run": false,
+  "kb_index_publish": false,
+  "model_calls": 0,
+  "http_calls": 0,
+  "rf_calls": 0,
+  "service_restarts": 0
+ },
+ "counts": {
+  "evolved_files": 4,
+  "new_files": 0,
+  "b2_statements": 24,
+  "b1_statements_still_guarded": 25,
+  "live_cli_runs_stdout": 6,
+  "tests": 75,
+  "child_processes_tests": 2,
+  "real_db_writes": 0,
+  "model_calls": 0,
+  "installs": 0,
+  "pycache": 0
+ },
+ "real_failures_during_run": [
+  "ops tests first run: 4 failures — (a) static assertion read the template header comment (rep_review_score_d04 named in prose) → body-only check; (b) my tie expectation was wrong (review_key DESC → k3 wins) → mirror was right; (c) assumed min_future_answer == midnight → real exact-midnight rows are creation-side (date-granular creation) → boundary witness split into creation/answer; (d) injected fake factory written as a class with __call__ (not callable) → function object",
+  "second run: 1 failure — structural assertion assumed WHERE precedes ROW_NUMBER in text (SQL has ROW_NUMBER in the SELECT list) → assert predicates precede 'rn = 1'",
+  "template refinement during the same step: log/an_review_boundary split n_exact_midnight into n_creation_eq_asof / n_answer_eq_asof + date-granular share (witness precision, no business rule change)"
+ ],
+ "not_done_or_not_claimed": [
+  "default chat / FactRef wiring NOT done (B5); no activation, release or git commit; 8774/8772 untouched",
+  "NB-3 (deterministic rows_sha256 for unordered GROUP BY) and NB-11/NB-1 (CLI file mode hard-wired to frozen dirs) deferred to B5; CLI untouched this revision",
+  "an answer exactly at as_of midnight has no real instance in this DW (creation is date-granular) → covered by synthetic fixture only, not claimed as real coverage",
+  "no real instance of rated=0 with orders>0, low_sample with available baseline, m13 exclusion reasons, present_both qty==0 (NB-6 retained; synthetic/identity only)",
+  "the reviewer's/root's probe numbers were used only to locate cutoffs; all reported numbers are recomputed by this implementation's SQL and reconciled by its independent controls"
+ ],
+ "side_effects": {
+  "real_database_writes": false,
+  "services_started_stopped_reconfigured": [],
+  "git_commit_push": false,
+  "installs": false,
+  "pycache": "none (-B + PYTHONDONTWRITEBYTECODE)",
+  "private_profile_read_printed_copied_hashed": false,
+  "writes_outside_exact_scope": 0,
+  "mcp_resource_reads": 0,
+  "ssh": 0,
+  "child_processes": "2 test runs (600s hard deadline each) + 6 direct CLI stdout invocations (evidence) + 3 CLI probes + 1 static evidence script"
+ },
+ "evidence_manifest": "evidence_manifest.json (path → sha256; no self-reference)"
+}

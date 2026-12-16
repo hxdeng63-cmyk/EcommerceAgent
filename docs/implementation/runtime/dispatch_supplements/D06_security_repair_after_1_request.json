@@ -1,0 +1,17 @@
+{
+  "name": "dsh_session_prompt",
+  "arguments": {
+    "session": "session-82c25d25-4600-4dba-af08-0bef6fad90ec",
+    "task": "你是原生 DSH pro 主执行者。D06 安全专项独立 flash 已结束 turn1，真实 hub-20-mx7jejv1 done/completed，结论 D06-security-review-1 fail。请阅读 docs/implementation/reviews/D06_security_review.json/.md，按 B1–B4 修复，只完成安全专项并结束 ready_for_security_check，不能恢复真实 loader/StreamLoad/发布，也不能称 G2 或 D06 完成。root 安全 hold 保持 active。你的所有权 etl/、tests/etl/、D06 安全报告与已命名未发布 run 的审计元数据；不改 reviews/、全局文档、已批 D01–D05 证据、原始CSV或其他人的修改。你不是唯一参与者，不撤销他人改动。\n1. B1：值脱敏大小写不敏感；覆盖 TOKEN/AccessKey/SESSIONID/Cookie/APIKey/authorization/bearer/signature/secret 等实测逃逸。对 dict/list 递归处理或以字段类型白名单拒绝异常结构，避免 Message={'password':'leak'} 绕过；userinfo URL 即使无 password 字样也须清除；实际认证值只在进程内用于匹配，不输出。ErrorURL 剥除 query/fragment/userinfo，若保留 host/path 也须验证/脱敏。状态/计数等白名单保持有意义，不能为了零命中把所有业务结果都丢弃。\n2. B2：真实 docker 命令加专用有界 tmpfs（如 /tmp:rw,noexec,nosuid,size=1m）保存原始响应头，curl --connect-timeout 和 --max-time 设置有界。每次调用独立安全容器名，宿主 TimeoutExpired/启动失败/异常时按该精确名字回收 docker rm -f，不能广泛停止其他容器；正常清理/失败清理在 finally 保证。清理命令仅结构化返回，不打印 stdout/stderr 原文。报告/docstring 必须与真正命令一致，容器临时层不冒称永久泄漏。保留 stdin --config - / docker -i，不写任何 cfg/hdr 到宿主证据目录。\n3. B3：定点修复 data/warehouse_runs/b_8f61fb4d2d721259/run_c64ea534b528/manifest.json 双逗号为可解析JSON，保留业务字段/已脱敏状态；先记录旧完整sha256，不保存含秘密原文副本。重新扫描受控产物，结果去重、计数可复现，将描述性源码/报告中的 token 单词与真正凭据残留分开。JSON/MD 的 zero_residual 一致。不能硬编码结果冒称实扫。\n4. B4：所有 after hash 用实际文件生成并明确 full sha256 输入；扫描当前 ignored 配置的凭据代次（仅内存匹配 Basic b64 和 user:password 两形态，报告仅代次/定义/布尔/路径/计数，不再输出实际秘密或低熵口令哈希）。历史两轮轮换证据保留来源/限制，不要求留旧秘密重测，不要无故继续轮换导致证据自我过期。修复/扫描报告从当前单一事实生成，指出旧报告哈希失配已 superseded，不伪造 before 值。\n5. 顺手修 NB-01/02：URL 未显式8040应按白名单拒绝（不要把标准HTTP默认80臆作8040），非数字/非法端口/urlparse异常结构化拒绝，拒绝 checks 只保留布尔/允许值，不回传恶意 host/path/raw location。\n6. NB-04 回归：去除 T2 恒真断言，修 T4 括号，原字节sha256比较精确值，增加本次四个边界与真正 loader.stream_load 的 mock 受控调用。可将模块级 guard 重构为 main 入口第一条检查（import仅定义无I/O），保证 CLI/main 真实业务路径 hold 下仍立即退出，不可通过环境开关旁路；测试只能mock全部subprocess/网络，证明真函数委托/超时回收/错误净化，不在测试复制一套实现。禁止真实StreamLoad。若选择保留模块级guard，采用其他不复制实现且无真实I/O的测试方法也可。\n7. 更新 docs/implementation/D06/security_remediation.json/.md 和 security_remediation_scan.json，当前代码/测试/扫描 hash 必须可复现，记录真实命令/通过数、四阻断修复映射、未验证真实业务与权限明细。报告简洁，机器原证据独立受控文件，不在会话重复写长篇。结束 ready_for_security_check 后由同一独立 flash 新轮复审，只有 root 能解除 hold；此回合不得着手完整D06业务恢复。",
+    "wait_seconds": 120,
+    "handoff": false
+  },
+  "timeout_ms": 180000,
+  "output_fields": [
+    "sessionId",
+    "delivered",
+    "done",
+    "waitedSeconds",
+    "error"
+  ]
+}

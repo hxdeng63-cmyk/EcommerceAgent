@@ -1,0 +1,57 @@
+--- u3_02_snapshot/services/unified_runtime.py
++++ services/unified_runtime.py
+@@ -1088,4 +1088,5 @@
+         numeric_face = False   # U2-02：monthly 概览/品类数值面标记（异常时回退此值）
+         projection_info: dict | None = None
++        cohort_info: dict | None = None        # U3-02：cohort 投影审计面
+         if summary and summary.get("verified") and summary.get("result_ref"):
+             rp = Path(summary["result_ref"])
+@@ -1155,4 +1156,26 @@
+                         report_path=str(rp))
+                     core.extend(proj.core)
++                    # ---- U3-02（MT-04）：cohort（已送达订单总体）真实结果投影 ----
++                    # 与 monthly 面互斥：非 monthly_ops 链且报告含 stats.cohort。
++                    # 守恒不成立 → 不发布任何 cohort 行，且该报告面为数值型
++                    # （numeric_expected=True → compose_response 判 verification_failed）。
++                    if str(rep.get("chain") or "") != "monthly_ops" and \
++                            (rep.get("stats") or {}).get("cohort"):
++                        from unified_report_projection import project_cohort_factrefs
++                        cproj = project_cohort_factrefs(
++                            rep, child_task_id=str(summary.get("task_id")),
++                            report_sha=str(summary.get("report_sha256") or ""),
++                            report_path=str(rp))
++                        cohort_info = {
++                            "extraction_ok": cproj.extraction_ok,
++                            "conservation_ok": cproj.conservation_ok,
++                            "conservation": cproj.conservation_detail,
++                            "categories": cproj.categories, "period": cproj.period,
++                            "note": cproj.note}
++                        numeric_face = True
++                        numeric_expected = numeric_face
++                        if cproj.extraction_ok:
++                            core.extend(cproj.core)
++
+                     projection_info = {
+                         "months_seen": proj.months_seen,
+@@ -1246,6 +1269,15 @@
+             authorized_values=authorized_values or None,
+             numeric_expected=numeric_expected)
++        # U3-02：HTTP 面核心数字行携带组件类型（M16 numerator/denominator）
++        _comp_by = {(f.metric_id, f.source_field): f.component for f in core
++                    if getattr(f, "component", "")}
++        for _r in resp["sections"]["core_numbers"]["rows"]:
++            if not _r.get("component") and _comp_by.get(
++                    (_r.get("metric_id"), _r.get("source_field"))):
++                _r["component"] = _comp_by[(_r.get("metric_id"), _r.get("source_field"))]
+         if projection_info is not None:
+             out["category_projection"] = projection_info   # U2-02：范围/守恒审计面
++        if cohort_info is not None:
++            out["cohort_projection"] = cohort_info   # U3-02：cohort 守恒审计面
+             # U2-02-R2：报告执行范围超出用户请求月份 → 诚实降级 partial_failure
+             #（不隐藏已执行范围、不事后滤行；请求月内已验证事实仍可见并如实标注）
+@@ -1274,4 +1306,5 @@
+                              "child_task_id": r.get("child_task_id"),
+                              "report_sha": r.get("report_sha"),
++                              "component": r.get("component") or None,
+                              "verification_ok": bool((r.get("verification") or {}).get("ok"))}
+                             for r in resp["sections"]["core_numbers"]["rows"]]}

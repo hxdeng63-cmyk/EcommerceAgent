@@ -1,0 +1,49 @@
+你是新原生 DSH-pro 实施者，项目 E:/python/code/MultiAgent，新 U3-01 阶段的唯一生产写者。旧作者 B 实际 CLOSED41 因工具循环零交付，不再续用其上下文。你本回合为新会话实际第 1 回合，sessionId 由 root 在 spawn 收据返回后写入 docs/implementation/runtime/u3_status.json 的当前阶段 author。你不是唯一 Agent，不回滚别人的修改。独立审查者另派，不能自批。
+
+执行纪律：所有文件和终端操作直接使用已注册 pwsh 工具，Get-Content/Set-Content/本地 Python 即可。禁止调用 read_mcp_resource，禁止枚举 Playwright MCP 资源。任何 Method not found 立即停止该工具路径，不重复。实际页面测试使用系统 Python312 的 Playwright，不需要 MCP 浏览器。可用解释器 C:/Users/Administrator/AppData/Local/Programs/Python/Python312/python.exe，已装 Playwright1.58.0 和 chromium1208。参考 docs/implementation/U1-06/probes/probe_u1_06_browser_e2e.py 的页面发送助手，但不可原样重跑整套旧探针或覆盖旧输出。
+
+
+本回合只交付默认入口整合，不修 MT-04，不补 RT03/RT10，不建设新数仓或指标。后面每项必须等本项独立 pass。先使用实际已注册的本地命令工具确认工作目录和可执行入口。若没有本地命令工具，直接说明缺失并停止，禁止沙箱绕行、浏览器代替终端或委派绕过。
+
+阅读材料
+- 技术文档/CommerceAgent_项目盘点与下一阶段计划_2026-12-12.md 的三、四、六、七节。
+- docs/implementation/runtime/u3_status.json 和 U3-01_pre_dispatch_snapshot/manifest.json。
+- api/unified_router.py、services/unified_runtime.py、agent/unified/conversation.py、agent/unified/context.py 及 static/unified/app.js 的当前实际入口。
+
+目标与兼容要求
+1. 保持 UI/API 既有默认请求契约 mode=conversation、capability=auto。普通用户无需手动选择 supervisor，混合经营和公开背景请求即可真实使用既有 Supervisor 及 commerce/knowledge/research 专业能力。允许保留清晰纯经营/口径问题的受控快速路径，但不能只为测试题硬编码字符串、数字、答案或虚假专业调用。
+2. 先复用持久历史完成上下文准备，再把补全问题交给所需能力，最后将原话、补全问题、显式/继承条件、任务状态和已验证引用持久化。不能把默认字符串改成 supervisor 后绕过 resolve_turn，也不能仅靠 UI submissions 伪装多轮。
+3. 缺必需统计月份先澄清，零 commerce submit、零 SQL。下一轮补月份后恢复原混合意图，并且只提交一个实际 commerce 任务。同一 thread 换月、已有 task 同题幂等及不同 thread 隔离仍正确。纯公开知识或研究请求不应被无关统计月份拦截。
+4. 继续复用当前两阶段 Supervisor、共享预算、同一请求绝对 deadline、原子 task ID/target 门禁、数值与来源校验。不得提高预算、屏蔽失败或新增全局重试。显式 mode=supervisor 和 capability=commerce/knowledge/research 保持可用。
+5. 原话与 resolved_question 分别保真。同步 API 未提供 thread_id 时，返回实际可续接的 thread_id，下一轮确能找到同一 conversation，不能仅返回随机无绑定值。复用已有每会话 paired stores、turns、links。跨进程恢复仍 queued/running→interrupted，不擅自自动重放。
+
+允许演进的既有源码范围
+- agent/unified/conversation.py
+- agent/unified/context.py
+- services/unified_runtime.py
+- agent/unified/specialists.py（仅原话与补全问题配置传递等默认入口所需的小范围适配，不改研究证据规则）
+- api/unified_router.py
+- static/unified/index.html
+- static/unified/app.js
+所有上述旧字节已由 root 保存至 docs/implementation/runtime/U3-01_pre_dispatch_snapshot/ 对应相对路径。授权记录为新 U3 版本演进，旧审批不改。其他既有文件如确有必要修改，先在报告列出精确理由和最小范围，停止等待 root 精确授权，不擅自扩写。
+
+新增文件范围
+- docs/implementation/U3-01/**（执行报告、真实原始 HTTP/SQL/报告绑定、源码清单等）
+- evaluation/unified/u3_01_*.py 或 evaluation/unified/u3_01/**（新版本回归，不碰旧案例/runner/scorer）
+- tests/test_u3_01_*.py（有价值的集成回归）
+- Temp/u3_impl/U3-01/** 和 output/u3_01/**（独立本轮数据面，不覆盖旧运行）
+
+明确保护范围
+冻结原 48 用例、原 scorer/runner、旧正式结果、所有已签审批与历史报告、protected645 文件及其归档、contract/budget/tool_policy、原 M5 数据面、root 台账/交接文档，均不得修改。不 commit/push，不改全局 provider/model/preset，不动 8772、Doris、RAGFlow、DSH 的进程或数据。
+
+服务与实测
+当前 8774 已停止，可使用现有 ops/unified/start_unified.ps1 与 stop_unified.ps1 启停自己本轮 8774，必须使用新的 output/u3_01/** conversations/runtime。旧 8772 PID33352 为回退基线，不能起停或借作测试数据面。真实测试模型可进程参数使用用户既有授权的 glm-5.4，不修改全局模型配置。远端存在 RPM 约束，请少量串行实测，保存请求失败并按原预算诚实失败，避免全量重跑消耗。
+
+验收与证据
+A. 先做 meaningful 离线集成验证，覆盖 auto 混合真实路由入口、零 SQL 澄清及混合意图补全、已持久引用供后续换月、纯研究不误澄清、同题去重、thread 隔离、无 thread 回显续接、恢复语义和显式能力兼容。控制性 fixture 与真实端到端证据分开，不能用 mock 当实库成绩。
+B. 至少一次真正从默认页面提交混合请求，不手动切换 mode/capability，保存页面发出的请求和 API 原始响应，关联实际 commerce report 及来源 URL/日期。可用已有 Playwright 依赖和本地浏览器自动化，若当前不可用据实报告，不能仅 requests GET 页面冒充页面发送。混合题可用“2018年6月经营概况，并补充同期巴西物流背景”，真实值来自 Doris。
+C. 真实 API 复核缺月→补月同 thread 混合闭环（首轮零 submit/SQL，下一轮一次实际 task）及跨月继承。限制真实模型请求数量，能复用一个长 thread 序列检验就复用，不运行 full48。本项不以 MT04 或原 CE03 修复作为要求。
+D. 每次真实运行前固定本轮实际源码清单+SHA，运行中不改源码。保留失败/部分/重试全部原件，源码变化后必须新命名空间。保存当前 service PID/启动参数/health、实际 task/link/SQL/report 指纹与停写后源码 manifest。
+E. 执行报告写 docs/implementation/U3-01/execution_report.json 及 .md，字段至少 stage、producer_session、actual_turn（不能凭预期伪写，读公开 turnBoundary）、ready_for_review、changed_files、test_results（控制性/真实分列）、evidence_manifest、limitations、blocking_findings。每项结论有直接可复算的证据。
+
+完成后停止自己启动的 8774，保留旧 8772，确认 worker future 无悬挂，将报告标记 ready_for_review 并停止写入，结束回合。不要派下一项或自派审批。若遇到范围/工具阻塞，交具体文件及原因并 CLOSED，root 继续处理。

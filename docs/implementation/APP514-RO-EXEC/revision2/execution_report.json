@@ -1,0 +1,72 @@
+{
+  "stage": "APP514-RO-EXEC/revision2",
+  "revision": 2,
+  "parent_stage": "APP514-RO-EXEC",
+  "artifact": "execution_report",
+  "authority": "producer (native DSH-pro author; same session)",
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "actual_turn": 9,
+  "producer_route": {"provider": "yijing", "model": "glm-5.4", "tier": "pro", "source": "per formal revision2 grant; not verifiable in-kernel"},
+  "run_id": "acl_7b03212bbfb6",
+  "self_approved": false,
+  "ready_for_review": true,
+  "stopped_writing": true,
+  "outcome": "STOPPED_AT_NEGATIVE_PROBES: 3 permission_denied / 1 non_permission_error / 1 UNEXPECTED_SUCCESS (DELETE WHERE 1=0) — G4 not closed, final profile not written",
+  "pre_execution_verification": {
+    "verify_grant_sha256": {"expected": "23b1d26d9ecd2d47282cfb1c176dcacc6a8386105c408629eb713e34bae39cc8", "match": true},
+    "decision_sha256": {"expected": "e3cc8a98f359274cf1188453d9bd66e9293b4234b7dd7a201d84a7229b2f0b20", "match": true},
+    "partial_stopped_manifest_sha256": {"expected": "694f20c8fd87c7d652cbd6dff2b58447f82eadf7be292d43b91fc8ab4e4b699b", "match": true},
+    "initial_grant_sha256": {"expected": "372fe726bc50f49a27aebef1826de00f3b2abe2346629fcdfcefa763a0f125af", "match": true},
+    "initial_journal_sha256": {"expected": "d05002b6a400979ba2844bbdda70d12414c2afb50de251d1c972c3aae3a535b1", "match": true},
+    "identity": {"sid": "session-b99909a4-f626-4589-ad20-0b92c54829a8", "actual_turn": 9, "run_id": "acl_7b03212bbfb6", "match": true},
+    "immutable_witnesses_35": {"all_match_before": true, "all_match_after": true},
+    "grant_consistency": "negative_probes == initial grant 5 条；allowed_select_objects == decision 10 项；builtin == decision 2 项；allow_create_or_grant_or_revoke_or_drop=false",
+    "forbidden_actions_taken": "none（无 CREATE/GRANT/REVOKE/DROP/ALTER/改用户；无业务行写；无源码修改；旧 journal 未续写；无服务/hosts/代理/git；未运行旧 executor main/dryrun）"
+  },
+  "verifier": {
+    "implementation": "本轮内存集合比较（verification_r2/verify_r2.py），不改已签 ops.check_grant_shape",
+    "rule": "SHOW GRANTS 解析为 {完整对象名: {权限集合}}：UserIdentity 精确 == 'commerce_dev514_ro'@'172.20.0.1'；TablePrivs == 恰 10 对象 × {Select_priv}；DatabasePrivs == 恰 {'information_schema','mysql'} × {Select_priv}（grant canonical 两项）；GlobalPrivs/CatalogPrivs/ResourcePrivs 空；WorkloadGroupPrivs 仅接受空/None/'normal: Usage_priv'；任何额外 db/table/priv/身份立即停",
+    "self_test": "verifier_selftest.py：真实停报回读正向 OK；13 类合成篡改全拒（业务库、Load_priv、缺一项内置、子串 information_schema2、@'%'、其它 host、额外对象、对象错权、缺对象、Global Admin、Resource、Workload 非法；Workload normal:Usage 允许）— PASS"
+  },
+  "positive_results_new_user": {
+    "root_readback_first": {"user_host": ["commerce_dev514_ro", "172.20.0.1"], "user_function": "'root'@'172.20.0.1'", "set_problem": null},
+    "newuser_connection": "runtime.make_connection_factory(profile_path=private pending, expected_plan_sha256=f92a5562…)（pending ACL SYSTEM+当前用户 Full，无继承）；CURRENT_USER()/USER() == 'commerce_dev514_ro'@'172.20.0.1'；SHOW GRANTS 集合校验 OK",
+    "numeric20": {"ok": 20, "total": 20, "method": "新用户实际执行 query20 每指标一次（2018-06，默认 group）；与 MC-07D 已签真实报告同 code/grain/params 的 rows 与 sql_sha256 逐项相等（复用既有数值真值；零 root 查询；不重扫 9CSV/5391/48）"},
+    "provider800": {"n_rows": 800, "columns": 16, "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe", "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+                    "aggregate_sha256": "eb975c0fd615abc0d5eecd3816efcb33457b3854909e8231b7660d49766ce5bc", "readonly": true,
+                    "chain": "review_evidence_514.load_verified_corpus_514：候选 13 列 + legacy 3 版本列、判据①-⑥ 逐行、index binding 全链通过；执行器仅用新用户连接；无评论原文输出"}
+  },
+  "negative_probes": {
+    "precondition": "新 CURRENT_USER + 完整 SHOW GRANTS 集合校验再次通过后才发出",
+    "results": [
+      {"kind": "insert_zero_rows", "outcome": "permission_denied", "error": "LOAD command denied to user 'commerce_dev514_ro'@'172.20.0.1' for table 'commerce_dw_cand_g514423729791.dwd_fact_order'（errno 1105/HY000/errCode 2）"},
+      {"kind": "update_zero_rows", "outcome": "non_permission_error", "error": "Only unique table could be updated.（Doris DUPLICATE KEY 表语义错误；非权限证据，不计拒写实证）"},
+      {"kind": "delete_zero_rows", "outcome": "UNEXPECTED_SUCCESS", "note": "DELETE FROM dwd_fact_order WHERE 1=0 返回成功；noop_rows=0、无业务行变化；按 grant 视为本应拒绝却成功 → G4 失败、不提升 profile"},
+      {"kind": "create_isolated_empty_probe_expected_denied", "outcome": "permission_denied", "error": "Access denied; you need (at least one of) the (CREATE) privilege(s) for this operation"},
+      {"kind": "self_grant_same_existing_select_expected_denied", "outcome": "permission_denied", "error": "Access denied; you need all [Grant_priv, Select_priv] privilege(s) for this operation"}
+    ],
+    "classification_note": "executor 首判把所有 errCode=2 当非权限（过严）；finalize 按消息级重分类（'denied to user'/'Access denied'/'need … privilege'=权限拒绝）。Doris 对 INSERT 路由为 LOAD 并以 'denied to user' 拒绝。",
+    "post_state": {"noop_rows": 0, "probe_tables": []}
+  },
+  "attempts": [
+    {"attempt": 1, "progress": "root readback + newuser identity + numeric20 20/20", "stopped": "executor 视图标注 bug（legacy 语句含子串 m4_v_review_evidence）→ VIEW_MISMATCH", "db_side_effects": "none", "negatives_executed": 0},
+    {"attempt": 2, "progress": "同上 + provider 返回", "stopped": "聚合形状假设错误（rows 为 {review_key: row}）", "db_side_effects": "none", "negatives_executed": 0},
+    {"attempt": 3, "progress": "全部正向通过 → 5 条负向", "stopped": "DELETE WHERE 1=0 意外成功 → exit 4", "db_side_effects": "负向 5 条仅；noop 0；无 probe 表", "negatives_executed": 5}
+  ],
+  "secrets_handling": "复用 pending 私有凭据（不生成新密码/不 ALTER/不覆盖）；仅 runtime 工厂内部读取；不输出/不 hash 内容；journal/summary/报告无密钥（扫描命中仅脚本自身模式文本）；无 SHOW CREATE USER",
+  "profile_state": {"final_profile_written": false, "pending_retained": true, "public_status_final": "N/A（final 不存在）", "reason": "正负向未全过，按 grant 不提升"},
+  "what_root_must_decide": [
+    "1. DELETE … WHERE 1=0 在 Doris 对 SELECT-only 账号返回成功（零行）：是 Doris 语义（DELETE 零行不鉴权/不报错）还是权限缺口——需 root 以只读元数据/官方语义确认；若是前者，需 root 另行精确决定是否以『零行业务变更 + 其它 4 类写/DDL/GRANT 均拒绝』作为拒写实证，或指定替代探针（新精确 grant）",
+    "2. UPDATE 探针在 DUPLICATE KEY 表上触发 'Only unique table could be updated'（非权限证据）：若需 UPDATE 权限证据，需 root 指定 UNIQUE KEY 表探针或改为其它零行写探针",
+    "3. 是否维持 pending（私有，含 secret）或删除；final profile 未写，账号仍为 10 SELECT_PRIV + 2 内置系统 SELECT"
+  ],
+  "state": {"app_readonly_user_created": true, "grants_in_place": 10, "real_application_profile_written": false, "pending_profile_retained": true,
+            "G4_closed": false, "G4_author_result": "not_passed (DELETE probe unexpected success; UPDATE non-permission)", "local_default_metric_coverage": "8/20",
+            "local_release_approved": false, "full_project_complete": false, "kb_published": false, "V1_complete": false, "default_entry_activated": false},
+  "pending_tool_followups": ["ops planner：emit SELECT_PRIV 语法", "ops planner check_grant_shape：识别精确两项内置系统目录 Select_priv（不允许业务库）", "原 plan GRANT SELECT 拼写与 DatabasePrivs 空规则后续修复（本轮未改产品源码）"],
+  "artifacts": {"journal": "Temp/app514_ro_author/exec/acl_7b03212bbfb6/verification_r2/verification_journal.jsonl（3 次尝试连续记录）",
+                "summary": "…/verification_r2/verification_summary.json", "verifier_selftest": "…/verification_r2/verifier_selftest.json",
+                "script": "…/verification_r2/verify_r2.py（本 run 专用；patch_executor_label.py / patch_provider_shape.py 为送审前自测修正）"},
+  "evidence_manifest": "docs/implementation/APP514-RO-EXEC/revision2/evidence_manifest.json",
+  "generated_at": "2026-12-15T08:48:37+08:00"
+}

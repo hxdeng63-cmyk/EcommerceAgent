@@ -1,0 +1,8 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\n  \"ok\": true,\n  \"sessionId\": \"session-417bdda1-37df-4c0c-a0fb-7da141c99185\",\n  \"delivered\": true,\n  \"waitedSeconds\": 120,\n  \"done\": false,\n  \"mode\": \"attached\",\n  \"result\": \"问题 3 已修复。现在处理问题 4（DDL 冻结）：在写入前，将**所有** 23 个候选 DDL 输入（22 个实时主库 + 1 个渲染后的 DWD）标准化并冻结到阶段 sidecar 中；sidecar 的 SHA 将纳入 identity；创建后，每个表执行 `SHOW CREATE` 必须与冻结计划语义一致；重新运行时，必须根据冻结计划验证现有表，而不是直接跳过。我来设计 sidecar：`load_ext.plan_candidate_ddl(cur)` 读取 22 个实时主库 DDL 和渲染后的 DWD，并进行标准化（去除尾部空格/分号），然后写入 `docs/implementation/DV-02/revision2/ddl_sidecar/<dv12>.json`。\\n\\n等等——这里有一个微妙之处：22 个 DDL 来自**实时主库**，只有在连接后才能读取。Identity 必须在锁定前确定。解决方案：两阶段方法——`plan`（读取主库 → sidecar 文件，按内容寻址）→ identity 的 `rendered_ddl_sha256` 扩展为 **sidecar SHA**……但 `dv_ext` 派生 `target`，并且 sidecar 名称使用 `dv12`。鸡生蛋，蛋生鸡的问题：sidecar SHA 不能成为其命名所依赖的 dv 的一部分。\\n\\n既满足“显式纳入 identity 或完整强校验链”且保持确定性的最简洁设计是：标准化后的 **主库实时 DDL** 是现有 `frozen main DDL` 的函数，它本身由 D06 活跃物理数据库修复（活跃指针是身份的输入上下文）。因此：sidecar 内容 = 规范化后的（22 个主库 DDL + 渲染后的 DWD）；sidecar SHA 记录在 **manifest.ddl_plan_sha256** 中，并且 `verify_manifest_ext` 会根据从当前主库实时 DDL 重新导出的计划 + 渲染后的 DWD（确定性）**重新计算**它，并要求两者相等——这是一个完整的强校验链，没有鸡生蛋，蛋生鸡的问题。Identity 还将获得 `dwd_rep_d04_ddl_plan_sha256` = 规范化计划的 SHA……同样的问题（dv12 命名）。我会把计划 SHA 放在 manifest + verify 链中（而不是 dv 中），并在验证时对照重计算进行检查。我现在来实现。\"\n}"
+    }
+  ]
+}

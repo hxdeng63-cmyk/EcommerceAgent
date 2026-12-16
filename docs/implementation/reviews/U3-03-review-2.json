@@ -1,0 +1,127 @@
+{
+ "stage": "U3-03",
+ "review_id": "U3-03-review-2",
+ "verdict": "pass",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 6,
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer_actual_turn": 9,
+ "report_sha256": "d147e34ba783b093551447fd68bfb04287340708ab11f5ac0cc7b9980e99fa3d",
+ "stopped_manifest_sha256": "f319b99fcfe419baddfdfcf53d770e015df12b59280c06a424076c6fcaa3f564",
+ "prior_review_reference": {
+  "review_id": "U3-03-review-1",
+  "verdict": "fail（3 项阻断）",
+  "note": "本复审逐项重验三项阻断；不继承 review1 为正式 pass 证据，亦不改 review1"
+ },
+ "review1_format_corrections": {
+  "fingerprint_non_hex_value": "review1 fingerprints 中 'output/u3_03/.../ct_d0f9e60413554b82/report.json' 一项写作『见停写清单 A1.report.json 副本 c8db…』而非纯 64 hex——该项实算值应为 c8db59eabb76552851011fd82479e83f5172923e423b8e87ef331ce4ecd26473（本轮已实算确认与停写清单一致）",
+  "closed_at_after_root_verification": "review1 closed_at=2026-12-13T05:00:00+08:00 晚于 root 当时 04:49 的实际关闭核验——关闭时点应依 root 公开核验为准",
+  "disposition": "两项仅为格式/时点更正，不改变 review1 的负面实证与 fail 结论"
+ },
+ "binding_check": {
+  "report_sha256_match": true,
+  "stopped_candidate3_manifest_match": true,
+  "current_sources_match_candidate3_manifest": "7 源 + 3 工具/测试逐一相等；catalog_ext/adapter/projection 与 candidate2 相同（本候选未改）",
+  "v2_real_runs_ran_candidate2_source": "bind/bind_after 显示 guard=38a2ebb6（候选2 即该版）且 runtime=36f73a70/response=8688ca49（候选2 值）——候选3 仅改 runtime/response 文案与工具，以受控重验覆盖，区分如实",
+  "u3_gate": "pass（645/11342/12 路径/stage U3-03/10 指纹在授权归档）",
+  "unittest_rerun": "U3-03 15 + U3-02 15 + U3-01 20 = 50 项 OK"
+ },
+ "checks": [
+  {
+   "id": "R1_BLOCK1_m13_identity_domain",
+   "action": "重跑 review1 的强旁路构造（check_m13_bypass_strong.py）与混合构造（check_root_concerns.py）对照当前 guard；复跑 root check_u3_03_source_scope.py",
+   "result": "pass——原 OK 旁路（M13 无 component ratio 同值指向 U3-02 报告 stats.cohort.m16_overall.rate_4dp）现返回 M13_SOURCE_DOMAIN_TAMPERED；同值 decoy 与字段缺失 decoy 同为显式来源域拒绝（非因不存在/数不等）；带 component 改指 cohort.rated_orders 同拒；合法 monthly M13（R1 基线）仍 OK；root 5/5（含 positive_valid_reference=true 且 forged_accepted=false）",
+   "evidence": "Temp/u3_review/U3-03/m13_bypass_strong.json + root_concern_reproduction.json + Temp/u3_root/u3_03_scope_20261213T050818.json"
+  },
+  {
+   "id": "R2_BLOCK2_full_period_positive_identity",
+   "action": "重跑合成变体（n+states / n+window 日期 / 缺 fixed_params / 仅 n）与 root check_u3_03_query_identity.py；核对 A1 v2 报告 token 与模板重建语义",
+   "result": "pass——仅 n 且无 SQL 身份的合成块不再判全期（新增正向 execution.sql_sha256/refs 要求）；window/months/states 额外 scope 全部不判全期；root query identity 5/5（真实全期接受，缺失/自洽但错/n 与语句不一致均拒绝）；报告 token 7c6601e3… 与按受控模板重建相等",
+   "evidence": "Temp/u3_review/U3-03/root_concern_reproduction.json + Temp/u3_root/u3_03_query_identity_20261213T050819.json"
+  },
+  {
+   "id": "R3_BLOCK3_and_independent_doris",
+   "action": "新独立脚本（recheck2，旧 review1 脚本原样保留未改）真实只读 Doris 复算并保存原始返回",
+   "result": "pass 7/7——Top10 与 v2 A1 报告逐一相等；COUNT(*)=1273（品类×月行）/ COUNT(DISTINCT category)=74 / 总额 13221498.11 三值分列；top1 share 0.0933（分母=完整总体）；M13 904/7288 → 4dp 0.1240；候选3 报告已订正且候选1 原文归档未改",
+   "evidence": "Temp/u3_review/U3-03/recheck2/independent_doris_recheck2.py + independent_doris_recheck2.json"
+  },
+  {
+   "id": "R4_page_v2_and_overwrite_disclosure",
+   "action": "读 run_b page.result.json（DOM/截图）、page_attempts_recovery.json、page_attempt_recoverability.json；核 4 次提交与两次运行任务",
+   "result": "pass——run_b 页面含「品类（行）」身份列（health_beauty 等）与 M13 904/7288/0.1240；4 条提交全部 published/succeeded（run_a ct_9fe45b32/ct_23d9df81、run_b ct_fad87712/ct_b23943611）；run_a 页面截图/DOM/REST 原件确不可恢复、仅服务端状态可恢复，作者未声称全原件保留（如实局限）；首轮 verify 的 1 项 false 保留未改",
+   "evidence": "docs/implementation/U3-03/v2/real_attempt1/page/page.result.json (b90c4f35…) + v2/page_attempts_recovery.json (e5cf2bed…) + v3/page_attempt_recoverability.json (59ecf224…)"
+  },
+  {
+   "id": "R5_mixed_research_labels_and_neutral_headings",
+   "action": "读候选2 真实 A3 答复全文核条目标签；复跑作者格式重验工具（调用当前生产拼装路径与校验函数）到 recheck2 新目录",
+   "result": "pass——候选2 真实答复含 非同期/不作同期依据/全国口径≠Olist/非平台口径/局限/不作因果 全部标签（旧总标题『仅作同期背景』确在 40 字之后，旧检查漏检属实）；我的重验运行 10/10：旧标题被新检查命中、重验后标题中性、条目标签不被误拒、URL 保留、经营数字与 guard 状态不变、父模型草稿未发布；为当前格式代码对既有真实工件的受控重验（非新模型/SQL 实测），作者已如实区分",
+   "evidence": "docs/implementation/U3-03/v2/real_attempt1/api/api.A3_mixed.response.raw.json (49c601b0…) + Temp/u3_review/U3-03/recheck2/format_revalidation/format_revalidation.json (2d4e53ea…)"
+  },
+  {
+   "id": "R6_guard_and_summary_discipline",
+   "action": "核对候选1 真实工件在当前 guard 下的 69 行重验；quantitative 主文/错误草稿降级/partial-failed 如实/数字白名单（50 项回归内断言）",
+   "result": "pass——69 行 all_pass=true（guard=当前 38a2ebb6，未 mock load_report）；零分母如实不可用且 M13/M16 互不依赖（test_zero_denominator_honest_and_independent_of_m16）；错误草稿降级与 partial/failed 如实（test_17/18 类）；白名单未放宽（新数字均来自报告已验证字段）",
+   "evidence": "docs/implementation/U3-03/v2/revalidation_candidate1_under_current_guard.json (ed2a79dc…) + tests/test_u3_03_rt03_rt10.py (b4482be8…) + Temp/u3_review/U3-03/recheck2/unittest_rerun2.log"
+  }
+ ],
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  "混合轮候选3 中性化后的完整主答复未再经真实模型/浏览器运行（本轮按授权以受控重验覆盖，作者如实申报）；下次涉及真实混合轮交付时应自然覆盖。",
+  "页面仅显示答复前 400 字（UI 既有截断），长混合答复的研究段在页面上部分展示——既有行为，完整答复见 API 原件。",
+  "Top-N share 分母=全部品类总额来自受控模板定义，报告自身无法单独验证（conservation_ok=null 如实）。",
+  "冻结 RT-03 fact_binding unit 字面不一致仍 fail 保留，未放宽。"
+ ],
+ "limitations": [
+  "复审者过程披露：重跑 review1 的两个自有复现脚本时覆盖了我在 review1 的两个自有输出 JSON（root_concern_reproduction.json / m13_bypass_strong.json，作者/root 文件未动；脚本本身未改）。其旧内容已在 review1 JSON/MD 中以文字与结论形式留存（B1 原 OK、全期变体原 true），本轮文件内容为新结果（修复后全部拒绝）并按新指纹收录；review1 的 45 指纹中这两项因此不再可按原值复算，特此声明。",
+  "本轮未重发模型/SQL/页面请求：候选3 未改业务/SQL/投影/UI，业务成绩来自 actual8（候选2 真实运行），格式修复以受控重验覆盖（作者与 root followup 任务均如此要求）。",
+  "1273/74 语义订正仅存在于候选3 报告文本层；候选1 报告原件按归档保留未改。",
+  "审批写入仅 docs/implementation/reviews/U3-03-review-2.{json,md} 与 Temp/u3_review/U3-03/recheck2/**（含我复跑 root 控制件按脚本逻辑新增的时间戳输出，位于 Temp/u3_root/，未改脚本/历史输出）；未改 review1/生产/作者报告/root 台账/645/48；未起停服务；Doris 仅只读。"
+ ],
+ "fingerprints": {
+  "docs/implementation/U3-03/execution_report.json": "d147e34ba783b093551447fd68bfb04287340708ab11f5ac0cc7b9980e99fa3d",
+  "docs/implementation/U3-03/execution_report.md": "45f49ac5e7258c74df01b99db55344da6f681b6aad47c3d6ae54f4d6ed5b263a",
+  "docs/implementation/U3-03/evidence_manifest.json": "47d131902ea335bc1c18055b595829a39f3bc6d6db88d0517ffc2bb532d53558",
+  "docs/implementation/runtime/U3-03_review_stopped_candidate1/manifest.json": "1b7ad53a0d57e40d0e9cb7b85783869f6c6bda55a7d254326f7a345671d1d72a",
+  "docs/implementation/runtime/U3-03_candidate2_stopped_snapshot/manifest.json": "99c152750c169fab3a8f798183fe29ba01ce3119ae4dc49801cfc234517029f3",
+  "docs/implementation/runtime/U3-03_review_stopped_candidate3/manifest.json": "f319b99fcfe419baddfdfcf53d770e015df12b59280c06a424076c6fcaa3f564",
+  "agent/unified/catalog_ext.py": "5ea0c8e1de13c5782c320ead7c6a92f9981a9ebb1233f05638aa3d2614595995",
+  "services/unified_commerce_adapter.py": "aef17efc910debbf9ff9eff7b33be40e2db99ad1cc497b504bb6ad464f164599",
+  "services/unified_report_projection.py": "0e4989c630b394a2f50c9dde5b57f9713fb243e212a1a45676c987fd835f00ec",
+  "services/unified_fact_guard.py": "38a2ebb6f04fc154038ef55a12bb9d37241c4c3cf984d1e2cd9c98d92caf4db6",
+  "services/unified_runtime.py": "796e0f64849e029b38f0300711b8add277213a12b58367931fcd53a021a21a30",
+  "services/unified_response.py": "4263885cb91a2574b2f9c0ce5b4ecf684c0a6f35907e4ffbc5d2f55cb9a42927",
+  "static/unified/app.js": "dfd8288742775faa0493263395e06ded729cd15712f465a5178691a6d4c58c53",
+  "tests/test_u3_03_rt03_rt10.py": "b4482be8eca831efb20d82774246b7dce9457c33f3ee1e025a2c0ff2ce9ba590",
+  "evaluation/unified/u3_03_real_e2e.py": "3b95d3f1389d33fa66c211e41a0fc1d59904fe60406333e338a6fabc45e8c298",
+  "evaluation/unified/u3_03_format_revalidation.py": "db7c78a8795864200ef7925776b972e576acaecf6f08f2bde5a3df70c69ff985",
+  "Temp/u3_root/check_u3_03_source_scope.py": "cc9dbe62d712e57e75831b145c2f5a240ec68c8730670669545f72b861325fa7",
+  "Temp/u3_root/check_u3_03_query_identity.py": "6dab44778a8d9eecb786af2c9a57cc5b49ef60bb08994026a7ec8559964c7cb4",
+  "Temp/u3_root/u3_03_scope_20261213T050818.json": "ca12d077c411c6b202407b3eeb5c773d0f184ab43f6663bc411ce98673eaba20",
+  "Temp/u3_root/u3_03_query_identity_20261213T050819.json": "91dc01c0f9afd9dba5c5aa6324620f875d2e980bb2b6cba6728e7d3ae483ee3d",
+  "Temp/u3_root/u3_03_scope_20261213T050652.json": "ae01d6744f50b6774607d1b1cd0b05c3e9a5a3baf5c4cb113f9dfb8f79730906",
+  "Temp/u3_root/u3_03_query_identity_20261213T050652.json": "70169a2da8fc0a31143452f3e2a4a36a8c05d9a2b0eddb3501f215f2df743a62",
+  "docs/implementation/U3-03/v2/revalidation_candidate1_under_current_guard.json": "ed2a79dc6ce05cebd33c8ba3f1ee2a48e50295f250b3136b9eba2cb3392a4fe6",
+  "docs/implementation/U3-03/v2/page_attempts_recovery.json": "e5cf2bed0afa526b87c6ba4d10934fd17ba59fd8e523060b86d46869f5764d54",
+  "docs/implementation/U3-03/v3/page_attempt_recoverability.json": "59ecf224417db81b7d0cc93ea661c37290c755f0b0a03afdd4e35b52004ff750",
+  "docs/implementation/U3-03/v3/format_revalidation/format_revalidation.json": "3dbf47500480fcbf111c627fcbc63107c13bb6e5acad4107252738516e2ed03b",
+  "docs/implementation/U3-03/v3/unittest_all.log": "eb121a22dd303123862d97c864e382d814bc2e10b8a85cce1e060f40d499076e",
+  "docs/implementation/U3-03/v2/start_receipt.json": "b6f0e4ba441ede036a78ce8cac648bcc9bbff083bc4c0f582f65941ee74d0cc5",
+  "docs/implementation/U3-03/v2/stop_receipt.json": "0e5bd2eb5605defaefe034056131bf229c5f2f0cfcae9b869cd2fbdef657054c",
+  "docs/implementation/U3-03/v2/real_attempt1/api/api.result.json": "c0ec0f29206434da312c6b47e20c8aa9f47a3914654d6c8c82e304902e15c131",
+  "docs/implementation/U3-03/v2/real_attempt1/api/api.A1_top10.response.raw.json": "eb31e69b0fb6d7b1317413b60e39b57979473dd51cb8493f01821c87b55ddf99",
+  "docs/implementation/U3-03/v2/real_attempt1/api/api.A3_mixed.response.raw.json": "49c601b0e71a7d6fcc395d3d9abd68e99a31e0eb4dd13d040cc1fbe8c0c357f5",
+  "docs/implementation/U3-03/v2/real_attempt1/page/page.result.json": "b90c4f3521ed9a9941d53cc9f22a1fcdc47bb7285fa431605e51dbc7c039b9d0",
+  "docs/implementation/U3-03/v2/real_attempt1/page/page.after.png": "f53e8612c74101168ddd1cfd04fa02efb9817a0f6202499bdac2628e8021e5b7",
+  "docs/implementation/U3-03/v2/real_attempt1/bind/source_bind.json": "28488af2dd132af187d6bd7bf238f49d172d401a9e4ab47f486e572dedaee878",
+  "docs/implementation/U3-03/v2/real_attempt1/bind_after/source_bind.json": "b6b021f57c04bf15ec7884c987afa3025dbfea5235f604574fd0afb6acbadecf",
+  "docs/implementation/U3-03/v2/real_attempt1/verify2/verify.result.json": "f4c3c3fb2cb05bb20b39027bed7260d6ed66c45771383bb82eb8227b9828b491",
+  "Temp/u3_review/U3-03/root_concern_reproduction.json": "0644b5f47ba6a4a3cc227985ccccfd12fa3ef3b9781c1d02bb6e39b1ed10290b",
+  "Temp/u3_review/U3-03/m13_bypass_strong.json": "9f526fc7c518f3f25cb365f0512a4189a73cf1967b8bb14c015c6760c5b4eabc",
+  "Temp/u3_review/U3-03/recheck2/independent_doris_recheck2.py": "202783c22bd1c0d4f00963ebdb1cfb5c0660fc78b1b43792e6b12f891f524cbd",
+  "Temp/u3_review/U3-03/recheck2/independent_doris_recheck2.json": "3654a9488a4524252d3ff174863622cd5631a2fc712360ee80adae89c5912b50",
+  "Temp/u3_review/U3-03/recheck2/format_revalidation/format_revalidation.json": "2d4e53ea77a8a8d3303e79592b510d3874b43b67fed864f29c76b0d2cdf98ed8",
+  "Temp/u3_review/U3-03/recheck2/unittest_rerun2.log": "3d08e2b0ca2c4e6815a263b047c90d9666a0e93f5372f759bf20b033544f5123"
+ },
+ "closed": true,
+ "closed_at": "2026-12-13T05:18:00+08:00"
+}

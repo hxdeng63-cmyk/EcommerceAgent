@@ -1,0 +1,143 @@
+{
+ "question_key": "month_overview_2018_06",
+ "question": "2018年6月经营概况：金额、订单数、客单价",
+ "intent": "month_overview",
+ "params": {
+  "a": "2018-06"
+ },
+ "executions": [
+  {
+   "sql": "SELECT o.ym, o.revenue, o.orders, o.coverage_status, o.comparable, o.m10_mom_pct, o.avg_order_value, o.policy_version FROM commerce_dw.ads_v_sales_overview o WHERE o.ym = '2018-06' LIMIT 2",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw.ads_v_sales_overview"
+    ],
+    "cte_names": [],
+    "has_limit": true,
+    "guard_version": "30.37.0"
+   },
+   "columns": [
+    "ym",
+    "revenue",
+    "orders",
+    "coverage_status",
+    "comparable",
+    "m10_mom_pct",
+    "avg_order_value",
+    "policy_version"
+   ],
+   "rows": [
+    [
+     "2018-06",
+     "856077.86000000",
+     "6099",
+     "full_in_sample",
+     "1",
+     "-0.1242570608",
+     "140.3636432202",
+     "comparability-policy-v2-conservative-tail"
+    ]
+   ],
+   "elapsed_ms": 0
+  }
+ ],
+ "metrics_used": [
+  "m01_monthly_goods_revenue_delivered_brl",
+  "m02_valid_delivered_orders",
+  "m04_avg_order_value_delivered_brl",
+  "m10_sales_mom_pct_goods_revenue"
+ ],
+ "versions": {
+  "before": {
+   "gate_state": "open",
+   "journal_state": "released",
+   "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+   "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+   "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+   "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+  },
+  "after": {
+   "gate_state": "open",
+   "journal_state": "released",
+   "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+   "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+   "pointer_sha256": "901a33b64a690996b29716e1649ea4b6565b7e0f31f0b2eebb7af4e7d290e512",
+   "gate_sha256": "04e831f3a4f1ae85daf9138432f399b836499a616838ecfcde73d8d17d0f651f"
+  }
+ },
+ "registry_used": {
+  "registry_dir_used": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\d07",
+  "registry_paths": {
+   "schema": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\d07\\d07_schema_registry.json",
+   "metrics": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\d07\\d07_metrics_registry.json"
+  },
+  "schema_registry_sha256": "147213afc352bb84b5745b2ede72c2d69d5fe6ef69b845d6a686a511922277f3",
+  "metrics_registry_sha256": "17ba7a05348a3fa26bfba20f5360cad151c0f6c9455196c2c26548aea1f30dfe",
+  "schema_entries": [
+   {
+    "view": "ads_v_category_monthly_d07",
+    "fq_name": "commerce_dw.ads_v_category_monthly_d07",
+    "d07_role": "m11_delivered_projection_d07_owned"
+   },
+   {
+    "view": "ads_v_category_ranking",
+    "fq_name": "commerce_dw.ads_v_category_ranking",
+    "d07_role": "diagnostic_allstatus_not_m11"
+   },
+   {
+    "view": "ads_v_sales_overview",
+    "fq_name": "commerce_dw.ads_v_sales_overview",
+    "d07_role": "endpoint_m04_m10_follow"
+   },
+   {
+    "view": "dws_logistics_monthly",
+    "fq_name": "commerce_dw.dws_logistics_monthly",
+    "d07_role": "endpoint_m13"
+   },
+   {
+    "view": "dws_sales_monthly",
+    "fq_name": "commerce_dw.dws_sales_monthly",
+    "d07_role": "endpoint_m01_m02_m10"
+   },
+   {
+    "view": "v_order_logistics",
+    "fq_name": "commerce_dw.v_order_logistics",
+    "d07_role": "endpoint_order_grain_diagnostic"
+   }
+  ],
+  "metric_entries": [
+   "m01_goods_revenue_delivered_brl",
+   "m01_monthly_goods_revenue_delivered_brl",
+   "m02_valid_delivered_orders",
+   "m04_avg_order_value_delivered_brl",
+   "m10_sales_mom_pct_goods_revenue",
+   "m11_category_sales_contribution",
+   "m13_delivery_late_rate_naturaldays"
+  ],
+  "metrics_config_sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4",
+  "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+  "captured_physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+  "views": [
+   "ads_v_category_monthly_d07",
+   "ads_v_category_ranking",
+   "ads_v_sales_overview",
+   "dws_logistics_monthly",
+   "dws_sales_monthly",
+   "v_order_logistics"
+  ]
+ },
+ "exclusions": [
+  "环比口径=comparability-policy-v2-conservative-tail：可比=日历相邻两侧均有 delivered 月行且两侧有效订单≥30 且两侧 coverage_status=full_in_sample（样本量条件非完整性证明）；非可比月金额原样保留、mom_pct=NULL。",
+  "ads_v_sales_overview.avg_order_value=revenue/orders 原始比值（未舍入）；m04 注册展示精度 2 位（137.04），对账 oracle 值 137.041586。",
+  "端点=当前发布态 5 个批准稳定视图 + D07 自有只读投影 ads_v_category_monthly_d07（root 授权唯一新增，delivered 口径 M11）；候选物理库/主库基表/历史库不可见也不可查。",
+  "已交付有效订单数（m02=SUM(dws_sales_monthly.orders)，96478）与 v_order_logistics 行数（有实际+预计送达日期的订单，96476）与 m13 base（delivered+有效明细+双日期，96470）粒度不同：视图各自按其定义过滤，不互相冒充。"
+ ],
+ "model_invoked": false,
+ "call_chain": [
+  "MonthlyAnalyzer.load_registries(doris_client.load_registries)",
+  "doris_client.execute_approved(sql_guard.validate_sql→app账户执行)",
+  "doris_client.snapshot_versions(before/after)"
+ ],
+ "generated_at": "2026-12-04T04:21:38+08:00"
+}

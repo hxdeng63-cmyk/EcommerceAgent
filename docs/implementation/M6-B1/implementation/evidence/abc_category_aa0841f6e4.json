@@ -1,0 +1,1172 @@
+{
+ "contract": "analysis_surface_v1",
+ "surface_version": "analysis_surface@1",
+ "rule_version": "analysis_rules_v1",
+ "tool": "abc_category",
+ "stage": "M6-B1",
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "status": "ok",
+ "refusal": null,
+ "default_integration": false,
+ "default_activation": false,
+ "sql_executed": [
+  {
+   "stmt": "abc_rows",
+   "sql": "WITH delivered AS ( SELECT o.order_id FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' ) SELECT b.category AS category_key, SUM(b.item_amount) AS category_amount FROM delivered d JOIN `commerce_dw_cand_g514423729791`.bridge_order_category b ON b.order_id = d.order_id GROUP BY b.category ORDER BY category_amount DESC, category_key ASC",
+   "sql_sha256": "bab5b43971eac5c028c3d778a80e205af529663c52ed3c26a132ff8476239803",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.bridge_order_category",
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "cte_names": [
+     "delivered",
+     "(scope)d"
+    ]
+   },
+   "rows": 74,
+   "rows_sha256": "1643be799dcbb97f71b40d9749e42a14913806330006a7d2bca7318c2524943b"
+  },
+  {
+   "stmt": "abc_control",
+   "sql": "SELECT COALESCE(SUM(b.item_amount), 0) AS amount_window, COUNT(DISTINCT o.order_id) AS n_orders_window, COALESCE(SUM(CASE WHEN b.category = 'UNKNOWN' THEN b.item_amount ELSE 0 END), 0) AS amount_unknown_key, COUNT(DISTINCT CASE WHEN b.category = 'UNKNOWN' THEN o.order_id END) AS n_orders_unknown_key, SUM(CASE WHEN b.item_amount < 0 THEN 1 ELSE 0 END) AS n_negative_amount_rows, MIN(o.order_purchase_timestamp) AS min_purchase_ts, MAX(o.order_purchase_timestamp) AS max_purchase_ts FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.bridge_order_category b ON b.order_id = o.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+   "sql_sha256": "12e1802cee3dc0099651fda04ac8813b4199c63868a0c108d0acb936009d1927",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.bridge_order_category",
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "6d1ab99756f0799f4c400e625e15c12f72ecd3265955362c83dfca2d5cd25325"
+  },
+  {
+   "stmt": "abc_time_travel",
+   "sql": "SELECT COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date IS NULL THEN o.order_id END) AS n_delivered_missing_ts, COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date >= '2018-12-01 00:00:00' THEN o.order_id END) AS n_delivered_on_or_after_asof, MIN(CASE WHEN o.order_delivered_customer_date >= '2018-12-01 00:00:00' THEN o.order_delivered_customer_date END) AS first_delivered_on_or_after_asof FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+   "sql_sha256": "248e07f23119071a02ef20e469893d9c9b4c4577f77228abe87f630f5518e70d",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "fb9912811914d5423ba2df74953f9a6c1c320e236bf6ced119d4c312c3a0d4ce"
+  },
+  {
+   "stmt": "abc_items_control",
+   "sql": "SELECT COALESCE(SUM(i.price), 0) AS amount_window_items, COUNT(DISTINCT o.order_id) AS n_orders_window_items FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+   "sql_sha256": "2d4c57f557c9e73dfd80e79ec9b5e98daf96ee94cd1ead344aa2df1e5534f8fd",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "81fe3948f47e546aa6254dfad08990de7edb7a77160eec8e769a381784afd136"
+  },
+  {
+   "stmt": "abc_grain",
+   "sql": "SELECT COUNT(*) AS n_bridge_rows, COUNT(DISTINCT order_id) AS n_bridge_orders, COUNT(DISTINCT CONCAT(order_id, '|', category)) AS n_bridge_order_category, COUNT(DISTINCT category) AS n_bridge_categories, COALESCE(SUM(item_amount), 0) AS amount_bridge_all FROM `commerce_dw_cand_g514423729791`.bridge_order_category",
+   "sql_sha256": "815eb979d435c9304a46a24994fca61a00faaa56c24c214986b5556d55d30774",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.bridge_order_category"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "fe027f7170fa588acd4d55522698791a2579cf896e168ab39b76aad35b221ad5"
+  },
+  {
+   "stmt": "abc_items_total",
+   "sql": "SELECT COALESCE(SUM(price), 0) AS amount_items_all, COUNT(*) AS n_item_rows_valid FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item WHERE price_valid = 1",
+   "sql_sha256": "37cb1e7fb09f512d16c6a22cd956f529f7ebefde1d8605a99f4ae67191a5b4fb",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "c1da1703e127666d7ab1a39db0bc60ed81a6a77e163bab1fa711eecf1e5c73b9"
+  },
+  {
+   "stmt": "abc_missing_ts",
+   "sql": "SELECT COALESCE(SUM(b.item_amount), 0) AS amount_delivered_missing_ts, COUNT(DISTINCT o.order_id) AS n_orders_delivered_missing_ts FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.bridge_order_category b ON b.order_id = o.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NULL AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+   "sql_sha256": "76bc4a00e3cc737c3ccdcf74a1c5645a18ad6595e6695499904c013791ce6f23",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.bridge_order_category",
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "734ce8d1b5aed4155b7ee53539fd0fb8a02ed211047afe01cfab4b188bb6f92f"
+  }
+ ],
+ "connection_opened": true,
+ "params": {
+  "thresholds": "cum80_95",
+  "unknown_key_policy": "row_unknown_keep",
+  "start": "2016-01-01",
+  "as_of": "2018-12-01"
+ },
+ "provenance": {
+  "parent_db": "commerce_dw_cand_g514423729791",
+  "parent_data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+  "parent_manifest_path": "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json",
+  "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "fact_binding_sha256": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32",
+  "parent_access": "readonly",
+  "dependency_sha256": {
+   "services/commerce_metric_entry.py": {
+    "sha256": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4",
+    "expected": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4",
+    "match": true
+   },
+   "services/commerce_runtime_readonly.py": {
+    "sha256": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "expected": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "match": true
+   },
+   "services/sql_guard.py": {
+    "sha256": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799",
+    "expected": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799",
+    "match": true
+   },
+   "services/commerce_metric_expansion/registry20.py": {
+    "sha256": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
+    "expected": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
+    "match": true
+   },
+   "ops/doris/prepare_readonly_514.py": {
+    "sha256": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "expected": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "match": true
+   },
+   "etl/d06_transform_dq.py": {
+    "sha256": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+    "expected": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+    "match": true
+   }
+  },
+  "template": {
+   "path": "services/sql/analysis_abc_category.sql",
+   "sha256": "82bb4ecf0a1133d0dee050b7a94827e5dc972d410210cc82ec1fcd917ed49d6c"
+  },
+  "readonly_factory": "services.commerce_metric_entry.readonly_factory()",
+  "sql_guard": "services.sql_guard.validate_sql",
+  "allowed_objects": [
+   "bridge_order_category",
+   "dim_customer",
+   "dwd_fact_order",
+   "dwd_fact_order_item"
+  ],
+  "sql_execution_policy": "guard before execute (every statement)",
+  "plan_sha256": "f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33",
+  "factory_public_status": {
+   "ready": true,
+   "code": "OK",
+   "user": "commerce_dev514_ro",
+   "network_host": "127.0.0.1",
+   "port": 9030,
+   "plan_sha256": "f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33",
+   "target": {
+    "db": "commerce_dw_cand_g514423729791",
+    "m19_db": "commerce_dw_cand_g514423729791_m19v1",
+    "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0"
+   },
+   "available": true
+  },
+  "sql": [
+   {
+    "stmt": "abc_rows",
+    "sql": "WITH delivered AS ( SELECT o.order_id FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' ) SELECT b.category AS category_key, SUM(b.item_amount) AS category_amount FROM delivered d JOIN `commerce_dw_cand_g514423729791`.bridge_order_category b ON b.order_id = d.order_id GROUP BY b.category ORDER BY category_amount DESC, category_key ASC",
+    "sql_sha256": "bab5b43971eac5c028c3d778a80e205af529663c52ed3c26a132ff8476239803",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.bridge_order_category",
+      "commerce_dw_cand_g514423729791.dwd_fact_order"
+     ],
+     "cte_names": [
+      "delivered",
+      "(scope)d"
+     ]
+    },
+    "rows": 74,
+    "rows_sha256": "1643be799dcbb97f71b40d9749e42a14913806330006a7d2bca7318c2524943b"
+   },
+   {
+    "stmt": "abc_control",
+    "sql": "SELECT COALESCE(SUM(b.item_amount), 0) AS amount_window, COUNT(DISTINCT o.order_id) AS n_orders_window, COALESCE(SUM(CASE WHEN b.category = 'UNKNOWN' THEN b.item_amount ELSE 0 END), 0) AS amount_unknown_key, COUNT(DISTINCT CASE WHEN b.category = 'UNKNOWN' THEN o.order_id END) AS n_orders_unknown_key, SUM(CASE WHEN b.item_amount < 0 THEN 1 ELSE 0 END) AS n_negative_amount_rows, MIN(o.order_purchase_timestamp) AS min_purchase_ts, MAX(o.order_purchase_timestamp) AS max_purchase_ts FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.bridge_order_category b ON b.order_id = o.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+    "sql_sha256": "12e1802cee3dc0099651fda04ac8813b4199c63868a0c108d0acb936009d1927",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.bridge_order_category",
+      "commerce_dw_cand_g514423729791.dwd_fact_order"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "6d1ab99756f0799f4c400e625e15c12f72ecd3265955362c83dfca2d5cd25325"
+   },
+   {
+    "stmt": "abc_time_travel",
+    "sql": "SELECT COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date IS NULL THEN o.order_id END) AS n_delivered_missing_ts, COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date >= '2018-12-01 00:00:00' THEN o.order_id END) AS n_delivered_on_or_after_asof, MIN(CASE WHEN o.order_delivered_customer_date >= '2018-12-01 00:00:00' THEN o.order_delivered_customer_date END) AS first_delivered_on_or_after_asof FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+    "sql_sha256": "248e07f23119071a02ef20e469893d9c9b4c4577f77228abe87f630f5518e70d",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "fb9912811914d5423ba2df74953f9a6c1c320e236bf6ced119d4c312c3a0d4ce"
+   },
+   {
+    "stmt": "abc_items_control",
+    "sql": "SELECT COALESCE(SUM(i.price), 0) AS amount_window_items, COUNT(DISTINCT o.order_id) AS n_orders_window_items FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+    "sql_sha256": "2d4c57f557c9e73dfd80e79ec9b5e98daf96ee94cd1ead344aa2df1e5534f8fd",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order",
+      "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "81fe3948f47e546aa6254dfad08990de7edb7a77160eec8e769a381784afd136"
+   },
+   {
+    "stmt": "abc_grain",
+    "sql": "SELECT COUNT(*) AS n_bridge_rows, COUNT(DISTINCT order_id) AS n_bridge_orders, COUNT(DISTINCT CONCAT(order_id, '|', category)) AS n_bridge_order_category, COUNT(DISTINCT category) AS n_bridge_categories, COALESCE(SUM(item_amount), 0) AS amount_bridge_all FROM `commerce_dw_cand_g514423729791`.bridge_order_category",
+    "sql_sha256": "815eb979d435c9304a46a24994fca61a00faaa56c24c214986b5556d55d30774",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.bridge_order_category"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "fe027f7170fa588acd4d55522698791a2579cf896e168ab39b76aad35b221ad5"
+   },
+   {
+    "stmt": "abc_items_total",
+    "sql": "SELECT COALESCE(SUM(price), 0) AS amount_items_all, COUNT(*) AS n_item_rows_valid FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item WHERE price_valid = 1",
+    "sql_sha256": "37cb1e7fb09f512d16c6a22cd956f529f7ebefde1d8605a99f4ae67191a5b4fb",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "c1da1703e127666d7ab1a39db0bc60ed81a6a77e163bab1fa711eecf1e5c73b9"
+   },
+   {
+    "stmt": "abc_missing_ts",
+    "sql": "SELECT COALESCE(SUM(b.item_amount), 0) AS amount_delivered_missing_ts, COUNT(DISTINCT o.order_id) AS n_orders_delivered_missing_ts FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.bridge_order_category b ON b.order_id = o.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NULL AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+    "sql_sha256": "76bc4a00e3cc737c3ccdcf74a1c5645a18ad6595e6695499904c013791ce6f23",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.bridge_order_category",
+      "commerce_dw_cand_g514423729791.dwd_fact_order"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "734ce8d1b5aed4155b7ee53539fd0fb8a02ed211047afe01cfab4b188bb6f92f"
+   }
+  ]
+ },
+ "as_of": "2018-12-01",
+ "as_of_ts": "2018-12-01 00:00:00",
+ "window": {
+  "end_exclusive": "2018-12-01",
+  "right_open": true,
+  "cutoff_convention": "order_delivered_customer_date < as_of 00:00:00 (actual TIMESTAMP, half-open)",
+  "requested_start": "2016-01-01",
+  "effective_start": "2016-01-01",
+  "thresholds": "cum80_95",
+  "unknown_key_policy": "row_unknown_keep"
+ },
+ "key_name": "category_key",
+ "amount_name": "category_amount",
+ "unknown_sentinel": "UNKNOWN",
+ "populations": {
+  "n_keys": 74,
+  "n_orders_window": 96470,
+  "n_orders_unknown_key": 1392,
+  "n_zero_amount_keys": 0
+ },
+ "exclusions": {
+  "n_unknown_keys": 1,
+  "n_unknown_amount": "170726.63000000",
+  "unknown_policy": "row_unknown_keep",
+  "n_delivered_on_or_after_asof": 0,
+  "n_delivered_missing_ts": 8,
+  "amount_delivered_missing_ts": "1249.18000000",
+  "first_delivered_on_or_after_asof": null
+ },
+ "amounts": {
+  "total_all_keys": "13220248.93000000",
+  "total": "13220248.93000000",
+  "amount_window_control": "13220248.93000000"
+ },
+ "tier_sums": {
+  "A": "10746704.73000000",
+  "B": "1843741.32000000",
+  "C": "629802.88000000"
+ },
+ "tier_counts": {
+  "A": 18,
+  "B": 16,
+  "C": 40
+ },
+ "tier_shares": {
+  "A": "0.8128973052552044494672007662",
+  "B": "0.1394634344453300698930182701",
+  "C": "0.04763926029946548063978096364"
+ },
+ "boundary_rows": [
+  {
+   "key": "pet_shop",
+   "threshold": "80%",
+   "boundary": "A",
+   "tier": "A",
+   "cum_share_before": "0.7968843208461430990619024600",
+   "cum_share_after": "0.8128973052552044494672007662",
+   "next_tier_first_key": "musical_instruments",
+   "next_tier": "B"
+  },
+  {
+   "key": "air_conditioning",
+   "threshold": "95%",
+   "boundary": "B",
+   "tier": "B",
+   "cum_share_before": "0.9483272634564529338253542250",
+   "cum_share_after": "0.9523607397005345193602190364",
+   "next_tier_first_key": "audio",
+   "next_tier": "C"
+  }
+ ],
+ "thresholds": "cum80_95",
+ "tier_rule": "preceding cumulative share: cum_before*100 < 80*total → A; < 95*total → B; else C; order amount DESC, key ASC; zero-amount keys fall to C",
+ "item_amount_caliber": {
+  "amount_expression": "SUM(bridge_order_category.item_amount)",
+  "builder": {
+   "path": "etl/d06_transform_dq.py",
+   "lines": "L632-643",
+   "sha256": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+   "expr": "SUM(i.price) WHERE i.price_valid=1 GROUP BY (order_id, category, translated_flag) over ALL orders"
+  },
+  "distinction_from_price": "none proven: item_amount is SUM(price) WHERE price_valid=1 pre-aggregated at (order_id, category) over all orders; equivalence verified at run time",
+  "equivalent_to_price_caliber": true,
+  "facts": {
+   "abc_items_control": {
+    "amount_window_items": "13220248.93",
+    "n_orders_window_items": 96470
+   },
+   "abc_grain": {
+    "n_bridge_rows": 99470,
+    "n_bridge_orders": 98666,
+    "n_bridge_order_category": 99470,
+    "n_bridge_categories": 74,
+    "amount_bridge_all": "13591643.70000000"
+   },
+   "abc_items_total": {
+    "amount_items_all": "13591643.70",
+    "n_item_rows_valid": 112650
+   }
+  }
+ },
+ "conservation": {
+  "tier_sums_total": "13220248.93000000",
+  "total": "13220248.93000000",
+  "excluded_unknown_amount": "0",
+  "total_plus_excluded": "13220248.93000000",
+  "total_all_keys": "13220248.93000000",
+  "ok": true
+ },
+ "global_anchor_check": {
+  "compared": false,
+  "predicates_match_m01_m02": false,
+  "purchase_floor": "2016-09-15",
+  "reason": "explicit exclusions present (NULL delivery ts / delivered on-or-after as_of) or start > floor: direct anchor equality not applicable",
+  "anchors": {
+   "path": "docs/implementation/DV-02/revision2/dq10_ext_result.json",
+   "sha256": "4c9ca041ba20b33b37a0d33794ff63a4fa5cddff9f311dceec559b191681aec3",
+   "m01_delivered_revenue": "13221498.11",
+   "m02_delivered_orders": 96478
+  },
+  "reconciliation_with_exclusions": {
+   "applicable": true,
+   "excluded_null_delivery_ts_orders": 8,
+   "excluded_null_delivery_ts_amount": "1249.18000000",
+   "window_plus_exclusion_amount": "13221498.11000000",
+   "window_plus_exclusion_orders": 96478,
+   "m01_reconciled": true,
+   "m02_reconciled": true
+  }
+ },
+ "verification": [
+  {
+   "check": "rows_total_equals_control_window",
+   "ok": true,
+   "rows_total": "13220248.93000000",
+   "control": "13220248.93000000"
+  },
+  {
+   "check": "no_negative_amount",
+   "ok": true
+  },
+  {
+   "check": "bridge_grain_no_fanout",
+   "ok": true,
+   "rows": 99470,
+   "order_category": 99470
+  },
+  {
+   "check": "bridge_total_equals_items_total_whole_table",
+   "ok": true,
+   "bridge": "13591643.70000000",
+   "items": "13591643.70"
+  },
+  {
+   "check": "bridge_window_equals_items_window",
+   "ok": true,
+   "bridge": "13220248.93000000",
+   "items": "13220248.93"
+  }
+ ],
+ "source_facts": {
+  "abc_control": {
+   "amount_window": "13220248.93000000",
+   "n_orders_window": 96470,
+   "amount_unknown_key": "170726.63000000",
+   "n_orders_unknown_key": 1392,
+   "n_negative_amount_rows": 0,
+   "min_purchase_ts": "2016-09-15 12:16:38",
+   "max_purchase_ts": "2018-08-29 15:00:37"
+  },
+  "abc_time_travel": {
+   "n_delivered_missing_ts": 8,
+   "n_delivered_on_or_after_asof": 0,
+   "first_delivered_on_or_after_asof": null
+  },
+  "abc_missing_ts": {
+   "amount_delivered_missing_ts": "1249.18000000",
+   "n_orders_delivered_missing_ts": 8
+  }
+ },
+ "rows": [
+  {
+   "key": "health_beauty",
+   "amount": "1233131.72000000",
+   "cum_before": "0",
+   "cum_after": "1233131.72000000",
+   "cum_share_before": "0E+8",
+   "cum_share_after": "0.09327598341977665015117079191",
+   "tier": "A"
+  },
+  {
+   "key": "watches_gifts",
+   "amount": "1165898.98000000",
+   "cum_before": "1233131.72000000",
+   "cum_after": "2399030.70000000",
+   "cum_share_before": "0.09327598341977665015117079191",
+   "cum_share_after": "0.1814663787877706777795143983",
+   "tier": "A"
+  },
+  {
+   "key": "bed_bath_table",
+   "amount": "1023434.76000000",
+   "cum_before": "2399030.70000000",
+   "cum_after": "3422465.46000000",
+   "cum_share_before": "0.1814663787877706777795143983",
+   "cum_share_after": "0.2588805610334297994190643428",
+   "tier": "A"
+  },
+  {
+   "key": "sports_leisure",
+   "amount": "954673.55000000",
+   "cum_before": "3422465.46000000",
+   "cum_after": "4377139.01000000",
+   "cum_share_before": "0.2588805610334297994190643428",
+   "cum_share_after": "0.3310935394013038451916653887",
+   "tier": "A"
+  },
+  {
+   "key": "computers_accessories",
+   "amount": "888613.62000000",
+   "cum_before": "4377139.01000000",
+   "cum_after": "5265752.63000000",
+   "cum_share_before": "0.3310935394013038451916653887",
+   "cum_share_after": "0.3983096428729651764582923024",
+   "tier": "A"
+  },
+  {
+   "key": "furniture_decor",
+   "amount": "711927.69000000",
+   "cum_before": "5265752.63000000",
+   "cum_after": "5977680.32000000",
+   "cum_share_before": "0.3983096428729651764582923024",
+   "cum_share_after": "0.4521609503460386051898646057",
+   "tier": "A"
+  },
+  {
+   "key": "housewares",
+   "amount": "615628.69000000",
+   "cum_before": "5977680.32000000",
+   "cum_after": "6593309.01000000",
+   "cum_share_before": "0.4521609503460386051898646057",
+   "cum_share_after": "0.4987280530730520820836011293",
+   "tier": "A"
+  },
+  {
+   "key": "cool_stuff",
+   "amount": "610204.10000000",
+   "cum_before": "6593309.01000000",
+   "cum_after": "7203513.11000000",
+   "cum_share_before": "0.4987280530730520820836011293",
+   "cum_share_after": "0.5448848314537750538408356582",
+   "tier": "A"
+  },
+  {
+   "key": "auto",
+   "amount": "578849.35000000",
+   "cum_before": "7203513.11000000",
+   "cum_after": "7782362.46000000",
+   "cum_share_before": "0.5448848314537750538408356582",
+   "cum_share_after": "0.5886698882303118629703442354",
+   "tier": "A"
+  },
+  {
+   "key": "toys",
+   "amount": "471097.49000000",
+   "cum_before": "7782362.46000000",
+   "cum_after": "8253459.95000000",
+   "cum_share_before": "0.5886698882303118629703442354",
+   "cum_share_after": "0.6243044282828039002742136717",
+   "tier": "A"
+  },
+  {
+   "key": "garden_tools",
+   "amount": "470495.28000000",
+   "cum_before": "8253459.95000000",
+   "cum_after": "8723955.23000000",
+   "cum_share_before": "0.6243044282828039002742136717",
+   "cum_share_after": "0.6598934162429572345427840594",
+   "tier": "A"
+  },
+  {
+   "key": "baby",
+   "amount": "400421.84000000",
+   "cum_before": "8723955.23000000",
+   "cum_after": "9124377.07000000",
+   "cum_share_before": "0.6598934162429572345427840594",
+   "cum_share_after": "0.6901819412261248548214742277",
+   "tier": "A"
+  },
+  {
+   "key": "perfumery",
+   "amount": "390144.65000000",
+   "cum_before": "9124377.07000000",
+   "cum_after": "9514521.72000000",
+   "cum_share_before": "0.6901819412261248548214742277",
+   "cum_share_after": "0.7196930837216845053764051930",
+   "tier": "A"
+  },
+  {
+   "key": "telephony",
+   "amount": "309860.23000000",
+   "cum_before": "9514521.72000000",
+   "cum_after": "9824381.95000000",
+   "cum_share_before": "0.7196930837216845053764051930",
+   "cum_share_after": "0.7431313889790727261290684335",
+   "tier": "A"
+  },
+  {
+   "key": "office_furniture",
+   "amount": "268154.31000000",
+   "cum_before": "9824381.95000000",
+   "cum_after": "10092536.26000000",
+   "cum_share_before": "0.7431313889790727261290684335",
+   "cum_share_after": "0.7634149941834718538843731137",
+   "tier": "A"
+  },
+  {
+   "key": "stationery",
+   "amount": "223788.69000000",
+   "cum_before": "10092536.26000000",
+   "cum_after": "10316324.95000000",
+   "cum_share_before": "0.7634149941834718538843731137",
+   "cum_share_after": "0.7803427155285796876443536075",
+   "tier": "A"
+  },
+  {
+   "key": "computers",
+   "amount": "218684.14000000",
+   "cum_before": "10316324.95000000",
+   "cum_after": "10535009.09000000",
+   "cum_share_before": "0.7803427155285796876443536075",
+   "cum_share_after": "0.7968843208461430990619024600",
+   "tier": "A"
+  },
+  {
+   "key": "pet_shop",
+   "amount": "211695.64000000",
+   "cum_before": "10535009.09000000",
+   "cum_after": "10746704.73000000",
+   "cum_share_before": "0.7968843208461430990619024600",
+   "cum_share_after": "0.8128973052552044494672007662",
+   "tier": "A"
+  },
+  {
+   "key": "musical_instruments",
+   "amount": "184315.74000000",
+   "cum_before": "10746704.73000000",
+   "cum_after": "10931020.47000000",
+   "cum_share_before": "0.8128973052552044494672007662",
+   "cum_share_after": "0.8268392318388818719467183285",
+   "tier": "B"
+  },
+  {
+   "key": "small_appliances",
+   "amount": "182754.12000000",
+   "cum_before": "10931020.47000000",
+   "cum_after": "11113774.59000000",
+   "cum_share_before": "0.8268392318388818719467183285",
+   "cum_share_after": "0.8406630350794763741260354619",
+   "tier": "B"
+  },
+  {
+   "key": "UNKNOWN",
+   "amount": "170726.63000000",
+   "cum_before": "11113774.59000000",
+   "cum_after": "11284501.22000000",
+   "cum_share_before": "0.8406630350794763741260354619",
+   "cum_share_after": "0.8535770604434450690785895814",
+   "tier": "B"
+  },
+  {
+   "key": "electronics",
+   "amount": "155043.93000000",
+   "cum_before": "11284501.22000000",
+   "cum_after": "11439545.15000000",
+   "cum_share_before": "0.8535770604434450690785895814",
+   "cum_share_after": "0.8653048222141154493374581261",
+   "tier": "B"
+  },
+  {
+   "key": "fashion_bags_accessories",
+   "amount": "149329.39000000",
+   "cum_before": "11439545.15000000",
+   "cum_after": "11588874.54000000",
+   "cum_share_before": "0.8653048222141154493374581261",
+   "cum_share_after": "0.8766003273737145885951180800",
+   "tier": "B"
+  },
+  {
+   "key": "consoles_games",
+   "amount": "148003.37000000",
+   "cum_before": "11588874.54000000",
+   "cum_after": "11736877.91000000",
+   "cum_share_before": "0.8766003273737145885951180800",
+   "cum_share_after": "0.8877955303372642318316770152",
+   "tier": "B"
+  },
+  {
+   "key": "construction_tools_construction",
+   "amount": "142108.49000000",
+   "cum_before": "11736877.91000000",
+   "cum_after": "11878986.40000000",
+   "cum_share_before": "0.8877955303372642318316770152",
+   "cum_share_after": "0.8985448354942587302703686685",
+   "tier": "B"
+  },
+  {
+   "key": "luggage_accessories",
+   "amount": "138701.63000000",
+   "cum_before": "11878986.40000000",
+   "cum_after": "12017688.03000000",
+   "cum_share_before": "0.8985448354942587302703686685",
+   "cum_share_after": "0.9090364405112604789658828308",
+   "tier": "B"
+  },
+  {
+   "key": "home_appliances_2",
+   "amount": "107953.95000000",
+   "cum_before": "12017688.03000000",
+   "cum_after": "12125641.98000000",
+   "cum_share_before": "0.9090364405112604789658828308",
+   "cum_share_after": "0.9172022436343034881113997299",
+   "tier": "B"
+  },
+  {
+   "key": "home_construction",
+   "amount": "81407.57000000",
+   "cum_before": "12125641.98000000",
+   "cum_after": "12207049.55000000",
+   "cum_share_before": "0.9172022436343034881113997299",
+   "cum_share_after": "0.9233600376691242832747476866",
+   "tier": "B"
+  },
+  {
+   "key": "home_appliances",
+   "amount": "78832.48000000",
+   "cum_before": "12207049.55000000",
+   "cum_after": "12285882.03000000",
+   "cum_share_before": "0.9233600376691242832747476866",
+   "cum_share_after": "0.9293230479284174870676962359",
+   "tier": "B"
+  },
+  {
+   "key": "agro_industry_and_commerce",
+   "amount": "70566.10000000",
+   "cum_before": "12285882.03000000",
+   "cum_after": "12356448.13000000",
+   "cum_share_before": "0.9293230479284174870676962359",
+   "cum_share_after": "0.9346607764669375253586847551",
+   "tier": "B"
+  },
+  {
+   "key": "furniture_living_room",
+   "amount": "67350.70000000",
+   "cum_before": "12356448.13000000",
+   "cum_after": "12423798.83000000",
+   "cum_share_before": "0.9346607764669375253586847551",
+   "cum_share_after": "0.9397552871948834022446807286",
+   "tier": "B"
+  },
+  {
+   "key": "home_confort",
+   "amount": "58008.45000000",
+   "cum_before": "12423798.83000000",
+   "cum_after": "12481807.28000000",
+   "cum_share_before": "0.9397552871948834022446807286",
+   "cum_share_after": "0.9441431357374599753470754049",
+   "tier": "B"
+  },
+  {
+   "key": "fixed_telephony",
+   "amount": "55315.21000000",
+   "cum_before": "12481807.28000000",
+   "cum_after": "12537122.49000000",
+   "cum_share_before": "0.9441431357374599753470754049",
+   "cum_share_after": "0.9483272634564529338253542250",
+   "tier": "B"
+  },
+  {
+   "key": "air_conditioning",
+   "amount": "53323.56000000",
+   "cum_before": "12537122.49000000",
+   "cum_after": "12590446.05000000",
+   "cum_share_before": "0.9483272634564529338253542250",
+   "cum_share_after": "0.9523607397005345193602190364",
+   "tier": "B"
+  },
+  {
+   "key": "audio",
+   "amount": "50570.60000000",
+   "cum_before": "12590446.05000000",
+   "cum_after": "12641016.65000000",
+   "cum_share_before": "0.9523607397005345193602190364",
+   "cum_share_after": "0.9561859778082106053051453396",
+   "tier": "C"
+  },
+  {
+   "key": "small_appliances_home_oven_and_coffee",
+   "amount": "46589.56000000",
+   "cum_before": "12641016.65000000",
+   "cum_after": "12687606.21000000",
+   "cum_share_before": "0.9561859778082106053051453396",
+   "cum_share_after": "0.9597100839159463542718631698",
+   "tier": "C"
+  },
+  {
+   "key": "kitchen_dining_laundry_garden_furniture",
+   "amount": "45531.98000000",
+   "cum_before": "12687606.21000000",
+   "cum_after": "12733138.19000000",
+   "cum_share_before": "0.9597100839159463542718631698",
+   "cum_share_after": "0.9631541930428688228943961345",
+   "tier": "C"
+  },
+  {
+   "key": "books_general_interest",
+   "amount": "45256.25000000",
+   "cum_before": "12733138.19000000",
+   "cum_after": "12778394.44000000",
+   "cum_share_before": "0.9631541930428688228943961345",
+   "cum_share_after": "0.9665774455277219957763684863",
+   "tier": "C"
+  },
+  {
+   "key": "construction_tools_lights",
+   "amount": "39957.00000000",
+   "cum_before": "12778394.44000000",
+   "cum_after": "12818351.44000000",
+   "cum_share_before": "0.9665774455277219957763684863",
+   "cum_share_after": "0.9695998545770196779494378250",
+   "tier": "C"
+  },
+  {
+   "key": "construction_tools_safety",
+   "amount": "38773.22000000",
+   "cum_before": "12818351.44000000",
+   "cum_after": "12857124.66000000",
+   "cum_share_before": "0.9695998545770196779494378250",
+   "cum_share_after": "0.9725327206830439008987707465",
+   "tier": "C"
+  },
+  {
+   "key": "industry_commerce_and_business",
+   "amount": "38169.81000000",
+   "cum_before": "12857124.66000000",
+   "cum_after": "12895294.47000000",
+   "cum_share_before": "0.9725327206830439008987707465",
+   "cum_share_after": "0.9754199439268803541356614985",
+   "tier": "C"
+  },
+  {
+   "key": "food",
+   "amount": "28731.15000000",
+   "cum_before": "12895294.47000000",
+   "cum_after": "12924025.62000000",
+   "cum_share_before": "0.9754199439268803541356614985",
+   "cum_share_after": "0.9775932123843904049694773788",
+   "tier": "C"
+  },
+  {
+   "key": "market_place",
+   "amount": "27795.77000000",
+   "cum_before": "12924025.62000000",
+   "cum_after": "12951821.39000000",
+   "cum_share_before": "0.9775932123843904049694773788",
+   "cum_share_after": "0.9796957272573837987481828756",
+   "tier": "C"
+  },
+  {
+   "key": "costruction_tools_garden",
+   "amount": "25096.28000000",
+   "cum_before": "12951821.39000000",
+   "cum_after": "12976917.67000000",
+   "cum_share_before": "0.9796957272573837987481828756",
+   "cum_share_after": "0.9815940485471630222926520946",
+   "tier": "C"
+  },
+  {
+   "key": "art",
+   "amount": "23657.30000000",
+   "cum_before": "12976917.67000000",
+   "cum_after": "13000574.97000000",
+   "cum_share_before": "0.9815940485471630222926520946",
+   "cum_share_after": "0.9833835231724339399409478442",
+   "tier": "C"
+  },
+  {
+   "key": "fashion_shoes",
+   "amount": "23001.46000000",
+   "cum_before": "13000574.97000000",
+   "cum_after": "13023576.43000000",
+   "cum_share_before": "0.9833835231724339399409478442",
+   "cum_share_after": "0.9851233890495282829746232320",
+   "tier": "C"
+  },
+  {
+   "key": "drinks",
+   "amount": "21529.84000000",
+   "cum_before": "13023576.43000000",
+   "cum_after": "13045106.27000000",
+   "cum_share_before": "0.9851233890495282829746232320",
+   "cum_share_after": "0.9867519393222197064938322610",
+   "tier": "C"
+  },
+  {
+   "key": "signaling_and_security",
+   "amount": "21315.05000000",
+   "cum_before": "13045106.27000000",
+   "cum_after": "13066421.32000000",
+   "cum_share_before": "0.9867519393222197064938322610",
+   "cum_share_after": "0.9883642425483436036933988353",
+   "tier": "C"
+  },
+  {
+   "key": "furniture_bedroom",
+   "amount": "19051.80000000",
+   "cum_before": "13066421.32000000",
+   "cum_after": "13085473.12000000",
+   "cum_share_before": "0.9883642425483436036933988353",
+   "cum_share_after": "0.9898053500570507033561583624",
+   "tier": "C"
+  },
+  {
+   "key": "books_technical",
+   "amount": "18702.23000000",
+   "cum_before": "13085473.12000000",
+   "cum_after": "13104175.35000000",
+   "cum_share_before": "0.9898053500570507033561583624",
+   "cum_share_after": "0.9912200155523092710781505685",
+   "tier": "C"
+  },
+  {
+   "key": "costruction_tools_tools",
+   "amount": "15903.95000000",
+   "cum_before": "13104175.35000000",
+   "cum_after": "13120079.30000000",
+   "cum_share_before": "0.9912200155523092710781505685",
+   "cum_share_after": "0.9924230148365292543700990659",
+   "tier": "C"
+  },
+  {
+   "key": "food_drink",
+   "amount": "14942.88000000",
+   "cum_before": "13120079.30000000",
+   "cum_after": "13135022.18000000",
+   "cum_share_before": "0.9924230148365292543700990659",
+   "cum_share_after": "0.9935533173050471448270981990",
+   "tier": "C"
+  },
+  {
+   "key": "fashion_male_clothing",
+   "amount": "10452.33000000",
+   "cum_before": "13135022.18000000",
+   "cum_after": "13145474.51000000",
+   "cum_share_before": "0.9935533173050471448270981990",
+   "cum_share_after": "0.9943439476521263960798959025",
+   "tier": "C"
+  },
+  {
+   "key": "fashion_underwear_beach",
+   "amount": "9305.95000000",
+   "cum_before": "13145474.51000000",
+   "cum_after": "13154780.46000000",
+   "cum_share_before": "0.9943439476521263960798959025",
+   "cum_share_after": "0.9950478640495614328799177914",
+   "tier": "C"
+  },
+  {
+   "key": "christmas_supplies",
+   "amount": "8737.84000000",
+   "cum_before": "13154780.46000000",
+   "cum_after": "13163518.30000000",
+   "cum_share_before": "0.9950478640495614328799177914",
+   "cum_share_after": "0.9957088077312020780534576515",
+   "tier": "C"
+  },
+  {
+   "key": "tablets_printing_image",
+   "amount": "7528.41000000",
+   "cum_before": "13163518.30000000",
+   "cum_after": "13171046.71000000",
+   "cum_share_before": "0.9957088077312020780534576515",
+   "cum_share_after": "0.9962782682640454637793268844",
+   "tier": "C"
+  },
+  {
+   "key": "cine_photo",
+   "amount": "6674.47000000",
+   "cum_before": "13171046.71000000",
+   "cum_after": "13177721.18000000",
+   "cum_share_before": "0.9962782682640454637793268844",
+   "cum_share_after": "0.9967831354594621842721988745",
+   "tier": "C"
+  },
+  {
+   "key": "music",
+   "amount": "6034.35000000",
+   "cum_before": "13177721.18000000",
+   "cum_after": "13183755.53000000",
+   "cum_share_before": "0.9967831354594621842721988745",
+   "cum_share_after": "0.9972395829917251036210253872",
+   "tier": "C"
+  },
+  {
+   "key": "dvds_blu_ray",
+   "amount": "4542.59000000",
+   "cum_before": "13183755.53000000",
+   "cum_after": "13188298.12000000",
+   "cum_share_before": "0.9972395829917251036210253872",
+   "cum_share_after": "0.9975831914989516010573334946",
+   "tier": "C"
+  },
+  {
+   "key": "party_supplies",
+   "amount": "4465.19000000",
+   "cum_before": "13188298.12000000",
+   "cum_after": "13192763.31000000",
+   "cum_share_before": "0.9975831914989516010573334946",
+   "cum_share_after": "0.9979209453509132978179103016",
+   "tier": "C"
+  },
+  {
+   "key": "books_imported",
+   "amount": "4418.86000000",
+   "cum_before": "13192763.31000000",
+   "cum_after": "13197182.17000000",
+   "cum_share_before": "0.9979209453509132978179103016",
+   "cum_share_after": "0.9982551947302856119517864479",
+   "tier": "C"
+  },
+  {
+   "key": "furniture_mattress_and_upholstery",
+   "amount": "4323.38000000",
+   "cum_before": "13197182.17000000",
+   "cum_after": "13201505.55000000",
+   "cum_share_before": "0.9982551947302856119517864479",
+   "cum_share_after": "0.9985822218553338541409749385",
+   "tier": "C"
+  },
+  {
+   "key": "portateis_cozinha_e_preparadores_de_alimentos",
+   "amount": "3933.63000000",
+   "cum_before": "13201505.55000000",
+   "cum_after": "13205439.18000000",
+   "cum_share_before": "0.9985822218553338541409749385",
+   "cum_share_after": "0.9988797676898206484830539420",
+   "tier": "C"
+  },
+  {
+   "key": "fashio_female_clothing",
+   "amount": "2634.94000000",
+   "cum_before": "13205439.18000000",
+   "cum_after": "13208074.12000000",
+   "cum_share_before": "0.9988797676898206484830539420",
+   "cum_share_after": "0.9990790786115704403759665061",
+   "tier": "C"
+  },
+  {
+   "key": "fashion_sport",
+   "amount": "2094.52000000",
+   "cum_before": "13208074.12000000",
+   "cum_after": "13210168.64000000",
+   "cum_share_before": "0.9990790786115704403759665061",
+   "cum_share_after": "0.9992375113317930542174745570",
+   "tier": "C"
+  },
+  {
+   "key": "la_cuisine",
+   "amount": "2054.99000000",
+   "cum_before": "13210168.64000000",
+   "cum_after": "13212223.63000000",
+   "cum_share_before": "0.9992375113317930542174745570",
+   "cum_share_after": "0.9993929539419043299360929658",
+   "tier": "C"
+  },
+  {
+   "key": "arts_and_craftmanship",
+   "amount": "1814.01000000",
+   "cum_before": "13212223.63000000",
+   "cum_after": "13214037.64000000",
+   "cum_share_before": "0.9993929539419043299360929658",
+   "cum_share_after": "0.9995301684534921991064203055",
+   "tier": "C"
+  },
+  {
+   "key": "diapers_and_hygiene",
+   "amount": "1500.79000000",
+   "cum_before": "13214037.64000000",
+   "cum_after": "13215538.43000000",
+   "cum_share_before": "0.9995301684534921991064203055",
+   "cum_share_after": "0.9996436905216428477644406957",
+   "tier": "C"
+  },
+  {
+   "key": "pc_gamer",
+   "amount": "1306.95000000",
+   "cum_before": "13215538.43000000",
+   "cum_after": "13216845.38000000",
+   "cum_share_before": "0.9996436905216428477644406957",
+   "cum_share_after": "0.9997425502335075925079422843",
+   "tier": "C"
+  },
+  {
+   "key": "flowers",
+   "amount": "1110.04000000",
+   "cum_before": "13216845.38000000",
+   "cum_after": "13217955.42000000",
+   "cum_share_before": "0.9997425502335075925079422843",
+   "cum_share_after": "0.9998265153695559044212339200",
+   "tier": "C"
+  },
+  {
+   "key": "home_comfort_2",
+   "amount": "760.27000000",
+   "cum_before": "13217955.42000000",
+   "cum_after": "13218715.69000000",
+   "cum_share_before": "0.9998265153695559044212339200",
+   "cum_share_after": "0.9998840233638475066142343811",
+   "tier": "C"
+  },
+  {
+   "key": "cds_dvds_musicals",
+   "amount": "730.00000000",
+   "cum_before": "13218715.69000000",
+   "cum_after": "13219445.69000000",
+   "cum_share_before": "0.9998840233638475066142343811",
+   "cum_share_after": "0.9999392416886964018762996167",
+   "tier": "C"
+  },
+  {
+   "key": "fashion_childrens_clothes",
+   "amount": "519.95000000",
+   "cum_before": "13219445.69000000",
+   "cum_after": "13219965.64000000",
+   "cum_share_before": "0.9999392416886964018762996167",
+   "cum_share_after": "0.9999785715078815841934377252",
+   "tier": "C"
+  },
+  {
+   "key": "security_and_services",
+   "amount": "283.29000000",
+   "cum_before": "13219965.64000000",
+   "cum_after": "13220248.93000000",
+   "cum_share_before": "0.9999785715078815841934377252",
+   "cum_share_after": "1",
+   "tier": "C"
+  }
+ ],
+ "_cli": {
+  "argv": [
+   "--tool",
+   "abc_category",
+   "--start",
+   "2016-01-01",
+   "--as-of",
+   "2018-12-01",
+   "--out-dir",
+   "docs\\implementation\\M6-B1\\implementation\\evidence",
+   "--quiet"
+  ],
+  "tool": "abc_category",
+  "params": {
+   "start": "2016-01-01",
+   "as_of": "2018-12-01"
+  },
+  "exit_code": 0,
+  "rows_in_result": 74,
+  "rows_written": 74,
+  "rows_truncated": false,
+  "out_file": "docs/implementation/M6-B1/implementation/evidence/abc_category_aa0841f6e4.json"
+ }
+}

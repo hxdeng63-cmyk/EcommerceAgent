@@ -1,0 +1,94 @@
+{
+ "kind": "dv01_next_data_version_design_proposal_NOT_EXECUTED",
+ "status": "proposal_only — 设计阶段；未构建候选、未发布、未写库、未改任何源/视图/active 版本",
+ "based_on_real_observation": "docs/implementation/DV-01/observations.json（真实 Doris 只读实测）",
+
+ "1_problem_statement": {
+  "old_defect": "dwd_fact_order.rep_review_score = MAX(review_score)（etl/d06_transform_dq.py L634），非 D04 代表评分；与 D04 在 113 个订单上不同（全部 rep<MAX，Δ=-1..-4），M16 分子差 57（14,494 vs 14,437，率 0.1469 vs 0.1463）",
+  "what_is_already_correct": [
+   "稳定视图 m4_v_order_scope.rep_review_score_d04 已是 D04 口径（NULL-last→答复 DESC→review_key DESC），实测独立复算 98,673/98,673 全匹配",
+   "D06 发布 5 稳定视图（dws_sales_monthly / dws_logistics_monthly / v_order_logistics / ads_v_category_ranking / ads_v_sales_overview）已指 active 候选库，本轮读前后定义 SHA 不变",
+   "M16/M13/M15 端点（U3 用例、M4 模板）均读 m4_v_order_scope，不读 DWD MAX 列——业务数字未受旧缺陷影响",
+   "rep_review_score_dwd_max 在 m4_v_order_scope 中仅作诊断列透传，已标注「仅作诊断，不用于 M16」"
+  ],
+  "why_fix_dwd_anyway": "DWD 事实列语义与列名（rep_review_score）暗示代表评分却为 MAX，属语义陷阱；下游若直接读 DWD 会得错误口径。修正=让 DWD 列语义与 D04 一致，并把诊断列显式改名。"
+ },
+
+ "2_identity_finding": {
+  "question": "现有 version ID 是否仅绑定源 CSV？",
+  "answer": "否。data_version = sha256(json{12 项 identity_inputs, sort_keys})（etl/identity_d06.py compute_data_version）：raw_snapshot_hash + metrics_contract + coverage_status + oracle_map + m13_guidance + ddl_template + loader_semantic + transform_semantic(=etl/d06_transform_dq.py 字节) + transport_security + identity_module + release_semantic + dq10_semantic",
+  "evidence": "docs/implementation/D06/final_frozen_sources.json.identity_inputs；etl/identity_d06.py L76-82",
+  "implication": "同源 CSV 但 DWD 修正（transform 语义变化）→ transform_semantic_sha256 变 → data_version 必然不同。不存在「旧源复用导致标识碰撞」的天然风险。",
+  "residual_collision_risk": "若 DWD 修正不改 etl/d06_transform_dq.py 字节（例如仅改 SQL 模板/视图层），则 transform_semantic 不变，data_version 不变，但物理语义已变 → 真实碰撞风险。",
+  "collision_avoidance_when_reusing_old_source": [
+   "规则 A（主）：任何 DWD 语义修正必须落在 transform 源码（etl/d06_transform_dq.py）或 ddl 模板，使 identity_inputs 哈希变化；禁止只在视图层\"遮盖\"DWD 列而不升版本。",
+   "规则 B：新增显式 identity 输入 dwd_semantic_sha256（覆盖 dwd_fact_order/rep 相关 DDL 与 transform 片段的确定序列化），并在 compute_data_version 纳入；旧版（无此键）与新版因 json 键集不同天然不同。",
+   "规则 C：候选库命名已含 dv 前 16 位（commerce_dw_cand_g{dv16}_r01）；若 dv16 碰撞（极小概率）或同 dv 重装，run 序号 _rNN 递增且 manifest 记录；active pointer 只认 journal+pointer_sha。",
+   "规则 D：M4 视图安装证据（m4_schema_registry.data_version / captured_physical_db）必须等于 active dv/physical_db，否则 M4 客户端 fail-closed（现有行为，保留）。"
+  ]
+ },
+
+ "3_new_data_version_content_binding": {
+  "identity_inputs_expected_to_change": ["transform_semantic_sha256（DWD rep 修正）", "ddl_template_sha256（若改 dwd_fact_order 列/注释/诊断列名）", "oracle_map_sha256（若 D04 参考键从 review_id 明确为 review_key）", "metrics_contract_sha256（仅当 M16/M15 注册表文字变更；数值口径不变则不应变）"],
+  "identity_inputs_expected_unchanged": ["raw_snapshot_hash（九源 CSV 不变）", "coverage_status_sha256", "m13_guidance_sha256", "loader_semantic_sha256", "transport_security_sha256", "release_semantic_sha256（若不改发布脚本）", "dq10_semantic_sha256（若不改 DQ10）"],
+  "dwd_fix_proposal": [
+   "dwd_fact_order.rep_review_score：改为 D04 代表评分（与 m4_v_order_scope.rep_review_score_d04 同序：score_valid=1 → NULL-last → answer DESC → review_key DESC），列注释明示",
+   "新增 dwd_fact_order.rep_review_score_max（原 MAX 口径保留为显式诊断列，不再占用 rep_review_score 名）",
+   "m4_v_order_scope 诊断列 rep_review_score_dwd_max 改读新列名；语义不变"
+  ],
+  "affected_tables": ["dwd_fact_order（物理，候选库重建）", "m4_v_order_scope（视图重装）", "dws_*：不读 rep 列，预计零变化（须对账证明）", "ads_*：不读 rep 列，预计零变化"],
+  "affected_metrics": {"expected_change": "无（M16/M15/M13/M01/M02/M04/M10/M11 均已读 D04 口径视图；DWD 修正后应逐指标对账为 0 差异）", "must_reconcile": ["M16 全局/月/品类：rated 98,673、bad 14,494、rate 0.1469", "M15：98,673 / 4.0864", "M13：分母/分子不变", "M01/M02/M04/M10/M11：不变"]},
+  "metric_coverage": "保持 8/20，不扩大"
+ },
+
+ "4_semantic_compatibility": {
+  "DWD": "rep_review_score 语义由 MAX→D04（破坏性语义变更，但只在候选库；旧 active 不动）。任何直接读 DWD 的消费者（诊断脚本、U3 之前的旧 M4 评估）须在切换后对账。",
+  "DWS/ADS": "不依赖 rep 列 → 期望 0 差异；仍须前后对账并落 SHA。",
+  "M4/M5": "M4 白名单视图重装到新 dv（m4_schema_registry.data_version/captured_physical_db 必须同步重生成，否则 M4 客户端 fail-closed）。M5 KB 入口读 dws/ads 稳定视图（名称不变）→ 零改动，但 data_version 变 → d07 registry 的 data_version 须重生成。",
+  "KB/研究证据": "knowledge/generated/commerce_m5/kb_manifest.json 与 d07 registry 绑定 data_version/dataset_id；激活新 dv 须重生成这些派生注册表并复核 entries 数值不变（研究/知识证据不读 DWD rep 列，预计只变版本字段）。U3 的 FactRef report_sha 绑定旧 dv 报告——旧报告保留为旧版本证据，不回写。"
+ },
+
+ "5_release_rollback_reuse": {
+  "publish_entry": "etl/d06_release.py（resolve_loaded_target + 九源 sha 复核 + identity_inputs 强制全等）→ 维护窗口切 5 稳定视图 → graph_verify → pointer_write（release_journal 记 old_view_defs/new_view_defs/steps_done）",
+  "rollback_entry": "按 release_journal.old_view_defs 恢复 5 视图定义 + pointer 回旧 active；已有 rehearsal_recovery_verification.json 证明可演练",
+  "isolation_entry": "ADR-003：候选库 commerce_dw_cand_g{dv16}_rNN；loader/transform ALLOWED_DB 仅候选库；主库 commerce_dw 硬拒绝 TRUNCATE/重装；active 物理库拒重建（active_protection_evidence）",
+  "m4_install_entry": "services/sql/m4_*.sql {TARGET_DB} 由安装脚本按 active pointer 派生；重装后 m4_schema_registry 重生成",
+  "reuse_verdict": "全部复用现有入口；不新增发布/回退机制。"
+ },
+
+ "6_isolated_candidate_build_scope": {
+  "db": "commerce_dw_cand_g{newdv16}_r01（独立；不触碰 commerce_dw 与 active 候选库）",
+  "steps": [
+   "升 transform/ddl（DWD rep 修正 + 新增 identity 输入 dwd_semantic_sha256）→ compute_data_version 得 newdv",
+   "loader 以新 batch_id（b_{raw16}_{etl8}）装载九源 ODS 到候选库（同源 CSV，raw_snapshot_hash 不变）",
+   "transform 重跑 → dwd/dim/dws_v1 候选物理表",
+   "DQ：9 项 metric_checks + DQ10（含 M16/M15/M13 新旧对账）",
+   "安装 M4 三视图到候选 dv 并重生成 m4_schema_registry（仅候选阶段用 registry_dir 指向候选副本，不覆盖 active 注册表）"
+  ],
+  "explicitly_not_in_scope": ["不发布（不切 5 稳定视图、不写 active pointer）", "不改 M4/M5 契约/SQL 模板语义", "不扩大指标覆盖", "不改 U1/U2/U3 证据"]
+ },
+
+ "7_reconciliation_and_reject_conditions": {
+  "pre_vs_post_must_be_equal": {"M16_global": "rated 98,673 / bad 14,494 / rate 0.1469", "M15": "98,673 / 4.0864", "M13": "分母分子不变（以 dws_logistics_monthly 对账）", "M01/M02/M04/M10/M11": "逐值不变"},
+  "pre_vs_post_must_change_exactly": {"dwd_fact_order.rep_review_score vs m4_v_order_scope.rep_review_score_d04": "diff_count = 0（旧版 = 113）", "dwd_fact_order.rep_review_score_max vs 旧 rep_review_score": "diff_count = 0（MAX 口径原样保留）"},
+  "reject_if_any": [
+   "任一 M 指标前后不一致（除上述 must_change 项）",
+   "M4 视图独立复算 rep_score_matches ≠ orders_with_valid_review（当前 98,673）",
+   "newdv == 当前 active dv（identity 未变化=未真正修正，fail-closed）",
+   "候选装载 batch_id 与既有 batch 碰撞且 identity_inputs 不全等",
+   "M4/d07/KB 注册表 data_version 与候选 dv 不一致（须重生成后再比对）",
+   "DQ10 任一项不通过或 9 项 metric_checks 任一 None/缺项"
+  ]
+ },
+
+ "8_activation_dependencies": {
+  "order": ["候选装载+transform+DQ 通过 → 候选 M4 视图安装+注册表（候选副本）→ 前后对账通过 → 维护窗口发布（切 5 视图 + pointer）→ 重生成 active 侧 m4_schema_registry / d07 registry / kb_manifest 版本字段 → U3 用例抽样回归（MT-04/RT-03/RT-10 数字不变）"],
+  "note": "激活前 active 仍为 b1bc516f…；本提案未执行任何一步。"
+ },
+
+ "9_open_questions_for_root": [
+  "identity 新增键 dwd_semantic_sha256 的确定序列化范围（仅 transform 片段 or 含 DDL 文本）需 root 定稿",
+  "M4 视图是否应纳入 D06 发布 5 视图统一切换（当前为独立安装，依赖 active pointer 派生）",
+  "d07/KB 注册表重生成是否算 DV-02 范围"
+ ]
+}

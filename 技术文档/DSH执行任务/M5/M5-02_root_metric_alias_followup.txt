@@ -1,0 +1,6 @@
+继续M5-02作者，root新增一个具体接线bug，单独任务不是重发18；仍只改02所有权，不改00/01/冻结cases/reviews/global，不开03。你不是唯一参与者，不撤销他人修改。18恢复R2和全期可选月份保持。
+你把monthly_compare样例拒绝登记为“有理由额外收紧”，root不接受这个理由：当前commerce_contracts.py直接比较 set(params.metrics_monthly) 与 set(ma.METRIC_BY_INTENT[intent])，左边是00白名单别名（revenue_month/category_share），右边是实际注册ID（m01_monthly_goods_revenue_delivered_brl/m10_sales_mom_pct_goods_revenue/m11_category_sales_contribution），两集合命名空间永不相同，结果是任何非空合法metrics_monthly都被拒。这是gap2已知的别名映射缺失，不是D07能力不足。
+00基准示例“比较2018年6月与7月销售额和品类贡献”请求[revenue_month,category_share]，D07 month_pair_compare本来就产M01/M10/M11，明确覆盖两项。先归档18当前报告/源码/结果/生成器字节，再修自己的运行验证：五个alias分别映射M01/M02/M04/M11/M13实际ID（从现有注册表与METRIC_BY_INTENT逐一核真）；请求集合映射后是该intent实际产出集合的子集就允许。D07可保留固定额外指标作为明确上下文输出，不需裁剪SQL结果才能响应子集；报告分列请求别名/实际产出ID，不把未请求或未支持的指标偷换含义。
+未知alias仍按00白名单拒绝，真正超出该intent能力的指标明确拒绝/澄清，不能静默丢条件。不要允许把内部ID直接放进QueryPlan冒充00 alias，也不新增原契约枚举来绕过这个bug。
+验证最小集：00 monthly_compare原样例当前代码必须通过且真实执行得到该两项源数字/图表（不只去掉metrics字段使之成功）；revenue-only合法子集允许；month_overview orders/aov合法；category_top请求不支持的orders应拒；未知alias/内部ID/跨链指标拒；00其余10负例与18的R2一致性不退化。若18已经自行修正则核这些事实即可，不反复改。
+只跑受影响契约/映射测试与这一条真实月度示例，物流未变证据核SHA兼容后复用并注明原运行源版本；不重ETL/147/01发布/正式40，不读acceptance。报告新版本JSON/MD同源、内外hash/来源/扫描机械核对，撤销“该样例不支持属合理收紧”的错误说法并留历史。ready结束，由root独立审批，不自批。

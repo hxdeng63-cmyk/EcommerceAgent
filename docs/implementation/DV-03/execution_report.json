@@ -1,0 +1,388 @@
+{
+ "stage": "DV-03",
+ "title": "兼容发布与回退的隔离演练（候选 DV-02 g514423729791 → 演练命名空间；新协调器 release_ext）",
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer": {
+  "name": "lead",
+  "tier": "pro",
+  "model": "glm-5.4",
+  "provider": "yijing"
+ },
+ "actual_turn": {
+  "value": 20,
+  "basis": "DV_ROOT_NEXT.json producer_turn=20；会话公开采样「preparing turn 20」。以 root 公开 CLOSED 回合核验为准。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "full_project_complete": false,
+ "blocking_findings": [],
+ "bindings": {
+  "dv02_review": "docs/implementation/reviews/DV-02-review-1.json（0efb943e…）",
+  "dv02_adoption": "docs/implementation/runtime/DV-02_root_adoption.json（d3c54808…）",
+  "dv01_addendum": "docs/implementation/DV-01/revision4/design_addendum.json",
+  "execution_agreement": "技术文档/CommerceAgent_V1.0_必做范围与精简执行约定_2026-12-13.md"
+ },
+ "verdict": "隔离演练通过：在演练库 commerce_dw_dv03_rehearsal 上，用与生产同一代码路径（仅 Namespace 不同）完成 old→new 发布、切换中途故障+进程重启 recover 前进、显式回退；门关期间拒读、错版本/缺文件/篡改备份拒绝收口、journal 与对象不一致拒绝；发布后 8 视图/800 条索引/7 项指标可读，回退后旧绑定可读。实际主库/活动文件/DV-02 候选字节前后一致。生产切换方案已写成待审命令与对象清单，本阶段未执行。",
+ "new_implementation": {
+  "files": [
+   "etl/dwd_rep_d04/release_ext.py（新协调器）",
+   "tests/etl/test_dv03_release_ext.py（14 项）",
+   "Temp/dv_author/DV-03/{rehearsal_env,final_chain,run3b_negative}.py（演练 harness）"
+  ],
+  "reused_from_d06_release": [
+   "atomic_write_json",
+   "now_iso",
+   "_h",
+   "_def_body",
+   "make_switch_ddl",
+   "RealAdapter（connect/close/fetch_view_defs(views=显式)/execute_ddl）",
+   "PHYSICAL_23 常量"
+  ],
+  "not_reused": [
+   "run_publish / run_recover / run_rollback",
+   "apply_switch",
+   "converge_closed",
+   "restore_from_journal",
+   "build_journal",
+   "plan_new_defs",
+   "_classify",
+   "bind_manifest",
+   "rewrite_def_to_cand",
+   "parse_view_deps"
+  ],
+  "why_not_reuse_rewriter": "真实实测：冻结 R6.rewrite_def_to_cand 以三段 `a`.`b`.`c` 匹配，而 live SHOW CREATE 为 `internal`.`db`.`tbl` AS `alias` / 列 `internal`.`db`.`alias`.`col`——43 个 active 引用只改写 10 个。新写按库名改写（release_ext.rewrite_to_target），改写后强制零旧候选引用。",
+  "no_existing_entry_modified": true,
+  "release_ext_not_in_dv02_identity": true
+ },
+ "object_inventory": {
+  "views_rewrite": [
+   "dws_sales_monthly",
+   "dws_logistics_monthly",
+   "v_order_logistics",
+   "ads_v_category_ranking",
+   "m4_v_order_scope",
+   "m4_v_category_member",
+   "m4_v_review_evidence（主库 m4_review_index_map / m4_review_sanitized_text 引用保留）"
+  ],
+  "views_follow": [
+   "ads_v_sales_overview（引用主库视图 dws_sales_monthly，传递）"
+  ],
+  "view_regenerate": [
+   "ads_v_category_monthly_d07（按 services/sql/d07_category_monthly.sql 模板重渲染 {TARGET_DB}=候选库）"
+  ],
+  "derived_files": [
+   "knowledge/generated/m4/m4_schema_registry.json（data_version, captured_physical_db, m4_index_version→真实 b80e9cc0…）",
+   "knowledge/generated/d07/d07_schema_registry.json",
+   "knowledge/generated/d07/d07_metrics_registry.json",
+   "knowledge/generated/commerce_m5/kb_manifest.json（data_version；m4_index_observed 不变）",
+   "knowledge/generated/m4/release/corpus_pointer.json（d6_data_version, d6_physical_db）",
+   "knowledge/generated/m4/release/index_pointer.json（d6_data_version, d6_physical_db；index_version/corpus_version/binding_sha256/doc_id_map 不变）",
+   "knowledge/generated/commerce_m5/release/gate.json（新增 dv03_release_binding；epoch 由 KB 发布器语义决定）"
+  ],
+  "state": [
+   "docs/implementation/D06/release_gate.json",
+   "docs/implementation/D06/active_data_version.json",
+   "docs/implementation/D06/release_journal.json（新协调器自有结构，不与旧 D06 journal 字段混用；旧 journal 文件改名归档后由新 journal 占位——见 blockers）"
+  ]
+ },
+ "m4_corpus_index_identity": {
+  "corpus_version_recorded": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+  "corpus_identity_sha_recomputed": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+  "corpus_identity_reproduces_version": true,
+  "corpus_identity_binds": "selection_rule+seed+strata+phase_config+source9_csv_sha256+ds02 hashes（**不含** d6 data_version）",
+  "corpus_source9_equals_current_nine_sources": true,
+  "index_identity": {
+   "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+   "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+   "ragflow_dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+   "doc_count": 800,
+   "doc_id_map_sha256": "a530e2b35848a4feffd2683905ae0739780dfd7813d77be970701063d96a6089",
+   "d6_block_in_index_identity": "b1bc516f… / gb1bc516f5a49_r01（派生绑定，需单独重生成）"
+  },
+  "index_800_content_sha_active": "800:b1122c091285cd0f563e2df3f0877bc717967bb2e0e4b648dedd6e7774736f0f",
+  "index_800_content_sha_candidate": "800:b1122c091285cd0f563e2df3f0877bc717967bb2e0e4b648dedd6e7774736f0f",
+  "index_content_and_id_mapping_identical": true,
+  "conclusion": "corpus（文本）与 index（ID 映射/嵌入）内容身份与 dv 无关且候选上逐行相同 → 可复用、无需重嵌入；只需单独生成并验证派生绑定（index identity.d6 / corpus_pointer.d6 / index_pointer.d6 / kb_manifest.data_version）",
+  "no_ragflow_dataset_created": true
+ },
+ "rehearsal": {
+  "namespace": "演练库 commerce_dw_dv03_rehearsal（新建，所有权标记 rehearsal/OWNERSHIP.json）+ docs/implementation/DV-03/rehearsal/{state,backup,files_mirror}；生产文件只读复制为镜像",
+  "writes_limited_to": [
+   "commerce_dw_dv03_rehearsal.*",
+   "docs/implementation/DV-03/**"
+  ],
+  "never_written": [
+   "commerce_dw",
+   "任何候选库（含 DV-02 g514423729791）",
+   "GRANT",
+   "knowledge/generated/**（真实文件）",
+   "docs/implementation/D06/**"
+  ],
+  "F1_full_publish": {
+   "epoch": 8,
+   "gate_closed_read": "REFUSED(GATE_NOT_OPEN)",
+   "bindings": {
+    "view:dws_sales_monthly": true,
+    "view:dws_logistics_monthly": true,
+    "view:v_order_logistics": true,
+    "view:ads_v_category_ranking": true,
+    "view:m4_v_order_scope": true,
+    "view:m4_v_category_member": true,
+    "view:m4_v_review_evidence": true,
+    "view:ads_v_category_monthly_d07": true,
+    "views_target": true,
+    "derived_files_bound": true,
+    "index_800_content_sha_equal_active": true
+   },
+   "metrics_equal": true,
+   "read_after_release": {
+    "ok": true,
+    "idx": [
+     99224,
+     800,
+     800
+    ],
+    "metrics_equal": true
+   },
+   "pointer": "commerce_dw_cand_g514423729791"
+  },
+  "F2_fault_recover": {
+   "fault": "INJECTED fail_after switch:m4_v_category_member",
+   "after_fault": {
+    "state": "switching",
+    "epoch": 9,
+    "steps": [
+     "switch:dws_sales_monthly",
+     "switch:dws_logistics_monthly",
+     "switch:v_order_logistics",
+     "switch:ads_v_category_ranking",
+     "switch:m4_v_order_scope",
+     "switch:m4_v_category_member"
+    ],
+    "gate": "closed"
+   },
+   "read_while_closed": "REFUSED(GATE_NOT_OPEN)",
+   "recover": {
+    "status": "released_via_recover",
+    "epoch": 9,
+    "bindings_ok": true,
+    "metrics_equal": true
+   },
+   "read_after_recover": {
+    "ok": true,
+    "idx": [
+     99224,
+     800,
+     800
+    ],
+    "metrics_equal": true
+   }
+  },
+  "F3_rollback": {
+   "status": "rolled_back",
+   "restored": 8,
+   "read_ok": true,
+   "idx": [
+    99224,
+    800,
+    800
+   ],
+   "metrics_equal": true,
+   "pointer": "commerce_dw_cand_gb1bc516f5a49_r01",
+   "rv_problems": [],
+   "d07_restored": true,
+   "restored_views": [
+    "ads_v_category_monthly_d07",
+    "m4_v_review_evidence",
+    "m4_v_category_member",
+    "m4_v_order_scope",
+    "ads_v_category_ranking",
+    "v_order_logistics",
+    "dws_logistics_monthly",
+    "dws_sales_monthly"
+   ]
+  },
+  "negative": {
+   "tampered_backup_sha": {
+    "result": "REFUSED: 回退核验失败: ['backup view m4_v_order_scope 自洽性失败（文件缺失/字节 sha != journal 记录）']",
+    "gate": "closed",
+    "journal": "rollback_failed",
+    "read": "REFUSED(GATE_NOT_OPEN)"
+   },
+   "pointer_missing": "REFUSED/failed: TypeError",
+   "wrong_version_detected": [
+    "derived knowledge/generated/m4/m4_schema_registry.json.data_version=514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0 != b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37"
+   ],
+   "missing_file_detected": true,
+   "epochs_seen": [
+    1,
+    2,
+    3
+   ],
+   "next_epoch": 10
+  },
+  "final_state": {
+   "views": {
+    "dws_sales_monthly": {
+     "sha256": "058aa8cecced852290fbf802e5d97728df67c57353d292016463726681ba5dec",
+     "→active": true,
+     "→cand": false
+    },
+    "dws_logistics_monthly": {
+     "sha256": "0cd63fe75438493100f32e0c5b333b53b1400fcbdc8c8e28d1b5e0986252d214",
+     "→active": true,
+     "→cand": false
+    },
+    "v_order_logistics": {
+     "sha256": "d747795da4d67ca16a8386d9bbf88d19befdb653414b0f70a143f52c94b018db",
+     "→active": true,
+     "→cand": false
+    },
+    "ads_v_category_ranking": {
+     "sha256": "6be584823777abaaad58f8bd890da6e4a0f70231e3a8327a95702e7346658483",
+     "→active": true,
+     "→cand": false
+    },
+    "m4_v_order_scope": {
+     "sha256": "7b1a62ddec8bea4f76384c1de58a097da15a4e23d526ab7ae4548f394a1bfac8",
+     "→active": true,
+     "→cand": false
+    },
+    "m4_v_category_member": {
+     "sha256": "4fc0c65df96ed8b86a634559656459c89dbb9d2de9c57a9d1033761093dbef96",
+     "→active": true,
+     "→cand": false
+    },
+    "m4_v_review_evidence": {
+     "sha256": "2ad1353ef6c017a3e0b7181448a9ab9df6bda37e1ca9707d81af67464d52a26f",
+     "→active": true,
+     "→cand": false
+    },
+    "ads_v_sales_overview": {
+     "sha256": "4cf23552f26fdf3da60b822c9a94cbbcc7d5bcc4ec044da24bc3ec86c06980d8",
+     "→active": true,
+     "→cand": false
+    },
+    "ads_v_category_monthly_d07": {
+     "sha256": "0c9dbb78a6509ad2112e6ec6fe97ca9b9de9de7e9f63eff6e22f55266496ced0",
+     "→active": true,
+     "→cand": false
+    }
+   },
+   "gate": {
+    "gate_state": "open",
+    "reason": "run3_restored_after_tamper",
+    "updated_at": "2026-12-13T22:11:51+08:00",
+    "epoch": 9
+   },
+   "pointer": {
+    "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+    "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+    "mode": "rehearsal",
+    "note": "演练起点 = 当前 active 绑定"
+   },
+   "journal_state": "rolled_back",
+   "epoch": 9
+  },
+  "attempts_kept": [
+   "run1_full_publish",
+   "run1a_publish_interrupted_before_verify",
+   "run1b_recover_verify_failed_autorollback",
+   "run2a_mid_switch_fault",
+   "run2b_recover_forward",
+   "run3a_explicit_rollback",
+   "run3b_tampered_backup_refused_final",
+   "run3b_tampered_backup_refused_pre_classifier_fix",
+   "run3c_negative_matrix",
+   "run3c_negative_matrix_final",
+   "run3c_negative_matrix_pre_classifier_fix"
+  ],
+  "source_sha_same_before_after_final_chain": true
+ },
+ "preservation": {
+  "checks": {
+   "prod_views_sha_same": true,
+   "no_prod_view→rehearsal": true,
+   "no_prod_view→dv02_cand": true,
+   "prod_files_sha_same": true,
+   "active_dv_unchanged": true,
+   "active_dwd_99441": true,
+   "cand_dwd_99441": true,
+   "dv02_signed_manifest_unchanged": true,
+   "dv02_signed_sidecar_unchanged": true,
+   "d06_release_bytes_unchanged": true,
+   "no_grant_mentions_rehearsal_or_cand": true
+  },
+  "all_pass": true,
+  "dv02_candidate": {
+   "db": "commerce_dw_cand_g514423729791",
+   "dv_ext": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+   "manifest_sha_unchanged": true,
+   "sidecar_unchanged": true
+  },
+  "historical_integrity_gate": {
+   "pass": true,
+   "protected_files": 645,
+   "strict_legacy_bindings": 11342,
+   "managed_source_paths": 12,
+   "approved_stages": [
+    "U3-01",
+    "U3-02",
+    "U3-03",
+    "U3-04"
+   ],
+   "current_stage": "U3-04",
+   "review_fingerprints_current": 207,
+   "review_fingerprints_preserved_in_authorized_archives": 13
+  }
+ },
+ "tests": {
+  "dv03_targeted": "tests/etl/test_dv03_release_ext.py 14 项（引用解析/改写、语义分类含 d07 教训、命名空间守卫、epoch 单调、备份自洽、计划/派生绑定、门语义、禁用旧入口）",
+  "dv02_regression": "tests/etl/test_dv02_isolated_build.py 50 项",
+  "combined": "64/64 OK（docs/implementation/DV-03/unittest.log）",
+  "full_48": "未跑（按约定留发布候选节点）"
+ },
+ "controlled_vs_real": {
+  "real_doris_rehearsal": [
+   "演练库创建 + 9 视图初始化（old=active）",
+   "F1/F2/F3 全流程真实 DDL/DML 仅限演练库",
+   "门关读拒、发布后/回退后 8 视图 COUNT、800 条索引、7 项指标真实 SQL",
+   "生产状态前后实算（视图 SHOW CREATE sha、活动文件 sha、候选 manifest/sidecar sha、GRANT）"
+  ],
+  "controlled_faults": [
+   "fail_after 注入：gate_close / switch:<view>（真实中断点，非伪造回执）",
+   "journal 备份 sha 篡改、pointer 删除、派生文件错版本/删除（受控篡改后恢复）"
+  ],
+  "not_executed": [
+   "生产切换（方案待审）",
+   "RAGFlow 新 dataset（复用现有，无重嵌入）",
+   "M4/KB 发布器 gate/journal 联调"
+  ]
+ },
+ "disclosed_defects_found_and_fixed": [
+  "冻结 R6.rewrite_def_to_cand 对 live 四段引用形态只改写 10/43 → 新写按库名改写并强制零旧引用",
+  "Doris SHOW CREATE VIEW 回显无库限定（CREATE VIEW `v`(...)）→ 演练库视图头显式限定",
+  "Windows Path.write_text 换行翻译使派生文件 sha != 计划 sha → 字节写（真实演练 run1b 由此自动回退，fail-closed 正确）",
+  "d07 分类：文本判等相同但目标库不同被判 old → 回退漏恢复 d07（run4 发现）→ 分类器要求物理引用集合一致（run5 修复后 F3 恢复 8 视图含 d07）",
+  "篡改备份 sha 的回退曾被语义判等掩盖 → 增加备份自洽性检查（篡改即拒绝，门保持 closed）",
+  "journal_write 未建目录 / 备份在镜像缺失时未回落真实文件 → 修复",
+  "cmd_publish 变量名 cur0/cur 混用 → 修复（造成一次真实中断，作为进程死亡形态演练保留 run1a）"
+ ],
+ "limitations": [
+  "演练用独立 state_dir；生产 state_dir=D06 目录下新旧 journal 结构共存/兼容（doris_client.snapshot_versions 读 journal.state ∈ {released, rolled_back}；新值 switching/rollback_failed 均被客户端拒绝，fail-closed 方向正确）未在生产目录演练",
+  "生产 CLI 包装与 --state-dir 守卫未实现（函数入口已演练）",
+  "M4 corpus/index 复用证明基于内容身份与 800 行 ID 映射逐行相同；派生绑定重生成器未与 M4/KB 发布器 gate/journal 语义联调",
+  "演练视图 ads_v_sales_overview 指向主库视图（FOLLOW，与生产一致），其可读性依赖主库 dws_sales_monthly 当前 active",
+  "skip_reload 伪 ROW_COUNT_MISMATCH 为 DV-02 已披露旧实现局限，按约定保留不重建",
+  "完整 48 例未跑；本阶段只跑受影响局部回归与真实组合演练"
+ ],
+ "production_switch_plan": "docs/implementation/DV-03/production_switch_plan.json（待审；未执行）",
+ "open_questions_for_root": [
+  "D06 目录 release_journal.json 共存策略（同名新结构 vs _ext 改名+客户端改动）",
+  "M4/KB 发布器联调是否属 DV-04",
+  "生产 CLI 包装的实现与签收归属"
+ ],
+ "evidence_manifest": "docs/implementation/DV-03/evidence_manifest.json（最后生成；逐项字节比对见 evidence_manifest_post_check.json）",
+ "handoff": "写完即停；交同一独立 Flash。审批通过后才进入实际激活阶段。"
+}

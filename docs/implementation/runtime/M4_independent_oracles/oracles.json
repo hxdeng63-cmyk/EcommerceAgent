@@ -1,0 +1,450 @@
+{
+ "metadata": {
+  "purpose": "M4 独立源预计算（M16/物流关联 expected），供后续实库对照；未经 root 冻结不当作已审批新指标",
+  "status": "independent raw-CSV precompute; NOT Doris/M4 chain pass; NOT human annotation",
+  "started_at": "2026-12-04T09:42:40+08:00",
+  "finished_at": "2026-12-04T09:42:48+08:00",
+  "command": "python -X utf8 source_oracles.py",
+  "python": "3.12.2",
+  "precision_policy": "原始计数 int；比率先给 Decimal 高精度字符串（bad/rated），4dp 仅便利列；最终 M4 契约冻结后归一",
+  "null_rule": "rated<=0 → rate=None；无成员 cohort 全零且 rate=None",
+  "boundaries": [
+   "未连 Doris",
+   "未导入 M4 服务/SQL 模板",
+   "未用生产者结果造 expected",
+   "未改任何项目文件"
+  ]
+ },
+ "definitions": {
+  "m16_v1_ch7": "代表评分≤2订单数 / 有效评分订单数（区分全评价记录差评率）",
+  "section_11_5": "delivered 且三日期有效且 delivered>=purchase；DATE(actual)>DATE(estimated)→late 否则 on_time；单类桥内订单唯一，多类集合去重；n<30 仅探索性提示；不宣称因果",
+  "representative_sort": "(answer IS NULL) ASC→answer DESC→review_key DESC；review_key 与源 0 基序号等价（rk_{src16}_{ordinal:06d}），独立实现用 ordinal DESC",
+  "populations": {
+   "all_orders": 99441,
+   "delivered_valid": 96478,
+   "m13_eligible": 96470,
+   "rated_all": 98673,
+   "unrated_all": 768
+  }
+ },
+ "source9": {
+  "customers": {
+   "file": "big_data/olist_customers_dataset.csv",
+   "sha256": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+   "manifest_sha256": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+   "manifest_match": true,
+   "logical_rows": 99441
+  },
+  "geolocation": {
+   "file": "big_data/olist_geolocation_dataset.csv",
+   "sha256": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+   "manifest_sha256": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+   "manifest_match": true,
+   "logical_rows": 1000163
+  },
+  "orders": {
+   "file": "big_data/olist_orders_dataset.csv",
+   "sha256": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+   "manifest_sha256": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+   "manifest_match": true,
+   "logical_rows": 99441
+  },
+  "order_items": {
+   "file": "big_data/olist_order_items_dataset.csv",
+   "sha256": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+   "manifest_sha256": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+   "manifest_match": true,
+   "logical_rows": 112650
+  },
+  "order_payments": {
+   "file": "big_data/olist_order_payments_dataset.csv",
+   "sha256": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+   "manifest_sha256": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+   "manifest_match": true,
+   "logical_rows": 103886
+  },
+  "order_reviews": {
+   "file": "big_data/olist_order_reviews_dataset.csv",
+   "sha256": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+   "manifest_sha256": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+   "manifest_match": true,
+   "logical_rows": 99224
+  },
+  "products": {
+   "file": "big_data/olist_products_dataset.csv",
+   "sha256": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+   "manifest_sha256": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+   "manifest_match": true,
+   "logical_rows": 32951
+  },
+  "sellers": {
+   "file": "big_data/olist_sellers_dataset.csv",
+   "sha256": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+   "manifest_sha256": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+   "manifest_match": true,
+   "logical_rows": 3095
+  },
+  "category_translation": {
+   "file": "big_data/product_category_name_translation.csv",
+   "sha256": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278",
+   "manifest_sha256": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278",
+   "manifest_match": true,
+   "logical_rows": 71
+  }
+ },
+ "source9_all_manifest_match": true,
+ "contract_hashes": {
+  "registry_sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4",
+  "v1_mysql_results_sha256": "3b052155b74b14ef2be98a97ad974d664f6e0085045cb60a805753ba6bfea663",
+  "v1_source_independent_sha256": "a98b6be54f61212a2f7890344cde988159802974c77f8d40d546939ed0a2420b",
+  "monthly_coverage_status_sha256": "29a27a5f5fd2e308960917bfceb2b239e7305015fcf0ecdce2337f019127e7fe",
+  "m10_policy_v2_sha256": "ec57749e9bd7bd7a0bc4cad402fd2fc17ffb71a241934db4d7bc8ff37e04f779",
+  "review_key_source_map_sha256": "8b8095fbe1d7206a35ad6bd7f35242b0aeff94d649534e715cb7d67a2a84a85b",
+  "v1_doc_sha256": "9d9d1cb2e97ba4b46e6cb4ae2ff2a5433a8ca374fdec1f1860a01dfc0bb27ea2"
+ },
+ "cases": {
+  "C01_global_all_orders_m16": {
+   "population": "全部源订单（不限 delivered）",
+   "orders": 99441,
+   "rated": 98673,
+   "unrated": 768,
+   "bad_1_2_orders": 14494,
+   "m16_bad_rate_high_precision": "0.1468892199487195078694273003",
+   "m16_rate_4dp": "0.1469",
+   "key_set": [
+    "orders",
+    "rated",
+    "unrated",
+    "bad_1_2_orders",
+    "m16_bad_rate_high_precision"
+   ]
+  },
+  "C02_global_delivered_valid": {
+   "orders": 96478,
+   "rated": 95832,
+   "unrated": 646,
+   "bad_1_2_orders": 12273,
+   "m16_bad_rate_high_precision": "0.1280678687703481091910843977",
+   "avg_rep_score_4dp": "4.1559",
+   "m13_eligible": 96470,
+   "late_eligible": 6534,
+   "on_time_eligible": 89936,
+   "late_rated": 6381,
+   "on_time_rated": 89443,
+   "late_bad": 3983,
+   "on_time_bad": 8289,
+   "late_bad_rate_high_precision": "0.6241968343519824478921799091",
+   "on_time_bad_rate_high_precision": "0.09267354628087161656026743289",
+   "both_sides_rated_ge30": true,
+   "population": "delivered+has_valid_items"
+  },
+  "C03_global_m13_eligible_split": {
+   "late": {
+    "orders": 6534,
+    "rated": 6381,
+    "unrated": 153,
+    "bad_1_2_orders": 3983,
+    "m16_bad_rate_high_precision": "0.6241968343519824478921799091",
+    "avg_rep_score_4dp": "2.2705",
+    "m13_eligible": 6534,
+    "late_eligible": 6534,
+    "on_time_eligible": 0,
+    "late_rated": 6381,
+    "on_time_rated": 0,
+    "late_bad": 3983,
+    "on_time_bad": 0,
+    "late_bad_rate_high_precision": "0.6241968343519824478921799091",
+    "on_time_bad_rate_high_precision": null,
+    "both_sides_rated_ge30": false,
+    "population": "M13 合格 late 组"
+   },
+   "on_time": {
+    "orders": 89936,
+    "rated": 89443,
+    "unrated": 493,
+    "bad_1_2_orders": 8289,
+    "m16_bad_rate_high_precision": "0.09267354628087161656026743289",
+    "avg_rep_score_4dp": "4.2904",
+    "m13_eligible": 89936,
+    "late_eligible": 0,
+    "on_time_eligible": 89936,
+    "late_rated": 0,
+    "on_time_rated": 89443,
+    "late_bad": 0,
+    "on_time_bad": 8289,
+    "late_bad_rate_high_precision": null,
+    "on_time_bad_rate_high_precision": "0.09267354628087161656026743289",
+    "both_sides_rated_ge30": false,
+    "population": "M13 合格 on_time 组"
+   },
+   "exclusions": {
+    "missing_delivered": 8,
+    "missing_estimated": 0,
+    "time_anomaly": 0
+   },
+   "crosscheck_m13": {
+    "late": 6534,
+    "eligible": 96470,
+    "approved": {
+     "late_orders": 6534,
+     "base_orders": 96470
+    }
+   }
+  },
+  "C04_month_2018-06": {
+   "orders": 6099,
+   "rated": 6075,
+   "unrated": 24,
+   "bad_1_2_orders": 607,
+   "m16_bad_rate_high_precision": "0.09991769547325102880658436214",
+   "avg_rep_score_4dp": "4.3070",
+   "m13_eligible": 6096,
+   "late_eligible": 71,
+   "on_time_eligible": 6025,
+   "late_rated": 71,
+   "on_time_rated": 6001,
+   "late_bad": 43,
+   "on_time_bad": 563,
+   "late_bad_rate_high_precision": "0.6056338028169014084507042254",
+   "on_time_bad_rate_high_precision": "0.09381769705049158473587735377",
+   "both_sides_rated_ge30": true,
+   "population": "delivered_valid purchase_month=2018-06"
+  },
+  "C04_month_2018-07": {
+   "orders": 6159,
+   "rated": 6121,
+   "unrated": 38,
+   "bad_1_2_orders": 592,
+   "m16_bad_rate_high_precision": "0.09671622283940532592713608887",
+   "avg_rep_score_4dp": "4.3178",
+   "m13_eligible": 6156,
+   "late_eligible": 208,
+   "on_time_eligible": 5948,
+   "late_rated": 200,
+   "on_time_rated": 5918,
+   "late_bad": 100,
+   "on_time_bad": 492,
+   "late_bad_rate_high_precision": "0.5",
+   "on_time_bad_rate_high_precision": "0.08313619466035822913146333221",
+   "both_sides_rated_ge30": true,
+   "population": "delivered_valid purchase_month=2018-07"
+  },
+  "C04_month_2017-11": {
+   "orders": 7289,
+   "rated": 7238,
+   "unrated": 51,
+   "bad_1_2_orders": 1199,
+   "m16_bad_rate_high_precision": "0.1656534954407294832826747720",
+   "avg_rep_score_4dp": "3.9889",
+   "m13_eligible": 7288,
+   "late_eligible": 904,
+   "on_time_eligible": 6384,
+   "late_rated": 887,
+   "on_time_rated": 6350,
+   "late_bad": 574,
+   "on_time_bad": 625,
+   "late_bad_rate_high_precision": "0.6471251409244644870349492672",
+   "on_time_bad_rate_high_precision": "0.09842519685039370078740157480",
+   "both_sides_rated_ge30": true,
+   "population": "delivered_valid purchase_month=2017-11"
+  },
+  "C04_month_2016-09": {
+   "orders": 1,
+   "rated": 1,
+   "unrated": 0,
+   "bad_1_2_orders": 1,
+   "m16_bad_rate_high_precision": "1",
+   "avg_rep_score_4dp": "1.0000",
+   "m13_eligible": 1,
+   "late_eligible": 1,
+   "on_time_eligible": 0,
+   "late_rated": 1,
+   "on_time_rated": 0,
+   "late_bad": 1,
+   "on_time_bad": 0,
+   "late_bad_rate_high_precision": "1",
+   "on_time_bad_rate_high_precision": null,
+   "both_sides_rated_ge30": false,
+   "population": "delivered_valid purchase_month=2016-09"
+  },
+  "C04_month_2016-10": {
+   "orders": 265,
+   "rated": 262,
+   "unrated": 3,
+   "bad_1_2_orders": 43,
+   "m16_bad_rate_high_precision": "0.1641221374045801526717557252",
+   "avg_rep_score_4dp": "4.0115",
+   "m13_eligible": 265,
+   "late_eligible": 2,
+   "on_time_eligible": 263,
+   "late_rated": 2,
+   "on_time_rated": 260,
+   "late_bad": 1,
+   "on_time_bad": 42,
+   "late_bad_rate_high_precision": "0.5",
+   "on_time_bad_rate_high_precision": "0.1615384615384615384615384615",
+   "both_sides_rated_ge30": false,
+   "population": "delivered_valid purchase_month=2016-10"
+  },
+  "C04_month_2016-12": {
+   "orders": 1,
+   "rated": 1,
+   "unrated": 0,
+   "bad_1_2_orders": 0,
+   "m16_bad_rate_high_precision": "0",
+   "avg_rep_score_4dp": "5.0000",
+   "m13_eligible": 1,
+   "late_eligible": 0,
+   "on_time_eligible": 1,
+   "late_rated": 0,
+   "on_time_rated": 1,
+   "late_bad": 0,
+   "on_time_bad": 0,
+   "late_bad_rate_high_precision": null,
+   "on_time_bad_rate_high_precision": "0",
+   "both_sides_rated_ge30": false,
+   "population": "delivered_valid purchase_month=2016-12"
+  },
+  "C05_month_2016_11_real_zero": {
+   "population": "delivered_valid purchase_month=2016-11",
+   "orders": 0,
+   "rated": 0,
+   "unrated": 0,
+   "bad_1_2_orders": 0,
+   "m16_bad_rate_high_precision": null,
+   "avg_rep_score_4dp": null,
+   "note": "真实零 delivered 月（源事实）；不虚构样本",
+   "key_set": [
+    "全零+None rate"
+   ]
+  },
+  "C06_state_SP_delivered_valid": {
+   "orders": 40501,
+   "rated": 40273,
+   "unrated": 228,
+   "bad_1_2_orders": 4304,
+   "m16_bad_rate_high_precision": "0.1068706080997194149926749932",
+   "avg_rep_score_4dp": "4.2458",
+   "m13_eligible": 40494,
+   "late_eligible": 1820,
+   "on_time_eligible": 38674,
+   "late_rated": 1786,
+   "on_time_rated": 38480,
+   "late_bad": 971,
+   "on_time_bad": 3332,
+   "late_bad_rate_high_precision": "0.5436730123180291153415453527",
+   "on_time_bad_rate_high_precision": "0.08659043659043659043659043659",
+   "both_sides_rated_ge30": true,
+   "population": "delivered_valid 且 customer_state=SP"
+  },
+  "C07_category_watches_gifts_full_period": {
+   "orders": 5495,
+   "rated": 5454,
+   "unrated": 41,
+   "bad_1_2_orders": 747,
+   "m16_bad_rate_high_precision": "0.1369636963696369636963696370",
+   "avg_rep_score_4dp": "4.1212",
+   "m13_eligible": 5493,
+   "late_eligible": 406,
+   "on_time_eligible": 5087,
+   "late_rated": 395,
+   "on_time_rated": 5057,
+   "late_bad": 247,
+   "on_time_bad": 500,
+   "late_bad_rate_high_precision": "0.6253164556962025316455696203",
+   "on_time_bad_rate_high_precision": "0.09887284951552303737393711687",
+   "both_sides_rated_ge30": true,
+   "population": "delivered_valid 且类别成员（桥 (order,category) 去重）=watches_gifts"
+  },
+  "C07_category_health_beauty_full_period": {
+   "orders": 8647,
+   "rated": 8601,
+   "unrated": 46,
+   "bad_1_2_orders": 985,
+   "m16_bad_rate_high_precision": "0.1145215672596209743053133357",
+   "avg_rep_score_4dp": "4.2293",
+   "m13_eligible": 8647,
+   "late_eligible": 649,
+   "on_time_eligible": 7998,
+   "late_rated": 633,
+   "on_time_rated": 7968,
+   "late_bad": 385,
+   "on_time_bad": 600,
+   "late_bad_rate_high_precision": "0.6082148499210110584518167457",
+   "on_time_bad_rate_high_precision": "0.07530120481927710843373493976",
+   "both_sides_rated_ge30": true,
+   "population": "delivered_valid 且类别成员（桥 (order,category) 去重）=health_beauty"
+  },
+  "C08_multicategory_set_dedup": {
+   "population": "delivered_valid 且 (watches_gifts ∪ health_beauty)",
+   "watches_gifts_orders": 5495,
+   "health_beauty_orders": 8647,
+   "orders_in_both": 3,
+   "union_dedup_orders": 14139,
+   "sum_minus_overlap": 14139,
+   "note": "多品类必须集合去重（§11.5：多品类用 EXISTS/先去重）",
+   "dedup_consistent": true
+  },
+  "C09_window_watches_gifts_2018_06_to_08": {
+   "orders": 1338,
+   "rated": 1330,
+   "unrated": 8,
+   "bad_1_2_orders": 172,
+   "m16_bad_rate_high_precision": "0.1293233082706766917293233083",
+   "avg_rep_score_4dp": "4.1361",
+   "m13_eligible": 1336,
+   "late_eligible": 47,
+   "on_time_eligible": 1289,
+   "late_rated": 45,
+   "on_time_rated": 1283,
+   "late_bad": 19,
+   "on_time_bad": 153,
+   "late_bad_rate_high_precision": "0.4222222222222222222222222222",
+   "on_time_bad_rate_high_precision": "0.1192517537022603273577552611",
+   "both_sides_rated_ge30": true,
+   "population": "delivered_valid 且 watches_gifts 且 2018-06-01<=purchase<2018-09-01（§11.5 半开区间）"
+  },
+  "C10_low_rated_months_real": {
+   "population": "delivered_valid 月 cohort 中 rated<5 的真实月份",
+   "months": [
+    {
+     "ym": "2016-09",
+     "rated": 1
+    },
+    {
+     "ym": "2016-12",
+     "rated": 1
+    }
+   ],
+   "note": "如实列出；不虚构样本"
+  },
+  "C11_m13_crosscheck": {
+   "independent": {
+    "late": 6534,
+    "eligible_base": 96470,
+    "late_rate_4dp": "0.0677"
+   },
+   "approved_d04": {
+    "late_orders": 6534,
+    "base_orders": 96470,
+    "rate": "0.0677"
+   },
+   "match": true,
+   "note": "分母=M13 合格 96,470；96,476/96,478 为诊断粒度不得作分母"
+  },
+  "C12_m15_x01_crosscheck": {
+   "m15": {
+    "orders_with_representative": 98673,
+    "avg_4dp": "4.0864"
+   },
+   "approved_d04": {
+    "orders_with_representative": 98673,
+    "avg": "4.0864"
+   },
+   "x01_rows": 99224,
+   "x01_avg_4dp": "4.0864",
+   "match": true
+  }
+ },
+ "case_count": 18
+}

@@ -1,0 +1,23 @@
+身份：原生 DSH-pro 实施者 A。该任务文件仅为待派发计划；收到 root 明确派发后才能实施当前阶段，不能自行推进下一阶段。
+你不是唯一在仓库工作的 Agent；不得回滚、覆盖他人的修改，需兼容既有成果。本阶段只拥有下述新增模块与阶段报告；原始技术方案、旧5dirty、冻结179、M5已批指纹一律不改。
+旧5dirty=agent/llm.py、api/server.py、prompt/prompts.yml、tools/db_tools.py、tools/ragflow_tools.py。agent/main_agent.py不属这五件，但本批同样不改。不得修改全局模型配置、依赖版本、密钥、旧服务8772及共享Doris/RAGFlow。
+复用现有已验证Commerce生产组合v3与持久TaskStore/Worker，不复制统计结果、不允许自由SQL、不按turn换namespace/nonce绕过同题去重。
+范围：当前U1阶段；新增U1文件可以后续合法演进，但须归档变更前后SHA、影响和新审查覆盖；历史审批不得被默默失效。冻结旧件需要改时先报告具体必要性，当前任务不能直接改。
+交付 docs/implementation/<阶段>/execution_report.json 和同目录说明：实际session/turn、changed_files、具体命令、退出码、证据原始路径及SHA、真实/fixture/历史复用分类、失败、未完成项、所有权、ready_for_review。
+不能仅靠成功截图/手写dict/自报pass；执行真实集成边界并保留失败分母。没有实际调用就写未调用；不读取/输出密钥与私有思维链，不把DSH施工会话当产品Agent。
+完成后停止写入并结束实际回合，等不同会话独立审批；失败仅按原审查者发现定点修复。不得提交git/push、清空数据、重启旧服务或在本阶段之外施工。
+
+U1-00正式用例采用后，本阶段报告须回填 docs/implementation/runtime/U1_case_freeze_adoption.json 与 evaluation/unified/cases/freeze_manifest.json 的SHA及文件/逐例比对；正式48例/判据不可因结果修改，dev单列。
+当前阶段：U1-00 契约、工具探针与验收基线
+所有权：A新增agent/unified/contract*.py（如需可执行契约）、docs/implementation/U1-00/；root采用落盘evaluation/unified/cases/和U1_case_freeze_adoption.json；B仅Temp草案；不改旧件
+任务：
+读取U1方案和当前M5基线。定义Conversation/Turn/CapabilityCall/FactRef/Response/Event契约、scope覆盖规则、五类ID和状态转移；固定conversation namespace与并发/超时/去重策略。
+用已装源码/最小真实机制探针验证create_deep_agent、BaseChatModel bind_tools、父子middleware各自挂载、默认general-purpose的task参数硬拒、同步/异步工具路径。探针不得升级依赖。
+列出旧/api/task与WebSocket实际字段/事件契约，精确圈定兼容范围；8773只读实查已占用；选择另一空闲端口并固定到selected_binding.json，不动占用者与8772。
+B独立起草48验收用例/oracle绑定在Temp/u1_support/；root复核后必须采用落盘evaluation/unified/cases/（cases.json、oracle、freeze_manifest.json），由root采用记录绑定manifest SHA后再调prompt。manifest含每文件及逐例SHA算法、责任方/时刻/版本、32+16分母/阈值、每例能力和正式/开发集分离，三能力各至少一真实成功占位与各能力失败不伪成功覆盖。只有Temp稿不得放行。
+验证build_v3_planner(model=...)与production_runner_v3(planner=...)注入接缝；新模型适配在每次HTTP前扣同一turn预算并限制connect<=5/read<=30，不改冻结模型/连接器或做全局monkeypatch。将实查空闲端口、占用进程/时刻、最终选定端口与单进程启动形态写入本阶段selected_binding.json，后续按SHA绑定；8773已占用不可抢占。不能把B的建议当独立审批。给出逐阶段文件所有权与预算计数接缝，判明执行开始前拦截而非结果后统计。
+验收门槛：契约完整；既有8阶段指纹/源179无漂移；真实框架可机械拒绝GP/越权工具；48例及判定规则已冻结，兼容边界明确。
+
+root已授权你现在实施U1-00（用户本轮“开始执行”）。A是唯一生产代码写入者，root另派不同原生DSH-pro B仅在Temp/u1_support/起草48例；你不要再派Agent或代B造案例。新不可变保护快照docs/implementation/runtime/U1_pre_dispatch_snapshot/manifest.json必须只读。
+正式落实docs/implementation/runtime/U1_plan_review_adoption.json的nonblocking_followups_for_future_U1_00五条；全部读完。含tasks+events双库固定namespace、新HTTP传输/预算探针、runner真实退出且持久终态后才释放全局许可、真实MODEL_UNAVAILABLE不被误改成预算成功、分列A/B/root/C职责。U1-00只做契约和真实框架机制探针（可控假模型/工具须标fixture），不提前实现后续生产阶段；无需业务LLM/SQL/RAG/外网请求。
+你可以先完成A负责的契约/探针/端口选择并结束回合；若B/root案例采用未完，报告如实awaiting_root_case_adoption和ready_for_review=false。root采用正式案例后再续接你补真实SHA绑定；不能凭空写root已采用。禁止越过独立审批自推进下一阶段。

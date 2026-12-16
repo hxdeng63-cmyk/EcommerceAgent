@@ -1,0 +1,369 @@
+{
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "actual_turn": 6,
+ "revision": 2,
+ "phase": "preparation",
+ "candidate_source_implemented": true,
+ "ready_for_review": true,
+ "stopped_writing": true,
+ "execution_approved": false,
+ "metadata_execution_approved": false,
+ "ragflow_execution_approved": false,
+ "metadata_applied": false,
+ "ragflow_published": false,
+ "full_b3_complete": false,
+ "default_integration": false,
+ "default_activation": false,
+ "local_release_approved": false,
+ "full_project_complete": false,
+ "self_approved": false,
+ "artifact": "preparation_r2_execution_report",
+ "stage": "M6-B3",
+ "producer": "DSH-pro (yijing/glm-5.4), native session, same author",
+ "review": "same independent reviewer (session-cc8eb927…) actual6 reviews stopped revision2; root alone issues any authority/grant (none exists)",
+ "prior_failure": {
+  "review": "docs/implementation/M6-B3/independent_preparation_review_v1/review.json",
+  "review_sha256_ok": true,
+  "verdict": "fail",
+  "blocking": {
+   "B-1": "ddl_map violates the Doris key-column prefix rule: UNIQUE KEY(index_version, review_key) but the column list is (index_version, corpus_version, review_key, ...)",
+   "B-2": "Writer/reader GRANT text uses MySQL privilege names (INSERT, UPDATE, DELETE / SELECT) that Doris 4.x does not define, while the real write privilege LOAD_PRIV is explicitly forbidden",
+   "B-3": "The 'approved authority chain' is a plain JSON object with authority=='root'; a non-root party can mint a fully self-consistent root-labelled authority with the candidate's own issue_authority() and the reader accepts it",
+   "B-4": "expires_at is never compared with the clock on the release authority or on the execution grant; an expired grant passes every gate and reaches the writer connection point",
+   "B-5": "Index-map identity and paging lack an index_version dimension: same corpus re-embedded into a second index cannot be read back separately",
+   "B-6": "RF index plan is not implementable as written against ragflow_sdk 0.26.0: public counts are ambiguous, one-review-per-chunk is an untested server default, and no per-batch subset semantics"
+  },
+  "nb_1_2_3": {
+   "NB-1": "IF NOT EXISTS on db/table DDL cannot refuse a foreign pre-existing object; the plan has no existence preflight for commerce_kb514_reviews_m6v1 / the two tables",
+   "NB-2": "execution_plan.json has no plan_sha256 field; the report and profile plan bind the file sha instead — fine, but the name 'execution_plan_sha256' must be defined as the file sha in the grant contract",
+   "NB-3": "README/architecture claim 'candidate_inserts_sys_path: false'; the evolved copies (m4_release live-compat section, commerce_knowledge_v2, knowledge_bundle_selector, review_evidence_514) still contain sys.path.insert for live imports — only reachable through legacy assert_*_readable D6 paths, not through the m6 section or the CLI"
+  },
+  "root_disposition": "docs/implementation/runtime/M6-B3_preparation_review1_root_disposition.json",
+  "disposition_sha256_ok": true,
+  "disposition_verdict": "fail"
+ },
+ "scope": {
+  "path": "docs/implementation/runtime/M6-B3_preparation_revision2_scope_and_ownership.json",
+  "sha256": "a8bb103dbcd36d042e8400f3e4c65e4930b11f44869f91ad5c3854b6639047f2",
+  "allowed_existing_files": [
+   "docs/implementation/M6-B3/candidate_source/services/m4_release.py",
+   "docs/implementation/M6-B3/candidate_source/services/m6_review_metadata_v2.py",
+   "docs/implementation/M6-B3/candidate_source/services/review_evidence_514.py",
+   "docs/implementation/M6-B3/candidate_source/services/commerce_knowledge_v2.py",
+   "docs/implementation/M6-B3/candidate_source/services/knowledge_bundle_selector.py",
+   "docs/implementation/M6-B3/candidate_source/scripts/indexing/m4_build_index.py",
+   "docs/implementation/M6-B3/candidate_source/scripts/data_collection/m4_corpus_load.py",
+   "docs/implementation/M6-B3/candidate_source/ops/reviews/m6_reviews_cli.py",
+   "docs/implementation/M6-B3/candidate_source/tests/test_m4_multi_version_release.py",
+   "docs/implementation/M6-B3/candidate_source/tests/test_m6_review_metadata_v2.py",
+   "docs/implementation/M6-B3/candidate_source/README.md"
+  ],
+  "new_files": [
+   "docs/implementation/M6-B3/candidate_source/services/m6_authority_v2.py",
+   "docs/implementation/M6-B3/candidate_source/tests/test_m6_authority_v2.py"
+  ],
+  "candidate_tree_exact": true,
+  "n_candidate_files": 24,
+  "writes_outside_scope": 0,
+  "immutable_witnesses_checked": 2573,
+  "immutable_mismatch": 0,
+  "trust_policy": {
+   "path": "docs/implementation/runtime/M6-B3_preparation_trust_policy_r2.json",
+   "sha_ok": true,
+   "approvals_empty": true,
+   "legacy_nonexpiring_empty": true,
+   "fixture_allowed_in_production": false
+  },
+  "hygiene": {
+   "pycache_dirs": [],
+   "bom_files": [],
+   "pytest_cache": []
+  },
+  "allowed_output_dirs": [
+   "docs/implementation/M6-B3/preparation_r2",
+   "Temp/kb514_author/M6-B3/preparation_r2"
+  ]
+ },
+ "repair_conditions_mapping": {
+  "RC1/B-1": "ddl_map key = UNIQUE KEY(index_version, corpus_version, review_key) — a leading column prefix (column order index_version, corpus_version, review_key, …); text identity stays (corpus_version, review_key); code (DDL_MAP), plan (planned_statements.sql), README, tests assert prefix + column order",
+  "RC2/B-2": "Doris canonical *_PRIV: reader GRANT SELECT_PRIV on both tables; writer GRANT LOAD_PRIV on both tables; verification through the reader identity (writer_readback_policy) so writer needs no SELECT_PRIV; CREATE/DROP/ALTER/GRANT/ADMIN/NODE/EXPORT/* never granted; SHOW ALL GRANTS readback statements in plan + phase 'verify_privileges'; the old test forbidding Load_priv removed (LOAD_PRIV asserted legitimate); TEXT kept (Doris STRING alias, not 'fixed')",
+  "RC3/B-3": "services/m6_authority_v2.py: production trust = root's immutable policy file pinned by constant SHA (approvals EMPTY → approves nothing); authority/grant accepted only if record byte-sha ∈ anchored list + tuple match; 'authority==root' label, caller-supplied registry path/hash, self-computed hashes are never trust; production CLI read requires --authority and always resolves production_trust(); FixtureTrust is in-memory, origin-labelled, never built by the CLI; tests: root-labelled self-consistent forged authority/grant refused (production), record mutation, wrong tuple/plan/action, forged policy path/hash",
+  "RC4/B-4": "expires_at parsed as timezone-aware ISO-8601 (naive/malformed/missing → controlled codes); compared as UTC instants; now >= expiry → 'expired' (exact boundary tested); checked BEFORE connection/mutation/read acceptance in Grant.require, apply_load, verify_authority, write_version, read_version_with_authority, move_current, CLI; execution grants always finite; legacy non-expiring read only when explicitly listed in the anchored policy (production: none); injectable clock only via explicit parameter (no CLI bypass)",
+  "RC5/B-5": "map reader (_page_sql/read_version_rows) filters index_version AND corpus_version equality BEFORE review_key keyset paging; rows keyed (index_version, review_key); IV1/IV2 on the same corpus/keys read back fully and separately across pages; cross-version rows and duplicate keys refused (no silent overwrite/post-filtering); review_evidence_514.load_corpus_v2_pinned propagates index_version through adapters and refuses MAP_ROW_DUPLICATE/CROSS_VERSION_ROW",
+  "RC6/B-6": "explicit parser_config + 'm6r_<review_key>.txt' naming are part of the deterministic index identity (m6-index-identity-v2; new prospective index_version 8a31199b… — r1's 1c903846… superseded honestly); ragflow_sdk 0.26 list-only APIs (signatures read from installed source): short-page completion + stable-identity dedup, unstable pagination refuses; per-batch doc-name subset counts == n_keys and cumulative == Σ completed batches; one-chunk-per-review PROVEN by enumerating chunk ids + content sha per doc; server behaviour marked unverified; first bounded parser probe (<=3 docs) is a FUTURE conditional grant gate before batch 0; no RF write/upload/parse/retrieve/embedding performed",
+  "RC7/NB-1": "INITIALIZATION_PHASES: preflight_existence (account/table/database/RF-name; foreign object without exact owned durable receipt → refuse foreign_existing_object; never adopt/alter/drop), create_owned (writes an owned-initialization receipt binding DDL/parser hashes + identity tuple; resume only with exact receipt + schema/hash/identity checks), verify_privileges (SHOW ALL GRANTS exact identity/host/table privilege validation before load), rollback_bounds (cleanup limited to newly owned objects; never old objects)",
+  "RC8/NB-2/3": "execution_plan_sha256 = exact sha256 of execution_plan.json file bytes, written to a separate execution_plan_receipt.json (no self-reference inside the plan); README sys.path claims corrected — two copies (knowledge_bundle_selector, commerce_knowledge_v2) DID insert paths and now load the live contract module by file path from an explicit repo (LIVE_REPO_NOT_BOUND / REPO_REQUIRED); legacy/kb514 sections keep live semantics (own process, explicit params, candidate root never on sys.path — asserted in tests); producer source snapshot vs consumer binding distinct (B5 needs its own grant)",
+  "RC9": "r1 review/freeze/process incidents preserved verbatim (below); exactly 11 existing evolved + 2 new helper/test files, no other candidate edits (24 authorized files = r1's 22 + 2); r1 corpus/accepted manifest/batches reused byte-identically (independently verified); sanitizer m4san1_*, corpus_version 8da92c53…, accepted keys 7979c295… unchanged; parser_config change → new prospective index hash (explained)",
+  "RC10": "no DDL/DML/GRANT/admin/profile/RF write/embedding/model/server/network/global change; only existing f92 SELECT path reused (no DB needed this revision); exactly 2 test child processes (authority+metadata in one, release in the other), -B + PYTHONDONTWRITEBYTECODE, no caches; refusal probes call guards/injected fake writers only — no probe against a live output path (the live release dir is only passed as an argument to the path guard, which refuses before any IO)"
+ },
+ "trust_model": {
+  "pinned_policy": "docs/implementation/runtime/M6-B3_preparation_trust_policy_r2.json",
+  "sha256": "468d2409e56878a8d4111898457313dbb3803e566c97f6df7447aa8aac7ce483",
+  "approvals": "EMPTY (approves nothing)",
+  "production_resolution": "m6_authority_v2.production_trust(repo) — path/sha are constants; caller substitution refused (trust_policy_pinned)",
+  "fixture_trust": "FixtureTrust — in-memory, origin 'FIXTURE:in-memory (NOT production)'; only tests build it; the CLI never does",
+  "expiry": "timezone-aware ISO; now >= expiry → expired; naive/malformed/missing → controlled codes; checked before any connection",
+  "future_root_evolution": "requires a separately reviewed source/consumer binding; author-writable file SHAs can never self-certify approval"
+ },
+ "corpus_reuse": {
+  "r1_manifest_sha256": "917e43535634ef063bbeadd24997d3639249b97c6302aacfe37dc4f19ff0c17b",
+  "r1_corpus_version": "8da92c5398564fcfc6044ae0f122374c0b9da9ca5e4180cc03acd714f463389e",
+  "r1_accepted_keys_sha256": "7979c295b5fc0faa4f73dc9238a3a82c41c5bbf9f270e73d8e2f3ec887fb163d",
+  "n_accepted": 42687,
+  "reused_byte_identically": true,
+  "independently_verified_by_reviewer": true,
+  "rebuilt_this_revision": false,
+  "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+  "prospective_index": {
+   "r1_index_version": "1c903846d8e8f3fd7e056652de8d792e20d37ef0c846a0a0c10acce093deca1e",
+   "r2_index_version": "8a31199bb3ef87d98ef2c91dd545177d663e4f1371c6fa910455f0df4c76ee70",
+   "rule": "m6-index-identity-v2",
+   "why_changed": "parser_config + doc naming are now part of the deterministic index identity (RC6); corpus identity unchanged"
+  }
+ },
+ "execution_plan": {
+  "path": "execution_plan.json",
+  "file_sha256": "2d6d98c2e06ef72eecfafa82a7d28252df8e1e48e885e7f09d0c397f749d7b88",
+  "receipt": "execution_plan_receipt.json (sha kept outside the plan file — no self-reference)",
+  "planned_statements_sql": "planned_statements.sql",
+  "planned_statements_sha256": "d56110f66355187a7960bd1e2daa957e4d741108d324d14de7d35c3608b454c9",
+  "new_db": "commerce_kb514_reviews_m6v1",
+  "tables": [
+   "m6_review_text_v2",
+   "m6_review_index_map_v2"
+  ],
+  "privileges": {
+   "reader": "SELECT_PRIV on both tables",
+   "writer": "LOAD_PRIV on both tables",
+   "writer_readback": "verification runs through the reader identity (SELECT_PRIV); writer holds LOAD_PRIV only",
+   "forbidden": [
+    "CREATE_PRIV",
+    "DROP_PRIV",
+    "ALTER_PRIV",
+    "GRANT_PRIV",
+    "ADMIN_PRIV",
+    "NODE_PRIV",
+    "EXPORT_PRIV",
+    "OPERATOR",
+    "*"
+   ],
+   "readback": [
+    "SHOW ALL GRANTS FOR 'commerce_kb514_m6ro'@'172.20.0.1';",
+    "SHOW ALL GRANTS FOR 'commerce_kb514_m6rw'@'172.20.0.1';"
+   ]
+  },
+  "accounts": {
+   "reader": "commerce_kb514_m6ro",
+   "writer": "commerce_kb514_m6rw"
+  },
+  "dataset_name": "kb514_reviews_m6v2",
+  "index_version": "8a31199bb3ef87d98ef2c91dd545177d663e4f1371c6fa910455f0df4c76ee70",
+  "load": {
+   "batch_size": 2000,
+   "n_batches": 22,
+   "n_rows": 42687,
+   "delete_statements": []
+  },
+  "n_index_steps": 136,
+  "server_behaviour_verified": false,
+  "probe_gate": "FUTURE bounded parser probe (<=3 docs) before batch 0 — separate conditional grant, not this repair",
+  "initialization_phases": [
+   "preflight_existence",
+   "create_owned",
+   "verify_privileges",
+   "rollback_bounds"
+  ],
+  "execution_approved": false,
+  "connections_opened_during_plan": 0
+ },
+ "dry_run_proof": {
+  "refusal_apply_forged_grant": {
+   "record_type": "M6-B3 candidate CLI",
+   "phase": "preparation",
+   "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+   "actual_turn": 6,
+   "revision": 2,
+   "cmd": "apply",
+   "execution_approved": false,
+   "metadata_execution_approved": false,
+   "ragflow_execution_approved": false,
+   "status": "REFUSED",
+   "code": "grant_not_trusted",
+   "detail": "record sha ef35e8a551bb not in anchored policy (production:pinned-policy)",
+   "connections_opened": 0
+  },
+  "refusal_apply_no_grant": {
+   "record_type": "M6-B3 candidate CLI",
+   "phase": "preparation",
+   "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+   "actual_turn": 6,
+   "revision": 2,
+   "cmd": "apply",
+   "execution_approved": false,
+   "metadata_execution_approved": false,
+   "ragflow_execution_approved": false,
+   "status": "REFUSED",
+   "code": "grant_required",
+   "detail": "metadata_execution_approved=false / ragflow_execution_approved=false in preparation; zero admin/RF calls",
+   "connections_opened": 0
+  },
+  "refusal_build_index": {
+   "index": "REFUSED",
+   "code": "grant_required",
+   "detail": "freeze/build/check need an exact root grant; zero admin/RF calls made",
+   "plan": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M6-B3\\preparation_r2\\refusals\\index\\m6_index_plan.json"
+  },
+  "refusal_index_forged_grant": {
+   "record_type": "M6-B3 candidate CLI",
+   "phase": "preparation",
+   "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+   "actual_turn": 6,
+   "revision": 2,
+   "cmd": "index",
+   "execution_approved": false,
+   "metadata_execution_approved": false,
+   "ragflow_execution_approved": false,
+   "status": "REFUSED",
+   "code": "grant_not_trusted",
+   "detail": "record sha ef35e8a551bb not in anchored policy (production:pinned-policy)",
+   "connections_opened": 0
+  },
+  "refusal_index_no_grant": {
+   "record_type": "M6-B3 candidate CLI",
+   "phase": "preparation",
+   "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+   "actual_turn": 6,
+   "revision": 2,
+   "cmd": "index",
+   "execution_approved": false,
+   "metadata_execution_approved": false,
+   "ragflow_execution_approved": false,
+   "status": "REFUSED",
+   "code": "grant_required",
+   "detail": "metadata_execution_approved=false / ragflow_execution_approved=false in preparation; zero admin/RF calls",
+   "connections_opened": 0
+  },
+  "refusal_load_forged_grant": {
+   "load": "refused",
+   "code": "grant_plan_mismatch",
+   "detail": "grant does not bind this execution plan"
+  },
+  "refusal_read_forged_authority": {
+   "record_type": "M6-B3 candidate CLI",
+   "phase": "preparation",
+   "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+   "actual_turn": 6,
+   "revision": 2,
+   "cmd": "read",
+   "execution_approved": false,
+   "metadata_execution_approved": false,
+   "ragflow_execution_approved": false,
+   "status": "REFUSED",
+   "code": "authority_not_trusted",
+   "detail": "record sha de94c267ff62 not in anchored policy (production:pinned-policy); authority=='root' label is not trust",
+   "connections_opened": 0
+  },
+  "refusal_read_live_release_dir": {
+   "cli": "REFUSED",
+   "code": "PATH_FORBIDDEN",
+   "what": "release_dir",
+   "matched": "knowledge/generated/m4/release"
+  },
+  "refusal_read_no_authority": {
+   "record_type": "M6-B3 candidate CLI",
+   "phase": "preparation",
+   "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+   "actual_turn": 6,
+   "revision": 2,
+   "cmd": "read",
+   "execution_approved": false,
+   "metadata_execution_approved": false,
+   "ragflow_execution_approved": false,
+   "status": "REFUSED",
+   "code": "pin_or_authority_required",
+   "detail": "--release-dir --kind --version --authority (trusted authority record required for production read)",
+   "connections_opened": 0
+  },
+  "note": "every refusal above reports connections_opened=0; the forged grant/authority records are SYNTHETIC negative probes (self-consistent, root-labelled) — production trust refuses them"
+ },
+ "tests": {
+  "files": {
+   "tests_child1.log": {
+    "ran": 39,
+    "seconds": 26.573,
+    "ok": true,
+    "skipped": false,
+    "child_process": true,
+    "hard_deadline_s": 600
+   },
+   "tests_child2.log": {
+    "ran": 6,
+    "seconds": 0.149,
+    "ok": true,
+    "skipped": false,
+    "child_process": true,
+    "hard_deadline_s": 600
+   }
+  },
+  "total": 45,
+  "all_ok": true,
+  "child_processes": 2,
+  "policy": "exactly 2 child processes (unittest discover: test_m6_*.py combined in one, test_m4_multi_version_release.py in the other), -B + PYTHONDONTWRITEBYTECODE, hard deadlines, no nesting",
+  "labels": {
+   "synthetic": "FixtureTrust / fake connectors / fixture release trees (incl. forged root-labelled records) — never a real DB or real authority",
+   "production": "tests read the REAL pinned root policy (empty) and assert refusal; no real registry/authority created"
+  },
+  "coverage": [
+   "RC1/B-1",
+   "RC2/B-2",
+   "RC3/B-3",
+   "RC4/B-4",
+   "RC5/B-5",
+   "RC6/B-6",
+   "RC7/NB-1",
+   "RC8/NB-2/3",
+   "RC9",
+   "RC10"
+  ]
+ },
+ "r1_process_incidents_preserved": [
+  "knowledge/generated/m4/release/x stray output (created+removed in-step)",
+  "candidate_source/services/m6_release_v2.py extra 23rd file (merged into m4_release.py, deleted)",
+  "pycache under candidate_source/services (removed)",
+  "3 test child processes in r1 (r2 uses exactly 2)"
+ ],
+ "real_failures_during_r2": [
+  "tests loaded candidate modules under fresh names → TrustRefused class identity differed across module instances (escaped as ERROR) → refusals mapped by class name (controlled code preserved)",
+  "FixtureTrust keyed approval records by 'sha256' but stored 'record_sha256' (KeyError) → accepts either",
+  "test fixtures: map-table fake cursor described text columns (cross_version_row) → DDL column order; pagination dup fixture lacked a short page (cap) → fixed; IV1/CV were the same hex string so an f-string assertion always matched → assert per executed SQL",
+  "selector _bind_live_repo executed agent/unified/contract.py without registering the module (dataclass NoneType.__dict__) → registered under its name before exec",
+  "test typo: Path(str)/str; assertion assertNotIsInstance(fx, TrustPolicy) wrong by design (FixtureTrust subclasses TrustPolicy) → assert production never builds the fixture class",
+  "CLI phase gate fired before the trust check (forged root-labelled grant showed phase_refused) → trust check first; now reports grant_not_trusted",
+  "CLI banner still said actual_turn 5 → 6/revision 2",
+  "first r2 scope checker reused r1 string-patching (syntax error) and wrong authorized-set (24 ≠ 11+2) → standalone checker; authorized set = r1 22 + r2 2; reviewer-owned snapshot BOM excluded",
+  "read probe with forged authority only reached pointer_missing (empty fixture dir) → built a self-consistent forged fixture version dir so production trust is actually exercised (authority_not_trusted)"
+ ],
+ "not_done_or_not_claimed": [
+  "no real authority/registry/grant created; production policy is empty by design",
+  "metadata tables/profiles/accounts not created; RF dataset/docs/chunks not created/uploaded/parsed; server one-chunk behaviour unverified (future bounded probe gate)",
+  "no RF public GET preflight executed (optional); SDK signatures read from installed 0.26.0 source only",
+  "B5 integration/consumer binding not done; KB53/current20/legacy800/pins untouched",
+  "r1 corpus not rebuilt (reused byte-identically)"
+ ],
+ "side_effects": {
+  "real_database_writes": false,
+  "ddl_dml_grant_executed": false,
+  "rf_writes": false,
+  "profiles_created": false,
+  "model_calls": 0,
+  "http_calls": 0,
+  "installs": false,
+  "git_commit_push": false,
+  "pycache": 0,
+  "bom_in_new_evidence": 0,
+  "private_profile_read_printed_copied_hashed": false,
+  "writes_outside_scope": 0,
+  "child_processes_tests": 2,
+  "child_processes_other": "plan ×2 + 10 refusal probes + 1 fixture builder + 1 scope check"
+ }
+}

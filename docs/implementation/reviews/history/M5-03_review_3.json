@@ -1,0 +1,245 @@
+{
+ "review_id": "M5-03-review-3",
+ "verdict": "changes_requested",
+ "stage": "M5-03 真实自然语言 QueryPlan（当前=ROOT-M5-03-DATE-MARKERS 微修轮；源 F）",
+ "reviewer": {
+  "role": "独立原生 DSH 审批者（pro 后备；非作者、非原 flash）",
+  "dispatch_record": "docs/implementation/runtime/M5-03_pro_review_dispatch.json",
+  "job_id": "hub-15-mxa205m6",
+  "session_id": "session-8029bfdd-7458-48a5-8954-956a980ff0ab",
+  "model_declared": "glm-5.3-flash / provider=yijing（以 root 派发回执为准）",
+  "author_session_reference": "session-b280f3f9-eb9b-4e60-b32b-7862c486beda（CLOSED6；原身份=M5-02_fresh_pro_dispatch）",
+  "prior_reviewer_failure": "docs/implementation/runtime/M5-03_flash_rereview3_unavailable.json（turn3 QUOTA，review3_written=false；原 job done 仅属 turn1，不构成本次复审通过）"
+ },
+ "reviewed_report": {
+  "path": "docs/implementation/M5-03/execution_report.json",
+  "sha256": "7415f7d4b5b040523e10296265b66fae48b300095ce0f8f87f87fd6ad40882dc",
+  "bytes": 110638,
+  "report_version": 4
+ },
+ "prior_review_preserved": {
+  "review_id": "M5-03-review-2",
+  "json_history": "docs/implementation/reviews/history/M5-03_review_2.json",
+  "json_sha256": "a708fc921f623e2e8e2845a3d06f9348572ee3b207941d62f20f0fbc796b8022",
+  "md_history": "docs/implementation/reviews/history/M5-03_review_2.md",
+  "md_sha256": "b90b2785253e50be48fc51b0c90506f92ac9794f32d554aa42e920e52f034b24",
+  "note": "复核前原字节复制保全并复验一致；B1/B2 与 24 项 check 历史精确保留"
+ },
+ "scope_statement": "仅审当前 M5-03 阶段成果与必要受影响回归。本审批全部独立探针为离线 stub（零真实模型/SQL/RAG/HTTP）；未修改生产/输入/配置/服务/权限/KB/global；未派 Agent；未开始 04；模拟注入/真实服务/新跑/复用分列：真实运行证据全部为作者 turn5 源 E 时代产出（兼容复用），本审批新证据仅离线探针/复跑/SHA 复算。完成结束由 root 门禁决定。",
+ "blocking_findings": [
+  {
+   "id": "RB1",
+   "title": "artifact_index 绑定 root 动态协调文件 m5_status.json，且声明 SHA/bytes 已与当前磁盘漂移（158 条中唯一机械对账失败条目）",
+   "severity": "blocking",
+   "scope": "仅 v4 执行报告 artifact_index 声明层；不涉及任何生产代码、已核数字、已核行为结论",
+   "reproduce": [
+    "1) docs/implementation/M5-03/execution_report.json（v4，sha256=7415f7d4b5b040523e10296265b66fae48b300095ce0f8f87f87fd6ad40882dc，110638 bytes=本次独立实算）artifact_index 含条目 'docs/implementation/runtime/m5_status.json'，声明 sha256=50b0d96a7dec7b9e92991b5bf71cb9506ccde2175a77098f9217651a716fd494、bytes=14652。",
+    "2) 本次独立实算该路径当前字节：sha256=1f9abeea660cc7cddc8bd82fa7fbe1cd5d03989ef93dbd9a994510b1f5c81620、bytes=15888，与声明不一致（文件 mtime=2026-12-05 14:51:22+08:00，晚于报告 generated_at_utc=2026-12-05T06:46:37Z，即报告生成后该文件又被 root 更新）。",
+    "3) 全量机械复算 artifact_index 全部 158 条（path 字段逐条 ReadAllBytes→sha256 + bytes 比对）：157 条全部逐字节一致，唯一失败条目即本条（missing=0）。",
+    "4) 该文件是 root 按轮更新的运行时状态台账（runtime 协调面）。本轮审批契约明确：不得绑定 root 动态 ledger/HANDOFF/checklist/未来变化的 currentpointer/本轮状态回执，只可绑定不可变快照。对比之下同索引绑定的 docs/implementation/runtime/M5-02_fresh_pro_dispatch.json（mtime 13:08:17，静态历史派发记录）与 docs/implementation/runtime/M5_case_adoption.json（mtime 03:29:22）属稳定快照，无此问题。",
+    "5) 结论：权威证据索引中存在一条既违反禁绑类别、又已事实漂移的绑定；若 04 直接继承该 artifact_index 作机械对账入口，将把一个已失效的 ledger 值当作钉定证据。"
+   ],
+   "impact": [
+    "artifact_index 的机械可对账性被破坏（158 条中 1 条 sha/bytes 失配）——与 review-2 B1 要求『每件当前产物完整 path/sha/bytes 实算』的验收口径同类。",
+    "违反本轮明确禁绑类别（root 动态协调文件）。",
+    "影响范围仅声明层：报告数字、批次归属、源 F 行为结论、真实 NL 证据链均不受影响（157 条全部通过独立复算）。"
+   ],
+   "minimal_fix": [
+    "1)（纯声明层编辑：无需改代码、无需重跑模型/SQL/RAG/ETL）从 artifact_index 移除 'docs/implementation/runtime/m5_status.json' 条目（root 状态台账不属于本阶段证据面）；若确需保留该时刻值，则改为绑定不可变快照副本（如复制当时字节至 docs/implementation/M5-03/superseded/…/m5_status.snapshot.json 并对副本给 path/sha256/bytes），不得继续指向活文件。",
+    "2) 同一编辑遍中可顺带处理 RN1（repro_sourceD.json 归属标注），不强制。",
+    "3) report_version 按 root 版本纪律递增（v4→v5），被替换的 v4 以当前字节归档 superseded/（本次已实算 v4 sha=7415f7d4…/110638 bytes、md sha=4206dc51…/4894 bytes，可直接核对）；重新生成 publication_scan.json 的 report_binding（当前绑定 7415f7d4…/4206dc51…，修后须重算）。",
+    "4) 修后重跑全量机械复算：预期 157 条（或含快照副本的 158 条）全部 path/sha256/bytes 逐字节一致、missing=0、mismatch=0。"
+   ],
+   "verified_impact_of_fix": "纯 JSON/MD/扫描绑定编辑；157 条其余绑定字节稳定（本次已独立复算）；无源码变更、无新增真实调用、不影响本 review 其余任何结论。"
+  }
+ ],
+ "non_blocking_findings": [
+  {
+   "id": "RN1",
+   "title": "辅助证据文件 Temp/m5_03_work/datewindow/repro_sourceD.json 命名与归属标注不清（内容为修后行为，文件头无运行时源 SHA）",
+   "severity": "non_blocking",
+   "detail": "该文件名含 'sourceD'，但其内容（wrong_window/missing_window→clarify、correct_window→ready）只可能在 datewindow 修复生效后的源（E 及以后）上产生——root 保留的 D 时代独立审计（Temp/m5_date_anchor_audit/，运行时实读 planner=72b93c6e…）对同三变体记录为 ready/ready/ready。文件头仅 record_type/anchors/cases，无 loaded_source_sha 字段。v4 报告除 artifact_index 绑定外未在任何主张中引用该文件，故不构成结果重标；仅为归属可追溯性标注缺口。",
+   "suggested_fix": "随 RB1 声明层编辑顺带：重命名（如 repro_datewindow_after_fix.json）或在文件头补 loaded_source_sha256_at_run 标注；不需要重跑任何东西。"
+  },
+  {
+   "id": "RN2",
+   "title": "（沿承 review-2 N2，当前源未改）draft_with_repair 第 2 轮 ok=True 但 content=None 时会经 _iter_call_contents 回退复用第 1 轮正文重新校验",
+   "severity": "non_blocking",
+   "detail": "services/commerce_model.py L126-128（当前源 F=源 D 同字节 24b5dd73…）在遍历全部 calls 取『最近一次非空 content』，第 2 轮若返回空正文会静默回退第 1 轮正文再校验。review-2 时代即为已知风险，本轮源码未触该面（授权差异面仅 planner 端点语义族），行为未变；本轮无新增真实调用证据，不作扩权判断，留待后续有真实第 2 轮行为证据时处置。"
+  },
+  {
+   "id": "RN3",
+   "title": "（沿承 review-2 N8，当前源未改）重试循环边界为字面量 (1,2)，MAX_MODEL_ATTEMPTS 为声明性常量",
+   "severity": "non_blocking",
+   "detail": "services/commerce_model.py L112 for round_no in (1, 2) 硬编码两轮预算；MAX_MODEL_ATTEMPTS=2（L26）未被该循环消费。实际有界性本轮已由本审批独立故障注入实测（总真实请求≤2/invocation，见 checks R3-C10），仅常量声明与实现的一致性缺口，行为无风险。"
+  },
+  {
+   "id": "RN4",
+   "title": "（沿承 review-2 N4，报告已如实保留）网关 ReadTimeout 可用性风险",
+   "severity": "non_blocking",
+   "detail": "v4 报告 residual_risks 保留『v1 时代 9/36 invocation 出现过；有界内显式失败』；本轮零真实调用（已核实无新 run 目录），无新证据；timeout_s=30/max_attempts 传输层=1/外层≤2 的有界边界已实测（R3-C10）。04/07 批量评测前仍需正视该可用性风险。"
+  }
+ ],
+ "checks": [
+  {
+   "id": "R3-C01",
+   "name": "审批者身份链与失败记录",
+   "result": "pass",
+   "evidence": "本审批者原生身份=docs/implementation/runtime/M5-03_pro_review_dispatch.json（hub-15-mxa205m6 / session-8029bfdd-7458-48a5-8954-956a980ff0ab / tier=pro）。原 flash 复审 turn3 真实失败=docs/implementation/runtime/M5-03_flash_rereview3_unavailable.json（503 quota_exhausted，MiniMax-M3.1-Flash，review3_written=false，最后落盘=M5-03-review-2 sha a708fc92…）：原 job（hub-14-mxa0mutu）done 仅属其 turn1，不构成 review-3 通过。身份会话分离保持；作者会话=session-b280f3f9…（CLOSED6）不被告知通过。"
+  },
+  {
+   "id": "R3-C02",
+   "name": "review-2 精确字节历史保全",
+   "result": "pass",
+   "evidence": "复核前先复制原字节至 history/M5-03_review_2.json（a708fc921f623e2e8e2845a3d06f9348572ee3b207941d62f20f0fbc796b8022，83224B）与 .md（b90b2785…，66424B），复制后复验 SHA 与原文件逐字节一致；原 B1/B2 与 24 项 check 全文保留未被改写。"
+  },
+  {
+   "id": "R3-C03",
+   "name": "v4 报告身份/升版/归档链",
+   "result": "pass",
+   "evidence": "当前权威报告实算 sha256=7415f7d4…（=root 派发值，110638B）；report_version=4；v1/v2/v3 归档件实算=1bba06dd…/a0c1cf7d…/8e34dbe3…（+v3 md=cb41e04e…）全部与报告 historical 声明逐字节一致；v3 归档目录含源 E 八件原字节。"
+  },
+  {
+   "id": "R3-C04",
+   "name": "artifact_index 全量机械复算",
+   "result": "changes_requested",
+   "evidence": "158 条按 path 字段逐条 ReadAllBytes→sha256+bytes：157 条逐字节一致、missing=0；唯一失配=m5_status.json（声明 50b0d96a…/14652B vs 当前 1f9abeea…/15888B，mtime 14:51:22 晚于报告生成 06:46:37Z）→ RB1。其余含全部 Temp 运行产物、归档件、契约/KB/cases 逐条通过。"
+  },
+  {
+   "id": "R3-C05",
+   "name": "源 F 指纹与 E→F 差异面（授权范围核实）",
+   "result": "pass",
+   "evidence": "deliverables.sources_current_source_F 八件实算 8/8 与磁盘逐字节一致（planner=795e3961…，model=24b5dd73…）。E→F 实际差异=planner.py（新增 _endpoint_semantics 端点语义族分类与承接分支改写）+ test_planner_flow.py（+8 用例）；commerce_model/schemas/__init__/prompt/commerce_question 五件 E=F=当前逐字节相同（3dc0aa1a…/24b5dd73…/883c44ef…/d33bf8e1…/be380cb1…）。未触 prompt/模型调用/SQL/业务分支 → root 免重跑条件成立，E 证据兼容复用有效。"
+  },
+  {
+   "id": "R3-C06",
+   "name": "批次归属与不重标（A/B/C/D/E/F）",
+   "result": "pass",
+   "evidence": "historical 按 source_C/D/E/pre_freeze 分节逐件 SHA 绑定；E 两链明示『旧源产出兼容复用；非源 F 生成』；pre_freeze 迭代如实标注『逐跑源 SHA 未留痕=已知缺口』；旧失败（NEG_outscope unsupported、final_L04 clarify、MODEL_UNAVAILABLE/MODEL_DRAFT_INVALID/GATE_REJECTED 记录）完整保留；v3 报告口径 43/75/62 与本轮零新增一致。代际聚合表逐列求和复核=43/75/62/10/26 一致。"
+  },
+  {
+   "id": "R3-C07",
+   "name": "B2 独立复现（本审批者自建 36 项断言探针，源 F 离线 stub）",
+   "result": "pass",
+   "evidence": "Temp/m5_03_pro_review3/probe_results.json：summary pass=35 fail=0（文件自计数，含 P1 抽取 13 项：『SP州』『州SP』『(SP)』紧贴命中、『SPX』『XSP』『DISPLAY』词内不误命中、『watches_gifts品类』『health_beauty品类』『watches_gifts_extra』紧贴命中、ISO 日期对抽出且不拆出非法月份、紧贴 ISO 月『2018-07月』成月锚；P2 降级 4 项：错州/漏州/错品类紧贴写法全链 plan_question=clarify 且不执行工具、正确条件紧贴写法 ready 且 states/categories 原样保留；P3 窗口 7 项；P4 端点语义 11 项；P5 计数 2 项）。探针脚本与输出均在本审批独立 Temp 目录，未覆写任何已冻产物。"
+  },
+  {
+   "id": "R3-C08",
+   "name": "ROOT-M5-03-DATEWINDOW 闭合（含 root 审计证据保全与 SQL 谓词核对）",
+   "result": "pass",
+   "evidence": "root 审计（Temp/m5_date_anchor_audit/，D 时代 planner=72b93c6e 运行时实读）原样保留：W1 错窗/W2 漏窗当时 ready=F1 实证。修后行为在本审批探针（源 F 直接复现）：半开正确窗→ready 且 window 原样承接；错窗/漏窗/起止逆序/单日/月份错接问句→clarify；语义不明（无标志词）→clarify 不代假定。E 时代真实全链 run/report.json 独立读取：SQL 谓词 purchase_ym='2018-07' 且 purchase_ts >= '2018-07-01 00:00:00' 且 purchase_ts < '2018-08-01 00:00:00'，与用户半开窗口逐项一致，status=complete_verified，late=0.5000/on_time=0.0831 与报告引用一致。02 半开 SQL 面未动（m4_query_filters=audit 记录值 a62bf718… 逐字节未变）。"
+  },
+  {
+   "id": "R3-C09",
+   "name": "ROOT-M5-03-DATE-MARKERS 闭合",
+   "result": "pass",
+   "evidence": "root 探针证据（Temp/m5_date_marker_probe/result.json，源 E 时代 planner=b97f7859 实读，W3『开区间』+正确窗 ready）原样只读保留、未改。修后源 F 本审批独立复现：root 原样问句（含正确窗）→clarify 且 violation 明示开区间语义；不含起点和终点（无『开区间』词）变体→clarify；『半开区间』『不含截止』真半开不被子串误拒（ready）；『闭区间，含截止』『仅含截止』→clarify；『半开并闭区间』矛盾双命中→分类器={half_open,inclusive} 且全链 clarify；语义不明→clarify。修复恰为端点歧义确定性拒绝/澄清，未扩展自然语言理解。"
+  },
+  {
+   "id": "R3-C10",
+   "name": "计数修复实测（同实例最小故障注入）+ 旧超时/重试边界",
+   "result": "pass",
+   "evidence": "本审批独立故障注入（commerce_model._call_once 层，零网络）同实例两次 invocation：inv1 attempt_count=1/instance_total=1；inv2（先传输失败后成功）attempt_count=2/instance_total=3、attempt_no_in_invocation=[1,2]——本次计数与实例累计分列、不被实例累计污染；全部记录 attempt_no=request_count 证实发送前增量口径；全败脚本 attempt_count=2=MAX_MODEL_ATTEMPTS 且 status=unavailable——总真实请求≤2/invocation，HTTP 故障与 JSON 修复共享同一轮预算。并发共享实例安全性未声明也未验证（报告未主张）。旧 600s/8 重试未沿用：当前文件头部明示不 import agent/llm.py，传输层 max_attempts=1、READ_TIMEOUT_S=30；m4_llm_client 逐字节未变（=review-2 时代 f259eb13…）。无全局 provider 改动（prompts.yml 逐字节未变）。"
+  },
+  {
+   "id": "R3-C11",
+   "name": "trace 逐跑 source_fingerprints",
+   "result": "pass",
+   "evidence": "turn5 两链真实 planner_trace.json 独立读取 trace.source_fingerprints：planner=b97f7859…（=superseded 源 E 归档件实算）、model=24b5dd73…——真实 E 时代产出逐跑留痕；TestSourceFingerprints（属 107 套件）断言当次 trace 指纹与磁盘实算一致。该能力自源 D 起存在（D/E/F 三代 planner 均含），不补造历史。"
+  },
+  {
+   "id": "R3-C12",
+   "name": "离线兼容 replay 可复现性与归属诚实",
+   "result": "pass",
+   "evidence": "本审批复跑作者 replay_sourceF.py：输出与已存 replay_sourceF.json 逐字节一致（c14af7c8…）；replay 明示零模型/工具调用、不算新 NL 准确率、源 E 原字节未改；两例 verdict=compatible/business_equal=true；逐例记录源 E plan/trace 输入 SHA 与源 F 处理器 SHA。E 结果未被重标为 F 生成（dev_runs/executed_reports_current/historical 三处均明示）。"
+  },
+  {
+   "id": "R3-C13",
+   "name": "测试命令与退出码（本审批真实复跑）+ 验收隔离",
+   "result": "pass",
+   "evidence": ".venv/Scripts/python.exe -X utf8 -m unittest discover -s tests/commerce -p \"test_*.py\" → Ran 107 tests，OK，exit 0（与报告声明一致；99→107 新增 8 例端点语义用例逐一核对存在）。tests/commerce 与 agent/commerce 无任何 acceptance 引用；cases.json 与 v1 时代逐字节一致（73454696…）；review-2 C11（生产依赖不引用冻结 eval）基于未变文件集继续有效。"
+  },
+  {
+   "id": "R3-C14",
+   "name": "未变证据 SHA 复用纪律（不重复全仓/无关调用）",
+   "result": "pass",
+   "evidence": "逐件 SHA 复核后复用 review-2 既有 check 面：02 层（facade 1257ccba…/contracts 832f7103…/m4_llm_client f259eb13…/m4_query_filters a62bf718…）、契约 24bd0c91…、cases 73454696…、prompts.yml、commerce_knowledge/monthly_analysis 全部与 review-2 时代逐字节一致；review-2 自有独立探针产物（E_logistics/B_valid_compare/A_valid_overview 等）亦逐字节未变 → 其 C02/C04/C06/C07/C08/C09/C10/C11/C12/C15/C16/C19/C20 结论沿 SHA 复用。本轮换审批者未重复任何全仓遍历或无关模型调用；本审批全部探针为离线 stub，零真实模型/SQL/RAG/HTTP。"
+  },
+  {
+   "id": "R3-C15",
+   "name": "turn6 零真实调用声明核实",
+   "result": "pass",
+   "evidence": "Temp/m5_03_runs 最近目录 mtime=turn5_source_E（14:40:22），其后再无新 run 目录；报告 llm.note 明示零真实模型/SQL/RAG 调用且 RAG embedding 不断言为 0；current_tally era=source_E（兼容复用）。未以任何模拟注入冒充真实服务，未把 replay 计入准确率。"
+  },
+  {
+   "id": "R3-C16",
+   "name": "publication_scan / security_scan 绑定",
+   "result": "pass",
+   "evidence": "publication_scan.report_binding 实算核验：execution_report.json=7415f7d4…（=当前实算）、execution_report.md=4206dc51…（=当前实算）；不绑定扫描文件自身（无自指）；pre_scan_binding security_scan.json=30d0e285…（=当前 227B 文件实算）；artifact_index 中 'security_scan.json@pre' 键名为带后缀标签、其 path 字段指向真实存在文件且 sha/bytes 一致（非缺失条目）。"
+  },
+  {
+   "id": "R3-C17",
+   "name": "报告 JSON/MD 同源一致",
+   "result": "pass",
+   "evidence": "execution_report.md（4206dc51…，4894B）由 gen_report_v4.py（ccf6a6d1…，实算一致）自同一 JSON 机械生成；版本号/era 表/测试计数（107=59+48）/replay verdict/钉定值逐项一致；『本 MD 同源机械生成；权威=JSON』如实声明。"
+  },
+  {
+   "id": "R3-C18",
+   "name": "遗留非阻断项状态盘点（不静默丢项）",
+   "result": "pass",
+   "evidence": "review-2 N1（trace 无逐跑源 SHA）→已修复并实测（R3-C11）；N7（attempt_counter 实例累计）→已修复并实测（R3-C10）；N2/N8 当前源仍在，沿承为 RN2/RN3 如实列示；N4 报告 residual_risks 已保留（RN4）；N5/N6 报告已文档化（counts_split/rule_shortcut 恒 0 说明）。无未关闭真实问题被删除。"
+  }
+ ],
+ "reuse_and_run_discipline": {
+  "sha_reuse": "未变证据（02 层/契约/KB/cases/prompts/M4 客户端 + review-2 探针产物）逐件 SHA 复核一致后复用其既有 check 结论；未重复全仓遍历或无关远端调用。",
+  "new_runs_this_review": "仅离线：本审批独立探针（35 过/0 败）、作者 replay 脚本复跑（字节一致）、107 测试套件复跑（OK，exit 0）。零真实模型/SQL/RAG 调用。",
+  "not_done": "未重跑作者真实 NL 两链（无需：源 F 未触 prompt/模型/SQL/业务分支，root 免重跑条件经差异面核实成立）；未读 acceptance；未验证并发共享实例安全（无人主张）；未开始 04。"
+ },
+ "fingerprints": {
+  "docs/implementation/M5-03/execution_report.json": "7415f7d4b5b040523e10296265b66fae48b300095ce0f8f87f87fd6ad40882dc",
+  "docs/implementation/M5-03/execution_report.md": "4206dc51c36c22663ae1705c78a6b2127b60c132175b765aec3fbb6667fda9c1",
+  "docs/implementation/M5-03/publication_scan.json": "0674422047e7ca3289f073a2674a8a86a6c4219f562800abc91134f52790feef",
+  "docs/implementation/M5-03/security_scan.json": "30d0e2851d317daa02a67dcffc962c96b3b1cc2fbb97a92e8decd4ebc167ab98",
+  "docs/implementation/M5-03/protocol_assessment.json": "0b73e652c3b08791e0cee889a213f56db623db98bc3bfc359d5cf732ba0db0ce",
+  "docs/implementation/M5-03/tools/gen_report_v4.py": "ccf6a6d1d22f6c876954c12d08a1e6668d994d0226d5a5f3d172e7545e6cfd21",
+  "docs/implementation/reviews/history/M5-03_review_2.json": "a708fc921f623e2e8e2845a3d06f9348572ee3b207941d62f20f0fbc796b8022",
+  "docs/implementation/reviews/history/M5-03_review_2.md": "b90b2785253e50be48fc51b0c90506f92ac9794f32d554aa42e920e52f034b24",
+  "agent/commerce/planner.py": "795e39612738c06f401c1b4c782534f9d8bb24f43771d61ae8533519764227fe",
+  "services/commerce_model.py": "24b5dd73d57b3cd2d033cb0adf3db0681607510dc122228e8dab180be92dd43e",
+  "agent/commerce/schemas.py": "883c44ef5586ef4c2438849350d7b8b4aa76e92fc17f25479a890fa592768022",
+  "agent/commerce/__init__.py": "d33bf8e1777a76dd379bdb4fc98304a2f10521f951ba419c489e0e682fe6499f",
+  "prompt/commerce/planner_system.md": "3dc0aa1ac9607b75521341374c9ab6027c25fcfee632b2e4db4a2ce5095fb8f3",
+  "scripts/smoke/commerce_question.py": "be380cb17956cdea1772eb4033c5a4afb69f3fa7ae659a07a7504fce2e39183b",
+  "tests/commerce/test_planner_flow.py": "193c1a9291e982619f26796898a236d4eacd59718b8d6a5c73ab12cbbeb72140",
+  "tests/commerce/test_planner_schemas.py": "f2b7c274c319e5a11e815a9d75f26f149dc3e0328942aba2ee31bfe7e0442a08",
+  "services/m4_llm_client.py": "f259eb13335950bb291758a257d65ed312abdd8d092d4e414d006eabf14e4b51",
+  "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+  "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+  "services/m4_query_filters.py": "a62bf718f409d3c0e72e23cb34eb2a2018250e8dbc05dc9d9cfc26b7c7e8649c",
+  "config/contracts/commerce_m5/query_plan.contract.json": "24bd0c91f3a64fb9acbf669d1935340237882d38ba2635714861f11699709041",
+  "evaluation/commerce/cases/development/cases.json": "734546961765a714596030cddf893f72d0ea4f956ec41366bcd12511af889d51",
+  "prompt/prompts.yml": "bcb312815256ad4381336efd0fc96756ac0edcfd8ab5eb0f35f06a25044d5e97",
+  "docs/implementation/M5-03/superseded/review2/execution_report.v1.json": "1bba06dd8c76a2f962f909c3adec13e72f3b5d70f1047ed9cac0b6dabefc7acc",
+  "docs/implementation/M5-03/superseded/datewindow/execution_report.v2.json": "a0c1cf7d112968f8f61e07e91016486d6f114305a629e8722e86cc75aaf291e1",
+  "docs/implementation/M5-03/superseded/date-markers/execution_report.v3.json": "8e34dbe33980a98de175c8708870e7d04daa83d247828346ac4d18fad8a9e12f",
+  "docs/implementation/M5-03/superseded/date-markers/commerce_planner.sourceE.py": "b97f78591b74d8e940c5f53cf10962c0380dec50e513df6a8649e83ecf8cc9cc",
+  "docs/implementation/M5-03/superseded/datewindow/commerce_planner.sourceD.py": "72b93c6e2274bc1c5a0c26a7e125bd3bf5ba7d65e488e2b536b955c13eb8cf17",
+  "Temp/m5_date_marker_probe/result.json": "1baa723cba156518837823af5483d165ff8db6e69a372063922d5b294581e970",
+  "Temp/m5_date_anchor_audit/audit.json": "76085eae192173bcb96ecf2995c19a7b5c3cfb7370440ab894570511a7b64440",
+  "Temp/m5_date_anchor_audit/result.json": "90245270d7f75da6fa2e59edb2135cce5e36b6141106d6760c4fc13761ab05d4",
+  "Temp/m5_03_runs/turn5_source_E/DEV-M-01_exec/run/report.json": "511056f040882a2fcdb8ec858d74e0fb60c2ffd70653ac6204a5b3e8b5490433",
+  "Temp/m5_03_runs/turn5_source_E/DEV-M-01_exec/planner_trace.json": "1706db877bd2ff853fcf2acd00e61b717052f1023761a13bb5305a38142b731e",
+  "Temp/m5_03_runs/turn5_source_E/DEV-L-halfopen_window_exec/plan.json": "6f6a822c4d766dd1fd64fd4f3e6af6c8ba424635a30f300e5b6944fd3a99a4bf",
+  "Temp/m5_03_runs/turn5_source_E/DEV-L-halfopen_window_exec/run/report.json": "42448aef931f9d9697133bd26bac6eaff876d15c6b36ba6df05f275b2195b905",
+  "Temp/m5_03_runs/turn5_source_E/DEV-L-halfopen_window_exec/planner_trace.json": "e552e587449858403ce05a5c8f03e03665d98836ab264cb9c455cf5b7c68849a",
+  "Temp/m5_03_work/date_markers/replay_sourceF.json": "c14af7c85a109bc32bd8b0c95b04776dca3e4e6a1121dfd369d4bbd397dc4400",
+  "Temp/m5_03_work/date_markers/replay_sourceF.py": "4b58ceb2a139abba9d5a24528bd93e77cdb0dcd98056d7b6b48e44238380474e",
+  "Temp/m5_03_work/datewindow/repro_sourceD.json": "0f0d400e4569a73fe66b2bd80b38602b732d156d2d33fc8ab7035f6fd75b6cc6",
+  "docs/implementation/runtime/M5-03_pro_review_dispatch.json": "e187a59aa591b7cf472652744992f06d2ff6848f23ff4b62d16d71bc0aed4ffd",
+  "docs/implementation/runtime/M5-03_flash_rereview3_unavailable.json": "580dd4ad8a0a9c6ec8c34333b55639638ca5d975c34472141177614f9eb20f51",
+  "Temp/m5_03_pro_review3/probe_review3.py": "cfce8685586872a6b72f79ca7bf64d7ad9c636521868d63ed9789248ad2a9b9b",
+  "Temp/m5_03_pro_review3/probe_results.json": "27de565e3ee15d6dbf5531ef5b3f14dadf2608a72a6f2b15076c638f2471f7ae",
+  "Temp/m5_03_pro_review3/replay_author_saved.json": "c14af7c85a109bc32bd8b0c95b04776dca3e4e6a1121dfd369d4bbd397dc4400"
+ },
+ "fingerprint_verification": "生成后逐项机械循环校验：每值 64 位十六进制且等于该路径当前 ReadAllBytes→sha256 实算（核对数量见 fingerprint_check_count；校验器=Temp/m5_03_pro_review3/verify_fingerprints.py）。"
+}

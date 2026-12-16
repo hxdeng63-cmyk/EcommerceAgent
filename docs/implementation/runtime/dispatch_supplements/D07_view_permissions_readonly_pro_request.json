@@ -1,0 +1,17 @@
+{
+  "name": "dsh_session_prompt",
+  "arguments": {
+    "session": "session-86b6899c-b980-44b9-a3c4-14d926e65792",
+    "task": "只读前置调研（D07仍未执行，G2未通过；不接SQL Agent/不写任何产品代码）。你之前transform Temp实现已结束且已集成。主pro当前做D06真实B发布回退。请并行确认pinned Doris4.1.5对跨DB视图的最小只读权限，防D07错误放宽app权限。你不是审批者，不改GRANT/用户/配置/数据/warehouse/源码/reviews/global，不派子agent。只写系统Temp D07_view_permissions_readonly.json/.md。\n优先官方Apache Doris4.1.5文档/对应tag源码（浏览/搜索若可用只用primary docs/source；保存链接/版本/引用少量，别用第三方帖子作结论），必要参考本地pinned镜像/实库只读结果。核心问题：commerce_app以后仅授予commerce_dw批准的ADS/DWS view SELECT，是否无需额外grant底层commerce_dw_cand_g*/物理表？Doris VIEW是否definer语义/展开权限？SHOW CREATE VIEW/SHOW FULL COLUMNS可否由SELECT-only app做，安全查询metadata还需什么具体权限？不要把SELECT VERSION()=5.7.99当引擎版本，实际4.1.5。\n可用独立进程只读当前D06发布状态，gate=open时用ignored项目Doris app凭据（只取所需键到内存，零打印值/完整.env/命令）做最小只读权限探针：SELECT COUNT(*) FROM commerce_dw.dws_sales_monthly；直接candidate某base SELECT COUNT作为对照（只记allowed/denied/errorcode，不输出行/凭据）；SHOW CREATE VIEW/SHOW FULL COLUMNS当前允许view，只保存许可布尔/字段数/DDL hash不整段输出。当前app历史授权仍commerce_dw.*，不能声称已经最小grant：明示“尚未收窄，需D07正式授权后再验证”；候选db当前pointer读physical_db，无需随意猜库名。若gateclosed跳过live探针而写限制，不读取切换混态。禁止StreamLoad/真实写权限尝试/变更授权。无需MySQL/RAGFlow/LLM连接。\n输出给root约1页建议，scope=primary-source/read-only research, not G2/D07 approval；直接官方出处与实际观察/推断分开，若官方资料不可达如实，以实际只读探针结论限定范围。Temp文件实际hash/最简摘要最终返回，结束回合。",
+    "wait_seconds": 120,
+    "handoff": false
+  },
+  "timeout_ms": 180000,
+  "output_fields": [
+    "sessionId",
+    "delivered",
+    "done",
+    "waitedSeconds",
+    "error"
+  ]
+}

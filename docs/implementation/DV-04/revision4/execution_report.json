@@ -1,0 +1,149 @@
+{
+ "stage": "DV-04",
+ "revision": 4,
+ "title": "DV-04 revision4：CLI 生产路径闭合 + 写边界绑定 + 双绑定真实读取 + Mihomo 持久治理（部分）",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "identity_correction": {
+  "issue": "revision3 报告（docs/implementation/DV-04/revision3/execution_report.json，已归档停写）的 provider/model 字段沿用了 revision2 头部的 deepseek-account/deepseek-v4-pro——系恢复会话复制头所致，非本机事实。",
+  "correction": "本会话原生身份 = provider yijing / model glm-5.3。",
+  "receipt": "DSH 会话存储记录 C:\\Users\\Administrator\\.dsh\\storages\\session_projcache\\sessions\\session-5cb03aa6-a334-4544-8668-8f3db16b5a6b.json（仓库外私有路径）内 provider/model 字段 = yijing/glm-5.3，与运行时声明一致。",
+  "old_report_untouched": true
+ },
+ "actual_turn": {
+  "value": 2,
+  "basis": "本会话（session-5cb03aa6…）第 2 个实际回合（revision3 为 actual1）。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "full_project_complete": false,
+ "production_switch_executed": false,
+ "root_pre_review": {
+  "see": "docs/implementation/runtime/DV-04_cli_pre_review_findings.json（root 静态预检存档；非独立 Flash 审批）",
+  "dispositions": {
+   "DV-04-CLI-PRE-1 生产入口缺失": "closed——status/publish/recover/rollback 全部支持 --mode production（可解析、常量固定校验、setup 拒 production）；受控测试 + 真实演练闭环；本回合未执行真实生产写入（按授权）",
+   "DV-04-CLI-PRE-2 TOCTOU/身份": "closed——expected-active/plan-hash 下沉 release_ext 写边界（同一连接 cur0 + 同一将执行 plan + 命名空间操作锁）；recover/rollback 强制 --expected-epoch/--expected-target + state/mode 门；错值零残留拒绝实证",
+   "DV-04-CLI-PRE-3 journal 共存审计": "closed——见 audit.journal_coexistence"
+  }
+ },
+ "source_freeze": {
+  "etl/dwd_rep_d04/dv04_cli.py": {
+   "disposition": "演进（PRE-1/PRE-2：--mode 全覆盖、生产常量固定、写边界委托 RX、身份参数强制）",
+   "sha256": "见 evidence_manifest"
+  },
+  "etl/dwd_rep_d04/release_ext.py": {
+   "disposition": "演进（root 预授权范围：deterministic_plan_hash/current_active_dv 权威化、_op_lock、_assert_journal_identity、backup_old_bytes state_pre、publish/rollback/recover impl+带锁公开包装）",
+   "sha256": "见 evidence_manifest"
+  },
+  "tests/etl/test_dv04_cli_production.py": {
+   "disposition": "新增（15 项 hermetic 受控测试）"
+  },
+  "etl/dwd_rep_d04/dv04_binding.py": "未改（沿用 revision2 字节）",
+  "etl/dwd_rep_d04/dv04_read_adapter.py": "未改（沿用 revision2 字节；本轮前提A直接复用其 kb_query/kb_load_state）",
+  "tests/etl/test_dv04_binding.py": "未改",
+  "tests/etl/test_dv03_release_ext.py": "未改（release_ext 演进后回归通过）",
+  "others": "他人未提交变更（agent/llm.py、api/server.py、prompt/prompts.yml、tools/db_tools.py、tools/ragflow_tools.py）零触碰零回滚零覆盖"
+ },
+ "regression": {
+  "unittest": "tests.etl.test_dv03_release_ext + tests.etl.test_dv04_binding + tests.etl.test_dv04_cli_production → 53/53 OK（.venv 3.12.2）",
+  "real_sql_scope": "真实 SQL 仅 DV-04 自有命名空间（commerce_dw_dv04_rehearsal 写、候选/生产 SELECT/SHOW 只读）；未重放任何 setup 写库脚本；完整 48 例未跑（按约定集中发布候选节点）"
+ },
+ "write_boundary_binding": {
+  "design": "publish：expected-active 在写连接（cur0）实查先于任何状态写入；expected-plan-hash 以将执行的同一 plan 复算比对；计划取数先于 gate 关闭（拒绝零残留）。recover/rollback：无锁前置身份校验（拒绝时生产目录零足迹）+ 锁内 impl 复核（双检）。操作锁：state_dir/operation.lock 单字节范围锁（msvcrt；进程死亡自动释放，无 stale-lock 死锁）；publish 内部回退走 _rollback_impl 不重复加锁。",
+  "empirical": {
+   "wrong_plan_hash_refusal": "REFUSED 计划 hash 漂移（写边界）+ 零残留（无新 epoch 目录、gate/journal/pointer 字节不变）——Temp/dv_author/DV-04/revision4/production_mode_drill.json",
+   "wrong_epoch_refusal": "REFUSED journal epoch=1 != expected 999（ABA 守卫）",
+   "oplock": "持锁期间第二 acquire → ReleaseExtError（tests TestOpLock）；身份拒绝不创建锁文件（生产零足迹）"
+  }
+ },
+ "prerequisite_A_dual_binding_real_read": {
+  "status": "closed",
+  "adapter_disclosure": "dv04_read_adapter.kb_query（revision2 已签模块，本轮未改）：构造 CK.CommerceKnowledge(rf=rf)（生产路径 load_state——生产 KB 当前 released，构造合法）后以私有 state 覆盖 pointer/manifest/state 三属性，再调用**原 query 方法**（真实 rf.retrieve /retrieval）；kb_load_state 为 path-parameterized 复刻三方一致判据（判据逐条对应原函数）。无猴补全局、无既有 reader 改动。",
+  "new_binding": {
+   "drive": "新 CLI 真实发布：preflight → publish --execute --expected-active=b1bc516f… --expected-plan-hash=76ccd6eb…（rehearsal plan_hash）→ released epoch=3，verify 全绿（含 index_800_content_sha_equal_active / diag_alias / metrics_equal）",
+   "kb": "seq=5 / data_version=514423729791… / manifest_sha256=da00a4a3…；kb_query 5 entries（top=metric:m4:m16_order_bad_review_rate sim=0.4908，含真实 source_path）",
+   "m4_gates": "corpus 8c3f3c83/seq2；index 132d8670/seq3（原函数直调，d6_snapshot=新 pointer）",
+   "review_retrieval": "3 chunks（document_id 7e647675…/01e06e0e…/c0bf9e78…，sim≈0.2796/0.2795/0.2790）",
+   "sql_context": "commerce_dw_dv04_rehearsal.m4_v_review_evidence：800 行；行级 index_version=b80e9cc0 ×800、index_data_version=9b660bc6（内容身份在**新发布身份**下经真实读者稳定——F4 契约实证）"
+  },
+  "old_binding": {
+   "drive": "rollback --execute --expected-epoch 3 --expected-target commerce_dw_cand_g514423729791 → rolled_back（8 视图按备份还原）",
+   "kb": "seq=4 / data_version=b1bc516f… / manifest_sha256=6fc93719…；kb_query 5 entries（同 entry_id 集，sim 一致）",
+   "m4_gates": "corpus 9b660bc6/seq1；index b80e9cc0/seq2",
+   "review_retrieval": "3 chunks（同 document_id 集）",
+   "sql_context": "生产 commerce_dw.m4_v_review_evidence（只读 SELECT）：800 行；b80e9cc0 ×800"
+  },
+  "assertions": "新绑定断言（seq=5/514423…/index 132d8670/entries>0/chunks>0）与旧绑定断言（seq=4/b1bc516f…/index b80e9cc0/entries>0/chunks>0）全部通过；evidence=Temp/dv_author/DV-04/revision4/dual_binding_drill.json"
+ },
+ "prerequisite_B_mihomo_governance": {
+  "status": "partial_host_side_durable_container_runtime_fallback",
+  "achieved": {
+   "discovery": "Clash Verge Rev（mihomo 内核 PID4456，-f clash-verge.yaml；TUN+global+fake-ip；external-controller 仅命名管道 \\\\.\\pipe\\verge-mihomo；dns_config.yaml 覆盖未启用——运行时 dns 段无 filter/nameserver）",
+   "minimal_patch": "运行时配置 dns 段字节级追加 3 字段（default-nameserver 223.5.5.5/223.6.6.6、nameserver doh.pub/dns.alidns DoH、fake-ip-filter=[api.siliconflow.cn, api.siliconflow.cn.lan]——.lan 形态为本机 Windows/路由器搜索域污染实测形态）；不改 mode/端口/TUN/SSRF 守卫/其它域名",
+   "backup": "C:\\Users\\Administrator\\AppData\\Roaming\\io.github.clash-verge-rev.clash-verge-rev\\clash-verge.yaml.dv04bak（109006 字节，sha256=166cd818…，仓库外私有位置）；补丁链 5f79dd1c…→fe696a96…",
+   "hot_reload": "命名管道 PUT /configs?force=true → HTTP 204（两次）；fake-ip 缓存 POST /cache/fakeip/flush → 204。无进程重启。",
+   "verified": "host 侧精确名→真实公网 IP（8.133.255.105/47.100.67.98/47.117.38.205/47.117.173.229）；www.google.com/www.baidu.com 仍 fake-ip（无全局行为变化）；google 经代理 204（代理健康零回归）"
+  },
+  "blocked": {
+   "finding": "容器侧（Docker 内嵌 DNS → host 转发链）仍对精确名分配 fake-ip（新轮换 198.18.0.4/.5，canonical 却走真实解析）——mihomo TUN 劫持路径在热加载后不消费 fake-ip-filter（监听器 198.18.0.2 消费、劫持路径不消费；.lan 形态已被 filter 放行而精确名未）。",
+   "durable_fix_requires": "mihomo 内核重启（Clash Verge 重启内核/整机重启）使 TUN 劫持路径重建后读取已打补丁配置——本轮授权禁止重启，未执行。可审操作：①用户择时重启 Clash Verge 内核；②验证容器 getent 返回真实公网 IP；③移除容器 hosts 条目（恢复命令见下）；④复验 ab_check code=0。",
+   "fallback_state": "按授权回到已验证可用态：容器 /etc/hosts 条目 47.83.139.152 api.siliconflow.cn 重新应用（hosts sha=35441afd…），真实检索复验 code=0（Temp/…/revision4/ab_restored_state.json）",
+   "residual_risk": "①容器 hosts IP 为 ALB 公网 IP（DNS TTL 30-60s，可能轮换）；②mihomo 运行时配置为手工字节补丁，Verge 再生成（订阅更新/切换）会覆盖——重应用命令已固化；③dns_config.yaml 覆盖开关未启用（启用属更大 DNS 行为变更，未做）"
+  },
+  "restore_commands": {
+   "mihomo_config": "copy <配置目录>\\clash-verge.yaml.dv04bak <配置目录>\\clash-verge.yaml 后重放热加载（Temp/…/revision4/mihomo_patch.py 同型 PUT）",
+   "container_hosts": "cmd /c 'docker exec -i docker-ragflow-cpu-1 sh -c \"cat > /etc/hosts\" < Temp\\dv_author\\DV-04\\revision3\\ragflow_etc_hosts.backup'（还原无条目原字节，sha=83365360…）；重应用=fix_apply_hosts.sh"
+  }
+ },
+ "audit": {
+  "journal_coexistence": {
+   "read_gates": "旧 D06 读者（d06_release.read_release_state / assert_target_writable[DV-02 装载门] / doris_client.snapshot_versions）消费 pointer/gate/journal.state——扩展 journal 含同名字段，接管后兼容（state=released/open 场景语义一致；switching 期间 fail-closed 一致）。",
+   "custody": "生产 publish 接管 docs/implementation/D06/release_journal.json 前，原字节经 backup_old_bytes.state_pre 在**任何状态写入之前**捕获入 epoch 备份（受控演练实证 journal sha=播种字节 621c216b…、gate sha 一致；gate 预载路径修复后同样逐字节一致）。回退不回写 journal（状态机需保留操作记录）；旧 D06 journal 字节可经 state_pre 审计/人工恢复。",
+   "plan_consumes_released_state": "生产只读 preflight（2026-12-14 实测）：消费真实 D06 active pointer（b1bc516f…/gb1bc516f_r01）+ 真实 commerce_dw 视图定义 → plan_hash=9edc73b6…（与 revision2 生产 preflight 一致）→ 生产命令计划可消费现有已发布态；writes=none。"
+  },
+  "index_map_compatibility": {
+   "real_reader_check": "生产 commerce_dw.m4_v_review_evidence vs 候选 commerce_dw_cand_g514423729791.m4_v_review_evidence（真实读者口径 SELECT 全 800 行内容 sha）：800:b1122c09… 两侧相等——库内 index map 旧内容身份与新发布身份经真实读者兼容（行级 b80e9cc0 在新旧绑定下均稳定，见前提A sql_context）。",
+   "retrieval_reuse": "revision3 真实检索证据（postfix_verification.json：M4 dataset 800/800、embedding_model=BAAI/bge-m3@yijd@SILICONFLOW、命中 m4r_rk_* 真实来源）本轮复用——dataset/doc/chunk 零变更（kb_content_binding_sha256=00068f18… 不变、doc_id_map_sha256=a530e2b3… 不变），无需重嵌/复跑。"
+  }
+ },
+ "production_entry_status": {
+  "implemented": "preflight/status/publish/recover/rollback 的 production 模式全部实现；固定常量校验；默认只读 + 显式 --execute。",
+  "controlled_testing": "①hermetic 单测 15 项（含生产入口门控/常量覆盖拒绝/身份守卫/锁互斥/state_pre 取证）；②production 模式真实演练（Namespace(mode=production) + DV-04 自有视图库 + 临时根）：错 hash 零残留拒绝→正确 expectations 全链发布（mode=production epoch1 released，metrics_equal）→错 epoch ABA 拒绝→正确身份回退（pointer 字节还原）。",
+  "not_executed_this_round": "对真实生产对象（commerce_dw 视图 / knowledge/generated / D06 状态）的 publish/recover/rollback 执行——按本回合授权禁止；接口已具备，命令与实测参数见 switch_objects.md §1。",
+  "fixture_vs_production_statement": "受控演练使用 mode=production + 演练视图库 + 临时文件根——生产**语义路径**实测；真实生产视图库/文件根写入未执行，不以受控 fixture 冒称生产实测。"
+ },
+ "reused_vs_executed": {
+  "reused_by_sha_reference": [
+   "revision3 全部证据（检索复通/根因定位/ab 因果）与 revision2 全部工件（原字节未改）",
+   "dv04_read_adapter.kb_query/kb_load_state（revision2 签收模块，未改）",
+   "M4/KB 远端 dataset 与内容（零重嵌零重写：content_binding 00068f18…/doc_id_map a530e2b3… 不变）",
+   "revision3 归档 manifest（用户给定 sha b40fd486…；revision3 停写后只读未复验）"
+  ],
+  "executed_this_round": [
+   "root 预检 findings 存档；dv04_cli/release_ext 演进；15 项新单测 + 53/53 回归",
+   "production 模式受控演练（错值零残留/ABA/托管链）",
+   "新 CLI 真实 rehearsal 发布(epoch3)+身份锁定回退 + 新旧绑定双态真实读取（KB 口径+评论检索+m4 读门+SQL 行级身份）",
+   "index map 生产 vs 候选真实读者内容 sha 相等审计",
+   "生产只读 preflight（参数提取）；Mihomo 最小补丁+热加载+fake-ip 缓存清+双侧验证+回落"
+  ]
+ },
+ "blocking_findings": [
+  {
+   "id": "DV-04-R4-BLOCK-1",
+   "finding": "容器侧 embedding DNS 依赖仍为运行时 hosts 条目（可轮换 ALB IP、不跨容器重建）；无重启的持久治理已到边界",
+   "detail": "mihomo fake-ip-filter 已热加载并持久化于运行时配置（host 侧真实解析实证），但 TUN 劫持路径热加载后不消费 filter（容器仍获 fake-ip）。持久闭合需内核重启（超出本轮授权）；回落态真实检索可用（code=0）。",
+   "resolved_this_round": false,
+   "scope": "不阻塞 DV-04 本轮验收（真实检索/双绑定/CLI 证据齐全且可复跑）；Flash 复核如遇容器重建/IP 轮换，按 prerequisite_B.restore_commands 重应用或按 blocked.durable_fix_requires 走重启治理。"
+  }
+ ],
+ "not_blocking_notes": [
+  "生产切换执行本身仍按阶段门控等 root 已审计划/执行许可（非本轮缺陷；入口+参数+守卫已就绪）",
+  "mihomo 运行时配置手工补丁可能被 Verge 再生成覆盖（重应用命令已固化）；dns_config.yaml 覆盖开关未启用（更大变更，未做）"
+ ],
+ "evidence_manifest": "docs/implementation/DV-04/revision4/evidence_manifest.json（逐项实算核对，见 evidence_manifest_post_check.json）",
+ "handoff": "写完即停（stopped_writing=true）；交原 Flash session-a736fbed-11fa-490d-840c-f36d37b3afa3 独立审批。DV-04 三前提闭合状态：P2/P3 已闭合（rev2）；P1 真实检索运行态可用（rev3/rev4 复验）+ 双绑定真实读取闭合（本轮）；残余环境治理见 DV-04-R4-BLOCK-1。"
+}

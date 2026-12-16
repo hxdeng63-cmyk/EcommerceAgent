@@ -1,0 +1,132 @@
+{
+  "record_type": "U1-01 execution report (commerce capability bridge + persistent tasks + global dispatcher; delivery for independent review; not self-approved)",
+  "phase": "U1-01",
+  "phase_title": "业务能力桥接与持久任务",
+  "executor": {
+    "role": "实施A（原生DSH-pro live接替会话；本阶段唯一生产代码写入者）",
+    "session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+    "actual_turn": 3,
+    "session_turn_history": "本会话 turn1=U1-00交接ack、turn2=U1-00整合报告rev3（独立审批已过：U1-00_review.json=edfee454…，接替者已复核该文件与 prior_execution_report 6a9a4d94… 当前字节一致）、turn3=本报告",
+    "session_binding_source": "root 派发绑定+公开 turnBoundary（会话不自见自身 sessionId，不自造）",
+    "self_approval": false
+  },
+  "prior_state_verified": {
+    "u1_gate_baseline_turn_start": {"cmd": "python -X utf8 ops/dsh/u1_gate.py baseline", "exit_code": 0, "stdout": "{\"baseline\": \"pass\", \"protected_files\": 645}"},
+    "prior_approval": {"path": "docs/implementation/reviews/U1-00_review.json", "sha256": "edfee454cabbc024f6b0dfd3f5ac6e7968ac7be811e51741ac9da3c34c6ee224", "match": true},
+    "prior_execution_report": {"path": "docs/implementation/U1-00/execution_report.json", "sha256": "6a9a4d94887e060061426dbb890a2e130b54417154d900515c85c349179df5ae", "match": true},
+    "unchanged_prior_source_bindings": "root 绑定清单 27 项逐一实核（contract.py=7e4b8078…/legacy=abf325e8…/__init__=2aab9914…/U1-00 全部报告与证据/采用链/cases.json/validate_cases.py/review 链），MISMATCH_COUNT=0；source_evolution_authorizations=[]，本阶段对全部已批 U1 源零改动"
+  },
+  "deliverables": [
+    {"path": "services/unified_tasks.py", "sha256": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a", "bytes": 10048, "kind": "new", "summary": "UnifiedTaskSpace：每conversation独占冻结 TaskStore/EventStore/AtomicStore（namespace=构造期专属SQLite路径，重启不变）；links库持久五类ID父子映射+会话归属守卫require_owned；verified_result_ref（report_sha256实算）；构造期重启恢复 queued/running→interrupted 不重放"},
+    {"path": "services/unified_dispatcher.py", "sha256": "c6335026aca26b2de52c6ae383dcc2f54296f370665feb753ebc2a6719d1e820", "bytes": 19783, "kind": "new", "summary": "GlobalExecutionDispatcher：进程级共享容量2（=GLOBAL_GRAPH_CAPACITY 固定），worker.submit 前取许可；释放=PermitReleaseRule 双条件（包装runner在Worker池线程内实测进出 ∧ store实读∈EXECUTION_SETTLED，直接自 agent.unified.contract 导入，未改包导出）；未启动终态/提交异常独立安全释放；同会话turn FIFO（每会话至多1在途，全局提交序出队）；许可台账逐笔防泄漏/防双释放；每会话Worker惰性创建/闲置释放"},
+    {"path": "services/unified_commerce_adapter.py", "sha256": "0c8a0ebf1f6b7b2b9efbb4cea0f0b2d437cc4cbd372e2b8e90e37b7c04eb5310", "bytes": 8489, "kind": "new", "summary": "CommerceAnalysisCapability：submit/get/cancel/verified_result_ref；父层存user_utterance+resolved_question，后者经 worker.submit 原通道作 question_raw；去重唯一权威=TaskStore.create_or_reuse 三步零改动，复用路径零许可/零提交/零新SQL；调用线程仅入队（Graph全在Worker池线程，事件循环安全）；U1-02接缝预留 runner/planner_factory（production_runner_v3(planner=...) 公开缝，无未计费代理）"}
+  ],
+  "probes_and_evidence": [
+    {"path": "docs/implementation/U1-01/probes/probe_u1_01_core.py", "sha256": "c9815510bd9481835e7c75a759c8bb9cbb2c9854921c9af35c913b808487fb0f", "bytes": 24211, "kind": "probe_fixture", "summary": "27 checks 全过：T1两会话隔离/T2同会话复用/T3路径固定+旧M5并存/T4竞争≤2+FIFO+许可无泄漏/T5取消两路+不泄漏不双释放/T6两澄清收口后容量回归+挂起不被自动取消/T7重启interrupted不重放+awaiting不动/T8跨会话拒绝/T9事件库=同_system下commerce_events.sqlite/T10提交异常安全释放"},
+    {"path": "docs/implementation/U1-01/probes/probe_u1_01_real_bridge.py", "sha256": "2d9912e495a2179475d18faafd0bdfe4fce5fb2ddb0c29cfc6de1d23809beea4", "bytes": 9707, "kind": "probe_real", "summary": "真实桥接：真实 v3 planner LLM + 真实 Doris SQL 一次执行 + 同题复用 + 旧M5并存核验"},
+    {"path": "docs/implementation/U1-01/probes/evidence/core_result.json", "sha256": "b342c5ae7c6b9a1ff662d02b81d41c1fd7af83376e2a85fd8adb252d87da5b59", "bytes": 26157, "kind": "evidence", "summary": "fixture调度机制原始证据（27 checks、观测记录、许可台账、线程名、旧M5哈希前后）"},
+    {"path": "docs/implementation/U1-01/probes/evidence/real_bridge_result.json", "sha256": "626ae2bf5c353cf74758ef6d7bfc6cdc20dfcb1e6357739ed3f5663b7fca2a66", "bytes": 5034, "kind": "evidence", "summary": "真实执行原始证据（事件流/观测/台账/业务结果字段）"},
+    {"path": "docs/implementation/U1-01/probes/evidence/real_bridge_artifacts/ct_10420614167e4e4b_report.json", "sha256": "014a6ae7a66668650f5772b4574820b1e25f02ff1adf649747c0ef2502e250fe", "bytes": 3475, "kind": "real_artifact", "summary": "真实Graph Report（本轮绑定执行 ct_10420614167e4e4b）"},
+    {"path": "docs/implementation/U1-01/probes/evidence/real_bridge_artifacts/ct_10420614167e4e4b_report.md", "sha256": "fbc274012a1fc70e5f3081e3e5e8e406097ed83480a9759ec3c3bfdbd07a2529", "bytes": 1659, "kind": "real_artifact"},
+    {"path": "docs/implementation/U1-01/probes/evidence/real_bridge_artifacts/ct_10420614167e4e4b_plan.json", "sha256": "08ec03669561a56ee7d3911b6d92b8ca5501d7e587b77b7a211ad5ab36f87c11", "bytes": 828, "kind": "real_artifact"},
+    {"path": "docs/implementation/U1-01/probes/evidence/real_bridge_artifacts/ct_10420614167e4e4b_decision.json", "sha256": "36ee9c5919c91724d5fe556551d613539caa83ccd1841d571fc6433db99cfd50", "bytes": 1102, "kind": "real_artifact"},
+    {"path": "docs/implementation/U1-01/execution_report.json", "sha256": "SELF(本文件path-only不自指)", "bytes": null, "kind": "current_report"},
+    {"path": "docs/implementation/U1-01/execution_report.md", "sha256": "SELF_PAIR(path-only不自指)", "bytes": null, "kind": "current_report"}
+  ],
+  "commands": [
+    {"cmd": "python -X utf8 ops/dsh/u1_gate.py baseline", "exit_code": 0, "when": "turn开始前置核验", "stdout": "{\"baseline\": \"pass\", \"protected_files\": 645}"},
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-01/probes/probe_u1_01_core.py", "exit_code": 0, "checks": 27, "evidence": "probes/evidence/core_result.json", "iterations": "第1次 exit1(探针REPO路径层级错 parents[3]→[4])；第2次 exit1(unified_tasks.require_owned 缺 row_factory=sqlite3.Row→ValueError，生产模块缺陷当场修复)；第3次 exit1(释放时间字段UTC串vs单调钟比较TypeError，dispatcher 补 released_at_mono)；第4次 exit0 全过"},
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-01/probes/probe_u1_01_real_bridge.py", "exit_code": 0, "checks": 8, "evidence": "probes/evidence/real_bridge_result.json", "iterations": "第1次 业务执行已完成但证据写盘 TypeError(observation含space对象不可序列化)——该次业务成功但证据未落盘，如实计入尝试；第2次 wait_settled(误传不存在的poll_s形参)提前收场，业务尝试无效（探针缺陷非业务失败）；第3次 全过（report_sha=83f066c3…，temp目录被清理无留档）；第4次=最终绑定运行 全过且Report/plan/decision留档（report_sha=014a6ae7…）"},
+    {"cmd": "pwsh Get-FileHash 新文件与root绑定清单27项逐一实算", "exit_code": 0, "result": "MISMATCH_COUNT=0"}
+  ],
+  "real_bridge_result": {
+    "question": "2018年6月经营情况如何？",
+    "task_id": "ct_10420614167e4e4b",
+    "conversation_id": "conv_e3a80b3a8b62d6a560698b9d1cabdcf3",
+    "state": "succeeded",
+    "chain": "monthly_ops",
+    "plan_fingerprint": "e355ccbf19e79f784a9a84b7c9f5995e5f6902d407f0a4349bef9df951c240da",
+    "result_ref_at_execution": "<tmp>/conversations/conv_e3a80b3a8b62d6a560698b9d1cabdcf3/tasks/ct_10420614167e4e4b/report.json（temp已清理，等字节留档于 probes/evidence/real_bridge_artifacts/）",
+    "report_sha256": "014a6ae7a66668650f5772b4574820b1e25f02ff1adf649747c0ef2502e250fe",
+    "event_chain": ["task_created", "plan_ok", "sql_ok", "analysis_ok", "validate_ok", "report_ok", "task_succeeded"],
+    "elapsed_s": 12.2,
+    "runner_thread": "commerce-worker_0",
+    "permit_release": "execution_settled（runner退出∧持久succeeded）",
+    "reuse_check": {"outcome": "dedup_existing", "same_task_id": true, "events_unchanged": true, "acquires_unchanged": true, "new_sql": 0},
+    "old_m5_coexistence": "output/commerce/_system/commerce_tasks.sqlite 前后哈希一致，零触碰"
+  },
+  "task_book_evidence_mapping": {
+    "(a)两会话同规范化问句不同task_id各自绑定": "T1（含尾部空格规范化同键；各自 result_ref 路径+report_sha256 实算绑定）",
+    "(b)同会话重复resolved_question同task_id无新SQL": "T2（dedup_existing+零新事件/零新执行/零新许可）+ R2 真实复验（真实任务同题复用 events/acquires 不变）",
+    "(c)固定store路径/生命周期/与旧M5并存": "T3+R3（重开同路径；旧M5库哈希前后一致零触碰）",
+    "(d)竞争全局活跃≤2/FIFO/许可不泄漏": "T4（interval实测max_concurrent≤2、同会话起始序=提交序、每会话1在途、4acquire=4release、终态可用槽=2、无scheduler_error）",
+    "真实提交到Graph/Report": "R1（真实LLM+SQL全事件链至task_succeeded）",
+    "取消与interrupted": "T5（running置标志不提前释放；queued经cancel_terminal原子终态；running取消经cancel_check协作收口）+ T7（重启queued/running→interrupted不重放）+ T10（提交异常→interrupted不伪成功）",
+    "已存在任务按真实复用记录": "T2/R2（outcome=dedup_existing 如实记录，不当新SQL执行）"
+  },
+  "supplement_compliance": {
+    "R2_N7_direct_import": "PermitReleaseRule/EXECUTION_SETTLED 经 from agent.unified.contract import 使用；contract.py/__init__.py 字节零改动（root绑定实核一致）",
+    "N5_dedup_authority": "create_or_reuse 三步语义零改动；canonical_request_hash 仅作 body_hash 入参非第二套判断",
+    "clarification_release_regression": "T6：两个 awaiting_clarification 收口后许可各归位、第三提交成功；挂起状态不被自动取消/改写（禁假收口）",
+    "fifo_not_locked": "T6+TurnFifoRule.may_admit_next_reply 断言；澄清挂起不占FIFO",
+    "no_leak_no_double_release": "T5/T10+台账逐笔（release 均恰1次；submit异常/未启动终态独立安全释放路径）",
+    "dual_condition_closure": "包装runner在冻结Worker池线程内实测进出 + store实读双条件；未以单看数据库终态或runner回调冒称整个Worker退出（台账记录 runner_entered/exited/线程名/时刻）",
+    "system_dir_paired_stores": "T9：tasks/events 同 _system 目录；AtomicStore ATTACH 实际约定路径 commerce_events.sqlite（无 ev.sqlite 错配）",
+    "restart_interrupted_no_replay": "T7；completed上下文重启续接属U1-03，本阶段未冒称完成多轮功能",
+    "u1_02_seam_reserved": "runner/planner_factory 注入缝预留并文档化；经 production_runner_v3(planner=...)/build_v3_planner(model=...) 既有公开缝；未新增未计费Commerce聊天代理；未提前实现Supervisor/预算（U1-02范围）"
+  },
+  "classification": {
+    "real": ["R1 真实Graph执行（真实v3 planner LLM调用+真实Doris SQL+真实Report落盘，12.2s全事件链）", "R2 真实任务同题复用（零新SQL实证）", "R3/T3 旧M5库并存哈希核验", "gate baseline 645件", "全部SHA实算"],
+    "fixture": ["T1-T10 调度机制探针（脚本化runner/临时目录报告；冻结TaskStore/CommerceWorker/AtomicStore为真实已装源码零改动运行）", "T10 注入式 submit 失败（显式测试缝 submit_hook）"],
+    "historical_reuse": ["冻结 TaskStore/EventStore/AtomicStore/CommerceWorker/production_runner_v3/commerce_planner_policy_v3 全部零改动复用", "U1-00 契约常量与规则（GLOBAL_GRAPH_CAPACITY/PermitReleaseRule/TurnFifoRule/ID/路径函数）"],
+    "not_called": ["knowledge/research 能力（U1-02+）", "Supervisor/预算接线（U1-02）", "统一API/WebSocket（U1-05）", "澄清答复续接（U1-03）", "外网（真实模型/SQL为既有内网服务）"]
+  },
+  "failures_and_repairs": [
+    {"id": "F1", "what": "探针 REPO 路径层级错（parents[3]）ModuleNotFoundError", "fix": "parents[4]", "result": "resolved（探针缺陷）"},
+    {"id": "F2", "what": "unified_tasks.require_owned 链接库查询缺 row_factory=sqlite3.Row → ValueError", "fix": "四处连接补 row_factory", "result": "resolved（生产模块缺陷，探针首轮发现当场修复）"},
+    {"id": "F3", "what": "释放时刻（UTC串）与runner退出时刻（单调钟）比较 TypeError", "fix": "dispatcher 观测补 released_at_mono 单调字段", "result": "resolved"},
+    {"id": "F4", "what": "设计缺陷（运行前评审发现）：未派发任务被外部取消将走许可释放路径导致槽位超发", "fix": "sweep 增加 cancelled_before_dispatch 队列移除路径（不动槽位）", "result": "resolved"},
+    {"id": "F5", "what": "真实探针第1次：业务执行完成但证据写盘 TypeError（观测含space对象不可序列化）", "fix": "证据写盘前剥离不可序列化键；该次业务成功但证据未落盘，如实计入尝试分母", "result": "resolved"},
+    {"id": "F6", "what": "真实探针第2次：误传不存在的 poll_s 形参提前收场，业务尝试无效", "fix": "去掉形参；该次为探针缺陷非业务失败，如实记录", "result": "resolved"}
+  ],
+  "real_call_denominator": {
+    "graph_executions_attempted": 4,
+    "graph_executions_succeeded": 3,
+    "evidence_complete_runs": 2,
+    "note": "第1次业务成功但证据写盘失败（F5）；第2次探针缺陷提前收场（F6，非业务失败）；第3/4次业务成功且证据完整，最终绑定=第4次（report_sha=014a6ae7…）。真实失败0次；本轮无业务失败分母项（如有将如实保留）。"
+  },
+  "acceptance_gate_status": {
+    "meaning_note": "以下为接替者对当前字节的核验事实记录，供独立审查复核；不是阶段审批，不含任何自我pass宣称。",
+    "真实桥接成功": "pass（R1 真实LLM+SQL全链 succeeded；复用零新SQL）",
+    "ID可追溯": "pass（五类ID映射持久+归属守卫+T1 mapping断言）",
+    "全局并发FIFO同题去重与隔离经实际调度验证": "pass（T4/T1/T2/T6/T7 fixture 实测；复用语义另经真实任务 R2 复验）",
+    "无绕开持久层": "pass（全部执行经 create_or_reuse→dispatcher→worker.submit；适配层无直接 Graph 调用路径；复用零执行）"
+  },
+  "ownership_columns": {
+    "A_delivery": "本报告全部三项新模块+两探针+证据（接替者本阶段实现）",
+    "frozen_reuse": "TaskStore/EventStore/AtomicStore/CommerceWorker/production_runner_v3/contract 全部零改动（root绑定实核）",
+    "root_ledger": "零写入（u1_status/adoption/cases/reviews 未触碰）",
+    "others": "未回滚/覆盖任何人修改；本阶段无并行冲突面"
+  },
+  "constraints_respected": {
+    "no_git_commit_push": true,
+    "no_data_cleared": true,
+    "no_old_service_restart_or_stop": true,
+    "no_port_bound_this_stage": "未启动任何网络服务；仅进程内线程资源且全部 shutdown 可停止",
+    "no_dependency_upgrade": true,
+    "no_global_model_permission_plugin_config_change": true,
+    "no_secrets_or_private_analysis_read_or_output": true,
+    "no_frozen_file_or_case_or_review_or_ledger_edit": true,
+    "no_source_evolution": "source_evolution_authorizations=[]；全部已批U1源零改动（实核MISMATCH=0）",
+    "temp_cleanup": "探针临时目录成功后清理；真实Report等字节留档 evidence/real_bridge_artifacts/"
+  },
+  "unfinished_and_next": [
+    "U1-02：Supervisor+三能力+父子ToolPolicy生产类提升+预算接线（N1..N4/N6/R2-N7 接线）",
+    "U1-03：澄清答复真实续接与completed上下文重启（本阶段仅收口语义+回归）",
+    "U1-05/06：统一API/WS与聊天页；U1-07：48例执行对照冻结集"
+  ],
+  "ready_for_review": true,
+  "ready_for_review_note": "全部交付物与证据已落盘并绑定真实SHA；本状态仅为『可送独立审查』，不构成任何审查结论；不含任何需正式审批才能成立的自我pass",
+  "report_written_at_local": "2026-12-07T10:25:13+08:00",
+  "report_written_at_utc": "2026-12-07T02:25:13Z"
+}

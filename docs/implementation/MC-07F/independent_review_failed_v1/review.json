@@ -1,0 +1,505 @@
+{
+  "stage": "MC-07F",
+  "review_id": "MC-07F-review-1",
+  "verdict": "fail",
+  "reviewer_session": "session-c81703e8-ce92-46f6-961c-5dc4e3c10b33",
+  "actual_turn": 5,
+  "native_tier": "pro",
+  "provider": "yijing",
+  "model": "glm-5.4",
+  "separate_from_both_authors": true,
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "producer_actual_turn": 17,
+  "report_sha256": "1881d29a9380eb359cc9f97e3160bd57451d5288a9e6d0ad236a3496b5c984b2",
+  "stopped_manifest_sha256": "54d9f8d2fbb9ae1ff831a1e20b8f110ebf386889b5c74933c19c9d5ae55b3346",
+  "scope_sha256": "69e6f54961a83d022cce949bda901b5605bd02ec18001fc4ce81ebf2650a0f68",
+  "verdict_basis": "All six root pre-review concerns reproduced on the real code path (five as blocking): default-path per-turn verify bypass (SQL under closed gate), namespace-unaware alias rewriting with wrong-metric/wrong-window publications, grant validated without approval semantics (CLI activates with a scope file), marker loss migrating old sessions to 514, and CLI CAS lost update; freeze/immutability, old-store conservation, warm-cache owner guard, selector narrow API and launcher/ledger checks are clean",
+  "checks": [
+    {
+      "id": "C01",
+      "name": "reviewer identity turn5 SHA256 + fields",
+      "status": "pass",
+      "evidence": "6c2e1c88… match; session-c81703e8-ce92-46f6-961c-5dc4e3c10b33, actual_turn=5, native_tier=pro, yijing/glm-5.4, separate_from_both_authors=true"
+    },
+    {
+      "id": "C02",
+      "name": "independence / write domain",
+      "status": "pass_with_disclosure",
+      "evidence": "not either author; no dispatch/management tools; outputs under mc07f_pro_review_v1. Disclosure: running the author's isolation/assembly suites wrote 7 cold_*.json into the author's E BATCH (hardcoded BATCH path in the two test files bypasses MC07F_BATCH_DIR); content byte-identical to frozen SHAs (freeze 359/359 post-review, no drift); live alias db sha still == marker"
+    },
+    {
+      "id": "C03",
+      "name": "MC-07F anchors SHA256 (manifest/report/scope/root-concerns)",
+      "status": "pass",
+      "evidence": "54d9f8d2… 1881d29a… 69e6f549… 527f5f7a… match"
+    },
+    {
+      "id": "C04",
+      "name": "frozen batch 359 files",
+      "status": "pass",
+      "evidence": "359/359 pre and post review"
+    },
+    {
+      "id": "C05",
+      "name": "in-repo immutable witnesses 961",
+      "status": "pass",
+      "evidence": "961/961"
+    },
+    {
+      "id": "C06",
+      "name": "external witnesses 16",
+      "status": "pass",
+      "evidence": "16/16"
+    },
+    {
+      "id": "C07",
+      "name": "source_before (11 archives) + u3 ledger substitution",
+      "status": "pass",
+      "evidence": "11/11 archives == old SHA; current == frozen; 9 changed / 2 unchanged (adapter.py, context.py byte-identical to MC-07E final); u3_status.json 206811c7→20dcec0d authorized evolution: old bytes archived (MC-07E_adoption_source) and immutable map records new SHA; development_state_before manifest 0370ef43… match"
+    },
+    {
+      "id": "C08",
+      "name": "old store conservation (24 SQLite/sidecars) + frozen cutover marker",
+      "status": "pass",
+      "evidence": "24/24 archives == recorded == live (bytes hashed only, never opened); inventory 5 alias / 5 conv dirs / 4 turns / 0 bundle records; frozen marker sha fbd00b23… lists 5 conv ids + 5 alias convs, turns_total 4, bundle_records_total 0, real roots; live alias db sha == marker alias_db_sha256; inventory NOT re-run"
+    },
+    {
+      "id": "C09",
+      "name": "F-WARM-CACHE-OWNER",
+      "status": "pass",
+      "evidence": "_knowledge(): foreign warm identity refused both directions (KNOWLEDGE_OWNER_MISMATCH), None refused under kb514, owner identity allowed, legacy None ok; registry_summary uses static _registry_knowledge (no retrieval)"
+    },
+    {
+      "id": "C10",
+      "name": "selector pin_legacy_first narrow API",
+      "status": "pass",
+      "evidence": "legacy-only (kb514 refused PIN_NAMESPACE_INVALID per author test 25/25); first pin writes bundle/history only (turns DB not created); old listed unpinned conversation → legacy first pin with original b1bc tuple (probe marker.old_listed_unpinned)"
+    },
+    {
+      "id": "C11",
+      "name": "F-PER-TURN-VERIFY (root concern)",
+      "status": "fail_blocking",
+      "evidence": "default runtime path (ask→resolve_turn_snapshot(default_policy=True)) for an already-pinned kb514 conversation: unverified read_pin returns the record — gate closed → snapshot returned (verify_calls=0), manifest drift → returned, namespace invalid → returned; control old path refuses PIN_VERIFY_FAILED each time; REAL rt.ask under closed gate with no requested → state=succeeded, factory_built=1, 3 rows published on DW 514423729791; same with requested='kb514' → BUNDLE_NOT_READY before SQL (factory 0)"
+    },
+    {
+      "id": "C12",
+      "name": "F-ALIAS: legacy regression (root concern)",
+      "status": "fail_blocking",
+      "evidence": "legacy-pinned old conversation + previously supported phrase '2018-06 商品销售额' → classify now 'metric' (namespace-unaware; adapter unchanged) → task failed BundleNotReady DW_OWNER_MISMATCH (owner DW b1bc vs metric DW 514), 0 rows (alias_e2e.legacy_pin_phrase)"
+    },
+    {
+      "id": "C13",
+      "name": "F-ALIAS: semantics (root concern)",
+      "status": "fail_blocking",
+      "evidence": "real Doris under kb514 pin: 'M17 2018-06 差评率' executed as M16 (m16_order_bad_review_rate, 3 rows published); '2018-06-10至2018-06-12商品销售额' executed as whole June 2018 (window 2018-06-01..07-01, published); parse-level: '2018-05和2018-06 …' → first month only; 'M01 M02 …' → M01; 'sql=…'/'db=…'/'group=category' tokens erased before execution; positives: '2018-06 商品销售额'→M01 and '2018年6月 客单价'→M04 succeed with owner DW consistency"
+    },
+    {
+      "id": "C14",
+      "name": "F-GRANT-VALIDATION (root concern)",
+      "status": "fail_blocking",
+      "evidence": "load_policy accepts activation=active with root_grant {path: nonexistent, sha256: 'nothex'} (ACCEPTED; only empty/partial dicts refused); CLI cmd_activate ACTIVATES (rc 0, activation=active) with the scope JSON (a non-approval) as --root-grant; author's own test GRANT constant is the scope file; negatives: wrong sha → ROOT_GRANT_SHA_MISMATCH, dir/nonexistent/outside-repo → ROOT_GRANT_UNTRUSTED; status() root_approved binds grant sha to the canonical final-adoption filename but parses no approval semantics (static; final adoption absent today → not_started)"
+    },
+    {
+      "id": "C15",
+      "name": "F-MARKER-LOSS-AND-BINDING (root concern)",
+      "status": "fail_blocking",
+      "evidence": "policy active: old unpinned conversation listed in marker → legacy first pin (b1bc) ✓; marker deleted → old unpinned conversation treated as NEW → kb514 first pin (DW 514423729791); marker tampered (ids emptied) → kb514; config cutover_marker.sha256 ignored; marker roots/alias sha not validated; pinned conversations untouched"
+    },
+    {
+      "id": "C16",
+      "name": "F-CLI-CAS (root concern)",
+      "status": "fail_blocking",
+      "evidence": "two real processes on a C config copy (A: hash check passes then pauses; B: commits; A: continues) → both report ok, final note='written by A' (lost_update=True), tmp shared"
+    },
+    {
+      "id": "C17",
+      "name": "author suites re-run (MC07F_BATCH_DIR redirect to C; 20-metric skipped)",
+      "status": "partial",
+      "evidence": "54 ran: 49 pass (isolation 8, selector 25 incl. narrow API, assembly selected 11); 5 cutover tests not runnable from C: candidate config must be repo-internal (CONFIG_PATH_UNTRUSTED) and CLI marker must be under REPO (ValueError relative_to) — environment constraint of the design, not re-run against E"
+    },
+    {
+      "id": "C18",
+      "name": "launcher / port / ledger",
+      "status": "pass",
+      "evidence": "api/unified_ui_app.py is a real uvicorn launcher (127.0.0.1:8774, workers=1, selected_binding SHA check; not a stub); 8774 idle before and after; author ledger live/budget_counter_B.json model 7 / retrieve 3 with per-event timestamps; secret scan of ledger/summary files: no credential strings"
+    },
+    {
+      "id": "C19",
+      "name": "status truth",
+      "status": "pass_with_note",
+      "evidence": "real repo status: activation inactive, default_tuple_ok true, readonly_ready true, default_active_for_new_conversations false, root_approved false, candidate not_started, default_chat20_implemented false; repo config inactive with null grant/marker; MC-07F_final_default_adoption.json absent. Note: mixed turn = commerce failed + knowledge ok (not an overall success; M6-B5 parity remaining)"
+    },
+    {
+      "id": "C20",
+      "name": "root concern sub-item: author grant literal vs real scope SHA",
+      "status": "not_confirmed",
+      "evidence": "author live_qualification grant sha 69e6f549… == real scope SHA (match); the gap is that the scope file is not an approval at all (see C14)"
+    }
+  ],
+  "blocking_findings": [
+    {
+      "id": "F-B1",
+      "title": "Default runtime path skips per-turn strong verification for already-pinned kb514 conversations (gate/authority/manifest drift not re-verified before SQL)",
+      "where": "services/unified_runtime.py ask(): resolve_turn_snapshot(..., default_policy=(requested is None)); services/commerce_bundle_runtime.py resolve_turn_snapshot routes default_policy+requested=None to _resolve_default_policy, whose read_pin() returns the current record without verify (docstring claim '此处不会到达' is false)",
+      "observed": "probe per_turn_verify.json: default path returned the kb514 snapshot with verify_calls=0 under closed gate, manifest drift and invalid namespace (old path refuses PIN_VERIFY_FAILED); real rt.ask under closed gate executed SQL (factory_built=1) and published 3 rows on DW 514; author's every-turn test exercises only the old path (no default_policy)",
+      "violates": "已 pin 后下一 default turn gate/authority/index/KB/version 变坏必须强 verify 并在连接/模型前拒；首 pin 验证不能代替每 turn"
+    },
+    {
+      "id": "F-B2",
+      "title": "Alias normalization is namespace-unaware and silently rewrites explicit metric / window / params",
+      "where": "services/commerce_metric_entry.py classify/normalize_metric_question/entry_runner (adapter unchanged → DW guard fires for legacy owners)",
+      "observed": "legacy-pinned old conversation + '2018-06 商品销售额' → DW_OWNER_MISMATCH (previously legacy-supported phrase); under kb514: explicit 'M17 2018-06 差评率' executed and published as M16; '2018-06-10至2018-06-12商品销售额' executed as whole month; two-month question → first month only; multi-code collapsed; sql=/db=/group= tokens erased before execution",
+      "violates": "alias 真正端到端+语义：显式 M17 不能变 M16；日窗/跨月不能变全月/首月；多 code 不能化一；禁止字段不能被抹掉后执行默认数值；legacy 原支持句不能因全局 alias 改路"
+    },
+    {
+      "id": "F-B3",
+      "title": "Root grant is validated by non-empty fields (runtime) or by file-hash only (CLI); activation succeeds with a non-approval JSON",
+      "where": "services/commerce_default_bundle_policy.py load_policy (grant dict with any nonempty path/sha256); ops/unified/default_bundle_cutover.py cmd_activate (grant = any repo-internal file whose sha matches --expected-sha256; body never parsed); status() root_approved = filename+sha of canonical adoption file",
+      "observed": "load_policy ACCEPTED {path: docs/x/nope.json, sha256: nothex}; cmd_activate rc 0 with the scope JSON as grant (activation=active, root_grant.path=scope); author test GRANT constant = scope file",
+      "violates": "active root grant 必须验证文件存在+64hex+批准语义(stage/verdict/source/tuple/root scope)；CLI activate 对普通 repo JSON/假 hash/失败审批应拒；最终 approved 不能只靠文件名+sha"
+    },
+    {
+      "id": "F-B4",
+      "title": "Cutover marker loss/tamper migrates old unpinned conversations to kb514; config marker binding not consumed",
+      "where": "commerce_bundle_runtime.load_cutover_manifest/is_pre_cutover_conversation (existence + conversation_ids only); _resolve_default_policy",
+      "observed": "marker deleted or conversation_ids emptied → old unpinned conversation treated as new → kb514 first pin (DW 514); config cutover_marker.sha256/roots ignored; marker alias sha/roots unchecked",
+      "violates": "marker 缺失/内容或 SHA/roots 错/被二次 inventory 覆盖时旧无 pin 会话不得误转 514；marker 存在性与配置绑定 hash/真实 roots/稳定代际必须实际使用；无 marker 应 refuse 或批准空 marker"
+    },
+    {
+      "id": "F-B5",
+      "title": "CLI config CAS is a pre-write hash check without cross-process serialization; lost update reproduced",
+      "where": "ops/unified/default_bundle_cutover.py _cas_write_config (sha compare → shared .tmp → os.replace; no lock)",
+      "observed": "two processes: A passes hash check and pauses, B commits, A continues and overwrites; both report ok (lost_update=true)",
+      "violates": "并发提交必须原子 CAS：只一 success 其余 CAS 拒，不能 lost update / FileNotFound 假 CAS"
+    }
+  ],
+  "non_blocking_findings": [
+    {
+      "id": "F-N1",
+      "title": "status() final approval binds grant sha to the canonical adoption filename but never parses approval semantics (stage/verdict/scope/tuple) — a forged body at that path with matching sha would read as 'final' (static; not dynamically reproduced because the REPO mirror broke readonly_ready)",
+      "severity": "medium"
+    },
+    {
+      "id": "F-N2",
+      "title": "Formal tests still write into the author's E Temp BATCH: test_bundle_entry_isolation.py / test_metric_entry_assembly.py hardcode BATCH = REPO/Temp/mc_author/MC-07F/implementation for cold_*.json and mkdtemp roots (bypassing MC07F_BATCH_DIR); reviewer's run overwrote 7 frozen cold_*.json with byte-identical content",
+      "severity": "medium"
+    },
+    {
+      "id": "F-N3",
+      "title": "5 cutover tests require repo-internal candidate config and marker (CONFIG_PATH_UNTRUSTED; marker.relative_to(REPO) raises ValueError for external roots instead of a clean CUTOVER refusal) — candidate qualification cannot be exercised from outside the repo tree",
+      "severity": "medium"
+    },
+    {
+      "id": "F-N4",
+      "title": "r2 regression restoration partial: CAS switch/rollback ✓, every-turn re-verify (old path only) ✓, selector narrow API ✓; still absent: unpinned/pinned isolation, requested-via-API 400s, legacy-pin refusal, kb evidence provenance from pin",
+      "severity": "low"
+    },
+    {
+      "id": "F-N5",
+      "title": "Mixed turn is commerce-failed + knowledge-ok; report's 'B_real_knowledge_mixed_supervisor ok' must not be read as mixed commerce success (M6-B5 / RC parity remaining)",
+      "severity": "low"
+    },
+    {
+      "id": "F-N6",
+      "title": "cmd_inventory Windows pid liveness check is a no-op (only port 8774 is tested); report mentions PORT_CONFLICT fail-closed but unified_ui_app.py has no such string (binding SHA check present)",
+      "severity": "info"
+    },
+    {
+      "id": "F-N7",
+      "title": "Alias semantic risk beyond the violations: '订单数'→M02 (valid delivered orders) and '销售额'→M01 vs M05 payment; composite regex is a finite list",
+      "severity": "info"
+    },
+    {
+      "id": "F-N8",
+      "title": "Root concern sub-item not confirmed: author candidate grant literal == real scope SHA (69e6f549…)",
+      "severity": "info"
+    },
+    {
+      "id": "F-N9",
+      "title": "Carried: MC-07E non-blocking boundaries (coverage int→float, dispatch witness gaps, dedup of failed rows, DW guard only with bound snapshot) unchanged by SHA",
+      "severity": "info"
+    }
+  ],
+  "limitations": [
+    "Zero real model/RF calls by reviewer: both transports stubbed+counted, httpx send guarded in knowledge-less probes; real Doris read-only used for 5 metric executions (1 under closed gate, 4 alias); blockers were confirmed locally so no additional model/retrieve budget was spent",
+    "kb514 first-pin/alias/knowledge probes used the Temp released fixture (signed _NS); marker/default-policy probes used the real namespace read-only (verify_pin_strong/authoritative_tuple only, no retrieval); live API not started (8774 idle)",
+    "Policy-active runtime behaviour was driven by patching commerce_default_bundle_policy.load_policy to a C candidate config (pure-function patch, disclosed) because COMMERCE_DEFAULT_BUNDLE_POLICY requires a repo-internal path; CLI was exercised in-process with the CLI module's REPO patched to a C mirror (grant = copied scope JSON, marker = C)",
+    "Author's 5 cutover tests and the 20-metric test were not run under C (repo-internal constraints / budget); numeric backend, verifiers and the 20-metric Doris evidence are reused by SHA (adapter/context unchanged; metric_runner path unchanged except the alias wrapper)",
+    "Disclosure: reviewer's author-suite run wrote 7 cold_*.json into E (byte-identical to frozen SHAs) — a write into E caused by the tests' hardcoded BATCH path; no other E writes (all other outputs under C)",
+    "status() forged-adoption sub-case not dynamically reproduced (mirror broke readonly_ready); recorded as static"
+  ],
+  "implementation_approved": false,
+  "candidate_qualification_approved": false,
+  "default_activation": false,
+  "default_chat20_implemented": false,
+  "local_default_metric_coverage": "8/20",
+  "local_release_approved": false,
+  "full_project_complete": false,
+  "kb_published_by_this_batch": false,
+  "generated_at": "2026-12-15T18:27:11+08:00",
+  "generated_at_tz": "Asia/Shanghai",
+  "write_domain": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1",
+  "stopped_writing": true,
+  "fingerprints": [
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_stopped_manifest.json",
+      "sha256": "54d9f8d2fbb9ae1ff831a1e20b8f110ebf386889b5c74933c19c9d5ae55b3346"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_scope_and_ownership.json",
+      "sha256": "69e6f54961a83d022cce949bda901b5605bd02ec18001fc4ce81ebf2650a0f68"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\MC-07F\\implementation\\execution_report.json",
+      "sha256": "1881d29a9380eb359cc9f97e3160bd57451d5288a9e6d0ad236a3496b5c984b2"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC07F_ROOT_PRE_REVIEW_CONCERNS.json",
+      "sha256": "527f5f7a40f27aef8884bdc6ee9ffe83bf64caa1aa899e17b01445ece4fecfa7"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC07F_ROOT_METADATA_INVENTORY_CORRECTION.json",
+      "sha256": "adc3402327c37cc9ca1c29c54fcf48169ccdcc6afca4c153d1b32537f2da18ed"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_source_before\\manifest.json",
+      "sha256": "0cf4f51d5ef231be7d9101bc818a8337bf039f9169190e73abb794547d510305"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_development_state_before\\manifest.json",
+      "sha256": "0370ef43d3cc087dcc7f36ac73e93828cdd66348f2caf9688305a14cf2740479"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\config\\bundle\\default_bundle_policy_v1.json",
+      "sha256": "dab66fa126762f2c4be0da1e85314eef6421975de97d9f475a088b879e35d959"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\output\\unified\\_runtime\\default_bundle_cutover.json",
+      "sha256": "fbd00b2392d60587a02788b34c2f6003b48f06756d6c2d9a002536d1dab5d935"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\reviewer_identity_turn5.json",
+      "sha256": "6c2e1c889ee1307e011f6d7e720201cb3f63ac90ca5ed22d73aa0e62fb31dd12"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\commerce_bundle_runtime.py",
+      "sha256": "9d16ba7142a14e0d99feabb4cd94e354644facfe7b811facef19f6ba3929d2bb"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_source_before\\services\\commerce_bundle_runtime.py",
+      "sha256": "168d6dc6ba5fb2f1ba3c54845c7399a6041711eaa8baf030b1fb32d0c143820a"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\unified_runtime.py",
+      "sha256": "fc3476289d952a0962921f6d8b4ba2a2ed586dc90dda80154d6c4fafea362aaf"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_source_before\\services\\unified_runtime.py",
+      "sha256": "f831379984341d1752e7f92cc84c3aa68de69a69d0488688405c2dca64688020"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\api\\unified_router.py",
+      "sha256": "ef3980cf70d4d129bc6f052019d91be0918c328cb3f77a73ceabacf6f78ecc4a"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_source_before\\api\\unified_router.py",
+      "sha256": "25ce1aa5467b4c381af7050cd330cc94b85956f132d8a34e75314c8d70c39659"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\commerce_metric_entry.py",
+      "sha256": "4c934f87e0785bf23ff336a92f54f861b1200cd8bb7e945682ffdca7fee7bf4e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_source_before\\services\\commerce_metric_entry.py",
+      "sha256": "9d90f323784de71ee8c71a20f8ac16cb4cdf4a24687f35d4d719d28d6ccbd9ee"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\unified_commerce_adapter.py",
+      "sha256": "ee4ea5f363fe57cb661acd870d3c364ff486f95778d1a9fece3891737908448d"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_source_before\\services\\unified_commerce_adapter.py",
+      "sha256": "ee4ea5f363fe57cb661acd870d3c364ff486f95778d1a9fece3891737908448d"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\agent\\unified\\specialists.py",
+      "sha256": "7d057ff6df76b88011e9b455e99a683d4208161289958ae3b0a7d6b0799d9825"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_source_before\\agent\\unified\\specialists.py",
+      "sha256": "5220eaf61e4a8bc410ed07cd8b176be0f3c6dfa0ff781a2ab0aa303eb39232bf"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\agent\\unified\\context.py",
+      "sha256": "f35d30c6d8543d644e113ec11f88f8f425c69c88f39483ea183d659c031335e1"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_source_before\\agent\\unified\\context.py",
+      "sha256": "f35d30c6d8543d644e113ec11f88f8f425c69c88f39483ea183d659c031335e1"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\knowledge_bundle_selector.py",
+      "sha256": "93d71bbf6f3fc27c600d7f7f04b4567b2f7f59d1c4e34363db31e3e21d6129e7"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_source_before\\services\\knowledge_bundle_selector.py",
+      "sha256": "4686a14b9c3895b07fdd9dd71dbefafcd2c6564a33aa0311a0950924b24af23c"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\test_knowledge_bundle_selector.py",
+      "sha256": "d02ba115461dd80ddd0e5fbb1ca123af34d6825b1ea9b2770ce50ad80bb7621d"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_source_before\\tests\\test_knowledge_bundle_selector.py",
+      "sha256": "a34f967b30495e982666c0c2507f9e3291db88856b40502d3d94b90060ea7207"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\test_bundle_entry_isolation.py",
+      "sha256": "69fcd403253ae816b2ca178f595fc8df9f3441a49845c909159d58283545fa3b"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_source_before\\tests\\test_bundle_entry_isolation.py",
+      "sha256": "15eba1e1929d454b27be976d5af286b8dc11f5094f430db9929758333fb10a39"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\test_metric_entry_assembly.py",
+      "sha256": "4a60c4a4c5ebde9590dcc0b434a25633a5ba419cd93ffa2895b6eef586824cbf"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07F_source_before\\tests\\test_metric_entry_assembly.py",
+      "sha256": "60adbc202172c68e4260f323cd7693b1711929400538bede53d16adb6156077d"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\commerce_default_bundle_policy.py",
+      "sha256": "eee8c49959e2338be60acdfcb9cf6fc96f4d147748ce1993e0ba65d625649022"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\config\\bundle\\default_bundle_policy_v1.json",
+      "sha256": "dab66fa126762f2c4be0da1e85314eef6421975de97d9f475a088b879e35d959"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\test_default_bundle_cutover.py",
+      "sha256": "ce1de49f3f4a64a7e1f0a494edfbd6d9bd011891e2aade2e428e96b2a511f2f1"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\_bundle_testkit.py",
+      "sha256": "37dd6433bb317c973b7ddc8a51c11297b4db911c1b153444320be267b18ffbe5"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\ops\\unified\\default_bundle_cutover.py",
+      "sha256": "53a0692752cacd7f477fddd8a722641709634360ca35e276a3a3b0b03d78874a"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\unified_commerce_adapter.py",
+      "sha256": "ee4ea5f363fe57cb661acd870d3c364ff486f95778d1a9fece3891737908448d"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\agent\\unified\\context.py",
+      "sha256": "f35d30c6d8543d644e113ec11f88f8f425c69c88f39483ea183d659c031335e1"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\commerce_knowledge_v2.py",
+      "sha256": "72375a1349b66f24c8b262528a4dedad6b8ce56ca2f238cb7157b4b51be5a782"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\_bundle_testkit.py",
+      "sha256": "37dd6433bb317c973b7ddc8a51c11297b4db911c1b153444320be267b18ffbe5"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\api\\unified_ui_app.py",
+      "sha256": "a2dd229a95bc7b5549f1f539d3194c2ed5d2ef427aabb199c00ad9e19fa0a064"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\u3_status.json",
+      "sha256": "20dcec0d328ca707088a6d6e93e047626f0aadf71178181609a8fec3b704ccb5"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_adoption_source\\u3_status.json",
+      "sha256": "206811c76f385b625ea2f35914a4f84ec96d67e8839031ac881d019210d1b510"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\scripts\\rv_f.py",
+      "sha256": "77bbd8d6644c5f1da81b6dbe64b66a663402dd4051f517886b4f5c4d6403a559"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\scripts\\rv_f_grant2.py",
+      "sha256": "d096c697a8f7d63ef500fd77bd715b347e6417a37775e20613c0090786316e8f"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\scripts\\rv_f_state.py",
+      "sha256": "af33371b1d3c41f2dc7ab6f4e3aa38019b201edd828acf80e45b4779e7df5fd3"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\scripts\\verify_freeze_f.py",
+      "sha256": "1f66e72d848466f5321acbff28ddb125ac50e8ace368695c7e37d5549d6e4e57"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\scripts\\fingerprints_f.py",
+      "sha256": "6d36ed8423198769f5c748301c5da92fd07fca637ba6e9913f42c7957e8db769"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\scripts\\write_review_f.py",
+      "sha256": "4b97a7d33899ced0e06e337434f6a42cd22db7fcc4d34f09d684cf3a8ea7d883"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\out\\verify_freeze_f.json",
+      "sha256": "e86b0ffeeff5ebcfbb20e93564f57af2a09579f126b28e94c064560af0e590b1"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\out\\post_freeze\\verify_freeze_f.json",
+      "sha256": "e86b0ffeeff5ebcfbb20e93564f57af2a09579f126b28e94c064560af0e590b1"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\out\\diff_bundle_metric_selector.patch",
+      "sha256": "fd7822010ce015802cc21b0f6cb1f31888324a33c9fbad00052ea223f655802f"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\out\\diff_runtime_router_specialists.patch",
+      "sha256": "b4bd99c966831c9750c466c1b3a5c0f0fbcc08a94be3c97d0235c42cf3e2c373"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\out\\runs\\per_turn_verify.json",
+      "sha256": "7092e52c148af642c876f115e5ec7f0dc929f618484c734b2ba2506f744ce9ed"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\out\\runs\\alias_parse.json",
+      "sha256": "2ba8aacbf67778b82cbd53672971fbce9322dace99274cd5415115876c255915"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\out\\runs\\alias_e2e.json",
+      "sha256": "1ad077b82da5f242a4adf534f637b7c3eff05ce2b6bf99bd5b8c65cdc0e55603"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\out\\runs\\grant.json",
+      "sha256": "1eb0b5b29b7eaa6e5343e443557cbba6a992dde75bd34c51c8940b52dee81ae4"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\out\\runs\\grant2.json",
+      "sha256": "3b6eb2856870dddde6822070a38defac57591e2bc1d1d9119f762a61f5613358"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\out\\runs\\marker.json",
+      "sha256": "16ff008f02b269869732c305105fadc58e8b545f49e973a4eabaad049b54d6e8"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\out\\runs\\cas.json",
+      "sha256": "04c6cc448f799c2f57ff7fb317788a236fdedc81b67d8c606fcf815996634f17"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\out\\runs\\warm_cache.json",
+      "sha256": "b3c6ce506703d0b53f596244085c2ad7db07fd4cf446e660f9212ed4ac183418"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\out\\runs\\state.json",
+      "sha256": "2788030d388cae2dcc046c39980d82b74ac8d321bb4fa8b86cca97abe0726f33"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\out\\author_batch\\author_mc07f.log",
+      "sha256": "82c0674070616a9fd47adad6fd6fc3f5baa389eff616cc59b82b56d87a2421f5"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07f_pro_review_v1\\review.md",
+      "sha256": "c2346b06dd77d61e19b2bb87e2af2ef9df268ed5b2e2150e14efae7919fd0c3a"
+    }
+  ]
+}

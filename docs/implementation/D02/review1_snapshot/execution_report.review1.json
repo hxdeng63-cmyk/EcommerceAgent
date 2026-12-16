@@ -1,0 +1,104 @@
+{
+ "item": "D02_minimal_doris",
+ "phase": "M0 后半 + G0 前提",
+ "status": "ready_for_review",
+ "generated_at": "2026-12-03T12:40:19+08:00",
+ "version_lock": {
+  "github_release": "apache/doris 4.1.5-release（published 2026-10-15；本轮检索 api.github.com/repos/apache/doris/releases 实测最新稳定，无 pre-release）",
+  "official_source": "https://github.com/apache/doris/releases + hub.docker.com/r/apache/doris/tags（实测检索）",
+  "images": {
+   "fe": {
+    "tag": "apache/doris:fe-4.1.5",
+    "image_id_digest": "sha256:bd0149d76fd02429ee4ab751f34c16948fbf761a886070489fdebf7b2069305c|[\"apache/doris@sha256:bd0149d76fd02429ee4ab751f34c16948fbf761a886070489fdebf7b2069305c\"]"
+   },
+   "be": {
+    "tag": "apache/doris:be-4.1.5",
+    "image_id_digest": "sha256:10d282e1bd685f8c0d71b3b42bbd0841bbb20909de2cd847923f00378b6b9a11|[\"apache/doris@sha256:10d282e1bd685f8c0d71b3b42bbd0841bbb20909de2cd847923f00378b6b9a11\"]"
+   }
+  },
+  "nodes": "1 FE + 1 BE（开发环境；不宣称分布式加速/高可用）",
+  "no_latest": true
+ },
+ "smoke_evidence_file": "docs/implementation/D02/doris_smoke_evidence.json",
+ "smoke_phases": {
+  "precheck": "pass",
+  "up": "pass",
+  "cluster_health": "pass",
+  "bootstrap_accounts": "pass",
+  "etl_streamload": "pass",
+  "app_verify": "pass",
+  "readonly_deny": "pass",
+  "restart_persist": "pass"
+ },
+ "key_results": {
+  "version": "5.7.99",
+  "fe_alive": 1,
+  "be_alive": 1,
+  "etl_stream_load_rows": 5,
+  "app_rows": 5,
+  "readonly_denied": true,
+  "restart_persist_rows": 5,
+  "backends_alive_after_restart": null,
+  "version_note": "SELECT VERSION 返回 MySQL 兼容串 5.7.99（Doris 标准行为）；真实版本串 version_comment=[[\"version_comment\", \"doris version doris-4.1.5-release-917b20be838\", \"doris version doris-4.1.5-release-917b20be838\", \"0\"], [\"doris version doris-4.1.5-release-917b20be838\"]]（与镜像 tag 4.1.5 一致性以官方镜像 digest 为准）"
+ },
+ "accounts": {
+  "etl": "commerce_etl@%：commerce_dw.* SELECT_PRIV, LOAD_PRIV（经 FE 容器内 mysql 执行；密码仅 deploy/doris/.env.local）",
+  "app_readonly": "commerce_app@%：commerce_dw.* 仅 SELECT_PRIV；INSERT 实测被拒",
+  "grants_evidence": "SHOW GRANTS FOR 输出在 doris_smoke_evidence.phases.bootstrap_accounts"
+ },
+ "network_and_streamload": {
+  "entrypoint_contract_iterations": [
+   "尝试1 env 缺 FE_SERVERS/FE_ID → entrypoint 'Missing required parameters'（重启循环）",
+   "尝试2 主机名格式 fe1:fe:9010 → 'Invalid FE_SERVERS format. Expected: name:ip:port'（镜像校验仅接受 IP）",
+   "尝试3 BE 需 FE_SERVERS+BE_ADDR(ip:port)（ELECTION 模式，entry_point.sh validate_environment 实测）→ 修正后 BE Up 且自动 ADD BACKEND",
+   "compose conf 首挂 :ro 导致 init 写 enable_fqdn_mode 失败 → 改为可写挂载"
+  ],
+  "etl_runner": "curlimages/curl:8.10.1 同 commerce-doris_net 内网执行 Stream Load（FE 307 重定向至 BE，--location-trusted 携带凭据至自有 BE；宿主不转发凭据）",
+  "probe_table": "commerce_dw.d02_acceptance_probe（自制 5 行非业务样本）"
+ },
+ "resources": {
+  "docker_alloc": "8 CPU / 19.53 GiB（docker info 实测）",
+  "host_ram_total_gb": 31.8,
+  "docker_data_vhdx": "36.49 GiB @ C 盘（C 余 227.3 GB）；E 盘 bind mounts 约 1.11 GiB——引用 D01 B-05 修正口径",
+  "doris_limits": {
+   "fe_mem_limit": "3g",
+   "be_mem_limit": "7g"
+  },
+  "stats_snapshot": "commerce-doris-fe|19.59%|1.133GiB / 3GiB|37.77%\ncommerce-doris-be|9.49%|890.3MiB / 7GiB|12.42%",
+  "oom": "未见（restart_persist 前后容器 Up，无 OOMKilled 状态）"
+ },
+ "existing_services_check": {
+  "ragflow_stack_up": true,
+  "evidence": "docker-ragflow-cpu-1 / es01 / nats / kvrockks? / minio / mysql / nginx 全部 Up 25 hours（容器名前缀 docker-*，compose 项目名 docker）",
+  "dify_stack_present": true,
+  "evidence2": "docker-api-1 / worker / worker_beat / web / sandbox / weaviate / redis / db_postgres 全部 Up 25 hours",
+  "mysql_3306_up": true,
+  "note": "初版误判原因：按 'ragflow/dify' 前缀匹配，而实际容器名前缀为 'docker-'；修正于本轮",
+  "checked_at": "2026-12-03T12:40:42+08:00"
+ },
+ "artifacts": {
+  "compose": "deploy/doris/docker-compose.yml",
+  "conf": [
+   "deploy/doris/conf/fe.conf",
+   "deploy/doris/conf/be.conf"
+  ],
+  "env_example": "config/doris.example.yaml",
+  "env_local_ignored": "deploy/doris/.env.local（.gitignore 已加；真实凭据仅此一处）",
+  "smoke_script": "scripts/smoke/doris_smoke.py",
+  "sample_csv": "docs/implementation/D02/artifacts/d02_sample.csv"
+ },
+ "failures_and_iterations": [
+  "FE/BE 入口参数契约三轮实测（缺参→主机名格式拒→BE_ADDR 契约）——全部记录并修正",
+  "fe/be.conf 挂载 :ro 致 init 写失败 → 改可写",
+  "GRANT 语法按 4.x 实测（SELECT,INSERT 不识 → SELECT_PRIV ✓ → INSERT_PRIV 不识 → LOAD_PRIV ✓）；SHOW GRANT→SHOW GRANTS",
+  "Stream Load NOT_AUTHORIZED → 定位 curl -L 跨主机重定向不带 Authorization → --location-trusted（仅指向自有 BE）",
+  "doris_smoke 脚本自身三处笔误（compose 传参/装饰器掩蔽）已修，未触业务代码"
+ ],
+ "not_executed": [
+  "多 BE/高可用/分布式加速：不在本项（1 FE+1 BE 开发环境）",
+  "全量九表导入：D06 范围",
+  "root 全局文档/HANDOFF/catalog/reviews：未改（root 负责）"
+ ],
+ "boundary": "G0 待独立审批后由 root 宣告；未改根目录 Compose/RAGFlow/Dify/MySQL；未新建同端口 MySQL；D01 证据未动",
+ "fixed_at": "2026-12-03T12:40:42+08:00"
+}

@@ -1,0 +1,62 @@
+{
+  "stage": "MC-07A",
+  "verdict": "fail",
+  "verified_at": "2026-12-14T19:18:38+08:00",
+  "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+  "producer_actual_closed_turn": 25,
+  "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+  "reviewer_actual_closed_turn": 34,
+  "review": "docs/implementation/reviews/MC-07A-review-1.json",
+  "review_sha256": "c00e7d4f0b96b97a83bc63fcfcd328ecff530521d8f641e91475ebcddf55da80",
+  "stopped_manifest": "docs/implementation/runtime/MC-07A_stopped_manifest_r2.json",
+  "stopped_manifest_sha256": "f62252fa142e7e8c18a6faf2a413ee347405f2868fd8ecc847ae2bb800593a22",
+  "verified_direct_fingerprints": 38,
+  "verified_stopped_files": 34,
+  "baseline": {
+    "m19_fact_adoption": "docs/implementation/runtime/MC-06B_root_adoption.json",
+    "m19_fact_adoption_sha256": "aa794efef3ec3905f10f7109dd27e4d777741602e87d956298baf7e86eca2a77",
+    "unchanged_fact_frozen_files": 31,
+    "unchanged_fact_review_fingerprints": 39,
+    "adopted_fact_binding": "docs/implementation/runtime/M19_ADOPTED_FACT_BINDING_V1.json",
+    "adopted_fact_binding_sha256": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32",
+    "first_unapproved_plan_files_preserved": 10,
+    "root_pre_review_rejection": "docs/implementation/runtime/MC-07A_pre_review_root_rejection.json",
+    "root_pre_review_rejection_sha256": "108a1a284dfd7937896cd47420bd04e51cf414ad9489e69a4accc9683b9ef798",
+    "older_history_reused_from_fact_adoption": true,
+    "older_history_note": "No changed legacy source in this read-only plan phase; prior root signatures/source witnesses reused, not rehashed."
+  },
+  "ownership_proposal": "docs/implementation/MC-07A/revision2/source_ownership_proposal.json",
+  "ownership_proposal_sha256": "291f993589ea862d4dbc9520fb2e8774e18fdeabf5db29e7ef06ad0f430ab0ab",
+  "approval_scope": "actual_interface_inventory_and_default20_m19_integration_implementation_plan_only",
+  "planning_only": true,
+  "implementation_started": false,
+  "m19_query_implemented": false,
+  "local_default_metric_coverage": "8/20",
+  "local_release_approved": false,
+  "production_deployment_required": false,
+  "blocking_findings": [
+    {
+      "id": "MC-07A-BLOCK-1",
+      "component": "chat_wiring/T4",
+      "title": "『commerce_knowledge 注册 metric_query 经既有接缝进 planner』不可达——无工具执行缝",
+      "detail": "实码核验：CommercePlanner.knowledge 唯一消费点=_kb_block:202 的 knowledge.query('method',question,top_k=3)——纯 RAG 字符串检索（KTYPES 白名单不含 metric_query、无工具分发/注册 API）；build_v3_planner 仅透传该对象；adapter._effective_runner→production_runner_v3 链无工具执行循环；QueryPlan 生成走 LLM draft+METRICS_* 白名单（≤8 core8）。T4『默认聊天答 M01-M20』以该声明不可达。",
+      "required_fix": "方案补真实接线设计（任一并明示所有权）：①planner 侧新增受控工具执行缝（如 QueryPlan 新 channel/新 node 调 unified_metric_surface——需 planner/schemas/nodes 演进授权）；②或 adapter._effective_runner 包装层在 production_runner 之外先经 unified_metric_surface 解析 metric 询问（需 adapter 演进授权）；③或 prompt+schema 白名单扩展走完整 planner 契约（需 schemas/planner 演进授权）。须写明调用点 path:line、函数签名、错误码、负向 factory0 与各文件所有权/类别（现 5 演进清单不足以覆盖该接线——须增补真实所需文件与类别）"
+    },
+    {
+      "id": "MC-07A-BLOCK-2",
+      "component": "dw_kb/T5",
+      "title": "DW-KB 仅给 load_state 名字，未给实际 profile/source/index/version 差集与批准映射",
+      "detail": "知识联合问答冒烟（T5）与 514 一致性规则依赖 DW-KB 状态装载，但方案未列 DW-KB 实际 profile/source/index/version 与 514 需要的差集/批准映射——关键依赖缺失，T5 不可派发。",
+      "required_fix": "补 DW-KB 实际 bundle 清单（profile/source/index/version/加载参数）与 514 所需映射/待做差集；或明确 T5 中 KB 冒烟降级为已签只读引用并调整验收（须 root 认可）"
+    }
+  ],
+  "readonly_advisory": "Temp/mc_root/MC07A_entry_seam_advisory_20261214.md",
+  "readonly_advisory_sha256": "1bcc90de5d839b6216e2e0918bd32da0086b77f4e9bec94d01607489c9e6f302",
+  "root_additional_execution_conditions": [
+    "Runtime _with_guard and FactGuard source/ID/unit/period/filter projection must support metric20 results; no bypass.",
+    "CandClient supports only3 M4 views; full core8 needs actual approved candidate ADS/read-only compatibility mapping, not a claim that15 cand templates cover8.",
+    "Default20 must bind514, cannot keep legacyb1bc for core5 inside new bundle. Original645 planner/schema/nodes stay frozen; prefer versioned new modules + managed adapter.",
+    "Do not downgrade required local real knowledge joint QA; provide actual profile/source/index/version mapping and needed changes. No production DNS requirement.",
+    "Advisory is readonly design evidence, not implementation or native independent approval."
+  ]
+}

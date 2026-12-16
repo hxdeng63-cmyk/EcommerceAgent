@@ -1,0 +1,138 @@
+{
+ "registry_version": "d07-metrics-registry-v2",
+ "captured_at": "2026-12-04T04:04:42+08:00",
+ "metrics_config_sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4",
+ "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+ "source_contract": "config/metrics/commerce_metrics_v1.json（D04-review-5 通过；D06-review 复核一致）",
+ "entry_rule": "条目原样提取；视图映射仅登记 D07 端点列来源，不改口径；M11 映射已修正为 delivered 口径真实投影 ads_v_category_monthly_d07（此前误映 ads_v_category_ranking 全期×全状态，属实现缺陷已修复）",
+ "diagnostic_note": "ads_v_category_ranking（全期×全状态）保持可查，仅作独立诊断指标，不得借用 m11_category_sales_contribution 的 ID",
+ "metrics": [
+  {
+   "metric_id": "m01_goods_revenue_delivered_brl",
+   "spec_code": "ch7-M01",
+   "name_zh": "商品销售额",
+   "unit": "BRL",
+   "precision": "存储未舍入；展示 2 位",
+   "additive": true,
+   "definition": "已送达且有有效明细订单的 SUM(item_amount=price)；不含运费（includes_freight=false）",
+   "exclusions": "未送达；无有效明细订单",
+   "d07_view_mapping": {
+    "endpoint": "dws_sales_monthly/ads_v_sales_overview",
+    "columns": [
+     "revenue",
+     "orders"
+    ]
+   }
+  },
+  {
+   "metric_id": "m01_monthly_goods_revenue_delivered_brl",
+   "spec_code": "ch7-M01（月度聚合扩展）",
+   "name_zh": "月度商品金额（M01 月度变体·扩展 ID，不占用其它第7章编码）",
+   "unit": "BRL",
+   "precision": "存储未舍入；展示 2 位",
+   "additive": true,
+   "definition": "m01 按 purchase 自然月聚合；delivered+has_valid_items",
+   "exclusions": "同 m01",
+   "d07_view_mapping": {
+    "endpoint": "dws_sales_monthly",
+    "columns": [
+     "ym",
+     "revenue",
+     "orders"
+    ]
+   }
+  },
+  {
+   "metric_id": "m02_valid_delivered_orders",
+   "spec_code": "ch7-M02",
+   "name_zh": "有效订单量",
+   "unit": "orders",
+   "precision": "整数",
+   "additive": true,
+   "definition": "delivered 且 has_valid_items 的 COUNT(order_id)",
+   "exclusions": "无有效明细订单（round1 口径说明订正：orders_without_items 全状态=775，其中 delivered=0——本轮 delivered 无明细实测为 0，数值巧合但不改变口径差异）",
+   "d07_view_mapping": {
+    "endpoint": "dws_sales_monthly",
+    "columns": [
+     "orders"
+    ]
+   }
+  },
+  {
+   "metric_id": "m04_avg_order_value_delivered_brl",
+   "spec_code": "ch7-M04",
+   "name_zh": "商品客单价（第7章 M04）",
+   "unit": "BRL/订单",
+   "precision": "展示 2 位",
+   "additive": false,
+   "definition": "M01 / M02；分母为零返回 NULL（§7.1）",
+   "exclusions": "同 m02",
+   "d07_view_mapping": {
+    "endpoint": "ads_v_sales_overview",
+    "columns": [
+     "avg_order_value"
+    ]
+   }
+  },
+  {
+   "metric_id": "m10_sales_mom_pct_goods_revenue",
+   "spec_code": "ch7-M10",
+   "name_zh": "销售环比（第7章 M10）",
+   "unit": "比值（×100=%）",
+   "precision": "4 位小数",
+   "additive": false,
+   "definition": "(当月 m01_monthly − 上月 m01_monthly)/上月 m01_monthly；精确上月日历关联（月键−1 月），非 LAG（§7.3）；上月=0→NULL；缺月→NULL（不可被跳过补位）",
+   "exclusions": "首月、缺月相邻对、sparse 月对、tail_coverage_unverified 月对（原金额全部保留，M10=NULL/不可比）；『每日有订单』不当作企业完整证明",
+   "d07_view_mapping": {
+    "endpoint": "dws_sales_monthly",
+    "columns": [
+     "mom_pct",
+     "comparable",
+     "coverage_status",
+     "policy_version"
+    ]
+   }
+  },
+  {
+   "metric_id": "m11_category_sales_contribution",
+   "spec_code": "ch7-M11",
+   "name_zh": "品类销售贡献（含 UNKNOWN）",
+   "unit": "ratio（×100=%）",
+   "precision": "4 位小数",
+   "additive": false,
+   "definition": "类别商品金额 / 全平台商品金额（M01 口径）；由明细计算；UNKNOWN 仅含空品类；未译 2 类（pc_gamer / portateis_cozinha_e_preparadores_de_alimentos）保留葡语原名参与统计（不并入 UNKNOWN、不虚构译名）；各品类金额之和=总金额（分部=整体，无遗漏）；D07 展示：原名+未翻译标志",
+   "exclusions": "无（UNKNOWN 必含）",
+   "d07_view_mapping": {
+    "endpoint": "ads_v_category_monthly_d07",
+    "columns": [
+     "ym",
+     "category",
+     "translated_flag",
+     "amount",
+     "month_total",
+     "share"
+    ],
+    "scope_note": "已批 M11 delivered 口径真实投影（delivered 订单+price_valid 明细经去重 category 桥，按购买月聚合；UNKNOWN/未译 PT 保留）；定义=services/sql/d07_category_monthly.sql（D07 自有，root 授权唯一新增）"
+   }
+  },
+  {
+   "metric_id": "m13_delivery_late_rate_naturaldays",
+   "spec_code": "ch7-M13",
+   "name_zh": "配送超时率（第7章 M13）",
+   "unit": "ratio",
+   "precision": "4 位小数；分子分母与排除分列报告",
+   "additive": false,
+   "definition": "DATE(order_delivered_customer_date) > DATE(order_estimated_delivery_date) 订单数 / 有效配送订单数；自然日 DATE 比较（§7.1 防当天零点误判）",
+   "exclusions": "missing_date/unparsable_date/time_anomaly 三类排除（计数分列，见 exclusion_policy）；shipping_limit_date 30 天诊断不参与本指标过滤",
+   "d07_view_mapping": {
+    "endpoint": "dws_logistics_monthly",
+    "columns": [
+     "ym",
+     "late_orders",
+     "base_orders",
+     "late_rate_raw"
+    ]
+   }
+  }
+ ]
+}

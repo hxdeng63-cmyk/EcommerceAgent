@@ -1,0 +1,61 @@
+{
+ "artifact": "m19_implementation_contract",
+ "contract_version": "v1",
+ "availability": "PLANNED_NOT_BUILT",
+ "m19_implemented": false,
+ "statement": "本契约绑定 M19 未来物理实现的全部语义与来源；签署时点无事实表/DDL/运行时——M19 未实现",
+ "upstream_authorities": {
+  "mc01_contract": {
+    "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+    "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+    "note": "M19 语义权威（分母/多标签/coverage 分列）——原件不改"
+  },
+  "mc05_rev2_plan": "docs/implementation/MC-05/revision2/m19_construction_plan.json（Flash26 过审）",
+  "root_execution_conditions": {
+    "path": "docs/implementation/runtime/MC-05_root_execution_conditions.json",
+    "sha256": "52c695450ed4eeb63875550b7e7f1046ddd00c4ecd18f129956818107ff0eed9"
+  },
+  "rules_source_decision": {
+    "path": "docs/implementation/runtime/M19_rules_source_version_decision_20261214.json",
+    "sha256": "6a14f22de49d54da130ec649a56b2f04ba388ef68683a78d426410da20e28a74"
+  }
+ },
+ "classification_source": {
+  "source": "rules_v2",
+  "rules_version": "m19_complaint_rules_v2",
+  "rules_path": "config/metrics/m19_complaint_rules_v2.json",
+  "rules_sha256": "2127d8d5a6d0a9893a720a095d1b65bb327496a21e35a7903e510aa2dfee3250",
+  "frozen": "冻结语义（require/require_groups/exclude/分域否定例外）——不得扩词/改语义；词形漏报保留为局限；迭代须另版提案",
+  "not_gold": "不称人工金标/客观投诉真值；无 precision 主张；human_gold 不可用（无真实人工标注）",
+  "semantics": "未识别≠没有投诉；coverage=规则识别覆盖率，非客观投诉率"
+ },
+ "metric_semantics_binding": {
+  "eligibility": "M20 primary：score_valid=1 AND 正文非空且 TRIM 非空（评分不缩资格）",
+  "share_denominator": "同 source/rules/run/窗口内 有效已分类 DISTINCT review_key",
+  "share_numerator": "各主题 DISTINCT review_key；多标签和可>100%",
+  "coverage": "已分类 DISTINCT / 同窗 r 侧资格 DISTINCT——另报不混；不被 join 缩成分类子集",
+  "time_attribution": "r.review_creation_date（提交日）",
+  "empty_conventions": "资格 0→coverage NULL；分类 0→share 零行/coverage 0.0"
+ },
+ "physical_binding_future": {
+  "parent": {"db": "commerce_dw_cand_g514423729791",
+              "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+              "manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+              "access": "只读"},
+  "derived_namespace": {"db_formula": "<parent_db>_m19v1", "table_formula": "dwd_rt_<ver>_<run12>",
+                         "immutability": "每 build 不可变新表（无同表 upsert/READY 后不可再写）"},
+  "row_columns": ["review_key", "theme", "source", "rules_version", "rules_sha256",
+                   "build_run_id", "upstream_data_version", "upstream_manifest_sha256",
+                   "matched_patterns", "built_at", "valid"],
+  "unique_key": ["review_key", "theme", "source"]
+ },
+ "acceptance_baseline_future": {
+  "full": {"eligible": 40968, "classified": 5079, "pairs": 5391, "per_theme_authoritative": true},
+  "june": {"eligible": 1428, "classified": 139, "pairs": 147, "revalidate_on_built": true},
+  "note": "5481 为叙事笔误不采纳（root 52c69545…）",
+  "gates": ["execute 须 root grant（plan_sha256/code_sha/target/rules/语句数逐项绑定）",
+             "READY 前置=verify 通过；UNKNOWN 须 server/job/txn 完成证据+数据核验",
+             "原子性 DOC-CLAIMED；本机故障恢复 UNTESTED 留执行批实测"]
+ },
+ "scope": "开发机 v1.0.0；无生产部署要求"
+}

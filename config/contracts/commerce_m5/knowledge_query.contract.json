@@ -1,0 +1,73 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "contract_id": "commerce_m5.knowledge_query.v1",
+ "record_type": "M5-01 知识查询响应契约（Reader API；Planner 消费面；新增契约不改 00 已批三契约）",
+ "authority": "实现=services/commerce_knowledge.CommerceKnowledge.query/capabilities；状态源=knowledge/generated/commerce_m5/release/{current,gate}.json + kb_manifest.json",
+ "input": {
+  "type": "object",
+  "required": ["knowledge_type", "question"],
+  "properties": {
+   "knowledge_type": {"enum": ["schema", "metric", "method", "all"]},
+   "question": {"type": "string", "minLength": 1},
+   "top_k": {"type": "integer", "minimum": 1, "maximum": 30}
+  }
+ },
+ "output": {
+  "type": "object",
+  "required": ["status", "knowledge_type", "entries", "failure", "provenance"],
+  "properties": {
+   "status": {"enum": ["ok"], "description": "失败以 KnowledgeNotReady 异常(code+detail)显式抛出，不返回部分成功"},
+   "knowledge_type": {"enum": ["schema", "metric", "method", "all"]},
+   "entries": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "required": ["entry_id", "ktype", "title", "content_sha256", "text", "logical_source_id", "source_path", "versions"],
+     "properties": {
+      "entry_id": {"type": "string"},
+      "ktype": {"enum": ["schema", "metric", "method"]},
+      "title": {"type": "string"},
+      "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "=manifest 条目 sha=chunk 头行 sha；字节级可核"},
+      "text": {"type": "string", "description": "知识正文（定义/口径/局限）；不含业务数值答案"},
+      "logical_source_id": {"type": "string"},
+      "source_path": {"type": "string"},
+      "versions": {"type": "object"},
+      "similarity": {"type": ["number", "null"]}
+     }
+    }
+   },
+   "failure": {"const": null},
+   "note": {"type": "string", "description": "空命中时给诚实空说明（不回查旧 KB）"},
+   "provenance": {
+    "type": "object",
+    "required": ["kb_version", "release_seq", "dataset_id", "manifest_sha256", "data_version", "scope_statement"],
+    "properties": {
+     "kb_version": {"type": "string"},
+     "release_seq": {"type": "integer", "minimum": 1},
+     "dataset_id": {"type": "string"},
+     "manifest_sha256": {"type": "string"},
+     "data_version": {"type": "string"},
+     "scope_statement": {"const": "仅本 KB dataset 检索；不回查旧 KB/评测语料"}
+    }
+   }
+  }
+ },
+ "failure_codes": {
+  "KNOWLEDGE_NOT_READY": "current 缺失/未 released",
+  "KNOWLEDGE_GATE_CLOSED": "gate 未 open 或 seq 与 current 不一致",
+  "KNOWLEDGE_MANIFEST_MISSING": "manifest 文件缺失",
+  "KNOWLEDGE_MANIFEST_DRIFT": "manifest 字节 sha ≠ pointer 记录（读到错版）",
+  "KNOWLEDGE_VERSION_MISMATCH": "manifest kb_version ≠ pointer kb_version",
+  "BAD_KNOWLEDGE_TYPE": "ktype 非白名单",
+  "EMPTY_QUESTION": "问题为空",
+  "BAD_TOP_K": "top_k 越界",
+  "KNOWLEDGE_EVIDENCE_FAILCLOSED": "返回 chunk 头行/manifest/body sha 任一不一致（越界证据整体拒绝）"
+ },
+ "x-cross-field-rules": [
+  {"id": "KQ-R1", "rule": "entries[].content_sha256 必须与 kb_manifest.json 对应 entry.content_sha256 全等", "enforced": true},
+  {"id": "KQ-R2", "rule": "entries[].ktype ∈ knowledge_type 过滤集合（all=任意）", "enforced": true},
+  {"id": "KQ-R3", "rule": "provenance.release_seq == current.release_seq == gate.release_seq", "enforced": true},
+  {"id": "KQ-R4", "rule": "检索 document_ids 仅来自 current.bindings 中对应 ktype 的 doc 集合；空集合本地短路不发请求", "enforced": true}
+ ],
+ "boundary": "知识条目是语义参考；数值/口径执行以受控注册表与参数白名单为准；本契约不替代 m4_query_filters 的过滤白名单"
+}

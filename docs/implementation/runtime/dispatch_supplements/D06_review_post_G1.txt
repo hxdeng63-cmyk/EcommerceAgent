@@ -1,0 +1,5 @@
+root 衔接补充：label 配方含 batch_id + table + file_hash + chunk_index，避免跨表标签碰撞；长期幂等依赖批次 manifest。实际留证中断、恢复、同批重跑及发布后回退，首次发布无旧活跃版本时如实记录入口关闭。D02 smoke 仅为导入路线参考，不能替代通用加载器、幂等或发布实测。不要扩大为评论索引阶段。
+root版本衔接说明（工程实现选择，非原文已规定算法）：D03整体dataset_version的geo项实际为canonical_file路径，但geo内容SHA256已在其manifest另存；不得改已批D03。D06预检必须重算九类实际文件hash（含唯一canonical geo），与已批逐文件证据比对；同路径geo内容漂移也必须阻断。
+建议manifest分层保存：d03_dataset_version完整值仅作已批来源绑定；raw_snapshot_hash由九类实际sha256按逻辑表名确定性序列化后计算；本阶段data_version再绑定raw_snapshot_hash、已批指标/清洗契约、静态DDL/转换模板及ETL代码/语义配置hash；batch_id从稳定快照身份确定，run_id每次尝试独立。运行时间/临时路径/凭据/随机run_id/生成报告不入快照身份，含版本占位符的DDL应以静态模板hash避免自引用。配方版本化留ADR。active_data_version只指DQ通过并发布的快照。
+以有意义的小型版本测试证明：同输入重试身份不变、仅geo内容变化身份改变并触发源漂移、契约或ETL语义变化身份改变。源与已批D04文件不修改；报告同时记录输入版本与输出快照版本，后续D07建立二者及指标/Schema版本的映射，不把D03显示前缀当唯一内容校验。
+root报告一致性约束：当前阶段只有一个明确current_results/current_manifest权威指针，JSON/MD中的关键值和文件hash从该机器结果生成，勿手工在多处维护数值。阶段迭代前旧结果可保留但显式superseded，不让旧字段继续自称current；只改一个局部口径时也要更新所有当前消费者引用。执行报告须给真实字面命令及未执行边界，认证值不入报告。此约束不增加本阶段业务范围。

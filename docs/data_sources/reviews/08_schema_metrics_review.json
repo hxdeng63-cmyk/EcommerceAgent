@@ -1,0 +1,72 @@
+{
+  "item_id": "DS-08",
+  "review_id": "DS-08-review-1",
+  "review_round": 1,
+  "item_name": "MySQL 临时验证 Schema 与核心指标文档（基线）——初审",
+  "verdict": "pass",
+  "review_date": "2026-12-03",
+  "reviewer": {
+    "role": "独立 native pro 审批者（独立派发会话，未参与采集/加工）",
+    "dispatch_receipt": "docs/data_sources/runtime/08_pro_review_dispatch.json",
+    "hub_job_id": "hub-10-mx6bgci5",
+    "session_id": "session-2352c7a9-c289-46c5-83e8-dd8a5506e467",
+    "tier": "pro",
+    "model": "glm-5.3-flash",
+    "provider": "yijing"
+  },
+  "summary": "初审通过。审查者以只读事务独立连接实库（MySQL 8.0.40 / deep_search，快照时刻 server_time 2026-12-03 00:07:42）：9 张表清单、8 张业务表 COUNT(*) 精确值、全库声明外键=0、geolocation 表缺失（源 CSV 在 big_data 确认存在）均与交付一致；8 张交付 DDL 与实库 SHOW CREATE TABLE 字节级一致；information_schema 列字典（名称/类型/可空/键）全 8 表核对一致；7 条核心指标 SQL verbatim 重跑全部复现（M01 96,478 / M02 R$13,221,498.11 / M03 R$137.041586 / M04 23 个月行且月度合计与 M02/M01 精确对账 / M05 6,534/96,470=0.0677 / M06a 4.0864·99,224 行·98,673 单 / M06b 4.0864·98,673 单），并用独立替代公式（EXISTS 半连接、M03 分子分母分解、M05 空日期分解与等日界 1,292 单、M06a 无过滤分布、M06b 非窗口函数关联子查询取代表）交叉验证通过；18 个唯一产物文件 17 个 SHA256/字节与清单精确一致。发现 4 条非阻断备注（registry source_tables 死字段、inventory 含陈旧自引用条目且 self_reference_note 与盘面不符、item md「21 项」计数不符、inventory 条目重复），均为记录面瑕疵，不影响来源/DDL/统计真实性。放行 DS-08；不进入第 09 项。",
+  "checks": [
+    {"id": "R1-C1", "name": "派发收据与身份", "result": "pass", "detail": "docs/data_sources/runtime/08_pro_review_dispatch.json：hub-10-mx6bgci5 / session-2352c7a9-c289-46c5-83e8-dd8a5506e467 / tier=pro / glm-5.3-flash(yijing)，与既往 03-07 轮独立审批机制一致；审批会话≠采集会话"},
+    {"id": "R1-C2", "name": "产物 hash 独立重算（Get-FileHash，不经采集方 validator）", "result": "pass", "detail": "files_inventory 共 33 条目/18 唯一路径；17/18 唯一文件字节+SHA256 精确一致（ddl×8、query_results×7、registry、doc）；唯一不匹配=validation_report.json 自身条目（清单内 84551319…/31835B 为上一轮陈旧值，盘面实际 23903c13…/31833B）——该自引用陈旧条目列为备注 F2，不影响其余证据链"},
+    {"id": "R1-C3", "name": "实库独立连接（只读事务）", "result": "pass", "detail": "SET SESSION TRANSACTION READ ONLY + START TRANSACTION READ ONLY 一致性快照；凭据运行时读 .env 零打印零落盘；VERSION()=8.0.40、DATABASE()=deep_search 与交付一致；全程仅 SELECT/SHOW/information_schema，未建删改任何表"},
+    {"id": "R1-C4", "name": "表范围与精确计数", "result": "pass", "detail": "information_schema 全库 9 表=8 业务+demo_orders_backup；8 业务表 COUNT(*) 重跑逐一相等（orders 99,441 / items 112,650 / payments 103,886 / reviews 99,224 / customers 99,441 / products 32,951 / sellers 3,095 / category_translation 71）；demo_orders_backup 实存（8 行）且未计入任何业务口径与指标；geolocation LIKE 匹配 0 表（未建如实），源 CSV big_data/olist_geolocation_dataset.csv 确认存在，「CSV 存在≠表已建」表述属实"},
+    {"id": "R1-C5", "name": "DDL/列字典/约束全核（非抽核）", "result": "pass", "detail": "8 表 SHOW CREATE TABLE 实库输出与 ddl/*.sql 逐一字节级相等（match=true×8）；information_schema.columns 全部列（名称/类型/可空/default/key）与 validation_report.tables_detail 一致；referential_constraints 全库=0——「无声明外键、orders↔items 为推断关系」的分列表述与实库一致；orders DDL 内 8 状态注释与实测状态分布（delivered 96,478/shipped 1,107/canceled 625/unavailable 609/invoiced 314/processing 301/created 5/approved 2，合计 99,441）吻合"},
+    {"id": "R1-C6", "name": "7 条指标 SQL verbatim 只读重跑", "result": "pass", "detail": "M01=96,478；M02=13221498.11（Decimal 字符串保精度）；M03=137.041586；M04=23 行逐月与保存 JSON 完全一致；M05=6534/96470/0.0677；M06a=4.0864/99,224/98,673；M06b=4.0864/98,673——7/7 与 query_results/*.json 及 metrics_registry.json 精确一致；executed_at 时间线（00:03:33-00:03:36）与 validation_report.generated_at 内部自洽"},
+    {"id": "R1-C7", "name": "独立替代公式交叉验证", "result": "pass", "detail": "M02 经 EXISTS 半连接（结构上不可能扇出）=13221498.11，且 price/freight 分解 13,221,498.11+2,198,275.64=15,419,773.75 自洽；M03 分解 SUM=13,221,498.11、有明细 delivered 订单=96,478（本库无明细订单实为 0，「无 items 不在分母」声明当前为真空真）；M04 月度合计=13,221,498.11（=M02）、月度订单合计=96,478（=M01）、item_rows 合计 110,197≤全表 112,650 合理；M05 空日期=8（96,478-8=96,470=base_orders）、等日界=1,292 不计超时、6534/96470=0.06772→ROUND4=0.0677（6.77%）；M06a 无过滤 AVG=4.0864（BETWEEN 过滤在本库惰性，分布 1★11,424/2★3,151/3★8,179/4★19,142/5★57,328 合计 99,224，加权均值 405,471/99,224=4.0864 复算吻合）；M06b 用非窗口函数关联子查询独立取每单代表（answer 最新、并列 review_id 最大）=4.0864/98,673——两种评分粒度语义分列成立，547 单多评价（551 条冗余行）确认扇出风险真实存在且已按声明规避"},
+    {"id": "R1-C8", "name": "口径纪律与文档声明核对", "result": "pass", "detail": "BRL 不含运费（price 列，freight 分列）✓；金额先聚合 items 再 join 防扇出、items PK=(order_id,order_item_id)/reviews PK=(review_id,order_id) 复合主键经 information_schema 确认 ✓；M03 分母=有明细 delivered 订单、M05 缺日期不计分母并单列 base_orders ✓；下单日期轴=order_purchase_timestamp（M04）✓；payments 表存在（distinct orders 99,440）但本轮未用——声明一致；「两种评分粒度本轮数值巧合一致、语义不同」如实声明 ✓"},
+    {"id": "R1-C9", "name": "未实施声明与实库一致性", "result": "pass", "detail": "实库无 ods_/dwd_/dim_/dws_/ads_ 前缀表，registry/doc/validation_report 三处均如实标注「Doris 分层未实施、Agent 未接入、本注册表为文档化基线」，无冒称语义层已部署；报告数值均指向 query_results 保存结果（SQL+columns+rows+row_count+hash+executed_at），非 CSV 值冒充 SQL 实测"}
+  ],
+  "sources": [
+    {"local": "docs/data_sources/items/08_schema_metrics.md", "verification": "条目声明与实测产物/实库逐项对上；§2 七指标表数值=独立重跑值"},
+    {"local": "scripts/data_collection/08_schema_metrics.py", "verification": "SQL 定义与 query_results 中 sql 字段一致；只读实现复核（无写语句路径；--validate-only 仅离线 hash 比对）"},
+    {"local": "data/derived/mysql_schema_metrics/validation_report.json", "verification": "盘面实际 sha256=23903c13b8ea6a1db53985d4d6c4fbad5c84bfb2a6f05c8debec68752d976b24（31833B）；tables_detail/server/cross_check 与实库一致"},
+    {"local": "data/derived/mysql_schema_metrics/ddl/（8 文件）", "verification": "与实库 SHOW CREATE TABLE 字节级相等；hash 与清单一致"},
+    {"local": "data/derived/mysql_schema_metrics/query_results/（7 文件）", "verification": "7/7 SQL verbatim 重跑结果精确一致"},
+    {"local": "docs/data_sources/generated/mysql_schema_metrics/metrics_registry.json", "verification": "registry=实跑结果镜像；source_tables_snapshot 8 表行数+DDL hash 可复核"},
+    {"local": "docs/data_sources/generated/mysql_schema_metrics/metrics_doc.md", "verification": "人读文档数值与 registry/query_results 一致；未实施声明在案"},
+    {"local": "docs/data_sources/review_policy.md", "verification": "审批范围/隔离/记录格式依据"},
+    {"database": "MySQL 8.0.40 @ .env 配置（deep_search）", "verification": "只读事务实测，快照 server_time 2026-12-03 00:07:42；凭据零暴露"}
+  ],
+  "fingerprints": {
+    "validation_report_actual": "23903c13b8ea6a1db53985d4d6c4fbad5c84bfb2a6f05c8debec68752d976b24 (31833B)",
+    "metrics_registry": "93fb90ab4f8ce6cfd870d1fa97435f0729afe1e34a76d5c5b163a870633e323e (14303B)",
+    "metrics_doc": "8c386d150f28e28d4eeeeba63280b8a91dea6f58d24e11189b260db06640e9d4 (4899B)",
+    "ddl_and_query_results": "17/17 唯一交付文件与 validation_report.files_inventory 字节+SHA256 精确一致（完整 hash 见该清单；抽查代表：M01 b879b441…、M02 95c1f117…、M06b c9ac6844…、olist_orders.sql 70c41aec…）",
+    "db_snapshot": "server_time 2026-12-03 00:07:42（COUNT/DDL/指标均在此一致性快照内）；行数快照与提交时（00:03:33-36）无变化",
+    "note": "通过结论绑定上述本轮实测文件 hash；文件再变时原结论不自动沿用"
+  },
+  "findings": [
+    {"id": "R1-N1", "severity": "note（非阻断）", "finding": "metrics_registry.json 每条指标的 source_tables 字段全为 null：脚本 build_registry 中 any(t in v for v in [metric_id]) 是「表名是否为 metric_id 子串」的恒假判断（08_schema_metrics.py L296-297），该字段为死代码产物；实际逐指标来源表信息仅由 source_tables_snapshot（全部 8 表行数+DDL hash）承载。语义可读性缺陷，不影响数值真实性", "suggested_fix": "未来迭代将 source_tables 改为按指标声明的 {orders,order_items,order_reviews} 静态映射或删除该死字段"},
+    {"id": "R1-N2", "severity": "note（非阻断）", "finding": "validation_report.outputs.files_inventory 含 validation_report.json 自身条目且为上一轮陈旧 hash（84551319…/31835B；盘面实际 23903c13…/31833B），与 self_reference_note「清单不含 validation_report.json 自身 hash」矛盾；同清单 ddl×8+qr×7 各重复列一次（33 条目/18 唯一路径）——扫描逻辑对 OUT_DIR.rglob 与子目录各扫一遍所致。全部 17 个其余唯一文件 hash 可独立复核成立，故不构成统计失真", "suggested_fix": "未来迭代清单去重并在写盘前排除 REPORT_PATH 自身，或修正 self_reference_note 措辞"},
+    {"id": "R1-N3", "severity": "note（非阻断）", "finding": "items/08_schema_metrics.md §4 称「files_inventory 21 项」，盘面实为 33 条目/18 唯一路径——文档计数笔误", "suggested_fix": "修正为「18 唯一文件（33 条目含重复）」或清单去重后写实际数"},
+    {"id": "R1-N4", "severity": "note（非阻断）", "finding": "M03 声明「无 items 订单不在分母」，本轮实库有明细 delivered 订单=96,478=delivered 总数，该排除规则当前为真空真（差异订单 0）；属口径预留而非错误，仅提示解读时不夸大该排除的实际影响", "suggested_fix": "无需立即处理；未来数据变化时该声明自动生效"}
+  ],
+  "verified_ok": [
+    "实库范围与计数：9 表清单、8 业务表精确行数、demo_orders_backup 排除、geolocation 未建（源 CSV 在）——全部独立复现",
+    "DDL/字典：8 表 SHOW CREATE TABLE 字节级一致；列字典一致；全库声明 FK=0，推断关系分列不混淆",
+    "7 条核心指标 SQL verbatim 重跑 7/7 精确一致 + 独立替代公式（EXISTS/分解/非窗口代表选取）交叉验证通过",
+    "口径纪律：BRL 不含运费、先聚合防扇出、分母排除显式声明、自然日口径、两种评分粒度分列、Decimal 保精度——全部落实",
+    "诚实边界：Doris/Agent 未实施如实标注且实库无 ods_/dwd_ 表；payments 未使用如实声明；凭据零暴露；全程只读"
+  ],
+  "md_sync_note": "本轮同步创建同名 MD（08_schema_metrics_review.md）头部为 PASS（review-1），历史区记录首轮；无 JSON/MD 判定矛盾。",
+  "scope_and_limits": [
+    "未执行：demo_orders_backup 逐行内容审计（与业务表内容差异未验证——排除在业务口径外即足，与采集方局限声明一致，仅核实其存在与 8 行计数）",
+    "未执行：08_schema_metrics.py 全量重建（避免审查过程覆写产物；改为 hash 独立重算+SQL 独立重跑达成同等复核力）",
+    "未执行：MySQL server 配置/性能/安全工程面审计（超出 review_policy 资料真实性范围）",
+    "派发指令提及的「DS08目录」在仓库不存在；本项实际产物位于 data/derived/mysql_schema_metrics/ 与 docs/data_sources/generated/mysql_schema_metrics/，均已核验",
+    "M04 缺 2016-11 月行为空月份排除（已声明）；本库为项目自有临时验证数据，未与上游 Kaggle 原始数据集逐行比对（不在本轮范围）"
+  ],
+  "history": [
+    {"review_id": "DS-08-review-1", "round": 1, "date": "2026-12-03", "verdict": "pass", "note": "初审通过；4 条非阻断备注（R1-N1..N4）留档供后续迭代；通过绑定本轮实测 hash（validation_report 23903c13…/registry 93fb90ab…/doc 8c386d15…）；不进入第 09 项", "reviewer_job": "hub-10-mx6bgci5"}
+  ]
+}

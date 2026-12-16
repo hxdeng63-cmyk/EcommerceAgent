@@ -1,0 +1,17 @@
+{
+  "name": "dsh_session_prompt",
+  "arguments": {
+    "session": "session-82c25d25-4600-4dba-af08-0bef6fad90ec",
+    "task": "继续完整D06，turn47 exact断点已确认。现在修完B DQ10目标验证并把真实发布回退和最终报告做完，不要只修一处就再移交“下回合做”。不自批不进D07；你不是唯一参与者，保护已批源/global/reviews/5个M文件/其他17服务。\n1. d06_dq10.py 的目标校验不能仅匹配旧base regex；从manifest.physical_generation_id通过identity.derive_generation_db枚举派生“唯一允许目标”，db/DV/九源hash/identity_inputs全部匹配。不是任意放宽正则/跳验证。loader、transform、dq10、release所有目标解析沿用同一规则，扫描旧硬编码候选名验证一次修完整，避免跑完load才下一层又不识别_r01。相关83/57/35回归有意义通过；代码身份改变后B按新当前版本重载是正常，绝不把旧DB覆盖DV省重载。旧A留原样且active保护继续生效。\n2. B（rehearsal_b）新派生空目标完整load/同批幂等→transform真DQ01-07+geoDOUBLE+9metric→DQ10真两遍23内容摘要diff=[]且status pass/merge/publish_allowed true。A/B各自manifest/results/dq10保存独立，canonical最终跟active，别混覆盖。A只读23对象内容摘要可直接用可信pointer限定目标做，不需要旧manifest冒充符合新identity；保存B构建/发布演练前后A摘要、5view旧定义hash、完整old pointer，不能只用“pointer没变”代替内容不变。\n3. 真正执行B发布failpoint+--rehearsal，选第2个view之后，预期非零，确认old5view定义全部恢复、old pointer physical_db确为A且内容摘要仍同baseline；新进程recover读磁盘收敛，如只已rolledback幂等校验就写真范围，不冒称kill半切换恢复。再成功发布B→显式rollback到A→最后合法publish选已通过当前快照open（推荐B），绝不手改gate/json造open；A->A不算回退。若actual view renderer不认识old candidateA引用，修为只允许可信old pointer的A库+23物理白名单与当前新B库，不扩大到任意其他库/对象。状态机错误修后保持closed并正确恢复，不能错误标rolled_back。\n4. 完整动作成功才写ready_for_review。d06_results/current_manifest/active pointer的DV与physical_generation/db必须一致；最终9metric、7DQ+geo内容与DQ10均真实pass、5view全图同终点、23内容摘要、首次失败/原partial恢复、B失败/rollback等证据各自当前/历史版本明确。保留旧失败/混装/Decimal错误法但显式superseded，不冒称旧版当前。execution_report JSON/MD用机器结果生成，完整SHA与字面.venv命令/未执行项清楚，非原文DQ08/完整DQ09/完整NL Agent链不写通过。源追溯字段在manifest与物理列的位置如实，不假称9表物理全有3字段。\n5. 保护修复本回合代码变化要绑manifest/fullreport当前hash，若新状态缺失bootstrap被设计为拒绝，明确这是fail-closed当前行为/初始化流程未实库验证，不声称新空集群bootstrap已通过。现有A已published，不能为测试删除真实状态。\nroot资源样本两段已静态：runtime/D06_runtime_live_root.json（120 samples）和D06_runtime_live_root_segment2.json（100 samples），覆盖turn45/46/47真实负载，FE/BE RestartCount均0；你引用实际时间/观测范围，最终root校验hash。此前observation_2仅post-load不要混全程峰值。无须为补采重跑已通过业务或重启服务。\n继续执行至这些真实剩余全部完成并产出可审交付，或明确不能修的具体真实阻断；不能只再总结一个“本轮已冻结，下轮发布”。原G2仍未独立审批，完成后停等root派fresh flash。",
+    "wait_seconds": 120,
+    "handoff": false
+  },
+  "timeout_ms": 180000,
+  "output_fields": [
+    "sessionId",
+    "delivered",
+    "done",
+    "waitedSeconds",
+    "error"
+  ]
+}

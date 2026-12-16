@@ -1,0 +1,205 @@
+{
+ "phase": "verify",
+ "independent_sql": {
+  "observed_at_utc": "2026-12-12T20:37:03Z",
+  "entry": "doris_client.execute_approved（D07 视图白名单；只读 app 账户）",
+  "connection_target_without_secret": {
+   "host": "127.0.0.1",
+   "port": 9030
+  },
+  "statements_actually_sent": [
+   {
+    "sql_text": "SELECT category, SUM(amount) AS total_amount FROM commerce_dw.ads_v_category_monthly_d07 GROUP BY category ORDER BY total_amount DESC LIMIT 10",
+    "bind_args": []
+   },
+   {
+    "sql_text": "SELECT COUNT(*) AS n_categories, SUM(amount) AS total_amount FROM commerce_dw.ads_v_category_monthly_d07 LIMIT 2",
+    "bind_args": []
+   },
+   {
+    "sql_text": "SELECT ym, late_orders, base_orders FROM commerce_dw.dws_logistics_monthly WHERE ym = '2017-11' LIMIT 2",
+    "bind_args": []
+   }
+  ],
+  "results": {
+   "top10_by_category": {
+    "columns": [
+     "category",
+     "total_amount"
+    ],
+    "rows": [
+     [
+      "health_beauty",
+      "1233131.72000000"
+     ],
+     [
+      "watches_gifts",
+      "1166176.98000000"
+     ],
+     [
+      "bed_bath_table",
+      "1023434.76000000"
+     ],
+     [
+      "sports_leisure",
+      "954852.55000000"
+     ],
+     [
+      "computers_accessories",
+      "888724.61000000"
+     ],
+     [
+      "furniture_decor",
+      "711927.69000000"
+     ],
+     [
+      "housewares",
+      "615628.69000000"
+     ],
+     [
+      "cool_stuff",
+      "610204.10000000"
+     ],
+     [
+      "auto",
+      "578966.65000000"
+     ],
+     [
+      "toys",
+      "471286.48000000"
+     ]
+    ],
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw.ads_v_category_monthly_d07"
+     ],
+     "cte_names": [],
+     "has_limit": true,
+     "guard_version": "30.37.0"
+    },
+    "sql_text": "SELECT category, SUM(amount) AS total_amount FROM commerce_dw.ads_v_category_monthly_d07 GROUP BY category ORDER BY total_amount DESC LIMIT 10",
+    "executed_statement_sha256": "8dc6c217c71d41c32f6fed0eda71de162d771e17d7b634b1aaf0ec342843bfc2"
+   },
+   "all_categories_total": {
+    "columns": [
+     "n_categories",
+     "total_amount"
+    ],
+    "rows": [
+     [
+      "1273",
+      "13221498.11000000"
+     ]
+    ],
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw.ads_v_category_monthly_d07"
+     ],
+     "cte_names": [],
+     "has_limit": true,
+     "guard_version": "30.37.0"
+    },
+    "sql_text": "SELECT COUNT(*) AS n_categories, SUM(amount) AS total_amount FROM commerce_dw.ads_v_category_monthly_d07 LIMIT 2",
+    "executed_statement_sha256": "b8d4e3c8a86481c253f9570e2339495a9b60a294cd4738e2aa8e3c69e5e43313"
+   },
+   "m13_2017_11": {
+    "columns": [
+     "ym",
+     "late_orders",
+     "base_orders"
+    ],
+    "rows": [
+     [
+      "2017-11",
+      "904",
+      "7288"
+     ]
+    ],
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw.dws_logistics_monthly"
+     ],
+     "cte_names": [],
+     "has_limit": true,
+     "guard_version": "30.37.0"
+    },
+    "sql_text": "SELECT ym, late_orders, base_orders FROM commerce_dw.dws_logistics_monthly WHERE ym = '2017-11' LIMIT 2",
+    "executed_statement_sha256": "a98df9a7eef38a80847e5a4d81853a3c09cfa1c6268dd54a8f866ebe0c1c7d0f"
+   }
+  }
+ },
+ "independent_derived": {
+  "n_categories": 1273,
+  "total_amount": "13221498.11000000",
+  "top10": [
+   [
+    "health_beauty",
+    "1233131.72000000"
+   ],
+   [
+    "watches_gifts",
+    "1166176.98000000"
+   ],
+   [
+    "bed_bath_table",
+    "1023434.76000000"
+   ],
+   [
+    "sports_leisure",
+    "954852.55000000"
+   ],
+   [
+    "computers_accessories",
+    "888724.61000000"
+   ],
+   [
+    "furniture_decor",
+    "711927.69000000"
+   ],
+   [
+    "housewares",
+    "615628.69000000"
+   ],
+   [
+    "cool_stuff",
+    "610204.10000000"
+   ],
+   [
+    "auto",
+    "578966.65000000"
+   ],
+   [
+    "toys",
+    "471286.48000000"
+   ]
+  ],
+  "m13": {
+   "late_orders": 904,
+   "base_orders": 7288
+  }
+ },
+ "checks": {
+  "top10_rows_match_independent_sql": true,
+  "top1_amount_1233131_72": true,
+  "all_amounts_full_period": true,
+  "top1_share_uses_full_population_denominator": true,
+  "top_n_sum_not_required_to_equal_total": true,
+  "m13_numerator_denominator_match_independent_sql": true,
+  "m13_values_904_7288_0_1240": true,
+  "m13_rate_is_4dp_of_late_over_base": true,
+  "m13_unit_ratio_and_components_count": true,
+  "all_turns_succeeded_published": true,
+  "answers_are_deterministic_summaries": true,
+  "answers_have_no_missing_number_or_false_path_claim": true,
+  "answers_carry_the_numbers": true,
+  "mixed_turn_keeps_sources_and_numbers": true,
+  "repeat_same_semantic_reuses_task": true,
+  "page_m13_shown": true,
+  "page_top10_shown_full_period": true,
+  "report_token_equals_sha256_of_rebuilt_statement_text": true
+ },
+ "all_checks_ok": true
+}

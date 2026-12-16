@@ -1,0 +1,37 @@
+继续同一原生 DSH-pro 实施会话，仍为 U3-01，不能开始 MT04 或下一项。你不是唯一 Agent，不回滚其他修改。前回合的实际 CLOSED、报告、源码和原始证据以任务末尾 root 绑定为准。
+
+root 额外三个控制性检查复现了当前 15 项离线自测未覆盖的缺口。它们不是独立审批，必须先修复再送同一独立 Flash。请读 docs/implementation/runtime/U3-01_early_readonly_findings.json 和 root 提供的实际测试输出。可以运行 Temp/u3_root/check_known_risks.py，但不得修改这个 root 测试脚本及其输出历史，不得把 mock 当真实 SQL。
+
+修复范围仍为 root 已授的 7 个入口文件与本项新测试/报告，无需另求许可。原保护645、旧48及原scorer/runner、contract/budget/tool_policy、旧审批与历史报告均不能修改。所有普通文件操作使用已注册的 pwsh/read/edit 等工具，禁止 read_mcp_resource，Method not found 不得重复。
+
+三项明确验收
+1. 纯研究“检索巴西电商最近情况的公开资料”不能被旧 _NEAR_RE 分支变成 commerce 月份澄清。同时，“看一下经营近况，并检索同期物流背景”应零 submit/零 SQL 先澄清，但必须保存 deferred_question，下一轮只答“2018年6月。”仍恢复 mixed。保持冻结 MT05 的纯经营近况澄清语义。
+2. mixed 编排返回 commerce_summary.state=awaiting_clarification 时，需保存真实 pending 状态和原混合意图，不能只保存 state 字段。控制性返回可验证接口契约，真实业务状态也必须保真；下一轮补月恢复 mixed。
+3. 对真正开始编排后发生的任意异常（含成功返回后的结果处理、最终 SQLite 持久化，以及异常处理中的持久化再次失败），不能进入整个 session 的自动重试，不能再次调用 orchestrator/submit。root 注入“成功编排后 _persist 抛 OperationalError”当前观察到两次调用。应诚实返回错误，保留已有子任务与引用，不吞错/假成功，不提高预算或重置 deadline。
+
+补有价值的边界集成回归，运行现有离线集成及 root 三检查。修复后再用固定新源码版本做少量真实验证：至少默认页面一次，以及缺月→补月→换月的真实 API 序列。第一版页面成功和其它失败/部分尝试全部保留，不覆盖 source_before_real.json、旧运行原件或旧快照。
+
+新真实测试使用 output/u3_01/v2/** 的独立 conversations/runtime/real 目录，沿用 8774 现有启动器，仅操作你本轮服务，8772/Doris/RAG/DSH 不动。若取证脚本硬编码了旧 conversations 根目录，将新版本探针改为显式可配置根或由真实 result_ref 定位，但不得改旧取证 JSON/报告。每轮真实运行前绑定实际源码清单，运行期间不修改源码，修复前后模块需真实重启加载。
+
+root 已核对第一版两次取证异常为读取既存 A1-A3 原件续采，三个 alias/三个 conversation 与真实四个模型重轮一致，未发现重复请求或旧原件覆盖。保留该真实恢复记录。新 v2 探针继续防覆盖，每次新真实重试用新目录；缓存恢复须匹配请求身份与原 HTTP 状态，不能把读取缓存当新实测。修正脚本后应用源码和探针均重新生成运行前绑定。
+
+若旧生产报告/当前 JSON 将被更新，旧字节已由 root 归档于绑定目录。你也应将第一回合报告作为 retained_attempt 明确引用，实际回合编号递增，不能仍写 1。最后保存新 execution_report.json/.md、所有真实证据和源码 manifest，停止自己启动的8774，停写 CLOSED 后等待独立审批。不要自派审批，不改 root 台账。
+
+ROOT_VERIFIED_CLOSED_BINDING
+{
+  "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+  "actual_closed_turn": 1,
+  "expected_next_actual_turn": 2,
+  "report": "docs/implementation/U3-01/execution_report.json",
+  "report_sha256": "b84af305edf6c0eb52a28fc1f3898a639f3352f628ca0085deb7f6a00c4ad55a",
+  "stopped_manifest": "docs/implementation/runtime/U3-01_candidate1_stopped_snapshot/manifest.json",
+  "stopped_manifest_sha256": "a7cb8819a97ba07ed1612c2d4dfd6e5cee90e65a4da9f6d1fb9efa303d8487b8",
+  "root_failed_precheck": {
+    "path": "Temp/u3_root/known_risks_20261212T230836.json",
+    "sha256": "d93a136f0a995f768eb026b617f688cedffe12fbb7378c0dfb722c89b16cbd7b"
+  },
+  "fresh_author_turn1_public_open_start": 5,
+  "previous_B41_public_open_start_was": 8325
+}
+
+root 更正一处协调字段：此前 u3_status 的 author_public_open_turn_start_seq=8325 是旧 B41 残留，已更正。新作者第1回合实际 public open=5、已 CLOSED1。新回合预计2，以 root 下一次实际核验为准；报告 actual_turn 可写数值2或带value=2的对象，不要复制旧8325。原候选报告保留不改。

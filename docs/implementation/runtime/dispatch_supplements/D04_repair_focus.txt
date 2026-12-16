@@ -1,0 +1,17 @@
+root预审发现的目标契约疑点（以独立审批最终阻断项一并处理，不要只看自测数值相同）：
+1. 必须逐项对照原件 CommerceAgent_技术方案_V1.0.md 第7.1节，不能沿用DS08编号后冠V1标签：原件 M03=商品销量，M04=商品客单价，M10=销售环比，M13=配送超时，M15=订单平均评分。当前注册表 m03_avg_ticket、m04_monthly_goods_revenue、m04b_mom、m06a 评分等仍混旧编号。可用语义化metric_id并单独显式spec_code；已有旧ID仅放legacy aliases/mapping，不冒称对应V1编码。月度M01变体/全评价均值可以是明确扩展ID，不占用其他V1编码。金额/订单核心最少范围不要求一次做全20项。
+2. M10必须落实相邻且可比月份、上月0/缺月NULL。当前只“双方有记录”不足以判完整与可比，特别2016稀疏和2018-08尾部。依D03真实覆盖建立逐月标志、理由、判定方法/假设；公开样本不能证明企业全量。不可比月份原额保留但M10应NULL/不可比，D07选经批准的两个可比观察月。
+3. M13必须明确固定日期解析、缺失、时间先后异常的判定及排除；不能只双日期非空。两侧SQL和独立源计算同规则，报告排除数量/分母/分子及旧基线差异，实际差异可以非0。不把shipping_limit_date的30天诊断直接用作配送超时过滤。
+4. 有效明细定义要明确，不仅has_items存在即可：非法金额/关键键异常怎么隔离/标记，当前源若0异常实测证明；不要为了与旧值强行相同省略规则。指标的可加性按可用维度说清楚，distinct订单量按品类/商家桥关系不可跨组相加。
+5. 所有注册表、生成知识、实际SQL、独立源计算、测试、差异报告和执行报告改成同一版本。先修事实/契约再生成文档，不补一段口头例外。旧DS08/DS10和D03已批文件不改。ready_for_review后停等同一flash，不进入D05。
+本轮已收到正式 D04-review-1 fail，4阻断均须闭环；除上述root目标契约外，务必落实：
+B-01 shipping两谓词单列：DATEDIFF(DATE(sld),DATE(purchase))>30=234；sld>purchase+INTERVAL30DAY=239，行级差5；只作诊断不用作经营过滤，补variant_probe真口径并删除“239不可复现”。
+B-02 证据精确指 cleaning_diagnostics.json.shipping_lag 等真实存在键。
+B-04 authority正确指原件 技术文档/CommerceAgent_技术方案_V1.0.md §7.1/7.2/7.3，不再指任务方案。
+B-03 映射表枚举M01–M20并标清本轮implemented/not_implemented；明确全评价平均分是扩展项，不能错误映射成M17差评率。
+D07已批准范围包含品类贡献，因此本轮一并注册最小M11类别金额占比（包含UNKNOWN，类别金额之和=总金额；订单关联数不可跨类求和），以及若采用跨月变化贡献时的确定公式/零变化处理。交付真实SQL和独立源结果，避免D07临时发明口径。只做这条首批经营所需，不扩展全部20项。
+N-01无明细775中delivered=0写准确；N-03稳定键非表依赖在source_artifacts列出；N-05/N-06绑定完整64位D03数据版本并精确引用其真实算法，不能悄悄改已批D03；N-07交付清单补前置门禁与测试；N-08实际字面命令写清（认证值不落盘）；N-09 NULL answer在源中为0，防御规则与实测覆盖分列。
+重要：N-02关于mapping复用ordinal的备注与已批D03全量核验矛盾，暂勿改DS02/D03映射、勿照抄“review_key不唯一”；root正在做窄问题核实，将传递具体事实。当前阶段保持已批稳定源行key；不要用review_id作字典键覆盖重复行。
+审批记录保持简洁，功能改动只重跑必要真实SQL/源计算，不重建Doris环境，不启动D05，不改reviews或全局文档。
+root窄问题核实已完成（辅助代码审计，不替代flash审批）：真实mapping共99224行，distinct source_ordinal=99224、distinct review_key=99224，逐行expected rk_{源SHA256前16}_{index:06d}全99224一致；ordinal==index全99224一致；重复key/ordinal=0。789组重复review_id为764组2行+25组3行，1603行共额外814行，各自真实ordinal不同。
+审查临时脚本 C:/Users/Administrator/AppData/Local/Temp/d04_review/src2.py:12 的 setdefault(review_id,ordinal) 压扁，:13反投影制造814假差异；revdup.py:17/23及revcalc.py:20也用非唯一review_id作dict。执行器 C:/Users/Administrator/AppData/Local/Temp/d04_exec.py:151-154 是正确enumerate源序；D03 profile_sources.py:455 正确按ordinal建索引。请保持DS02/D03与执行器正确实现，不为N-02伪问题去改数据或降低唯一性声明。你可独立以原始逻辑行索引复核后记录，root会把该事实交同一flash纠正审查记录；不能写审批文件。

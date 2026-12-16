@@ -1,0 +1,76 @@
+{
+  "record_type": "U1-04 execution report rev1 (turn14: numbers/evidence/response verification — FactRef field-level guard against REAL disk reports, real KB/web evidence with era+causality discipline, honest mixed-request statuses; real integration 14/14 + fault-injection 12/12 all green; ready_for_review=true — delivery for independent same-Flash-C review, not self-approved)",
+  "phase": "U1-04",
+  "phase_title": "数字、证据与回复校验",
+  "revision": "rev1",
+  "executor": {
+    "role": "实施A（同一 live 接替会话）",
+    "session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+    "actual_turn": 14,
+    "prior": "U1-03 已由同一独立 C（turn12）经 U1-03-review-2 正式 PASS（SHA 6b4a8aa866c7adb2115c20d8dab34a3e346fdebbedbcd1469a455cccc2772e76 实核一致；U1 进度 4/8）",
+    "self_approval": false
+  },
+  "frozen_source_registration": {
+    "U1_case_freeze_adoption.json": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b（未改，回填登记）",
+    "freeze_manifest.json": "55def0f67d34be1d596fc33af032d860885cd0892e215cf2e446eea4861b22d3（未改，回填登记）",
+    "cases.json": "8fa0cedea3a71e642a630877172c9ff81d43622469d0fcc47fb5d6b76f5c3add（未改；正式48例/判据零改动，dev 单列）"
+  },
+  "changed_files": [
+    {"path": "services/unified_fact_guard.py", "sha256": "2b5488271135f7b642336eb399de59eb55e8b184fc47713b99215e876c8a8628", "bytes": 17453, "kind": "new", "summary": "FactRef 精确绑定（metric_id/filters/period/unit/value/source_field/child_task_id/report_sha/display/claim_type）；字段级关系校验：报告字节 SHA/child_task_id、source_field 定位器解析（rows 列名视图物化）、Decimal 精确数值比对（raw/4dp/2dp/×100 同源打印形态逐一判定）、unit（logistics=报告显式 unit 字段；monthly=规范单位表）、period/filters=报告自身口径（fixed_params/_filters.applied；多月=列表语义声明∈applied；group∈logistics_groups）；6 类篡改/违规全拒（VALUE/FILTER/UNIT/PERIOD_TAMPERED、REPORT_SHA_MISMATCH/TASK_ID_MISMATCH/WRONG_SOURCE_FIELD/MISSING_SOURCE_FIELD、CORRELATION_AS_CAUSAL）；KB/网页证据独立保存（entry_id/kb_version/effective_date 或 data_version 如实；标题/url/retrieved_at/fetched_at 分字段）；classify_era 权威区分 2017-2018 同期 vs 现代（无法判定=unknown 不猜）"},
+    {"path": "services/unified_response.py", "sha256": "dc61c57f5fda024f547a8dbe1555e95ce9b08938263598bc5b8c61504922cafa", "bytes": 11063, "kind": "new", "summary": "核心数字区由已验证 FactRef+真实报告值直接生成（主 Agent 只写导读/串联解释/背景段，永不进数字区）；发布前强制过 fact_guard；主文扫描（指标关键词邻接未授权数字=改写企图拒；因果动词断言无因果证据=CORRELATION_AS_CAUSAL 拒）；状态机 published/partial_failure/verification_failed（核心失败→数字区置空绝不以网络数填补；混合部分失败如实分列可用部分，commerce 分部可用=核心事实全部校验通过；硬失败 severity 不可被覆盖）；verify_response 终检"},
+    {"path": "docs/implementation/U1-04/probes/probe_u1_04_fault_injection.py", "sha256": "251dab88ead986687c8e131cd942ec48c30bf3ed56f50362b3de672cf5671244", "kind": "new_probe_fixture", "summary": "篡改矩阵 12 checks 全过（真实报告副本上逐项注入）"},
+    {"path": "docs/implementation/U1-04/probes/probe_u1_04_real_integration.py", "sha256": "e5c7fab08ec698683bf9170649800e9bcfc04fb5d8c92fe1345c3c3bb05c0204", "kind": "new_probe_real", "summary": "真实集成 14 checks 全过"},
+    {"path": "docs/implementation/U1-04/probes/evidence/fault_injection_result.json", "sha256": "1dabde182d6e0411154219a87d051282afeb281af98b135609d23f5d3f6342fb", "kind": "evidence", "summary": "12/12：改数/改筛选/改单位/改时期/错sha/错task/错定位/缺来源/网络数补SQL失败/伪装因果/时代误标全拦截"},
+    {"path": "docs/implementation/U1-04/probes/evidence/real_integration_result.json", "sha256": "5019d29389d7c8a3d5af9e757d4307b47b523f72496a1a88640dd4243dfc5cbf", "kind": "evidence", "summary": "14/14：真实报告守恒×8（140844 六月三指标/160050 七月三指标/logistics late+on_time/cohort m16/pair m10）+真实 KB+真实网页（era 权威分类）+真实混合部分失败（113255 真实 ReadTimeout）+compose published+终检"},
+    {"path": "docs/implementation/U1-04/execution_report.json", "sha256": "SELF(当前报告path-only)", "kind": "current_report"},
+    {"path": "docs/implementation/U1-04/execution_report.md", "sha256": "SELF_PAIR", "kind": "current_report"}
+  ],
+  "real_integration_bindings": {
+    "sources": {
+      "U1-02_140844": "docs/implementation/U1-02/probes/evidence/real_supervisor_e2e/20261209T140844/conversations/conv_a5c9fffa0cab68694f7a3199feeda868/tasks/ct_174d527bd1634266/report.json（2018-06 概况）",
+      "U1-03_160050": "docs/implementation/U1-03/probes/evidence/multiturn/20261209T160050/（绑定 12 例运行：MT-12 T2 七月概况/MT-02 logistics/MT-01 pair）",
+      "A5_113449": "docs/implementation/U1-02/probes/evidence/real_e2e/20261207T113449/real_e2e_result.json（真实 Tavily+抓取：URL/检索/抓取时间持久化）",
+      "A5_113255": "docs/implementation/U1-02/probes/evidence/real_e2e/20261207T113255/real_e2e_result.json（真实 research 传输失败 ReadTimeout + commerce 成功——真实混合分母）"
+    },
+    "conserve_rows": "856077.86/6099/140.36（六月）、867953.46/6159/140.92（七月）、0.6056(late)/0.0938(on_time)/0.0999(cohort m16)、-0.1243(pair m10)——全部字段级定位+Decimal 精确+unit/period/filters 报告口径一致",
+    "kb": "commerce-m5-kb-v1 真实检索（entry_id/data_version 如实入证据）",
+    "web": "revistaportuaria 2016 页面（era=modern_archive 权威分类；retrieved/fetched 分字段）",
+    "mixed": "partial_failure：commerce 可用（真实核验）+ research 不可用（真实 ReadTimeout）如实分列"
+  },
+  "fault_injection_matrix": [
+    "T1 改数(867953.47)→VALUE_TAMPERED", "T2 改筛选(period→2018-06)→FILTER_TAMPERED",
+    "T3 改单位(BRL→count)→UNIT_TAMPERED", "T4 改时期(2018-07→2018-06)→PERIOD_TAMPERED",
+    "T5 错 report_sha→REPORT_SHA_MISMATCH", "T6 错 child_task_id→TASK_ID_MISMATCH",
+    "T7 错 source_field→WRONG_SOURCE_FIELD", "T8 缺 source_field→MISSING_SOURCE_FIELD",
+    "T9 网络数补 SQL 失败→verification_failed+数字区置空（网络数不进数字区）",
+    "T10 背景相关性伪装因果→CORRELATION_AS_CAUSAL（verification_failed 硬失败）",
+    "T11 同期/现代误标→守卫权威分类拦截（2016 页面=modern_archive）",
+    "BASELINE 真实报告未篡改→OK（守恒基线）"
+  ],
+  "commands": [
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-04/probes/probe_u1_04_fault_injection.py", "exit_code": 0, "checks": 12, "iterations": "2 次失败迭代（rows 列名定位需物化视图；narrative 硬失败 severity）后一次全过，失败迭代已修（探针/守卫实现缺陷，非判据放宽）"},
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-04/probes/probe_u1_04_real_integration.py", "exit_code": 0, "checks": 14, "iterations": "2 次失败迭代（2dp 显示形态/group 列表语义/混合分部语义映射/真实数据源指正）后一次全过"},
+    {"cmd": "python -X utf8 ops/dsh/u1_gate.py baseline", "exit_code": 0, "stdout": "{\"baseline\": \"pass\", \"protected_files\": 645}", "when": "turn14 收口"}
+  ],
+  "statistical_scope": {
+    "real": "真实磁盘报告守恒（3 个真实运行来源 8 条绑定）+真实 KB 检索+真实网页持久化证据+真实混合传输失败分母",
+    "fixture": "故障注入=真实报告副本上的显式篡改（报告本体真实；注入行为 fixture 标注）",
+    "dev_vs_formal": "本阶段=U1-04 校验面验收；正式 48 例在 U1-07 对照冻结集"
+  },
+  "constraints_respected": {
+    "no_git_commit_push": true, "no_dependency_or_global_config_change": true,
+    "no_service_restart_or_stop": true,
+    "zero_changes_to_existing_U1_modules": "U1-00..03 五模块/三 services 零字节改动（本轮仅新增两文件）",
+    "no_frozen_or_645_or_cases_or_review_edit": true,
+    "HANDOFF_COMMANDER_U1checklist_u1status_untouched": true,
+    "no_advance_to_U1_05": true, "no_secrets_output": true
+  },
+  "unfinished_and_next": [
+    "无阻塞项；待同一独立 Flash C 复审",
+    "U1-05（统一 API/WS + NF2 原因透出承接）待 root 派发"
+  ],
+  "ready_for_review": true,
+  "ready_for_review_note": "全部本阶段约定真实完成：真实结果守恒（真实磁盘报告字段级绑定）、篡改矩阵 100% 拦截、混合请求部分失败真实分母如实、背景/数据事实与同期/现代可区分、645 基线 pass。该状态仅为『可送同一独立审查』，不构成审查结论。",
+  "report_written_at_local": "2026-12-09T17:51:00+08:00",
+  "report_written_at_utc": "2026-12-09T09:51:00Z"
+}

@@ -1,0 +1,122 @@
+{
+ "record_type": "I-2 恢复报告 v2（restore_record_metadata_correction_only；仅修追溯元数据；不重启服务/不改生产源/registry/prefinal/旧签名/root台账/无full48）",
+ "stage": "U2-04",
+ "executor_session": "session-a7d460d9-62d6-4549-9d35-bb2d7f264dbf",
+ "actual_execution_turn": 33,
+ "restore_execution_turn": 32,
+ "operation": "restore_record_metadata_correction_only",
+ "ready_for_incident_review": true,
+ "prior_version": {
+  "report": "docs/implementation/U2-04/incident_I2_restore/restore_report.json（be8913c4…）",
+  "archive": "docs/implementation/U2-04/incident_I2_restore/revisions/turn32/（原字节：旧json/MD/旧writer）",
+  "note": "旧writer不再运行，防覆盖历史"
+ },
+ "corrections": [
+  {
+   "field": "restore.listener_started_utc",
+   "old": "2026-12-11T06:35:2xZ（…）——占位且时区冲突，不能作为真实UTC",
+   "new": "2026-12-11T07:35:12.418667Z",
+   "source": "Get-CimInstance Win32_Process(PID=14244).CreationDate.ToUniversalTime() 程序生成；交叉=新stdout启动记录 pid14244 started_at_utc=2026-12-11T07:35:13+00:00（差1s内一致）；parent 60464 alive；禁止为取时间重启服务（未重启）"
+  },
+  {
+   "field": "incident_dir_files 自指闭合",
+   "old": "把restore_report.json自身列入指纹表（c936…与实际be8913…冲突——自指哈希不可能保持闭合）",
+   "new": "非循环约定：本v2报告JSON/MD自身不在指纹表；其余每个真实path独立实算path/SHA/bytes（写后独立recheck）；旧self-hash不再出现在当前表"
+  }
+ ],
+ "restoration_facts_unchanged": {
+  "confirmed_dead": "旧listener 6624 与 parent 35008 均已退出（保持原结论，不写『旧服务未动』）",
+  "listener_pid_new": 14244,
+  "listener_alive_now": true,
+  "listener_cmdline_masked": "﻿\"C:\\Users\\Administrator\\miniconda3\\python.exe\" -B -X utf8 E:\\python\\code\\MultiAgent\\scripts\\smoke\\commerce_api_serve_cohort_v3.py --host 127.0.0.1 --port 8772",
+  "cmdline_venv_note": "命令经 .venv/Scripts/python.exe 入口启动（Windows venv shim 解析至基础解释器路径但保留venv上下文/site-packages）——与文档入口一致；非裸miniconda独立环境",
+  "parent_pid": 60464,
+  "parent_alive_now": true,
+  "namespace_unchanged": "output/commerce_cohort_v3 与 _system（未换/未重置）",
+  "max_workers": "默认2",
+  "model_config_source": "既有配置解析（来源面记录；无key/secret/env输出）",
+  "service_left_running": true,
+  "original_env": "原完整继承环境未知仍未知",
+  "port_8773": "原历史=Node DSH GUI已迁3080；不属于本次可证恢复项（不伪造）"
+ },
+ "integrity_facts_unchanged": {
+  "source7_vs_activation": "B32逐项SHA全OK（本回合未改任何源；source22/v5归档零漂移复证见下）",
+  "sqlite": "integrity ok（events 9/tasks 2/alias 2；备份backups/*.pre_restore；只读；未冒称业务SQL重跑）",
+  "http": "B32 health/index/css/js 200且SHA==activation；本回合只读health复核见下（无业务提交）"
+ },
+ "b33_readonly_recheck": {
+  "listener_alive_pid": 14244,
+  "http_health": null,
+  "source_archive_v5_18_live_unchanged": null,
+  "prefinal_unchanged_7e3738": true,
+  "baseline_note": "本回合不重跑prefinal/全量manifest生成器（保护B31固定版本）；baseline未重跑（无源/台账变化，root快照200件为准）"
+ },
+ "incident_dir_files": {
+  "E:/python/code/MultiAgent/docs/implementation/U2-04/incident_I2_restore/gen_i2_report.py": {
+   "sha256": "560cb255ccb3ddb891965a196419ec0af3a3170384a9bfdfbb17f071b69de48b",
+   "bytes": 6997
+  },
+  "E:/python/code/MultiAgent/docs/implementation/U2-04/incident_I2_restore/gen_i2_report_v2.py": {
+   "sha256": "d72824bc0cafab683a428a26a78dd9971b31dcde30a0701094a33e146b7bcd27",
+   "bytes": 6484
+  },
+  "E:/python/code/MultiAgent/docs/implementation/U2-04/incident_I2_restore/listener_14244_cmdline_masked.txt": {
+   "sha256": "79c0e2a5ffa6b64ec592ce41f490ed366686f309ecd16db5093eb8a66791076d",
+   "bytes": 164
+  },
+  "E:/python/code/MultiAgent/docs/implementation/U2-04/incident_I2_restore/listener_14244_creation_utc.txt": {
+   "sha256": "e3362f626a53362c3029523e4a38f48f4bb58fb2f1c6110f467e03c455c92aaf",
+   "bytes": 32
+  },
+  "E:/python/code/MultiAgent/docs/implementation/U2-04/incident_I2_restore/restore_20261211T153512.stderr.log": {
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "bytes": 0
+  },
+  "E:/python/code/MultiAgent/docs/implementation/U2-04/incident_I2_restore/restore_20261211T153512.stdout.log": {
+   "sha256": "ea49cf052a55c9870df0155809be69374b52441017c08cf8a5a696ea0e6d7c4f",
+   "bytes": 322
+  },
+  "E:/python/code/MultiAgent/docs/implementation/U2-04/incident_I2_restore/restore_parent_pid.txt": {
+   "sha256": "ab1f8e11d3e5039cdcbb2cc4bf56fc51abe78ef9f30cccd4804a0e90be21f5f2",
+   "bytes": 7
+  },
+  "E:/python/code/MultiAgent/docs/implementation/U2-04/incident_I2_restore/restore_report.json": {
+   "sha256": "be8913c4bc24b661188ac0a1379631d113c749c376bc46a93e5270f59cfb1c48",
+   "bytes": 6716
+  },
+  "E:/python/code/MultiAgent/docs/implementation/U2-04/incident_I2_restore/restore_report.md": {
+   "sha256": "faf3f6ad7d3969826b87a601861bf34f6a9a0f9c5d59820d68174263bc74855e",
+   "bytes": 1126
+  },
+  "E:/python/code/MultiAgent/docs/implementation/U2-04/incident_I2_restore/backups/commerce_events.sqlite.pre_restore": {
+   "sha256": "62cf8b7249d65981281085bb239448d0bd2bd6d71c369fac9fc6f68853275c10",
+   "bytes": 16384
+  },
+  "E:/python/code/MultiAgent/docs/implementation/U2-04/incident_I2_restore/backups/commerce_tasks.sqlite.pre_restore": {
+   "sha256": "e07425af7db838d8b045bd31efdf0a87b6062a9856f7fc65d57fbfb8afbdd02c",
+   "bytes": 28672
+  },
+  "E:/python/code/MultiAgent/docs/implementation/U2-04/incident_I2_restore/backups/demo_20261206T031650Z.stderr.log.pre_restore": {
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "bytes": 0
+  },
+  "E:/python/code/MultiAgent/docs/implementation/U2-04/incident_I2_restore/backups/demo_20261206T031650Z.stdout.log.pre_restore": {
+   "sha256": "d25361163379f825569affd73e8eeae9e01a4898e7a142d20ad90ef027850160",
+   "bytes": 320
+  },
+  "E:/python/code/MultiAgent/docs/implementation/U2-04/incident_I2_restore/revisions/turn32/gen_i2_report.py": {
+   "sha256": "560cb255ccb3ddb891965a196419ec0af3a3170384a9bfdfbb17f071b69de48b",
+   "bytes": 6997
+  },
+  "E:/python/code/MultiAgent/docs/implementation/U2-04/incident_I2_restore/revisions/turn32/restore_report.json": {
+   "sha256": "be8913c4bc24b661188ac0a1379631d113c749c376bc46a93e5270f59cfb1c48",
+   "bytes": 6716
+  },
+  "E:/python/code/MultiAgent/docs/implementation/U2-04/incident_I2_restore/revisions/turn32/restore_report.md": {
+   "sha256": "faf3f6ad7d3969826b87a601861bf34f6a9a0f9c5d59820d68174263bc74855e",
+   "bytes": 1126
+  }
+ },
+ "non_circular_convention": "本v2报告JSON/MD自身排除于指纹表（见corrections[1]）；fingerprints仅含真实非自指文件",
+ "written_at_utc": "2026-12-12T00:33:45.200844+00:00"
+}

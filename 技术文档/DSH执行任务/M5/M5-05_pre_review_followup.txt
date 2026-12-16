@@ -1,0 +1,8 @@
+你继续05作者E，turn3完成后的新增turn4 pre-review核查/修复任务，非重发。不是唯一参与者，不撤销他人修改，不派Agent；只05新模块/本阶段tests/docs/自有Temp，不改00..04已批物、五文件、模型/SQL/KB/冻结cases/reviews/global，不开始06。
+先精确保全turn3当前源/报告/HTTP-WS输出/测试/生成器字节（若某报告尚无则如实），读C独立Temp/m5_api_retry_semantics/audit.json/.md与probe.py/results.json。运行源当时unstable，先在当前源码自有Temp原样复现，若你已修好仅补当前验证，不重复改正确实现。
+ROOT-M5-05-CRID-ANCHOR：C已在仅虚拟TaskStore+router同构body_hash复现：q1由crid A创建；crid B提交同q1走norm dedup返回A，但B未登记；之后B提交q2居然created，B绑定漂移，再B回q1才409。这违背首次提交锚定。最小修复使任何被接受请求（包括dedup_existing）都原子持久化crid→首次body_hash→已有task的绑定；同B同body始终复用，同B异body始终409。不要覆盖A原绑定/克隆重复任务，必要05自有alias表+正确已有库兼容迁移；SQLite唯一约束+BEGIN IMMEDIATE使并发不同crid撞同norm也正确，只一业务执行。00契约不变。
+ROOT-M5-05-TERMINAL-EVENT-ATOMIC：你当前turn3已观察“状态先落、终态事件后补”，仅用WS排空宽限重查不足以保证无竞态。请确认当前实现若尚分两次commit，终态状态/最终事件（及必要产物登记）在同一SQLite事务原子完成，避免靠固定等待长度猜测另一次写入。用barrier/显式延迟的有意义并发测试和真实本地HTTP/WS（可注入假Graph）证明确保terminal event不丢、seq无重复/缺口、terminal不可倒退；不得阻塞整个event loop或盲重放任务。若已真正原子，仅给证据无需重写。
+G2手动重跑接缝root本批选择如实文档路线S1：保留00全状态同规范化问题去重，不新增force/retry/nonce或改已批契约。清楚写“当前没有原问句强制重新执行入口；同问句含failed/interrupted复用原任务；用户补充/改写为新问题是新请求，不是原任务恢复/重跑”。换client_id不会绕过去重，不自动盲重放。API envelope可给安全reuse_reason/提示（不往00契约内塞未知字段），UI后续据实提示。不要把改问题冒称已实现受控重试协议，也不承诺exactly-once。
+新增/复现用例至少含B别名的同body复用/异body409/回原body仍复用、并发多个crid同norm、failed/interrupted仍去重、原crid A不丢、跨DB重开别名保留；终态事件与状态原子见上。只修这两实际控制面，若只是文档G2不加新功能。
+若turn3已真实两链API跑通而本轮仅改幂等/状态事件控制面，root允许按完整SHA明确“旧turn3源产出、当前业务Graph未变路径兼容复用”，不必重复LLM/Doris/RAG；本轮仍须真实本地HTTP/WS与并发/重开控制面验证，fake Graph与真实业务分列，不能把兼容复用说成新源码生成。若扩大到业务/模型/SQL则此复用条件不成立。所有新source/旧真实证据版本分别绑定，失败首次/自动与手动分列，动态PID/状态/当前review不得绑定。
+报告按实际版本递增、JSON/MD同源、内嵌path/sha/bytes与scan机械全核；保留原报告/失败/限制/旧原字节，不洗白历史。完成ready结束，root才派独立flash正式审批05。

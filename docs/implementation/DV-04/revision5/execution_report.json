@@ -1,0 +1,87 @@
+{
+ "stage": "DV-04",
+ "revision": 5,
+ "title": "DV-04 revision5：首审 fail 整改——Mihomo 治理收窄为按域方案并实质闭合前提B运行态 + 表述更正 addendum",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 3,
+  "basis": "本会话第 3 个实际回合（revision3=actual1、revision4=actual2）。"
+ },
+ "trigger": {
+  "review": "docs/implementation/reviews/DV-04-review-1.json（SHA256=74e024240d9c13be9195deee219082b263dcba1eb20b3648834d2f07bb41326f，verdict=fail，reviewer=session-a736fbed… actual14）",
+  "root_rejection": "docs/implementation/runtime/DV-04_review1_root_rejection.json",
+  "reviewer_unchanged": "原 Flash 保留；不规避 fail；原报告/审批未改"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "full_project_complete": false,
+ "production_switch_executed": false,
+ "scope_compliance": {
+  "changed": ["仅 Mihomo 配置（运行时 yaml + 全局 Merge.yaml + 容器 resolv.conf/hosts 运行时措施）", "Temp/dv_author/DV-04/revision5/**（脚本/证据）", "docs/implementation/DV-04/revision5/**（本报告）"],
+  "unchanged_frozen": ["dv04_*/release_ext.py/tests 全部源码（未触碰——已核与停写清单一致）", "199 项停写清单原件（DV-04_stopped_manifest.json sha=6f87da89… 本轮复验一致）", "revision2/3/4 全部报告与工件原字节", "仓库/KB 物料、Doris 生产、dataset/embedding（零变更）"],
+  "tests": "无源码变化 → 未重跑 53 项/48 例（按约定）；本轮变化以 DNS/检索端到端验证覆盖",
+  "others_changes_untouched": ["agent/llm.py", "api/server.py", "prompt/prompts.yml", "tools/db_tools.py", "tools/ragflow_tools.py"]
+ },
+ "addendum_corrections": {
+  "basis": "root 绑定确认 + Flash C9：DV-04 至今未获任何 root 完整签收；复用依据只能是冻结 SHA + 本轮独立核验。旧报告不改，以下逐处定位更正（原句以『』摘录）：",
+  "corrections": [
+   {
+    "location": "docs/implementation/DV-04/revision4/execution_report.json L65（prerequisite_A.adapter_disclosure）",
+    "original": "『dv04_read_adapter.kb_query（revision2 已签模块，本轮未改）』",
+    "corrected": "dv04_read_adapter.kb_query（revision2 冻结未签收模块；SHA ff671e985c6c9b9f9dc9aa75dda1b169486b5ac1b4cc69004f3d7b60960f5e6c 由 199 项停写清单冻结，revision4/5 及 Flash 首审 C1 独立字节核验一致；其作为复用依据成立，但签收状态=未签收）"
+   },
+   {
+    "location": "docs/implementation/DV-04/revision4/execution_report.json L122（reused_vs_executed）",
+    "original": "『dv04_read_adapter.kb_query/kb_load_state（revision2 签收模块，未改）』",
+    "corrected": "同上——『冻结未签收模块（SHA 核验一致）』"
+   },
+   {
+    "location": "docs/implementation/DV-04/revision4/execution_report.md L25",
+    "original": "『dv04_read_adapter.kb_query（rev2 已签模块，未改）』",
+    "corrected": "同上"
+   },
+   {
+    "location": "docs/implementation/DV-04/revision4/execution_report.json blocking_findings[0].scope",
+    "original": "『不阻塞 DV-04 本轮验收（真实检索/双绑定/CLI 证据齐全且可复跑）』——在 blocking_findings 内部又作非阻断声明",
+    "corrected": "按首审 disposition 结构化：该 finding 为【验收非阻断、激活（正式切换前提B）阻断】，两个表述分列，不应在阻断清单内作软化声明；结构性归属 release_blockers。"
+   }
+  ],
+  "status_distinction": "『代码/读者核验通过』（53/53、双绑定真实读取、生产 CLI 受控实证——事实成立）≠『DV-04 完整切换前提闭合/已签收』（前提B至本轮整改前未闭合；DV-04 整体至今无 root 完整签收）。revision4 报告的 P1/P2/P3『闭合』表述中，P1 的运行态证据成立但环境治理维度当时未闭合（Flash C6 判定成立）。"
+ },
+ "prerequisite_B_remediation": {
+  "review_target": "Flash BLOCK-1 required_fix（①重启内核②复核容器真实 IP③移除 hosts④复验）或 root 重划前提边界",
+  "achieved_without_restart": "②③④ 全部达成且不需要①：容器 /etc/hosts 移除本域条目（sha=40001fba…=原字节+仅内部服务名）；容器实际查询得真实公网 IP（47.238.75.100/47.83.139.152，经守 filter 的监听器 198.18.0.2）；真实 M4/KB retrieval 复验通过（来源 ID/相似度/版本断言全绿，verify_final_retrieval.json）",
+  "narrowing_of_prior_patch": "上轮全局 default-nameserver/nameserver（DoH）已撤销：运行时配置从原始字节 166cd818… 重建，仅保留按域块（fake-ip-filter 精确名+.lan 实证形态 + nameserver-policy 同两域→223.5.5.5/223.6.6.6 纯 IP 上游）；全局上游语义与原始一致（nameserver/default-nameserver 缺席）——对照域 www.baidu.com(198.18.0.4)/www.google.com(198.18.0.5) 原路径保持实证（C8 整改）",
+  "attribution_exclusivity": "C7 整改：debug 日志（命名管道 PATCH 热切换，结束还原 info）+ 容器 A/B 真实调用——劫持路径 qname=精确名（排除搜索域污染）、引擎同刻真实解析（排除引擎级 filter 失效）、fakeip-flush 后新轮换（排除缓存复旧）、host 三路径真实（排除宿主缓存）。结论：TUN 劫持应答器不消费热加载后的 filter（监听器消费）——『重启可根除』仍为未证推断，『不重启则劫持路径必返 fake』为日志级实证（final_state_snapshot.json.differential_diagnosis_evidence）",
+  "persistence_basis": "运行时 yaml 可被 Verge 再生成覆盖——**持久源=profiles/Merge.yaml**（全局扩展配置：profiles.yaml items[0] type=merge uid=Merge，Verge 每次生成链必经合并；sha=58105cd3…，原字节备份 f0120e3a…）。再生成后可复核命令：解析 profiles.yaml items[0] 并校验 Merge.yaml 含本域块/或直接 getent 复验容器解析",
+  "container_path": "/etc/resolv.conf → nameserver 198.18.0.2（守 filter 的 mihomo 监听器；原字节备份 f6aaa043…）+ 内部服务名 hosts 条目（es01/mysql/minio/nats/kvrocks=172.24.0.2-6，私有网 IP；过程性 ES EOF 事故与修复如实记录）",
+  "restore_paths": "见 final_state_snapshot.json.restore_paths（配置/Merge/resolv/hosts 四路备份+命令；紧急回落=已验证 ALB 钉扎 hosts）"
+ },
+ "verification_summary": {
+  "host": "api.siliconflow.cn 三路径（监听器/系统/路由器）→真实公网；对照域保持 fake-ip；mode=global/TUN/端口未动；mihomo PID 4456 未重启",
+  "container": "api.siliconflow.cn→真实公网（无 hosts 本域条目）；对照域 fake 保持；RAGFlow→ES（es01 hosts）恢复健康",
+  "retrieval": "M4：3 chunks m4r_rk_*（document_id/similarity，assert_pass=true）；KB：3 entries（entry_id/similarity/source_path；provenance=commerce-m5-kb-v1/seq4/data_version=b1bc516f…/manifest_sha=6fc93719…，assert_pass=true）——生产当前绑定（回退旧态）"
+ },
+ "blocking_findings": [
+  {
+   "id": "DV-04-R5-BLOCK-1",
+   "finding": "容器侧解析治理为运行时措施：容器重建将重生成 resolv.conf/hosts，需重应用（单命令已固化）或经 mihomo 内核重启根除劫持路径缺陷",
+   "detail": "劫持应答器缺陷未根除（本轮以监听器路径绕过，实证有效）；内核重启未获授权未执行——重启影响/验收命令/备份恢复已列明（final_state_snapshot.restore_paths + differential_diagnosis）。激活（正式切换）前必须闭合或由 root 显式重划前提边界（对应首审 BLOCK-1 required_fix 的裁量分支）。",
+   "acceptance_vs_activation": "对验收证据链（53/53、双绑定、CLI、真实检索）无依赖；对激活为阻断项——两维度分列，不作互掩表述。",
+   "resolved_this_round": false
+  }
+ ],
+ "review_disposition_map": {
+  "C6/BLOCK-1": "前提B运行态实质闭合（无 ALB-IP 依赖+真实公网+真实检索+持久配置源+可复核/回退）；激活级阻断保留（见 DV-04-R5-BLOCK-1）——是否等同 required_fix 达成由 Flash/root 裁定",
+  "C7": "排他性鉴别完成（debug 日志级），归因与边界如实分列",
+  "C8": "全局上游语义已恢复原始并实证对照域；nameserver-policy 已落地为按域方案",
+  "C9/BLOCK-2": "3 处『已签』表述逐处定位更正（addendum_corrections）；revision4 execution_report.json/.md 全文 grep 无其它『已签/签收』；switch_objects.md L76『历史签收链位置』一节指向 DV-02/03 等真实已批前驱与归档，非 DV-04 自身签收声明（保留不改）"
+ },
+ "evidence_manifest": "docs/implementation/DV-04/revision5/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停；交原 Flash session-a736fbed…（actual15 将只评本轮整改与差异）。"
+}

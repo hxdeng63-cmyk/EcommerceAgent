@@ -1,0 +1,68 @@
+{
+  "stage": "M6-PLAN",
+  "artifact": "proposed_batches",
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "actual_turn": 13,
+  "self_approved": false,
+  "ready_for_review": true,
+  "stopped_writing": true,
+  "planning_only": true,
+  "implemented": false,
+  "prerequisites_all_batches": ["MC-07E 最终签收（接口以签收版校准）", "root 对本方案逐批批准；未批准不写代码", "每批独立 Flash 审批门禁；原失败/旧字节归档保留", "原 645 / 已签数值后端 / MC-07D 源 / KB reader-selector-publisher / legacy index3 只读"],
+  "batches": [
+    {
+      "id": "M6-B1", "title": "数据/工具：客户分析工具（RFM、客户 Cohort、ABC）+ analysis_surface 契约",
+      "depends_on": ["MC-07E final adoption"],
+      "ownership_proposed": {"new": ["services/commerce_analysis_tools.py（rfm_segment / cohort_repeat / abc_analysis：SQL 模板 + 参数校验 + 守恒断言；零写）", "agent/commerce/analysis_graph.py（analysis app；复用 run_commerce_graph 公开入口）", "services/unified_analysis_projection.py（project_analysis_facts → FactRef）", "services/unified_analysis_fact_guard.py（verify_analysis_fact）", "tests/test_analysis_tools.py", "tests/test_analysis_entry_assembly.py"],
+                              "evolve_with_archive": ["services/commerce_metric_entry.py（classify 'analysis' 分支 + entry_runner app 选择）", "services/unified_runtime.py（_with_guard analysis_surface_v1 分支；numeric_expected fail-closed）", "services/unified_fact_guard.py（analysis_surface_v1.* 窄路由，无递归）", "services/commerce_bundle_runtime.py（data_version==pin.dw 校验辅助，如需）"]},
+      "data_access": {"rfm_segment": "G4 原 10 SELECT 足够（dwd_fact_order + dim_customer）", "cohort_repeat": "G4 原 10 SELECT 足够", "abc_analysis(product)": "G4 原 10 SELECT 足够（dwd_fact_order_item）",
+                      "abc_analysis(category|seller)": "需额外 SELECT：commerce_dw_cand_g514423729791.dim_category、dim_seller、bridge_order_seller —— 本批**不申请执行**；若批准，须新计划版本（APP514-RO-PLAN revision3；f92 语义政策不变，私有 profile plan SHA 不随工具修订更换）",
+                      "readonly_factory": "commerce_metric_entry.readonly_factory()（final profile，f92）"},
+      "outputs": ["三工具（rfm/cohort/abc-product）真实 Doris 只读结果 + report.json（analysis_surface_v1：tool/params/rule_version/population_count/data_version/sql_sha256/rows/conservation）", "FactRef 投影 + 守卫", "TestClient 同路由 20 请求级回归 + 工具请求", "文档：Analysis_KB 方法条目草稿（RFM/Cohort/ABC 自述，标注项目规则）"],
+      "real_verification": ["RFM：as_of=2018-07-01 排他；population_count==distinct customer_unique_id（有窗口内 delivered）；分位同值同档；F 档位 1/2/≥3；M 守恒 Σ==Σ窗口金额", "Cohort：首月=100%（非真实留存）；右截尾月 NULL；分母==初始 cohort 客户数", "ABC(product)：非负金额过滤（price_valid）；ΣABC+unknown==Σall；跨阈值规则版本化", "经统一入口真实链：ask→…→analysis app→真 Doris→report→projection→compose/guard；data_version==pin.dw"],
+      "negative": ["as_of 晚于数据边界 / 窗口倒置 → 拒", "delivered 时间穿越（签收≥as_of）→ 排除并计数", "customer_unique_id NULL → 排除计数（规则保留）", "ABC 负金额/未知分类丢金额 → 守恒断言失败", "篡改 analysis_surface（值/窗口/locator/来源/分母）→ compose_guard 拒数字 verification_failed", "取消 → 零数字发布", "bundle 不一致在 SQL 前拒"],
+      "exit_conditions": ["全部正向/负向通过", "legacy 105 面小回归通过", "独立 Flash 审批", "原失败与旧字节归档（source_before manifest）"],
+      "out_of_scope": ["abc category/seller（需额外 SELECT，另批）", "MarketingFunnel", "HA/多 BE/复杂前端/持续外部补采"]
+    },
+    {
+      "id": "M6-B2", "title": "数据/工具：物流比较/异常/销售拆解 + ABC(category|seller) 的额外 SELECT 计划",
+      "depends_on": ["M6-B1 审批", "root 对额外 SELECT 的新计划版本（APP514-RO-PLAN revision3）批准"],
+      "ownership_proposed": {"new": ["services/commerce_analysis_tools.py 扩展（logistics_compare_group / anomaly_scan / sales_contribution_decomp）", "同 B1 投影/守卫模块扩展（同一 analysis_surface_v1 契约）"],
+                              "evolve_with_archive": ["同 B1 四个受管源的最小扩展（无新接缝则不改）"]},
+      "data_access": {"logistics_compare_group": "G4 原 10 SELECT 足够", "anomaly_scan": "G4 原 10 SELECT 足够", "sales_contribution_decomp": "金额面足够；品类名展示需 dim_category（额外 SELECT）", "abc_analysis(category|seller)": "额外 SELECT：dim_category、dim_seller、bridge_order_seller（精确对象/原因：品类名与卖家维度不在 10 白名单）"},
+      "outputs": ["三工具结果 + report.json", "Wilson 区间 + n≥30 探索性提示（logistics）", "顺序分解守恒（未舍入）+ 残差（sales）", "异常点/阈值/候选解释仅引用可观察变量（anomaly）"],
+      "real_verification": ["logistics：late/on_time 组有效评分数与未评分比例；差评率差值（百分点）", "sales：订单量贡献+客单价贡献==S1−S0（未舍入）；零总变化不算率", "anomaly：阈值方法版本化；基线窗口不足 → 拒"],
+      "negative": ["n<30 不给结论性表述", "负金额/未知分类丢金额 → 拒", "篡改 → 拒数字", "额外 SELECT 未授权时 category/seller 面 → 明确不支持（不静默回旧 b1bc SQL）"],
+      "exit_conditions": ["全部通过 + 独立 Flash 审批 + 计划版本签收"],
+      "out_of_scope": ["MarketingFunnel", "持续外部补采"]
+    },
+    {
+      "id": "M6-B3", "title": "知识/扩容：Business_KB/Analysis_KB/Reports_KB 条目化 + 评论语料扩容（800 → 42,697 候选分母）",
+      "depends_on": ["KB514 网络实施（并行 Flash10）完成并签收；kb514 namespace 发布链可用", "M6-B1（Analysis_KB 方法条目需工具实现自述）"],
+      "ownership_proposed": {"new": ["docs/implementation/M6-KB/**（条目草稿/审批/抽核记录）", "Temp 分批脱敏与索引清单（可恢复）"],
+                              "readonly": ["KB publisher（scripts/knowledge/kb514_publish.py）、reader/selector 不改", "原 49 draft / 已签 53 candidate 不改（新版本号）"]},
+      "kb_work": ["Business_KB：DS-03..07 转条目（每条标年份/地区/来源/许可；项目规则标 'project_rule'；不称 Olist 官方；帮助中心不当 2018 规则）", "Analysis_KB：RFM/Cohort/ABC/拆解/异常/评论分析方法条目（自述，引用 B1/B2 实现 SHA）", "Reports_KB：internal_historical（D04–D07/M4–M5 报告摘要）vs industry_external（DS-04/05/07）分开标注", "六类覆盖报告：逐类条目数 vs 规格区间，缺口如实"],
+      "reviews_expansion": {"denominator": "42,697 有文本评论（99,224 总；0 NULL 评分）；最终分母=实际脱敏有效文本", "not": ["800 不是全量", "40,968（M19 资格）不作索引分母"],
+                            "pipeline": "review_key 去重 → sanitize（m4san1_… 版本化）→ ID 映射（review_key→order_id→doc_id/chunk_id/dataset_id，沿用 m4_review_index_map 契约）→ 分批 2,000（失败批保留、不覆盖已发布）→ 每批 chunk 清单 + SHA → 独立抽核 ≥2% 且 ≥40 条",
+                            "publish": "新 kb_version/release_seq；KB514B 判据①-⑥ 全链；发布由既有 publisher；本批不碰 current/gate 语义"},
+      "real_verification": ["抽核：原文 SHA==manifest；脱敏命中；ID 映射一致；无 PII", "reader 检索：新 bundle 可检索且 provenance.kb_version 正确；legacy 会话不受影响", "bundle 隔离：两会话不同 pin 不串"],
+      "negative": ["draft/gate 关/manifest 漂移 → 连接前拒", "抽核不合格批 → 不入 candidate", "外部法规未核 → 不入库（标缺）"],
+      "exit_conditions": ["六类覆盖报告 + 独立 Flash 抽核通过 + root 签收发布"],
+      "out_of_scope": ["MarketingFunnel", "DS-01", "帮助中心当规则", "持续外部补采"]
+    },
+    {
+      "id": "M6-B4", "title": "集成：统一入口接入全部工具 + 会话 DW-KB-index 绑定 + 工具只读面",
+      "depends_on": ["M6-B1/B2/B3 签收", "MC-07E final adoption（接缝校准）"],
+      "ownership_proposed": {"new": ["（可选）GET /api/unified/tools 只读面：各工具是否已签/是否默认激活（如实）", "tests/test_tools_entry_isolation.py"],
+                              "evolve_with_archive": ["api/unified_router.py（tools 只读面；不暴露 SQL/db/path）", "services/unified_runtime.py（工具路由与 bundle 绑定校验）"]},
+      "outputs": ["统一入口真实链：全部工具请求经同一 owner 预算/取消/持久任务；每 turn snapshot 绑定；response evidence 带 DW-KB-index 身份", "mixed/supervisor 轮同样可调用工具（同一 pin）"],
+      "real_verification": ["TestClient：每工具 ≥1 正向 + 篡改拒", "同 thread 第二 turn 继承/重启恢复/alias 不串（含工具面）", "data_version 不一致在 SQL 前拒"],
+      "negative": ["requested 自由字段 → 400", "kb514 未发布 → notready（不回退旧版冒充）", "取消 → 零数字"],
+      "exit_conditions": ["全部通过 + 独立 Flash 审批 + 默认激活另需 root grant（本批不激活）"],
+      "out_of_scope": ["默认入口激活新版本", "复杂前端", "HA/多 BE"]
+    }
+  ],
+  "M7_and_final_48_interface_dependencies_only": {"M7_holdout": "人工标签/消融/引擎对照：仅声明接口依赖——工具输出 analysis_surface_v1 的 rule_version/sql_sha256/data_version 为可复现评估锚；**未评估、不冒充**；本次开发题不作留出集", "final_48": "集中 RC 跑完整 48（本方案只跑受影响面小回归）；新增工具用例进 RC 清单由 root 决定"},
+  "explicitly_not_added": ["MarketingFunnel 新场景", "HA/多 BE", "复杂前端", "持续外部补采", "外部法规补造", "把帮助中心当 2018 规则"],
+  "state": {"planning_only": true, "implemented": false, "default_activated": false, "kb_published": false, "local_release_approved": false, "full_project_complete": false}
+}

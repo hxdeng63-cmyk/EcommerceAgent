@@ -1,0 +1,45 @@
+{
+  "record_type": "M4-06 独立计分复算结果（第二实现对照；差异已定位；非审批、非新成绩）",
+  "check_id": "M4-06-independent-score-check-1",
+  "created_at_utc": "2026-12-04T15:11:37Z",
+  "clock_note": "系统 UTC 时钟实读",
+  "author_role": "独立辅助者；不调 SQL/检索/外部服务；不改生产/evaluation/tests/labels/当前报告/reviews/global；不派任务",
+  "actual_command": "E:/python/code/MultiAgent/.venv/Scripts/python.exe Temp/m4_06_independent_scoring_check/run_independent_check.py",
+  "exit_code": 1,
+  "exit_code_note": "1=发现 aggregate 差异（本复算的预期输出之一）；硬失败为 null、20 题输入绑定完整",
+  "input_binding_sha256": {
+    "report": "6d2f5c5eb3bbf4859ecdc50b1adbbae000c1d0c58c7a15409d419020e17c92dd（=runtime/M4-06_review1_snapshot/manifest 内同路径条目，30338B）",
+    "frozen_cases": "f3d58527509e9ac67c54262d339267be8073e01a1ffd8c21df477690405439a8（== adoption.cases_sha256）",
+    "adoption": "0f1eb52ce1870711ea6a870ad2691580ee2cc8819f23942b21a08de4bf3a79bc",
+    "checker_unchanged": "2637a074095f86974dd9291a5d933a7f4982f370b5c27b60a89846d69840b7e8（未改、未重跑其数学自测）"
+  },
+  "input_construction": {
+    "queries": "report pairs[*].queries 实际按序 citation_keys 为 ranked；20 题完整不缺不重；query 文本逐一等于冻结 query（0 mismatch）",
+    "case_id": "pair_id:lang（源无 per-query query_id，按指示取 pair+lang）",
+    "candidate_relevant_source": "冻结 runtime/M4_semantic_label_support/cases.json 原文件；不使用被测 runner 的 relevant_hit/recall/mrr 作期望；不导入 runner/过滤/检索模块",
+    "candidates_note": "报告只给 candidate_count/coverage 计数 → 本复算按冻结候选宇宙核计分，不冒称独立验证其 SQL 执行"
+  },
+  "hard_fail": null,
+  "independent_result": {
+    "macro_recall_at5": {"decimal": "0.85916667", "exact": "1031/1200"},
+    "micro_recall_at5": {"decimal": "0.85000000", "exact": "51/60", "sum_hits_top5": 51, "sum_relevant_total": 60},
+    "macro_mrr_at5": {"decimal": "1.00000000", "exact": "1"},
+    "by_lang": {"zh": {"macro_recall": "0.81333333", "macro_mrr": "1.00000000"}, "pt": {"macro_recall": "0.90500000", "macro_mrr": "1.00000000"}},
+    "per_query_all_match_vs_report": true
+  },
+  "finding": {
+    "verdict": "report aggregate.micro_recall_at5 字段误标",
+    "detail": "报告 macro_recall_at5=0.8591666666666666 与独立宏平均 1031/1200 精确一致；但报告把同一值也写进 micro_recall_at5。独立微平均=51/60=0.85（Σhits_top5=51、Σrelevant=60）——root 预检 51/60=.85 正确",
+    "per_query_and_rest_correct": "20 题逐项 relevant_hit/recall_at_k/mrr 全部与独立复算一致（per_query_all_match=true）；by_language zh/pt 宏平均与 macro_mrr=1 亦一致",
+    "scale": "单一 aggregate 字段口径错误（宏值误标 micro）；无证据指向 ranking/labels/剔除题目问题——按任务书不得以改 labels/删题/重排掩盖，应由 root 交主作者更正报告字段",
+    "root_precheck_confirmed": true
+  },
+  "scope_and_labels": "数据真实来源范围为冻结 800 语料宇宙与 20 题 silver（agent_assisted、human_confirmed=false）；05 已用全部 10 个中文 query——不称 heldout/人工金标/G4 通过；正式 flash 审查另派",
+  "artifacts": {
+    "unified_input": "Temp/m4_06_independent_scoring_check/unified_input_20q.json",
+    "full_result": "Temp/m4_06_independent_scoring_check/independent_score_result.json",
+    "script": "Temp/m4_06_independent_scoring_check/run_independent_check.py",
+    "second_impl_checker": "Temp/m4_06_scoring_oracle/scoring_checker.py（import 复用 score_all，未修改）"
+  },
+  "non_claims": "未改正式报告；差异结论为独立复算事实，修正由 root/主作者决定"
+}

@@ -1,0 +1,101 @@
+{
+ "stage": "MC-01",
+ "revision": 2,
+ "title": "MC-01 revision2：首审 fail 定点修复——M12 总体归因更正/护栏总体标注/M19 合同完善/M20 双口径/实施计划逐文件化",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 8,
+  "basis": "本会话第 8 个实际回合（DV-04 rev3-8=1-6；MC-01 rev1=7；本轮=8）。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "implemented_metric_coverage": "8/20",
+ "trigger": {
+  "review": "docs/implementation/reviews/MC-01-review-1.json（SHA256=335336386e5814da25bc4868ad52e463c0fbd5d0f27d92b9003097dc72eb9845 复验一致，verdict=fail）",
+  "root_rejection": "docs/implementation/runtime/MC-01_review1_root_rejection.json（ad5ad388… 复验一致）",
+  "originals_untouched": "旧 15 停写文件清单 MC-01_stopped_manifest.json（1b12533b…）与全部旧报告/SQL/审批原件保持字节"
+ },
+ "scope_compliance": {
+  "changed": ["仅 docs/implementation/MC-01/revision2/** 与 Temp/mc_author/MC-01/revision2/**（新文件）"],
+  "not_changed": ["任何应用源码/注册表/数仓/KB/active（零触碰）", "网络/服务（零变更零重启）", "未开始 MC-02；未重跑 28 探针/53/48/已核 8 指标（同 SHA/版本按引用复用，含 Flash 独立复算 f3885c35…）"],
+  "new_sql": "仅 3 条定点补证（Temp/mc_author/MC-01/revision2/targeted_verify.py：M12 三总体/绝对 delivered 护栏/M20 any-text）——每条显式库名与真实字段",
+  "others_changes_untouched": true
+ },
+ "block2_fix_m12": {
+  "correction": "首审 BLOCK-2 成立并已更正：原报告把宽总体值 12.4973… 误记为 M12 声明总体（96470）的『预计算自然日列均值』。",
+  "authoritative_values_revision2": {
+   "population_m12": "delivered AND delivered 非空 AND delivered>=purchase，n=96470",
+   "ts_precise_days": "12.558217098051976（=301.39721035324743h/24）",
+   "natural_day_same_population": "12.496848761272934（同 96470；首审独立复算一致 f3885c35…）",
+   "wide_all_status_diagnostic_only": "12.497336125046644（n=96476=96470+6 非 delivered 有日期行；仅标独立全状态诊断变体，非口径值）"
+  },
+  "decimal_decomposition_full_precision": {
+   "truncation_effect_same_population": "0.061368336779042",
+   "population_effect_wide_vs_same": "0.000487363773710（≠首审 required_fix 中近似 0.0009——已按完整精度 Decimal 更正）",
+   "method": "Decimal 由数据库完整精度字符串独立计算（targeted_verify.json.decimal_decomposition）"
+  },
+  "batch_C_acceptance_values_corrected": "M12 验收基线改为双口径分列：ts=12.558217098051976 天 / 自然日=12.496848761272934（96470）；宽总体 12.497336… 仅诊断变体不入验收",
+  "sql_lineage": "M12_main(run)=ts 口径有效；M12_neg_exclusions(run)=自陷无效；M12_neg_exclusions_v2(fixups)=宽总体诊断层（BLOCK-2 证据链保留）；M12_three_populations(revision2)=canonical"
+ },
+ "guard_population_labeling": {
+  "canonical_map": "docs/implementation/MC-01/revision2/canonical_sql_map.json（30 条目逐条 layer/status/population/window/result；run→fixups→final→revision2 关系与被替代/仅诊断标记）",
+  "M05_M18_numbers": {
+   "voucher_all_status": "5775 行/3866 单（preprobe.V5，全状态）",
+   "voucher_delivered": "5493 行/3679 单（revision2 作者侧实测==首审独立值）",
+   "multi_type_orders_all_status": "2246（preprobe.V5b）",
+   "multi_type_orders_delivered": "2182（revision2 作者侧实测==首审独立值）",
+   "rule": "注册时每个护栏数字必须携带 population 标注；合同 metric_contracts.json 已内嵌"
+  },
+  "superseded_discipline": "M03_fanout_guard(v1 混总体)/M08_neg(v1 无效品类字面量)/M12_neg(v1 自陷) 显式标 superseded/invalid——fixups 不再笼统当最终层"
+ },
+ "m19_contract_completion": {
+  "contract": "metric_contracts.json.M19——分母 COUNT(DISTINCT review_key)（有效已分类文本）；分子按主题 COUNT(DISTINCT review_key) 且 (review_key,theme) 唯一去重复标签；覆盖率=已分类有效文本/全部符合文本资格评价记录（文本资格=M20 primary），与占比分列；时间=review_creation_date；主题含义/资格/评分边界显式",
+  "fixture_counterexample": "受控 fixture（标明非真实数据）：R1{a,b}+R2{a}→(review_key,theme) 去重 3 标签；a=100%、b=50%、和=150%>100%——定义自洽验证",
+  "d02_label_clarification": "主库 d02_acceptance_probe/d02_review2_probe/d02_review3_runprobe 的 label 列=合成验收标签（acceptance-alpha/beta/delta/epsilon），非评论主题分类（首审独立实证，本报告援引）",
+  "dictionary_inventory": "本轮仓库盘点（config/knowledge/scripts/services 主题词典/规则检索）：无任何已批评论主题词典或受控规则集——如实记录，不虚构",
+  "minimal_versioned_rule_source_design": "后续建设（另批）：themes_v1 受控规则集（versioned：theme_id/关键词规则/优先级/有效区间），产出 dwd_fact_review_theme(review_key,theme,source='rules_v1',confidence,valid)——与人工金标（source='human_gold'）严格分列；覆盖率按 source 分列报告；DDL 与采集须 root 另批，不以 AI 伪造金标"
+ },
+ "m20_dual_caliber": {
+  "primary": "有正文留言（message 非空且 TRIM 非空白）——首审已核业务选择保留：全窗 40968/99224；2017-06 1428/3440",
+  "reference_any_text": "title 或 body 任意非空非空白：42697/99224（=40968+1729；revision2 作者侧复核==首审建议值）",
+  "distinctions": "均为文本存在性判据；≠DS02 脱敏有效语料资格（独立清洗契约）≠索引覆盖率（800 索引条不混入，不作分类/覆盖证据）",
+  "exclusions": "空白正文 9（TRIM 防御）；仅标题 1729 不入 primary、入 reference"
+ },
+ "metric_contracts": {
+  "artifact": "docs/implementation/MC-01/revision2/metric_contracts.json（12 项全合同：spec_code→metric_id_draft、source/columns/types、grain/population、status_scope、date_field、unit、空值/零分母、维度白名单/allowed joins/nonadditivity、参数、canonical SQL 引用；defaults 公共块+逐项显式 override，机器可判）",
+  "draft_status": "12 项均为 draft——不计 implemented；coverage 8/20 不变",
+  "sql_status": "11 项真实 SQL canonical（map 30 条目）+M19 NOT_EXECUTED_FUTURE_SCHEMA"
+ },
+ "implementation_plan_per_file": [
+  {"file": "config/metrics/commerce_metrics_v1.json（e869e9d5…）", "role": "base 契约（唯一事实源）", "change": "追加 11 项 definitions+M19 前置标注+chapter7_mapping 更新 implemented", "impact": "文件 SHA 变更→下游钉死链全部受影响（见下）；须旧字节见证+registry_version/data_version 递增（同 DV-04 state_pre 模式）——不再称『纯追加不改签名』"},
+  {"file": "services/m4_doris_client.py（BASE_CONTRACT 钉死 L36/L134）", "role": "M4 执行器 base SHA 守卫", "change": "pinned base sha 同批更新（已签文件演进——需独立审批）", "impact": "不更新则 M4 执行拒绝（fail-closed）"},
+  {"file": "services/doris_client.py（capture_metrics_registry L318→knowledge/generated/d07/d07_metrics_registry.json）", "role": "D07 注册表生成/绑定", "change": "重跑 capture 生成新 d07 注册表（含新 metric_id）", "impact": "d07_metrics_registry.json SHA 变→monthly_analysis 报告链引用更新"},
+  {"file": "services/metrics_registry.py（load/validate/generate L19）", "role": "注册表加载校验+文档生成", "change": "validate 规则扩展（新字段）+regenerate knowledge/generated/commerce_metrics_v1/**"},
+  {"file": "services/commerce_contracts.py（ALIAS_TO_METRIC_ID 白名单 L57）", "role": "Planner 语义白名单", "change": "新增 11 metric_id 映射（逐条核真）", "impact": "Planner 可用面扩大——受控测试覆盖"},
+  {"file": "scripts/knowledge/m5_build_entries.py（L53/L122）", "role": "KB 条目生成（派生知识）", "change": "新 metric 条目→KB republish（release_seq 递增）", "impact": "KB 发布链（已签发布器）+Embedding 依赖（激活受 RB-1 约束）"},
+  {"file": "etl/dwd_rep_d04/dv04_binding.py（REGISTRY_FILES L214-218）+release_ext.py（DERIVED_FILES）", "role": "DV 切换重绑集", "change": "若新指标落 d07 注册表→已在重绑集（data_version 字段）——需复验字段清单覆盖"},
+  {"file": "tests/metrics/test_metrics_v1.py + tests/monthly_analysis/test_golden.py + m4 readonly 测试", "role": "回归面", "change": "新增合同单测+golden 更新", "impact": "53 项基线不破坏（新增不改旧）"},
+  {"batches": "A 交易(M03/05/06)→B 状态客户(M07/08/09)→C 物流评价(M12 双口径/M14/M17/M20 双口径)→D 支付主题(M18+M19 建设)；每批前置=上批验收+root 批；验收=canonical SQL 基线复算相等+回归+新单测"}
+ ],
+ "data_construction_prerequisites": [
+  {
+   "metric": "M19 投诉主题占比",
+   "gap": "无可信分类事实（独立实证：候选 26 表无分类列；主库仅 d02 合成探针 label；800 sanitized=内容非分类）；分类覆盖率不可计算",
+   "required_before_m19": "主题分类来源决策（受控规则集 themes_v1 或人工金标流程，root 另批）→ dwd_fact_review_theme 建设（DDL 另批）→ 覆盖率首报（按 source 分列）",
+   "not_blocking_contract": "定义/模板/fixture 反例已完备（metric_contracts.M19）——本缺口是数据建设前置，非合同质量缺陷"
+  }
+ ],
+ "blocking_findings": [],
+ "blocking_note": "首审 BLOCK-2（M12 归因）与全部非阻断订正（护栏总体标注/M19 表述精度/M20 参考口径/计划补强）已在本轮闭合；M19 数据建设前置单列 data_construction_prerequisites。若 Flash 复核发现新的合同质量问题，按新增 blocking 处理。",
+ "reused_vs_new": {
+  "reused_same_sha": ["首审 26/26 独立复算值（f3885c35…）", "preprobe 9 不变量", "metrics_run/fixups/final 原件（含被替代层证据链）", "53/DV-02/04 证据链"],
+  "new_executed": ["targeted_verify.py 3 条（M12 三总体+计数 / delivered 护栏 5493/3679/2182 / any-text 42697）+Decimal 分解"]
+ },
+ "evidence_manifest": "docs/implementation/MC-01/revision2/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停；交原 Flash actual18（只复核本轮差异/受影响值，复用首审独立 SQL 证据）。"
+}

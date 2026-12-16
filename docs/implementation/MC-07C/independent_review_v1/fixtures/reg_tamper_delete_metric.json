@@ -1,0 +1,851 @@
+{
+ "artifact": "commerce_metric_registry20",
+ "registry_version": "v1",
+ "stage": "MC-07C",
+ "statement": "版本化 20 指标注册表：仅覆盖已签 20 项业务（8 core8 + 11 engine_v4 + 1 m19_query），不扩新度量维度；注册 20 ≠ 默认聊天 20。信任根=root 已签常量元组（见 root_adopted），本文件自称 SHA 不作信任依据。",
+ "count": 19,
+ "root_adopted": {
+  "scope": {
+   "path": "docs/implementation/runtime/MC-07C_scope_and_ownership.json",
+   "sha256": "7a289a502930da86df38e05b2fc09c171eb3f08d584feb5a9aa887545c36152c"
+  },
+  "backends": {
+   "core8_cand_adapter": {
+    "path": "services/commerce_metric_expansion/core8_cand_adapter.py",
+    "sha256": "bc70c72d0dc3201538105cc0c352a75b8b115eefc0db1f4ccb02708d4eff7268",
+    "adoption": "docs/implementation/runtime/MC-07B2_root_adoption.json",
+    "adoption_sha256": "b874b19f096e1f315709c2e45e574ae1352d983ada3040848d4c5b5d637a412a",
+    "public_signature": "query_core8(metric, start, end, group='scalar', category=None, connect_fn=None) -> dict",
+    "dispatch": {
+     "function": "query_core8",
+     "kwargs": {
+      "metric": "<code>",
+      "start": "<start>",
+      "end": "<end>",
+      "group": "<grain>",
+      "category": "<params.category if M11>",
+      "connect_fn": "<connection_factory>"
+     }
+    }
+   },
+   "engine_v4": {
+    "path": "services/commerce_metric_expansion/engine.py",
+    "sha256": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+    "catalog_path": "services/commerce_metric_expansion/catalog.py",
+    "catalog_sha256": "3e7fd7b5f56c183e60f70f2da51737e5a9347efc07921a626f7f5eb0f6abd684",
+    "catalog_config": "config/metrics/commerce_metric_expansion_v4.json",
+    "public_signature": "MetricEngine(catalog_path=None, connection_factory=<factory>, profile='v4').query(metric_id, *, start, end, grouping='scalar', params=None) -> dict",
+    "dispatch": {
+     "construct": "MetricEngine(profile='v4', connection_factory=<connection_factory>)",
+     "function": "query",
+     "kwargs": {
+      "metric_id": "<metric_id>",
+      "start": "<start>",
+      "end": "<end>",
+      "grouping": "<grain>",
+      "params": "<allowed params>"
+     }
+    }
+   },
+   "m19_query": {
+    "path": "services/commerce_metric_expansion/m19_query.py",
+    "sha256": "3b13988d0d6861e2bb730ad962db2877885f46e289643363f95ae53a1676b125",
+    "adoption": "docs/implementation/runtime/MC-07B1_root_adoption.json",
+    "adoption_sha256": "4762e854c94bc1cedf95b1533ee3cc6a4f9d70965d0384902eeb24edbe1a8080",
+    "public_signature": "query_m19(measure, start, end, group='scalar', theme=None, source='rules_v2', connect_fn=None) -> dict",
+    "dispatch": {
+     "function": "query_m19",
+     "kwargs": {
+      "measure": "<params.measure>",
+      "start": "<start>",
+      "end": "<end>",
+      "group": "<grain>",
+      "theme": "<params.theme>",
+      "source": "<params.source>",
+      "connect_fn": "<connection_factory>"
+     }
+    }
+   }
+  },
+  "fact_binding": {
+   "path": "docs/implementation/runtime/M19_ADOPTED_FACT_BINDING_V1.json",
+   "sha256": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32"
+  },
+  "parent_514": {
+   "db": "commerce_dw_cand_g514423729791",
+   "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+   "manifest_path": "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json",
+   "manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2"
+  }
+ },
+ "backend_counts": {
+  "core8_cand_adapter": 8,
+  "engine_v4": 11,
+  "m19_query": 1
+ },
+ "metrics": [
+  {
+   "code": "M01",
+   "metric_id": "m01_monthly_goods_revenue_delivered_brl",
+   "name": "已交付有效明细商品收入",
+   "backend": "core8_cand_adapter",
+   "groups_allowed": [
+    "scalar",
+    "month"
+   ],
+   "default_group": "scalar",
+   "unit": "BRL",
+   "value_kind": "amount",
+   "multi_row": false,
+   "params": [],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "right_open_filter",
+   "row_keys": [
+    "result_index",
+    "revenue",
+    "orders",
+    "value",
+    "numerator",
+    "denominator",
+    "ym?"
+   ],
+   "null_conventions": [
+    "empty_set_sum_NULL"
+   ],
+   "caliber_refs": [
+    {
+     "path": "docs/implementation/DV-02/revision2/dq10_ext_result.json",
+     "sha256": "4c9ca041ba20b33b37a0d33794ff63a4fa5cddff9f311dceec559b191681aec3",
+     "role": "signed anchor m01_delivered_revenue"
+    }
+   ]
+  },
+  {
+   "code": "M02",
+   "metric_id": "m02_valid_delivered_orders",
+   "name": "已交付有效订单数",
+   "backend": "core8_cand_adapter",
+   "groups_allowed": [
+    "scalar",
+    "month"
+   ],
+   "default_group": "scalar",
+   "unit": "orders",
+   "value_kind": "count",
+   "multi_row": false,
+   "params": [],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "right_open_filter",
+   "row_keys": [
+    "result_index",
+    "revenue",
+    "orders",
+    "value",
+    "numerator",
+    "denominator",
+    "ym?"
+   ],
+   "null_conventions": [
+    "empty_set_count_0"
+   ],
+   "caliber_refs": [
+    {
+     "path": "docs/implementation/DV-02/revision2/dq10_ext_result.json",
+     "sha256": "4c9ca041ba20b33b37a0d33794ff63a4fa5cddff9f311dceec559b191681aec3",
+     "role": "signed anchor m02_delivered_orders"
+    }
+   ]
+  },
+  {
+   "code": "M03",
+   "metric_id": "m03_goods_unit_sales_delivered",
+   "name": "已交付商品件数",
+   "backend": "engine_v4",
+   "groups_allowed": [
+    "scalar",
+    "month"
+   ],
+   "default_group": "scalar",
+   "unit": "units",
+   "value_kind": "count",
+   "multi_row": false,
+   "params": [],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "[start,end) right_open",
+   "row_keys": [
+    "month_start",
+    "value"
+   ],
+   "null_conventions": [
+    "empty_set_sum_0_per_contract"
+   ],
+   "caliber_refs": [
+    {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+     "role": "MC-01 v2 contract"
+    }
+   ]
+  },
+  {
+   "code": "M04",
+   "metric_id": "m04_avg_order_value_delivered_brl",
+   "name": "已交付客单价（先聚合再除）",
+   "backend": "core8_cand_adapter",
+   "groups_allowed": [
+    "scalar",
+    "month"
+   ],
+   "default_group": "scalar",
+   "unit": "BRL_per_order",
+   "value_kind": "amount",
+   "multi_row": false,
+   "params": [],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "right_open_filter",
+   "row_keys": [
+    "result_index",
+    "revenue",
+    "orders",
+    "aov",
+    "value",
+    "numerator",
+    "denominator",
+    "ym?"
+   ],
+   "null_conventions": [
+    "orders_0_aov_NULL"
+   ],
+   "caliber_refs": [
+    {
+     "path": "docs/implementation/DV-02/revision2/dq10_ext_result.json",
+     "sha256": "4c9ca041ba20b33b37a0d33794ff63a4fa5cddff9f311dceec559b191681aec3",
+     "role": "signed anchors m01/m02 → aov"
+    }
+   ]
+  },
+  {
+   "code": "M05",
+   "metric_id": "m05_payment_value_sum",
+   "name": "支付金额合计",
+   "backend": "engine_v4",
+   "groups_allowed": [
+    "scalar",
+    "month"
+   ],
+   "default_group": "scalar",
+   "unit": "BRL",
+   "value_kind": "amount",
+   "multi_row": false,
+   "params": [
+    {
+     "name": "status_scope",
+     "enum": [
+      "delivered",
+      "all_status"
+     ],
+     "default": "delivered"
+    }
+   ],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "[start,end) right_open",
+   "row_keys": [
+    "month_start",
+    "value"
+   ],
+   "null_conventions": [
+    "empty_set_sum_0_per_contract"
+   ],
+   "caliber_refs": [
+    {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+     "role": "MC-01 v2 contract"
+    }
+   ]
+  },
+  {
+   "code": "M06",
+   "metric_id": "m06_freight_amount_delivered",
+   "name": "已交付运费合计",
+   "backend": "engine_v4",
+   "groups_allowed": [
+    "scalar",
+    "month"
+   ],
+   "default_group": "scalar",
+   "unit": "BRL",
+   "value_kind": "amount",
+   "multi_row": false,
+   "params": [
+    {
+     "name": "freight_caliber",
+     "enum": [
+      "order_freight",
+      "item_freight"
+     ],
+     "default": "order_freight"
+    }
+   ],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "[start,end) right_open",
+   "row_keys": [
+    "month_start",
+    "value"
+   ],
+   "null_conventions": [
+    "empty_set_sum_0_per_contract"
+   ],
+   "caliber_refs": [
+    {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+     "role": "MC-01 v2 contract"
+    }
+   ]
+  },
+  {
+   "code": "M07",
+   "metric_id": "m07_order_cancel_rate",
+   "name": "订单取消率（canceled/全部订单，非 state 分布）",
+   "backend": "engine_v4",
+   "groups_allowed": [
+    "scalar",
+    "month"
+   ],
+   "default_group": "scalar",
+   "unit": "ratio",
+   "value_kind": "ratio",
+   "multi_row": false,
+   "params": [],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "[start,end) right_open",
+   "row_keys": [
+    "month_start",
+    "numerator",
+    "denominator",
+    "value"
+   ],
+   "null_conventions": [
+    "denominator_0_value_NULL"
+   ],
+   "caliber_refs": [
+    {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+     "role": "MC-01 v2 contract"
+    }
+   ]
+  },
+  {
+   "code": "M08",
+   "metric_id": "m08_observed_distinct_customers",
+   "name": "观测独立客户数",
+   "backend": "engine_v4",
+   "groups_allowed": [
+    "scalar",
+    "month"
+   ],
+   "default_group": "scalar",
+   "unit": "customers",
+   "value_kind": "count",
+   "multi_row": false,
+   "params": [],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "[start,end) right_open",
+   "row_keys": [
+    "month_start",
+    "value"
+   ],
+   "null_conventions": [
+    "empty_set_count_0"
+   ],
+   "caliber_refs": [
+    {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+     "role": "MC-01 v2 contract"
+    }
+   ]
+  },
+  {
+   "code": "M09",
+   "metric_id": "m09_observed_repeat_purchase_rate",
+   "name": "观测复购率",
+   "backend": "engine_v4",
+   "groups_allowed": [
+    "scalar",
+    "month"
+   ],
+   "default_group": "scalar",
+   "unit": "ratio",
+   "value_kind": "ratio",
+   "multi_row": false,
+   "params": [],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "[start,end) right_open",
+   "row_keys": [
+    "month_start",
+    "numerator",
+    "denominator",
+    "value"
+   ],
+   "null_conventions": [
+    "denominator_0_value_NULL"
+   ],
+   "caliber_refs": [
+    {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+     "role": "MC-01 v2 contract"
+    }
+   ]
+  },
+  {
+   "code": "M10",
+   "metric_id": "m10_sales_mom_pct_goods_revenue",
+   "name": "商品收入环比（comparability-policy-v2-conservative-tail；比值非百分数）",
+   "backend": "core8_cand_adapter",
+   "groups_allowed": [
+    "month"
+   ],
+   "default_group": "month",
+   "unit": "mom_pct_or_null",
+   "value_kind": "ratio_nullable",
+   "multi_row": true,
+   "params": [],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "month_aligned_whole_months；基期=首月前一自然月",
+   "row_keys": [
+    "ym",
+    "amount",
+    "orders",
+    "prev_ym",
+    "prev_amount",
+    "prev_orders",
+    "delivered_max_day",
+    "days_in_month",
+    "coverage_status",
+    "prev_coverage_status",
+    "full_in_sample",
+    "comparable",
+    "comparability",
+    "value",
+    "mom_pct",
+    "numerator",
+    "denominator"
+   ],
+   "null_conventions": [
+    "not_comparable_mom_pct_NULL_amount_kept",
+    "coverage sparse/tail_coverage_unverified/full_in_sample"
+   ],
+   "caliber_refs": [
+    {
+     "path": "warehouse/sql/reference_mysql/v1/m10_sales_mom_pct_comparable.sql",
+     "sha256": "a864accdb03df6ca24cfe46fd8090e537c3178d76a15f276d1b99a8e91fbc112",
+     "role": "signed policy"
+    }
+   ]
+  },
+  {
+   "code": "M11",
+   "metric_id": "m11_category_sales_contribution",
+   "name": "品类月贡献份额（delivered 桥表；UNKNOWN/未译 PT 保留）",
+   "backend": "core8_cand_adapter",
+   "groups_allowed": [
+    "month"
+   ],
+   "default_group": "month",
+   "unit": "share_of_month_category_amount",
+   "value_kind": "share",
+   "multi_row": true,
+   "params": [
+    {
+     "name": "category",
+     "enum": "regex:^(UNKNOWN|[a-z0-9_]{1,64})$",
+     "default": null,
+     "note": "仅筛行不缩分母"
+    }
+   ],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "month_aligned_whole_months",
+   "row_keys": [
+    "result_index",
+    "ym",
+    "category",
+    "translated_flag",
+    "amount",
+    "month_total",
+    "share",
+    "value",
+    "numerator",
+    "denominator"
+   ],
+   "null_conventions": [
+    "month_total_0_share_NULL",
+    "unknown_translated_flag_-1",
+    "untranslated_pt_flag_0",
+    "nonexistent_category_empty_rows"
+   ],
+   "caliber_refs": [
+    {
+     "path": "services/sql/d07_category_monthly.sql",
+     "sha256": "c424b0f005c165fd19d14d41ae9bcd2a684bb5bef9550964d6177de1b54da14e",
+     "role": "signed D07 view SQL"
+    }
+   ]
+  },
+  {
+   "code": "M12",
+   "metric_id": "m12_avg_delivery_duration",
+   "name": "平均配送时长",
+   "backend": "engine_v4",
+   "groups_allowed": [
+    "scalar",
+    "month"
+   ],
+   "default_group": "scalar",
+   "unit": "days",
+   "value_kind": "avg",
+   "multi_row": false,
+   "params": [
+    {
+     "name": "duration_caliber",
+     "enum": [
+      "ts_precise",
+      "natural_day"
+     ],
+     "default": "ts_precise"
+    }
+   ],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "[start,end) right_open",
+   "row_keys": [
+    "month_start",
+    "value",
+    "n",
+    "total_days",
+    "total_seconds?",
+    "total_days_natural?",
+    "avg_null_retained"
+   ],
+   "null_conventions": [
+    "empty_set_value_NULL_retained"
+   ],
+   "caliber_refs": [
+    {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+     "role": "MC-01 v2 contract"
+    }
+   ]
+  },
+  {
+   "code": "M13",
+   "metric_id": "m13_delivery_late_rate_naturaldays",
+   "name": "配送超时率（自然日；双日期 delivered 分母）",
+   "backend": "core8_cand_adapter",
+   "groups_allowed": [
+    "scalar",
+    "month"
+   ],
+   "default_group": "scalar",
+   "unit": "late_rate",
+   "value_kind": "ratio",
+   "multi_row": false,
+   "params": [],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "right_open_filter",
+   "row_keys": [
+    "result_index",
+    "base_orders",
+    "delivered_total",
+    "late_orders",
+    "missing_delivered",
+    "missing_estimated",
+    "time_anomaly",
+    "exclusion_identity_ok",
+    "value",
+    "numerator",
+    "denominator",
+    "late_rate",
+    "ym?"
+   ],
+   "null_conventions": [
+    "base_0_rate_NULL"
+   ],
+   "caliber_refs": [
+    {
+     "path": "services/sql/cand/m4_m13_global.sql",
+     "sha256": "d8a56e0f35b0d33f6c2195f9ff1f7c52b9585ef2afaa754d24fdfccd170a892f",
+     "role": "signed cand template"
+    }
+   ]
+  },
+  {
+   "code": "M14",
+   "metric_id": "m14_ontime_delivery_rate",
+   "name": "准时交付率",
+   "backend": "engine_v4",
+   "groups_allowed": [
+    "scalar",
+    "month"
+   ],
+   "default_group": "scalar",
+   "unit": "ratio",
+   "value_kind": "ratio",
+   "multi_row": false,
+   "params": [],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "[start,end) right_open",
+   "row_keys": [
+    "month_start",
+    "numerator",
+    "denominator",
+    "value"
+   ],
+   "null_conventions": [
+    "denominator_0_value_NULL"
+   ],
+   "caliber_refs": [
+    {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+     "role": "MC-01 v2 contract"
+    }
+   ]
+  },
+  {
+   "code": "M15",
+   "metric_id": "m15_avg_representative_review_score",
+   "name": "代表评分均值（score_rated=1）",
+   "backend": "core8_cand_adapter",
+   "groups_allowed": [
+    "scalar"
+   ],
+   "default_group": "scalar",
+   "unit": "avg_representative_score",
+   "value_kind": "score",
+   "multi_row": false,
+   "params": [],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "right_open_filter",
+   "row_keys": [
+    "result_index",
+    "orders_with_representative",
+    "avg_rep_score_raw",
+    "value",
+    "numerator",
+    "denominator"
+   ],
+   "null_conventions": [
+    "empty_set_avg_NULL",
+    "month_group_rejected"
+   ],
+   "caliber_refs": [
+    {
+     "path": "services/sql/cand/m4_m15_global.sql",
+     "sha256": "104422a75134c9975e255eea78647c370ae4aca458782bc02a2e6c2c41cfa390",
+     "role": "signed cand template"
+    }
+   ]
+  },
+  {
+   "code": "M16",
+   "metric_id": "m16_order_bad_review_rate",
+   "name": "低评分（1-2 分）订单占比（D04 代表评分，全状态对照）",
+   "backend": "core8_cand_adapter",
+   "groups_allowed": [
+    "scalar"
+   ],
+   "default_group": "scalar",
+   "unit": "bad_review_rate",
+   "value_kind": "ratio",
+   "multi_row": false,
+   "params": [],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "right_open_filter",
+   "row_keys": [
+    "result_index",
+    "eligible_orders",
+    "rated_orders",
+    "unrated_orders",
+    "bad_1_2_orders",
+    "avg_rep_score_raw",
+    "value",
+    "numerator",
+    "denominator",
+    "bad_review_rate"
+   ],
+   "null_conventions": [
+    "eligible_0_rate_NULL",
+    "month_group_rejected"
+   ],
+   "caliber_refs": [
+    {
+     "path": "services/sql/cand/m4_stats_global_all.sql",
+     "sha256": "a6ff732de2805ea53978e8761e75ea5fc96c2069f2cc9679be2f0a2072d47a91",
+     "role": "signed cand template"
+    }
+   ]
+  },
+  {
+   "code": "M17",
+   "metric_id": "m17_review_record_bad_rate",
+   "name": "差评记录占比（review_score<=2）",
+   "backend": "engine_v4",
+   "groups_allowed": [
+    "scalar",
+    "month"
+   ],
+   "default_group": "scalar",
+   "unit": "ratio",
+   "value_kind": "ratio",
+   "multi_row": false,
+   "params": [],
+   "time_attribution": "review_creation_date",
+   "window_contract": "[start,end) right_open",
+   "row_keys": [
+    "month_start",
+    "numerator",
+    "denominator",
+    "value"
+   ],
+   "null_conventions": [
+    "denominator_0_value_NULL"
+   ],
+   "caliber_refs": [
+    {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+     "role": "MC-01 v2 contract"
+    }
+   ]
+  },
+  {
+   "code": "M18",
+   "metric_id": "m18_payment_type_value_share",
+   "name": "按支付类型的支付金额份额（固有多行：payment_type）",
+   "backend": "engine_v4",
+   "groups_allowed": [
+    "scalar",
+    "month"
+   ],
+   "default_group": "scalar",
+   "unit": "ratio",
+   "value_kind": "share",
+   "multi_row": true,
+   "params": [
+    {
+     "name": "status_scope",
+     "enum": [
+      "delivered",
+      "all_status"
+     ],
+     "default": "delivered"
+    }
+   ],
+   "time_attribution": "order_purchase_timestamp",
+   "window_contract": "[start,end) right_open",
+   "row_keys": [
+    "month_start",
+    "payment_type",
+    "numerator_amount",
+    "denominator_amount",
+    "value"
+   ],
+   "null_conventions": [
+    "total_0_value_NULL",
+    "scalar_keeps_all_payment_type_rows"
+   ],
+   "caliber_refs": [
+    {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+     "role": "MC-01 v2 contract"
+    }
+   ]
+  },
+  {
+   "code": "M19",
+   "metric_id": "m19_complaint_theme_share",
+   "name": "投诉主题份额（规则信号 rules_v2，非人工 gold）+ coverage 另报",
+   "backend": "m19_query",
+   "groups_allowed": [
+    "scalar",
+    "month"
+   ],
+   "default_group": "scalar",
+   "unit": "ratio (theme_share=ratio_of_classified_distinct_keys; coverage=ratio)",
+   "value_kind": "ratio",
+   "multi_row": true,
+   "params": [
+    {
+     "name": "measure",
+     "enum": [
+      "theme_share",
+      "coverage"
+     ],
+     "default": "theme_share"
+    },
+    {
+     "name": "theme",
+     "enum": [
+      "atraso_entrega",
+      "produto_defeituoso",
+      "produto_errado",
+      "embalagem",
+      "atendimento_sac",
+      "frete_envio",
+      "pagamento_cobranca",
+      "anuncio_descricao"
+     ],
+     "default": null,
+     "note": "仅过滤分子不缩分母"
+    },
+    {
+     "name": "source",
+     "enum": [
+      "rules_v2"
+     ],
+     "unavailable": [
+      "rules_v1",
+      "human_gold"
+     ],
+     "default": "rules_v2"
+    }
+   ],
+   "time_attribution": "review_creation_date",
+   "window_contract": "[start,end) right_open",
+   "row_keys_theme_share": [
+    "result_index",
+    "theme|month_key",
+    "cnt",
+    "numerator",
+    "denominator",
+    "ratio"
+   ],
+   "row_keys_coverage": [
+    "result_index",
+    "month_key?",
+    "labelled",
+    "eligible",
+    "coverage"
+   ],
+   "null_conventions": [
+    "eligible_zero_coverage_NULL",
+    "labelled_zero_coverage_0.0",
+    "share_denominator_zero_ratio_NULL",
+    "multi_label_sum_may_exceed_one",
+    "coverage_scalar_value_in_backend_coverage_key_not_rows"
+   ],
+   "caliber_refs": [
+    {
+     "path": "docs/implementation/runtime/M19_ADOPTED_FACT_BINDING_V1.json",
+     "sha256": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32",
+     "role": "root-adopted fact binding"
+    }
+   ]
+  }
+ ]
+}

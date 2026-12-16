@@ -1,0 +1,21 @@
+root 衔接补充：本阶段允许通过独立 CLI/薄服务入口闭环，无需提前重构全体 Agent。若连接现有数据库 Agent，须同时核对执行/列表/预览三入口及仍写 MySQL 的提示词，避免旧入口绕过 Doris ADS/DWS 白名单，保留既有用户修改。真实应用权限也需限制到批准对象。金标期望来自独立源/参考计算，不能调用被测模板生成；比较键集合、计数、Decimal、NULL、版本及排除说明。固定模板的十题全过不等于模型理解十题全过，分列是否实际调用模型。
+
+你是DSH pro执行代理，工作目录 E:/python/code/MultiAgent。你不是唯一参与者，不回退他人修改。此任务仅在root明确派发时执行。
+阅读 E:/python/code/MultiAgent/技术文档/CommerceAgent_DSH推进方案_V1.0.md、E:/python/code/MultiAgent/HANDOFF.md、E:/python/code/MultiAgent/技术文档/技术方案同步记录.md，并按下面阶段实施。
+当前十项数据准备已独立通过，审批权威为docs/data_sources/catalog.json的approval_summary及对应reviews。原始文件、旧SQL参照、V1.0原件和已批资料保持可追溯。
+
+任务 D07 打通首条经营问答，对应M3 首条纵向链路与 G3。
+前置：D06的独立审批JSON顶层pass、当前版本hash相符、执行与审批回合已结束；否则停止依赖工作并报告。
+所有权：services/doris_client.py、services/sql_guard.py、services/monthly_analysis.py、scripts/smoke/monthly_query.py、knowledge/generated/、tests/sql_guard/、tests/monthly_analysis/、docs/implementation/D07/；确需修改现有数据库Agent接线时只做最小增量并保留既有修改。
+具体工作：
+仅在G2通过后接入应用只读Doris账户与批准的ADS/DWS视图。优先实现受控月度经营意图到指标模板的查询，固定并实测SQL解析器版本，递归检查CTE/子查询/UNION等，拒绝多语句、写操作、系统/非白名单对象，LIMIT不充当完整只读保护。真实GRANT和同库专用探针共同核验只读权限。由实际DDL和指标注册表生成首批Schema/Metrics文档，小规模接入并记录数据版本，不全量重建六库。构建至少10个受控经营金标，覆盖零分母、不完整月份、缺失/未知类别和连接放大等实际边界；本集合100%通过才放行，不冒称原方案整体自然语言SQL准确率目标达成。示例问题为比较两个经D04判定可比较观察月的商品金额、环比和品类贡献，结果必须含SQL、数据版本、指标版本、排除说明和Markdown证据。通过CLI或薄服务入口真实执行，记录是否调用模型及实际调用链，固定模板演示与自然语言理解测试分列。报告不能只复制旧案例。先不重构完整前端/任务系统，不开放任意自然语言SQL；物流差评和500-1000条评论硬过滤作为后续M4，不在本项冒称通过。
+产物：
+只读适配器/SQL Guard、模板与金标、真实经营问答执行记录、Markdown报告、Schema/Metrics版本映射。
+验收标准：
+受控经营金标全过；安全边界场景真实被拒；指标与D04/D06一致；SQL/报告/文档同版本可追溯；G3范围内经营闭环真实可运行。
+阶段报告写docs/implementation/D07/execution_report.json和.md，包含实际命令、结果文件/时间/版本/hash、失败和未执行项。只标ready_for_review，不能自批。
+严禁打印/落盘真实凭据到公开日志或模板。不是靠“命令返回成功”代替真实结果。
+本阶段完成后结束当前回合，停等root派独立审批；不开始下一阶段，不自动改全局HANDOFF/catalog/reviews或模型绑定，不递归派发代理。
+root负责跨阶段状态与全局文档。等待每轮不超过30秒；调用超时可能已投递，先查会话/收据，不重复投递。若审批fail只修具体阻断项并保存差异，随后交同一独立审查者复审。
+
+root报告一致性约束：当前阶段只有一个明确current_results/current_manifest权威指针，JSON/MD中的关键值和文件hash从该机器结果生成，勿手工在多处维护数值。阶段迭代前旧结果可保留但显式superseded，不让旧字段继续自称current；只改一个局部口径时也要更新所有当前消费者引用。执行报告须给真实字面命令及未执行边界，认证值不入报告。此约束不增加本阶段业务范围。

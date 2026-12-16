@@ -1,0 +1,16 @@
+# D02 Doris 环境示例（脱敏：全部凭据留空，真实值只存 deploy/doris/.env.local，该文件不入库）
+# 版本与镜像锁：apache/doris:fe-4.1.5 / be-4.1.5（官方当期稳定版 4.1.5-release，2026-10-15 发布）
+# 拓扑：1 FE + 1 BE 开发环境；Compose 项目 commerce-doris；端口仅绑定 127.0.0.1
+
+DORIS_HOST=127.0.0.1
+DORIS_QUERY_PORT=9030      # FE MySQL 协议端口（应用侧只读账户使用）
+DORIS_HTTP_PORT=8030       # FE HTTP（Stream Load 入口）
+DORIS_BE_HTTP_PORT=8040    # BE HTTP（诊断备用）
+DORIS_PROJECT=commerce-doris
+
+# 账户（真实值只在 .env.local）
+DORIS_ROOT_PASSWORD=            # 首次初始化为空；初始化后仅记录于 .env.local
+DORIS_ETL_USER=commerce_etl
+DORIS_ETL_PASSWORD=             # 授予 commerce_dw.* SELECT,INSERT
+DORIS_APP_USER=commerce_app
+DORIS_APP_PASSWORD=             # 仅授 commerce_dw.* SELECT（只读验收）

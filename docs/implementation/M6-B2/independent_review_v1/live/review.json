@@ -1,0 +1,2333 @@
+{
+ "stage": "M6-B2",
+ "revision": 1,
+ "review_id": "M6-B2-review-1",
+ "artifact": "independent_implementation_review",
+ "reviewer_session": "session-cc8eb927-dd3c-4f36-b519-df74dcfee266",
+ "actual_turn": 3,
+ "native_tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.4",
+ "independent_from_author": true,
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "producer_actual_turn": 3,
+ "scope_sha256": "cc5d76fbf85f9c111c56677bf6617375a59511686d35f3dd6fc6a650db492eb0",
+ "stopped_manifest_sha256": "3eeaef00f1f1cff0801029b7cdc7a3b7b332b7abb0202356ebad775b35ceb3f3",
+ "report_sha256": "e9fd54d81140734b55985e1fd43bdb2964481edada49ae7978af5c9a4b91a08a",
+ "verdict": "fail",
+ "blocking_findings": [
+  {
+   "id": "B-1",
+   "severity": "high",
+   "title": "Review-derived metrics are not observable at as_of: reviews created/answered after as_of leak into logistics_compare and anomaly_scan while the templates claim the opposite",
+   "tools": [
+    "logistics_compare",
+    "anomaly_scan"
+   ],
+   "where": [
+    "services/sql/analysis_logistics_compare.sql (log_groups via m4_v_order_scope full-history rep_review_score_d04; log_control ranks all score_valid reviews)",
+    "services/sql/analysis_anomaly_scan.sql (an_orders via the same view; an_reviews has no review timestamp filter)"
+   ],
+   "claim_versus_sql": {
+    "review_timestamp_filter_present_in_body": {
+     "logistics_compare": false,
+     "anomaly_scan": false
+    },
+    "claims": {
+     "logistics_compare": [
+      "--    half-open — same B1 contract); purchase window [start, as_of); nothing after as_of is read."
+     ],
+     "anomaly_scan": [
+      "-- purchase_ts < :as_of_ts (no future leakage). Each family is aggregated INDEPENDENTLY by month in"
+     ]
+    }
+   },
+   "independent_evidence": {
+    "window": "[2016-09-15, 2016-12-15) (the author's own small-sample evidence run)",
+    "tool_equals_full_history_rating": true,
+    "as_of_observable_rating": {
+     "on_time": [
+      262,
+      257,
+      42
+     ],
+     "late": [
+      3,
+      3,
+      2
+     ]
+    },
+    "orders_with_review_created_on_or_after_asof": 2,
+    "orders_with_review_answered_on_or_after_asof": 15,
+    "first_future_answer": "2016-12-16 11:07:22",
+    "orders_changing_status": {
+     "rated,bad (1, 0)->(0, 0)": 2
+    },
+    "bad_rate_pp_full_vs_observable": {
+     "on_time": [
+      "16.21621621621621621621621622",
+      "16.34241245136186770428015564"
+     ],
+     "late": [
+      "66.66666666666666666666666667",
+      "66.66666666666666666666666667"
+     ]
+    },
+    "anomaly_historical_as_of_2017_06_01_reviews_created_after_as_of_in_window_orders": 1313
+   },
+   "impact_on_author_evidence": {
+    "affected": [
+     "docs/implementation/M6-B2/implementation/evidence/logistics_compare_small_sample.json (on_time rated 259 includes 2 reviews created after as_of 2016-12-15; 15 orders carry answers dated after as_of)"
+    ],
+    "unaffected_on_this_dw": [
+     "logistics_compare_full.json",
+     "anomaly_scan_2017-11.json",
+     "anomaly_scan_baseline_unavailable.json",
+     "sales_decomp_2017-11_vs_2018-01.json"
+    ],
+    "why": "all four use as_of 2018-12-01 and no review in the DW is created/answered on or after 2018-12-01 (max creation 2018-08-31, max answer 2018-10-29); sales_decomp has no review dependency",
+    "max_review_creation": "2018-08-31 00:00:00",
+    "max_review_answer": "2018-10-29 12:27:35"
+   },
+   "affected_outputs": {
+    "logistics_compare": [
+     "groups.*.denominator (rated)",
+     "groups.*.numerator (bad)",
+     "rate",
+     "wilson_lo/hi",
+     "bad_rate_pp",
+     "bad_rate_difference_pp",
+     "low_n_rule.exploratory"
+    ],
+    "anomaly_scan": [
+     "series.rated_orders",
+     "series.bad_1_2_orders",
+     "series.bad_review_rate",
+     "series.avg_rep_score",
+     "series.review_rows_valid",
+     "series.orders_with_review",
+     "metrics.bad_review_rate",
+     "covariates derived from them",
+     "candidate_explanations"
+    ]
+   },
+   "contract": [
+    "scope requirement 2: as_of actual TIMESTAMP half-open, no future leakage",
+    "scope requirement 3: only observable variables",
+    "template headers: 'nothing after as_of is read' / 'no future leakage'",
+    "envelope window.no_future_leakage asserts only purchase/delivery cutoffs"
+   ],
+   "required_repair": "revision 2 must make every review-derived quantity observable at as_of (at minimum: only reviews with review_creation_date < as_of; decide and document how an answer dated >= as_of affects the D04 representative ordering; the signed full-history view cannot serve as the source for as_of-observable ratings) and must correct the template/envelope claims; re-run the small-sample evidence and any historical-as_of case. Root's temporal hold (docs/implementation/runtime/M6-B2_root_temporal_hold.json) is consistent with this disposition.",
+   "disposition": "independently confirmed by the reviewer with raw-row Python recomputation (not by reusing root's probe); blocking for logistics_compare and anomaly_scan."
+  }
+ ],
+ "non_blocking_findings": [
+  {
+   "id": "NB-1",
+   "severity": "low (evidence readability)",
+   "title": "The five CLI evidence JSON files begin with a UTF-8 BOM (PowerShell capture); json.load(..., encoding='utf-8') raises JSONDecodeError, utf-8-sig parses",
+   "evidence": {
+    "anomaly_scan_2017-11.json": true,
+    "anomaly_scan_baseline_unavailable.json": true,
+    "logistics_compare_full.json": true,
+    "logistics_compare_small_sample.json": true,
+    "sales_decomp_2017-11_vs_2018-01.json": true
+   },
+   "note": "content intact; reviewer's own subprocess capture has no BOM"
+  },
+  {
+   "id": "NB-2",
+   "severity": "low (freeze coverage, root side)",
+   "title": "services/sql/cand/m4_order_scope.sql (signed view definition) is pinned at runtime by DEPENDENCY_WITNESSES but absent from the B2 scope/manifest immutable witness maps",
+   "evidence": {
+    "n_dep": 7,
+    "pinned_in_scope_immutable": 6,
+    "not_in_scope_immutable": {
+     "services/sql/cand/m4_order_scope.sql": "d53174eebb7924dd9524357fcbe8cdb18cb5a2fa23e24004e86d57690d8a40b8"
+    }
+   },
+   "note": "dependency_drift refusal verified; recommend adding it to the immutable map at adoption"
+  },
+  {
+   "id": "NB-3",
+   "severity": "low (reproducibility)",
+   "title": "rows_sha256 is not reproducible across runs for GROUP BY statements without ORDER BY (sales 2/6, anomaly 6/9 differ from the author's evidence on rerun; physical row order differs)",
+   "evidence": "cli_vs_evidence.txt; business content (row multisets, amounts, totals, metrics) identical",
+   "note": "add ORDER BY to the templates or sort rows before hashing in B5"
+  },
+  {
+   "id": "NB-4",
+   "severity": "low",
+   "title": "connection_factory injection seam is still unflagged in envelopes for the new tools",
+   "evidence": {
+    "status": "ok",
+    "refusal": null,
+    "flagged_in_envelope": false,
+    "note": "SYNTHETIC scripted rows through the documented test seam; this envelope is NOT a real-DW result and is recorded here only to show the seam is unflagged"
+   },
+   "note": "scope R6 alternative ('explicitly distinguish fixtures in evidence') is satisfied: all 5 evidence envelopes are real-factory stdout runs; recommend a provenance flag"
+  },
+  {
+   "id": "NB-5",
+   "severity": "low (robustness)",
+   "title": "robust_rule raises TypeError when a baseline month has an undefined (None) metric value; run_tool would surface this as internal_error instead of an explicit status",
+   "evidence": {
+    "observed": "TypeError"
+   },
+   "note": "no live instance on this DW (all baseline months have eligible>0 and item_rows>0)"
+  },
+  {
+   "id": "NB-6",
+   "severity": "info",
+   "title": "No live instance on this DW for: orders>0 with rated=0, low_sample (0<orders<30) with an available baseline, m13 exclusion reasons (all 96,470 observable orders eligible), a present_both category with qty==0",
+   "evidence": {
+    "logistics_edge_scan": "none",
+    "low_sample": "target 2016-09 has no observable orders -> baseline_unavailable",
+    "m13": {
+     "eligible": 96470,
+     "missing_delivered_date": 8
+    }
+   },
+   "note": "covered by synthetic fixtures and conservation identities only; the author discloses the same"
+  },
+  {
+   "id": "NB-7",
+   "severity": "info",
+   "title": "guard() uses one global 7-object whitelist for every tool (including B1 tools); B1 templates are byte-identical to the B1 freeze and still reference only their 4 objects",
+   "evidence": {
+    "b1_templates_unchanged": true
+   },
+   "note": "a per-tool whitelist would be stricter"
+  },
+  {
+   "id": "NB-8",
+   "severity": "info",
+   "title": "Author-disclosed stray write services/sql/sales_decomp.sql (new file, deleted in the same step)",
+   "evidence": {
+    "path": "services/sql/sales_decomp.sql",
+    "exists": false
+   },
+   "note": "verified absent; the authorised path services/sql/analysis_sales_decomp.sql carries the template"
+  },
+  {
+   "id": "NB-9",
+   "severity": "info",
+   "title": "B1 immutable map matches 2123/2124: docs/implementation/runtime/u3_status.json (root ledger) was re-pinned by root in the B2 scope to its current bytes",
+   "evidence": {
+    "b1_immutable": {
+     "match": 2123,
+     "total": 2124,
+     "mismatch": [
+      "docs/implementation/runtime/u3_status.json"
+     ]
+    },
+    "changed_common_vs_b2": [
+     "docs/implementation/runtime/u3_status.json"
+    ]
+   },
+   "note": "not an author write; B2 manifest/scope pin the new value and the pre-dispatch archive holds the same bytes"
+  },
+  {
+   "id": "NB-10",
+   "severity": "info",
+   "title": "Concurrent root activity observed during the review (outside the frozen set; not written by the reviewer)",
+   "evidence": {
+    "added": [
+     "docs/implementation/runtime/M6-B2_revision2_source/Temp/mc_root/M6_B2_root_time_probe/probe.json",
+     "docs/implementation/runtime/M6-B2_revision2_source/docs/implementation/runtime/M6-B2_root_temporal_hold.json",
+     "docs/implementation/runtime/M6-B2_revision2_source/docs/implementation/runtime/M6-B2_stopped_manifest_r1.json",
+     "docs/implementation/runtime/M6-B2_revision2_source/docs/implementation/runtime/MC_ROOT_NEXT.json",
+     "docs/implementation/runtime/M6-B2_revision2_source/docs/implementation/runtime/u3_status.json",
+     "docs/implementation/runtime/M6-B2_revision2_source/manifest.json",
+     "docs/implementation/runtime/M6-B2_revision2_source/ops/analysis/run_analysis.py",
+     "docs/implementation/runtime/M6-B2_revision2_source/services/analysis_surface.py",
+     "docs/implementation/runtime/M6-B2_revision2_source/services/sql/analysis_anomaly_scan.sql",
+     "docs/implementation/runtime/M6-B2_revision2_source/services/sql/analysis_logistics_compare.sql",
+     "docs/implementation/runtime/M6-B2_revision2_source/services/sql/analysis_sales_decomp.sql",
+     "docs/implementation/runtime/M6-B2_revision2_source/tests/test_analysis_surface.py",
+     "docs/implementation/runtime/M6-B2_revision2_source/tests/test_ops_analysis_tools.py"
+    ],
+    "changed": [
+     "COMMANDER.md",
+     "HANDOFF.md"
+    ],
+    "examples": [
+     "docs/implementation/runtime/M6-B2_revision2_source/ (13 files: r1 archive + manifest + ledger copies)",
+     "docs/implementation/runtime/M6-B2_root_temporal_hold.json",
+     "COMMANDER.md",
+     "HANDOFF.md"
+    ]
+   },
+   "note": "frozen re-verification still passes; live B2 sources still equal the stopped manifest"
+  },
+  {
+   "id": "NB-11",
+   "severity": "info (carried from B1 NB-1, B5)",
+   "title": "CLI file mode is still hard-wired to the frozen M6-B1 output dirs; B2 added refuse-to-overwrite (verified: exit 2, frozen file sha unchanged)",
+   "evidence": "cli_file_mode_refuses_to_overwrite_frozen_b1_evidence_no_write (PASS)"
+  },
+  {
+   "id": "NB-12",
+   "severity": "info",
+   "title": "zero_amount_period class also labels new/lost categories (absent side has amount 0 by construction)",
+   "evidence": [
+    [
+     "small_appliances_home_oven_and_coffee",
+     1,
+     "0",
+     "3394.89000000",
+     [
+      "new_category",
+      "zero_amount_period"
+     ]
+    ],
+    [
+     "music",
+     1,
+     "0",
+     "269.94000000",
+     [
+      "new_category",
+      "zero_amount_period"
+     ]
+    ],
+    [
+     "cds_dvds_musicals",
+     1,
+     "260.00000000",
+     "0",
+     [
+      "lost_category",
+      "zero_amount_period"
+     ]
+    ],
+    [
+     "pc_gamer",
+     0,
+     "0",
+     "129.99000000",
+     [
+      "new_category",
+      "zero_amount_period"
+     ]
+    ]
+   ],
+   "note": "explicit and consistent; naming slightly broad"
+  }
+ ],
+ "checks": [
+  {
+   "id": "C-0-identity",
+   "ok": true,
+   "detail": {
+    "stage": "M6-B2",
+    "reviewer_session": "session-cc8eb927-dd3c-4f36-b519-df74dcfee266",
+    "actual_turn": 3,
+    "provider": "yijing",
+    "model": "glm-5.4",
+    "native_tier": "pro"
+   }
+  },
+  {
+   "id": "C-1-freeze",
+   "ok": true,
+   "detail": {
+    "b2_files": "29/29",
+    "b2_immutable": "2163/2163",
+    "b2_external": "16/16",
+    "b2_source_hashes": "7/7",
+    "b1_files_minus_3_evolved": "35/35",
+    "b1_immutable": "2123/2124 (root ledger u3_status.json re-pinned)",
+    "b1_external": "16/16",
+    "archive_bytes_equal_b1_frozen_sha": {
+     "services/analysis_surface.py": "349f6c55580a",
+     "ops/analysis/run_analysis.py": "533963dee6c3",
+     "tests/test_analysis_surface.py": "21e667b9ad70"
+    },
+    "scope_manifest_maps_identical": true,
+    "manifest_files_outside_scope": [],
+    "stray_file_absent": true,
+    "live_sources_equal_stopped_manifest_at_end": true,
+    "tree_diff_added_by_root": 13,
+    "reviewer_writes_outside_own_roots": 0
+   }
+  },
+  {
+   "id": "C-2-independent-real-dw",
+   "ok": true,
+   "detail": {
+    "checks": "83/83",
+    "synthetic_fixture_checks": 6,
+    "reviewer_sql_statements": 12,
+    "failed_ids": []
+   }
+  },
+  {
+   "id": "C-3-temporal-observability-probe",
+   "ok": true,
+   "detail": {
+    "checks": "8/8",
+    "reviewer_sql_statements": 4,
+    "defect_confirmed": true
+   }
+  },
+  {
+   "id": "C-4-tests-rerun",
+   "ok": true,
+   "detail": {
+    "files": [
+     {
+      "test_file": "tests/test_analysis_surface.py",
+      "ran": 31,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "ok": true
+     },
+     {
+      "test_file": "tests/test_customer_analysis_tools.py",
+      "ran": 20,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "ok": true
+     },
+     {
+      "test_file": "tests/test_ops_analysis_tools.py",
+      "ran": 23,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "ok": true
+     }
+    ],
+    "total": 74,
+    "mode": "in-process unittest from frozen paths, -B + PYTHONDONTWRITEBYTECODE, TEMP/TMP -> reviewer root (pytest not installed)"
+   }
+  },
+  {
+   "id": "C-5-cli-subprocess-stdout",
+   "ok": true,
+   "detail": {
+    "children": [
+     {
+      "argv": [
+       "python.exe",
+       "-B",
+       "-X",
+       "utf8",
+       "E:\\python\\code\\MultiAgent\\ops\\analysis\\run_analysis.py",
+       "--tool",
+       "sales_decomp",
+       "--start-a",
+       "2017-11-01",
+       "--end-a",
+       "2018-01-01",
+       "--start-b",
+       "2018-01-01",
+       "--end-b",
+       "2018-03-01",
+       "--as-of",
+       "2018-12-01"
+      ],
+      "exit_code": 0,
+      "stdout_status": "ok",
+      "stdout_cli": {
+       "mode": "stdout",
+       "exit_code": 0,
+       "out_file": null,
+       "rows_in_result": 70
+      },
+      "stdout_file_starts_with_bom": false
+     },
+     {
+      "argv": [
+       "python.exe",
+       "-B",
+       "-X",
+       "utf8",
+       "E:\\python\\code\\MultiAgent\\ops\\analysis\\run_analysis.py",
+       "--tool",
+       "anomaly_scan",
+       "--start",
+       "2018-01-01",
+       "--as-of",
+       "2018-12-01",
+       "--target-month",
+       "2018-03"
+      ],
+      "exit_code": 2,
+      "stdout_status": "baseline_unavailable",
+      "stdout_cli": {
+       "mode": "stdout",
+       "exit_code": 2,
+       "out_file": null,
+       "rows_in_result": 32
+      },
+      "stdout_file_starts_with_bom": false
+     }
+    ],
+    "policy": "exactly 2 children total/alive, 30 s deadline each, parent 120 s, argv arrays shell=False, stdout only"
+   }
+  },
+  {
+   "id": "C-6-report-consistency",
+   "ok": true,
+   "detail": {
+    "producer_actual_turn": 3,
+    "stopped_writing": true,
+    "self_approved": false,
+    "tests_claimed": 74,
+    "flags": {
+     "default_integration": false,
+     "default_activation": false,
+     "local_release_approved": false,
+     "full_project_complete": false
+    },
+    "evidence_binding": {
+     "anomaly_scan_2017-11.json": {
+      "sha_matches_manifest": true,
+      "sql_equals_frozen_template_render": true,
+      "dv_ok": true,
+      "cli_stdout_mode_no_out_file": true,
+      "utf8_bom": true
+     },
+     "anomaly_scan_baseline_unavailable.json": {
+      "sha_matches_manifest": true,
+      "sql_equals_frozen_template_render": true,
+      "dv_ok": true,
+      "cli_stdout_mode_no_out_file": true,
+      "utf8_bom": true
+     },
+     "logistics_compare_full.json": {
+      "sha_matches_manifest": true,
+      "sql_equals_frozen_template_render": true,
+      "dv_ok": true,
+      "cli_stdout_mode_no_out_file": true,
+      "utf8_bom": true
+     },
+     "logistics_compare_small_sample.json": {
+      "sha_matches_manifest": true,
+      "sql_equals_frozen_template_render": true,
+      "dv_ok": true,
+      "cli_stdout_mode_no_out_file": true,
+      "utf8_bom": true
+     },
+     "sales_decomp_2017-11_vs_2018-01.json": {
+      "sha_matches_manifest": true,
+      "sql_equals_frozen_template_render": true,
+      "dv_ok": true,
+      "cli_stdout_mode_no_out_file": true,
+      "utf8_bom": true
+     }
+    }
+   }
+  }
+ ],
+ "independent_checks": [
+  {
+   "id": "parent_db_is_expected",
+   "ok": true,
+   "db": "commerce_dw_cand_g514423729791"
+  },
+  {
+   "id": "dependency_witnesses_7_all_match_incl_view_definition",
+   "ok": true
+  },
+  {
+   "id": "dependency_witnesses_pinned_in_scope_immutable_except_view_definition",
+   "ok": true,
+   "n_dep": 7,
+   "pinned_in_scope_immutable": 6,
+   "not_in_scope_immutable": {
+    "services/sql/cand/m4_order_scope.sql": "d53174eebb7924dd9524357fcbe8cdb18cb5a2fa23e24004e86d57690d8a40b8"
+   }
+  },
+  {
+   "id": "NB_view_definition_source_pinned_at_runtime_but_not_in_scope_or_manifest_immutable_map",
+   "ok": true,
+   "note": "non-blocking freeze-coverage gap on the root side: run_tool refuses dependency_drift on change (verified below) but the stopped manifest does not witness this file"
+  },
+  {
+   "id": "allowed_objects_subset_of_f92_ten_no_dim_expansion",
+   "ok": true,
+   "allowed": [
+    "bridge_order_category",
+    "dim_customer",
+    "dwd_fact_order",
+    "dwd_fact_order_item",
+    "dwd_fact_payment",
+    "dwd_fact_review",
+    "m4_v_order_scope"
+   ]
+  },
+  {
+   "id": "b1_templates_and_other_b1_test_byte_identical_to_b1_freeze",
+   "ok": true
+  },
+  {
+   "id": "b1_tools_and_specs_preserved",
+   "ok": true
+  },
+  {
+   "id": "evidence_5_envelopes_sha_match_manifest",
+   "ok": true
+  },
+  {
+   "id": "evidence_sql_equals_frozen_template_render_and_internal_sha",
+   "ok": true,
+   "n_sql": {
+    "anomaly_scan_2017-11.json": 9,
+    "anomaly_scan_baseline_unavailable.json": 9,
+    "logistics_compare_full.json": 4,
+    "logistics_compare_small_sample.json": 4,
+    "sales_decomp_2017-11_vs_2018-01.json": 6
+   }
+  },
+  {
+   "id": "evidence_dv_dependency_binding_and_guard_objects",
+   "ok": true
+  },
+  {
+   "id": "evidence_all_from_real_factory_stdout_mode",
+   "ok": true
+  },
+  {
+   "id": "evidence_fixture_distinction_no_fixture_rows_in_evidence",
+   "ok": true
+  },
+  {
+   "id": "NB_evidence_cli_json_files_carry_utf8_bom_strict_json_load_fails",
+   "ok": true,
+   "note": "non-blocking evidence-readability finding; utf-8-sig parses"
+  },
+  {
+   "id": "grain_orders_and_view_one_row_per_order",
+   "ok": true,
+   "orders": 99441,
+   "view": 99441
+  },
+  {
+   "id": "grain_bridge_pairs_unique_and_flag_functional_per_category",
+   "ok": true
+  },
+  {
+   "id": "logistics_status_ok",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "logistics_groups_total_rated_bad_equal_python_recomputation",
+   "ok": true,
+   "python": {
+    "on_time": [
+     89936,
+     89443,
+     8289
+    ],
+    "late": [
+     6534,
+     6381,
+     3983
+    ]
+   },
+   "tool": {
+    "on_time": [
+     89936,
+     89443,
+     8289
+    ],
+    "late": [
+     6534,
+     6381,
+     3983
+    ]
+   },
+   "eligible_observable": 96470
+  },
+  {
+   "id": "logistics_wilson95_rate_pp_unrated_equal_independent_formula",
+   "ok": true,
+   "on_time": {
+    "lo": 0.09079064560152939,
+    "hi": 0.09459143372493403,
+    "tool_lo": 0.09079064560152939,
+    "tool_hi": 0.09459143372493403
+   },
+   "late": {
+    "lo": 0.612241941899808,
+    "hi": 0.6360022800158849,
+    "tool_lo": 0.612241941899808,
+    "tool_hi": 0.6360022800158849
+   }
+  },
+  {
+   "id": "logistics_difference_pp_exact",
+   "ok": true
+  },
+  {
+   "id": "logistics_groups_partition_observable_eligible",
+   "ok": true
+  },
+  {
+   "id": "logistics_not_exploratory_and_non_causal_wording",
+   "ok": true
+  },
+  {
+   "id": "logistics_exclusion_reasons_honest_no_live_excluded_instances",
+   "ok": true,
+   "reasons": {
+    "eligible": 96470,
+    "missing_delivered_date": 8
+   },
+   "note": "all 96,478 delivered orders in window are m13-eligible; 8 with NULL delivery ts are unobservable (same 8 as B1); excluded-reason buckets have no live instance"
+  },
+  {
+   "id": "logistics_view_columns_agree_with_python_rule",
+   "ok": true,
+   "view": {
+    "v_elig": 96470,
+    "v_late": 6534,
+    "n": 96470
+   }
+  },
+  {
+   "id": "logistics_small_sample_groups_equal_python",
+   "ok": true,
+   "python": {
+    "on_time": [
+     262,
+     259,
+     42
+    ],
+    "late": [
+     3,
+     3,
+     2
+    ]
+   },
+   "tool": {
+    "on_time": [
+     262,
+     259,
+     42
+    ],
+    "late": [
+     3,
+     3,
+     2
+    ]
+   },
+   "same_day_rows": [
+    [
+     "2631dba338efbcea9c3ace77ce210c01",
+     "2016-12-15 13:35:55",
+     "2017-01-09"
+    ]
+   ]
+  },
+  {
+   "id": "logistics_as_of_half_open_excludes_same_day_delivery",
+   "ok": true
+  },
+  {
+   "id": "logistics_moving_as_of_one_day_admits_exactly_newly_observable_eligible_orders",
+   "ok": true,
+   "newly_observable_eligible": 1,
+   "same_day_eligible": 1
+  },
+  {
+   "id": "logistics_small_sample_is_exploratory_flag",
+   "ok": true
+  },
+  {
+   "id": "logistics_small_sample_interval_wider",
+   "ok": true
+  },
+  {
+   "id": "logistics_real_edge_rated_zero_gives_none_not_ratio",
+   "ok": true,
+   "note": "no scanned window with orders but rated=0",
+   "scan": {
+    "2016-10-05": {
+     "on_time": [
+      0,
+      0,
+      0
+     ],
+     "late": [
+      0,
+      0,
+      0
+     ]
+    },
+    "2016-10-08": {
+     "on_time": [
+      0,
+      0,
+      0
+     ],
+     "late": [
+      0,
+      0,
+      0
+     ]
+    },
+    "2016-10-10": {
+     "on_time": [
+      0,
+      0,
+      0
+     ],
+     "late": [
+      0,
+      0,
+      0
+     ]
+    },
+    "2016-10-12": {
+     "on_time": [
+      2,
+      2,
+      0
+     ],
+     "late": [
+      0,
+      0,
+      0
+     ]
+    },
+    "2016-10-15": {
+     "on_time": [
+      31,
+      31,
+      3
+     ],
+     "late": [
+      0,
+      0,
+      0
+     ]
+    },
+    "2016-10-20": {
+     "on_time": [
+      100,
+      100,
+      10
+     ],
+     "late": [
+      0,
+      0,
+      0
+     ]
+    },
+    "2016-11-10": {
+     "on_time": [
+      238,
+      237,
+      34
+     ],
+     "late": [
+      1,
+      1,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "id": "logistics_real_edge_k0_wilson_hi_equals_z2_over_n_plus_z2",
+   "ok": true,
+   "as_of": "2016-10-12",
+   "python": {
+    "on_time": [
+     2,
+     2,
+     0
+    ],
+    "late": [
+     0,
+     0,
+     0
+    ]
+   },
+   "tool": {
+    "on_time": [
+     2,
+     0,
+     0.0,
+     0.6576197724933469
+    ],
+    "late": [
+     0,
+     0,
+     null,
+     null
+    ]
+   },
+   "expected_hi_for_k0": {
+    "on_time": 0.6576197724933469,
+    "late": null
+   }
+  },
+  {
+   "id": "logistics_real_edge_kn_wilson_lo_equals_n_over_n_plus_z2",
+   "ok": true,
+   "as_of": "2016-11-10",
+   "python": {
+    "on_time": [
+     238,
+     237,
+     34
+    ],
+    "late": [
+     1,
+     1,
+     1
+    ]
+   },
+   "tool": {
+    "on_time": [
+     237,
+     34,
+     0.10451179498845659,
+     0.19378177611210678
+    ],
+    "late": [
+     1,
+     1,
+     0.20654931437723745,
+     1.0
+    ]
+   },
+   "expected_lo_for_kn": {
+    "on_time": 0.9840498440779082,
+    "late": 0.20654931437723742
+   }
+  },
+  {
+   "id": "logistics_empty_window_is_empty_population_with_none_rates",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "anomaly_status_ok",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "anomaly_every_series_cell_equals_python_recomputation",
+   "ok": true,
+   "months_python": 23,
+   "months_tool": 23,
+   "n_cells_compared": 483,
+   "n_diff": 0,
+   "sample": []
+  },
+  {
+   "id": "anomaly_eligible_months_equal_python",
+   "ok": true,
+   "n": 23,
+   "not_eligible": []
+  },
+  {
+   "id": "anomaly_baseline_is_last_6_complete_months_strictly_before_target",
+   "ok": true
+  },
+  {
+   "id": "anomaly_five_metrics_status_median_mad_threshold_anomaly_equal_python",
+   "ok": true,
+   "delivered_orders": [
+    "evaluated",
+    true
+   ],
+   "delivered_amount": [
+    "evaluated",
+    true
+   ],
+   "avg_item_price": [
+    "evaluated",
+    false
+   ],
+   "late_rate": [
+    "evaluated",
+    true
+   ],
+   "bad_review_rate": [
+    "evaluated",
+    true
+   ]
+  },
+  {
+   "id": "anomaly_flagged_list_equal_python",
+   "ok": true
+  },
+  {
+   "id": "anomaly_all_covariates_equal_python_incl_constant_baseline_undeterminable",
+   "ok": true,
+   "n_cov": 11,
+   "constant": [
+    "n_states"
+   ]
+  },
+  {
+   "id": "anomaly_candidate_explanations_equal_python_and_labelled_non_causal",
+   "ok": true
+  },
+  {
+   "id": "anomaly_low_sample_flag_false_on_real_target",
+   "ok": true
+  },
+  {
+   "id": "anomaly_no_future_leakage_exclusions",
+   "ok": true
+  },
+  {
+   "id": "anomaly_delivery_predicate_is_material",
+   "ok": true,
+   "orders_without_delivery_predicate": 96478,
+   "observable": 96470
+  },
+  {
+   "id": "anomaly_baseline_unavailable_is_explicit_status",
+   "ok": true
+  },
+  {
+   "id": "anomaly_target_month_low_sample_flag_true_when_orders_lt_30",
+   "ok": true,
+   "status": "baseline_unavailable",
+   "pops": {
+    "target_month": "2016-09",
+    "target_delivered_orders": null,
+    "months_in_series": 1,
+    "eligible_months": 0,
+    "baseline_months_used": [],
+    "baseline_pool_size": 0
+   }
+  },
+  {
+   "id": "anomaly_target_month_2018-12_not_fully_observable_refused_zero_connection",
+   "ok": true
+  },
+  {
+   "id": "anomaly_target_month_2018-11_not_fully_observable_refused_zero_connection",
+   "ok": true
+  },
+  {
+   "id": "anomaly_target_month_2019-05_not_fully_observable_refused_zero_connection",
+   "ok": true
+  },
+  {
+   "id": "anomaly_target_month_2017-07_not_fully_observable_refused_zero_connection",
+   "ok": true
+  },
+  {
+   "id": "anomaly_incomplete_last_month_excluded_from_series_and_baseline",
+   "ok": true
+  },
+  {
+   "id": "sales_status_ok",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "sales_every_key_every_effect_equals_independent_decomposition",
+   "ok": true,
+   "n_keys_python": 70,
+   "n_keys_tool": 70,
+   "n_diff": 0,
+   "sample": [],
+   "controls": {
+    "a": {
+     "amount": "1713681.26",
+     "item_rows": "14661",
+     "orders": "12801"
+    },
+    "b": {
+     "amount": "1751082.13",
+     "item_rows": "15555",
+     "orders": "13624"
+    }
+   },
+   "totals_python": {
+    "delta": "37400.87000000",
+    "volume": "112342.29647952385211912351201945138168917433621731",
+    "price": "-78476.246479523852119123512019451381689174336217307",
+    "residual": "-8.32E-45",
+    "new": "3794.82000000",
+    "lost": "-260.00000000"
+   }
+  },
+  {
+   "id": "sales_period_totals_equal_independent_items_sql",
+   "ok": true
+  },
+  {
+   "id": "sales_totals_equal_python_within_prec50_summation_rounding_and_identity_unrounded",
+   "ok": true,
+   "abs_diff": {
+    "volume_effect_total": "0E-44",
+    "price_effect_total": "0E-45",
+    "new_category_effect_total": "0E-8",
+    "lost_category_effect_total": "0E-8",
+    "residual_total": "0E-47"
+   },
+   "note": "per-row effects are exactly equal; totals are summed in different key orders under Decimal prec=50 so last-digit rounding may differ"
+  },
+  {
+   "id": "sales_residual_per_row_within_tolerance",
+   "ok": true
+  },
+  {
+   "id": "sales_new_lost_present_both_classes_match_python",
+   "ok": true,
+   "new": [
+    "music",
+    "pc_gamer",
+    "small_appliances_home_oven_and_coffee"
+   ],
+   "lost": [
+    "cds_dvds_musicals"
+   ],
+   "n_both": 66
+  },
+  {
+   "id": "sales_unknown_sentinel_flag_minus1_and_mixed_language_keys_exposed_as_stored",
+   "ok": true
+  },
+  {
+   "id": "sales_zero_amount_class_is_explicit_and_consistent",
+   "ok": true,
+   "rows": [
+    [
+     "small_appliances_home_oven_and_coffee",
+     1,
+     "0",
+     "3394.89000000",
+     [
+      "new_category",
+      "zero_amount_period"
+     ]
+    ],
+    [
+     "music",
+     1,
+     "0",
+     "269.94000000",
+     [
+      "new_category",
+      "zero_amount_period"
+     ]
+    ],
+    [
+     "cds_dvds_musicals",
+     1,
+     "260.00000000",
+     "0",
+     [
+      "lost_category",
+      "zero_amount_period"
+     ]
+    ],
+    [
+     "pc_gamer",
+     0,
+     "0",
+     "129.99000000",
+     [
+      "new_category",
+      "zero_amount_period"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "sales_orders_non_additive_lower_bound_and_time_travel",
+   "ok": true,
+   "sum_a": 12904,
+   "ctl_a": 12801
+  },
+  {
+   "id": "sales_zero_base_period_all_new_and_delta_equals_amount_b",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "sales_both_periods_empty_is_empty_population",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "sales_qty_positive_when_amount_positive_real_rows",
+   "ok": true
+  },
+  {
+   "id": "negative_free_sql_db_path_threshold_and_unlisted_params_refused_zero_connection",
+   "ok": true,
+   "n_probes": 30,
+   "bad": []
+  },
+  {
+   "id": "negative_enum_window_month_period_refusals_zero_connection",
+   "ok": true,
+   "n": 11,
+   "bad": []
+  },
+  {
+   "id": "negative_invalid_month_is_validated_not_internal_error",
+   "ok": true
+  },
+  {
+   "id": "negative_caller_profile_path_cannot_escape_factory",
+   "ok": true
+  },
+  {
+   "id": "negative_view_definition_drift_refused_before_connection",
+   "ok": true,
+   "refusal": {
+    "code": "dependency_drift",
+    "detail": "services/sql/cand/m4_order_scope.sql"
+   }
+  },
+  {
+   "id": "negative_dv_drift_refused_before_connection",
+   "ok": true
+  },
+  {
+   "id": "negative_tampered_templates_guard_rejects_before_any_execute_or_connection",
+   "ok": true,
+   "codes": [
+    {
+     "code": "guard_rejected",
+     "detail": "NON_WHITELIST_OBJECT"
+    },
+    {
+     "code": "guard_rejected",
+     "detail": "TOP_LEVEL_NOT_READONLY"
+    },
+    {
+     "code": "guard_rejected",
+     "detail": "NON_WHITELIST_OBJECT"
+    }
+   ]
+  },
+  {
+   "id": "negative_b1_only_whitelist_rejects_logistics_and_anomaly_zero_connection",
+   "ok": true
+  },
+  {
+   "id": "sales_decomp_references_only_b1_objects_so_b1_whitelist_is_sufficient",
+   "ok": true,
+   "note": "sales_decomp needs no B2 object; the B1-only-whitelist negative does not apply to it"
+  },
+  {
+   "id": "tamper_tampered_control_rows_refused_by_reconciliation_not_status_ok",
+   "ok": true,
+   "refusal": {
+    "code": "control_mismatch",
+    "detail": "sales decomposition vs independent controls"
+   },
+   "n_executed": 6
+  },
+  {
+   "id": "NB_injected_factory_for_new_tools_not_flagged_in_envelope_scope_R6_alternative_via_evidence",
+   "ok": true,
+   "status": "ok",
+   "refusal": null,
+   "flagged_in_envelope": false,
+   "note": "non-blocking: scope allowed 'or explicitly distinguish fixtures in evidence'; all 5 evidence envelopes are real-factory stdout runs; recommend provenance flag in B5"
+  },
+  {
+   "id": "cli_stdout_sales_decomp_reproduces_tool_numbers_without_bom",
+   "ok": true
+  },
+  {
+   "id": "cli_file_mode_refuses_to_overwrite_frozen_b1_evidence_no_write",
+   "ok": true
+  },
+  {
+   "id": "cli_out_dir_write_domain_not_expanded",
+   "ok": true
+  },
+  {
+   "id": "cli_unknown_flag_rejected_by_argparse",
+   "ok": true
+  },
+  {
+   "id": "fixture_wilson_known_values_and_edges",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_robust_rule_mad_zero_and_undefined",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_NB_robust_rule_with_undefined_baseline_value_behaviour_recorded",
+   "ok": true,
+   "synthetic": true,
+   "observed": "TypeError"
+  },
+  {
+   "id": "fixture_sales_nonterminating_division_identity",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_sales_zero_qty_base_period_present_both_price_carries_delta",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_sales_flag_change_between_periods_handled",
+   "ok": true,
+   "synthetic": true,
+   "observed": "no error (keys differ -> lost+new)"
+  }
+ ],
+ "temporal_probe_checks": [
+  {
+   "id": "reviews_exist_after_the_small_sample_as_of_2016_12_15",
+   "ok": true,
+   "created_ge": 98906,
+   "answered_ge": 98925,
+   "max_creation": "2018-08-31 00:00:00",
+   "max_answer": "2018-10-29 12:27:35"
+  },
+  {
+   "id": "probe_reproduces_tool_numbers_with_full_history_reviews",
+   "ok": true,
+   "full": {
+    "on_time": [
+     262,
+     259,
+     42
+    ],
+    "late": [
+     3,
+     3,
+     2
+    ]
+   },
+   "tool": {
+    "on_time": [
+     262,
+     259,
+     42
+    ],
+    "late": [
+     3,
+     3,
+     2
+    ]
+   }
+  },
+  {
+   "id": "FUTURE_REVIEW_LEAKAGE_CONFIRMED_rating_differs_when_only_as_of_observable_reviews_are_used",
+   "ok": true,
+   "as_of_observable": {
+    "on_time": [
+     262,
+     257,
+     42
+    ],
+    "late": [
+     3,
+     3,
+     2
+    ]
+   },
+   "full_history": {
+    "on_time": [
+     262,
+     259,
+     42
+    ],
+    "late": [
+     3,
+     3,
+     2
+    ]
+   },
+   "orders_with_future_answer": 15,
+   "orders_with_future_creation": 2,
+   "first_future_answer": "2016-12-16 11:07:22",
+   "changed": {
+    "rated,bad (1, 0)->(0, 0)": 2
+   }
+  },
+  {
+   "id": "author_full_window_evidence_as_of_2018_12_01_has_zero_future_reviews",
+   "ok": true,
+   "n_cre_ge": 0,
+   "n_ans_ge": 0,
+   "max_answer": "2018-10-29 12:27:35"
+  },
+  {
+   "id": "FUTURE_REVIEW_LEAKAGE_CONFIRMED_templates_claim_nothing_after_as_of_but_have_no_review_timestamp_filter",
+   "ok": true,
+   "review_timestamp_filter_present_in_body": {
+    "logistics_compare": false,
+    "anomaly_scan": false
+   },
+   "claims": {
+    "logistics_compare": [
+     "--    half-open — same B1 contract); purchase window [start, as_of); nothing after as_of is read."
+    ],
+    "anomaly_scan": [
+     "-- purchase_ts < :as_of_ts (no future leakage). Each family is aggregated INDEPENDENTLY by month in"
+    ]
+   }
+  },
+  {
+   "id": "anomaly_as_of_2018_12_01_review_metrics_unaffected_on_this_dw",
+   "ok": true,
+   "bad_review_rate_target": "0.1656763852425037999170927180"
+  },
+  {
+   "id": "anomaly_historical_as_of_would_leak_reviews_created_after_as_of",
+   "ok": true,
+   "reviews_created_on_or_after_2017_06_01_for_orders_in_window": 1313
+  },
+  {
+   "id": "sales_decomp_has_no_review_dependency",
+   "ok": true
+  }
+ ],
+ "key_facts_independently_verified": {
+  "logistics_recomputed": {
+   "python": {
+    "on_time": [
+     89936,
+     89443,
+     8289
+    ],
+    "late": [
+     6534,
+     6381,
+     3983
+    ]
+   },
+   "tool": {
+    "on_time": [
+     89936,
+     89443,
+     8289
+    ],
+    "late": [
+     6534,
+     6381,
+     3983
+    ]
+   },
+   "eligible_observable": 96470
+  },
+  "logistics_small": {
+   "python": {
+    "on_time": [
+     262,
+     259,
+     42
+    ],
+    "late": [
+     3,
+     3,
+     2
+    ]
+   },
+   "tool": {
+    "on_time": [
+     262,
+     259,
+     42
+    ],
+    "late": [
+     3,
+     3,
+     2
+    ]
+   },
+   "same_day_rows": [
+    [
+     "2631dba338efbcea9c3ace77ce210c01",
+     "2016-12-15 13:35:55",
+     "2017-01-09"
+    ]
+   ]
+  },
+  "logistics_edges": {
+   "k_equals_0": {
+    "as_of": "2016-10-12",
+    "python": {
+     "on_time": [
+      2,
+      2,
+      0
+     ],
+     "late": [
+      0,
+      0,
+      0
+     ]
+    },
+    "tool": {
+     "on_time": [
+      2,
+      0,
+      0.0,
+      0.6576197724933469
+     ],
+     "late": [
+      0,
+      0,
+      null,
+      null
+     ]
+    },
+    "expected_hi_for_k0": {
+     "on_time": 0.6576197724933469,
+     "late": null
+    }
+   },
+   "k_equals_n": {
+    "as_of": "2016-11-10",
+    "python": {
+     "on_time": [
+      238,
+      237,
+      34
+     ],
+     "late": [
+      1,
+      1,
+      1
+     ]
+    },
+    "tool": {
+     "on_time": [
+      237,
+      34,
+      0.10451179498845659,
+      0.19378177611210678
+     ],
+     "late": [
+      1,
+      1,
+      0.20654931437723745,
+      1.0
+     ]
+    },
+    "expected_lo_for_kn": {
+     "on_time": 0.9840498440779082,
+     "late": 0.20654931437723742
+    }
+   }
+  },
+  "logistics_m13_reasons_whole_window": {
+   "eligible": 96470,
+   "missing_delivered_date": 8
+  },
+  "anomaly_series_recomputed": {
+   "months_python": 23,
+   "months_tool": 23,
+   "n_cells_compared": 483,
+   "n_diff": 0,
+   "sample": []
+  },
+  "anomaly_metrics_recomputed": {
+   "delivered_orders": {
+    "status": "evaluated",
+    "anomaly": true,
+    "median": "4011",
+    "mad": "324",
+    "threshold": "1200.90600"
+   },
+   "delivered_amount": {
+    "status": "evaluated",
+    "anomaly": true,
+    "median": "521929.475",
+    "mad": "62897.575",
+    "threshold": "233129.86173750"
+   },
+   "avg_item_price": {
+    "status": "evaluated",
+    "anomaly": false,
+    "median": "121.5638813079929233355865875",
+    "mad": "4.3467852192574329036199984",
+    "threshold": "16.11135941517767505726752407"
+   },
+   "late_rate": {
+    "status": "evaluated",
+    "anomaly": true,
+    "median": "0.03010214984827114587340257298",
+    "mad": "0.001607812572252279324865361215",
+    "threshold": "0.005959357299053073317613461343"
+   },
+   "bad_review_rate": {
+    "status": "evaluated",
+    "anomaly": true,
+    "median": "0.1016868666629013341567351419",
+    "mad": "0.003966797802829241373032602005",
+    "threshold": "0.01470293605618658314914533933"
+   }
+  },
+  "sales_recomputed": {
+   "n_keys_python": 70,
+   "n_keys_tool": 70,
+   "n_diff": 0,
+   "controls": {
+    "a": {
+     "amount": "1713681.26",
+     "item_rows": "14661",
+     "orders": "12801"
+    },
+    "b": {
+     "amount": "1751082.13",
+     "item_rows": "15555",
+     "orders": "13624"
+    }
+   },
+   "totals_python": {
+    "delta": "37400.87000000",
+    "volume": "112342.29647952385211912351201945138168917433621731",
+    "price": "-78476.246479523852119123512019451381689174336217307",
+    "residual": "-8.32E-45",
+    "new": "3794.82000000",
+    "lost": "-260.00000000"
+   }
+  },
+  "sales_flags": {
+   "unknown": [
+    [
+     -1,
+     "29284.22000000",
+     "33685.60000000"
+    ]
+   ],
+   "flag0_keys": [
+    "pc_gamer"
+   ],
+   "counts": {
+    "1": 68,
+    "-1": 1,
+    "0": 1
+   }
+  },
+  "grain": {
+   "o_rows": 99441,
+   "o_ids": 99441,
+   "v_rows": 99441,
+   "v_ids": 99441,
+   "b_rows": 99470,
+   "b_pairs": 99470,
+   "categories_with_mixed_flag": 0,
+   "b_null_cat": 0,
+   "r_bad_rows": 0,
+   "r_valid_rows": 99224,
+   "p_valid_rows": 103886
+  },
+  "raw_row_counts": {
+   "orders": 96478,
+   "reviews": 99224,
+   "items": 112650,
+   "payments": 103886,
+   "bridge": 99470,
+   "customers": 99441
+  },
+  "temporal_probe": {
+   "small_sample_2016_12_15": {
+    "python_full_history": {
+     "on_time": [
+      262,
+      259,
+      42
+     ],
+     "late": [
+      3,
+      3,
+      2
+     ]
+    },
+    "python_as_of_observable": {
+     "on_time": [
+      262,
+      257,
+      42
+     ],
+     "late": [
+      3,
+      3,
+      2
+     ]
+    },
+    "tool": {
+     "on_time": [
+      262,
+      259,
+      42
+     ],
+     "late": [
+      3,
+      3,
+      2
+     ]
+    },
+    "rated_orders_total_full_history": 262,
+    "orders_with_answer_on_or_after_asof": 15,
+    "orders_with_creation_on_or_after_asof": 2,
+    "first_future_answer": "2016-12-16 11:07:22",
+    "orders_changing_status": {
+     "rated,bad (1, 0)->(0, 0)": 2
+    },
+    "delta_rated": [
+     -2,
+     0
+    ],
+    "delta_bad": [
+     0,
+     0
+    ],
+    "wilson_as_of_observable": {
+     "on_time": [
+      0.12323649171147322,
+      0.21352538355881312
+     ],
+     "late": [
+      0.2076596008020477,
+      0.9385080552796037
+     ]
+    },
+    "bad_rate_pp_full_vs_observable": {
+     "on_time": [
+      "16.21621621621621621621621622",
+      "16.34241245136186770428015564"
+     ],
+     "late": [
+      "66.66666666666666666666666667",
+      "66.66666666666666666666666667"
+     ]
+    }
+   },
+   "review_ts_range": {
+    "min_cre": "2016-10-02 00:00:00",
+    "max_cre": "2018-08-31 00:00:00",
+    "min_ans": "2016-10-07 18:32:28",
+    "max_ans": "2018-10-29 12:27:35",
+    "n_cre_ge_2018_12": 0,
+    "n_ans_ge_2018_12": 0,
+    "n_cre_ge_2016_12_15": 98906,
+    "n_ans_ge_2016_12_15": 98925,
+    "n_cre_null": 0,
+    "n_rows": 99224,
+    "n_valid": 99224
+   },
+   "template_claim_vs_sql": {
+    "review_timestamp_filter_present_in_body": {
+     "logistics_compare": false,
+     "anomaly_scan": false
+    },
+    "claims": {
+     "logistics_compare": [
+      "--    half-open — same B1 contract); purchase window [start, as_of); nothing after as_of is read."
+     ],
+     "anomaly_scan": [
+      "-- purchase_ts < :as_of_ts (no future leakage). Each family is aggregated INDEPENDENTLY by month in"
+     ]
+    }
+   },
+   "anomaly_historical_as_of_2017_06_01_reviews_created_after_as_of_in_window_orders": 1313
+  }
+ },
+ "reviewer_sql_executed_real_dw": {
+  "independent_checks": [
+   {
+    "label": "grain",
+    "sql": "SELECT (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.dwd_fact_order) AS o_rows, (SELECT COUNT(DISTINCT order_id) FROM `commerce_dw_cand_g514423729791`.dwd_fact_order) AS o_ids,\n (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.m4_v_order_scope) AS v_rows, (SELECT COUNT(DISTINCT order_id) FROM `commerce_dw_cand_g514423729791`.m4_v_order_scope) AS v_ids,\n (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.bridge_order_category) AS b_rows, (SELECT COUNT(*) FROM (SELECT order_id, category FROM `commerce_dw_cand_g514423729791`.bridge_order_category GROUP BY order_id, category) t) AS b_pairs,\n (SELECT COUNT(*) FROM (SELECT category FROM `commerce_dw_cand_g514423729791`.bridge_order_category GROUP BY category HAVING COUNT(DISTINCT translated_flag) > 1) t2) AS categories_with_mixed_flag,\n (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.bridge_order_category WHERE category IS NULL OR category = '') AS b_null_cat,\n (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.dwd_fact_review WHERE score_valid = 1 AND (order_id IS NULL OR review_score IS NULL)) AS r_bad_rows,\n (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.dwd_fact_review WHERE score_valid = 1) AS r_valid_rows, (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.dwd_fact_payment WHERE payment_value_valid = 1) AS p_valid_rows\n",
+    "sql_sha256": "d81c4a887c063d430e9ea718b0499a12ce4924976197db0542725ff9abf32064",
+    "guard_views": [
+     "commerce_dw_cand_g514423729791.bridge_order_category",
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.dwd_fact_payment",
+     "commerce_dw_cand_g514423729791.dwd_fact_review",
+     "commerce_dw_cand_g514423729791.m4_v_order_scope"
+    ],
+    "rows": 1
+   },
+   {
+    "label": "raw_orders",
+    "sql": "SELECT o.order_id, o.customer_id, o.order_purchase_timestamp AS pts, o.order_delivered_customer_date AS dts, o.order_estimated_delivery_date AS edd\n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2016-09-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' ORDER BY o.order_id",
+    "sql_sha256": "6af6645e7bed29bde7f9cc46a65c1d4bb85f04c09361f091cd460e53988da923",
+    "guard_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "rows": 96478
+   },
+   {
+    "label": "raw_reviews",
+    "sql": "SELECT order_id, review_score, review_answer_timestamp, review_key, score_valid FROM `commerce_dw_cand_g514423729791`.dwd_fact_review",
+    "sql_sha256": "33cd39f76fb8698cc5d52c047ca5a4efe7346813da50cbd05ac53631aa85c87c",
+    "guard_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_review"
+    ],
+    "rows": 99224
+   },
+   {
+    "label": "raw_items",
+    "sql": "SELECT order_id, order_item_id, price, price_valid, product_id FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item",
+    "sql_sha256": "6ef756b5ae846d30e7539d071d04d49b5695d1e52072330abcb774958a76fc6c",
+    "guard_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+    ],
+    "rows": 112650
+   },
+   {
+    "label": "raw_payments",
+    "sql": "SELECT order_id, payment_sequential, payment_value, payment_value_valid FROM `commerce_dw_cand_g514423729791`.dwd_fact_payment",
+    "sql_sha256": "85e54ce9d7e50b8dfbd22f5971f2d884097c6ce6ae1ba88c002963381e9d0158",
+    "guard_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_payment"
+    ],
+    "rows": 103886
+   },
+   {
+    "label": "raw_bridge",
+    "sql": "SELECT order_id, category, translated_flag, item_amount, item_rows FROM `commerce_dw_cand_g514423729791`.bridge_order_category",
+    "sql_sha256": "823786f574741b79cfedbbfe8951fdaf8ea278b43734ad9dfa5e9e31a051601d",
+    "guard_views": [
+     "commerce_dw_cand_g514423729791.bridge_order_category"
+    ],
+    "rows": 99470
+   },
+   {
+    "label": "raw_customers",
+    "sql": "SELECT customer_id, customer_state FROM `commerce_dw_cand_g514423729791`.dim_customer",
+    "sql_sha256": "bb6050d4e1bda9d8ca2d0de99b5663e788462dbc226f553f3a8346828cb3b624",
+    "guard_views": [
+     "commerce_dw_cand_g514423729791.dim_customer"
+    ],
+    "rows": 99441
+   },
+   {
+    "label": "view_cross",
+    "sql": "SELECT SUM(CASE WHEN s.m13_eligible = 1 THEN 1 ELSE 0 END) AS v_elig, SUM(CASE WHEN s.late_group = 'late' THEN 1 ELSE 0 END) AS v_late, COUNT(*) AS n\n FROM `commerce_dw_cand_g514423729791`.m4_v_order_scope s JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = s.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-09-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+    "sql_sha256": "11aa2a9777a6fb16ffe471f36688f3d8480b9568f8b48e9f232d01fd8682151a",
+    "guard_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.m4_v_order_scope"
+    ],
+    "rows": 1
+   },
+   {
+    "label": "sd_rows_a",
+    "sql": "SELECT b.category AS category, b.translated_flag AS translated_flag, SUM(b.item_rows) AS qty, SUM(b.item_amount) AS amount, COUNT(DISTINCT o.order_id) AS orders\n FROM `commerce_dw_cand_g514423729791`.bridge_order_category b JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = b.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2017-11-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-01 00:00:00' GROUP BY b.category, b.translated_flag",
+    "sql_sha256": "7ad3fb86b8e0136c967e82c232a437df8b446cd33af8e20f7d863ac01055f106",
+    "guard_views": [
+     "commerce_dw_cand_g514423729791.bridge_order_category",
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "rows": 67
+   },
+   {
+    "label": "sd_rows_b",
+    "sql": "SELECT b.category AS category, b.translated_flag AS translated_flag, SUM(b.item_rows) AS qty, SUM(b.item_amount) AS amount, COUNT(DISTINCT o.order_id) AS orders\n FROM `commerce_dw_cand_g514423729791`.bridge_order_category b JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = b.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-03-01 00:00:00' GROUP BY b.category, b.translated_flag",
+    "sql_sha256": "8c9d1b36b391829f01ff33e032ac567b737431929e771d30345a8fc5efe8eaca",
+    "guard_views": [
+     "commerce_dw_cand_g514423729791.bridge_order_category",
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "rows": 69
+   },
+   {
+    "label": "sd_ctl_a",
+    "sql": "SELECT COALESCE(SUM(i.price),0) AS amount, COUNT(i.order_item_id) AS item_rows, COUNT(DISTINCT o.order_id) AS orders FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2017-11-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-01 00:00:00'",
+    "sql_sha256": "fbe9e4e805f2921a81cb4b1b902e8edc9bf84737c76e6850c8319f659431c6b2",
+    "guard_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+    ],
+    "rows": 1
+   },
+   {
+    "label": "sd_ctl_b",
+    "sql": "SELECT COALESCE(SUM(i.price),0) AS amount, COUNT(i.order_item_id) AS item_rows, COUNT(DISTINCT o.order_id) AS orders FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-03-01 00:00:00'",
+    "sql_sha256": "6c538c0c7f0693225ad8499f9835214784ee4691a9579348edf8f69fd8492500",
+    "guard_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+    ],
+    "rows": 1
+   }
+  ],
+  "temporal_probe": [
+   {
+    "label": "review_ts_range",
+    "sql": "SELECT MIN(review_creation_date) AS min_cre, MAX(review_creation_date) AS max_cre, MIN(review_answer_timestamp) AS min_ans, MAX(review_answer_timestamp) AS max_ans,\n SUM(CASE WHEN review_creation_date >= '2018-12-01 00:00:00' THEN 1 ELSE 0 END) AS n_cre_ge_2018_12, SUM(CASE WHEN review_answer_timestamp >= '2018-12-01 00:00:00' THEN 1 ELSE 0 END) AS n_ans_ge_2018_12,\n SUM(CASE WHEN review_creation_date >= '2016-12-15 00:00:00' THEN 1 ELSE 0 END) AS n_cre_ge_2016_12_15, SUM(CASE WHEN review_answer_timestamp >= '2016-12-15 00:00:00' THEN 1 ELSE 0 END) AS n_ans_ge_2016_12_15,\n SUM(CASE WHEN review_creation_date IS NULL THEN 1 ELSE 0 END) AS n_cre_null, COUNT(*) AS n_rows, SUM(CASE WHEN score_valid = 1 THEN 1 ELSE 0 END) AS n_valid\n FROM `commerce_dw_cand_g514423729791`.dwd_fact_review",
+    "sql_sha256": "00b51050775a8fafc378a14f6b7a3c562455467c668822cc5abfb0db4b023cc8",
+    "guard_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_review"
+    ],
+    "rows": 1
+   },
+   {
+    "label": "probe_orders",
+    "sql": "SELECT o.order_id, o.order_purchase_timestamp AS pts, o.order_delivered_customer_date AS dts, o.order_estimated_delivery_date AS edd\n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2016-09-15 00:00:00' AND o.order_purchase_timestamp < '2016-12-16 00:00:00' ORDER BY o.order_id",
+    "sql_sha256": "8ff26544036646dc27fb71b5b0b4c796a991e792111b37b1b8dd66665045820a",
+    "guard_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "rows": 266
+   },
+   {
+    "label": "probe_reviews",
+    "sql": "SELECT order_id, review_score, review_creation_date AS cre, review_answer_timestamp AS ans, review_key AS rk FROM `commerce_dw_cand_g514423729791`.dwd_fact_review WHERE score_valid = 1 ORDER BY order_id, review_key",
+    "sql_sha256": "5fd5c90e41794ccda56b13c83fcff6f9f52c62f320dea09aac0c4694c5f528ca",
+    "guard_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_review"
+    ],
+    "rows": 99224
+   },
+   {
+    "label": "anomaly_hist",
+    "sql": "SELECT SUM(CASE WHEN review_creation_date >= '2017-06-01 00:00:00' THEN 1 ELSE 0 END) AS n_cre_ge\n FROM `commerce_dw_cand_g514423729791`.dwd_fact_review WHERE score_valid = 1 AND order_id IN (SELECT order_id FROM `commerce_dw_cand_g514423729791`.dwd_fact_order WHERE order_status = 'delivered' AND order_purchase_timestamp >= '2016-09-01 00:00:00' AND order_purchase_timestamp < '2017-06-01 00:00:00')",
+    "sql_sha256": "4238a41067c7e74beb8d255d0a91d0476cb53f5c044c00fdf86e82dd36abff7d",
+    "guard_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.dwd_fact_review"
+    ],
+    "rows": 1
+   }
+  ]
+ },
+ "commands": {
+  "python": ".venv/Scripts/python.exe -B -X utf8 (PYTHONDONTWRITEBYTECODE=1, TEMP/TMP -> reviewer root)",
+  "shell": "pwsh 5.1 (single diagnostic)",
+  "steps": [
+   "probe_structure.py (structure only)",
+   "verify_freeze_b2.py x2 (deterministic result, identical sha)",
+   "snapshot_tree.py before",
+   "independent_checks_b2.py x3 (real DW; 83 checks; identical sha)",
+   "run_children_b2.py (2 CLI stdout children + 74 tests in-process)",
+   "temporal_probe.py x2 (real DW; 8 checks; identical sha)",
+   "snapshot_tree.py after; snapshot_tree.py diff",
+   "verify_freeze_b2.py (re-run before fingerprinting, identical sha)"
+  ],
+  "cli_children_argv": [
+   [
+    "python.exe",
+    "-B",
+    "-X",
+    "utf8",
+    "E:\\python\\code\\MultiAgent\\ops\\analysis\\run_analysis.py",
+    "--tool",
+    "sales_decomp",
+    "--start-a",
+    "2017-11-01",
+    "--end-a",
+    "2018-01-01",
+    "--start-b",
+    "2018-01-01",
+    "--end-b",
+    "2018-03-01",
+    "--as-of",
+    "2018-12-01"
+   ],
+   [
+    "python.exe",
+    "-B",
+    "-X",
+    "utf8",
+    "E:\\python\\code\\MultiAgent\\ops\\analysis\\run_analysis.py",
+    "--tool",
+    "anomaly_scan",
+    "--start",
+    "2018-01-01",
+    "--as-of",
+    "2018-12-01",
+    "--target-month",
+    "2018-03"
+   ]
+  ]
+ },
+ "limitations": [
+  "L-1 CLI file mode (--out-dir) was not executed against any writable target: its only allowed targets are the frozen M6-B1 dirs (B5). Stdout mode was verified with two real OS subprocesses (sales_decomp exit 0; anomaly_scan baseline_unavailable exit 2) and in-process main() calls; file-mode refuse-to-overwrite was verified on an existing frozen file (exit 2, sha unchanged).",
+  "L-2 Synthetic fixture checks (6 of 83) are pure-function property tests, not real SQL; real-DW checks used 12 reviewer control SQL statements plus raw-row Python recomputation (orders/reviews/items/payments/bridge/customers) so that neither the signed view nor the templates were trusted.",
+  "L-3 The as_of-observable rating rule used in the temporal probe (only reviews with review_creation_date < as_of; an answer dated >= as_of counts as unanswered at as_of) is the reviewer's reading of 'observable at as_of'. The exact repair rule belongs to revision 2; any correct rule must exclude reviews created after as_of, which the current templates do not.",
+  "L-4 No live instance on this DW for several boundary paths (rated=0 with orders>0; low_sample with an available baseline; m13 exclusion reasons; present_both category with qty==0) — see NB-6.",
+  "L-5 Reviewer control SQL went through the signed sql_guard and the signed f92 readonly factory (same account); the SQL text is independent, the transport and credentials are not. Zero write statements, zero real-DB writes, no service/model/RF/HTTP/plugin changes.",
+  "L-6 The author's three test files were run in-process (unittest; pytest is not installed) to respect the 2-child cap; they were not OS subprocesses under the reviewer (the author's logs show 2 child processes, 51 + 23).",
+  "L-7 Reviewer's own script iterations: several failed runs occurred while developing the reviewer scripts (reviewer bugs: reserved-word alias, keyword args inside tuples, wrong envelope keys, control-row detection order, exact equality on prec-50 sums, over-strict expected refusal codes, non-deterministic set ordering). All were corrected; final runs are 83/83 and 8/8, and result files were proven byte-identical across repeated runs before fingerprinting.",
+  "L-8 Not run (out of scope): whole 20/48, KB publish, 800 retrieval, default chat/FactRef wiring (B5).",
+  "L-9 Concurrent root activity was observed during the review (r1 source archive, temporal hold record, COMMANDER.md/HANDOFF.md); none of it is in the frozen set and none was written by the reviewer. The reviewer read the hold record read-only to understand the concern, then confirmed it independently.",
+  "L-10 The reviewer's CLI subprocess envelopes differ from the author's evidence only in rows_sha256 / physical row order of unordered GROUP BY statements (NB-3)."
+ ],
+ "implementation_approved": false,
+ "standalone_tools_approved": [
+  "sales_decomp"
+ ],
+ "default_integration": false,
+ "default_activation": false,
+ "local_release_approved": false,
+ "full_project_complete": false,
+ "stopped_writing": true,
+ "self_approved": false,
+ "root_signs": true,
+ "scope_or_pointer_modified": false,
+ "b1_review_unchanged": true,
+ "generated_at": "2026-12-16T01:43:41+08:00",
+ "fingerprints": [
+  {
+   "path": "docs/implementation/runtime/M6-B2_scope_and_ownership.json",
+   "sha256": "cc5d76fbf85f9c111c56677bf6617375a59511686d35f3dd6fc6a650db492eb0"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_stopped_manifest_r1.json",
+   "sha256": "3eeaef00f1f1cff0801029b7cdc7a3b7b332b7abb0202356ebad775b35ceb3f3"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_pre_dispatch_source/manifest.json",
+   "sha256": "fd80f2e9e8f5b6119c5314d696c533dcc1bd43806862218c9635b86a8d668f3b"
+  },
+  {
+   "path": "docs/implementation/runtime/DV-02_stopped_manifest.json",
+   "sha256": "e8136c059170528a5d08420b00b6e30b4ec35fb35fc1555d97e5285fe83d2c7b"
+  },
+  {
+   "path": "docs/implementation/runtime/M6_PLAN_revision2_root_adoption.json",
+   "sha256": "21a8c396001ddc82afdd8e26fc7a40a7752b59c228b636561aaddd7fe34e7d6b"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B1_root_adoption.json",
+   "sha256": "33f25ded0a1e131eefbcd4cb69a530218ad984890196826ef0a695444eaa3020"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B1_stopped_manifest_r2.json",
+   "sha256": "9ccb8cede5efe18514c14388ca491e47a5af48fd72c5cb08bb8c050a6501b176"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_root_temporal_hold.json",
+   "sha256": "d7313d780f8cb69a36923661af6d438ddfd9f9ddaa42317ac27cf0d1146b8fc9"
+  },
+  {
+   "path": "services/sql/cand/m4_order_scope.sql",
+   "sha256": "d53174eebb7924dd9524357fcbe8cdb18cb5a2fa23e24004e86d57690d8a40b8"
+  },
+  {
+   "path": "services/commerce_metric_entry.py",
+   "sha256": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4"
+  },
+  {
+   "path": "services/commerce_runtime_readonly.py",
+   "sha256": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3"
+  },
+  {
+   "path": "services/sql_guard.py",
+   "sha256": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799"
+  },
+  {
+   "path": "services/commerce_metric_expansion/registry20.py",
+   "sha256": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119"
+  },
+  {
+   "path": "services/commerce_metric_expansion/core8_cand_adapter.py",
+   "sha256": "bc70c72d0dc3201538105cc0c352a75b8b115eefc0db1f4ccb02708d4eff7268"
+  },
+  {
+   "path": "ops/doris/prepare_readonly_514.py",
+   "sha256": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de"
+  },
+  {
+   "path": "etl/d06_transform_dq.py",
+   "sha256": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20"
+  },
+  {
+   "path": "docs/implementation/DV-02/revision2/dq10_ext_result.json",
+   "sha256": "4c9ca041ba20b33b37a0d33794ff63a4fa5cddff9f311dceec559b191681aec3"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B2/implementation/build_reports.py",
+   "sha256": "78ab98b5c05ca79fb22251167c7c3a8552fbc8b940b897864bacbd2a264b6cc3"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B2/implementation/static_guard_and_witness.py",
+   "sha256": "9605d12132606b45902ab938262702042647f1fee54ea5eae7f15cbb16eedaf9"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B2/implementation/tests_b1.err",
+   "sha256": "aae77429327f4a7812938ba072f310588873fe8e0f70293a4eb6e83f45046292"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B2/implementation/tests_b1.log",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B2/implementation/tests_b2.err",
+   "sha256": "92621ccee873f11d5ce6fe9d1fd5dfb432c4fd7e6e6775e6abf85bee45d069f0"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B2/implementation/tests_b2.log",
+   "sha256": "8f5cc97a7da826703cf6063c3d69c93909c195fb996bb7f7259e6da408386e5b"
+  },
+  {
+   "path": "docs/implementation/M6-B2/implementation/commands.json",
+   "sha256": "e92e912440686851772cbca35333d35cac7aa3edd0a9a2509addc7da1aebe2d1"
+  },
+  {
+   "path": "docs/implementation/M6-B2/implementation/contracts.json",
+   "sha256": "44fe084810e3b3525e3ea6a5a412e5516fd2140905001c8b8ab56add1b923902"
+  },
+  {
+   "path": "docs/implementation/M6-B2/implementation/contracts.md",
+   "sha256": "13f1f0e6239d4b0899a95e4d73bdb80d57ef247be8940f41dc797786d589eece"
+  },
+  {
+   "path": "docs/implementation/M6-B2/implementation/evidence/anomaly_scan_2017-11.json",
+   "sha256": "46abd0e90c7b79705b3368b0173efa419c193d753e36c303d6ff9de2c69992f8"
+  },
+  {
+   "path": "docs/implementation/M6-B2/implementation/evidence/anomaly_scan_baseline_unavailable.json",
+   "sha256": "e05ea12327335f91c72828d6bd7949e0767158d9da1f9a3b23475b337386504c"
+  },
+  {
+   "path": "docs/implementation/M6-B2/implementation/evidence/logistics_compare_full.json",
+   "sha256": "6d189c65b38742694dbfd22a600c57490284cff57885f4305f391fc0eca785e6"
+  },
+  {
+   "path": "docs/implementation/M6-B2/implementation/evidence/logistics_compare_small_sample.json",
+   "sha256": "8eea1b71487adc04fb2aa335125572192d14fc7f2067df4cbc4fa44d4ce1bd82"
+  },
+  {
+   "path": "docs/implementation/M6-B2/implementation/evidence/sales_decomp_2017-11_vs_2018-01.json",
+   "sha256": "7f6b6bfc131c0ccfdb95530e409e087f08a09bf5b7f8d71af548f45573d5b66b"
+  },
+  {
+   "path": "docs/implementation/M6-B2/implementation/evidence/static_guard_and_witness.json",
+   "sha256": "c6913928cde7563119218e268ae734045de935f39aef013cb046f795fe64d113"
+  },
+  {
+   "path": "docs/implementation/M6-B2/implementation/evidence/static_guard_and_witness.py",
+   "sha256": "9605d12132606b45902ab938262702042647f1fee54ea5eae7f15cbb16eedaf9"
+  },
+  {
+   "path": "docs/implementation/M6-B2/implementation/evidence/tests_b1.log",
+   "sha256": "aae77429327f4a7812938ba072f310588873fe8e0f70293a4eb6e83f45046292"
+  },
+  {
+   "path": "docs/implementation/M6-B2/implementation/evidence/tests_b2.log",
+   "sha256": "92621ccee873f11d5ce6fe9d1fd5dfb432c4fd7e6e6775e6abf85bee45d069f0"
+  },
+  {
+   "path": "docs/implementation/M6-B2/implementation/execution_report.json",
+   "sha256": "e9fd54d81140734b55985e1fd43bdb2964481edada49ae7978af5c9a4b91a08a"
+  },
+  {
+   "path": "docs/implementation/M6-B2/implementation/execution_report.md",
+   "sha256": "e2ff4d6a955257114f8d0a53951b932f9cf67758216163384347c998b80c1ddd"
+  },
+  {
+   "path": "ops/analysis/run_analysis.py",
+   "sha256": "3a7e9cbba090295025d17a5cf07905c0ea065fc9cf419d6deffdfcfeba33e064"
+  },
+  {
+   "path": "services/analysis_surface.py",
+   "sha256": "a4d881c8ae41f135b6ef796c0513c6669198c895e51ff6f7f4502f0eadb770d1"
+  },
+  {
+   "path": "services/sql/analysis_anomaly_scan.sql",
+   "sha256": "b1edee1286e184567182b57a6e15b4ba044563a05894d1d99b75aa211d8c40af"
+  },
+  {
+   "path": "services/sql/analysis_logistics_compare.sql",
+   "sha256": "92a7e775e1eac488ab50dffe14a94e92c571d9228501790db8bc844e06376500"
+  },
+  {
+   "path": "services/sql/analysis_sales_decomp.sql",
+   "sha256": "3123ca4ad1ee15c4ea520f34f6bb98ed0f56b511a59c7b37a2672e8fbbd12eee"
+  },
+  {
+   "path": "tests/test_analysis_surface.py",
+   "sha256": "1a1c4e4d74479611cb89265d616bfaaaab6d1a7007109eb9e8ee0c1d752a89fc"
+  },
+  {
+   "path": "tests/test_ops_analysis_tools.py",
+   "sha256": "ed0f05d9c7bfb4cc83f61a16332e395fe6925b39c7fd2b237fc5578675edd353"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_pre_dispatch_source/services/analysis_surface.py",
+   "sha256": "349f6c55580a0078dd9141e7819143b465638981ffab135e407568e77c3e0810"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_pre_dispatch_source/ops/analysis/run_analysis.py",
+   "sha256": "533963dee6c35556a25501d080c564710d6edd494ddcc2b6e5f39afc8f028ae4"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_pre_dispatch_source/tests/test_analysis_surface.py",
+   "sha256": "21e667b9ad70268d59cdf7866ebf6f2dbe997d412ec3934555b09180ecf731cf"
+  },
+  {
+   "path": "services/sql/analysis_rfm.sql",
+   "sha256": "24dbacd9916af4a396c2ac2489a06f17cb992427cba16d563ad9b335af357d6c"
+  },
+  {
+   "path": "services/sql/analysis_customer_cohort.sql",
+   "sha256": "3d46e78b63071abe4312e4f21827b594bec9b16ffbf673e229fdb5c52d9d3749"
+  },
+  {
+   "path": "services/sql/analysis_abc_product.sql",
+   "sha256": "7889b98554ca22f97e34a753b6bce515db4da9cdb83987bd2ae8568fe583e568"
+  },
+  {
+   "path": "services/sql/analysis_abc_category.sql",
+   "sha256": "82bb4ecf0a1133d0dee050b7a94827e5dc972d410210cc82ec1fcd917ed49d6c"
+  },
+  {
+   "path": "services/sql/analysis_abc_seller.sql",
+   "sha256": "4b211d964d83c8da144c3d9f7ee1326b8ffa077bece46561fec48e4d8ea963c5"
+  },
+  {
+   "path": "tests/test_customer_analysis_tools.py",
+   "sha256": "26094cedd4045b853a0be8fba39c16d9e6f185ad32cfe564e2964657b5a4e40a"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/build_review_b2.py",
+   "sha256": "1d611a49c0331a5b65dcb045c29a467505b118d99a55c1cb7e275dbe37cba5d1"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/children_result_b2.json",
+   "sha256": "3a9e493260bbe51b80b0d3c84907f8f02d3b46a15bd0353526cf8cc686ff0d82"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/cli_anomaly_baseline_unavailable.subprocess.json",
+   "sha256": "4a527e7d141b02bfb351c1c1c14d3323a9071386364cb6f72760b3ac53b2cbb9"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/cli_sales_decomp.stdout.json",
+   "sha256": "2fbb4376133718dee83cf65e0e5da1bb0233dd2e0c71981f60714cfd75311f6f"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/cli_sales_decomp.subprocess.json",
+   "sha256": "84c7c0ce2b5a0466dfdc365eaeb93a1c36acd38fe244945523021a9cbfffb11a"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/cli_vs_evidence.txt",
+   "sha256": "1c48c7211037bf9945d94e954bca2a370807ad77324c590caea94a9ae5dbfafe"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/dep.txt",
+   "sha256": "1a36d956d868c88d53b9252b087750ee04e2528e7700ce46a4e367b15d73819d"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/diff_analysis_surface.py.txt",
+   "sha256": "734fcde179f415c5714a04682002376c1d7a802c747d9a0572b3750d98705235"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/diff_run_analysis.py.txt",
+   "sha256": "da803b5ac17b255def025a5dbedee4a159ccda392fda01298f0a2a9f76eb2917"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/diff_test_analysis_surface.py.txt",
+   "sha256": "fd9faf2ea9cabd23ed42fc77cd4e506223e37683e2248a08b9c50848d1f2c582"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/evidence_encoding.txt",
+   "sha256": "6bd6126732021ed438380761ef5397ef3cdaffe986a00bf263dead5f127b59e2"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/evidence_summary.txt",
+   "sha256": "d8bf948fb72557cb15ecfa37153b1a865e42b2bb97f7663a830623bdb31434c8"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/freeze_verify_b2.json",
+   "sha256": "aa2d0e448287ef5042900a42d72b52ed737f2f20642ab844526f37a8c3ac4deb"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/freeze_verify_b2.log",
+   "sha256": "82224d5f1e4f52899130e7ad7d74f5b7eb85b4e955aa12581de6aeb19578aa5c"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/independent_checks_b2.json",
+   "sha256": "5b416244c93392f3c3e7fb9327ff317a25bdd228b3ea7bfd8e32b89111cd533e"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/independent_checks_b2.log",
+   "sha256": "0dc51998ccd124543209ac33469d88502db7cfa2a0fa95d1770aa30c294df3b7"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/independent_checks_b2.py",
+   "sha256": "80add5e842431c6a783d54bdefea91365a903be45d2e44ac74c2efeedfe3e894"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/probe_structure.py",
+   "sha256": "ea97158b965ed3506a577de9e2c20c66d23e4a7908ec9ca2611d525fa77f1124"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/run_children_b2.log",
+   "sha256": "e5e44f7ff371fade39509d0a6439c5f364a82a4b563e2b0d62cb04fe8d87db77"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/run_children_b2.py",
+   "sha256": "555d3f2dba137fc8386bbc7e3894a0bd122d2d1baac10dedb7e465a4987105f2"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/snapshot_after.txt",
+   "sha256": "46d1a08822e26e81f0a9e01bfa0a99562e64d4e4b6f90fc136cb1012b9d15abb"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/snapshot_tree.py",
+   "sha256": "afb54b15a36fe025a602f79ba32a35b821da700d03a0a147fcee01a6362cac85"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/syn.txt",
+   "sha256": "aada3237479e800d7cc08ffc420443f1a4e264cd2905863bc4bdf1d1397f2fbc"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/temporal_probe.json",
+   "sha256": "05b6cb5cee79fa835f194db17632092bb5f79d4e685efffe6ccf11b697b0ed3e"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/temporal_probe.log",
+   "sha256": "5d01c590155d5ae888f576bdcd5104c16ca5d1e2708e0d01ef56fb4ce412d234"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/temporal_probe.py",
+   "sha256": "658a2e6851220f9ed500deba61d905dd567e5b995b186b197877dc5d5f7da30a"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/test_analysis_surface.reviewer.log",
+   "sha256": "c5596dc5389ba5279bf3fa49686bc9e0b5f7de34bdd19fb2dfd01efa5240a3a7"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/test_customer_analysis_tools.reviewer.log",
+   "sha256": "437547be2fd3830998343eeff3562e00810dd98afdcd4895298c4e1ed42c5505"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/test_ops_analysis_tools.reviewer.log",
+   "sha256": "83fd2516d96167e561afb6219b6d508aea9d816433433339bf37174c71aa2836"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/tree_after.json",
+   "sha256": "474bcb15c4044de501e8b661e3516425f2dc9609a5a2b40df39b585308d1ee69"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/tree_before.json",
+   "sha256": "af51d3d52347d84bb885718354d4783f5774d5ea91ed58900691c54261515ffc"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/tree_diff.json",
+   "sha256": "e38ca1eb6d61e47d750f6dda2b45c43f2e5140165a59367a7dfaa3fecb7ccf07"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/tree_diff.txt",
+   "sha256": "0c6dbc6886528064883e7aec36e633df932bef0ee9791020d76597366ec6514b"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/verify_freeze_b2.py",
+   "sha256": "7b4396d9caf861dda2b2cf593a43ef0d10f916c1326f39421c4446bbfd7f905e"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review1_live/wil.txt",
+   "sha256": "2e6c9c3d09d2a2fbacc9b4fb9205fcfff5be83250f2bb45a882dd1439016ed8e"
+  }
+ ],
+ "fingerprint_count": 88
+}

@@ -1,0 +1,389 @@
+{
+ "item": "D01_environment_baseline",
+ "round": 2,
+ "phase": "M0 前半",
+ "status": "ready_for_review",
+ "generated_at": "2026-12-03T11:36:42+08:00",
+ "prior_review": {
+  "round": 1,
+  "verdict": "fail",
+  "review_id": "D01-review-1",
+  "reviewer": "native flash hub-13-mx6xhki5 / session-31740266-84c3-4edc-868a-870d97385d61（收据 sha256 09FFD979…）",
+  "snapshot_dir": "docs/implementation/D01/review1_snapshot/",
+  "blocking_fixed_this_round": [
+   "B-01",
+   "B-02",
+   "B-03",
+   "B-04",
+   "B-05"
+  ]
+ },
+ "fixes": {
+  "B-01_upstream_real_path": {
+   "entry_map": {
+    "api/server.py:82-92": "POST /api/task -> asyncio.create_task(run_deep_agent(query, thread_id))",
+    "agent/main_agent.py:71": "run_deep_agent(task_query, session_id)：astream 驱动图",
+    "agent/main_agent.py:36-53": "get_main_agent -> deepagents.create_deep_agent(model, tools, checkpointer, subagents)",
+    "tools/markdown_tools.py:15-52": "generate_markdown：图内工具，产出 Markdown"
+   },
+   "controlled_injection": "root 授权路径：同一 create_deep_agent factory；tools=[generate_markdown]（不注入 db/network/kb 子智能体→不触 MySQL/RAGFlow/Dify）；固定非敏感 prompt；MemorySaver 临时 checkpoint（不写 data/checkpoints.db）；隔离临时会话目录",
+   "execution_env": "%TEMP%/d01_venv_up（上游执行链锁安装环境，deepagents 0.4.3/langgraph 1.0.9/langchain-core 1.2.14=原 .venv 版本）",
+   "real_result": {
+    "exit_status": "completed",
+    "node_sequence": [
+     "PatchToolCallsMiddleware.before_agent",
+     "model",
+     "tools"
+    ],
+    "generate_markdown_called": true,
+    "artifact": "docs/implementation/D01/upstream_smoke_result.md（由图内 generate_markdown 生成后复制留存；唯一标记 D01FW-9027 命中；sha256 在 log）",
+    "evidence_file": "docs/implementation/D01/upstream_smoke_log.json"
+   },
+   "runtime_finding_filed_for_root": {
+    "finding": "AsyncSqliteSaver(临时db)+deepagents 中间件图挂起（20min 零 CPU 无 TCP）；MemorySaver/无 checkpointer 变体 50–54s 全图完成",
+    "evidence": "docs/implementation/D01/graph_variants_probe.json",
+    "action": "按任务纪律提交最小差异与失败证据，由 root 排期；业务代码未改；smoke 内按 root 授权以临时 checkpoint 受控替换"
+   },
+   "route_version": "turn18 root 精确路线（get_main_agent 真实函数 + factory 包装注入 + 双钩 guard + 真实临时 SQLite 优先）",
+   "runtime_evidence": {
+    "get_main_agent_calls": 2,
+    "wrapper_factory_calls": 2,
+    "sqlite_trial": {
+     "exit_status": "completed",
+     "checkpoint_db_redirected_to": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d01_up_sqlite_sc4cviog\\78ee5f65056849c091eda5e6926423ec\\checkpoints_smoke.db",
+     "guard_model_filter": {
+      "kept": [
+       "generate_markdown"
+      ],
+      "dropped": [
+       "write_todos",
+       "ls",
+       "read_file",
+       "write_file",
+       "edit_file",
+       "glob",
+       "grep",
+       "task"
+      ],
+      "frozen_fallback": false
+     },
+     "guard_tool_calls": 1,
+     "guard_blocked": [],
+     "ai_tool_call": "generate_markdown（AIMessage tool_calls 实测）",
+     "tool_message_same_id_success": true,
+     "final_ai_nonempty": true,
+     "usage_metadata": {
+      "input_tokens": 1912,
+      "output_tokens": 32,
+      "total_tokens": 1944,
+      "input_token_details": {
+       "audio": 0,
+       "cache_read": 0
+      },
+      "output_token_details": {
+       "audio": 0,
+       "reasoning": 0
+      }
+     },
+     "artifact_by_original_generate_markdown": true,
+     "artifact": {
+      "path": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\d01_up_sqlite_sc4cviog\\78ee5f65056849c091eda5e6926423ec\\upstream_framework_smoke.md",
+      "exists": true,
+      "bytes": 592,
+      "sha256": "f2444320998f6292a083b5a3bacea23f199143d7f5c8dfcdbf45df4d195e93e6",
+      "token_found": true,
+      "written_by_smoke": false
+     },
+     "note": "本轮真实临时 SQLite 在 120s 内完整通过（第 1 轮变体探针的挂起未复现；graph_variants_probe.json 保留历史挂起证据）",
+     "checkpoint_db_redirected_to_original_erratum_value": "E:/python/code/MultiAgent/data/checkpoints.db（review-2 B-06 指认的错误字段值，保留备查）",
+     "checkpoint_db_effective_verified": {
+      "exists": true,
+      "bytes": 65536,
+      "mtime": "2026-12-03T11:35:51"
+     },
+     "original_business_checkpoint_path_not_used": {
+      "path": "E:\\python\\code\\MultiAgent\\data\\checkpoints.db",
+      "current_forensics": {
+       "checkpoints.db": {
+        "bytes": 3432448,
+        "sha256": "cff9293f2d03e2f439fc293ed16f3e9d18b525924932036849177698998ddb72",
+        "mtime": "2026-11-30T12:32:23"
+       },
+       "checkpoints.db-wal": {
+        "bytes": 4140632,
+        "sha256": "c7f442f697c340c29b6d0d976dbc3ebbac2ba7ebf5ae275414561016c079640a",
+        "mtime": "2026-11-30T12:32:41"
+       },
+       "checkpoints.db-shm": {
+        "bytes": 32768,
+        "sha256": "b300fe0c121e3283972148197c5b126dec67ed4e55dc499edb7f30816c81ef65",
+        "mtime": "2026-11-30T12:31:13"
+       }
+      },
+      "note": "业务库 mtime=2026-11-30（早于 D01 执行窗口），hash/mtime 全程未变——业务库未被写入（审查者独立证实 + 本轮取证复核）"
+     }
+    },
+    "memory_fallback_trial": {
+     "executed": true,
+     "completed": true,
+     "success": false,
+     "anomaly": "MemorySaver 覆盖配置下 guard 中间件钩子未被调用（calls=0/model_filter=null）而工具照常执行——该旁路事实如实记录；因 SQLite 主路已过，不依赖该 trial",
+     "root_authorization": "root 允许 SQLite 挂起时覆盖 MemorySaver；本轮 SQLite 已通，未采信该 trial"
+    },
+    "boundary": "经原 get_main_agent 真实函数取图（factory 包装注入）并 astream；run_deep_agent 外壳与 /api/task HTTP 层未执行（避免写 repo 业务现场）——不宣称完整业务入口/持久化链已通过；default SQLite 业务路径即本临时 SQLite（真实保存器）",
+    "canonical_run": {
+     "run_identity": "upstream_framework_smoke @ 2026-12-03T11:36:11+08:00（formal log 所记运行）",
+     "trial": "sqlite",
+     "uuid_tmp_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d01_up_sqlite_sc4cviog\\78ee5f65056849c091eda5e6926423ec",
+     "artifact_generated_by": "原 generate_markdown（图内真实调用）",
+     "artifact_path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d01_up_sqlite_sc4cviog\\78ee5f65056849c091eda5e6926423ec\\upstream_framework_smoke.md",
+     "artifact_bytes": 592,
+     "artifact_sha256": "f2444320998f6292a083b5a3bacea23f199143d7f5c8dfcdbf45df4d195e93e6",
+     "retained_copy": {
+      "path": "docs/implementation/D01/upstream_smoke_result.md",
+      "bytes": 893,
+      "sha256": "72b6e2620f4c0630ddcbbf698de37130067b392597194bb9b865f365b4e1f517",
+      "note": "副本含 provenance footer，故与产物本体 hash 不同；footer 引用同一 run"
+     },
+     "formal_log": "docs/implementation/D01/upstream_smoke_log.json（executed_at 2026-12-03T11:36:11+08:00）",
+     "superseded_runs": [
+      {
+       "run": "2026-12-03T11:34:58 sqlite（d01_up_sqlite__33wcm36/16be0f0d…）",
+       "artifact": "975B / sha256 a07e81c4a773486e9744fc084e0b224298167d1529cbcb8dfab5fd161efacda",
+       "status": "superseded（证据保留于 %TEMP% 实物与本归档）",
+       "note": "第 1 版报告曾误引用该 run 的 975B/a07e81c4 与随附 log（11:36:11 run）混用——B-07 更正"
+      }
+     ],
+     "runs_archive": "docs/implementation/D01/upstream_runs_archive.json（%TEMP% 全量 16 目录逐项归档）"
+    }
+   },
+   "precision_route_compliance": [
+    "step1 checkpoint_db_path 指向 mkdtemp/UUID 目录（不写原 data/checkpoints.db）",
+    "step2 保存原 factory 引用→包装器替换模块属性（覆盖 tools/subagents/system_prompt+末尾 guard）→await ma.get_main_agent()；运行时计数 get_main_agent=1、wrapper=1",
+    "step3 真实临时 SQLite 优先且本轮通过；原函数 SQLite 连接 finally 关闭；每试验 ≤120s 硬超时（asyncio.wait_for）",
+    "step4 MarkdownOnlyGuard(AgentMiddleware 子类) 双钩：awrap_model_call 过滤 request.tools 仅 generate_markdown（dropped=write_todos/ls/read_file/write_file/edit_file/glob/grep/task 实测）；awrap_tool_call 拒绝其余工具+校验固定 filename/path 空/目标在 UUID 目录/次数上限 3",
+    "step5 set_session_context(outdir.resolve()) 于 finally reset；原函数临时 SQLite 连接关闭；异常留日志退出非 0",
+    "step6 AIMessage 工具调用+同 tool_call_id ToolMessage 成功+最后非空 AI 响应+原工具产物（UUID 目录/非空/token/hash）；smoke 未 write_text 伪造产物"
+   ]
+  },
+  "B-02_lock_ascii_and_real_install": {
+   "locks_now_ascii": true,
+   "gbk_fact": "本机 pip 默认 GBK：锁含中文注释时 pip install -r 曾 UnicodeDecodeError（review-1 实证）——两锁现纯 ASCII",
+   "data_lock_clean_venv": {
+    "venv": "%TEMP%/d01_venv_data",
+    "install_exit": 0,
+    "pip_check_exit": 0,
+    "import_exit": 0
+   }
+  },
+  "B-03_two_locks": {
+   "data_subset_lock": {
+    "file": "requirements-commerce.lock.txt",
+    "lines": 14,
+    "scope": "仅数据处理子集；传递依赖对齐原 .venv 版本",
+    "verify": "见 B-02 行"
+   },
+   "upstream_chain_lock": {
+    "file": "requirements-commerce-upstream.lock.txt",
+    "lines": 141,
+    "source": "原 .venv（唯一实证跑通上游链）freeze",
+    "verify": {
+     "venv": "%TEMP%/d01_venv_up",
+     "install_exit": 0,
+     "pip_check_exit": 0,
+     "imports_exit": 0
+    }
+   },
+   "boundary_statement": "数据子集锁≠整个项目可复现（第 1 轮过度表述已撤回）；上游链锁承载执行链；两锁各自实测安装+import",
+   "log": "docs/implementation/D01/locks_install_log.json"
+  },
+  "B-04_template_assertion": {
+   "corrected": "D01_execute.txt 真实存在（3484B，02:31:15；index.json 已登记）；第 1 轮『不存在』系路径拼写遗漏 技术文档/ 前缀的错误断言，已更正",
+   "template_read": "17 行全文已读；与 root 派发文本一致；无遗漏要求",
+   "fail_snapshot_kept": "review1_snapshot/",
+   "template_current": {
+    "path": "E:\\python\\code\\MultiAgent\\技术文档\\DSH执行任务\\D01_execute.txt",
+    "exists": true,
+    "bytes": 3828,
+    "sha256": "01b169974e0fae7999b31ed97fcf427a85c2ce503f3a3b77cc9f9ffa95d4f6df",
+    "read_full": true,
+    "note": "B-04：已完整读取模板原文（17 行），与 root 派发文本一致；本轮并按 root 追加的 docs/implementation/runtime/D01_upstream_guidance.md（精确路线）执行 B-01"
+   }
+  },
+  "B-05_docker_storage": {
+   "real_data_disk": "C:/Users/Administrator/AppData/Local/Docker/wsl/disk/docker_data.vhdx = 36.49 GiB（镜像+46 命名卷）",
+   "ubuntu_vhdx_separated": "26.46 GiB（非容器存储，单列）",
+   "bind_mounts_on_E": {
+    "dify_volumes_giB": 1.11,
+    "ragflow_logs_giB": 0.0
+   },
+   "e_drive_numbers_removed_from_docker_root": true,
+   "budget_dual_view": "镜像/命名卷=C 盘（余 197.7 GB）；bind mount=对应宿主盘",
+   "evidence": "docs/implementation/D01/environment_report_docker_supplement_v2.json（17 容器 Mounts 全量）"
+  },
+  "B-06_checkpoint_path_semantics": {
+   "fixed_fields": [
+    "runtime_evidence.sqlite_trial.checkpoint_db_redirected_to（实际生效路径）",
+    "original_business_checkpoint_path_not_used（业务路径单列）",
+    "upstream_smoke_log.trials[*].checkpoint_db_actual / …_before_patch_original_value / erratum"
+   ],
+   "script_future_semantics": "scripts/smoke/upstream_smoke.py 已更新：恢复模块属性前捕获 checkpoint_db_actual；原业务默认路径以 before_patch 字段记录（本次 log 更正以 erratum 呈现，不捏造新运行）",
+   "business_checkpoint_untouched_evidence": {
+    "checkpoints.db": {
+     "bytes": 3432448,
+     "sha256": "cff9293f2d03e2f439fc293ed16f3e9d18b525924932036849177698998ddb72",
+     "mtime": "2026-11-30T12:32:23"
+    },
+    "checkpoints.db-wal": {
+     "bytes": 4140632,
+     "sha256": "c7f442f697c340c29b6d0d976dbc3ebbac2ba7ebf5ae275414561016c079640a",
+     "mtime": "2026-11-30T12:32:41"
+    },
+    "checkpoints.db-shm": {
+     "bytes": 32768,
+     "sha256": "b300fe0c121e3283972148197c5b126dec67ed4e55dc499edb7f30816c81ef65",
+     "mtime": "2026-11-30T12:31:13"
+    }
+   }
+  },
+  "B-07_run_alignment": {
+   "canonical_run": {
+    "run_identity": "upstream_framework_smoke @ 2026-12-03T11:36:11+08:00（formal log 所记运行）",
+    "trial": "sqlite",
+    "uuid_tmp_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d01_up_sqlite_sc4cviog\\78ee5f65056849c091eda5e6926423ec",
+    "artifact_generated_by": "原 generate_markdown（图内真实调用）",
+    "artifact_path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d01_up_sqlite_sc4cviog\\78ee5f65056849c091eda5e6926423ec\\upstream_framework_smoke.md",
+    "artifact_bytes": 592,
+    "artifact_sha256": "f2444320998f6292a083b5a3bacea23f199143d7f5c8dfcdbf45df4d195e93e6",
+    "retained_copy": {
+     "path": "docs/implementation/D01/upstream_smoke_result.md",
+     "bytes": 893,
+     "sha256": "72b6e2620f4c0630ddcbbf698de37130067b392597194bb9b865f365b4e1f517",
+     "note": "副本含 provenance footer，故与产物本体 hash 不同；footer 引用同一 run"
+    },
+    "formal_log": "docs/implementation/D01/upstream_smoke_log.json（executed_at 2026-12-03T11:36:11+08:00）",
+    "superseded_runs": [
+     {
+      "run": "2026-12-03T11:34:58 sqlite（d01_up_sqlite__33wcm36/16be0f0d…）",
+      "artifact": "975B / sha256 a07e81c4a773486e9744fc084e0b224298167d1529cbcb8dfab5fd161efacda",
+      "status": "superseded（证据保留于 %TEMP% 实物与本归档）",
+      "note": "第 1 版报告曾误引用该 run 的 975B/a07e81c4 与随附 log（11:36:11 run）混用——B-07 更正"
+     }
+    ],
+    "runs_archive": "docs/implementation/D01/upstream_runs_archive.json（%TEMP% 全量 16 目录逐项归档）"
+   },
+   "alignment": "json/log/留存副本/baseline 四面统一指向同一 run（11:36:11 / 592B / f2444320… / 副本 893B 72b6e262…）",
+   "superseded_marked": true,
+   "runs_archive": "docs/implementation/D01/upstream_runs_archive.json（%TEMP% 全量 16 目录逐项归档）"
+  }
+ },
+ "non_blocking_fixes": [
+  "N-01 ragflow_inspect 回填主报告",
+  "N-02 HANDOFF 漂移标注",
+  "N-03 TCP 口径并列",
+  "N-04 dataset 计数时点注记",
+  "N-05 call.mjs 源易失性注记",
+  "N-06 锁行数=13包+3注释（旧锁）；新锁行数已在 locks log 注明"
+ ],
+ "actual_commands_and_results": [
+  {
+   "cmd": "pip freeze（原 .venv）→ requirements-commerce-upstream.lock.txt（ASCII）",
+   "result": "141 行",
+   "exit": 0
+  },
+  {
+   "cmd": ".venv-commerce pip install（6 传递依赖对齐原版本）→ freeze → requirements-commerce.lock.txt（ASCII）",
+   "result": "14 行",
+   "exit": 0
+  },
+  {
+   "cmd": "%TEMP%/d01_venv_data: pip install -r 数据锁 / pip check / data imports",
+   "result": "exit 0/0/0",
+   "log": "locks_install_log.json"
+  },
+  {
+   "cmd": "%TEMP%/d01_venv_up: pip install -r 上游锁 / pip check / 上游链 imports",
+   "result": "exit 0/0/0（deepagents 0.4.3, langgraph 1.0.9, langchain-core 1.2.14）",
+   "log": "locks_install_log.json"
+  },
+  {
+   "cmd": "%TEMP%/d01_venv_up python scripts/smoke/upstream_smoke.py",
+   "result": "success=True；generate_markdown_called=true；artifact token 命中",
+   "file": "docs/implementation/D01/upstream_smoke_log.json"
+  },
+  {
+   "cmd": "docker info/inspect Mounts×17/vhdx 枚举/bind 目录体量",
+   "result": "docker_data.vhdx 36.49GiB；E bind 1.11GiB；Ubuntu vhdx 26.46GiB 单列",
+   "file": "environment_report_docker_supplement_v2.json"
+  },
+  {
+   "cmd": "重哈希核验（延续第 1 轮方法）",
+   "result": "integrity_verification.json 26/26 不变（本轮仅新增 D01 所有权内文件）"
+  }
+ ],
+ "not_executed_or_not_applicable": [
+  "PDF 链路：不作为本项门禁（任务原文），未执行",
+  "Doris/G0：D02 范围",
+  "api/server.py 服务级 uvicorn 进程：未启动（避免写 data/checkpoints.db 等业务现场；以 root 授权的 factory 受控注入路径执行同一框架图，入口核对与边界已记录）",
+  "全局 HANDOFF/catalog/reviews/模型绑定：未改（root 负责）"
+ ],
+ "artifacts": {
+  "environment_report": "docs/implementation/D01/environment_report.json（B-05 已更正）",
+  "docker_supplement_v2": "docs/implementation/D01/environment_report_docker_supplement_v2.json",
+  "input_sources": "docs/implementation/D01/input_sources.json",
+  "integrity_verification": "docs/implementation/D01/integrity_verification.json",
+  "baseline_md": "docs/implementation/D01/baseline.md（第 2 轮）",
+  "locks": [
+   "requirements-commerce.lock.txt（数据子集，ASCII）",
+   "requirements-commerce-upstream.lock.txt（上游执行链，ASCII）"
+  ],
+  "locks_install_log": "docs/implementation/D01/locks_install_log.json",
+  "venv_install_log_r1": "docs/implementation/D01/venv_commerce_install_log.json（第 1 轮历史，reproducible 声明已被本轮 B-02/B-03 修正取代）",
+  "isolated_envs": [
+   ".venv-commerce/（数据子集）",
+   "%TEMP%/d01_venv_data",
+   "%TEMP%/d01_venv_up"
+  ],
+  "upstream_smoke": [
+   "scripts/smoke/upstream_smoke.py（B-01 框架版）",
+   "docs/implementation/D01/upstream_smoke_result.md",
+   "docs/implementation/D01/upstream_smoke_log.json",
+   "docs/implementation/D01/graph_variants_probe.json"
+  ],
+  "ragflow_smoke": [
+   "docs/implementation/D01/ragflow_smoke_result.json",
+   "docs/implementation/D01/ragflow_test_doc.md"
+  ],
+  "ops_dsh": [
+   "ops/dsh/call.mjs",
+   "ops/dsh/README.md"
+  ],
+  "review1_snapshot": "docs/implementation/D01/review1_snapshot/"
+ },
+ "key_versions": {
+  "python_upstream_venv": "3.12.2",
+  "pandas": "3.0.1",
+  "requests": "2.32.5",
+  "mysql_connector": "9.6.0",
+  "openpyxl": "3.1.5",
+  "pypdf": "6.7.2",
+  "deepagents": "0.4.3",
+  "langgraph": "1.0.9",
+  "langchain_core": "1.2.14",
+  "ragflow_image_id": "sha256:7b19d2fa2327bd4e5d9a313b48ae3023fac8703d67592a4031d3979cda9551d5"
+ },
+ "boundary": "未宣告 G0；未开始 D02；不改全局 HANDOFF/catalog/reviews/模型绑定；不递归派发；凭据零打印零落盘；本回合结束停等 root 派同一独立审查者复审",
+ "approval": {
+  "status": "ready_for_review",
+  "reviewer": "同一独立审查者 session-31740266-84c3-4edc-868a-870d97385d61（按新文件哈希重新绑定判定；未修项不得以旧 pass 沿用）"
+ },
+ "template_check": {
+  "path": "E:\\python\\code\\MultiAgent\\技术文档\\DSH执行任务\\D01_execute.txt",
+  "exists": true,
+  "bytes": 3828,
+  "sha256": "01b169974e0fae7999b31ed97fcf427a85c2ce503f3a3b77cc9f9ffa95d4f6df",
+  "read_full": true,
+  "note": "B-04：已完整读取模板原文（17 行），与 root 派发文本一致；本轮并按 root 追加的 docs/implementation/runtime/D01_upstream_guidance.md（精确路线）执行 B-01"
+ },
+ "fixed_at": "2026-12-03T11:59:02+08:00"
+}

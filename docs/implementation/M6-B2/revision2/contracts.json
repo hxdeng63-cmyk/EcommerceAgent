@@ -1,0 +1,97 @@
+{
+ "record_type": "m6_b2_implementation_contract",
+ "stage": "M6-B2",
+ "revision": 2,
+ "artifact": "implementation-contract",
+ "contract_version": "analysis_surface_v1",
+ "rule_versions": {
+  "rfm_segment": "analysis_rules_v1",
+  "customer_cohort_retention": "analysis_rules_v1",
+  "abc_product": "analysis_rules_v1",
+  "abc_category": "analysis_rules_v1",
+  "abc_seller": "analysis_rules_v1",
+  "logistics_compare": "analysis_rules_v2",
+  "anomaly_scan": "analysis_rules_v2",
+  "sales_decomp": "analysis_rules_v1"
+ },
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "actual_turn": 4,
+ "implemented": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "review_event_policy": {
+  "version": "review_event_v1",
+  "observed_iff": "review_creation_date AND review_answer_timestamp both known AND creation <= answer AND both strictly < as_of 00:00:00",
+  "known_time": "response (answer) event time; questionnaire creation time alone is NOT a known time for the score (creation is date-granular in this DW: 99,139/99,224 rows at midnight)",
+  "exclusions_counted": [
+   "unknown_timestamp",
+   "date_contradiction",
+   "future_event"
+  ],
+  "no_fallback": true,
+  "ordering": "eligibility applied BEFORE the signed D04 ordering (score_valid=1, nonnull-answer priority, answer DESC, review_key DESC); an earlier eligible answer survives a later ineligible future answer",
+  "view_usage": "m4_v_order_scope only for order/logistics dimensions (late_group, m13_eligible, purchase_ts, customer_state, m13_excluded_reason); whole-history score fields never read",
+  "applies_to": [
+   "logistics_compare rated/bad/Wilson/difference",
+   "anomaly_scan an_rep (rated/bad/score mean/rates)",
+   "anomaly_scan an_reviews (observed events)",
+   "covariates and candidate explanations"
+  ],
+  "definitions": {
+   "rated": "order has an observed valid-score representative",
+   "bad_1_2": "representative score in 1..2",
+   "review_rows_valid": "observed events with score_valid=1",
+   "review_rows_any": "observed events regardless of score validity",
+   "orders_with_review": "orders with >=1 observed event",
+   "zero_rated": "rate and Wilson are NULL, never zero"
+  }
+ },
+ "robust_rule": {
+  "method": "robust_z_mad_v2",
+  "none_handling": "None baseline values dropped before median/MAD; baseline_n_valid and baseline_n_dropped_none exposed",
+  "min_valid": 3,
+  "unavailable": "fewer than 3 valid baseline observations -> baseline_unavailable, anomaly null, excluded from candidate explanations",
+  "preserved": [
+   "constant_or_zero_scale (MAD==0)",
+   "undefined_denominator (target None)",
+   "baseline precedes target",
+   "low_sample flag"
+  ]
+ },
+ "provenance_marker": {
+  "fields": [
+   "provenance.connection_factory_injected",
+   "provenance.provenance_source",
+   "data_provenance"
+  ],
+  "values": {
+   "real": "readonly_factory:REAL_DW",
+   "injected": "injected_connection_factory:SYNTHETIC"
+  },
+  "applies_to": "every envelope including controlled refusals after step 0; scripted/injected results are never presented as real DW"
+ },
+ "unchanged": {
+  "b1_tools": [
+   "rfm_segment",
+   "customer_cohort_retention",
+   "abc_product",
+   "abc_category",
+   "abc_seller"
+  ],
+  "sales_decomp": "rule sequential_volume_price_v1 and SQL unchanged (sha 3123ca4ad1ee15c4…)",
+  "cli": "ops/analysis/run_analysis.py untouched",
+  "b1_tests": "tests/test_analysis_surface.py and tests/test_customer_analysis_tools.py untouched"
+ },
+ "requirements_mapping": {
+  "B-1": "logistics_compare + anomaly_scan: review_event_v1 applied before D04 ranking; view score fields no longer read; template/envelope claims corrected (window.no_future_leakage now names reviews); historical cutoffs re-run with independent controls",
+  "NB-4": "injected connection_factory flagged additively in every envelope (refusal and success); real entry marked distinctly; B1 numeric contracts unchanged",
+  "NB-5": "robust_z_mad_v2 None-safe; effective baseline_n_valid per metric; <3 valid -> explicit unavailable, no anomaly/explanations",
+  "NB-2": "view SQL witness added by root to the revision2 scope (immutable_source_witnesses); pinned at runtime by DEPENDENCY_WITNESSES",
+  "NB-1": "new evidence UTF-8 without BOM (verified); original BOM files preserved untouched",
+  "NB-3": "retained (deterministic row hashes deferred to B5)",
+  "NB-6/NB-7/NB-8/NB-9/NB-10/NB-12": "retained as info (no change this revision)",
+  "NB-11": "retained (CLI file mode -> B5)"
+ },
+ "refusals_added": [],
+ "rule_versioning": "logistics_compare and anomaly_scan: analysis_rules_v2; B1 five tools and sales_decomp: analysis_rules_v1 (unchanged)"
+}

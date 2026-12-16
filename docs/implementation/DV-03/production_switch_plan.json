@@ -1,0 +1,47 @@
+{
+ "kind": "dv03_production_switch_plan_NOT_EXECUTED",
+ "status": "待审的实际生产切换方案；本阶段未执行。所有对象/命令已对照真实接口（etl/dwd_rep_d04/release_ext.py 实有签名；d06_release 底层原语实有）；演练已在隔离库 commerce_dw_dv03_rehearsal 验证同一代码路径。",
+ "entry_points": {
+  "module": "etl/dwd_rep_d04/release_ext.py",
+  "namespace": "release_ext.Namespace.production()  # view_db=commerce_dw；state_dir=docs/implementation/D06；backup_dir=docs/implementation/D06/release_backups；files_root=REPO",
+  "publish": "release_ext.cmd_publish(ns, '<DV-02 signed manifest>', fail_after=None)",
+  "recover": "release_ext.cmd_recover(ns, retry_failed=False)   # 进程重启后；rollback_failed 需 retry_failed=True 且无 unknown",
+  "rollback": "release_ext.cmd_rollback(ns, reason='...')",
+  "note_cli": "本阶段只提供 Python 入口函数（已演练）；生产 CLI 包装（argparse）属必要源码演进（见 source_evolution_required），未在本阶段新增"
+ },
+ "objects_exact": {
+  "views_rewritten_in_commerce_dw": ["dws_sales_monthly", "dws_logistics_monthly", "v_order_logistics", "ads_v_category_ranking", "m4_v_order_scope", "m4_v_category_member", "m4_v_review_evidence（主库 m4_review_index_map / m4_review_sanitized_text 引用保留）"],
+  "views_follow_unchanged": ["ads_v_sales_overview（引用主库视图 dws_sales_monthly，传递）"],
+  "view_regenerated": ["ads_v_category_monthly_d07（按 services/sql/d07_category_monthly.sql 模板重渲染 {TARGET_DB}=候选库）"],
+  "derived_files_rebound": ["knowledge/generated/m4/m4_schema_registry.json（data_version, captured_physical_db, m4_index_version→真实 b80e9cc0…）", "knowledge/generated/d07/d07_schema_registry.json", "knowledge/generated/d07/d07_metrics_registry.json", "knowledge/generated/commerce_m5/kb_manifest.json（data_version；m4_index_observed 不变）", "knowledge/generated/m4/release/corpus_pointer.json（d6_data_version, d6_physical_db）", "knowledge/generated/m4/release/index_pointer.json（d6_data_version, d6_physical_db；index_version/corpus_version/binding_sha256/doc_id_map 不变）", "knowledge/generated/commerce_m5/release/gate.json（新增 dv03_release_binding；epoch 由 KB 发布器语义决定）"],
+  "state_files": ["docs/implementation/D06/release_gate.json", "docs/implementation/D06/active_data_version.json", "docs/implementation/D06/release_journal.json（新协调器自有结构，不与旧 D06 journal 字段混用；旧 journal 文件改名归档后由新 journal 占位——见 blockers）"],
+  "old_bytes_backup": "docs/implementation/D06/release_backups/epoch_NNNN/{view__*.sql, file__*, pointer.json}（原文落盘，恢复用原文；journal 记 path/bytes/sha256，回退前先核备份自洽）"
+ },
+ "target": {"candidate_db": "commerce_dw_cand_g514423729791", "dv_ext": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0", "manifest": "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json", "manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2"},
+ "sequence": [
+  "P0 前置：verify_manifest_ext(REPO, manifest, cur_factory=live) 通过（G1–G10，含 DDL 计划/sidecar/23 对象结构）；active= b1bc516f…；gate open；无 switching journal",
+  "P1 gate closed（release_gate.json；此后所有生产客户端 GATE_NOT_OPEN 拒读）",
+  "P2 journal：备份 8 视图旧定义原文 + 7 派生文件旧字节 + pointer → backup_dir/epoch_N；写计划（rewrite/follow/regenerate）与派生新版内容 sha",
+  "P3 切视图（依赖序）：dws_sales_monthly → dws_logistics_monthly → v_order_logistics → ads_v_category_ranking → m4_v_order_scope → m4_v_category_member → m4_v_review_evidence → ads_v_category_monthly_d07；每步成功即持久 journal",
+  "P4 写 7 派生文件新版（字节写，sha==计划）",
+  "P5 门仍关核验：9 视图 live（列清单+物理引用集合==计划，全部 PHYSICAL_23 引用→候选库）、派生文件 sha 与绑定字段、800 条 index 内容/ID 映射 sha 候选==active、7 项指标 候选==active（M16/M15/M13/M11 月×品类/M11 排名/M01·M02/M13 dws）",
+  "P6 全部通过 → active_data_version.json → journal released → gate open",
+  "P7 门开后业务入口复验（unified runtime MT-04 / RT-03 / RT-10 真实请求）；任一失败 → 立即 cmd_rollback"
+ ],
+ "pre_open_conditions": ["P5 全部 true", "journal 已 released 且 pointer 已写", "源文件（release_ext.py）sha == 演练签收 sha"],
+ "rollback": "release_ext.cmd_rollback(ns)：gate closed → 备份自洽（文件字节 sha==journal）→ live 分类（语义：列清单+物理引用；unknown 拒覆盖 exit）→ 按备份原文恢复 8 视图 + 7 文件 + pointer → 门关核验（live==old 语义、文件 sha、pointer sha）→ journal rolled_back → gate open → 业务入口复验",
+ "recovery": "进程重启：cmd_recover → journal switching → live 分类 → 续做未完成 switch/derived → P5 → P6；verify 失败 → 自动回退（演练 run1b 实证）",
+ "source_evolution_required": [
+  {"file": "etl/dwd_rep_d04/release_ext.py", "change": "新增 argparse CLI（publish/recover/rollback/status）与 --state-dir 守卫（生产 state_dir 固定 D06 目录；禁止 --state-dir 指向演练）", "reason": "本阶段仅函数入口；生产操作需命令行"},
+  {"file": "etl/dwd_rep_d04/release_ext.py", "change": "D06 journal 文件共存策略：新 journal 结构与旧 d06_release journal 不同；须在 P2 前把旧 release_journal.json 改名为 release_journal.d06.json（旧字节保留）或改用独立文件名 release_journal_ext.json（需同步 doris_client.snapshot_versions 的 journal 读取——见 blocker）", "reason": "生产客户端 snapshot_versions 读 D06 journal_state ∈ {released, rolled_back}；新 journal 必须兼容该字段否则 GATE/journal 校验失败"},
+  {"file": "services/doris_client.py", "change": "无（期望零改动）——若 journal 文件名改为 _ext 则必须改；建议保留同名 release_journal.json + 新结构含 state 字段取值 released/rolled_back/switching", "reason": "现有生产客户端 fail-closed 依赖 journal_state"}
+ ],
+ "blockers_before_production": [
+  "release_journal.json 共存/命名与 doris_client.snapshot_versions 兼容性未演练（演练用的是独立 state_dir）",
+  "生产 CLI 包装与 --state-dir 守卫未实现",
+  "M4 corpus/index 派生绑定重生成器（index identity.d6 / corpus_pointer / index_pointer）目前为计划内容+sha 校验；**未与 M4/KB 发布器的 gate/journal 语义联调**（KB gate epoch/seq 由发布器决定）",
+  "RAGFlow dataset 不变（复用 162c16d3…，800 条内容/ID 映射逐行相同，无重嵌入）——若审批要求新 dataset 则需单独授权并演练",
+  "完整 48 例在数仓/指标/知识集成后的发布候选节点运行（本阶段未跑）"
+ ],
+ "rehearsal_evidence_mapping": {"F1_full_publish": "docs/implementation/DV-03/final/F1_full_publish", "F2_fault_recover": "docs/implementation/DV-03/final/F2a_mid_switch_fault + F2b_recover_forward", "F3_rollback": "docs/implementation/DV-03/final/F3_explicit_rollback", "negative": "docs/implementation/DV-03/attempts/run3b_tampered_backup_refused_final + run3c_negative_matrix_final"}
+}

@@ -1,0 +1,8 @@
+只修 M5-00-review-1 的真实问题，阅读独立评审 JSON/MD。只拥有本阶段 config/contracts/commerce_m5/、docs/implementation/M5-00/ 与自有 Temp 探针；不改 root 台账、reviews、受保护93项或任何生产代码，不开始01。
+
+先把所有将变更的旧文件精确归档（root另有runtime/M5_snapshots/M5-00/review1），旧 v1 生成器不得改造成冒充原v1，新增 v2 生成器。旧报告、契约、验证器、探针脚本/结果保存原字节与SHA映射。新报告 report_version=2，内外SHA/MD同源，无自指。
+B01：移除“闭包必然 NameError/必须模块级函数”的错误实测断言。读取独立探针结果并自行最小复现：闭包函数+模块级状态注解成功、无注解闭包成功、PEP563下函数局部类型注解触发 get_type_hints globals 解析失败。明确实测 vs 源码推论；路径/命令记录真实当前脚本落点，不写不存在的复现路径。模块级函数作为安全适配，不称唯一做法。只跑离线探针，不连SQL/LLM/RAG，不改依赖。
+B02：确定并实现唯一意图语义，建议 status 表示 ready/clarify/unsupported，intent 保留已识别链意图或必要的 clarify/unsupported哨兵；只有ready必须满足执行链严格规则。明确 logistics/monthly/nonexecuting各允许集合、必填项、禁止项；契约x-if-then/x-chain-rules/intent.description、所有样例、验证器完全一致，不能仅改描述而仍静默跳过自定义规则。
+补有意义的正反例验证（在自有阶段tools/或Temp）：两链ready正例、两链clarify、unsupported；非法chain+intent、缺月份/键ready、链不匹配、非法澄清意图、window start>=end、d07_question_key与显式月份冲突应拒绝；尚不支持的映射要明确边界。ready monthly支持真实12目录而非任意月份/SQL。所有自定义规则明确执行或标为仅注释；不得保留看似约束实际忽略的键。单字段JSON schema子集不能证明跨字段正确，验证器负责补足。
+顺便修 NB02 能力清单global_crosschecks=3条SQL/10字段，全18对照是既有m4_oracle_crosscheck证据不可冒称本轮跑；NB03命令路径；NB04连接器冻结项列为本阶段设计决议/后续03验证：采用现有provider/model不改配置，读取既有连接配置但隐藏凭据，M5新调用边界必须有可观测有限超时/重试，不沿用旧600秒8重试作为新默认。若03才真实调用，00明确尚未实测模型。
+更新baseline_manifest对本阶段自有文件的绑定及当前报告/发布扫描；93受保护基线不更新。无需复跑147/ETL。记录每条真实命令、exit、失败与未完成项，ready_for_review=true只表示提交，结束回合等待独立复审。

@@ -1,0 +1,97 @@
+{
+ "stage": "MC-06B",
+ "revision": 1,
+ "title": "MC-06B：M19 派生事实首次真实建设——attempt1 真实失败报告（root 修订所需）",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 21,
+  "basis": "本会话第 21 个实际回合（…MC-06A=17-20；本轮=21）。"
+ },
+ "verdict": "FAIL_HONEST_STOPPED",
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "gate": {
+  "mc06a_adoption": "docs/implementation/runtime/MC-06A_root_adoption.json（0f8b5eac… 复验一致）",
+  "execution_grant": "docs/implementation/runtime/MC-06B_exact_execution_grant.json（5e0e3808… 复验一致——max_insert_invocations=1；三条语句各一次；本地观测中断为唯一允许注入）",
+  "scope": "docs/implementation/runtime/MC-06B_scope_and_ownership.json（a1fc4693… 复验一致）",
+  "plan": "Temp/mc_author/MC-06A/revision4/m19_execution_plan_0dd06a6c0f0f.json（物理 5e79cc3c…/canonical 103888d7… 复验一致）",
+  "code_map": "三模块代码 SHA 与 grant 逐项一致（rules 0c7604cf…/build 7ccc4e68…/bootstrap a1df3cce… 实测）",
+  "pollution_incident": "Temp/mc_root/MC-06A_review3_simulation_pollution/incident.json（a9ae550e… 复验一致——19 份模拟工件已隔离；本轮不从旧模拟取可用性）"
+ },
+ "preflight": {
+  "file": "Temp/mc_author/MC-06B/preflight.json（只读零写）",
+  "result": "派生库 0 行/label 无事务(Unknown database 绑定)/run 目录不存在/无 READY/无 journal——first_time_clean=true"
+ },
+ "attempt1": {
+  "driver": "Temp/mc_author/MC-06B/attempt1_execute.py（原 cmd_execute+真实默认连接；仅运行时包装 _observed_txn_status：第 2 次调用抛 MC06B_INJECTED_POST_INSERT_OBSERVATION_INTERRUPTION；finally 恢复——已验证恢复）",
+  "outcome": "真实失败于第 3 条语句（INSERT SELECT）：Doris 1105 'Do not implemented(line 22, pos 2)'",
+  "injection_fired": false,
+  "injection_note": "注入按设计仅可在三条语句全部成功后的第二次事务观测触发；实际失败先于注入点（observation_calls=1=precheck）——如实声明：注入未发生，本轮无任何注入结果可宣称",
+  "statements_executed": [
+    {"name": "ddl_create_database", "result": "成功（派生库已建——实测 SHOW DATABASES 1 行）"},
+    {"name": "ddl_create_table", "result": "成功（dwd_rt_rc2_0dd06a6c0f0f 已建——实测表清单含之）"},
+    {"name": "insert_select", "result": "失败（Do not implemented）；表存在但 0 行（实测 COUNT(*)=0）"}
+  ],
+  "journal_events": ["grant_accepted", "derived_db_confirmed_absent", "txn_precheck",
+                      "execute_start", "statement_executed", "statement_executed", "execute_error"],
+  "journal_sha256_at_stop": "df32a067aa51ef85…（全文见 actual_statement_log.json）",
+  "evidence": ["Temp/mc_author/MC-06B/attempt1/attempt1_record.json（stdout/raised 全文/elapsed/target 状态）",
+                "Temp/mc_author/MC-06B/attempt1/journal_attempt1_copy.jsonl（逐字节）",
+                "Temp/mc_author/MC-06B/attempt1/journal_at_stop_freeze.jsonl（停写冻结快照）",
+                "Temp/mc_author/MC-06B/attempt1/actual_statement_log.json"]
+ },
+ "root_cause": {
+  "diagnosis_file": "Temp/mc_author/MC-06B/insert_failure_diagnosis.json（只读探针）",
+  "cause": "已批 INSERT 的派生表列别名 `) x(rk, theme)`：Doris 4.1.5 报 Do not implemented(line 22, pos 2)——SELECT 体同位复现（line 19=pos 2 即该行）；去别名 `) x` 后改为 Unknown column 'rk'（名字不绑定）",
+  "working_variant_validated_readonly": "`) x` + 外层 `SELECT x.review_key AS rk, x.theme AS theme, …`（列名承自 UNION 首支 r.review_key/… AS theme）——只读实跑 5391 行 ✓（未执行任何 INSERT）",
+  "proposal_for_root": "root 修订计划 SQL（仅 insert_select 一条：派生表别名改 x.列 引用形态）并重签 grant/新 run 后另批执行；作者不自改 SQL/不重试/不自签",
+  "probe_defect_disclosed": "首版探针切片事故（从第 3 行切起误含 INSERT 列清单残行→mismatched input 假错误）——已修并如实保留过程"
+ },
+ "not_performed": {
+  "recovery_verify": "未执行——INSERT 未成功无数据可恢复核验；且当前态（表空+label 无事务）下 verify 的事务观测将命中 label-not-found 异常路径（产品对该组合的处理留 root 一并考量）",
+  "post_ready_refusal_check": "未执行——无 READY",
+  "fact_measurements": "未执行——无分类数据（表 0 行）",
+  "materialized_fact_binding": "未生成——事实未落成"
+ },
+ "real_ddl_dml_record": {
+  "ddl_executed": true,
+  "ddl_statement_count": 2,
+  "ddl_detail": "CREATE DATABASE IF NOT EXISTS + CREATE TABLE IF NOT EXISTS 各一次（grant 序内）——对象存留（空表），未回滚（本轮禁 DROP；处置待 root）",
+  "insert_attempted": 1,
+  "insert_succeeded": 0,
+  "rows_loaded": 0,
+  "max_insert_invocations_respected": 1,
+  "other_writes": "无（无 DROP/DELETE/UPDATE/GRANT/active/KB/网络/重启；未 git commit/push）"
+ },
+ "coverage": {
+  "m19_implemented": false,
+  "m19_facts_materialized": false,
+  "recovery_tested": false,
+  "m19_ddl_executed": true,
+  "database_write_grant_issued": true,
+  "signed_candidate_metrics_unchanged": 11,
+  "local_default_metric_coverage": "8/20",
+  "legacy_production_metric_coverage": "8/20",
+  "production_deployment_required": false,
+  "local_release_approved": false,
+  "activation_approved": false,
+  "full_project_complete": false
+ },
+ "scope_compliance": {
+  "changed": ["docs/implementation/MC-06B/**（新）", "Temp/mc_author/MC-06B/**（新：preflight/attempt1/诊断脚本与证据）", "Temp/mc_author/MC-06A/exec/run_0dd06a6c0f0f/**（grant 绑定 canonical 目录：journal 仅本 run 事件）"],
+  "not_changed": ["services 三模块构建器/旧测试/config/全部既有 MC/DV/原始 manifest/reviews/冻日志（零源演进）", "MC06A 已冻 dryrun 日志（未触碰）", "旧 exec/run_0c0ffee06a06（他人/历史——未动）"],
+  "others_changes_untouched": true
+ },
+ "blocking_findings": [
+  {"id": "MC06B-BLOCK-1",
+    "title": "已批计划 insert_select 使用 Doris 不支持的派生表列别名构造——首轮真实执行失败",
+    "required": "root 修订 insert_select（工作变体已只读验证 5391 行）→ 重签 grant（含新语句 SHA/新 run/新表/新 label）→ 另批执行；空表/库处置（保留或 DROP）由 root 决定"}
+ ],
+ "evidence_manifest": "docs/implementation/MC-06B/evidence_manifest.json（逐项实算核对）",
+ "handoff": "按纪律停写：不自改已批代码/SQL、不自签 grant/新 run、不盲重试；失败与既有对象全部保留。交 root 修订；修订重签后另批再建。"
+}

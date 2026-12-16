@@ -1,0 +1,92 @@
+{
+  "record_type": "M5-03 协议核查独立评估（只读评估 + 当前源证据补齐；不改源码/提示/模型调用参数；不执行协议探针）",
+  "at_utc": "2026-12-05T06:13:00+00:00",
+  "executor": "session-b280f3f9-eb9b-4e60-b32b-7862c486beda（M5-03 作者续办；非审批者；不派 Agent）",
+  "main_report_unchanged": {
+    "execution_report.json_sha256": "1bba06dd8c76a2f962f909c3adec13e72f3b5d70f1047ed9cac0b6dabefc7acc",
+    "execution_report.md_sha256": "39cefb38d3d83d809cad7c43c2c348261ba3eaec4942a70864dfadad02da42ed",
+    "note": "turn3 零源变化：主报告字节保持 turn2 冻结值不动；本评估为独立附件"
+  },
+  "research_inputs": {
+    "research_json_sha256": "f9690ab16debc167d3a8e7346baceaa7621f9962626ebacafb8965e1ef3ff118",
+    "research_md_sha256": "df629e1cdbc05c988f0dfe94910407875c9a908796239cc905c532c1c514d14e",
+    "official_facts_accepted": [
+      "OF2 官方 glm-5.3-flash 强制思考（thinking.type=disabled 报错）",
+      "OF3 任务级 reasoning_effort 仅 max/high/low（官方端点语义）",
+      "OF7 streaming 分离 delta.content / delta.reasoning_content（官方端点语义）"
+    ],
+    "uncertainty_kept": "以上仅为官方端点事实；本项目走 AxonHub 代理（m4_llm_client 模块头文档化记录），代理是否透传 thinking/reasoning_effort/stream 未实测、上游是否同型号未知——本评估不对其作任何生效声明"
+  },
+  "decision": {
+    "protocol_probe_executed": false,
+    "criteria_evaluation": {
+      "两链真实Model到报告_同一冻结源码": {
+        "turn2_时点": "月度链满足（DEV-M-01/02 报告 complete_verified），但产生于冻结前源迭代（见批次映射）；物流链仅有合法 ready 计划无报告执行",
+        "turn3_补证后": "满足——冻结源 C 下：DEV-M-01/02 NL→报告 complete_verified；DEV-L-05（turn2 冻结源 C 下 NL 产出计划）经 02 facade 执行→complete_verified 报告",
+        "verdict": true
+      },
+      "非法缺参显式处理": {
+        "evidence": "冻结源 C 下：NEG_outscope→unsupported（turn3 新证）；DEV-L-04→clarify（真实模型 MISSING_COMPARE_GROUP）；final_L05 ready；另有 5 类 stub 故障注入单测（无响应/无效JSON/恶意值/KB错版/超长问句）",
+        "verdict": true
+      },
+      "连续同类超时未解": {
+        "evidence": "终态已解：DEV-L-05 final invocation 1 次尝试通过（无超时）；turn3 三次调用全部成功（2/2/1 次尝试）；超时为网关侧拥塞窗口（attempts 证据含 ReadTimeout ≈30s 真实故障码），全程未放宽 30s 预算",
+        "verdict": false
+      },
+      "conclusion": "协议探针触发条件不成立：物流链已真实跑通、连续超时已解、非法/缺参显式处理在案。按任务书『可仅附判断…不必为新参数盲改已可用实现』——不做 reasoning_effort/stream 探针，不改任何源码/提示/调用参数"
+    }
+  },
+  "source_version_batch_mapping": {
+    "note": "trace 未记录逐跑源 SHA（已知留痕缺口，如实声明）；以下为执行者工作时序归因（编辑序列可复核）",
+    "iteration_A": "batch1（05:41-05:48Z，13 例）+ batch2 月度执行（05:50-05:55Z）——此后仍有两处编辑（draft 校验扩展到全部 status 的 intent 白名单；capability_context 补 logistics 唯一 intent 字符串）",
+    "iteration_B": "retry 批（05:57-05:59Z，3 例通过）——含 intent 校验扩展、尚缺 context 行",
+    "iteration_C_frozen": "最终冻结源（报告 deliverables.sources_current 八件 SHA）——turn2 末 DEV-L-04/05 定向跑 + turn3 全部新跑",
+    "rule_application": "不把迭代 A/B 产出重标为冻结源 C 产物；turn2 主报告 dev_runs 的终态聚合为跨迭代真实留痕（非『7/7 首次成功』声明）；各 MODEL_UNAVAILABLE/invalid draft/GATE_REJECTED 全部保留未删"
+  },
+  "turn2_fault_inventory_programmatic": {
+    "scope": "Temp/m5_03_runs 全部 36 个 planner_trace.json（含全部迭代与全部失败）",
+    "contract_valid_terminal": 19,
+    "model_draft_invalid": 9,
+    "model_unavailable": 6,
+    "gate_rejected": 2,
+    "invocations_with_length_empty_content": 7,
+    "invocations_with_readtimeout": 9,
+    "evidence_file": "Temp/m5_03_work/turn2_fault_inventory.txt",
+    "interpretation": "finish=length 空内容与研究推论一致（强制思考吃满输出预算；官方 OF2/OF5/OF7 链条）；已用 max_tokens=4000 在冻结源内消除（方向与研究 §3 相符，未采用 reasoning_effort 因代理透传未证）"
+  },
+  "turn3_current_source_runs": {
+    "source_check": "八件冻结源 SHA 运行前+运行后两次复核一致（零漂移）",
+    "nl_invocations": [
+      {"label": "DEV-M-01_exec", "status": "ready", "executed": true, "report_status": "complete_verified",
+       "model_attempts": 2, "llm_responses": 2, "out_dir": "Temp/m5_03_runs/turn3_current_source/DEV-M-01_exec"},
+      {"label": "DEV-M-02_exec", "status": "ready", "executed": true, "report_status": "complete_verified",
+       "model_attempts": 2, "llm_responses": 2, "out_dir": "Temp/m5_03_runs/turn3_current_source/DEV-M-02_exec"},
+      {"label": "NEG_outscope", "status": "unsupported", "executed": false,
+       "model_attempts": 1, "llm_responses": 1, "out_dir": "Temp/m5_03_runs/turn3_current_source/NEG_outscope"}
+    ],
+    "execution_only": {
+      "label": "DEV-L-05_report_from_plan",
+      "plan_source": "Temp/m5_03_runs/final_L05/plan.json（turn2 冻结源 C 下的真实 NL 产出，plan_id qp_399ba9ec8708）",
+      "model_calls": 0,
+      "status": "complete_verified",
+      "report_head": {"late_rate_4dp": "0.5000", "on_time_rate_4dp": "0.0831", "citations": 8},
+      "note": "无新模型调用；模型/工具执行计数严格分列"
+    },
+    "turn3_totals": {"model_calls": 5, "tool_executions": 3, "reports_ok": 3,
+                      "scope_separation": "本批为当前源证据补齐，独立于协议探针 scope，不计入业务准确率声明"}
+  },
+  "non_claims": [
+    "不声称思考已关闭/已降低（prompt 中『不要把推理文本写进输出』仅为输出格式约束，非思考开关）",
+    "不声称代理支持 reasoning_effort/stream（未实测；未向任何新地址发送请求/密钥）",
+    "不声称流式可用（未发 stream:true 探针）",
+    "不把 turn2 任何调用说成 turn3；turn3 新跑全部单独标注当前源批次",
+    "本阶段仍非正式 40/人工金标成绩"
+  ],
+  "residual_risks": [
+    "网关 ReadTimeout 可用性风险仍在（turn2 有 9 次 invocation 出现；有界预算内显式失败处理）",
+    "强制思考下更长问题仍可能触发 finish=length（冻结源 max_tokens=4000 已覆盖全部实测问句，但无理论上限保证）",
+    "trace 未记录逐跑源 SHA（未来如需严格逐跑溯源，可在 trace 中补源版本字段——属源码变更，本轮不做）",
+    "若评审要求实测代理透传：须按任务书严格受限协议探针执行（≤3 次、before-send 记录、stream 只聚合 delta.content、wall≤60s/read≤30s、HTTP400 即如实停止）"
+  ],
+  "ownership_statement": "本轮仅写 docs/implementation/M5-03/protocol_assessment.json/.md 与自有 Temp/m5_03_* 运行产物；未改 02/00/01 已批源码、M4 客户端、私有配置、全局 provider-model 绑定、KB/仓库/冻结 cases/reviews/HANDOFF/根台账；未读 acceptance"
+}

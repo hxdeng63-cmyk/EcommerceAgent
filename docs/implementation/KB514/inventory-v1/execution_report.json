@@ -1,0 +1,644 @@
+{
+ "record_type": "kb514_execution_report",
+ "stage": "KB514-COMPAT-INVENTORY",
+ "title": "commerce_m5 KB（release_seq 4 / 28 条 / data_version b1bc）对目标 DW 514 的实际兼容盘点与最小实施方案（只规划，未实施）",
+ "identity": {
+  "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+  "actual_turn": 1,
+  "session_id_source": "本次真实 $env:DSH_SESSION_ID",
+  "provider": null,
+  "model": null,
+  "tier": null,
+  "identity_note": "provider/model/tier 无法自核，置 null 待 root job 补证。",
+  "root_recorded_spawn_claims_not_self_verified": {
+   "provider": "yijing",
+   "model": "glm-5.4",
+   "tier": "pro",
+   "source": {
+    "path": "docs/implementation/runtime/KB514_INVENTORY_NEXT.json",
+    "sha256": "b61251593bce1815ee4ca9bac06707b5f890bdce00c8ce191b2187c59d09d874"
+   },
+   "note": "该文件自述 spawn_claims_are_not_results=true；仅转录，不作为已核身份"
+  }
+ },
+ "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+ "actual_turn": 1,
+ "provider": null,
+ "model": null,
+ "tier": null,
+ "ready_for_review": true,
+ "stopped_writing": true,
+ "self_approved": false,
+ "planning_only": true,
+ "local_release": false,
+ "local_release_approved": false,
+ "full_project": false,
+ "full_project_complete": false,
+ "implementation_started": false,
+ "independent_review_dispatched_by_producer": false,
+ "scope_compliance": {
+  "workspace_write_only": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514_compat_inventory_v1",
+  "source_repository_readonly": "E:\\python\\code\\MultiAgent",
+  "e_repo_files_modified": false,
+  "db_or_sql_executed": false,
+  "http_executed": false,
+  "model_api_probed": false,
+  "service_network_used": false,
+  "kb_publish_or_reembedding": false,
+  "git_used": false,
+  "secret_or_env_files_read": false,
+  "core8_unfrozen_code_read": false,
+  "skipped_unfrozen": [
+   "services/commerce_metric_expansion/core8_cand_adapter.py",
+   "tests/commerce_metric_expansion/test_core8_cand_equivalence.py"
+  ],
+  "human_gold_produced": false,
+  "tooling": "纯文件读取 + Python 标准库（hashlib/json/pathlib/re）；无第三方库",
+  "note_on_probe_source": "Temp/mc_author/MC-07A/revision3/cand_views_probe.py 会被读取其源码文本以确认探针语义，但未运行、未读取其引用的任何 .env 文件"
+ },
+ "deliverables": [
+  {
+   "file": "execution_report.json",
+   "role": "本报告（机器可读）"
+  },
+  {
+   "file": "execution_report.md",
+   "role": "本报告（人读）"
+  },
+  {
+   "file": "compatibility_matrix.json",
+   "role": "28 条逐一映射（kb514_build.py 生成）"
+  },
+  {
+   "file": "current_snapshot.json",
+   "role": "现网 current/gate/manifest/release/DV/index/数据集分母快照（kb514_build.py 生成）"
+  },
+  {
+   "file": "implementation_plan.json",
+   "role": "最小实施方案（接口/文件 scope/bundle/验收/切换/恢复）"
+  },
+  {
+   "file": "implementation_plan.md",
+   "role": "最小实施方案（人读）"
+  },
+  {
+   "file": "entry_decisions.json",
+   "role": "28 条逐条处置决定（人工判断的输入数据，矩阵=其与实算事实的连接）"
+  },
+  {
+   "file": "kb514_build.py",
+   "role": "脚本 1/2：生成器（纯文件）"
+  },
+  {
+   "file": "inventory.py",
+   "role": "脚本 2/2：纯文件核对，最后生成 evidence_manifest.json"
+  },
+  {
+   "file": "evidence_manifest.json",
+   "role": "实算 SHA 清单（inventory.py 生成；all_pass 与逐项 checks 以该文件为准）"
+  }
+ ],
+ "headline_findings": [
+  {
+   "id": "F1",
+   "finding": "现 KB：kb_version=commerce-m5-kb-v1、release_seq=4、gate=open、data_version=b1bc516f…、dataset b0c849f1…、28 条（schema 12 / metric 11 / method 5）、manifest sha 6fc93719…。live slot 三方一致；28 条 content_sha256 重算全符；content_binding_sha256 00068f18… 复算一致；9 个 source_bindings 与 builder sha 均等于现文件字节。",
+   "evidence": [
+    "kb_manifest.json",
+    "current.json",
+    "gate.json",
+    "journal.jsonl",
+    "entries_staged.json"
+   ]
+  },
+  {
+   "id": "F2",
+   "finding": "目标：库 commerce_dw_cand_g514423729791，dv_ext 514423729791…，父 manifest 字节 sha 等于 root 采纳值 bba39105…；候选 26 对象=23 表+3 视图（m4_v_category_member/m4_v_order_scope/m4_v_review_evidence）。候选库内无任何 D07 ADS/DWS 视图、无 m4_v_review_evidence_v2、无 operator 元数据表。",
+   "evidence": [
+    "parent manifest",
+    "ddl_sidecar",
+    "cand_views_probe.json",
+    "DV-02_root_adoption.json"
+   ]
+  },
+  {
+   "id": "F3",
+   "finding": "逐条映射结论：REUSE_EXACT 11、REGENERATE 14、LEGACY_ONLY 3、BLOCKED 0（条目级）。MC-07A 的“KB 仅方法论参考可兼容”只对 11/28 成立；按 ktype（REUSE_EXACT/REGENERATE/LEGACY_ONLY/BLOCKED）：schema 1/8/3/0，metric 7/4/0/0，method 3/2/0/0。",
+   "evidence": [
+    "compatibility_matrix.json"
+   ]
+  },
+  {
+   "id": "F4",
+   "finding": "DV-04 对 KB 的处理=改标签复用正文：演练 journal 的 derived_plan 显示 28/28 body_lines 与 content_sha256 相同、dataset 与 bindings 相同、仅 data_version/entries[].versions/source_bindings/m4_index_observed 变、seq 4→5；24/28 条 entry.source_sha256 与其自身重绑后的 source_bindings 不一致；注册表 definition_sha256 未变而 9 个 commerce_dw 视图中 8 个定义将改变。属混版，不能作为 514 KB 交付物。",
+   "evidence": [
+    "release_journal.json (rehearsal)",
+    "dv04_binding.py",
+    "release_ext.py"
+   ]
+  },
+  {
+   "id": "F5",
+   "finding": "6 条 D07 schema doc 指向 commerce_dw 视图：切换后 5 条的定义 SHA 失真（4 rewrite + 1 regenerate），ads_v_sales_overview 为 follow 定义不变（注意其注册表 sha 是执行 DDL 文本形态 856B，与 SHOW CREATE 回显 931B 不可直接比对）。候选库自身没有这些视图；514 语义只有在 DV-04 激活后才存在，而激活未获批（RB-1/RB-2 未闭合）。",
+   "evidence": [
+    "d07_schema_registry.json",
+    "release_ext.py",
+    "DV-04_root_adoption.json"
+   ]
+  },
+  {
+   "id": "F6",
+   "finding": "M4 检索索引是另一条轴：评论证据 dataset 162c16d3… 800 docs/800 chunks，index_version b80e9cc0…，identity.d6=b1bc / commerce_dw_cand_gb1bc516f5a49_r01；operator 表 m4_review_index_map / m4_review_sanitized_text 各 800 行钉在该索引版。m4_v_review_evidence_v2 不在 DV-04 九视图切换集内，切换后其 FROM {TARGET_DB}.dwd_fact_review 仍指旧物理库——与 v1 证据视图混版。",
+   "evidence": [
+    "index__b80e9cc0.json",
+    "index__b80e9cc0.binding.json",
+    "index_pointer.json",
+    "m4_review_evidence_v2.sql"
+   ]
+  },
+  {
+   "id": "F7",
+   "finding": "统计 DV 变更的等价证据：DV-02 修订 2 十项对账 all_equal=true（候选 vs active）；DV-04 演练 verify.metrics all_equal=true（演练命名空间，已回退）。无已批 514 证据的项：v_order_logistics 行级/计数、m4_v_category_member EXISTS 去重路径、orders_without_items=775/delivered=0。",
+   "evidence": [
+    "reconciliation.json",
+    "release_journal.json (rehearsal)"
+   ]
+  },
+  {
+   "id": "F8",
+   "finding": "113 代表评分修复：rep_review_score(D04)<raw MAX 的订单数=113，active/候选一致，逐单代表评分差异 0；bad(D04)=14,494 两侧一致；raw MAX 口径 bad_max=14,437 属 KB 禁用诊断口径。对 M13/M15/M16 的 D04 口径值无影响，只影响诊断列（切换后经别名 rep_review_score_dwd_max 读候选 rep_review_score_max）。",
+   "evidence": [
+    "reconciliation.json dwd_counts"
+   ]
+  },
+  {
+   "id": "F9",
+   "finding": "KB 正文内嵌数值在 514 证据下的核对（由对账行重算，未执行 SQL）：m02=96,478 ✓、m13 base=96,470 ✓、missing_delivered=8 ✓（96,478−96,470）、未译 2 类 ✓；v_order_logistics=96,476 ✗ 无证据、775/0 ✗ 无证据。",
+   "evidence": [
+    "reconciliation.json metrics"
+   ]
+  },
+  {
+   "id": "F10",
+   "finding": "构建器缺陷：4 条正文含字面“None”（metric:m4:m13…、metric:m4:m15… 的“定义：None”；schema:m4:m4_review_index_map、m4_review_sanitized_text 的“定义 SHA：None”）；2 条内嵌时点/指针事实（m4_review_evidence_readiness、kb_scope_and_limits），DV-04 派生后全部失真。",
+   "evidence": [
+    "kb_manifest.json body_lines",
+    "m5_build_entries.py L136-138"
+   ]
+  },
+  {
+   "id": "F11",
+   "finding": "接口级阻断：现发布器绑定模块常量 KB_VERSION（会把新版本 chunk 当 stray 删除）且无 bundle 参数；KB live slot 9 文件与 reader/发布器/构建器/消费者/源注册表都在受保护基线 645 内且字节一致，任何 publish/verify-views/smoke 都会触发 u1_gate“Old protected artifact changed”；现 reader 无 bundle 选择/会话钉住接口；knowledge_explain 进程缓存无失效；真实 embedding/检索验收本轮不可做。",
+   "evidence": [
+    "commerce_knowledge_release.py",
+    "commerce_knowledge.py",
+    "u1_gate.py",
+    "specialists.py",
+    "U1_pre_dispatch_snapshot/manifest.json"
+   ]
+  },
+  {
+   "id": "F12",
+   "finding": "覆盖缺口：旧 KB 28 条不含 M03/M05/M06/M07/M08/M09/M12/M14/M17/M18/M20/M19 共 12 指标；KB 的 11 条 metric 条目只覆盖 8 个 core 规格（M13 在 D07/M4 重复、m01 有月度变体、M4-EV 是工程就绪状态）。已签来源：expansion 合同 v1–v4（warehouse_binding 已显式绑 514 父 manifest）+ M19 采纳绑定。新 doc 清单为拟增，未发布。",
+   "evidence": [
+    "commerce_metric_expansion_v1..v4.json",
+    "M19_ADOPTED_FACT_BINDING_V1.json",
+    "MC-07B1_root_adoption.json"
+   ]
+  },
+  {
+   "id": "F13",
+   "finding": "MC-07A actual_interface_map 把 entry_count=28 记为“core8 schema 6+metric 8+method 6+m4 schema 6”，与 manifest 实际 counts（schema 12/metric 11/method 5）不符。",
+   "evidence": [
+    "actual_interface_map.json",
+    "kb_manifest.json"
+   ]
+  },
+  {
+   "id": "F14",
+   "finding": "完整性：受保护基线 645 当前逐件字节一致；MC-07B2 的 immutable_source_witnesses 全部与现字节一致；本机 active DV 仍为 b1bc，生产 release_backups 目录不存在（与 DV-04 未在生产发布一致）。",
+   "evidence": [
+    "U1_pre_dispatch_snapshot/manifest.json",
+    "MC-07B2_scope_and_ownership.json",
+    "D06/active_data_version.json"
+   ]
+  },
+  {
+   "id": "F15",
+   "finding": "未完成且不由本盘点声称：六类知识（Schema/Metrics/Business/Analysis/Reviews/Reports）只覆盖 schema/metric/method 三类；评论扩容未做；M6/M7 未完成。",
+   "evidence": [
+    "HANDOFF_before_U1_plan.md L58",
+    "DEV_V1_RELEASE_SCOPE_20261214.json"
+   ]
+  }
+ ],
+ "disposition_summary": {
+  "REUSE_EXACT": 11,
+  "REGENERATE": 14,
+  "LEGACY_ONLY": 3,
+  "BLOCKED": 0
+ },
+ "disposition_by_ktype": {
+  "schema": {
+   "REUSE_EXACT": 1,
+   "REGENERATE": 8,
+   "LEGACY_ONLY": 3,
+   "BLOCKED": 0
+  },
+  "metric": {
+   "REUSE_EXACT": 7,
+   "REGENERATE": 4,
+   "LEGACY_ONLY": 0,
+   "BLOCKED": 0
+  },
+  "method": {
+   "REUSE_EXACT": 3,
+   "REGENERATE": 2,
+   "LEGACY_ONLY": 0,
+   "BLOCKED": 0
+  }
+ },
+ "entries_by_disposition": {
+  "REUSE_EXACT": [
+   "schema:d07:ads_v_sales_overview",
+   "metric:d07:m01_goods_revenue_delivered_brl",
+   "metric:d07:m01_monthly_goods_revenue_delivered_brl",
+   "metric:d07:m04_avg_order_value_delivered_brl",
+   "metric:d07:m10_sales_mom_pct_goods_revenue",
+   "metric:d07:m11_category_sales_contribution",
+   "metric:d07:m13_delivery_late_rate_naturaldays",
+   "metric:m4:m16_order_bad_review_rate",
+   "method:m16_cohort_caliber",
+   "method:m15_representative_rule",
+   "method:candidate_indexed_scope"
+  ],
+  "REGENERATE": [
+   "schema:d07:ads_v_category_monthly_d07",
+   "schema:d07:ads_v_category_ranking",
+   "schema:d07:dws_logistics_monthly",
+   "schema:d07:dws_sales_monthly",
+   "schema:d07:v_order_logistics",
+   "schema:m4:m4_v_category_member",
+   "schema:m4:m4_v_order_scope",
+   "schema:m4:m4_v_review_evidence",
+   "metric:d07:m02_valid_delivered_orders",
+   "metric:m4:m13_delivery_late_rate_naturaldays",
+   "metric:m4:m15_avg_representative_review_score",
+   "metric:m4:m4_review_evidence_readiness",
+   "method:monthly_catalog_boundary",
+   "method:kb_scope_and_limits"
+  ],
+  "LEGACY_ONLY": [
+   "schema:m4:m4_v_review_evidence_v2",
+   "schema:m4:m4_review_index_map",
+   "schema:m4:m4_review_sanitized_text"
+  ],
+  "BLOCKED": []
+ },
+ "interface_blockers": [
+  {
+   "id": "KB514-B1",
+   "severity": "BLOCKED",
+   "title": "现发布器不能发布新 kb_version（常量 KB_VERSION / 无 bundle 参数）"
+  },
+  {
+   "id": "KB514-B2",
+   "severity": "BLOCKED",
+   "title": "受保护基线 645 与任何 KB 写入冲突（live slot 9 文件等）"
+  },
+  {
+   "id": "KB514-B3",
+   "severity": "BLOCKED",
+   "title": "现 reader 无 bundle/版本选择与会话钉住接口"
+  },
+  {
+   "id": "KB514-B4",
+   "severity": "OPEN",
+   "title": "knowledge_explain 进程级缓存无失效（U3 受管文件）"
+  },
+  {
+   "id": "KB514-B5",
+   "severity": "BLOCKED",
+   "title": "m4_v_review_evidence_v2 未纳入 DV-04 切换集（混版）"
+  },
+  {
+   "id": "KB514-B6",
+   "severity": "BLOCKED",
+   "title": "DV-04 未激活：514 的 live 定义 SHA 与 index 指针尚不可取"
+  },
+  {
+   "id": "KB514-B7",
+   "severity": "BLOCKED",
+   "title": "真实 embedding / retrieve 验收不能在本轮做也不应声称"
+  },
+  {
+   "id": "KB514-B8",
+   "severity": "OPEN",
+   "title": "core8 候选适配器未冻结（本轮未读）"
+  },
+  {
+   "id": "KB514-B9",
+   "severity": "INCOMPATIBLE",
+   "title": "DV-04 的 KB 派生是改标签复用正文"
+  },
+  {
+   "id": "KB514-B10",
+   "severity": "OPEN",
+   "title": "现构建器构建期连库且写受保护路径"
+  }
+ ],
+ "denominators": {
+  "kb_knowledge": {
+   "dataset_id": "b0c849f1b3994bc891ecf71fc469b5be",
+   "name": "commerce_m5_knowledge_v1",
+   "documents": 28,
+   "chunks": 28
+  },
+  "review_evidence": {
+   "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+   "name": "m4_review_corpus_v1",
+   "documents": 800,
+   "chunks": 800
+  },
+  "note": "28（知识条目）与 800（评论证据切片）是不同分母；都不是指标统计分母。"
+ },
+ "root_next": [
+  "由不同 nativeFlash 只读独立审本目录（不由本产出者派审）；root 按证据清单归档精确源后复制入 E。",
+  "root 裁定 implementation_plan.json 的 D1–D9（采纳矩阵 / DV-04 是否写 KB 派生文件 / live slot 受保护放行 / bundle 拓扑 / 发布器复用边界 / 缓存 / 12 新 doc 来源 / v2 证据视图 / 时点事实政策）。",
+  "裁定后另派实施：顺序=DV-04 激活与 DEV-INTEGRATION-01 → 受保护放行 → 离线构建 → 真实 embedding/检索验收 → 指针切换 → 回滚演练。",
+  "身份补证：provider/model/tier 由 root job 记录补证。"
+ ],
+ "not_done": [
+  "未生成新正文/embedding、未构建或修改任何 E 文件、未发布、未自审通过。",
+  "真实检索验收、本机版本恢复/回滚演练未执行（要求保留，不取消）。",
+  "六类知识覆盖、评论扩容、M6/M7 未完成。",
+  "core8 八指标在 514 下的执行等价未核（代码未冻结，未读）。"
+ ],
+ "verification": {
+  "generator": "python -X utf8 kb514_build.py → compatibility_matrix.json + current_snapshot.json",
+  "verifier": "python -X utf8 inventory.py → evidence_manifest.json（A/B/C/D/E 五组纯文件核对；exit 0 仅当全部通过）",
+  "note": "本报告不内嵌 inventory 结果，避免循环哈希；以 evidence_manifest.json 的 all_pass/checks 为准。",
+  "line_budget": "inventory.py 与 kb514_build.py 行数见 evidence_manifest.json deliverables.lines（build 含 28 条决定加载逻辑，决定数据在 entry_decisions.json）"
+ },
+ "verified_facts": [
+  {
+   "path": "knowledge/generated/commerce_m5/kb_manifest.json",
+   "sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7",
+   "fact": "28 条；counts schema 12/metric 11/method 5；data_version b1bc；builder sha 9dfe41dc…"
+  },
+  {
+   "path": "knowledge/generated/commerce_m5/release/current.json",
+   "sha256": "4bd5f1e1603aec969d6342e45d4eebe601c3fb8ba7f702c341868ee44b3c4811",
+   "fact": "release_seq 4；kb_version commerce-m5-kb-v1；dataset b0c849f1…；content_binding 00068f18…"
+  },
+  {
+   "path": "knowledge/generated/commerce_m5/release/gate.json",
+   "sha256": "373dc611d28667f4973dc8f8dce49027cb7295dd770c70c01ca6e1efb377ef33",
+   "fact": "open / release_seq 4 / reason publish / 2026-12-04T19:49:27Z"
+  },
+  {
+   "path": "knowledge/generated/commerce_m5/release/journal.jsonl",
+   "sha256": "a17089d01efd7b4bad5b7c6e5b030544187451ff33baf39b94a3520daa85a55f",
+   "fact": "4 条记录（seq1 publish、seq2 republish_rebind、seq3 rollback_drill、seq4 publish）"
+  },
+  {
+   "path": "knowledge/generated/commerce_m5/staging/entries_staged.json",
+   "sha256": "60a1a4d22ad1007af4d74ac7bd12352489c0ba07cd16294f18d414ce9120cf95",
+   "fact": "entries 与 manifest.entries 相等"
+  },
+  {
+   "path": "knowledge/generated/commerce_m5/release/pre_publish_datasets.json",
+   "sha256": "bbecce57593ea66cfb28eb8f6a86cd22e4029e25b403e25650465ce98556b0ae",
+   "fact": "commerce_m5_knowledge_v1 28/28；m4_review_corpus_v1 800/800"
+  },
+  {
+   "path": "knowledge/generated/m4/release/index_pointer.json",
+   "sha256": "1dd2efcd2bcba47293c0b4ed420a7903ab7cc7f727c7e1235705b13913c284f1",
+   "fact": "release_seq 2；index_version b80e9cc0…；d6 b1bc / commerce_dw_cand_gb1bc516f5a49_r01；expected 800/800/800"
+  },
+  {
+   "path": "knowledge/generated/m4/release/manifests/index__b80e9cc0.json",
+   "sha256": "daf24bbc79b8b4ed525721f450eade008ca9b797c4e667b9c27a6355394762fc",
+   "fact": "identity.d6=b1bc；expected_doc_count 800；embedding BAAI/bge-m3@yijd@SILICONFLOW dim 1024"
+  },
+  {
+   "path": "knowledge/generated/m4/release/binding/index__b80e9cc0.binding.json",
+   "sha256": "57ab2c07305f604a5bc7bfdbe92cdaef7a7423e898e32353b0b1c3b1158d3b73",
+   "fact": "ragflow_dataset_id 162c16d3…；doc/chunk 800/800；doc_id_map_sha256 a530e2b3…"
+  },
+  {
+   "path": "docs/implementation/D06/active_data_version.json",
+   "sha256": "60ac1c35b788acb44825c77f696a2bc74882d7e009241926844e9b6d14882a62",
+   "fact": "active DV=b1bc…；physical_db commerce_dw_cand_gb1bc516f5a49_r01"
+  },
+  {
+   "path": "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json",
+   "sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+   "fact": "父 manifest：db commerce_dw_cand_g514423729791；data_version 514423729791…（等于 root 采纳值）"
+  },
+  {
+   "path": "docs/implementation/DV-02/revision2/ddl_sidecar/ddl_plan_514423729791.json",
+   "sha256": "b0a85c6b7464b0c3eebec3b9c02a9539bed16f1cbe8c73cc577e56b80e87bbef",
+   "fact": "23 个候选表 DDL 计划；无视图"
+  },
+  {
+   "path": "docs/implementation/runtime/DV-02_root_adoption.json",
+   "sha256": "d3c5480852ce403cfa76342edfbfbd1ea0e314aa02dc48dd528938a776f7b055",
+   "fact": "verdict pass；candidate db/dv_ext/manifest sha；candidate_activated=false"
+  },
+  {
+   "path": "Temp/mc_author/MC-07A/revision3/cand_views_probe.json",
+   "sha256": "32b16ac27734aaec485e9d27c4c62e73300dc3b941c8173fbf8f790e6428f518",
+   "fact": "候选库 26 对象：3 视图 + 23 表（冻结探针结果，未重跑）"
+  },
+  {
+   "path": "docs/implementation/DV-02/revision2/reconciliation.json",
+   "sha256": "ff24392472e3c8781e54707f5247d07f4d914bb29aac044afe065c9ba6fe0bd6",
+   "fact": "10 项 all_equal=true；dwd_counts orders 99441/rated 98673/bad_d04 14494/bad_max 14437/rep_lower_than_max 113"
+  },
+  {
+   "path": "docs/implementation/runtime/DV-04_root_adoption.json",
+   "sha256": "54329d3f668fbed3df8ce2dc7698a44bedf73b7b383fc3021c9712ef1b5e5302",
+   "fact": "approval_scope=original_interface_binding_and_rehearsal_deliverables；candidate_activated=false；activation_approved=false；RB-1/RB-2"
+  },
+  {
+   "path": "docs/implementation/runtime/DV-04_scoped_acceptance_boundary.json",
+   "sha256": "6234ec5fb6074ec4e7d3d2fb1a2f82b2657c2f289cfc43ff98d9a9d5c29bb48c",
+   "fact": "activation_authorized=false"
+  },
+  {
+   "path": "docs/implementation/DV-04/rehearsal/state/release_journal.json",
+   "sha256": "86a3e9297851a59526e2b4cabf10979f3dea8f3f7e0a0c3c68f3484f0e161b57",
+   "fact": "state=rolled_back epoch 3；derived_plan 18 文件（含 KB 三件）；verify.metrics.all_equal=true；verify.bindings.ok=true；plan 9 视图（7 rewrite/1 regenerate/1 follow）"
+  },
+  {
+   "path": "Temp/dv_author/DV-04/revision4/dual_binding_drill.json",
+   "sha256": "7857da6398c9385b8fbc5101db696fe848b8678c6dc54e7e28e71a7eb509c16a",
+   "fact": "双绑定演练证据（产出者记录 sha 7857da63… 相符）"
+  },
+  {
+   "path": "etl/dwd_rep_d04/dv04_binding.py",
+   "sha256": "d9fd8ca25e048bf3fe5890d1bb8219b349c12f3c87f27a81b7b2dc278b986106",
+   "fact": "rebind_kb_manifest L170：仅改 data_version / entries[].versions.data_version / m4_index_observed；正文不动"
+  },
+  {
+   "path": "etl/dwd_rep_d04/release_ext.py",
+   "sha256": "4850ee9b2185a16584bba464f8c61fef321dac6901ff4c9f76717c5178e68741",
+   "fact": "VIEWS_* L47-51；MAIN_META_TABLES L53；DERIVED_FILES L57 含 commerce_m5/kb_manifest.json、release/gate.json"
+  },
+  {
+   "path": "services/commerce_knowledge.py",
+   "sha256": "58a8c674bdd289192067f47e9720246258ad9d28ea1300e2ec00dbeae3351143",
+   "fact": "单路径 reader；KTYPES 三类；query 四重判据+body sha"
+  },
+  {
+   "path": "services/commerce_knowledge_release.py",
+   "sha256": "5b2a5379e2f422846cd468812aa4a3a3eafa1c16e6f91dd92ba2697f2e4eca4c",
+   "fact": "发布器；publish(rf=None,*,allow_create=True,force_new_seq=False)；KB_VERSION/HEADER_TAG/DATASET_NAME 模块常量"
+  },
+  {
+   "path": "scripts/knowledge/m5_build_entries.py",
+   "sha256": "9dfe41dc84b5106a225c934c4e8684289ec1848d8fd3d419f30105131c23e4dc",
+   "fact": "旧构建器（manifest.builder.sha256 相符）"
+  },
+  {
+   "path": "scripts/knowledge/m5_publish_kb.py",
+   "sha256": "e2750414c5f38e25b27df7c8bfa5c88f15b865433e69891d83821577bfaa974a",
+   "fact": "旧 CLI 8 子命令；verify-views 与 smoke 会改写受保护证据文件"
+  },
+  {
+   "path": "agent/commerce/nodes.py",
+   "sha256": "65a38b4b432a37a2779d207fa9ef2f64e5d0df7efb9e297a0a8a46b3ef884d32",
+   "fact": "kb_reload_check L140 比 kb_version/release_seq/manifest_sha256"
+  },
+  {
+   "path": "agent/commerce/planner.py",
+   "sha256": "795e39612738c06f401c1b4c782534f9d8bb24f43771d61ae8533519764227fe",
+   "fact": "_kb_block L196-202：query('method', question, top_k=3)"
+  },
+  {
+   "path": "agent/unified/specialists.py",
+   "sha256": "2836066fe9524192d14fc190fc17bd5ddca709ea2a7a732057de2ab8033299c1",
+   "fact": "_knowledge L235-241 进程级缓存；U3 受管"
+  },
+  {
+   "path": "ops/dsh/u1_gate.py",
+   "sha256": "d7474147fa61c4bddd72b39d3cb48024d290aca38885b892ff903cb7c1b7d7dd",
+   "fact": "baseline L83-97：protected 文件逐件字节断言"
+  },
+  {
+   "path": "ops/dsh/u3_gate.py",
+   "sha256": "84798a2a6211ff4af1232ba551ab3b5204dcf439511278f32f65d2facb3070a5",
+   "fact": "L49 U3 cannot release protected645；managed 12"
+  },
+  {
+   "path": "docs/implementation/runtime/U1_pre_dispatch_snapshot/manifest.json",
+   "sha256": "4966030349bb292df76c1750782f447e4ae14350c1ad00dabdee49fa9ea73da6",
+   "fact": "受保护基线 645 文件清单"
+  },
+  {
+   "path": "docs/implementation/runtime/u1_status.json",
+   "sha256": "be961469409354c3009b25b376825287453f7191396d46e31906060a5821d83e",
+   "fact": "ledger：current_source_bindings 11354"
+  },
+  {
+   "path": "docs/implementation/runtime/u3_status.json",
+   "sha256": "206811c76f385b625ea2f35914a4f84ec96d67e8839031ac881d019210d1b510",
+   "fact": "U3 受管 12 路径；batch complete=true"
+  },
+  {
+   "path": "docs/implementation/runtime/MC-07A_limited_root_adoption.json",
+   "sha256": "491f13c28189fcdd1bdf58e9a5a58375003a1517f0bfd01909f2493f16a8c936",
+   "fact": "planning_only；deferred：Exact KB old/new compatibility map 与版本钉住；no old-b1bc numeric backend inside new514 bundle"
+  },
+  {
+   "path": "docs/implementation/MC-07A/revision3/actual_interface_map.json",
+   "sha256": "838b4c326298ecff1cf86ff2284fca403ffd3debe4ba604abe51f284eec9ac8f",
+   "fact": "kb_dw_pairing 提案（未批）；cand_db_surface 无 D07 视图；entry 计数有误"
+  },
+  {
+   "path": "docs/implementation/MC-07A/revision3/metric_wiring_matrix.json",
+   "sha256": "d692b3675dbc330796fbd02a8a38834bedc14a778fe7a42664d709c250622dd3",
+   "fact": "20 指标后端：core8 8 / engine_v5 11 / m19_query 1"
+  },
+  {
+   "path": "docs/implementation/runtime/MC-07B2_scope_and_ownership.json",
+   "sha256": "99baea7c6414195e6ad3a37d05afe52ee1b68de2a72f0d2c4cac7e4c17808a53",
+   "fact": "parent_db / data_version 514…；immutable_source_witnesses 全部与现字节一致"
+  },
+  {
+   "path": "docs/implementation/runtime/DEV_V1_RELEASE_SCOPE_20261214.json",
+   "sha256": "d41056c6642214b9cdf40f6b798ca1511601161d67dc1ff6481c891169781ae4",
+   "fact": "开发机 v1.0.0 范围；DEV-DNS-01 / DEV-INTEGRATION-01 / DEV-METRICS-20 / DEV-M6 / DEV-M7-DELIVERY 均 pending"
+  },
+  {
+   "path": "docs/implementation/runtime/KB514_INVENTORY_NEXT.json",
+   "sha256": "b61251593bce1815ee4ca9bac06707b5f890bdce00c8ce191b2187c59d09d874",
+   "fact": "本任务 root 指针：planning_only、product_files_changed=false、local_release_approved=false"
+  },
+  {
+   "path": "docs/implementation/runtime/M19_ADOPTED_FACT_BINDING_V1.json",
+   "sha256": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32",
+   "fact": "M19 父库=514 候选；父 manifest sha bba39105…；非人工金标"
+  },
+  {
+   "path": "docs/implementation/runtime/MC-07B1_root_adoption.json",
+   "sha256": "4762e854c94bc1cedf95b1533ee3cc6a4f9d70965d0384902eeb24edbe1a8080",
+   "fact": "m19_query_implemented=true；candidate_catalog_registered_count=11；local_default_metric_coverage=8/20"
+  },
+  {
+   "path": "docs/implementation/reviews/M5-01_review.json",
+   "sha256": "fff998d1d63e4dfbd94d080242a0008b86bfcb355bb4defe393072f8d673828a",
+   "fact": "现 KB（seq 4）的独立复审通过记录（review-3）"
+  },
+  {
+   "path": "docs/implementation/runtime/M5-01_root_gate_release.json",
+   "sha256": "971559408d2dd9e88abe4edcb617e38712127817957d62878f3a2b50ce1bd578",
+   "fact": "root 机械放行（非作者自批）"
+  },
+  {
+   "path": "config/metrics/commerce_metric_expansion_v1.json",
+   "sha256": "ee4251e0ced7fb653ce9e0b1f11da70e5f16ef8e06368a67d5dfcf72ce361a18",
+   "fact": "M03/M05/M06；warehouse_binding 绑 514 父 manifest"
+  },
+  {
+   "path": "config/metrics/commerce_metric_expansion_v2.json",
+   "sha256": "cbca73348b28c060e2a7a11dc1522db0cff6eac3696ea434ffee9c1d217e3274",
+   "fact": "M07/M08/M09"
+  },
+  {
+   "path": "config/metrics/commerce_metric_expansion_v3.json",
+   "sha256": "7c9d8a5b649da697d9ba5fac028b53f92be440f2d92ea1a1617f6c0f20442fcf",
+   "fact": "M12/M14/M17/M20"
+  },
+  {
+   "path": "config/metrics/commerce_metric_expansion_v4.json",
+   "sha256": "51694667dd54eefd8e49314f620322f86baea703b26f6999fa4434f09f065b2e",
+   "fact": "M18；含 v1–v3 收编"
+  },
+  {
+   "path": "config/metrics/m19_implementation_contract_v1.json",
+   "sha256": "2729b705bdfc06688c856ee5e0941604bf6515a7ce6cfb842e72bcdc8aaf8972",
+   "fact": "M19 语义合同（签署时 PLANNED_NOT_BUILT）"
+  },
+  {
+   "path": "config/metrics/m19_complaint_rules_v2.json",
+   "sha256": "2127d8d5a6d0a9893a720a095d1b65bb327496a21e35a7903e510aa2dfee3250",
+   "fact": "M19 规则 v2（非人工金标）"
+  },
+  {
+   "path": "services/sql/m4_review_evidence_v2.sql",
+   "sha256": "14e6446511885560a325ca040499efabd980cd31f42470f93edf9761002ba152",
+   "fact": "FROM {TARGET_DB}.dwd_fact_review；注释：数据版本变化须重装（fail-closed）"
+  },
+  {
+   "path": "services/sql/d07_category_monthly.sql",
+   "sha256": "c424b0f005c165fd19d14d41ae9bcd2a684bb5bef9550964d6177de1b54da14e",
+   "fact": "D07 M11 月表模板（DV-04 regenerate 类）"
+  },
+  {
+   "path": "docs/implementation/runtime/u1_plan_revisions/HANDOFF_before_U1_plan.md",
+   "sha256": "f61bea9c03236048aff5bffba18b389574394bc9a9d296bf59972fb93c26737c",
+   "fact": "L58：RAG 六类目标库 Schema_KB/Metrics_KB/Business_KB/Analysis_KB/Reviews_KB/Reports_KB"
+  }
+ ]
+}

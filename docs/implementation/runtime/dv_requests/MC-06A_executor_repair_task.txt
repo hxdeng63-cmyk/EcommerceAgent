@@ -1,0 +1,20 @@
+你是同一原生DSH-pro，MC06A revision2代码修复，下一actual18（末尾绑定）。这次是root送审前拒收：Flash27尚未派发，不能把它说成独立审批失败。作者17已完成规则模块/真实只读dry-run和计划，但cmd_execute在grant校验后无条件抛execute_not_authorized_this_round，cmd_verify在表存在时返回BUILT_VERIFICATION_NOT_IMPLEMENTED_THIS_ROUND。原任务要求“实现代码但本轮不执行真写”，不是保留占位代码。现在把代码真正做完，并用受控FakeDb测试可达路径；本轮真实Doris写入仍严格禁止，不存在执行grant。
+
+所有权：只可演进末尾归档的m19_rules.py、m19_rules_build.py、test_m19_rules_build.py三文件（允许补父版本验证/执行协议，不得改冻结规则业务语义）；可新增专用新模块/新测试；仅新增docs/implementation/MC-06A/revision2/**和Temp/mc_author/MC-06A/revision2/**。原engine/catalog/cli/__init__、四版catalog、旧67测试、两个新config文件（含规则物理SHA2127d8d5…）、首轮39工件/报告/计划/日志/事务研究字节保持，三指定路径以旧字节见证满足历史签名。禁止DDL/DML/实际建库表/导入/GRANT/active/KB/网络修改/服务重启/重嵌、git commit/push。
+
+1. execute必须有完整实现，不再无条件抛“本轮占位”。真实CLI缺/错root grant继续在factory前拒绝；受控mock授权+FakeDb应能走完整CREATE/INSERT计划执行、事务观测与验证/状态路径。测试只能fake，不创建真实临时表，不创造全局测试后门/--skip-auth。未来只有root后续MC06B有效执行grant才可真写，本轮shell绝不运行有真写副作用命令。
+- grant绑定物理plan文件SHA与canonical计划SHA边界（两者明确分列）、完整代码SHA map（两个产品模块而非只builder）、规则SHA/实施契约、父db/DV/实际manifest字节+内容、精确derived_db/table/run、允许statement顺序/SQL SHA与绑定；写时不接受任意SQL/换目标。root authority/阶段/allow_database_mutation应明确，不接受仅自报匹配字段就自授写权限的文件（OS所有者不作为威胁模型，但离线执行入口需明确受root后续grant而非本阶段scope授权）。
+- 源/目标身份三方校验，不只给输出贴dataVersion：实际父manifest文件SHA与db/DV内容==已签期望==新实施契约/plan；原候选只读，DDL/DML仅精确派生目标，不能弱化MetricEngine的SELECT-only守卫或注册Agent通用写工具。
+- run_id按已声明12hex校验；原0mc06a000002不是hex，保留原件，新的真实dryrun用新合法run。所有plan/grant/输出/journal路径按workspace白名单核验，禁止任意目录/路径穿越（新负向fixture改放本阶段Temp，旧新11测试中的OS temp路径若不再符合安全契约，可在已归档授权test文件内修正用例位置/准确错误码，不通过改断言掩盖缺陷）。
+
+2. verify表存在路径必须完整只读实现，不能NOT_IMPLEMENTED。根据plan中的全部expected：rows/keys/8主题/June/完整key-theme-source规范hash/行级source+rule+run+父DV+manifest一致性；实际事务状态必须支持VISIBLE/PREPARE/COMMITTED/ABORTED/unknown分支，UNKNOWN不能仅凭表存在/行数相等就READY；READY后不能重导或修改同表，未ready同输入可恢复，新规则新run新表。完整journal事件/manifest发布路径实现，模拟状态注明FakeDb，不假称真实故障恢复已测。目标未建真实verify仍NOT_BUILT。
+- 冻结dry-run输入计划/证据与未来执行输出隔离：后续执行用新journal/READY目录（由后续grant绑定），不能因复用本阶段plan而覆盖/追加已签的MC06A旧日志/plan/manifest。若有当前状态指针，与不可变事件证据区分；失败保留。
+
+3. 针对性证据，不重跑旧67全家。新增/修正本阶段11用例与新执行/验证测试：模拟合法授权走到FakeDb记录的实际计划语句（非只测试拒绝）；无/错grant/plan/代码/规则/父身份/目标/不合法run/path/READY再写具体拒绝码与factory0；模拟VISIBLE成功、COMMITTED尚未可见、ABORTED、unknown、数据/rowset/行级版本错等不能READY，目标缺失NOT_BUILT。read-only verify不发任何写语句。真实只读dry-run复核代码/SQL等价与5391/5079/full40968/June1428/139/147、rowset hash应仍17979475d27d314bea305b29cc510afc977ffa397e3cbdb07e73b79b116f222d（规则/父数据未变）；新合法run与新代码生成新完整计划+物理/canonical hash。不要再全组重复扫描因纯fixture/输出收集错误而引发，失败attempt保留。
+
+已有Doris版本doris-4.1.5-release-917b20be838与官方INSERT/SHOW TRANSACTION研究按SHA引用；需接口补核只读做，文档口径/模拟/未来真实执行故障继续分列。原code report“78/78（旧67+新11）”意味着旧67曾重跑，报告复用声明要准确，不把重复执行算新覆盖。
+
+报告revision2/execution_report.json/.md、evidence_manifest/source freeze、实际API/CLI命令、真实只读新计划和rowset数据、受控正向/负向与状态事件证据，逐条root预检问题闭合。真实producer/provider/model/actual18/ready_for_review/stopped_writing/blocking_findings；m19_implemented=false/m19_ddl_executed=false/database_write_grant_issued=false，signed新增候选11、开发机入口8/20、production_deployment_required=false、local_release_approved=false。写完停写；同Flash下一actual27首次独立审可执行代码/计划后root才发真实执行grant，不再把代码占位当本阶段交付完成。
+
+root预检拒收docs/implementation/runtime/MC-06A_pre_review_root_rejection.json SHA256=480c10498746817510ceb8acccd086eb76a5ba4f00da85da8e4d081bc190ad1a；三路径旧字节授权docs/implementation/runtime/MC-06A_revision2_source/manifest.json SHA256=98fbb1b3616256032814898e1613f70d169fb929d44d0d0086a43dffbba51e1e。
+作者session-5cb03aa6-a334-4544-8668-8f3db16b5a6b下一实际18；同Flashsession-a736fbed-11fa-490d-840c-f36d37b3afa3CLOSED26（从未派发MC06A审查），修后下一27首次独立审。

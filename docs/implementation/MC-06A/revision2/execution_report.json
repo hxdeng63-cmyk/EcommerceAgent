@@ -1,0 +1,82 @@
+{
+ "stage": "MC-06A",
+ "revision": 2,
+ "title": "MC-06A revision2：root 送审前三 findings 闭合——execute/verify 完整实现（FakeDb 全路径验证；零真实写入）",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 18,
+  "basis": "本会话第 18 个实际回合（…MC-06A=17；本轮=18）。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "gate": {
+  "pre_review_rejection": "docs/implementation/runtime/MC-06A_pre_review_root_rejection.json（480c1049… 复验一致——root 送审前拒收，Flash27 从未派发，非独立审批失败）",
+  "source_authorization": "docs/implementation/runtime/MC-06A_revision2_source/manifest.json（98fbb1b3… 复验一致——三路径旧字节授权演进：m19_rules.py/m19_rules_build.py/test_m19_rules_build.py）",
+  "originals_unchanged": "engine/catalog/cli/__init__、四版 catalog、旧 67 测试、两个 config（规则物理 SHA 2127d8d5… 字节保持）、首轮 39 工件/报告/计划(0mc06a000002 原件含非 hex run 保留)/日志/事务研究——全部原字节"
+ },
+ "finding_dispositions": {
+  "MC06A-PF-1_execute_full_implementation": {
+    "fix": "cmd_execute 完整实现：grant 校验（authority root/stage MC-06B/allow_database_mutation 三元组+plan_file_sha256 与 plan_sha256_canonical 分列+**双模块 code_sha256_map**+规则 SHA+实施契约 SHA+父 db/DV/manifest+精确 derived_db/table/run/label+语句顺序+SQL SHA map）→父身份三方校验（实际 manifest 文件字节+内容 db/DV==已签期望==plan）→READY 不可变检查→事务预检（VISIBLE=可恢复跳过 INSERT）→按序执行真实计划语句→SHOW TRANSACTION 按 label 观测→仅 VISIBLE 进完整验证→READY manifest 发布。占位 raise 已删除",
+    "grant_authority_note": "字段匹配不构成授权本身——三元组+root 签发行为共同构成；本阶段 database_write_grant_issued=false：真实 CLI 无 grant 仍建连接前拒（实测 exit 2）",
+    "no_backdoor": "DI 仅函数参数 _connect_fn（测试注入）；无全局后门/无 --skip-auth；MetricEngine SELECT-only 守卫未触碰；未注册 Agent 通用写工具"
+  },
+  "MC06A-PF-2_verify_full_implementation": {
+    "fix": "完整只读验证：行数/8 主题（**零值主题补零对齐**——产品真实缺陷修复：GROUP BY 不产生零行主题）/绑定唯一/rowset 规范 hash+去重键/June labelled+pairs/事务状态分支（仅 VISIBLE 可 READY；COMMITTED=NOT_READY rc5；ABORTED=FAILED rc4；PREPARE/NONE 同拒）——表存在≠READY；verify 模式全程零写语句（FakeDb 断言）；NOT_BUILT 目标缺失如实返回；READY 发布后 ready_<run>.json 不可变、verify 侧发现已 READY 不重复发布"
+  },
+  "MC06A-PF-3_guards": {
+    "run_id": "严格 ^[0-9a-f]{12}$（_load_plan+dry_run+CLI 三处）——历史 0mc06a000002 非 hex 原件保留并作负向 fixture 复现；本轮真实 dry-run 用合法 0a06c0ffee12",
+    "path": "_safe_ws_path workspace 白名单（plan/grant 限 REPO 内；journal/out 限本阶段 Temp 根）——穿越 ../ 拒（负向实测 path_not_in_workspace）",
+    "journal_vs_evidence": "journal.jsonl append-only（事件流）；ready_<run>.json 独立不可变 manifest；verify_<run>.json 结果文件；首轮 MC06A 旧日志/计划/manifest 未追加未覆盖（本轮 journal 在 revision2/journal 新目录）"
+  }
+ },
+ "real_readonly_dryrun": {
+  "run_id": "0a06c0ffee12（合法 12 hex）",
+  "results": "full 40968/5079/**5391**；June 1428/139/**147**（root 52c69545 权威基线全中）；SQL/Python 8 主题等价 true",
+  "invariants": "rowset_hash=**17979475d27d314bea305b29cc510afc977ffa397e3cbdb07e73b79b116f222d**（与首轮一致——规则/父数据未变的不变量复验）；真实 Doris 4.1.5 与官方事务研究按首轮 SHA 引用未改",
+  "plan": {"file": "Temp/mc_author/MC-06A/revision2/m19_execution_plan_0a06c0ffee12.json",
+            "plan_sha256_canonical": "b2cf2759dc13f456c095dbb4bd76512a936dd7e8c3d225ad6930e7fdfff0cf67",
+            "target": "commerce_dw_cand_g514423729791_m19v1.dwd_rt_rc2_0a06c0ffee12",
+            "grant_requirements": "计划内嵌 grant 需求清单（含 authority/stage/allow_database_mutation）"},
+  "verify": "NOT_BUILT（真实目标未建——如实）",
+  "execute_negative": "无 grant → refused execute_requires_grant exit 2（零触库）"
+ },
+ "tests": {
+  "count": "94/94（旧 67 未改+新文件 27：规则等价/语义/CLI 负向/FakeDb 完整执行路径）",
+  "fake_db_statement": "FakeDb=受控内存假库（canned 行集+可配置事务状态）——非真实 Doris/非已建事实；正向走 build_plan 产生的真实计划语句（结构/顺序/SHA 与生产一致）",
+  "coverage": ["合法授权→VISIBLE→全链 READY（语句序/journal 事件链/manifest 发布）", "COMMITTED→NOT_READY rc5", "ABORTED→FAILED rc4", "PREPARE(unknown)→拒 READY", "rowset 错→FAILED", "READY 重写拒（ready_immutable_no_rewrite）", "VISIBLE 恢复跳过 INSERT", "NOT_BUILT+零写", "verify 只读零写", "run_id mismatch/非 hex/父身份/路径穿越/grant 三元组/错 code map/错 plan SHA——全部具体错误码+连接前"],
+  "fixture_location": "负向 fixture 统一 Temp/mc_author/MC-06A/revision2/testfixtures（旧 OS temp 用例已在授权测试文件内修正——非改断言掩盖）"
+ },
+ "process_defects_fixed": [
+  "FakeDb 两处解析缺陷（[(x),] 元组括号坑→裸 int；两段限定表名取 split[1] 应为 [3]）",
+  "**产品真实缺陷**：verify 主题比对未补零对齐（GROUP BY 无零行主题——真实执行亦会误判失败）——产品侧修复+测试锁定",
+  "测试 grant fixture 路径回退逻辑错误；make_fixture_plan 生成文件名与引用名不一致",
+  "直调 cmd_execute 的 Refused 捕获统一到测试 helper"
+ ],
+ "reuse_accuracy_note": "首轮报告『78/78（旧67+新11）』的旧 67 确曾整组重跑——本轮如实声明：本轮 94/94 为本模块全套一次执行（新旧合并计数）；M18/67 的既有真实值证据按 SHA 复用未重跑业务查询",
+ "coverage": {
+  "m19_implemented": false,
+  "m19_ddl_executed": false,
+  "database_write_grant_issued": false,
+  "signed_candidate_metrics_unchanged": 11,
+  "local_default_metric_coverage": "8/20",
+  "legacy_production_metric_coverage": "8/20",
+  "production_deployment_required": false,
+  "integration_pending": true,
+  "local_release_approved": false,
+  "activation_approved": false,
+  "full_project_complete": false
+ },
+ "scope_compliance": {
+  "changed": ["services/commerce_metric_expansion/{m19_rules.py（仅微调：无业务语义变化——SQL 谓词空 alias 形态已在首轮完成；本轮零改动确认}, m19_rules_build.py（全量重写：完整 execute/verify/守卫）", "tests/commerce_metric_expansion/test_m19_rules_build.py（重写扩充 27 用例+fixture 迁移）", "docs/implementation/MC-06A/revision2/**", "Temp/mc_author/MC-06A/revision2/**"],
+  "not_changed": ["首轮 39 工件/两 config（规则 SHA 复验 2127d8d5…）/旧计划 0mc06a000002/journal/事务研究（原字节）", "Doris/KB/active/GRANT/网络（零写零重启）；未 git commit/push"],
+  "others_changes_untouched": true
+ },
+ "blocking_findings": [],
+ "evidence_manifest": "docs/implementation/MC-06A/revision2/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停；同 Flash 下一 actual27 **首次**独立审可执行代码/计划；root 发真实执行 grant（MC-06B）后才真写——本阶段零数据库写入保持。"
+}

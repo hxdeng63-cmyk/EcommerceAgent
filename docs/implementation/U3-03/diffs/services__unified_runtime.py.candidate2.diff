@@ -1,0 +1,63 @@
+--- candidate1/services/unified_runtime.py
++++ services/unified_runtime.py
+@@ -1305,6 +1305,14 @@
+             out["model_narrative_draft"] = _draft or None
+             _summary_text = str(resp["sections"]["main_agent_text"]["narrative"] or "")
+-            out["answer"] = (_append_citation_footer(_summary_text, out.get("sources") or [])
+-                             if out.get("sources") else _summary_text)
++            _text = _summary_text
++            if out.get("sources") or mixed_parts:
++                # U3-03 候选2：混合问题必须回答研究子问题——可读研究事实段
++                _failed = any((mp or {}).get("evidence_ok") is False for mp in (mixed_parts or []))
++                _facts, _n = _research_facts_section(out.get("sources") or [], parts_failed=_failed)
++                _text = _text + _facts
++                out["research_facts"] = {"sources_shown": _n, "parts_failed": _failed,
++                                         "sources_total": len(out.get("sources") or [])}
++            out["answer"] = (_append_citation_footer(_text, out.get("sources") or [])
++                             if out.get("sources") else _text)
+             out["answer_is_deterministic_delivery_summary"] = True
+         if projection_info is not None:
+@@ -1519,2 +1527,43 @@
+         except Exception:  # noqa: BLE001 — 收尾尽力而为
+             pass
++
++
++def _research_facts_section(sources: list, *, parts_failed: bool = False) -> tuple:
++    """U3-03 候选2：由研究子层已验证的结构化来源确定性生成可读背景事实段（不发布父
++    模型草稿；不扩大经营数字白名单——本段在 guard 之后追加，仅含来源自带字段）。
++    - local_verified：发布方、URL 或本地 doc_id、event_period、发布时间、事实值与局限；
++      回顾性资料显式标注「非同期」；
++    - web：标题/URL；无发布日期者标注「不作同期依据」；
++    - 公开资料标注「非平台数据口径」；与经营数字相互独立、不作因果结论；
++    - 无来源或分部失败如实写明，不把研究未交付说成成功。"""
++    lines = ["", "【背景与研究事实（研究子层已核来源；公开资料，非平台数据口径；"
++              "与上述经营数字相互独立，仅作同期背景，不作因果结论）】"]
++    shown = 0
++    for s in (sources or [])[:6]:
++        if not isinstance(s, dict):
++            continue
++        if s.get("kind") == "local_verified":
++            shown += 1
++            ident = (f"来源 {s.get('original_url') or s.get('archive_url')}"
++                     if (s.get("original_url") or s.get("archive_url"))
++                     else f"本地已核文档 doc_id={s.get('doc_id')}")
++            lim = str(s.get("limitations") or "")
++            period = str(s.get("event_period") or "未标注事件期")
++            era = "（回顾性资料，非同期）" if ("回顾" in lim or "回顾" in period) else ""
++            lines.append(f"- {(s.get('publisher') or s.get('doc_id') or '已核来源')}｜{ident}｜"
++                         f"事件期 {period}｜发布 {s.get('published_at') or '未标注'}{era}")
++            for f in (s.get("facts") or [])[:3]:
++                if isinstance(f, dict):
++                    lines.append(f"  · {f.get('fact')}：{f.get('value')} {f.get('unit') or ''}".rstrip())
++            if lim:
++                lines.append(f"  · 局限：{lim[:160]}")
++        elif s.get("kind") == "web":
++            shown += 1
++            d = s.get("published_date")
++            lines.append(f"- 网页《{(s.get('title') or '')[:60]}》｜{s.get('url')}｜"
++                         + (f"发布日期 {d}" if d else "无发布日期（不作同期依据）"))
++    if shown == 0:
++        lines.append("- 研究分部本轮未返回可核的结构化来源。")
++    if parts_failed:
++        lines.append("- 部分研究分部未交付可核来源（见分部结果），以上背景不完整。")
++    return "\n".join(lines), shown

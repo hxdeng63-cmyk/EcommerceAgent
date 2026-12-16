@@ -1,0 +1,148 @@
+{
+ "review_id": "U1-01-pre-review-1",
+ "verdict": "fail",
+ "stage": "U1-01",
+ "review_kind": "technical pre-review before formal prepare-review (report lacks changed_files; formal gate cannot run yet)",
+ "reviewer_session": "session-39801f0a-6649-41a9-829c-9761c8871f5c",
+ "reviewer_tier": "flash",
+ "actual_review_turn": 5,
+ "turn_boundary_evidence": "turnBoundary={openTurnStartSeq=762, lastTurn=5} (measured)",
+ "executor_session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+ "executor_closed_turn": 3,
+ "execution_report": "docs/implementation/U1-01/execution_report.json",
+ "execution_report_sha256": "9f5996a2cb435ce9de150c4b5ca75b140134a06661d435866f79fa276f267abd",
+ "source_snapshot": "docs/implementation/runtime/U1-01_pre_review_source_snapshot/manifest.json",
+ "source_snapshot_sha256": "363da219718500b3a2474f3882bb270e940de88244e7e4130a57dd0e0f5d26bc",
+ "root_findings_disposition": [
+  {
+   "id": "ROOT-U1-01-WORKER-CLOSURE",
+   "disposition": "CONFIRMED_real_defect",
+   "evidence": "probe1 exit 0: window (sweep settled, _finish blocked by gate) future.done=False, finish_blocked=True, dispatcher_released=True reason=execution_settled, available_slots=2/2; second-conversation task dispatched AND entered runner while t1 Worker unfinished; after gate release future completed (sanity)",
+   "mechanism": "observed_runner finally sets runner_exited inside Worker pool thread BEFORE frozen CommerceWorker._finish (checkpoint reopen/write), conn.close and future completion; PermitReleaseRule.may_release(awaiting_clarification, True)=True so sweep releases early",
+   "gate_violation": "root supplement explicitly requires real Worker/future closure observation; old C0 predicate truth tables cannot substitute new production wiring"
+  },
+  {
+   "id": "ROOT-U1-01-SUBMIT-DURABILITY",
+   "disposition": "CONFIRMED_real_defect",
+   "evidence": "probe2 exit 0: (a) real worker.submit committed task_created event then instance-level _pool_submit raised -> durable row stays queued when only polling store (no compensation outside wait_settled test helper); dispatcher safe-released slot with submit_error recorded; (b) process-local BrokenWorker.start raising inside _worker_handle (call is OUTSIDE try): admitted slot leaked (available_slots=1, observation released=False, scheduler_error logged)",
+   "t10_gap": "author T10 uses submit_hook wrapping whole worker.submit -> raises BEFORE submit_created commit; mid-flight failure after event commit was not covered by author evidence"
+  },
+  {
+   "id": "ROOT-U1-01-CANCEL-RACE",
+   "disposition": "REFUTED_with_evidence",
+   "evidence": "probe3b exit 0 scenario A: snapshot=queued, real store advanced queued->running inside window, REAL cancel_terminal returned True (frozen _TRANSITIONS allows cancelled from running), applied=True, durable cancelled; scenario B: False occurs only against already-terminal state (succeeded) = benign no-op",
+   "note": "original probe3 run (exit 1) preserved unmodified: its failing assertions encoded root premise, which the evidence disproves; frozen commerce_tx.py docstring claiming False=picked-up-running is stale (documentation-only note, frozen file not modified)"
+  },
+  {
+   "id": "ROOT-U1-01-REPORT-SCHEMA",
+   "disposition": "CONFIRMED_record_gap",
+   "evidence": "mechanical check: report top-level keys include deliverables/probes_and_evidence but changed_files absent; ready_for_review=true",
+   "impact": "formal prepare-review gate cannot run until author adds changed_files with current SHAs"
+  }
+ ],
+ "blocking_findings": [
+  {
+   "id": "U1-01-PRE-B1",
+   "title": "permit released before frozen Worker truly finishes (future pending, _finish/conn close outstanding)",
+   "fix_direction": "observe real Worker/future closure (per-task future or worker-quiescence signal) in the new module and require it before release; do not modify frozen Worker sources"
+  },
+  {
+   "id": "U1-01-PRE-B2",
+   "title": "mid-flight submit failure leaves durable queued forever (compensation only in wait_settled test helper); _worker_handle outside try leaks admitted slot on worker start failure",
+   "fix_direction": "compensate inside the dispatcher submit path (mark interrupted on pool-submit failure after event commit); move handle construction/start inside the protected path or add equivalent safe-release"
+  }
+ ],
+ "non_blocking_findings": [
+  {
+   "id": "U1-01-PRE-N1",
+   "title": "frozen commerce_tx.cancel_terminal docstring stale vs actual transition table (documentation only, frozen file, not modified)"
+  },
+  {
+   "id": "U1-01-PRE-N2",
+   "title": "root CANCEL-RACE premise refuted; no request_cancel fallback needed for the stated interleaving; retained here so the negative finding is answered, not deleted"
+  },
+  {
+   "id": "U1-01-PRE-N3",
+   "title": "evidence coverage scope: author 27 fixture checks (T1-T10) verify within their actual coverage only; real-bridge success R1 (real LLM+SQL per author report, not re-run by reviewer) bound by evidence SHAs; N1-N4/N6 remain U1-02 scope"
+  }
+ ],
+ "verified_facts": [
+  "snapshot 13/13 files: live == archived copy == declared SHA (three-way verified)",
+  "executor CLOSED turn3 (projection) and report 9f5996a2 recomputed from disk",
+  "dedup single authority intact: adapter uses TaskStore.create_or_reuse only, canonical_request_hash documented/used as body_hash input, no second dedup path (code read); T1/T2/T8 cover ownership/reuse/rejection within author evidence",
+  "dispatcher capacity is hard-locked to contract GLOBAL_GRAPH_CAPACITY (constructor rejects other values, code read)",
+  "author classification honest: 4 graph attempts / 3 succeeded / 2 evidence-complete; F5/F6 retained in denominator; my probes this turn are 100 percent fixture (process-local classes/wrappers, explicit), zero business LLM/SQL/RAG/network",
+  "U1-00 approved sources untouched by U1-01 work: contract.py still 7e4b per U1-01 supplement requirement of direct import (verified in imports of all three new modules)",
+  "N5/ownership/scheduling verified this turn at code+evidence level; U1-02 production budget/parent-child ToolPolicy NOT in this stage scope"
+ ],
+ "fingerprints": {
+  "services/unified_tasks.py": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a",
+  "services/unified_dispatcher.py": "c6335026aca26b2de52c6ae383dcc2f54296f370665feb753ebc2a6719d1e820",
+  "services/unified_commerce_adapter.py": "0c8a0ebf1f6b7b2b9efbb4cea0f0b2d437cc4cbd372e2b8e90e37b7c04eb5310",
+  "docs/implementation/U1-01/probes/probe_u1_01_core.py": "c9815510bd9481835e7c75a759c8bb9cbb2c9854921c9af35c913b808487fb0f",
+  "docs/implementation/U1-01/probes/probe_u1_01_real_bridge.py": "2d9912e495a2179475d18faafd0bdfe4fce5fb2ddb0c29cfc6de1d23809beea4",
+  "docs/implementation/U1-01/probes/evidence/core_result.json": "b342c5ae7c6b9a1ff662d02b81d41c1fd7af83376e2a85fd8adb252d87da5b59",
+  "docs/implementation/U1-01/probes/evidence/real_bridge_result.json": "626ae2bf5c353cf74758ef6d7bfc6cdc20dfcb1e6357739ed3f5663b7fca2a66",
+  "docs/implementation/U1-01/probes/evidence/real_bridge_artifacts/ct_10420614167e4e4b_report.json": "014a6ae7a66668650f5772b4574820b1e25f02ff1adf649747c0ef2502e250fe",
+  "docs/implementation/U1-01/probes/evidence/real_bridge_artifacts/ct_10420614167e4e4b_report.md": "fbc274012a1fc70e5f3081e3e5e8e406097ed83480a9759ec3c3bfdbd07a2529",
+  "docs/implementation/U1-01/probes/evidence/real_bridge_artifacts/ct_10420614167e4e4b_plan.json": "08ec03669561a56ee7d3911b6d92b8ca5501d7e587b77b7a211ad5ab36f87c11",
+  "docs/implementation/U1-01/probes/evidence/real_bridge_artifacts/ct_10420614167e4e4b_decision.json": "36ee9c5919c91724d5fe556551d613539caa83ccd1841d571fc6433db99cfd50",
+  "docs/implementation/U1-01/execution_report.json": "9f5996a2cb435ce9de150c4b5ca75b140134a06661d435866f79fa276f267abd",
+  "docs/implementation/U1-01/execution_report.md": "456ca02d8013cebbad8aa9d9d96b0e6e9d4465a0f7ef9936f018c071d8c44cb7",
+  "docs/implementation/runtime/u1_requests/U1-01_root_dispatch_supplement.txt": "bdec33e6974f9a068381f51a17ff1902f6c494704d94b0d2f47264ecdcfb38dd",
+  "docs/implementation/runtime/U1-01_root_pre_review_findings.json": "3b336a1b8cfc9636858e0d1dc5a0abdebe0f6d6fea045c86c50c2f32e6c40c5c",
+  "docs/implementation/runtime/U1-01_support_findings_adoption.json": "788c49563c8b7e4829d8593ee1b92effcbe5740d169a401b67eaa319de6627b0",
+  "Temp/u1_support/U1-01/support_findings.json": "930aaf52a567c89c8078aea8da4d61a94f65b1f93524ea2768995c5cefadf842",
+  "Temp/u1_review_recovery/U1-01/pre_review1/probe1_worker_closure.py": "3bbf659e4b92a67623f9e4098ebc443e493c4e736033d0e0fe6d9aeabda8acc1",
+  "Temp/u1_review_recovery/U1-01/pre_review1/probe2_submit_durability.py": "5a045c4ca96ab3fcd266dd814c04d6f1d81a804621726c8c9cfe0c88c95f3a20",
+  "Temp/u1_review_recovery/U1-01/pre_review1/probe3_cancel_race.py": "a234ec34e272c92a7596d577edf918abdd6e0ca2f73972cb4f71b348e9fea2f0",
+  "Temp/u1_review_recovery/U1-01/pre_review1/probe3b_cancel_race.py": "f3a10c55779e7d2e26099dccd04f2620459bb1ecdb960a1a1287d527f2b92515",
+  "Temp/u1_review_recovery/U1-01/pre_review1/evidence/probe1_worker_closure_result.json": "c08bcd6962e7aa7183a1d67efdbe9f54aea3ee68a699491b7e4999028ec690e2",
+  "Temp/u1_review_recovery/U1-01/pre_review1/evidence/probe2_submit_durability_result.json": "90ed26b929b32b48c6afdc41621b6d4f0984c7b1d876f4530a183a3a0a5584e4",
+  "Temp/u1_review_recovery/U1-01/pre_review1/evidence/probe3_cancel_race_result.json": "d5ebcb99a8b928f6293420a69b9647f69a4a746342006b2f31ace68bd27002e2",
+  "Temp/u1_review_recovery/U1-01/pre_review1/evidence/probe3b_cancel_race_result.json": "d31afcad444642f96253c24adf0e12339311d3b1d04406407096ce69a2ca24c6",
+  "Temp/u1_review_recovery/U1-01/pre_review1/evidence/snapshot_verify_result.json": "54cf131b30f1084678e0718a3b864c2052cd1d7bb34a56f99d08eecf81f2b032"
+ },
+ "independent_commands_and_results": [
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-01/pre_review1/verify_snapshot.py",
+   "exit": 0,
+   "result": "13/13 three-way SHA match"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-01/pre_review1/probe1_worker_closure.py",
+   "exit": 0,
+   "result": "premature_release_confirmed=true (3 checks ok; fixture subclass blocking _finish)"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-01/pre_review1/probe1_worker_closure.py (first run, probe timing bug)",
+   "exit": 1,
+   "result": "window read too early (my probe bug, not product); kept in turn record; fixed and rerun"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-01/pre_review1/probe2_submit_durability.py",
+   "exit": 0,
+   "result": "6 checks ok: durable queued stuck + safe-release recorded; slot leak on start failure"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-01/pre_review1/probe3_cancel_race.py",
+   "exit": 1,
+   "result": "ORIGINAL FAILURE PRESERVED: assertions encoded root premise; disproved by probe3b"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-01/pre_review1/probe3b_cancel_race.py",
+   "exit": 0,
+   "result": "6 checks ok: A refutes root premise (applied=True from running); B shows False only vs terminal (benign)"
+  }
+ ],
+ "limitations": [
+  "technical pre-review only: no U1-01_review pointer, no stage pass written",
+  "author report not modified despite missing changed_files (author must fix); 27 fixture checks and real-bridge success counted only within actual evidence coverage",
+  "my probes are process-local fixtures (ControlledWorker subclass, instance-level _pool_submit/cancel_terminal wrappers, BrokenWorker); no global monkeypatch, no frozen-source edits, all gates released in finally",
+  "U1-02 scope (production budget, parent-child ToolPolicy, planner injection wiring) not judged here",
+  "first probe1 run had a reviewer-side timing bug (window read before sweep cycle); raw first-run stdout was overwritten by the corrected rerun in the same filename; the turn record retains this disclosure"
+ ],
+ "review_outcome_note": "Technical pre-review verdict FAIL with 2 code blocking findings + 1 record blocking gap; root observation on CANCEL-RACE refuted by evidence. A must repair in its own context; re-review happens in this same reviewer session per dispatch.",
+ "written_at_local": "2026-12-07T10:37:35+08:00",
+ "reviewer_closing": "Reviewer C - session-39801f0a-6649-41a9-829c-9761c8871f5c - flash - actual_review_turn=5 - writing stops, actual turn ends"
+}

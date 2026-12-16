@@ -1,0 +1,321 @@
+{
+ "registry_version": "m4-schema-registry-v2",
+ "captured_at": "2026-12-04T12:59:40+08:00",
+ "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+ "captured_physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+ "gate_state_at_capture": "open",
+ "m4_index_version": "m4-index-not-loaded",
+ "v2_addendum": "root 显式授权的版本化新增：v1 三视图/契约/注册表/02 客户端字节不动；新增 m4_v_review_evidence_v2（13 列兼容 + text_data_version/sanitized_version/index_dataset_id；无文本 NULL）+ M4 app 仅新增该视图 SELECT",
+ "endpoint_policy": "v2 白名单=3 旧视图 + m4_v_review_evidence_v2；operator_write 元数据表 2 张；基表/候选库/原 D7 端点拒绝；候选物理库经视图内指针派生访问",
+ "migration_evidence": "docs/implementation/M4-03/m4_v2_view_migration.json",
+ "entries": [
+  {
+   "view": "m4_v_category_member",
+   "fq_name": "commerce_dw.m4_v_category_member",
+   "kind": "view",
+   "columns": [
+    {
+     "name": "order_id",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "category",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "translated_flag",
+     "type": "tinyint"
+    }
+   ],
+   "definition_sha256": "4fc0c65df96ed8b86a634559656459c89dbb9d2de9c57a9d1033761093dbef96",
+   "definition_bytes": 481,
+   "m4_role": "category_member_exists_dedup"
+  },
+  {
+   "view": "m4_v_order_scope",
+   "fq_name": "commerce_dw.m4_v_order_scope",
+   "kind": "view",
+   "columns": [
+    {
+     "name": "order_id",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "customer_state",
+     "type": "varchar(8)"
+    },
+    {
+     "name": "order_status",
+     "type": "varchar(32)"
+    },
+    {
+     "name": "is_delivered",
+     "type": "tinyint"
+    },
+    {
+     "name": "purchase_ts",
+     "type": "datetime"
+    },
+    {
+     "name": "purchase_ym",
+     "type": "varchar(65533)"
+    },
+    {
+     "name": "delivered_date",
+     "type": "date"
+    },
+    {
+     "name": "estimated_date",
+     "type": "date"
+    },
+    {
+     "name": "delivered_actual_present",
+     "type": "tinyint"
+    },
+    {
+     "name": "rep_review_score_d04",
+     "type": "int"
+    },
+    {
+     "name": "score_rated",
+     "type": "tinyint"
+    },
+    {
+     "name": "rep_review_score_dwd_max",
+     "type": "double"
+    },
+    {
+     "name": "m13_eligible",
+     "type": "tinyint"
+    },
+    {
+     "name": "late_group",
+     "type": "text"
+    },
+    {
+     "name": "late_flag_dwd",
+     "type": "tinyint"
+    },
+    {
+     "name": "delivery_duration_days",
+     "type": "int"
+    },
+    {
+     "name": "m13_excluded_reason",
+     "type": "varchar(32)"
+    }
+   ],
+   "definition_sha256": "7b1a62ddec8bea4f76384c1de58a097da15a4e23d526ab7ae4548f394a1bfac8",
+   "definition_bytes": 4920,
+   "m4_role": "m16_m13_m15_order_scope"
+  },
+  {
+   "view": "m4_v_review_evidence",
+   "fq_name": "commerce_dw.m4_v_review_evidence",
+   "kind": "view",
+   "columns": [
+    {
+     "name": "review_key",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "review_id",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "order_id",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "review_score",
+     "type": "int"
+    },
+    {
+     "name": "review_creation_date",
+     "type": "datetime"
+    },
+    {
+     "name": "review_answer_timestamp",
+     "type": "datetime"
+    },
+    {
+     "name": "index_doc_id",
+     "type": "varchar(128)"
+    },
+    {
+     "name": "index_chunk_id",
+     "type": "varchar(128)"
+    },
+    {
+     "name": "index_version",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "index_data_version",
+     "type": "varchar(128)"
+    },
+    {
+     "name": "sanitized_text",
+     "type": "text"
+    },
+    {
+     "name": "index_ready",
+     "type": "tinyint"
+    },
+    {
+     "name": "text_ready",
+     "type": "tinyint"
+    }
+   ],
+   "definition_sha256": "2ad1353ef6c017a3e0b7181448a9ab9df6bda37e1ca9707d81af67464d52a26f",
+   "definition_bytes": 1740,
+   "m4_role": "review_key_evidence_v1_unmodified_02"
+  },
+  {
+   "view": "m4_v_review_evidence_v2",
+   "fq_name": "commerce_dw.m4_v_review_evidence_v2",
+   "kind": "view",
+   "columns": [
+    {
+     "name": "review_key",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "review_id",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "order_id",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "review_score",
+     "type": "int"
+    },
+    {
+     "name": "review_creation_date",
+     "type": "datetime"
+    },
+    {
+     "name": "review_answer_timestamp",
+     "type": "datetime"
+    },
+    {
+     "name": "index_doc_id",
+     "type": "varchar(128)"
+    },
+    {
+     "name": "index_chunk_id",
+     "type": "varchar(128)"
+    },
+    {
+     "name": "index_version",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "index_data_version",
+     "type": "varchar(128)"
+    },
+    {
+     "name": "sanitized_text",
+     "type": "text"
+    },
+    {
+     "name": "index_ready",
+     "type": "tinyint"
+    },
+    {
+     "name": "text_ready",
+     "type": "tinyint"
+    },
+    {
+     "name": "text_data_version",
+     "type": "varchar(128)"
+    },
+    {
+     "name": "sanitized_version",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "index_dataset_id",
+     "type": "varchar(128)"
+    }
+   ],
+   "definition_sha256": "5b11c1d2a238ae7bf9982bd828714d0fb2d6bff6bb77d6f58c5d0723a416c658",
+   "definition_bytes": 2008,
+   "m4_role": "review_key_evidence_v2_text_version_columns"
+  },
+  {
+   "view": "m4_review_index_map",
+   "fq_name": "commerce_dw.m4_review_index_map",
+   "kind": "table",
+   "columns": [
+    {
+     "name": "review_key",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "order_id",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "doc_id",
+     "type": "varchar(128)"
+    },
+    {
+     "name": "chunk_id",
+     "type": "varchar(128)"
+    },
+    {
+     "name": "dataset_id",
+     "type": "varchar(128)"
+    },
+    {
+     "name": "index_version",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "data_version",
+     "type": "varchar(128)"
+    },
+    {
+     "name": "updated_at",
+     "type": "datetime"
+    }
+   ],
+   "definition_sha256": null,
+   "row_count": 0,
+   "m4_role": "operator_write_metadata"
+  },
+  {
+   "view": "m4_review_sanitized_text",
+   "fq_name": "commerce_dw.m4_review_sanitized_text",
+   "kind": "table",
+   "columns": [
+    {
+     "name": "review_key",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "sanitized_text",
+     "type": "text"
+    },
+    {
+     "name": "sanitized_version",
+     "type": "varchar(64)"
+    },
+    {
+     "name": "data_version",
+     "type": "varchar(128)"
+    },
+    {
+     "name": "updated_at",
+     "type": "datetime"
+    }
+   ],
+   "definition_sha256": null,
+   "row_count": 0,
+   "m4_role": "operator_write_metadata"
+  }
+ ]
+}

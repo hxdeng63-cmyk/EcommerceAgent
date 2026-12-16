@@ -1,0 +1,66 @@
+--- u3_02_snapshot/static/unified/app.js
++++ static/unified/app.js
+@@ -309,4 +309,7 @@
+   const answer = el("div", "answer");
+   body.appendChild(answer);
++  // U3-02：已验证核心数字（FactRef；含品类并集订单样本与 M16 组件的中文标签）
++  const facts = el("div", "facts");
++  body.appendChild(facts);
+   const refusal = el("div", "refusal-box hidden");
+   body.appendChild(refusal);
+@@ -322,5 +325,5 @@
+   t.dom = {
+     card, status, cutoffBox, progress, answer, refusal, errBox, charts,
+-    sources, actions, meta,
++    sources, actions, meta, facts,
+   };
+   paintTurn(t);
+@@ -346,4 +349,22 @@
+   }
+   return meta;
++}
++
++// U3-02：核心数字中文标签（population 与 rated 分母分列；不混用 M02）
++const CORE_NUMBER_LABELS = {
++  "cohort_delivered_valid_orders": "品类并集订单样本（已送达）",
++  "rated_orders": "有评分订单数（M16 分母）",
++  "unrated_orders": "无评分订单数",
++  "m16_order_bad_review_rate": "订单差评率（M16，D04 评分 1–2 / 有评分订单）",
++};
++function coreNumberLabel(r) {
++  const base = CORE_NUMBER_LABELS[r.metric_id] || r.metric_id;
++  if (r.metric_id === "m16_order_bad_review_rate" && r.component === "numerator") {
++    return "差评订单数（D04 评分 1–2，M16 分子）";
++  }
++  if (r.metric_id === "m16_order_bad_review_rate" && r.component === "denominator") {
++    return "有评分订单数（M16 分母）";
++  }
++  return base;
+ }
+ 
+@@ -460,4 +481,25 @@
+   } else {
+     d.errBox.classList.add("hidden");
++  }
++
++  // U3-02：已验证核心数字表（服务端 guard.core_numbers；逐行携带 source_field）
++  d.facts.textContent = "";
++  if (t.core_numbers && t.core_numbers.length) {
++    d.facts.appendChild(el("div", "chart-title", "已验证核心数字（FactRef，来自真实报告字段）"));
++    const tbl = el("table", "data-table");
++    const hd = el("tr");
++    for (const h of ["指标", "数值", "单位", "品类集合", "时期"]) hd.appendChild(el("th", "", h));
++    tbl.appendChild(hd);
++    for (const r of t.core_numbers) {
++      const tr = el("tr");
++      const cats = (r.filters && r.filters.categories) ? r.filters.categories.join("+") : "";
++      tr.appendChild(el("td", "", coreNumberLabel(r)));
++      tr.appendChild(el("td", "", String(r.value)));
++      tr.appendChild(el("td", "", r.unit === "count" ? "订单数" : r.unit));
++      tr.appendChild(el("td", "", cats));
++      tr.appendChild(el("td", "", String(r.period || "")));
++      tbl.appendChild(tr);
++    }
++    d.facts.appendChild(tbl);
+   }
+ 

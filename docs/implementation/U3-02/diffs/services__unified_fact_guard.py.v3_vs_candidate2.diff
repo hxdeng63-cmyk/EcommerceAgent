@@ -1,0 +1,22 @@
+--- candidate2/services/unified_fact_guard.py
++++ services/unified_fact_guard.py
+@@ -121,6 +121,18 @@
+ def _verify_cohort_binding(rep: dict, ref: "FactRef", checks: list):
+     """stats.cohort.* 绑定核验：白名单四元组 + M16 分子/分母守恒。失败返回
+-    VerifyResult；不涉及 cohort 定位返回 None（既有校验继续）。"""
++    VerifyResult；不涉及 cohort 的引用返回 None（既有校验继续）。
++
++    入口判定不取决于调用方给出的 source 前缀：cohort 专属 (metric_id, component)
++    （见 COHORT_BINDINGS）无论指向何处都必须进入本核验并命中 cohort 来源白名单——
++    把 source_field 移到 stats.decoy.* 等非 cohort 路径时直接拒绝，不回落通用验证。"""
++    is_cohort_identity = (ref.metric_id, ref.component or "") in COHORT_BINDINGS
+     if not ref.source_field.startswith("stats.cohort."):
++        if is_cohort_identity:
++            return VerifyResult(False, "COHORT_SOURCE_DOMAIN_TAMPERED",
++                                 f"cohort 专属指标/组件 (metric_id={ref.metric_id}, "
++                                 f"component={ref.component!r}) 只能绑定其 cohort 白名单"
++                                 f"字段；source_field={ref.source_field} 不在 stats.cohort.* "
++                                 f"来源域（非 cohort 字段不得冒充 cohort 事实）",
++                                 checks=checks)
+         if ref.component:
+             return VerifyResult(False, "COMPONENT_BINDING_TAMPERED",

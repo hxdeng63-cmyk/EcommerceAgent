@@ -1,0 +1,83 @@
+{
+ "stage": "MC-02",
+ "revision": 1,
+ "title": "MC-02 交易 3 指标新增独立实现（候选只读；scalar/month 最小能力；真实 Doris 验证）",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 10,
+  "basis": "本会话第 10 个实际回合（DV-04=1-6；MC-01=7-9；本轮=10）。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "gate": {
+  "mc01_adoption": "docs/implementation/runtime/MC-01_root_adoption.json（f2885e75… 复验一致）",
+  "flash19": "docs/implementation/reviews/MC-01-review-3.json（4bf7c079… 复验一致）",
+  "contract": "docs/implementation/MC-01/revision3/metric_contracts_v2.json（eb25ee54… 复验一致）",
+  "scope": "docs/implementation/runtime/MC-02_scope_and_ownership.json（0f47e647… 复验一致）",
+  "ownership_precheck": "5 个所有权路径派发前全部 absent（实测记录）——无未归本任务文件被覆盖"
+ },
+ "coverage": {
+  "candidate_metrics_implemented": ["m03_goods_unit_sales_delivered", "m05_payment_value_sum",
+                                     "m06_freight_amount_delivered"],
+  "candidate_capability": "scalar+month 分组；M05 status_scope∈{delivered,all_status}；M06 freight_caliber∈{order_freight,item_freight}——全部经真实 Doris 验证",
+  "deferred_dimensions": ["category", "seller", "customer_state"],
+  "deferred_semantics": "请求即拒（Refused grouping_not_supported，零连接）；合同设计允许≠运行时能力——不冒称已实现",
+  "production_metric_coverage": "8/20",
+  "coverage_statement": "本批为候选新增模块实现，≠生产上线；生产入口仍 8/20；DNS（DV-04-RB-1）与生产组合 release hold 不豁免",
+  "integration_pending": true,
+  "activation_approved": false,
+  "full_project_complete": false,
+  "candidate_activated": false
+ },
+ "deliverables": {
+  "catalog": "config/metrics/commerce_metric_expansion_v1.json（catalog_version=v1；warehouse_binding 显式分列 physical_db/data_version/manifest_path/manifest_sha256——warehouse_data_version 与 metric_catalog_version 不混用；载入即机器校验+上游合同 SHA 绑定）",
+  "service": "services/commerce_metric_expansion/{__init__,catalog,engine,cli}.py（catalog 装载校验/受控引擎/只读 CLI）",
+  "tests": "tests/commerce_metric_expansion/test_engine_and_catalog.py（unittest 6 用例：catalog 校验 3 + 负向矩阵 12 例零连接 + SQL 形状/防线）",
+  "evidence": "Temp/mc_author/MC-02/{source_freeze.json,verify_real.py,verify_real_evidence.json}"
+ },
+ "security_model": {
+  "param_binding": "窗口值为绑定参数（%(start)s/%(end)s）；日期必须 ^YYYY-MM-DD$ 且 start<end",
+  "identifier_control": "metric/granularity/参数全白名单；分组标识符映射固定 SQL 片段（非用户输入）；库/表/列名来自冻结 catalog 常量",
+  "final_guard": "单条 SELECT、无分号/注释/写动词（正则防线）、每个表引用必须带冻结候选库限定（裸表名拒绝）",
+  "no_arbitrary_sql": "接口不接收 SQL/数据库名/表名；unknown 参数键拒绝",
+  "m05_allocation_ban": "category/seller 不在 M05 白名单（合同拒绝——无分摊口径）；混合 grain 分别编译（payment 与 item 不做笛卡尔扇出——运行时根本无 item 维路径）",
+  "connection": "default_connection_factory 复用 MC-01 已核 env+mysql.connector 模式（root 只读 SELECT，同全部 MC-01 证据链）；connection_factory 可注入供受控负向测试；真实业务验证全部走实际 Doris"
+ },
+ "real_verification": {
+  "runs_note": "源冻结后验证脚本经历 3 次收集轮：第 1/2 轮失败均在证据组装层（负向 stdout JSON 解析假设、argparse stderr 截断 300 字符），业务 CLI 命令集三轮完全一致；最终证据来自末轮 all_ok=true。如实记录，非重试业务查询。",
+  "reconciliation_vs_mc01": {
+   "m03_full": {"got": "110197", "baseline": "110197", "equal": true},
+   "m03_2017_06": {"got": "3489", "baseline": "3489", "equal": true},
+   "m05_delivered_full": {"got": "15422461.77", "baseline": "15422461.77", "equal": true},
+   "m05_all_status_full": {"got": "16008872.12", "baseline": "16008872.12", "equal": true},
+   "m06_order_freight_full": {"got": "2198275.64", "baseline": "2198275.64", "equal": true},
+   "m06_item_freight_full": {"got": "2198275.64", "baseline": "2198275.64", "equal": true}
+  },
+  "consistency": {
+   "month_sum_equals_scalar": "m03/m05_delivered/m05_all_status/m06_order 四组全部相等（如 m06_month_rows=23）",
+   "empty_window_2019_01": "M03 COUNT 空集=0；M05/M06 SUM 空集 raw NULL→服务层按合同 returns_0 coalesce 为 0（provenance.empty_set_coalesced_per_contract=true，raw NULL 保留标记）"
+  },
+  "cli_real_commands": [
+    ".venv\\Scripts\\python.exe services\\commerce_metric_expansion\\cli.py --metric m03_goods_unit_sales_delivered --start 2017-06-01 --end 2017-07-01 --group scalar",
+    ".venv\\Scripts\\python.exe services\\commerce_metric_expansion\\cli.py --metric m05_payment_value_sum --start 2016-01-01 --end 2019-01-01 --status-scope all_status",
+    ".venv\\Scripts\\python.exe services\\commerce_metric_expansion\\cli.py --metric m06_freight_amount_delivered --start 2016-01-01 --end 2019-01-01 --group month"
+  ],
+  "provenance_fields": "physical_db/data_version/warehouse_manifest_sha256/catalog_version+catalog_sha256/upstream_contract_sha256/sql_sha256+sql/window/granularity/unit/empty_set 标记/elapsed——金额 Decimal 字符串不预舍入",
+  "negative_cli": "5 例实调全拒：engine_refused 3（metric 白名单/注入日期/M03 收 status_scope）+ cli_argparse 2（group=category、status-scope=all）——两层均先于任何连接（executed=false；单测层另有 12 例零连接矩阵）"
+ },
+ "not_done": {
+  "no_default_entry_integration": "未接入默认 Planner/旧 API/旧注册表（不称已上线）；m4 BASE_CONTRACT/protected645 零触碰",
+  "no_ddl_dml": "Doris/候选零 DDL/DML；active/GRANT/KB/网络零写；无重启无重嵌",
+  "no_old_test_rerun": "未重跑 53/48/旧 8 指标全套；依赖导入兼容检查未额外展开（新模块仅用 mysql.connector+标准库，无新三方依赖）"
+ },
+ "next_integration_plan": "整合阶段（另派精确授权）最小文件集：config/metrics/commerce_metrics_v1.json（旧字节见证+版本递增）→ services/m4_doris_client.py BASE_CONTRACT 同批 → services/doris_client.py capture → services/metrics_registry.py → services/commerce_contracts.py 白名单 → scripts/knowledge/m5_build_entries.py → dv04_binding 复验——按 MC-01 revision2 九接入点清单执行",
+ "blocking_findings": [],
+ "blocking_note": "本批范围内无未闭合事项；生产覆盖与激活状态如实单列（非 blocking 混写）。",
+ "evidence_manifest": "docs/implementation/MC-02/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停；交原 Flash（session-a736fbed…，CLOSED19 保留独立审批）审；通过且 root 签收后才继续客户批。"
+}

@@ -1,0 +1,139 @@
+{
+ "kind": "dv01_revision3_design_proposal_NOT_EXECUTED",
+ "status": "proposal_only — 未执行任何新路径；未写 SQL、未触碰 D06 文件、未起停服务、未提交 git；revision2 亦未实际运行任何新路径",
+ "supersedes": "docs/implementation/DV-01/revision2/design_proposal.json（原字节保留）",
+ "root_preflight_addressed": "docs/implementation/runtime/DV-01_revision2_root_preflight.json（SHA 6ef25c6f…）：旧 loader 在写库前自行派生旧 dv/目标，旧 resolve_loaded_target 要求 manifest == 旧 identity；『装载后补 manifest』不可行——本版撤回该做法",
+ "reused_evidence": {
+  "baseline_13_sql": "docs/implementation/DV-01/doris_observation/doris_observation.json（67a875cf…）— 首版，独立复算 22/22 通过（Temp/dv_review/DV-01/review1/*）",
+  "m13_and_live_ddl": "docs/implementation/DV-01/revision2/{m13_supplement.json（38da461e…）, live_ddl.json（55959831…）}",
+  "new_this_turn_readonly": ["docs/implementation/DV-01/revision3/release_state.json — M4 corpus/index pointer/gate/journal、KB gate、kb_manifest、m4/d07 注册表的本地只读采证（脱敏）", "docs/implementation/DV-01/revision3/m4_index_live.json — 真实 Doris 只读：index_ready=800/text_ready=800，单一 index_version=b80e9cc0…"]
+ },
+
+ "0_frozen_call_chains_facts": {
+  "loader": "etl/d06_load_doris.py main()：check_root_hold → GEN ← --generation → DB,DV,GEN,det = I.candidate_target(REPO, generation=GEN)（L206，写库前，固定旧 identity）→ --schema 若 != DB 拒 → PROTECTED 拒 → R6.assert_target_writable(REPO, DB)（连接前）→ root 连接 → CREATE DATABASE/GRANT commerce_etl/复制主库 DDL（跳过 d02_ 探针与 5 稳定视图）→ 读 OUTD/version_identity_precheck.json（assert all_match）→ batch=b_{raw16}_{etl8}（etl8=loader 自身字节）→ run_id → 逐表分 chunk convert_chunk → stream_load(..., db=DB) → label 幂等 → manifest{data_version=DV, identity_inputs=det.inputs, tables[].source_file_sha256, events, chunks[].chunk_sha256/response} 原子落 RUNS/batch/run/manifest.json。结论：旧 CLI 不能接受外部 dv_ext；旧 manifest 的 identity_inputs 恒为旧 11 键。",
+  "resolver": "etl/identity_d06.py resolve_loaded_target(L95–118)：candidate_target(repo, generation=manifest.physical_generation_id) → manifest.db == 旧派生 db、manifest.data_version == 旧 dv、九源、identity_inputs 逐键 == 旧 inputs（仅对 lm 中存在的键比较）。结论：拿 dv_ext manifest 调它必被拒（db/dv 不等）；不得造『假旧 manifest』绕过。",
+  "release_bind": "etl/d06_release.py bind_manifest(L237–257) = resolve_loaded_target + 缺键拒绝 + 九源 + db==derive(dv,gen)；publish/recover 的 cmd_* 在 L734/L880 直接调用它。",
+  "dq10": "etl/d06_dq10.py run_dq10(L267–)：_bind(manifest)（走 d06_release.bind_manifest）→ connect(db) → select_physical_23 → snapshot_all(ODS_9) → 子进程 loader_rerun_args(db, gen)（L298，调旧 LOADER CLI）→ diff → 两遍 transform_pass_args(mp)（L335，调旧 TRANSFORM CLI）→ snapshot_all(PHYSICAL_23) ×2 → diff_snapshots。可复用纯件：select_physical_23 / snapshot_all / key_metrics / diff_snapshots / table_snapshot / canonical_cell / run_subprocess / check_loader_rerun_manifest / sanitize_text。"
+ },
+
+ "1_load_ext_entry_contract": {
+  "principle": "新入口先锁定三元组，再做门禁，最后把同一三元组贯穿版本化装载控制流、DDL 与受控 transport；manifest 由同一执行链直接产生并绑定实际目标、stream load 批次与源字节。严禁调用旧 CLI 装载后补 manifest；不替换旧模块全局；不声称旧 main 能收外部目标。",
+  "file": "etl/dwd_rep_d04/load_ext.py（新）",
+  "call_order": [
+   "S1 check_root_hold()（复用 d06_load_doris.check_root_hold；hold 在则退出，不可旁路）",
+   "S2 解析 --generation ∈ GENERATIONS（复用 identity_d06.GENERATIONS 枚举）；无其它目标参数（目标只能由 S3 派生，CLI 不接受 --schema/--db）",
+   "S3 det_ext = identity_ext.compute_data_version_ext(repo, precheck=identity_d06.precheck_sources(repo))（见 §2）→ dv_ext；raw_snapshot_hash 按旧规则；assert precheck.all_match",
+   "S4 target = identity_d06.derive_generation_db(dv_ext, generation)（复用纯函数；primary=base，rehearsal_b=base_r01）；断言 re.fullmatch(d06_release.CAND_DB_RE, target)",
+   "S5 门禁（全部连接前）：(a) target != 'commerce_dw' 且 ∉ d06_load_doris.PROTECTED；(b) d06_release.assert_target_writable(repo, target)（复用：active 物理库/主库/半切换/无 release state 全拒）；(c) d06_release.read_release_state(repo/docs/implementation/D06).blocked == False 且 gate_state 合法；(d) dv_ext != 当前 active dv（相同即未真正修正 → 拒绝）；(e) 候选库已存在时读其既有 manifest（RUNS/*/*/manifest.json 中 db==target）：若其 data_version != dv_ext → SystemExit('dv12 collision')，不覆盖",
+   "S6 锁定三元组 (target, dv_ext, generation) 为不可变局部；之后任何函数不得重新派生",
+   "S7 DDL：root 连接（复用 cfg_read）→ CREATE DATABASE IF NOT EXISTS {target} → GRANT … ON {target}.* TO commerce_etl（复用旧语句）→ 22 物理对象 DDL 逐表复用主库 live SHOW CREATE（与旧 loader 同策略，跳过 d02_ 探针与 5 稳定视图）**但 dwd_fact_order 除外**：用 etl/dwd_rep_d04/ddl_dwd_fact_order_rep_d04.sql 渲染（rep_review_score 改注释为 D04 + 新增 rep_review_score_max）；DDL 文件 SHA 记入 manifest.ddl_inputs",
+   "S8 batch = b_{raw_snapshot_hash[:16]}_{sha256(load_ext.py 字节)[:8]}（与旧配方同形；etl8 取新入口字节，使同源不同实现 → 不同 batch）；run_id = run_{uuid12}；RUNS 目录复用 d06_load_doris.RUNS 根（data/warehouse_runs/）",
+   "S9 装载循环：逐表 convert_chunk（复用 d06_load_doris.convert_chunk / TABLES / CHUNK_ROWS / doris_field）→ stream_load(table, csvp, label, cur, cfg, run_dir, db=target)（复用，显式 db=target）→ label 幂等判定复用旧逻辑；--fail-at 注入点保留",
+   "S10 manifest 由本链直接构造并原子写：{batch_id, run_id, round, generated_at, db=target, data_version=dv_ext, physical_generation_id=generation, raw_snapshot_hash, identity_inputs=det_ext.inputs（11 继承键 + 3 新键，同一对象引用 S3 结果，不重新计算）, implementation_inputs={load_ext_sha256, transform_dwd_rep_d04_sha256, ddl_dwd_fact_order_rep_d04_sha256, identity_ext_sha256}, tables[].{source_file, source_file_sha256, source_logical_rows, chunks[].{label, rows_converted, chunk_sha256, response}}, events[]}；写 RUNS/batch/run/manifest.json + latest_run_id.txt",
+   "S11 同源重跑：同 dv_ext → 同 target → 旧 label LAE(FINISHED) 跳过；新 run_id；dv_ext/target 不变"
+  ],
+  "what_is_reused_vs_new": {"reused_pure_or_side_effect_bounded": ["check_root_hold", "cfg_read", "convert_chunk", "stream_load(db=)", "label_state", "TABLES/CHUNK_ROWS", "assert_target_writable", "read_release_state", "derive_generation_db", "precheck_sources", "semantic_inputs", "CAND_DB_RE"], "new": ["compute_data_version_ext（identity_ext）", "load_ext.main（调用顺序）", "dwd_fact_order 候选 DDL 渲染", "manifest 的 implementation_inputs 与 3 新键"]},
+  "invariants": ["旧 d06_load_doris.py 字节不变、其 main 永不被新链调用", "新链不 import 后改写旧模块全局", "manifest 产生于装载同一执行链，无后处理", "同一三元组贯穿 S4–S10"]
+ },
+
+ "2_identity_ext_and_verify_manifest_ext": {
+  "identity_ext.py（新）": {
+   "compute_data_version_ext(repo, precheck) -> (dv_ext, det)": "inputs = identity_d06.semantic_inputs(repo)（11 继承键，原固定路径，原强度）→ inputs['raw_snapshot_hash'] = sha256(json{九源 actual}, sort_keys, separators=(',',':'))（与 compute_data_version L78–80 逐字同规则）→ 追加 inputs['dwd_rep_d04_transform_sha256']=sha(etl/dwd_rep_d04/transform_dwd_rep_d04.py)、inputs['dwd_rep_d04_ddl_sha256']=sha(etl/dwd_rep_d04/ddl_dwd_fact_order_rep_d04.sql)、inputs['dwd_rep_d04_identity_ext_sha256']=sha(etl/dwd_rep_d04/identity_ext.py)（_sha_self 规则同 identity_d06）→ dv_ext = sha256(json{inputs 全键}, sort_keys, separators=(',',':'))。键集 ⊃ 旧键集（15 vs 12）→ 同源同继承语义下 dv_ext 必 != 旧 dv。",
+   "no_self_reference": "identity_ext 哈希的是 identity_ext.py 自身字节（与 identity_d06._sha_self 同模式）；产物（manifest/results）不进入任何 identity 输入 → 无自引用哈希。load_ext/dq10_ext/release_ext 的字节 SHA 作为『实现输入』记入 manifest.implementation_inputs（追溯），不进 dv_ext（否则 loader 字节变化会改 dv，与『dv=数据+语义身份』混淆——如需纳入须 root 另行决定）。"
+  },
+  "verify_manifest_ext.py（新）": {
+   "signature": "verify_manifest_ext(repo, manifest_path, *, expect_generation: str|None=None, cur_factory=None) -> VerifiedTarget(db, dv_ext, generation, manifest, det_ext)",
+   "pseudo_code": [
+    "m = json.load(manifest_path)",
+    "pre = identity_d06.precheck_sources(repo); assert pre.all_match",
+    "dv_ext, det = identity_ext.compute_data_version_ext(repo, pre)",
+    "gen = m.get('physical_generation_id'); if gen not in identity_d06.GENERATIONS: reject('bad_generation')",
+    "if expect_generation and gen != expect_generation: reject('generation_mismatch')",
+    "db_expect = identity_d06.derive_generation_db(dv_ext, gen)",
+    "if m.get('db') != db_expect: reject('target_mismatch')          # 关联错目标/假冒目标",
+    "if str(m.get('data_version')) != dv_ext: reject('version_mismatch')",
+    "lm = m.get('identity_inputs') or {}",
+    "missing = [k for k in det.inputs if k not in lm]; if missing: reject('missing_identity_keys', missing)   # 旧/缺键 manifest",
+    "extra = [k for k in lm if k not in det.inputs]; if extra: reject('unknown_identity_keys', extra)",
+    "for k, v in det.inputs.items(): if str(lm[k]) != str(v): reject('semantic_hash_mismatch', k)",
+    "for t, te in (m.get('tables') or {}).items(): src = repo/te.source_file; if not src.exists() or sha(src) != te.source_file_sha256: reject('source_drift', t)   # 九源实际 SHA",
+    "for k in ('load_ext_sha256','transform_dwd_rep_d04_sha256','ddl_dwd_fact_order_rep_d04_sha256','identity_ext_sha256'): if not (m.implementation_inputs or {}).get(k): reject('missing_implementation_inputs', k)",
+    "if cur_factory: (可选，连接后) 实查 SHOW TABLES FROM db == PHYSICAL_23 集合（复用 dq10.select_physical_23）且每表存在 → 否则 reject('physical_objects_incomplete')   # 真实落表对象",
+    "if db_expect == active_physical_db(repo/docs/implementation/D06): reject('target_is_active')",
+    "return VerifiedTarget(db_expect, dv_ext, gen, m, det)"
+   ],
+   "never_calls": ["identity_d06.resolve_loaded_target", "identity_d06.candidate_target", "d06_release.bind_manifest", "d06_dq10._bind"],
+   "acceptance": [
+    {"case": "同源 + 新转换 + 完整扩展键 + 正确目标/代次", "expect": "通过；返回 (db=derive(dv_ext,gen), dv_ext)"},
+    {"case": "旧 manifest（仅 11 继承键）", "expect": "拒绝 missing_identity_keys=[3 新键]"},
+    {"case": "缺任一新键", "expect": "拒绝 missing_identity_keys"},
+    {"case": "含未知多余键", "expect": "拒绝 unknown_identity_keys"},
+    {"case": "manifest.db 指向另一代次/另一 dv 的库（关联错目标）", "expect": "拒绝 target_mismatch（因 derive(dv_ext,gen) 唯一）"},
+    {"case": "假冒目标：把 manifest.db/data_version 改成 active 的 b1bc516f… 库与 dv", "expect": "拒绝 version_mismatch（dv_ext != 旧 dv）；若伪造 identity_inputs 为旧 11 键 → missing_identity_keys；若 db == active → target_is_active"},
+    {"case": "九源任一文件字节变化", "expect": "raw_snapshot_hash 变 → version_mismatch + source_drift"},
+    {"case": "同源、实现未变、重复计算", "expect": "dv_ext 稳定（确定性）"},
+    {"case": "连接后实查：候选库缺任一 PHYSICAL_23 对象", "expect": "拒绝 physical_objects_incomplete"}
+   ]
+  }
+ },
+
+ "3_dq10_ext_and_release_ext": {
+  "dq10_ext.py（新）run_dq10_ext(args)": [
+   "D1 v = verify_manifest_ext(repo, args.manifest, expect_generation=args.generation)（不调 d06_dq10._bind）",
+   "D2 connect(v.db)（复用 d06_dq10._connect_real 签名）→ select_physical_23（复用）→ snapshot_all(ODS_9)（复用）",
+   "D3 loader 重跑：run_subprocess([py, etl/dwd_rep_d04/load_ext.py, --generation, v.generation, --rounds, 1, --fail-at …])（复用 run_subprocess；**明确指向新入口**，不调 loader_rerun_args/旧 LOADER）；随后 check_loader_rerun_manifest_ext（新，复用 check_loader_rerun_manifest 的逻辑并追加 implementation_inputs 与 3 新键断言）",
+   "D4 diff_snapshots(ods_before, ods_after_loader)（复用）",
+   "D5 transform 两遍：run_subprocess([py, etl/dwd_rep_d04/transform_dwd_rep_d04.py, --manifest, mp, --pass, i])（新 transform 入口；**不调 transform_pass_args/旧 TRANSFORM**）",
+   "D6 snapshot_all(PHYSICAL_23) ×2 → diff_snapshots（复用）→ key_metrics（复用）",
+   "D7 新增 DQ-DWD-REP 两项：(a) candidate dwd_fact_order.rep_review_score 与 m4 候选视图 rep_review_score_d04 逐单 diff_count == 0；(b) rep_review_score_max 与旧 active dwd_fact_order.rep_review_score（跨库只读对照）diff_count == 0",
+   "D8 产物写 dq10_result_ext.json（新路径，不覆盖 docs/implementation/D06/dq10_result.json）；产物含 implementation_inputs 与 dq10_ext_sha256；产物不进入任何 identity 输入（无自引用）"
+  ],
+  "release_ext.py（新）": [
+   "编排而非重写：复用 d06_release 的 ReleaseExecutor 状态机（gate_close/journal_write/view switch/graph_verify/pointer_write/gate_open）、rewrite_def_to_cand、fetch_view_defs、recover/rollback 分类逻辑（均不改）",
+   "替换点仅两处（显式注入，非猴补）：bind = verify_manifest_ext（替 bind_manifest）；candidate 校验 = derive_generation_db(dv_ext, gen) + CAND_DB_RE（替 candidate_db）",
+   "publish_ext 顺序：verify_manifest_ext → 读 results_ext（含 DQ-DWD-REP）→ 门禁 DQ01–07 + 9 metric + DQ10_ext 全过 → S0–S8 切换（见 §4）",
+   "rollback_ext：按 journal 恢复 9 视图 + 3 注册表 + M4 corpus/index pointer+gate 的旧字节备份（见 §4）"
+  ],
+  "module_sha_as_version_input": "transform_dwd_rep_d04.py / ddl 片段 / identity_ext.py 的 SHA 进入 dv_ext（§2）；load_ext.py / dq10_ext.py / release_ext.py 与渲染 SQL 的 SHA 记入 manifest.implementation_inputs 与各产物（追溯），不进 dv_ext、不进产物哈希链 → 产物不自引用"
+ },
+
+ "4_activation_switch_with_real_m4_kb_state": {
+  "correction_to_revision2": "revision2 称 M4 corpus/index 为 not-loaded/NOT READY——错误。真实状态（本回合只读采证 + live 查询）：corpus_pointer state=released（release_seq 1，corpus_version 9b660bc6…，expected text_rows=800）；index_pointer state=released（release_seq 2，index_version b80e9cc0…，binding_sha256 57ab2c07…，expected index_map/document/chunk=800）；两 gate 均 open；kb gate open（release_seq 4）；kb_manifest.data_version=b1bc516f…，m4_index_observed.index_version=b80e9cc0…；live 视图 index_ready=800/text_ready=800，单一 index_version。m4_schema_registry.m4_index_version='m4-index-not-loaded' 是过时静态字段，不作依据。",
+  "objects_to_verify_at_switch": [
+   {"obj": "D06 5 稳定视图", "binding": "live 定义 → 候选库", "source": "release_journal.old_view_defs（revision2 live_ddl.json 已核）"},
+   {"obj": "M4 v1 视图 m4_v_order_scope / m4_v_category_member", "binding": "→ 候选库", "source": "live DDL"},
+   {"obj": "M4 m4_v_review_evidence(/_v2)", "binding": "→ 候选库 + 主库元数据表 m4_review_index_map / m4_review_sanitized_text", "source": "live DDL"},
+   {"obj": "D07 ads_v_category_monthly_d07 + d07_schema_registry / d07_metrics_registry", "binding": "data_version=b1bc516f…, captured_physical_db=active", "source": "注册表文件 SHA 147213af… / 17ba7a05…"},
+   {"obj": "m4_schema_registry.json", "binding": "data_version=b1bc516f…, captured_physical_db=active（m4_index_version 字段过时，需随切换重生成并纠正）", "source": "a88272a6…"},
+   {"obj": "M4 corpus_pointer/gate/journal", "binding": "d6_data_version=b1bc516f…, d6_physical_db=active, corpus_version 9b660bc6…", "source": "041e9616… / 8ec8b922… / 297a52d0…"},
+   {"obj": "M4 index_pointer/gate/journal", "binding": "d6_data_version=b1bc516f…, index_version b80e9cc0…, corpus_version 9b660bc6…", "source": "1dd2efcd… / a7cc5b5c… / a302b84f…"},
+   {"obj": "KB gate + kb_manifest", "binding": "gate open seq 4；kb_manifest.data_version=b1bc516f… + m4_index_observed=b80e9cc0…", "source": "373dc611… / 6fc93719…"}
+  ],
+  "derived_version_chain": "d6_data_version → corpus_version → index_version → kb_manifest.m4_index_observed。切换 dv 后：corpus 的 d6_data_version 字段、index 的 d6_data_version/binding_sha256、kb_manifest.data_version 都必须重生成或显式重绑定；任一无法重生成（如索引需重建而 800 条 corpus 不变但 binding 变）→ 阻断切换，gate 保持 closed。",
+  "switch_steps（gate 全程 closed 直到最后）": [
+   "S0 预生成到候选副本目录：9 视图新定义、m4/d07/KB 三注册表新版（data_version=dv_ext）、corpus/index pointer 新版草案（d6_data_version=dv_ext）；候选验证客户端对账通过（八项指标 must-equal + DWD-vs-D04 diff 113→0）",
+   "S1 gate_close（release_ext 复用）",
+   "S2 journal：备份**全部旧字节**（非 hash）：9 视图 live 定义原文、3 注册表文件原文、corpus/index pointer+gate 原文、kb_manifest+gate 原文、active_data_version 原文；逐项记 path/bytes/sha256（journal.backup_dir 下落盘）",
+   "S3 切 4 直接引用视图 → graph_verify（复用）",
+   "S4 切 M4 三视图(/v2) + d07 视图（release_ext 新步骤；每步持久）",
+   "S5 写三注册表新版 + corpus/index pointer 新版 + kb_manifest 新版（temp+os.replace 原子写）",
+   "S6 gate 仍 closed：运维只读直连跑 9 视图 COUNT、八项指标、DWD-vs-D04；并读 corpus/index/KB 四 gate 文件确认 bound_release_seq/manifest_sha256 与新版一致",
+   "S7 全部通过 → pointer_write → journal released → gate_open",
+   "S8 gate 打开后：生产客户端（doris_client / m4_doris_client / KB 加载器）校验通过；U3 抽样回归"
+  ],
+  "rollback_restores_full_readable_state": [
+   "R1 gate closed",
+   "R2 从 journal.backup_dir 按**旧字节原文**恢复 9 视图（CREATE OR REPLACE 用备份原文，不由 hash 反推）、3 注册表、corpus/index pointer+gate、kb_manifest+gate、active_data_version",
+   "R3 live 定义分类 old/new/unknown（复用 d06_release 分类）；unknown 拒绝覆盖",
+   "R4 journal rolled_back → gate_open",
+   "R5 核验（全部相等才算『整套可读状态已还原』，任一不等 → exit 5）：(a) 9 视图 SHOW CREATE sha == 备份 sha；(b) 11 个状态/注册表文件 bytes sha == 备份 sha；(c) pointer sha == 旧；(d) corpus/index/KB gate 的 bound_* 字段 == 旧；(e) 生产客户端八项指标 == 切换前基线（99,441/98,673/768、14,494、96,470/6,534、98,673/4.0864、index_ready=800）；(f) 实际业务入口（unified runtime MT-04/RT-03/RT-10）通过后才宣布恢复"
+  ],
+  "old_binding_stays_closed_until": "旧绑定的回退核验 R5(a)–(e) 全通过前 gate 保持 closed；R5(f) 业务入口通过后才宣布恢复。",
+  "signed_state_impact": "若新 gate/marker 变更影响任何旧 signed 状态（如 review 指纹、adoption 绑定的 SHA），须后续另行精确授权；本回合不触碰，旧快照保留。"
+ },
+
+ "5_numbers_and_metrics_unchanged": "见 revision2 design_proposal §0/§4（99,441/98,673/768；113；14,494/14,437；bad_d04_good_max=57；547；M13 96,470/6,534 与 DWS 一致；八项指标权威查询/粒度/误差边界）——本版不改数值与对账口径，仅修正装载/校验/DQ/发布调用链与 M4/KB 真实状态",
+
+ "6_not_executed_not_covered": ["本版与 revision2 均未实际运行任何新路径（load_ext/identity_ext/verify/dq10_ext/release_ext）", "dv12 碰撞/半成品停机/同源重跑为可测试设计", "corpus/index 重绑定是否需重建索引（800 条）未实测——列为阻断条件而非假设", "NULL-answer-last / score_valid 语义分支未覆盖（同 revision2）"],
+ "open_questions_for_root": ["load_ext.py / dq10_ext.py / release_ext.py 字节是否纳入 dv_ext（本设计：不纳入，仅记 implementation_inputs）", "corpus/index 在 dv 切换下的重绑定方式（重生成 pointer vs 重建索引）", "GENERATIONS 是否扩展；候选验证客户端是否可接受为新增旁路文件"]
+}

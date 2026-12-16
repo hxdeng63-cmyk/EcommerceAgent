@@ -1,0 +1,1408 @@
+{
+ "stage": "M6-B3",
+ "phase": "execution_implementation",
+ "revision": 3,
+ "review_id": "M6-B3-execution-implementation-review-1",
+ "artifact": "independent_execution_implementation_review",
+ "reviewer_session": "session-cc8eb927-dd3c-4f36-b519-df74dcfee266",
+ "actual_turn": 8,
+ "independent_checks_actual_turn": 7,
+ "interrupted_actual_turn": 7,
+ "recovery_addendum": "docs/implementation/runtime/M6-B3_execution_review_interruption_recovery_addendum.json",
+ "recovery_addendum_sha256": "b9c96191a2d5b20afc6eee477d74ef250bee40e404b19dfede2a00b1c5bc0537",
+ "native_tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.4",
+ "independent_from_author": true,
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "producer_actual_turn": 7,
+ "scope_sha256": "52c7810619f10f9fc93ed5954bfc45e3b7ee52192729883eb0e79f9b29cb000f",
+ "source_addendum_sha256": "53d492a0cfac905baa2ecf4373dfa30eee0018a346e93b75ae4c2c06cec8a543",
+ "stopped_manifest_sha256": "aae1640741f920b954713d4c5f070f3e040b19f3c0a5452f0649a1afac039824",
+ "report_sha256": "cf624d2b67a72e5f70c72e2acfd1ba4ba1fe1a24258ef09701c1459d5bc8a59d",
+ "trust_anchor_sha256": "d857252eef3b2140f70718e50c3fae96556c79da5872b0ab4d76f58cb6a45dfb",
+ "verdict": "fail",
+ "blocking_findings": [
+  {
+   "id": "B-1",
+   "severity": "high",
+   "domain": "delivered operator (IC1/IC3/IC4)",
+   "title": "No executable operator chain is wired: m6_execute_cli.main refuses unconditionally with actual_execution_not_authorized even after an anchored grant approves and the plan validates; no writer/reader/RF client is constructed and no driver is called",
+   "source": "root observation 1 (replayed and confirmed independently)",
+   "evidence": {
+    "static": {
+     "ok": true
+    },
+    "emulated_non_null_registry": {
+     "exit": 2,
+     "code": "actual_execution_not_authorized",
+     "stdout": "{\"record_type\": \"M6-B3 execution CLI\", \"phase\": \"execution_implementation\", \"revision\": 3, \"producer_session\": \"session-c77b0dfa-e892-458b-9dc0-ae5e717486b6\", \"actual_turn\": 7, \"cmd\": \"load\", \"execution_approved\": false, \"actual_execution_authorized\": false, \"metadata_execution_approved\": false, \"ragflow_execution_approved\": false, \"status\": \"REFUSED\", \"code\": \"actual_execution_not_authorized\", \"d"
+    },
+    "author_disclosure": "NOTHING executed: no DB/RF/profile/DDL/DML/GRANT/admin/model call; no real registry/authority/owned receipt"
+   },
+   "impact": "the phase's acceptance condition (a complete controlled initialize/load/index/map/publish operator that CAN run under a valid future permit, proven on an isolated positive adapter) is not met: a future root permit could not use the delivered CLI without further code. Zero real IO is correct for this phase, but an unconditional phase refusal cannot stand in for the missing operator.",
+   "required_repair": "wire main(): build writer/reader/RF clients from the new profiles under the anchored permit, call the executor (apply_load / index orchestration / map load / publish) and keep the registry/expiry gates BEFORE each mutation; keep the zero-IO refusal only for the absent-permit case"
+  },
+  {
+   "id": "B-2",
+   "severity": "high",
+   "domain": "RF index orchestration (IC4)",
+   "title": "No RF batch orchestrator exists: upload -> async_parse -> poll -> per-doc chunk proof -> index-map INSERT -> receipt is not implemented anywhere in the executor services or CLI; the executor never calls the RF SDK, and the only RF-calling code is the retained legacy m4_build_index._build_chunks copy without MutationGate, plan binding or pagination rules",
+   "source": "root observation 2 (replayed and confirmed independently)",
+   "evidence": {
+    "rf_sdk_calls_in_executor_services_and_cli": {},
+    "orchestrator_candidates": [],
+    "legacy_copy_calls": {
+     "m4_build_index.py": [
+      "list_documents@181 in _list_all_docs",
+      "upload_documents@208 in _build_chunks",
+      "list_chunks@273 in _build_chunks",
+      "list_chunks@338 in _build_chunks",
+      "async_parse_documents@233 in _build_chunks",
+      "list_chunks@292 in _build_chunks"
+     ]
+    },
+    "run_fixture_calls": [
+     "load_execution_plan(",
+     "require_grant_for_plan(",
+     "build_load_plan(",
+     "apply_load("
+    ],
+    "author_tests": {
+     "ok": true
+    }
+   },
+   "impact": "IC4 (list-only pagination with unique actual IDs, batch subset vs cumulative, one-chunk proof, MutationGate before every RPC incl. async_parse) is implemented only as passive helpers tested with synthetic lambdas; no code path performs the 22-batch indexing, the <=3 probe, or the map/receipt writes. run_fixture's docstring claims the RF and release chain; its body stops after apply_load.",
+   "required_repair": "implement a batch orchestrator that, per batch, passes MutationGate('upload'/'parse'/'load_index_map'), uploads with the planned doc names, parses, polls with expiry-aware read-only after expiry, enumerates chunks via paginate_unique/prove_one_chunk, writes the version-keyed map rows through the writer adapter, verifies through the reader, and persists receipts; test it on a fake RF store end to end"
+  },
+  {
+   "id": "B-3",
+   "severity": "high",
+   "domain": "provisioning (IC8)",
+   "title": "The only profile writer and the only profile reader in the candidate disagree: run_provisioning writes target={db,tables} while load_m6_profile requires target.parent_db/parent_data_version/parent_manifest_sha256, so a provisioned reader/writer profile is rejected (TARGET_INVALID) by the metadata factory",
+   "source": "root observation 3 (profile/target compatibility) — confirmed independently",
+   "evidence": {
+    "ok": true,
+    "observed": "TARGET_INVALID"
+   },
+   "impact": "even if B-1/B-2 were fixed, the provisioned identities could never connect; the writer/reader chain is not adaptable to the real factory as delivered.",
+   "required_repair": "make provisioning write the full target block (db, tables, parent_db, parent_data_version, parent_manifest_sha256 from the approved plan's dw_parent) and the plan sha the factory expects; add a positive fixture that feeds a provisioned profile into make_reader_factory/make_writer_factory with an injected connector"
+  },
+  {
+   "id": "B-4",
+   "severity": "medium",
+   "domain": "provisioning SQL (IC8)",
+   "title": "CREATE USER ... IDENTIFIED BY '%s' wraps the mysql.connector placeholder in single quotes; the connector already quotes a bound str, so the statement sends ''<pwd>'' (two literals) — CREATE USER fails or sets an unintended credential; GRANT/SHOW text and parsing are otherwise canonical",
+   "source": "root observation 3 (quoting) — confirmed independently by static reading; NOT executed against a connector/server",
+   "evidence": {
+    "ok": true
+   },
+   "required_repair": "use IDENTIFIED BY %s (unquoted placeholder); verify with a fake cursor that the bound parameter arrives once, unquoted by the caller"
+  },
+  {
+   "id": "B-5",
+   "severity": "medium",
+   "domain": "apply_load robustness (IC3)",
+   "title": "Refusals raised at the second batch_guard(cur) of a batch (m6_review_execution_v2.py:181-182, outside the try) and raw writer exceptions escape apply_load; the caller gets an exception instead of a state with the receipts of already-loaded batches",
+   "source": "reviewer finding (interrupted turn)",
+   "evidence": {
+    "second_guard_expiry": {
+     "ok": true,
+     "observed": "expired",
+     "rows_written": 3
+    },
+    "writer_exception": {
+     "ok": true,
+     "observed": "RuntimeError"
+    },
+    "controlled_case_for_contrast": {
+     "ok": true,
+     "status": "stopped_expired"
+    }
+   },
+   "impact": "IC3 requires 'failed readback/batch stops unpublished, receipts retain true attempt states'; an expiry or adapter failure at the second guard or inside the writer loses the receipt trail (3 rows were already inserted and unpublished in the reviewer's probe).",
+   "required_repair": "move the second guard inside the try and wrap writer_exec/reader_exec calls so every failure yields a controlled state with receipts; add tests for expiry at the second guard and for writer exceptions in a later batch"
+  }
+ ],
+ "non_blocking": [
+  {
+   "id": "NB-1",
+   "severity": "low",
+   "title": "IC8 sys.path: FIXED — no candidate module (incl. review_evidence_514, m4_release) inserts any path at import in mixed order; the author's r2 order-dependent selector assertion can no longer fail for that reason",
+   "evidence": [
+    [
+     "__init__.py",
+     []
+    ],
+    [
+     "commerce_knowledge_v2.py",
+     []
+    ],
+    [
+     "knowledge_bundle_selector.py",
+     []
+    ],
+    [
+     "m4_release.py",
+     []
+    ],
+    [
+     "m6_authority_v2.py",
+     []
+    ],
+    [
+     "m6_corpus_v2.py",
+     []
+    ],
+    [
+     "m6_review_execution_v2.py",
+     []
+    ],
+    [
+     "m6_review_metadata_v2.py",
+     []
+    ],
+    [
+     "m6_review_provisioning_v2.py",
+     []
+    ],
+    [
+     "review_evidence_514.py",
+     []
+    ],
+    [
+     "m6_execute_cli.py",
+     []
+    ],
+    [
+     "m6_reviews_cli.py",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "NB-2",
+   "severity": "low (process)",
+   "title": "Author's 2 failed child launches + final in-process 52 pass are preserved honestly; the fixture-profile ACL path launches a nested icacls OS subprocess per profile (2 per provisioning run, also from tests) — any real run counts them toward the child budget",
+   "evidence": {
+    "author_report": 2,
+    "icacls": {
+     "ok": true
+    }
+   }
+  },
+  {
+   "id": "NB-3",
+   "severity": "info",
+   "title": "Plan binding, load planning, readback, resume, pagination helpers, one-chunk proof, MutationGate, release payload binding, trust anchor and publish_version_dir behave correctly on reviewer fixtures (see dispositions); these are primitives, not an operator",
+   "evidence": {
+    "legacy_build_index_rf_path_is_unreferenced_by_candidate_main_and_has_no_mutation_gate": true,
+    "no_rf_batch_orchestrator_function_exists_in_executor": true,
+    "cli_main_never_reaches_a_driver_after_grant_and_plan_validation": true,
+    "run_fixture_only_exercises_load_primitives_despite_docstring_claiming_rf_and_release": true,
+    "author_execution_tests_have_no_rf_store_and_no_end_to_end_index_test": true,
+    "self_consistent_mutated_plan_refused_by_grant_bound_top_sha": true,
+    "expected_iv_comes_from_plan_not_grant_self_value": true,
+    "writer_exception_escapes_apply_load_as_a_raw_exception_no_controlled_receipt": true,
+    "expired_on_guard1_of_batch1_stops_controlled_with_batch0_retained_unpublished": true,
+    "expired_on_guard2_of_a_batch_escapes_as_a_raw_refusal_without_receipt_finding": true,
+    "dataset_substituted_in_payload_refused_even_with_self_consistent_local_hashes": true,
+    "swapped_binding_docs_refused_even_with_recomputed_binding_hash": true,
+    "missing_binding_refused": true,
+    "expired_release_authority_refused": true,
+    "cli_with_approved_grant_and_valid_plan_still_refuses_actual_execution_not_authorized_no_driver_wired": true,
+    "cli_all_mutating_commands_refused_with_null_registries_zero_connection": true,
+    "create_user_uses_quoted_percent_s_placeholder_inside_single_quotes": true,
+    "profile_written_by_provisioning_is_rejected_by_the_metadata_reader_factory": true,
+    "profile_acl_restriction_launches_a_nested_os_subprocess_on_windows": true,
+    "no_candidate_module_inserts_the_candidate_root_or_subdirs_on_import": true
+   }
+  },
+  {
+   "id": "NB-4",
+   "severity": "info",
+   "title": "CLI `plan` without --plan reports plan_required (not plan_missing); cosmetic",
+   "evidence": {
+    "exit": 2,
+    "code": "plan_required",
+    "d2_exists_after": true
+   }
+  }
+ ],
+ "disposition": {
+  "IC0 (operator/provisioning code, zero IO)": {
+   "status": "NOT MET (B-1, B-2, B-3)",
+   "detail": "zero real IO held (all 11 CLI probes refused, zero connection); but the delivered operator cannot execute under a valid permit and the RF chain is absent"
+  },
+  "IC1 (real plan hashes, expected CV/IV from plan)": {
+   "status": "MET (primitives)",
+   "detail": "top file sha bound by grant; subplan digests recomputed; mutated subplan / removed key / SQL template drift / action drift refused; self-consistent mutated plan refused by grant-bound top sha; expected IV from plan, not grant self-value"
+  },
+  "IC2 (complete load planning + apply + readback + resume)": {
+   "status": "PARTIAL (B-5)",
+   "detail": "exact keys carried; %s only; missing/extra/unsorted keys refused; reader readback per batch (keys/count/version/textSHA/source/parent/batch); failed readback stops unpublished; resume verifies existing rows; BUT second-guard and writer exceptions escape without receipts"
+  },
+  "IC3 (RF list pagination, subset vs cumulative, one chunk, MutationGate incl. parse)": {
+   "status": "PARTIAL (B-2)",
+   "detail": "helpers correct on fixtures: unique IDs, same-name/different-ID collision refused, stalled/cap refused, overlapping pages idempotent, batch subset exact, one chunk + content sha proven, MutationGate allows exactly granted actions and refuses expired parse; but no orchestrator applies them to a real batch sequence"
+  },
+  "IC4 (root trust anchor, repo derivation, registries null)": {
+   "status": "MET",
+   "detail": "anchor sha pinned; repo derived from module location; --repo redirection refused; registries null -> registry_not_anchored for every mutating command; fixture trust disallowed in production; CLI exposes no fixture/clock/trust flags"
+  },
+  "IC5 (pre-index permit vs post-GET release authority; payload/binding/dataset substitution)": {
+   "status": "MET (primitives)",
+   "detail": "release payload excludes auth envelope; dataset substitution, swapped binding docs (with recomputed hash), unanchored root-labelled authority, missing binding, pointer drift and expired authority all refused; positive anchored payload verified"
+  },
+  "IC6 (immutable atomic version dirs)": {
+   "status": "MET (primitives)",
+   "detail": "full64 identity; prefix collision refused; same bytes idempotent; different bytes refused; short version refused; no staging residue"
+  },
+  "IC7 (sys.path / mixed import order)": {
+   "status": "MET",
+   "detail": "zero insertions across all candidate modules in mixed order"
+  },
+  "IC8 (provisioning driver under future permit)": {
+   "status": "NOT MET (B-3, B-4)",
+   "detail": "canonical SELECT_PRIV/LOAD_PRIV grants, no IF NOT EXISTS, SHOW ALL GRANTS parsed exactly incl. backticked/catalog-prefixed shapes, wildcard/role/extra priv refused, permit required, exclusive profile creation; BUT profile/factory mismatch and CREATE USER quoting defect; driver never invoked by CLI (correct for phase)"
+  },
+  "IC9 (staged plans: init + <=3 probe + full + post-GET + publish)": {
+   "status": "NOT VERIFIABLE",
+   "detail": "plan stages and probe keys are documented (3 keys from batch 0); the executor that would run them is not wired; server one-chunk behaviour remains unverified (correctly stated by the author)"
+  },
+  "IC10 (readers IV/CV keyset; old800/KB53/pins untouched)": {
+   "status": "MET (reuse)",
+   "detail": "r2 readers unchanged in substance; r1/r2 corpus artifacts and all live originals byte-identical (freeze re-verified)"
+  },
+  "IC11 (process: <=2 total child launches, argv/deadline receipts)": {
+   "status": "DEVIATION RECORDED",
+   "detail": "author reports 2 launches (budget respected) but the first failed and several in-process fixes followed; icacls nested launches are not counted by the author; not retro-authorised; no real DB/RF writes"
+  },
+  "IC12 (no real IO; production refuses absent activation; fixtures prove positives)": {
+   "status": "PARTIAL",
+   "detail": "no real IO confirmed; production refusal confirmed; positive fixtures prove load primitives and helpers only — not the full chain the condition asks for"
+  },
+  "root_observation_1 (unconditional refusal / operator wiring)": "CONFIRMED (B-1)",
+  "root_observation_2 (run_fixture load-only; no RF orchestration)": "CONFIRMED (B-2)",
+  "root_observation_3 (IDENTIFIED BY quoting; profile/target compatibility)": "CONFIRMED (B-3, B-4)",
+  "root_observation_4 (expiry rechecks before every mutation)": "PARTIAL: MutationGate rechecks per call; load guard#1 controlled, guard#2 escapes (B-5); provision statements carry a single permit check up front and no per-statement expiry recheck (not exercised)",
+  "root_observation_5 (child launches / icacls)": "RECORDED (NB-2)",
+  "root_observation_6 (execution + artifact-binding probes)": "binding probes PASS on primitives (IC5); execution probes cannot be replayed end to end because no executor path exists (B-1/B-2)"
+ },
+ "not_tested_or_unknown": [
+  "NOT_TESTED: end-to-end execution of any command under a non-null registry (no operator path exists; only the refusal was exercised with an emulated non-null anchor view)",
+  "NOT_TESTED: real mysql.connector parameter binding / Doris DDL/GRANT/SHOW GRANTS behaviour (static reading only; no connector or server was contacted)",
+  "NOT_TESTED: real ragflow_sdk upload/parse/list behaviour; one-chunk-per-document server behaviour (author also marks it unverified)",
+  "NOT_TESTED: real provisioning (permit, admin_exec, profiles, icacls) — only fake admin stores and reviewer fixtures; no profile or .env was read, hashed or created",
+  "NOT_TESTED: the author's 52-test suite was not re-run by the reviewer in the interrupted turn (the reviewer's own 71 checks were run instead); the author's child-launch receipts were not re-derived",
+  "UNKNOWN: tool calls whose results were lost when the actual7 process exited early — the partial archive and the live root agree byte-for-byte on the 8 preserved files, but any unpublished intermediate state is unknown"
+ ],
+ "checks": [
+  {
+   "id": "C-0-identity",
+   "ok": true,
+   "detail": {
+    "stage": "M6-B3",
+    "phase": "execution_implementation",
+    "revision": 3,
+    "reviewer_session": "session-cc8eb927-dd3c-4f36-b519-df74dcfee266",
+    "actual_turn": 7,
+    "native_tier": "pro",
+    "provider": "yijing",
+    "model": "glm-5.4",
+    "note": "identity file still carries actual_turn 7 from the interrupted turn; this recovery report is actual_turn 8 (recovery addendum)"
+   }
+  },
+  {
+   "id": "C-1-freeze",
+   "ok": true,
+   "detail": {
+    "recomputed_now": {
+     "files": "76/76 (missing 0, mismatch 0)",
+     "immutable": "2742/2742 (missing 0, mismatch 0)",
+     "external": "33/33 (missing 0, mismatch 0)",
+     "source_hashes": "18/18 (missing 0, mismatch 0)"
+    },
+    "authority_sha": {
+     "scope": "52c7810619f10f9fc93ed5954bfc45e3b7ee52192729883eb0e79f9b29cb000f",
+     "manifest": "aae1640741f920b954713d4c5f070f3e040b19f3c0a5452f0649a1afac039824",
+     "report": "cf624d2b67a72e5f70c72e2acfd1ba4ba1fe1a24258ef09701c1459d5bc8a59d",
+     "source_addendum": "53d492a0cfac905baa2ecf4373dfa30eee0018a346e93b75ae4c2c06cec8a543",
+     "anchor": "d857252eef3b2140f70718e50c3fae96556c79da5872b0ab4d76f58cb6a45dfb",
+     "recovery_addendum": "b9c96191a2d5b20afc6eee477d74ef250bee40e404b19dfede2a00b1c5bc0537",
+     "root_observations": "d1fb87eb1628583295d7a708bcd3553ce7bd90c7d436f5383aadb1315b9db17b",
+     "r2_review": "8c2d7e33feef76c2926c8861b1017aaf9a6360b7ef494d7efc09b6f85fda87b5"
+    },
+    "interrupted_turn_json": {
+     "all_ok": true,
+     "files": "76/76",
+     "immutable": "2742/2742",
+     "external": "33/33",
+     "source_hashes": "18/18",
+     "addendum_witnesses": "2/2",
+     "r2_files_minus_r3": "39/39",
+     "r2_immutable_still": "2573/2573",
+     "candidate_tree": {
+      "n_found": 29,
+      "equals_r1_keep_plus_r2_sources_plus_r3_authorized": true,
+      "extra": [],
+      "missing": [],
+      "pycache_dirs": []
+     },
+     "r1_keep_pinned": true,
+     "residuals": {
+      "candidate_source/services/m6_release_v2.py": false,
+      "knowledge/generated/m4/release/x": false,
+      "candidate __pycache__": false,
+      "output/unified/execution_plan.json": false
+     },
+     "anchor": {
+      "schema": "m6-root-trust-anchor@1",
+      "issuer": "root",
+      "trusted_repository_root": "E:/python/code/MultiAgent",
+      "execution_registry": null,
+      "release_registry": null,
+      "legacy_nonexpiring": [],
+      "no_approval_now": true,
+      "fixture_allowed": false,
+      "pinned_in_immutable": true
+     },
+     "r2_fps": {
+      "n": 107,
+      "match": 100,
+      "changed_subset_of_authorised_r3_sources": true
+     },
+     "scope_manifest_immutable_identical": true,
+     "flags": {
+      "flags_manifest": {
+       "execution_approved": false,
+       "metadata_execution_approved": false,
+       "ragflow_execution_approved": false,
+       "metadata_applied": false,
+       "ragflow_published": false,
+       "full_b3_complete": false,
+       "default_activation": false,
+       "full_project_complete": false
+      },
+      "flags_scope": {
+       "actual_execution_authorized": false,
+       "metadata_execution_approved": false,
+       "ragflow_execution_approved": false,
+       "default_integration": false,
+       "default_activation": false,
+       "local_release_approved": false,
+       "full_project_complete": false
+      },
+      "flags_report": {
+       "execution_approved": false,
+       "actual_execution_authorized": false,
+       "metadata_execution_approved": false,
+       "ragflow_execution_approved": false,
+       "metadata_applied": false,
+       "ragflow_published": false,
+       "full_b3_complete": false,
+       "default_integration": false,
+       "default_activation": false,
+       "local_release_approved": false,
+       "full_project_complete": false,
+       "stopped_writing": true,
+       "self_approved": false
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "C-2-partial-archive",
+   "ok": true,
+   "detail": {
+    "n_files": 8,
+    "note": "root-preserved partial archive == reviewer live root, byte-identical"
+   }
+  },
+  {
+   "id": "C-3-independent-checks-interrupted-turn",
+   "ok": true,
+   "detail": {
+    "checks": "71/71",
+    "script_sha": "16f3733cc881491fe16e29d7dc511d57b179f5f131435a16111f35e6223a27ba",
+    "log_sha": "c0b5c70f535daba9b6639a3fac6f6b5ea12db84ba07f1dedb89a0a2aad040263",
+    "note": "several 'ok' checks are FINDING checks: they pass because a defect was reproduced (B-1..B-5); 71/71 must not be read as 71 functional passes"
+   }
+  },
+  {
+   "id": "C-4-author-tests",
+   "ok": null,
+   "detail": {
+    "reported": "52 pass in-process after 2 failed child launches",
+    "reviewer_rerun": "NOT_TESTED in the interrupted turn; not re-run in recovery (budget 0)"
+   }
+  },
+  {
+   "id": "C-5-report-consistency",
+   "ok": true,
+   "detail": {
+    "producer_actual_turn": 7,
+    "stopped_writing": true,
+    "self_approved": false,
+    "flags": {
+     "execution_approved": false,
+     "actual_execution_authorized": false,
+     "metadata_execution_approved": false,
+     "ragflow_execution_approved": false,
+     "metadata_applied": false,
+     "ragflow_published": false,
+     "full_b3_complete": false,
+     "default_integration": false,
+     "default_activation": false,
+     "local_release_approved": false,
+     "full_project_complete": false
+    },
+    "author_claims_implemented": true,
+    "reviewer_disagrees_on": [
+     "B-1",
+     "B-2",
+     "B-3",
+     "B-4",
+     "B-5"
+    ]
+   }
+  }
+ ],
+ "independent_checks": [
+  {
+   "id": "executor_services_and_cli_never_call_the_rf_sdk_as_a_function",
+   "ok": true,
+   "found": {}
+  },
+  {
+   "id": "legacy_build_index_rf_path_is_unreferenced_by_candidate_main_and_has_no_mutation_gate",
+   "ok": true,
+   "note": "the only RF-calling code in the candidate is the retained legacy pipeline (reachable only from _LIVE_REFERENCE_main / cmd_* reference copies); it is not wired to the r3 executor, grant binding or pagination rules"
+  },
+  {
+   "id": "no_rf_batch_orchestrator_function_exists_in_executor",
+   "ok": true,
+   "candidates": []
+  },
+  {
+   "id": "cli_main_never_reaches_a_driver_after_grant_and_plan_validation",
+   "ok": true,
+   "note": "root observation 1 replayed: grant approved + plan validated -> unconditional actual_execution_not_authorized; no writer/reader/RF client construction, no driver call"
+  },
+  {
+   "id": "run_fixture_only_exercises_load_primitives_despite_docstring_claiming_rf_and_release",
+   "ok": true,
+   "calls": [
+    "load_execution_plan(",
+    "require_grant_for_plan(",
+    "build_load_plan(",
+    "apply_load("
+   ]
+  },
+  {
+   "id": "author_execution_tests_have_no_rf_store_and_no_end_to_end_index_test",
+   "ok": true,
+   "note": "RF side is tested only through the pure helpers (paginate_unique/prove_one_chunk) with synthetic lambdas"
+  },
+  {
+   "id": "plan_load_ok_with_exact_file_sha_and_subplans",
+   "ok": true
+  },
+  {
+   "id": "plan_file_sha_mismatch_refused",
+   "ok": true
+  },
+  {
+   "id": "mutated_subplan_with_stale_digest_refused",
+   "ok": true
+  },
+  {
+   "id": "subplan_key_removed_refused",
+   "ok": true
+  },
+  {
+   "id": "planned_sql_template_drift_refused",
+   "ok": true
+  },
+  {
+   "id": "index_action_drift_refused",
+   "ok": true
+  },
+  {
+   "id": "self_consistent_mutated_plan_refused_by_grant_bound_top_sha",
+   "ok": true
+  },
+  {
+   "id": "build_load_plan_carries_exact_keys_and_percent_placeholders",
+   "ok": true
+  },
+  {
+   "id": "batch_missing_records_refused",
+   "ok": true
+  },
+  {
+   "id": "unexpected_extra_record_refused",
+   "ok": true
+  },
+  {
+   "id": "unsorted_or_malformed_keys_refused",
+   "ok": true
+  },
+  {
+   "id": "expected_iv_comes_from_plan_not_grant_self_value",
+   "ok": true
+  },
+  {
+   "id": "apply_load_positive_all_batches_loaded_unpublished_with_exact_readback",
+   "ok": true,
+   "status": "all_loaded_unpublished"
+  },
+  {
+   "id": "writer_received_parameterized_inserts_with_all_fields",
+   "ok": true
+  },
+  {
+   "id": "readback_missing_row_stops_unpublished_with_true_receipt",
+   "ok": true
+  },
+  {
+   "id": "readback_wrong_text_sha_refused",
+   "ok": true
+  },
+  {
+   "id": "writer_exception_escapes_apply_load_as_a_raw_exception_no_controlled_receipt",
+   "ok": true,
+   "observed": "RuntimeError",
+   "note": "a raw RuntimeError from the writer adapter escapes apply_load (no controlled failed_batch state/receipt); a mid-run writer failure in a later batch would lose the earlier receipts for the caller unless it catches the exception itself"
+  },
+  {
+   "id": "expired_on_guard1_of_batch1_stops_controlled_with_batch0_retained_unpublished",
+   "ok": true,
+   "status": "stopped_expired"
+  },
+  {
+   "id": "expired_on_guard2_of_a_batch_escapes_as_a_raw_refusal_without_receipt_finding",
+   "ok": true,
+   "observed": "expired",
+   "rows_written": 3,
+   "note": "second batch_guard(cur) (line 181-182) is outside the try/except; the refusal escapes apply_load: the caller gets an exception instead of a state with the batch-0 receipts (here 3 rows already inserted, unpublished). Author's test expires only before guard#1."
+  },
+  {
+   "id": "resume_verifies_existing_rows_by_content",
+   "ok": true
+  },
+  {
+   "id": "resume_mismatch_refused_not_replaced",
+   "ok": true
+  },
+  {
+   "id": "paginate_unique_enumerates_all_unique_ids_across_short_page",
+   "ok": true
+  },
+  {
+   "id": "same_display_name_different_id_is_a_collision_not_dedup",
+   "ok": true
+  },
+  {
+   "id": "stalled_page_refused",
+   "ok": true
+  },
+  {
+   "id": "page_cap_refused",
+   "ok": true
+  },
+  {
+   "id": "overlapping_pages_are_idempotent_for_same_id",
+   "ok": true
+  },
+  {
+   "id": "batch_subset_exact_ids",
+   "ok": true
+  },
+  {
+   "id": "batch_docs_missing_refused",
+   "ok": true
+  },
+  {
+   "id": "prove_one_chunk_positive",
+   "ok": true
+  },
+  {
+   "id": "two_chunks_refused",
+   "ok": true
+  },
+  {
+   "id": "chunk_content_sha_mismatch_refused",
+   "ok": true
+  },
+  {
+   "id": "mutation_gate_allows_exactly_the_granted_actions_and_refuses_others",
+   "ok": true,
+   "create_dataset": "ACCEPTED",
+   "upload": "ACCEPTED",
+   "parse": "ACCEPTED",
+   "probe": "ACCEPTED",
+   "load_index_map": "ACCEPTED",
+   "load_text": "ACCEPTED",
+   "delete_everything": "grant_action_forbidden"
+  },
+  {
+   "id": "mutation_gate_expired_refuses_parse_mutation",
+   "ok": true
+  },
+  {
+   "id": "release_positive_payload_bound_by_anchored_authority",
+   "ok": true
+  },
+  {
+   "id": "dataset_substituted_in_payload_refused_even_with_self_consistent_local_hashes",
+   "ok": true
+  },
+  {
+   "id": "swapped_binding_docs_refused_even_with_recomputed_binding_hash",
+   "ok": true
+  },
+  {
+   "id": "root_labelled_unanchored_release_authority_refused",
+   "ok": true
+  },
+  {
+   "id": "missing_binding_refused",
+   "ok": true
+  },
+  {
+   "id": "pointer_binding_drift_refused",
+   "ok": true
+  },
+  {
+   "id": "expired_release_authority_refused",
+   "ok": true
+  },
+  {
+   "id": "release_payload_excludes_auth_envelope_no_cycle",
+   "ok": true
+  },
+  {
+   "id": "production_anchor_derives_repo_and_has_null_registries",
+   "ok": true
+  },
+  {
+   "id": "repo_redirection_refused",
+   "ok": true
+  },
+  {
+   "id": "nothing_approved_when_registries_null",
+   "ok": true
+  },
+  {
+   "id": "cli_with_approved_grant_and_valid_plan_still_refuses_actual_execution_not_authorized_no_driver_wired",
+   "ok": true,
+   "code": "actual_execution_not_authorized",
+   "note": "root observation 1 replayed with an emulated non-null registry: no writer/reader/RF client is built and no driver is called; the delivered CLI cannot execute even under a future valid permit without further code"
+  },
+  {
+   "id": "cli_all_mutating_commands_refused_with_null_registries_zero_connection",
+   "ok": true,
+   "plan_ok": null,
+   "plan_missing": "plan_required",
+   "repo_redirect": "repo_redirection_refused",
+   "load_no_grant": "registry_not_anchored",
+   "index_no_grant": "registry_not_anchored",
+   "release_no_grant": "registry_not_anchored",
+   "provision_no_grant": "registry_not_anchored",
+   "publish_no_grant": "registry_not_anchored",
+   "load_with_grant": "registry_not_anchored",
+   "provision_with_grant": "registry_not_anchored",
+   "live_path": "PATH_FORBIDDEN"
+  },
+  {
+   "id": "cli_plan_ok_repo_redirect_refused_missing_plan_live_path",
+   "ok": true
+  },
+  {
+   "id": "cli_exposes_no_fixture_or_clock_or_trust_flag",
+   "ok": true
+  },
+  {
+   "id": "planned_grants_canonical_and_minimal",
+   "ok": true
+  },
+  {
+   "id": "create_user_uses_quoted_percent_s_placeholder_inside_single_quotes",
+   "ok": true,
+   "note": "mysql.connector (paramstyle 'format') already quotes a bound str; wrapping %s in single quotes sends ''<pwd>'' which Doris parses as an empty string followed by an identifier -> CREATE USER fails or sets an unintended credential; the correct form is IDENTIFIED BY %s"
+  },
+  {
+   "id": "profile_written_by_provisioning_is_rejected_by_the_metadata_reader_factory",
+   "ok": true,
+   "observed": "TARGET_INVALID",
+   "note": "provisioning writes target={db,tables}; load_m6_profile requires target.parent_db / parent_data_version / parent_manifest_sha256 -> the only profile writer and the only profile reader in the candidate disagree; a provisioned reader/writer could never connect"
+  },
+  {
+   "id": "show_grants_parse_exact_reader_writer",
+   "ok": true
+  },
+  {
+   "id": "show_grants_wildcard_and_role_refused",
+   "ok": true
+  },
+  {
+   "id": "show_grants_missing_table_or_extra_priv_refused",
+   "ok": true
+  },
+  {
+   "id": "show_grants_parser_accepts_realistic_backticked_catalog_prefixed_rows",
+   "ok": true,
+   "observed": "ACCEPTED"
+  },
+  {
+   "id": "run_provisioning_never_called_by_cli_and_requires_permit",
+   "ok": true
+  },
+  {
+   "id": "profile_acl_restriction_launches_a_nested_os_subprocess_on_windows",
+   "ok": true,
+   "note": "each profile write launches icacls (2 launches for reader+writer) -> counts toward the 2-child budget in any real provisioning run; fixture tests that write profiles also launch it"
+  },
+  {
+   "id": "publish_first_version_ok",
+   "ok": true
+  },
+  {
+   "id": "publish_same_bytes_idempotent",
+   "ok": true
+  },
+  {
+   "id": "publish_same_version_different_bytes_refused",
+   "ok": true
+  },
+  {
+   "id": "publish_prefix_collision_refused",
+   "ok": true
+  },
+  {
+   "id": "publish_other_full_version_ok",
+   "ok": true
+  },
+  {
+   "id": "publish_short_version_refused",
+   "ok": true
+  },
+  {
+   "id": "no_candidate_module_inserts_the_candidate_root_or_subdirs_on_import",
+   "ok": true,
+   "leaks": []
+  },
+  {
+   "id": "sys_path_inserts_remaining_are_only_legacy_live_compat_paths",
+   "ok": true,
+   "remaining": []
+  }
+ ],
+ "key_facts": {
+  "cli_probes": {
+   "plan_ok": {
+    "exit": 0,
+    "code": null,
+    "d2_exists_after": true
+   },
+   "plan_missing": {
+    "exit": 2,
+    "code": "plan_required",
+    "d2_exists_after": true
+   },
+   "repo_redirect": {
+    "exit": 2,
+    "code": "repo_redirection_refused",
+    "d2_exists_after": true
+   },
+   "load_no_grant": {
+    "exit": 2,
+    "code": "registry_not_anchored",
+    "d2_exists_after": true
+   },
+   "index_no_grant": {
+    "exit": 2,
+    "code": "registry_not_anchored",
+    "d2_exists_after": true
+   },
+   "release_no_grant": {
+    "exit": 2,
+    "code": "registry_not_anchored",
+    "d2_exists_after": true
+   },
+   "provision_no_grant": {
+    "exit": 2,
+    "code": "registry_not_anchored",
+    "d2_exists_after": true
+   },
+   "publish_no_grant": {
+    "exit": 2,
+    "code": "registry_not_anchored",
+    "d2_exists_after": true
+   },
+   "load_with_grant": {
+    "exit": 2,
+    "code": "registry_not_anchored",
+    "d2_exists_after": true
+   },
+   "provision_with_grant": {
+    "exit": 2,
+    "code": "registry_not_anchored",
+    "d2_exists_after": true
+   },
+   "live_path": {
+    "exit": "json-exit",
+    "code": "PATH_FORBIDDEN",
+    "d2_exists_after": true
+   }
+  },
+  "cli_with_non_null_registry_emulated": {
+   "exit": 2,
+   "code": "actual_execution_not_authorized",
+   "stdout": "{\"record_type\": \"M6-B3 execution CLI\", \"phase\": \"execution_implementation\", \"revision\": 3, \"producer_session\": \"session-c77b0dfa-e892-458b-9dc0-ae5e717486b6\", \"actual_turn\": 7, \"cmd\": \"load\", \"execution_approved\": false, \"actual_execution_authorized\": false, \"metadata_execution_approved\": false, \"ragflow_execution_approved\": false, \"status\": \"REFUSED\", \"code\": \"actual_execution_not_authorized\", \"d"
+  },
+  "expiry_on_second_guard": {
+   "observed": "expired",
+   "rows_written_before_escape": 3
+  },
+  "profile_written_by_provisioning_vs_metadata_factory": "TARGET_INVALID",
+  "rf_sdk_calls_in_executor_services_and_cli": {},
+  "rf_sdk_calls_in_legacy_build_index_copy_summary": {
+   "m4_build_index.py": [
+    "list_documents@181 in _list_all_docs",
+    "upload_documents@208 in _build_chunks",
+    "list_chunks@273 in _build_chunks",
+    "list_chunks@338 in _build_chunks",
+    "async_parse_documents@233 in _build_chunks",
+    "list_chunks@292 in _build_chunks"
+   ]
+  },
+  "orchestrator_candidates_in_executor": [],
+  "run_fixture_calls": [
+   "load_execution_plan(",
+   "require_grant_for_plan(",
+   "build_load_plan(",
+   "apply_load("
+  ],
+  "sys_path_insertions_on_import": [
+   [
+    "__init__.py",
+    []
+   ],
+   [
+    "commerce_knowledge_v2.py",
+    []
+   ],
+   [
+    "knowledge_bundle_selector.py",
+    []
+   ],
+   [
+    "m4_release.py",
+    []
+   ],
+   [
+    "m6_authority_v2.py",
+    []
+   ],
+   [
+    "m6_corpus_v2.py",
+    []
+   ],
+   [
+    "m6_review_execution_v2.py",
+    []
+   ],
+   [
+    "m6_review_metadata_v2.py",
+    []
+   ],
+   [
+    "m6_review_provisioning_v2.py",
+    []
+   ],
+   [
+    "review_evidence_514.py",
+    []
+   ],
+   [
+    "m6_execute_cli.py",
+    []
+   ],
+   [
+    "m6_reviews_cli.py",
+    []
+   ]
+  ]
+ },
+ "partial_evidence_preserved": "docs/implementation/M6-B3/independent_execution_review_partial_before_recovery/",
+ "official_references": {
+  "data_model": "https://doris.apache.org/docs/4.x/key-features/data-model/",
+  "grant_to": "https://doris.apache.org/docs/4.x/sql-manual/sql-statements/account-management/GRANT-TO/",
+  "auth_internal": "https://doris.apache.org/docs/4.x/admin-manual/auth/authorization/internal/",
+  "string": "https://doris.apache.org/docs/4.x/sql-manual/basic-element/sql-data-types/string-type/STRING/"
+ },
+ "limitations": [
+  "L-1 This report is a RECOVERY of the interrupted actual7 review (same reviewer). It reuses the 71 independent checks, the freeze verification and the static readings produced in that turn; no test, probe, CLI call or OS child was launched in recovery (budget 0).",
+  "L-2 The reviewer's script needed many iterations in the interrupted turn (fixture record identity, guard-call counting, a with-block scope error, here-string quoting, one wrong template-key set); each failure is preserved in the live root logs. One recovery verification call failed at its print step and was re-issued once (single diagnostic); its JSON was then written successfully.",
+  "L-3 Everything is static or fixture-based: no admin/DB/RF/profile/.env/model/network IO. Doris/connector behaviour is asserted from official documentation and source reading, not from a server.",
+  "L-4 The r1/r2 corpus, B1/B2/20/48/KB/index800 evidence was reused by SHA only, not re-run.",
+  "L-5 Verdict scope: FAIL applies to the delivered execution_implementation (r3) as an operator; it does not retract the preparation-phase PASS (r2), which covered the plan text and primitives only."
+ ],
+ "implementation_approved_for_future_exact_grant": false,
+ "execution_plan_reviewed": true,
+ "execution_plan_approved": false,
+ "execution_plan_approved_meaning": "the staged plan (init / <=3 probe / root adoption / 22 batches / post-GET / publish) is documented and its bindings were checked on primitives; it is NOT approved because the operator that would execute it is not wired and the provisioning profile contract is broken",
+ "actual_execution_authorized": false,
+ "execution_approved": false,
+ "metadata_execution_approved": false,
+ "ragflow_execution_approved": false,
+ "metadata_applied": false,
+ "ragflow_published": false,
+ "full_b3_complete": false,
+ "default_integration": false,
+ "default_activation": false,
+ "local_release_approved": false,
+ "full_project_complete": false,
+ "stopped_writing": true,
+ "self_approved": false,
+ "root_signs_any_grant": true,
+ "root_anchor_approves_nothing": true,
+ "next": "r4 (author session-97d04c99…, isolated candidate_source_r4) will be reviewed by the same reviewer in actual9 after its freeze; this report closes r3 only",
+ "scope_or_pointer_modified": false,
+ "old_failures_and_sources_preserved": true,
+ "generated_at": "2026-12-16T11:14:49+08:00",
+ "fingerprints": [
+  {
+   "path": "docs/implementation/runtime/M6-B3_execution_implementation_scope_and_ownership.json",
+   "sha256": "52c7810619f10f9fc93ed5954bfc45e3b7ee52192729883eb0e79f9b29cb000f"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_execution_implementation_source_addendum.json",
+   "sha256": "53d492a0cfac905baa2ecf4373dfa30eee0018a346e93b75ae4c2c06cec8a543"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_execution_implementation_stopped_manifest_r3.json",
+   "sha256": "aae1640741f920b954713d4c5f070f3e040b19f3c0a5452f0649a1afac039824"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_ROOT_TRUST_ANCHOR.json",
+   "sha256": "d857252eef3b2140f70718e50c3fae96556c79da5872b0ab4d76f58cb6a45dfb"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_execution_implementation_root_observations.json",
+   "sha256": "d1fb87eb1628583295d7a708bcd3553ce7bd90c7d436f5383aadb1315b9db17b"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_execution_review_interruption_recovery_addendum.json",
+   "sha256": "b9c96191a2d5b20afc6eee477d74ef250bee40e404b19dfede2a00b1c5bc0537"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_pre_execution_source/manifest.json",
+   "sha256": "a35cf4b9455067cdd09e24daf2884fa29116bcc6e0f760d3d477a3f424cd1268"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_preparation_stopped_manifest_r2.json",
+   "sha256": "2de5fafaa3afb06640ccb2222551e41a0c8acf43ef4ac58eff039c2cc8f6295c"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B3_preparation_review2_root_disposition.json",
+   "sha256": "dacfdad744e3f39110527236458f03ddbe34fb2e3a6e80af45720e219071567d"
+  },
+  {
+   "path": "docs/implementation/M6-B3/independent_preparation_review_v2/review.json",
+   "sha256": "8c2d7e33feef76c2926c8861b1017aaf9a6360b7ef494d7efc09b6f85fda87b5"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/corpus_manifest.json",
+   "sha256": "fb536298fe8a0cca71d31ce49a5a64f92b2d32cc03774ee5137fc699ccb1a89f"
+  },
+  {
+   "path": "docs/implementation/M6-B3/preparation/corpus/accepted_keys.txt",
+   "sha256": "7979c295b5fc0faa4f73dc9238a3a82c41c5bbf9f270e73d8e2f3ec887fb163d"
+  },
+  {
+   "path": "services/commerce_metric_expansion/engine.py",
+   "sha256": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5"
+  },
+  {
+   "path": "services/m4_ragflow_transport.py",
+   "sha256": "966c7387f6e6b05fe9201817b289eb815a35327f6ffb6f14cf5430d2549aa74f"
+  },
+  {
+   "path": "services/sql_guard.py",
+   "sha256": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799"
+  },
+  {
+   "path": "scripts/data_collection/m4_corpus_common.py",
+   "sha256": "3a8358a828db92ca33e49c75146f3a28e54df58c158d165dcea7b62d355cd3af"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/build_plan_r3.py",
+   "sha256": "0a0384ce39f5ba21636545d1cd6a675bd61fe54353cfe5e9c8dc49f9dd3b2c58"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/build_reports_r3.py",
+   "sha256": "bc01b5c7a4115b093889ac19f91de1a0d1185d08fabb64c0b787af95555a2ff5"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/combined_run.jsonl",
+   "sha256": "192b159bd1fddba4e553005f1d13cbc2fe7379a152dee5e970feba1cbefb844b"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/combined_runner.py",
+   "sha256": "c93ab262b6cf68e264326e5205eb5d8349af5dcea920026e29d3472cd08db092"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/combined_stderr.log",
+   "sha256": "97d5ffaec4da9a2b700ed1199538dd6796390f170d082d66922aa35ee213f073"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/combined_stdout.log",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/combined_summary.json",
+   "sha256": "f67eecbf9e25f23189d3cd7e92d882bb0e9cd986f10d4e672fca8d9865c7456f"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/combined_unittest.log",
+   "sha256": "2635ce0637e90b76d80e425a9ab1b8aca29e6779f7f72ac7f785f74be086de4b"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/launch1_combined_run.jsonl",
+   "sha256": "672b186d39dd2e11df5adb2488e51a72b84c3afddf5b709661fc4923b17e9f20"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/launch1_combined_stderr.log",
+   "sha256": "8a6b150a2730554d579e326206bc8cc5d72e738d00be1aa5a787557ba21f3f84"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/launch1_combined_unittest.log",
+   "sha256": "1a99c0d1e49a3b44a88f5531ab8da9fb22b5df1b9f25cd358dc414c1e3da36ca"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/launch2_combined_run.jsonl",
+   "sha256": "1fe76ba20feb6c75d38e848fff605945ddd87b9ebe7aae6eb4e10bc8b69de2f6"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/launch2_combined_unittest.log",
+   "sha256": "8067089acf74eb8b7f22e0301eb0580ab13271bde62a5f2f6388c7378538f1dd"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/launch3_inprocess_combined_run.jsonl",
+   "sha256": "192b159bd1fddba4e553005f1d13cbc2fe7379a152dee5e970feba1cbefb844b"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmp41xgiiqz/corpus_gate.json",
+   "sha256": "03ef47bc280c7633fade3b9f85392bf28c62ab5e024fb240568bf918a830f24d"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmp41xgiiqz/corpus_journal.json",
+   "sha256": "c0bc4be48f13ca145924d2e6b3f2d05ff2037844206370c7acbc5ad77d75edf1"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmp41xgiiqz/corpus_pointer.json",
+   "sha256": "edfd534009b49289af19aa934b50bfcb79f68d03f25dd3c639746b5f0a51966a"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmp5jhyguu_/corpus_gate.json",
+   "sha256": "03ef47bc280c7633fade3b9f85392bf28c62ab5e024fb240568bf918a830f24d"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmp5jhyguu_/corpus_journal.json",
+   "sha256": "c0bc4be48f13ca145924d2e6b3f2d05ff2037844206370c7acbc5ad77d75edf1"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmp5jhyguu_/corpus_pointer.json",
+   "sha256": "edfd534009b49289af19aa934b50bfcb79f68d03f25dd3c639746b5f0a51966a"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmpfs9xs6y_/corpus_gate.json",
+   "sha256": "03ef47bc280c7633fade3b9f85392bf28c62ab5e024fb240568bf918a830f24d"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmpfs9xs6y_/corpus_journal.json",
+   "sha256": "c0bc4be48f13ca145924d2e6b3f2d05ff2037844206370c7acbc5ad77d75edf1"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmpfs9xs6y_/corpus_pointer.json",
+   "sha256": "edfd534009b49289af19aa934b50bfcb79f68d03f25dd3c639746b5f0a51966a"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmpgom4mxif/corpus_gate.json",
+   "sha256": "03ef47bc280c7633fade3b9f85392bf28c62ab5e024fb240568bf918a830f24d"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmpgom4mxif/corpus_journal.json",
+   "sha256": "c0bc4be48f13ca145924d2e6b3f2d05ff2037844206370c7acbc5ad77d75edf1"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmpgom4mxif/corpus_pointer.json",
+   "sha256": "edfd534009b49289af19aa934b50bfcb79f68d03f25dd3c639746b5f0a51966a"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmphgv5ncvm/corpus_gate.json",
+   "sha256": "03ef47bc280c7633fade3b9f85392bf28c62ab5e024fb240568bf918a830f24d"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmphgv5ncvm/corpus_journal.json",
+   "sha256": "c0bc4be48f13ca145924d2e6b3f2d05ff2037844206370c7acbc5ad77d75edf1"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmphgv5ncvm/corpus_pointer.json",
+   "sha256": "edfd534009b49289af19aa934b50bfcb79f68d03f25dd3c639746b5f0a51966a"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmpi6lu1iuz/corpus_gate.json",
+   "sha256": "292b1409928180b9f151d2942a9f76b775c418b5941e063c3cb5444f02dfb7b5"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmpi6lu1iuz/corpus_journal.json",
+   "sha256": "8455fe6c4950d7eec4cff6177324ea9b75b4deb67331d3cadebd5b67b0fb69a7"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmpi6lu1iuz/corpus_pointer.json",
+   "sha256": "3cacfe49295a384820d0257d0a76b7e045a6db9fa276f3fd0409545e76c80819"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmpxmpxc8hv/corpus_gate.json",
+   "sha256": "03ef47bc280c7633fade3b9f85392bf28c62ab5e024fb240568bf918a830f24d"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmpxmpxc8hv/corpus_journal.json",
+   "sha256": "c0bc4be48f13ca145924d2e6b3f2d05ff2037844206370c7acbc5ad77d75edf1"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B3/execution_implementation/tmpxmpxc8hv/corpus_pointer.json",
+   "sha256": "edfd534009b49289af19aa934b50bfcb79f68d03f25dd3c639746b5f0a51966a"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/README.md",
+   "sha256": "6b9027e7e272b0353a45ab555f0271e4163f97cd675c700818bc021352bf405d"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/ops/reviews/m6_execute_cli.py",
+   "sha256": "74ee4f97bc0b86ed4c3ece9a38e7196fb6dd2456d469508bc2a1ba36ecba1a87"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/ops/reviews/m6_reviews_cli.py",
+   "sha256": "71fab9a2ec3937703f90c2124dc0e247a3d905eb0acfff8352d3923e7008fb6e"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/scripts/data_collection/m4_corpus_load.py",
+   "sha256": "04a5cbd2ea08dce892970f5ad3d658d0f786a09ee5ea13be4717a5b50efa3906"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/scripts/indexing/m4_build_index.py",
+   "sha256": "807337275bdc345c9d5a357f2ca9c73336afce13ad5020ac15e69c280fceefee"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/services/commerce_knowledge_v2.py",
+   "sha256": "1fbed217185b1c733e9bfc9065fa2bee1403677714f36a73c809d740dfbb326b"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/services/knowledge_bundle_selector.py",
+   "sha256": "cd7e9239fd260c2bf8ffe015e92e91dbbc91e4f50a62389bd010f107659bd587"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/services/m4_release.py",
+   "sha256": "c6ffd8a1df3e443826f1dee10ee4956c35c2905f667902d5e8ed5062091185e3"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/services/m6_authority_v2.py",
+   "sha256": "52a0ce7244db372045068fb33843cfc118a0214ff6a8344c373cedeceb789a34"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/services/m6_review_execution_v2.py",
+   "sha256": "c4d89e3d59859c05b5bf59be3d0fbfc952aea5e29d1084c67b702f8ef922744f"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/services/m6_review_metadata_v2.py",
+   "sha256": "1bf2fdcb3b4d733ce7db9b7f28a4ba796986946dde06a4e8ab76a07f59ebeac8"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/services/m6_review_provisioning_v2.py",
+   "sha256": "127d60e973a8295232630c94de29ccdeb457f6222c560771879e548ce4bc6e18"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/services/review_evidence_514.py",
+   "sha256": "37d6bdd017f91e1fcd43cb282503fb657232a6c93de61469d7763245872ed7f1"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/tests/test_m4_multi_version_release.py",
+   "sha256": "20b9f07ae8f06e7bc5c78592c9ea57197bf92077c3309fce564da51167fc5174"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/tests/test_m6_authority_v2.py",
+   "sha256": "175c0e65cccd9649fa54350bd8157808bd2c5ca94e9cb9024b9b8572655cec93"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/tests/test_m6_review_execution_v2.py",
+   "sha256": "203a95e2e846185e89eed8b64f66baaeac5d424a6c62f7e88e08bf14b71e05ae"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/tests/test_m6_review_metadata_v2.py",
+   "sha256": "6bf65266e23e5880772de208011e2a8b7d8c5c66f0bb2de18d70547082672f54"
+  },
+  {
+   "path": "docs/implementation/M6-B3/candidate_source/tests/test_m6_review_provisioning_v2.py",
+   "sha256": "99470159b27c2d0c0fda4a4f6db02022b8ac24cf983cf5137613dd326c1a8c58"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/architecture.json",
+   "sha256": "3192245ee66c6f5b4d5b85864f4c11bd356dae3ccfc881806ae290f5412bc04c"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/architecture.md",
+   "sha256": "0dc6d6193435873a0e5831470c2f71c3bf988f4449a62ce8911dddc6055a5346"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/contracts.json",
+   "sha256": "f653dc7012333ee08b7d1a3a144621bc4b2652027806481f4e17db65cebbd4e3"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/contracts.md",
+   "sha256": "9ecfb7648066388dcf56241b0377544a77d2da499af02e282ae2166b15ae9aab"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/evidence/combined_run.jsonl",
+   "sha256": "192b159bd1fddba4e553005f1d13cbc2fe7379a152dee5e970feba1cbefb844b"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/evidence/combined_runner.py",
+   "sha256": "c93ab262b6cf68e264326e5205eb5d8349af5dcea920026e29d3472cd08db092"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/evidence/combined_summary.json",
+   "sha256": "f67eecbf9e25f23189d3cd7e92d882bb0e9cd986f10d4e672fca8d9865c7456f"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/evidence/combined_unittest.log",
+   "sha256": "2635ce0637e90b76d80e425a9ab1b8aca29e6779f7f72ac7f785f74be086de4b"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/evidence/launch1_combined_run.jsonl",
+   "sha256": "672b186d39dd2e11df5adb2488e51a72b84c3afddf5b709661fc4923b17e9f20"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/evidence/launch1_combined_stderr.log",
+   "sha256": "8a6b150a2730554d579e326206bc8cc5d72e738d00be1aa5a787557ba21f3f84"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/evidence/launch1_combined_unittest.log",
+   "sha256": "1a99c0d1e49a3b44a88f5531ab8da9fb22b5df1b9f25cd358dc414c1e3da36ca"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/evidence/launch2_combined_run.jsonl",
+   "sha256": "1fe76ba20feb6c75d38e848fff605945ddd87b9ebe7aae6eb4e10bc8b69de2f6"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/evidence/launch2_combined_unittest.log",
+   "sha256": "8067089acf74eb8b7f22e0301eb0580ab13271bde62a5f2f6388c7378538f1dd"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/evidence/scope_and_witnesses_r3.json",
+   "sha256": "7d687f8b96040772037d1c87ad308f1bb5c8b147348ee578fc63cab75157eeb4"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/execution_plan.json",
+   "sha256": "0fc620e9553a37405b8a564b2d0d2b9dba414fc604b8eb12210cbb92a471a23a"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/execution_plan_receipt.json",
+   "sha256": "c5ff29d7d7d99918115df9c3cdfd382059a67e49125d079c7e3cffcbe1cc46e5"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/execution_report.json",
+   "sha256": "cf624d2b67a72e5f70c72e2acfd1ba4ba1fe1a24258ef09701c1459d5bc8a59d"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/execution_report.md",
+   "sha256": "415651f6e766b573244922f8eb3edb024d180a2968a458da253e8004952d8769"
+  },
+  {
+   "path": "docs/implementation/M6-B3/execution_implementation/planned_statements.sql",
+   "sha256": "dce6952fc3d73c85c9313c0cf1d97ea86357b185b826ba334a19a4d07276773f"
+  },
+  {
+   "path": "docs/implementation/M6-B3/independent_execution_review_partial_before_recovery/freeze_verify_exec_r3.json",
+   "sha256": "5d2c5024ed0880ba56d83ff2d4fb7efea83093c6a7abfa20a6da5a6f4fb135b9"
+  },
+  {
+   "path": "docs/implementation/M6-B3/independent_execution_review_partial_before_recovery/freeze_verify_exec_r3.log",
+   "sha256": "dbde8b861e449707f852db36a91355552185c804a125b812dfe9e023c327f678"
+  },
+  {
+   "path": "docs/implementation/M6-B3/independent_execution_review_partial_before_recovery/independent_checks_exec_r3.json",
+   "sha256": "70385b29fa1d167cb0e8201907291b266f3976758c04faa62588321e2b3c2f7d"
+  },
+  {
+   "path": "docs/implementation/M6-B3/independent_execution_review_partial_before_recovery/independent_checks_exec_r3.log",
+   "sha256": "c0b5c70f535daba9b6639a3fac6f6b5ea12db84ba07f1dedb89a0a2aad040263"
+  },
+  {
+   "path": "docs/implementation/M6-B3/independent_execution_review_partial_before_recovery/independent_checks_exec_r3.py",
+   "sha256": "16f3733cc881491fe16e29d7dc511d57b179f5f131435a16111f35e6223a27ba"
+  },
+  {
+   "path": "docs/implementation/M6-B3/independent_execution_review_partial_before_recovery/structure.txt",
+   "sha256": "dbcbdfe2eeec0d5cd70484525dc5ca27a06cbd0f98a6ca3a4595489a4befb534"
+  },
+  {
+   "path": "docs/implementation/M6-B3/independent_execution_review_partial_before_recovery/structure2.txt",
+   "sha256": "d140b81a9f4d5afbfab6a44008be108863e406d8624a7a75cd48c840d3d6df07"
+  },
+  {
+   "path": "docs/implementation/M6-B3/independent_execution_review_partial_before_recovery/verify_freeze_exec_r3.py",
+   "sha256": "c02c29b33de947987891a9b2da24594ab9fc7922cce6c0bdd062d12ce2229ed5"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_execution_implementation_review1_live/build_review_exec_r3.py",
+   "sha256": "18450dac390396e7503462df48e66c05412174508bb33f21ba640692af09dbd8"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_execution_implementation_review1_live/freeze_verify_exec_r3.json",
+   "sha256": "5d2c5024ed0880ba56d83ff2d4fb7efea83093c6a7abfa20a6da5a6f4fb135b9"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_execution_implementation_review1_live/freeze_verify_exec_r3.log",
+   "sha256": "dbde8b861e449707f852db36a91355552185c804a125b812dfe9e023c327f678"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_execution_implementation_review1_live/independent_checks_exec_r3.json",
+   "sha256": "70385b29fa1d167cb0e8201907291b266f3976758c04faa62588321e2b3c2f7d"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_execution_implementation_review1_live/independent_checks_exec_r3.log",
+   "sha256": "c0b5c70f535daba9b6639a3fac6f6b5ea12db84ba07f1dedb89a0a2aad040263"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_execution_implementation_review1_live/independent_checks_exec_r3.py",
+   "sha256": "16f3733cc881491fe16e29d7dc511d57b179f5f131435a16111f35e6223a27ba"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_execution_implementation_review1_live/recovery_verify_exec_r3.json",
+   "sha256": "f6955107f82d115a30056d780fc06ef4137d1a71302e7542e11277c773d6c767"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_execution_implementation_review1_live/recovery_verify_exec_r3.log",
+   "sha256": "10d6373cd40a6643da7efd9f023424926b0c04a345cfb992b19c7ad8688dd140"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_execution_implementation_review1_live/structure.txt",
+   "sha256": "dbcbdfe2eeec0d5cd70484525dc5ca27a06cbd0f98a6ca3a4595489a4befb534"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_execution_implementation_review1_live/structure2.txt",
+   "sha256": "d140b81a9f4d5afbfab6a44008be108863e406d8624a7a75cd48c840d3d6df07"
+  },
+  {
+   "path": "Temp/mc_root/M6_B3_execution_implementation_review1_live/verify_freeze_exec_r3.py",
+   "sha256": "c02c29b33de947987891a9b2da24594ab9fc7922cce6c0bdd062d12ce2229ed5"
+  }
+ ],
+ "fingerprint_count": 107
+}

@@ -1,0 +1,464 @@
+{
+ "namespace": "commerce_metrics_v1",
+ "registry_version": "1.1.0",
+ "generated_at": "2026-12-03T16:30:00+08:00",
+ "authority": {
+  "document": "技术文档/CommerceAgent_技术方案_V1.0.md",
+  "sections": [
+   "§7.1 默认口径与 M01–M20 定义表",
+   "§7.2 指标注册表（机器可执行定义）",
+   "§7.3 月度与环比示例（精确上月关联，非 LAG）"
+  ],
+  "statement": "业务定义唯一事实源=上述原件章节；DS08 legacy_mysql_validation_v0 仅为历史基线（保留不覆写）；本注册表 metric_id 语义化命名并附 spec_code 显式引用第7章编码，禁止按编号对齐"
+ },
+ "data_version": {
+  "d03_dataset_version_full64": "b3fefce7bcb20ab2ce120d69140747c887d34f5f157e73893627f46d6da12ff3",
+  "algorithm_reference": "data/manifests/table_manifests.json → dataset_version_block.method（原文）：sha256( \"|\".join(f\"{table}={sha256}\" for table in sorted(tables)) )——九类规范输入 sha256 按表名字典序拼接、无尾分隔符，再整体 sha256",
+  "binding": "已批 D03 版本，64 位完整值绑定；D04 不改输入/顺序"
+ },
+ "source_artifacts": [
+  {
+   "artifact": "data/processed/olist_reviews/review_key_source_map.jsonl",
+   "role": "DS02 稳定源行键映射（review_key=rk_{源CSV SHA256前16}_{0起6位逻辑序号}；99,224 行；source_ordinal 唯一、review_key 唯一——D03-review-1 全量核验+root 窄问题复核一致）",
+   "kind": "source-artifact（非数据库表依赖）",
+   "used_by": [
+    "m15_order_avg_representative_score（代表排序 review_key 全序）"
+   ]
+  }
+ ],
+ "grain_conventions": {
+  "currency": "BRL；存储保留未舍入值（§7.3），展示层 DECIMAL(10,2) 2 位；对账按分精确（Decimal/DECIMAL）",
+  "date_rule": "自然日 DATE()；M13 固定 DATE(actual) > DATE(estimated)（§7.1 明示防当天零点误判）；时长可另按 timestamp 计算（另列不混用）",
+  "month_attribution": "按下单日期归属月份（§7.1 默认口径：order_purchase_timestamp 自然月）",
+  "date_range": "统一左闭右开 [start, end)",
+  "status_filter": "delivered（§7.1 默认经营口径；取消率等例外在各自指标声明）",
+  "valid_items_definition": {
+   "rule": "订单存在 ≥1 行有效明细；行有效=①order_id 可关联 olist_orders ②price 可解析为正数金额（price>0）③行内关键键（order_id）非空",
+   "isolation": "无效行不删除：隔离计数并标记（invalid_price_rows / unmatchable_order_rows），当前源实测全 0（D04 reconciliation 实证），规则不因与旧值相同而省略",
+   "has_items": "订单 has_valid_items=true"
+  },
+  "unknown_category": "UNKNOWN 仅包含空品类（product_category_name 为空）；未译 2 类（pc_gamer / portateis_cozinha_e_preparadores_de_alimentos）保留葡语原名，不并入 UNKNOWN、不虚构译名（D07 展示：原名+未翻译标志，不当可翻译品类名展示）",
+  "missing_policy": "交付链空值=业务语义缺失（未批准/未发货/未送达）不删除；不得据此虚构维度",
+  "additivity_note": "可加性按维度声明：金额类对 month/category/seller/customer_state 可加；COUNT(DISTINCT order_id/customer_unique_id) 类在跨品类/商家桥分组间不可加（桥关系重叠）；比率与占比均不可加"
+ },
+ "metrics": [
+  {
+   "metric_id": "m01_goods_revenue_delivered_brl",
+   "spec_code": "ch7-M01",
+   "name_zh": "商品销售额",
+   "grain": "全局标量（对 month/category/seller/customer_state 可加）",
+   "definition": "已送达且有有效明细订单的 SUM(item_amount=price)；不含运费（includes_freight=false）",
+   "source_tables": [
+    "olist_orders",
+    "olist_order_items"
+   ],
+   "date_field": "olist_orders.order_purchase_timestamp（月归属）",
+   "filters": "order_status='delivered' AND has_valid_items",
+   "numerator": "SUM(price)",
+   "denominator": null,
+   "unit": "BRL",
+   "precision": "存储未舍入；展示 2 位",
+   "additive": true,
+   "non_additive_dimensions": [],
+   "exclusions": "未送达；无有效明细订单",
+   "legacy_mapping": {
+    "legacy_metric": "M02_revenue_items_delivered_brl（legacy_mysql_validation_v0）",
+    "same_definition": true,
+    "note": "数值应一致；旧编号 M01_delivered_orders 是订单数——编号错位显式映射，禁止按编号对齐"
+   }
+  },
+  {
+   "metric_id": "m02_valid_delivered_orders",
+   "spec_code": "ch7-M02",
+   "name_zh": "有效订单量",
+   "grain": "订单（distinct）",
+   "definition": "delivered 且 has_valid_items 的 COUNT(order_id)",
+   "source_tables": [
+    "olist_orders",
+    "olist_order_items"
+   ],
+   "date_field": "olist_orders.order_purchase_timestamp",
+   "filters": "同 m01",
+   "numerator": "COUNT(order_id)",
+   "denominator": null,
+   "unit": "orders",
+   "precision": "整数",
+   "additive": true,
+   "non_additive_dimensions": [
+    "category",
+    "seller",
+    "customer_state（桥关系重叠：distinct 订单量跨组不可相加）"
+   ],
+   "exclusions": "无有效明细订单（round1 口径说明订正：orders_without_items 全状态=775，其中 delivered=0——本轮 delivered 无明细实测为 0，数值巧合但不改变口径差异）",
+   "legacy_mapping": {
+    "legacy_metric": "M01_delivered_orders（96,478）",
+    "same_definition": false,
+    "note": "旧 M01 无 has_items 前提；当前样本两值巧合相同（96,478）——语义仍不同，禁止互充"
+   }
+  },
+  {
+   "metric_id": "m04_avg_order_value_delivered_brl",
+   "spec_code": "ch7-M04",
+   "name_zh": "商品客单价（第7章 M04）",
+   "grain": "全局标量（不可加）",
+   "definition": "M01 / M02；分母为零返回 NULL（§7.1）",
+   "source_tables": [
+    "olist_orders",
+    "olist_order_items"
+   ],
+   "date_field": "同 m02",
+   "filters": "同 m02",
+   "numerator": "SUM(price)",
+   "denominator": "COUNT(order_id)（has_valid_items；=0→NULL）",
+   "unit": "BRL/订单",
+   "precision": "展示 2 位",
+   "additive": false,
+   "non_additive_dimensions": [
+    "全部（比率）"
+   ],
+   "exclusions": "同 m02",
+   "legacy_mapping": {
+    "legacy_metric": "M03_avg_ticket_delivered（R$137.04，legacy_mysql_validation_v0）",
+    "same_definition": true,
+    "note": "定义一致（旧分母同为有明细 delivered）——数值一致且第7章编码 M04 ≠ 旧编号 M03，禁止按编号对齐"
+   }
+  },
+  {
+   "metric_id": "m01_monthly_goods_revenue_delivered_brl",
+   "spec_code": "ch7-M01（月度聚合扩展）",
+   "name_zh": "月度商品金额（M01 月度变体·扩展 ID，不占用其它第7章编码）",
+   "grain": "月（purchase 自然月归属）",
+   "definition": "m01 按 purchase 自然月聚合；delivered+has_valid_items",
+   "source_tables": [
+    "olist_orders",
+    "olist_order_items"
+   ],
+   "date_field": "olist_orders.order_purchase_timestamp",
+   "filters": "同 m01",
+   "numerator": "SUM(price) GROUP BY 月",
+   "denominator": null,
+   "unit": "BRL",
+   "precision": "存储未舍入；展示 2 位",
+   "additive": true,
+   "observation_months": "delivered 行为实际覆盖月键集合（2016-11 无 delivered 月行——缺月如实无行；2016-09/2016-12/2018-09/2018-10 稀疏/边界见 monthly_comparability）",
+   "exclusions": "同 m01",
+   "legacy_mapping": {
+    "legacy_metric": "M04_monthly_revenue_delivered（legacy_mysql_validation_v0，23 个月行）",
+    "same_definition": true,
+    "note": "同口径；月键集合按 D03 覆盖核校"
+   },
+   "non_additive_dimensions": []
+  },
+  {
+   "metric_id": "m10_sales_mom_pct_goods_revenue",
+   "spec_code": "ch7-M10",
+   "name_zh": "销售环比（第7章 M10）",
+   "grain": "月对（相邻自然月）",
+   "definition": "(当月 m01_monthly − 上月 m01_monthly)/上月 m01_monthly；精确上月日历关联（月键−1 月），非 LAG（§7.3）；上月=0→NULL；缺月→NULL（不可被跳过补位）",
+   "source_tables": [
+    "olist_orders",
+    "olist_order_items"
+   ],
+   "date_field": "olist_orders.order_purchase_timestamp",
+   "filters": "同 m01",
+   "numerator": "当月 − 上月",
+   "denominator": "上月（=0→NULL）",
+   "unit": "比值（×100=%）",
+   "precision": "4 位小数",
+   "additive": false,
+   "non_additive_dimensions": [
+    "全部（比率）"
+   ],
+   "monthly_comparability": {
+    "policy_version": "comparability-policy-v2-conservative-tail（2026-12-03）",
+    "method": "逐月输出原额与环比候选+可比标志（不删原额）：comparable = 日历相邻两侧均有 delivered 月行 AND 两侧月 delivered 有效订单数 ≥ 30（样本量条件，非完整性证明）AND 两侧月 coverage_status = full_in_sample",
+    "coverage_status_rule": "逐月履约 cohort 状态（版本化，D05/D06/D07 可消费）：delivered 有效订单数<30 → sparse；delivered_customer_date 末日 < 该月日历天数 → tail_coverage_unverified（履约未走完月；不声称漏采、无 cohort 成熟度证明）；否则 full_in_sample",
+    "threshold_disclosure": "≥30 仅为样本量条件（不能写成完整性证明；可经审批调整）",
+    "d03_coverage_basis": "只读 CSV 实测：2018-06 delivered 6099/日范围 1..30、2018-07 6159/1..31（full_in_sample 样本内观察月对）；2018-08 6351/日范围仅 1..29（29 日 11 单 delivered、30-31 仅 canceled）→ tail_coverage_unverified；2018-09(16)/2018-10(4)、2016-09(4)/2016-12(1) sparse",
+    "monthly_status_artifact": "docs/implementation/D04/monthly_coverage_status.json（版本化逐月状态证据）",
+    "d07_usage": "D07 从 comparable=true 月对中选经批准的两个可比观察月（2018-06/07 为策略批准的样本内观察月对——不等于企业全量）"
+   },
+   "exclusions": "首月、缺月相邻对、sparse 月对、tail_coverage_unverified 月对（原金额全部保留，M10=NULL/不可比）；『每日有订单』不当作企业完整证明",
+   "legacy_mapping": {
+    "legacy_metric": null,
+    "same_definition": false,
+    "note": "旧基线无环比——新增；第7章编码 M10（本 id 语义化命名对应）"
+   }
+  },
+  {
+   "metric_id": "m11_category_sales_contribution",
+   "spec_code": "ch7-M11",
+   "name_zh": "品类销售贡献（含 UNKNOWN）",
+   "grain": "月×类别（或全期）",
+   "definition": "类别商品金额 / 全平台商品金额（M01 口径）；由明细计算；UNKNOWN 仅含空品类；未译 2 类（pc_gamer / portateis_cozinha_e_preparadores_de_alimentos）保留葡语原名参与统计（不并入 UNKNOWN、不虚构译名）；各品类金额之和=总金额（分部=整体，无遗漏）；D07 展示：原名+未翻译标志",
+   "source_tables": [
+    "olist_orders",
+    "olist_order_items",
+    "olist_products",
+    "olist_category_translation"
+   ],
+   "date_field": "orders.order_purchase_timestamp",
+   "filters": "同 m01",
+   "numerator": "SUM(price) per category（含 UNKNOWN）",
+   "denominator": "SUM(price) 全平台",
+   "unit": "ratio（×100=%）",
+   "precision": "4 位小数",
+   "additive": false,
+   "non_additive_dimensions": [
+    "占比不可加；关联订单数跨类别不可求和（桥重叠）"
+   ],
+   "cross_month_change_contribution": {
+    "formula": "Δshare_pp = share(cat, m) − share(cat, m−1)（百分点；m−1 为日历精确上月）",
+    "zero_change": "share 相等→Δ=0.0000pp 显式输出（非 NULL）",
+    "null_rule": "缺月/上月不可比→NULL（沿用 m10 可比性判定）"
+   },
+   "exclusions": "无（UNKNOWN 必含）",
+   "legacy_mapping": {
+    "legacy_metric": null,
+    "same_definition": false,
+    "note": "旧基线无此指标；D07 已批准范围（品类贡献）——本轮注册最小实现，避免 D07 临时发明口径"
+   }
+  },
+  {
+   "metric_id": "m13_delivery_late_rate_naturaldays",
+   "spec_code": "ch7-M13",
+   "name_zh": "配送超时率（第7章 M13）",
+   "grain": "订单（distinct，has_valid_items）",
+   "definition": "DATE(order_delivered_customer_date) > DATE(order_estimated_delivery_date) 订单数 / 有效配送订单数；自然日 DATE 比较（§7.1 防当天零点误判）",
+   "source_tables": [
+    "olist_orders",
+    "olist_order_items"
+   ],
+   "date_field": "order_delivered_customer_date / order_estimated_delivery_date（固定解析 %Y-%m-%d %H:%M:%S）",
+   "filters": "delivered AND has_valid_items AND 两日期可解析",
+   "numerator": "DATE(actual) > DATE(estimated) 订单数",
+   "denominator": "有效配送订单数（两侧排除后）",
+   "unit": "ratio",
+   "precision": "4 位小数；分子分母与排除分列报告",
+   "additive": false,
+   "non_additive_dimensions": [
+    "全部（比率）"
+   ],
+   "exclusion_policy": {
+    "missing_date": "任一日期空串/NULL → excluded_missing_date（计数）",
+    "unparsable_date": "不匹配 %Y-%m-%d %H:%M:%S → excluded_unparsable（计数）",
+    "time_anomaly": "delivered_customer_date < order_purchase_timestamp（签收早于下单）→ excluded_time_anomaly（计数；不参与分子分母）",
+    "report": "排除三类数量+分母+分子+旧基线差异全部报告（实际差异可为非 0）"
+   },
+   "legacy_mapping": {
+    "legacy_metric": "M05_delivery_late_rate_naturaldays（6,534/96,470=6.77%，legacy v0）",
+    "same_definition": false,
+    "note": "旧 M05 仅两日期非空（无 has_items、无 time_anomaly 排除）；DS10 口径再限有代表评分更窄——三者互不冒充；差异定量见差异报告（可为非 0）"
+   },
+   "non_goal": "shipping_limit_date 的 30 天滞后为纯诊断（见 cleaning_contract），不用作本指标过滤",
+   "exclusions": "missing_date/unparsable_date/time_anomaly 三类排除（计数分列，见 exclusion_policy）；shipping_limit_date 30 天诊断不参与本指标过滤"
+  },
+  {
+   "metric_id": "m15_order_avg_representative_score",
+   "spec_code": "ch7-M15",
+   "name_zh": "订单平均评分（一订单一代表评分·第7章 M15）",
+   "grain": "订单（有 ≥1 评价行）",
+   "definition": "SUM(订单代表评分)/有效评分订单数；代表排序=完整确定性：(review_answer_timestamp IS NULL) ASC→review_answer_timestamp DESC→review_key DESC（review_key=DS02 稳定键，源行序号唯一→全序无并列；NULL 显式排最后不丢弃）",
+   "source_tables": [
+    "olist_order_reviews"
+   ],
+   "source_artifacts_ref": "review_key_source_map.jsonl（见 source_artifacts）",
+   "date_field": "review_answer_timestamp（排序主键）",
+   "filters": "全部有评价订单（不限 delivered；口径声明）",
+   "numerator": "SUM(代表分)",
+   "denominator": "COUNT(DISTINCT order_id)",
+   "unit": "分（1..5）",
+   "precision": "4 位小数",
+   "additive": false,
+   "non_additive_dimensions": [
+    "全部（均值）"
+   ],
+   "exclusions": "无评价订单（不在分母）；answer NULL 行参与排序（显式最后）",
+   "legacy_mapping": {
+    "legacy_metric": "M06b_reviews_representative_per_order（4.0864，legacy v0；DS08 排序=answer DESC→review_id DESC，review_id 重复 789 值非全序）",
+    "same_definition": false,
+    "note": "粒度同为订单代表，排序规则不同——两规则受影响订单数与均值差见 difference_report（当前样本 diff=0 为数值巧合，机制差异保留）"
+   },
+   "note": "全评价记录均值（x01 扩展 ID）与第7章 M16/M17（差评率）均不得映射到本指标"
+  },
+  {
+   "metric_id": "x01_review_score_full_record_avg",
+   "spec_code": "extension（非第7章编码）",
+   "name_zh": "全评价记录均值（扩展项；非 M15/M16/M17）",
+   "grain": "评价行（99,224 行）",
+   "definition": "全部评价行 review_score 算术平均（不去重、不选代表）",
+   "source_tables": [
+    "olist_order_reviews"
+   ],
+   "date_field": "review_creation_date（参考）",
+   "filters": "无",
+   "numerator": "SUM(review_score)",
+   "denominator": "COUNT(*) 评价行",
+   "unit": "分",
+   "precision": "4 位小数",
+   "additive": false,
+   "non_additive_dimensions": [
+    "全部"
+   ],
+   "exclusions": "无",
+   "legacy_mapping": {
+    "legacy_metric": "M06a_reviews_full_record（4.0864，legacy v0）",
+    "same_definition": true,
+    "note": "扩展 ID：第7章无全记录均值编码——显式声明不得占用 M15（订单代表）/M16（订单差评率）/M17（评价差评率）"
+   }
+  }
+ ],
+ "v1_0_chapter7_mapping": {
+  "authority_source": "技术文档/CommerceAgent_技术方案_V1.0.md §7.1 M01–M20 表",
+  "coverage_statement": "本轮实现 9 个 metric_id（7 项对应第7章编码 M01/M02/M04/M10/M11/M13/M15 + 2 扩展 ID）；其余第7章编码本轮未实现——明确列 not_implemented，禁止冒充",
+  "mapping": {
+   "M01": {
+    "name": "商品销售额",
+    "implemented": true,
+    "metric_id": "m01_goods_revenue_delivered_brl"
+   },
+   "M02": {
+    "name": "有效订单量",
+    "implemented": true,
+    "metric_id": "m02_valid_delivered_orders"
+   },
+   "M03": {
+    "name": "商品销量（SUM(item_count) 明细行数）",
+    "implemented": false,
+    "metric_id": null
+   },
+   "M04": {
+    "name": "商品客单价（M01/M02）",
+    "implemented": true,
+    "metric_id": "m04_avg_order_value_delivered_brl"
+   },
+   "M05": {
+    "name": "支付记录金额",
+    "implemented": false,
+    "metric_id": null
+   },
+   "M06": {
+    "name": "运费金额",
+    "implemented": false,
+    "metric_id": null
+   },
+   "M07": {
+    "name": "取消率",
+    "implemented": false,
+    "metric_id": null
+   },
+   "M08": {
+    "name": "观察期独立客户数",
+    "implemented": false,
+    "metric_id": null
+   },
+   "M09": {
+    "name": "观察期复购率",
+    "implemented": false,
+    "metric_id": null
+   },
+   "M10": {
+    "name": "销售环比",
+    "implemented": true,
+    "metric_id": "m10_sales_mom_pct_goods_revenue"
+   },
+   "M11": {
+    "name": "品类销售贡献（含 UNKNOWN）",
+    "implemented": true,
+    "metric_id": "m11_category_sales_contribution"
+   },
+   "M12": {
+    "name": "平均配送时长",
+    "implemented": false,
+    "metric_id": null
+   },
+   "M13": {
+    "name": "配送超时率",
+    "implemented": true,
+    "metric_id": "m13_delivery_late_rate_naturaldays"
+   },
+   "M14": {
+    "name": "准时送达率（1−M13）",
+    "implemented": false,
+    "metric_id": null
+   },
+   "M15": {
+    "name": "订单平均评分（一单一代表）",
+    "implemented": true,
+    "metric_id": "m15_order_avg_representative_score"
+   },
+   "M16": {
+    "name": "订单差评率",
+    "implemented": false,
+    "metric_id": null
+   },
+   "M17": {
+    "name": "评价记录差评率（评价粒度·按提交日）",
+    "implemented": false,
+    "metric_id": null,
+    "warning": "全评价均值（x01）不是 M17——扩展项显式声明"
+   },
+   "M18": {
+    "name": "支付方式金额占比",
+    "implemented": false,
+    "metric_id": null
+   },
+   "M19": {
+    "name": "投诉主题占比",
+    "implemented": false,
+    "metric_id": null
+   },
+   "M20": {
+    "name": "评论覆盖率",
+    "implemented": false,
+    "metric_id": null
+   }
+  },
+  "extensions_not_in_ch7": [
+   {
+    "metric_id": "m01_monthly_goods_revenue_delivered_brl",
+    "spec_code": "ch7-M01（月度聚合扩展）"
+   },
+   {
+    "metric_id": "x01_review_score_full_record_avg",
+    "spec_code": "extension"
+   }
+  ]
+ },
+ "cleaning_contract": {
+  "shipping_limit_date_lag_diagnostic": {
+   "definition": "按本订单 purchase 日期测滞后（非全样本 MAX）；诊断阈值 30 天，不参与任何收入/订单口径过滤；M13 用实际/预计送达自然日（不混用）",
+   "two_predicates_declared": {
+    "date_truncated": "DATEDIFF(DATE(sld), DATE(purchase)) > 30 → D04 实测 234 行（本轮主口径）",
+    "timestamp_level": "sld > purchase + INTERVAL 30 DAY（时间戳级）→ 239 行（D03-review-2 基线口径；MySQL 实测精确复现）",
+    "row_delta": 5,
+    "boundary_semantics": "日期截断差与时间戳级差为两个不同谓词：同日 00:00 后的时间分量使两谓词边界相差 5 行"
+   },
+   "d03_baseline_relation": "D03-review-2 基线采用时间戳级口径（239）；本轮主口径 234 与基线差异=谓词边界（非不可复现），两口径并存、各定量",
+   "evidence_ref": "docs/implementation/D04/cleaning_diagnostics.json → shipping_lag（含两谓词实测与 variant_probe）",
+   "median_max_stable": "中位 6 天 / 最大 1056 天 两口径一致"
+  },
+  "products_dimension_missing": "产品尺寸类缺失（实测 2 行）保留 NULL+质量标志（不虚构维度、不删有效销售）",
+  "review_answer_null_sort": "代表评分排序中 answer NULL 显式排最后（防御规则）；源实测 answer NULL=0 行（防御与实测分列——N-09）",
+  "no_fabrication": "成本/库存/曝光点击/退款等字段实库不存在——禁止编造相关指标",
+  "m10_tail_policy_note": "2018-08 月金额 838,576.64 BRL 保留（m01_monthly 原额），正式 M10 该月不可比（cur_tail_coverage_unverified）；『每日有订单』不构成企业完整性证明；不声称漏采、无 cohort 成熟度证明"
+ },
+ "legacy_namespace": {
+  "legacy_mysql_validation_v0": {
+   "status": "保留为历史基线（不覆写）",
+   "registry_source": "docs/data_sources/generated/mysql_schema_metrics/metrics_registry.json",
+   "query_results": "data/derived/mysql_schema_metrics/query_results/*.json（7 条）",
+   "known_issues_fixed_in_v1": [
+    "旧 registry source_tables 为 null → V1.0 全部实依赖",
+    "旧自引用/重复清单 → V1.0 单一权威清单",
+    "旧编号与第7章编码错位 → v1_0_chapter7_mapping 显式映射（M01–M20 全枚举）"
+   ]
+  }
+ },
+ "validation": {
+  "ok": true,
+  "issues": [],
+  "validated_at": "2026-12-03T16:53:09+08:00"
+ },
+ "registry_sha256": "2be0bb61734fbfb41cd2f796cd17c826c177ad1455ea605c6b51b08ad12a78fc"
+}

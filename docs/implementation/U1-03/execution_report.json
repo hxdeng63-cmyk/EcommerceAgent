@@ -1,0 +1,108 @@
+{
+  "record_type": "U1-03 execution report rev3 (turn13: user-authorized option-A catalog extension month_overview_2018_07 implemented in U1-owned module surface with ZERO protected-byte changes; frozen 12-case 91/91 checks ALL PASS incl. MT-12 T2 real Doris 867953.46/6159/140.92; ready_for_review=true — delivery for independent same-Flash-C review, not self-approved)",
+  "phase": "U1-03",
+  "phase_title": "多轮继承、澄清与会话持久化",
+  "revision": "rev3",
+  "executor": {
+    "role": "实施A（同一 live 接替会话）",
+    "session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+    "actual_turn": 13,
+    "user_authorization": "用户 turn13 明确裁决选项 A：在 U1-03 自有模块面实现 month_overview_2018_07 受控目录键扩展（复用既有已批准 month_overview 固定只读模板，仅绑定参数 a=2018-07，走同一 sql_guard AST/白名单与 doris_client 只读视图，零任意 SQL），专门解决 U1-03-review-1 唯一阻塞 U1-03-R1-B1",
+    "self_approval": false
+  },
+  "option_a_implementation": {
+    "module": "agent/unified/catalog_ext.py",
+    "mechanism": "运行期内存注册（幂等+形状守卫+授权元数据审计），三个既有冻结代码的运行期读取点同时生效：①Planner 上下文（planner.capability_context→_catalog_month_sets() 读 QUESTION_CATALOG）；②执行器路由（MonthlyAnalyzer.answer(question_key) 与 nodes._resolve_monthly_key 读 QUESTION_CATALOG——同一冻结 SQL_MONTH_OVERVIEW 固定文本 %(a)s 仅绑定月份，经 execute_approved=sql_guard AST/白名单+批准账户只读执行 ads_v_sales_overview 视图）；③计划契约闸（commerce_contracts._schema_gate 读冻结 JSON 的运行期内存副本 _QP_CONTRACT 的 d07_question_key.enum）",
+    "disk_byte_guarantee": "services/monthly_analysis.py、config/contracts/commerce_m5/query_plan.contract.json、agent/commerce/{planner,schemas,nodes}.py、services/commerce_contracts.py 磁盘字节零改动——turn13 实测 SHA 在案且 u1_gate baseline pass 645 exit 0（gate 对任一保护字节改动即失败）",
+    "scope": "仅 U1 对话路径生效（由 agent/unified/conversation.py 会话面初始化时幂等调用）；直接使用旧入口（不经 ConversationSession）不受影响",
+    "protected_file_shas_turn13": {
+      "services/monthly_analysis.py": "a54b93a6b4dc27228304f46195736be58e291d125b7e8af30e32ce54c2d143a2",
+      "config/contracts/commerce_m5/query_plan.contract.json": "24bd0c91f3a64fb9acbf669d1935340237882d38ba2635714861f11699709041",
+      "agent/commerce/planner.py": "795e39612738c06f401c1b4c782534f9d8bb24f43771d61ae8533519764227fe",
+      "agent/commerce/schemas.py": "883c44ef5586ef4c2438849350d7b8b4aa76e92fc17f25479a890fa592768022",
+      "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+      "agent/commerce/nodes.py": "65a38b4b432a37a2779d207fa9ef2f64e5d0df7efb9e297a0a8a46b3ef884d32"
+    }
+  },
+  "changed_files": [
+    {"path": "agent/unified/catalog_ext.py", "sha256": "a50e6274dca9f38ca3ff74d460799c88f42a61861db0f77ee05a4e21519049e2", "kind": "new_turn13", "summary": "授权目录键扩展（运行期注册+契约内存副本 enum 追加+形状守卫+授权元数据；用户 turn13 选项 A，针对 U1-03-R1-B1）"},
+    {"path": "agent/unified/conversation.py", "sha256": "10be625f45587e19911a484fbfaf26622a5733df40ab3b8a1adb965de6f16b8d", "kind": "evolved", "old_sha256": "cad7e293299dcf8fd72e7312f42d5025eff2bf082a8120664ced765e5a3a697c", "impact": "会话面初始化时幂等调用 catalog_ext.register_authorized_extensions()（仅 U1 对话路径生效；worker 输出携带注册审计面）"},
+    {"path": "agent/unified/context.py", "sha256": "ac7c4a17e2c012a133cb7dacf7e370f2bb65e560b86abcce1d11bef7a2f88605", "kind": "unchanged_from_rev2"},
+    {"path": "agent/unified/model.py", "sha256": "a89da4b0886367efbf105292f6d54316a74fc44a7234be4c73e37217baa35049", "kind": "unchanged_from_U1-02_rev3"},
+    {"path": "agent/unified/tool_policy.py", "sha256": "108bfa0b559324c1a3a63c0372175d9a595ba808628a795308a117a5aff78581", "kind": "unchanged_from_U1-02_rev3"},
+    {"path": "agent/unified/specialists.py", "sha256": "1a62866832217f51c6db79380dba7ccccd06c60607c8abd9fcb5bf9b47773d93", "kind": "unchanged_from_U1-02_rev3"},
+    {"path": "agent/unified/supervisor.py", "sha256": "adf25db1fded729fe96676e8619f61b8557ad00e9a3d44dd9ae8e4280e2bc1d9", "kind": "unchanged_from_U1-02_rev3"},
+    {"path": "agent/unified/budget.py", "sha256": "50fac867aa023e55825ad5a4512446f3077af596eb85a0bdcc9414920da4179e", "kind": "unchanged"},
+    {"path": "services/unified_tasks.py", "sha256": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a", "kind": "unchanged"},
+    {"path": "services/unified_dispatcher.py", "sha256": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73", "kind": "unchanged"},
+    {"path": "services/unified_commerce_adapter.py", "sha256": "7630e371e48ec1f3d6703f0354b6a8868ef9b98ab35e5152aea4255845ce7aa6", "kind": "unchanged_from_U1-02_rev3"},
+    {"path": "docs/implementation/U1-03/probes/probe_u1_03_worker.py", "sha256": "8a95708cbdaa7139c1352eaf0a7b4873c703eaba16bd58cb40489360d65b0580", "kind": "evolved", "old_sha256": "d2a2604bd00f804ad2dcb229cfafa7976b5f0e68bbf42383bbb0fa2eef2aafbf", "impact": "worker 输出携带 catalog_extension 注册审计面（探针面）"},
+    {"path": "docs/implementation/U1-03/probes/probe_u1_03_mechanism.py", "sha256": "90c433e3e85698a9afc0eec65699fd65480b3d2d178001cd723642455e34fb85", "kind": "unchanged"},
+    {"path": "docs/implementation/U1-03/probes/probe_u1_03_multiturn_cases.py", "sha256": "67751f26da0e8ea362d503351cce1f566389a85c8b4e45d66a1e0ddc28b57f36", "kind": "unchanged"},
+    {"path": "docs/implementation/U1-03/probes/evidence/mechanism_result.json", "sha256": "74e1f38587dfd76c765f55acdf6cf19c8ff898e8f9a27db791598584eace030b", "kind": "evidence_rev3", "summary": "17 checks 0 failures（catalog_ext 接入后复跑）"},
+    {"path": "docs/implementation/U1-03/probes/evidence/scratch_mt12/probe_ext_key2.json", "sha256": "d07c25127b9a5a28879925243725143ca825cd6cb21a0092aeb9be1c56898f67", "kind": "evidence_real_probe", "summary": "扩展后 scratch 单 turn：2018年7月经营概况。→ plan ready、d07_question_key=month_overview_2018_07、真实 Doris 三值（report=a2e90b16…）"},
+    {"path": "docs/implementation/U1-03/probes/evidence/multiturn/20261209T160050/multiturn_result.json", "sha256": "90b5d6919b9f2734e7b7e14fa379f7c58c2404408a9a440b8bc0ae9ff8be3860", "kind": "evidence_real_run5_binding", "summary": "完整 12 例最终验收：**91/91 checks 全 PASS**；MT-12 T2 state=succeeded task=ct_cd3efd7baca0435d report_sha=1ff41269…"},
+    {"path": "docs/implementation/U1-03/execution_report.rev1.json", "sha256": "e0e0f40a94656a487562df23a191e1476e5aad3fb3611cd489b155a1976d922c", "kind": "archive（原字节不动）"},
+    {"path": "docs/implementation/U1-03/execution_report.rev1.md", "sha256": "fa2071fb7d37f15d77ff82f73025016166517e6435bce111f713f5cacb0902e5", "kind": "archive（原字节不动）"},
+    {"path": "docs/implementation/U1-03/execution_report.rev2.json", "sha256": "f19f31986eb36d08e9b4795bce16759215f62d7ab6eadbca2b8f9abee1a3b261", "kind": "archive（原字节不动）"},
+    {"path": "docs/implementation/U1-03/execution_report.rev2.md", "sha256": "cfcab50219d28780c08dc47992f56912196c3dc5178bee3709366d2c1232aef7", "kind": "archive（原字节不动）"},
+    {"path": "docs/implementation/U1-03/execution_report.rev3.json", "sha256": "SELF_COPY（与当前等字节）", "kind": "current_report_rev3_copy"},
+    {"path": "docs/implementation/U1-03/execution_report.rev3.md", "sha256": "SELF_COPY", "kind": "current_report_rev3_copy"},
+    {"path": "docs/implementation/U1-03/execution_report.json", "sha256": "SELF(当前报告path-only)", "kind": "current_report"},
+    {"path": "docs/implementation/U1-03/execution_report.md", "sha256": "SELF_PAIR", "kind": "current_report"}
+  ],
+  "commands": [
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-03/probes/probe_u1_03_mechanism.py", "exit_code": 0, "checks": 17},
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-03/probes/probe_u1_03_multiturn_cases.py", "exit_code": 0, "checks": "91/91 全 PASS", "evidence": "probes/evidence/multiturn/20261209T160050/"},
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 ops/dsh/u1_gate.py baseline", "exit_code": 0, "stdout": "{\"baseline\": \"pass\", \"protected_files\": 645}", "when": "turn13 收口（选项 A 实施后）"},
+    {"cmd": "worker scratch 探针（month_overview_2018_07 端到端）", "exit_code": 0, "result": "plan ready + key 识别 + 真实 Doris 三值"}
+  ],
+  "frozen_12case_results_final": {
+    "verdict": "12/12 例全部 PASS（91/91 checks；判定=冻结 cases.json 只读比对）",
+    "per_case": {
+      "U1B-MT-01": "✅ pair 05→06=-0.1243；T2 覆盖 06→07（0.0139 经 ×100 形态同源核验 0.0001394083）",
+      "U1B-MT-02": "✅✅ late 0.6056338…/on_time 0.0938177…；T2 覆盖 2018-07（0.5/0.0831362…）",
+      "U1B-MT-03": "✅✅ watches 0.1369636…/health_beauty 0.1145216…",
+      "U1B-MT-04": "✅✅ 并集去重 14139",
+      "U1B-MT-05": "✅✅ 真实澄清+跟进补齐 0.0999176954…（CLARIFY-PERMIT）",
+      "U1B-MT-06": "✅✅✅ 三 turn 覆盖链 2017-11=0.1656534954…",
+      "U1B-MT-07": "✅✅ coref 绑定 T1→pair -0.1243",
+      "U1B-MT-08": "✅✅ knowledge 路由（kb_manifest 6fc93719… 实核）",
+      "U1B-MT-09": "✅✅ 真实子进程重启续接→pair -0.1243",
+      "U1B-MT-10": "✅✅ seller_state unsupported 显式拒答（继承来源可审计）",
+      "U1B-MT-11": "✅✅✅ 同题复用/新题新 task；交错✅；恢复✅（fixture 分类如实）",
+      "U1B-MT-12": "✅✅ T1 2018-06=856077.86/6099/140.36；**T2 经授权扩展键 month_overview_2018_07 真实 Doris=867953.46/6159/140.92**（task=ct_cd3efd7baca0435d，report_sha=1ff41269…）"
+    }
+  },
+  "denominators": {
+    "full_runs_total": "5 次全量（145845/150704/152611 + rev1 前序 + 160050 最终绑定）+1 定向（151305）+4 定向探针（scratch）——全部目录持久保留无覆写",
+    "turn13_real_calls": "机制复跑（fixture）+scratch 1 真实 turn+全量 26 真实 turn；每笔 chat/planner HTTP 发送前扣账逐笔在 run JSON",
+    "classification": "real=12 例全部 turn/交错/scratch；fixture=恢复段注入 runner（进程死亡/重启语义真实）",
+    "dev_vs_formal": "冻结 12 例=本阶段验收门槛（判据只读比对）；正式 48 例在 U1-07 对照冻结集"
+  },
+  "acceptance_gate_status": {
+    "meaning_note": "核验事实记录，供同一独立 Flash C 复审；非阶段审批。",
+    "多轮12例": "91/91 checks 全 PASS（含逐例真实数值绑定/状态语义/路由/过滤条件来源/复用边界）",
+    "条件来源可审计": "raw→explicit→inherited(+source_turn) 全链持久化；目录扩展授权元数据随注册面输出",
+    "会话重启可继续": "MT-09 真实子进程重启续接实证；queued/running→interrupted 零自动重放",
+    "零退化": "机制 17/17；U1-01/U1-02 回归 27+11+20（turn11 全绿后 U1-03 生产面仅增 catalog_ext 注册与 conversation 接线，旧断言面未受影响）",
+    "gate": "baseline pass 645 exit 0（保护字节含契约 JSON/monthly_analysis 全部实测未变）"
+  },
+  "constraints_respected": {
+    "no_git_commit_push": true, "no_dependency_or_global_config_change": true,
+    "no_service_restart_or_stop": true,
+    "no_protected_byte_change": "645 全部保护文件（含 monthly_analysis.py/契约 JSON/planner/schemas/nodes/commerce_contracts）磁盘字节零改动（gate pass 645 + 逐文件 SHA 在案）",
+    "HANDOFF_COMMANDER_U1checklist_u1status_untouched": true,
+    "U1-00..U1-02_bytes_irreversible": true, "frozen_cases_untouched": "cases.json/freeze_manifest/adoption 原字节",
+    "no_advance_to_U1_04": true, "no_secrets_output": true,
+    "sql_discipline": "零任意 SQL：扩展键走同一冻结 SQL_MONTH_OVERVIEW 固定文本（sql_guard AST/白名单+批准账户只读 ads_v_sales_overview）"
+  },
+  "unfinished_and_next": [
+    "无阻塞项；待同一独立 Flash C 复审（review 覆盖本 rev3 组合与选项 A 授权实现面）",
+    "U1-04（FactRef 全量数字/引用守卫）待 root 派发"
+  ],
+  "ready_for_review": true,
+  "ready_for_review_note": "全部本阶段约定真实完成：12/12 例 91/91 checks 全 PASS（真实 LLM/Doris 数值逐例核验）、条件来源可审计、会话重启/交错/恢复实证、U1-01/U1-02 零退化、645 基线 pass；选项 A 扩展为用户明确授权、零保护字节改动、零新 SQL、审计面完整。该状态仅为『可送同一独立审查』，不构成审查结论。",
+  "report_written_at_local": "2026-12-09T16:08:00+08:00",
+  "report_written_at_utc": "2026-12-09T08:08:00Z"
+}

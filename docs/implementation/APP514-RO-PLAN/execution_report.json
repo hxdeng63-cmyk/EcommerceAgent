@@ -1,0 +1,96 @@
+{
+  "stage": "APP514-RO-PLAN",
+  "artifact": "execution_report",
+  "authority": "producer (native DSH-pro author; same session as MC-07B2/07C/07D)",
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "actual_turn": 6,
+  "producer_route": {"provider": "yijing", "model": "glm-5.4", "tier": "pro",
+                     "source": "per formal APP514-RO-PLAN task statement (nativePro yijing/glm-5.4); not verifiable in-kernel — root native job/modelSelection to confirm"},
+  "self_approved": false,
+  "ready_for_review": true,
+  "stopped_writing": true,
+  "goal": "G4 开发机应用只读凭据面：为新 514 numeric20 + review provider 准备专用最小 SELECT 权限的本地应用连接器、授权计划与受控计划器；本轮不建用户、不写真实凭据",
+  "scope_verified": [{"path": "docs/implementation/runtime/APP514_RO_PLAN_scope_and_ownership.json", "sha256": "7fab67b97d4f4a351a7598978914f05d0e493162e35d0ad5f44125028303795a", "match": true},
+                     {"path": "docs/implementation/runtime/MC-07D_root_adoption.json", "sha256": "0d40a9b572f47c5d1c287bfe273c25059733ae259496f98dc3d67fbd2ac1b373", "match": true}],
+  "write_scope": {
+    "new_files_only": ["services/commerce_runtime_readonly.py", "ops/doris/prepare_readonly_514.py", "tests/test_commerce_runtime_readonly.py", "tests/test_readonly_514_plan.py"],
+    "new_dirs": ["docs/implementation/APP514-RO-PLAN/", "Temp/app514_ro_author/plan/"],
+    "immutable_witnesses_verified": 32, "immutable_witnesses_all_unchanged": true, "existing_source_modifications": [],
+    "forbidden_actions_taken": "none（无 CREATE/GRANT/REVOKE/ALTER/ROLE/DDL/DML/execute、服务/网络/hosts/代理变更、模型或外部 HTTP、git、真实 profile 写入；未临时写 live 再还原；不依赖 KB514B 未签字节）",
+    "database_access": "仅只读元数据：SELECT @@version_comment / SHOW FRONTENDS / SHOW FULL TABLES / SHOW CREATE VIEW / DESCRIBE / information_schema.{TABLES,VIEWS} / SELECT user,host[,plugin] FROM mysql.user / SHOW GRANTS（白名单列）；经已批准 root 工厂（内部读配置，不打印任何 env/密码/认证串）；SHOW CREATE USER 内容已抑制不保留",
+    "python": "-B；fixture 仅 Temp/app514_ro_author/plan/testfixture_runtime（tearDown 删除，实测无残留）"
+  },
+  "new_files_sha256": {
+    "services/commerce_runtime_readonly.py": "901873e7c12f648971b7a87ac895d0c57e0f4851c80abf2408ceae69ec66afda",
+    "ops/doris/prepare_readonly_514.py": "6c1e65c84aa92bf762d6fdec7d9b76c92d5e50f4b370b619f5dc8b94c44c2543",
+    "tests/test_commerce_runtime_readonly.py": "06368f8ab5b06c53bdc5089c28d68becd89eddf587a7b3b05c9979a3b090f4b9",
+    "tests/test_readonly_514_plan.py": "a0a3960f1bc60e8b6784d0d6ac7ba973386fe8dec8fd5327d489fbe31d3c4362",
+    "docs/implementation/APP514-RO-PLAN/plan.json": "cd76d101782435cbb9385fdd71d35f9a2ccdde364fbe8d893dae1760fa308093",
+    "docs/implementation/APP514-RO-PLAN/planned_statements.sql": "0062a5cf2de26e8b5c1f0f77697d570ca804c610ab55cad3253623eb264b1eb6",
+    "docs/implementation/APP514-RO-PLAN/metadata_evidence.json": "45cb539780f4cef8bf932b5cce9162f713f74823f8517d118374b950859aa22d"
+  },
+  "metadata_findings": {
+    "server": "doris version doris-4.1.5-release-917b20be838（version() 返回 MySQL 兼容串 '5.7.99'；SHOW FRONTENDS 1 FE 172.20.0.2 query_port 9030；mysql-connector-python 9.6.0）",
+    "candidate_name": "commerce_dev514_ro 不存在（SELECT user,host FROM mysql.user WHERE user LIKE 'commerce_dev514_ro%' → 0 行）；现有账号 admin/commerce_app/commerce_etl/commerce_m4_app/root，host 全为 '%'",
+    "grant_shape_observed": "SHOW GRANTS 回显逐对象形态 internal.<db>.<obj>: Select_priv（commerce_app/commerce_m4_app 均仅 TablePrivs + GlobalPrivs 'normal: Usage_priv'）；commerce_etl 含库级 Select/Load/Alter/Create/Drop（反例，不采用）；mysql.role 表不存在（SELECT role_name → 语法错误）；SHOW CREATE USER 'u'@'%' 可解析（内容含认证串，已抑制不保留）",
+    "syntax_status": "CREATE USER … IDENTIFIED BY / GRANT SELECT ON db.obj TO 'u'@'h'：本轮 scope 禁止执行验证，标为『待 root 执行前精确核验』；计划只采用 SHOW GRANTS 已证实的逐对象 SELECT 形态",
+    "objects": {
+      "candidate_db_commerce_dw_cand_g514423729791": "23 BASE TABLE + 3 VIEW（m4_v_category_member / m4_v_order_scope / m4_v_review_evidence）",
+      "m19_derived_db_commerce_dw_cand_g514423729791_m19v1": "2 BASE TABLE：dwd_rt_rc2_0b5eedc0ffee（当前绑定 run 0b5eedc0ffee，11 列：review_key/theme/source/rules_version/rules_sha256/build_run_id/upstream_data_version/upstream_manifest_sha256/matched_patterns/built_at/valid）、dwd_rt_rc2_0dd06a6c0f0f（历史，不授权）",
+      "numeric20_closure": "M01-M04/M06/M10/M11/M12/M14/M18 → dwd_fact_order/dwd_fact_order_item/dwd_fact_payment/dim_customer/bridge_order_category；M07-M09 → dwd_fact_order/dim_customer；M13/M15/M16 → m4_v_order_scope（视图）；M17/M20 → dwd_fact_review；M19 → 候选库 dwd_fact_review（资格分母）+ m19 派生表；24 条 M19 语句均带 source/rules_version/rules_sha256/build_run_id/upstream_data_version/upstream_manifest_sha256/valid=1 绑定列",
+      "review_provider_800": "候选视图 m4_v_review_evidence（13 列）+ 主库 legacy 视图 commerce_dw.m4_v_review_evidence_v2（16 列，仅取 text_data_version/sanitized_version/index_dataset_id 三版本列）；index_version 钉住来源=review_evidence_514._pin_release → m4_release.assert_index_readable + binding/index__<v8>.binding.json（仓内文件，非 DB）"
+    },
+    "view_semantics": {
+      "definer": "四视图均 DEFINER=root@%（information_schema.VIEWS，SECURITY_TYPE=DEFINER）——以 definer 权限执行，应用用户只需对视图 SELECT",
+      "cross_db_dependencies_disclosed": ["候选视图 m4_v_review_evidence 引用 commerce_dw.m4_review_index_map / m4_review_sanitized_text（主库两表须持续存在；不授权给应用用户，definer 访问）", "legacy 视图 commerce_dw.m4_v_review_evidence_v2 引用旧候选库 commerce_dw_cand_gb1bc516f5a49_r01.dwd_fact_review（review_evidence_514 仅取 3 版本列）", "m4_v_order_scope 基表 dwd_fact_order/dwd_fact_review/dim_customer（均已在白名单）"],
+      "not_verified": "Doris 4.1.5 视图 definer/invoker 行为仅据 information_schema 元数据与 DDL 文本；未以低权账号实测（新账号尚不存在）——标为待 root 创建后实测"
+    },
+    "m19_lineage_3_checks": {"source": "m19_query._verify_chain（连接前）", "checks": ["rules_sha256==classification_source.rules_sha256（config/metrics/m19_complaint_rules_v2.json 2127d8d5…）", "parent manifest 实际 SHA==bba39105… 且 db/data_version 与父 514 一致", "READY manifest status=READY ∧ run_id==0b5eedc0ffee ∧ target==derived_db.table；journal 全文 SHA==journal_sha256_at_adoption；builder code_sha256_map 逐项"],
+      "runtime_readonly_metadata": "无需额外元数据表权限：lineage 全部为仓内文件 + M19 表内绑定列（source/rules_version/rules_sha256/build_run_id/upstream_data_version/upstream_manifest_sha256/valid）"}
+  },
+  "plan": {
+    "plan_sha256": "f8647a54c2997fb6262cf5f01b94a18892bbcb862f966e7512edbbe3bb49e5ca",
+    "target": {"user": "commerce_dev514_ro（primary；若已存在→确定性 _v1/_v2… 不覆写）", "host": "127.0.0.1（host_requires_verification=true：现有账号 host 全 '%'，开发机 loopback 具体匹配值待 root 执行前核验）", "port": 9030, "scope": "loopback 开发机；连接 user 永不 root"},
+    "select_objects_10": ["commerce_dw_cand_g514423729791.dwd_fact_order", "commerce_dw_cand_g514423729791.dwd_fact_order_item", "commerce_dw_cand_g514423729791.dwd_fact_payment", "commerce_dw_cand_g514423729791.dwd_fact_review", "commerce_dw_cand_g514423729791.dim_customer", "commerce_dw_cand_g514423729791.bridge_order_category", "commerce_dw_cand_g514423729791.m4_v_order_scope（VIEW）", "commerce_dw_cand_g514423729791_m19v1.dwd_rt_rc2_0b5eedc0ffee", "commerce_dw_cand_g514423729791.m4_v_review_evidence（VIEW）", "commerce_dw.m4_v_review_evidence_v2（VIEW）"],
+    "excluded_by_design": ["主库 m4_review_index_map / m4_review_sanitized_text（definer 访问，不授应用用户）", "历史 run 表 dwd_rt_rc2_0dd06a6c0f0f", "m4_v_category_member / ods_* / dim_* 其余 / 任何 mysql.* / information_schema.*（Doris 内置）", "库级/全局 ALL、LOAD/CREATE/EXPORT/GRANT/ADMIN/NODE、root/Admin 角色"],
+    "statements": "seq1 CREATE USER … IDENTIFIED BY :password（参数模板，无明文）→ seq2 10×GRANT SELECT ON db.obj → seq3 SHOW GRANTS FOR → seq4 VERIFY_READBACK（恰 10 对象 Select_priv；GlobalPrivs 仅 normal: Usage_priv；Catalog/Database/Resource 为空）；每条 sha256；顺序/前提/失败恢复/不盲目重放规则",
+    "identifier_source": "本地已核计划常量（capture_sql_objects 闭包 + final_metadata_probe 元数据）；拒绝自由 identifier/host/db/table（PlanRefused）"
+  },
+  "runtime_connector": {
+    "module": "services/commerce_runtime_readonly.py",
+    "profile": "Path(os.environ['LOCALAPPDATA'])/'CommerceAgent'/'doris514-readonly.json'（schema doris514-readonly-profile@1；测试可注入隔离路径）；本批未写",
+    "refusals_before_connect": ["PROFILE_MISSING/UNREADABLE/SCHEMA_INVALID", "USER_NOT_ALLOWED（root/admin/*etl*/自由串；仅 commerce_dev514_ro[_vN]）", "PASSWORD_INVALID（<16 字符或含引号/空白/反斜杠）", "HOST_NOT_ALLOWED（仅 127.0.0.1/localhost/::1）", "PORT_NOT_ALLOWED（固定 9030）", "TARGET_DB_INVALID/DATA_VERSION_INVALID/PARENT_MANIFEST_{SHA,PATH,MISSING,DRIFT,UNREADABLE,CONTENT_MISMATCH}", "PLAN_AUTHORITY_INVALID/PLAN_SHA_INVALID/PLAN_SHA_MISMATCH"],
+    "factory": "make_connection_factory(...)：惰性、逐调用复核 profile（漂移即拒）、每次新 mysql.connector 连接（connection_timeout=20, charset=utf8mb4）；无 root/.env 回退；连接异常→ReadonlyRefused CONNECT_FAILED（脱敏：密码/用户名/DSN 掩码）",
+    "public_status": "无密钥摘要（ready/code/user/host/port/target/plan_sha/password_masked=***）",
+    "no_ddl_or_service": "模块无 CREATE/GRANT/subprocess/网络能力（测试静态断言）"
+  },
+  "planner_tool": {
+    "module": "ops/doris/prepare_readonly_514.py",
+    "cli": "inspect（只读元数据预检，零写）/ plan（生成 plan.json + planned_statements.sql）；均零写 DB",
+    "apply": "受控入口骨架但本批显式拒绝（APPLY_DISABLED_THIS_BATCH）：设计要求 root 精确 grant 文件 SHA==plan_sha256 + 计划固定身份 + one-shot 日志 + 新用户名存在性核对；apply flag 本身不是授权；密码永不进入 argv/stdout/证据"
+  },
+  "tests": {
+    "command": ".venv\\Scripts\\python.exe -B -m unittest tests.test_commerce_runtime_readonly tests.test_readonly_514_plan -v",
+    "total": 15, "runtime": 8, "planner": 7, "result": "OK",
+    "coverage": ["缺 profile 在连接前拒绝（工厂不连接）", "正确隔离 profile：惰性、连接参数 host/port/user/password/timeout/charset 实测（mysql 替身）、public_status 无密钥", "26 类拒绝：root/admin/etl/自由串/空格用户、非 loopback host/%/网段、port、库/m19 库、DV 形状与 manifest 不符、父 manifest SHA 漂移/路径越界/缺失、plan authority/sha/mismatch、密码形状、schema", "连接异常脱敏（密码/用户名/DSN 不入异常；*** 掩码）", "repr 安全；无 root 回退（DORIS_ROOT_PASSWORD 在 env 也不使用）；默认路径按 LOCALAPPDATA", "计划：10 条逐对象 GRANT、无 ALL/库级/角色/越权、IDENTIFIED BY 为参数模板、seq 顺序与 sha、确定性 plan_sha", "用户名确定性选择不覆写已存在", "自由 identifier/host/越权对象拒绝", "inspect 零写（只 SELECT、不触 authentication_string/password）、_v1 选择、对象缺失检测", "apply 即使带授权也拒绝且零连接", "check_grant_shape：extra/missing/global/db/identity/row-count 拒绝", "CLI plan 只写 out_dir、无明文密码", "模块无执行动词"],
+    "evidence": "Temp/app514_ro_author/plan/unittest_run.txt"
+  },
+  "real_runtime_status": {"real_runtime_positives": 0,
+                           "reason": "新账号 commerce_dev514_ro 尚不存在、真实 profile 未写；不用 root 查询伪作应用只读实测",
+                           "public_status_now": {"ready": false, "code": "PROFILE_MISSING"},
+                           "pending_after_root_grant": ["以新账号真实执行 numeric20 全部查询与 800 provider 读取", "写 SQL（INSERT/UPDATE/DELETE/DDL/GRANT）被拒实测", "SHOW GRANTS 回读==计划白名单", "隔离 profile public_status ready + 连接实测"]},
+  "self_identified_non_blocking_disclosures": [
+    "host 取 127.0.0.1 并标 host_requires_verification：Doris 现有账号 host 全 '%'（容器网络 172.20.0.0/16，FE 172.20.0.2:9030 经宿主映射），开发机 loopback 连接在 FE 侧观察到的源 IP 需 root 执行前核验；若核验结果不同，仅 host 字面变化并重算 plan_sha",
+    "CREATE USER/GRANT 语法本轮未执行验证（scope 禁止）；GRANT 形态依据 SHOW GRANTS 回显",
+    "commerce_dw.m4_v_review_evidence_v2 引用旧候选库 _r01.dwd_fact_review（definer=root）——已如实披露为跨库依赖；review_evidence_514 仅取 3 版本列",
+    "M19 只授权当前绑定 run 表；binding 演进（新 run_id）时需新计划版本",
+    "profile 中 parent_manifest_path 必填且须为仓内 docs/implementation/DV-02/… 相对路径；manifest 字节漂移即拒",
+    "测试中连接替身与合成 inspect 结果不声称真实应用账号可用"
+  ],
+  "blocking_findings": [],
+  "state": {"app_readonly_user_created": false, "real_application_profile_written": false, "G4_closed": false, "local_default_metric_coverage": "8/20",
+            "local_release_approved": false, "full_project_complete": false, "runtime_compatibility_approved": false, "production_deployment_required": false},
+  "pending": "root 交独立 Flash（不同会话）审；审批通过后 root 才能另授权精确 local 执行（建用户 + 写本机 profile）；KB514B reader/publisher/selector 不作依赖",
+  "evidence_manifest": "docs/implementation/APP514-RO-PLAN/evidence_manifest.json",
+  "generated_at": "2026-12-15T02:28:39+08:00"
+}

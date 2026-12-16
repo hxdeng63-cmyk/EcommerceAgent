@@ -1,0 +1,43 @@
+--- u3_03_snapshot/static/unified/app.js
++++ static/unified/app.js
+@@ -357,4 +357,11 @@
+   "unrated_orders": "无评分订单数",
+   "m16_order_bad_review_rate": "订单差评率（M16，D04 评分 1–2 / 有评分订单）",
++  // U3-03（RT-03 / RT-10）
++  "m11_category_sales_contribution": "品类销售贡献",
++  "m13_delivery_late_rate_naturaldays": "配送超时率（M13，按自然日；分母=有效配送日期订单）",
++  "m01_monthly_goods_revenue_delivered_brl": "商品销售额（已送达）",
++  "m02_valid_delivered_orders": "有效已送达订单数",
++  "m04_avg_order_value_delivered_brl": "客单价",
++  "m10_sales_mom_pct_goods_revenue": "商品销售额环比",
+ };
+ function coreNumberLabel(r) {
+@@ -365,4 +372,13 @@
+   if (r.metric_id === "m16_order_bad_review_rate" && r.component === "denominator") {
+     return "有评分订单数（M16 分母）";
++  }
++  if (r.metric_id === "m13_delivery_late_rate_naturaldays" && r.component === "numerator") {
++    return "配送超时订单数（M13 分子）";
++  }
++  if (r.metric_id === "m13_delivery_late_rate_naturaldays" && r.component === "denominator") {
++    return "有效配送日期订单数（M13 分母；非评分订单）";
++  }
++  if (r.metric_id === "m11_category_sales_contribution" && (r.unit === "ratio" || r.unit === "share")) {
++    return "品类销售贡献占比（分母=全部品类总额）";
+   }
+   return base;
+@@ -495,8 +511,12 @@
+       const cats = (r.filters && r.filters.categories) ? r.filters.categories.join("+") : "";
+       tr.appendChild(el("td", "", coreNumberLabel(r)));
+-      tr.appendChild(el("td", "", String(r.value)));
++      // U3-03：比率按源字段 4dp 展示，并给出「约 N%」（由已验证值×100，不提高精度）
++      const isRatio = r.unit === "ratio" || r.unit === "share";
++      const pct = isRatio && Number.isFinite(Number(r.value)) && r.value !== ""
++        ? "（约 " + (Number(r.value) * 100).toFixed(2) + "%）" : "";
++      tr.appendChild(el("td", "", String(r.value) + pct));
+       tr.appendChild(el("td", "", r.unit === "count" ? "订单数" : r.unit));
+       tr.appendChild(el("td", "", cats));
+-      tr.appendChild(el("td", "", String(r.period || "")));
++      tr.appendChild(el("td", "", r.period === "full_period" ? "全期" : String(r.period || "")));
+       tbl.appendChild(tr);
+     }

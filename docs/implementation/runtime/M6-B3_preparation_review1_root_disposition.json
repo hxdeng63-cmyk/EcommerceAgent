@@ -1,0 +1,341 @@
+{
+  "stage": "M6-B3",
+  "phase": "preparation",
+  "revision": 1,
+  "authority": "root",
+  "at": "2026-12-16T06:10:34+08:00",
+  "verdict": "fail",
+  "review": "docs/implementation/M6-B3/independent_preparation_review_v1/review.json",
+  "review_sha256": "d9f51a1447c9b87527c5552c12c4ceee80a4774c228c8abb2dfdf80f34bb6293",
+  "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+  "producer_actual_closed_turn": 5,
+  "reviewer_session": "session-cc8eb927-dd3c-4f36-b519-df74dcfee266",
+  "reviewer_actual_closed_turn": 5,
+  "scope_sha256": "bb2cd1b3c5a19bb45ff78cb998837367814bb47482f97072dbb4ac18f193f163",
+  "stopped_manifest_sha256": "2e9684021dcc2f3989657c0c0eef95499ea7465b9d101210a58c7a724c857987",
+  "verified_peer_fingerprints": 153,
+  "verified_frozen_files": 111,
+  "verified_immutable_witnesses": 2383,
+  "verified_external_originals": 25,
+  "accepted_corpus_verified": true,
+  "accepted_corpus_reusable_without_rebuild": true,
+  "accepted_count": 42687,
+  "empty_exclusions": 56537,
+  "raw_count": 99224,
+  "batches": 22,
+  "legacy_800_all_included": true,
+  "candidate_implementation_approved": false,
+  "execution_plan_approved": false,
+  "blocking_findings": [
+    {
+      "id": "B-1",
+      "severity": "high",
+      "domain": "plan",
+      "title": "ddl_map violates the Doris key-column prefix rule: UNIQUE KEY(index_version, review_key) but the column list is (index_version, corpus_version, review_key, ...)",
+      "root_observation": "ROOT-P1 (independently confirmed)",
+      "evidence": {
+        "ddl_map_columns": [
+          "index_version",
+          "corpus_version",
+          "review_key",
+          "order_id",
+          "doc_id",
+          "chunk_id",
+          "dataset_id",
+          "status",
+          "updated_at"
+        ],
+        "ddl_map_key": [
+          "index_version",
+          "review_key"
+        ],
+        "key_is_prefix": false
+      },
+      "official": "https://doris.apache.org/docs/4.x/key-features/data-model/ — 'Key columns must come before any value column in the column list'; UNIQUE KEY tables enforce uniqueness on the named key columns",
+      "impact": "the exact planned CREATE TABLE for m6_review_index_map_v2 is rejected by Doris 4.x; even if a lenient parser accepted it, corpus_version would be a value column outside the sort key. The author's test test_planned_statements_exact_names_no_secrets_no_legacy asserts this exact string as correct (locks the defect in).",
+      "required_repair": "declare the key as (index_version, corpus_version, review_key) or reorder columns so the key is a prefix; also decide whether corpus_version belongs to the identity of a mapping row (it does: one index_version always binds exactly one corpus_version, but the row must carry it in the key or be provably derivable)"
+    },
+    {
+      "id": "B-2",
+      "severity": "high",
+      "domain": "plan",
+      "title": "Writer/reader GRANT text uses MySQL privilege names (INSERT, UPDATE, DELETE / SELECT) that Doris 4.x does not define, while the real write privilege LOAD_PRIV is explicitly forbidden",
+      "root_observation": "ROOT-P2 (independently confirmed)",
+      "evidence": {
+        "privilege_tokens_in_plan": [
+          "DELETE",
+          "INSERT",
+          "SELECT",
+          "UPDATE"
+        ],
+        "GRANT_FORBIDDEN": [
+          "Create_priv",
+          "Drop_priv",
+          "Alter_priv",
+          "Grant_priv",
+          "Admin_priv",
+          "Load_priv",
+          "Export_priv",
+          "Node_priv",
+          "Operator"
+        ]
+      },
+      "official": "https://doris.apache.org/docs/4.x/sql-manual/sql-statements/account-management/GRANT-TO/ — supported privilege_list = NODE_PRIV, ADMIN_PRIV, GRANT_PRIV, SELECT_PRIV, LOAD_PRIV, ALTER_PRIV, CREATE_PRIV, DROP_PRIV, USAGE_PRIV, SHOW_VIEW_PRIV (legacy aliases only ALL / READ_WRITE / READ_ONLY); https://doris.apache.org/docs/4.x/admin-manual/auth/authorization/internal/ — 'Load_priv: Write privilege ... Includes Load, Insert, Delete'",
+      "impact": "the exact planned GRANT statements fail on Doris 4.1.5; a writer account without LOAD_PRIV cannot INSERT the text/map rows; GRANT_FORBIDDEN lists Export_priv (not a Doris privilege) and treats Load_priv as forbidden, contradicting the writer policy. Reader SELECT_PRIV is fine (alias SELECT_PRIV/Select_priv; 'SELECT' alone is not in the documented list). The plan has no SHOW GRANTS verification step before load.",
+      "required_repair": "rewrite grants with *_PRIV names: reader = SELECT_PRIV on both tables; writer = LOAD_PRIV on both tables (plus SELECT_PRIV on both if the writer performs the per-batch COUNT read-back itself; otherwise route verification through the reader identity); keep CREATE/DROP/ALTER/GRANT/ADMIN/NODE forbidden; add a SHOW GRANTS / SHOW ALL GRANTS verification step to the plan; do not keep a test that forbids Load_priv"
+    },
+    {
+      "id": "B-3",
+      "severity": "high",
+      "domain": "architecture",
+      "title": "The 'approved authority chain' is a plain JSON object with authority=='root'; a non-root party can mint a fully self-consistent root-labelled authority with the candidate's own issue_authority() and the reader accepts it",
+      "root_observation": "not previously reported (reviewer finding)",
+      "evidence": {
+        "forged_root_labelled_authority_on_existing_dir": "authority_forged",
+        "forged_root_labelled_authority_with_self_issued_files": "ACCEPTED",
+        "test_in_author_suite": "test_forged_or_self_issued_authority_rejected only tries authority='self'"
+      },
+      "impact": "scope acceptance contract 'Reject forged unapproved self-consistent version tuple' is not met: nothing binds an authority object to a root-issued record (no signature, no approved-record lookup, no hash pinned in an immutable root file). The CLI `read` subcommand uses read_version (no authority object at all).",
+      "required_repair": "bind authority to an immutable root-issued record (e.g. approved authority registry file pinned in the root grant/manifest, or a signature over the tuple verified against a key held outside candidate code); make CLI read require the authority object; add the 'root-labelled forged' case to the tests"
+    },
+    {
+      "id": "B-4",
+      "severity": "medium",
+      "domain": "architecture",
+      "title": "expires_at is never compared with the clock on the release authority or on the execution grant; an expired grant passes every gate and reaches the writer connection point",
+      "root_observation": "not previously reported (reviewer finding)",
+      "evidence": {
+        "release_authority_expired_2000": "ACCEPTED",
+        "grant_variants": {
+          "self_issued": {
+            "refusal": "grant_invalid",
+            "connections": 0
+          },
+          "wrong_plan": {
+            "refusal": "grant_plan_mismatch",
+            "connections": 0
+          },
+          "wrong_target": {
+            "refusal": "grant_target_mismatch",
+            "connections": 0
+          },
+          "broad_action": {
+            "refusal": "grant_action_forbidden",
+            "connections": 0
+          },
+          "expired": {
+            "refusal": "ASSERTION:connection attempted",
+            "connections": 1
+          }
+        }
+      },
+      "impact": "a time-bound authorization cannot expire; the only thing that stopped the reviewer's expired-grant run was the connection stub, i.e. in production the writer connection would have been opened.",
+      "required_repair": "parse expires_at and refuse when now > expires_at in Grant.require and verify_authority (and test it)"
+    },
+    {
+      "id": "B-5",
+      "severity": "medium",
+      "domain": "architecture",
+      "title": "Index-map identity and paging lack an index_version dimension: same corpus re-embedded into a second index cannot be read back separately",
+      "root_observation": "additional_review_checks[0] (independently confirmed)",
+      "evidence": {
+        "read_version_rows_params": [
+          "reader_factory",
+          "corpus_version",
+          "table",
+          "validate_sql",
+          "max_pages"
+        ],
+        "page_sql_where": "corpus_version = '8da92c5398564fcfc6044ae0f122374c0b9da9ca5e4180cc03acd714f463389e' AND review_key > ''",
+        "collision_probe": "two rows (IV1,CV,k1),(IV2,CV,k1) -> 1 dict entry, later page overwrites",
+        "version_dirs": "two index versions coexist on disk (PASS) but the metadata reader cannot address them separately"
+      },
+      "impact": "the on-disk version directories support same-corpus/different-index coexistence, but the new metadata table/reader would merge both mappings under corpus_version only, contradicting scope 'Rebuilding/re-embedding the SAME corpus into a second index must not overwrite the first pin's mapping'. load_corpus_v2_pinned passes an index_version to map_reader but the only provided reader ignores it.",
+      "required_repair": "page the map table by (index_version, review_key) keyset with corpus_version as an equality filter; make the DDL key (index_version, corpus_version, review_key) (B-1)"
+    },
+    {
+      "id": "B-6",
+      "severity": "medium",
+      "domain": "plan",
+      "title": "RF index plan is not implementable as written against ragflow_sdk 0.26.0: public counts are ambiguous, one-review-per-chunk is an untested server default, and no per-batch subset semantics",
+      "root_observation": "additional_review_checks[1] + user RAGFlow checks (independently confirmed)",
+      "evidence": {
+        "sdk_version": "0.26.0",
+        "list_documents_returns": "list of Document only (response total discarded)",
+        "list_chunks_returns": "list of Chunk only (no total)",
+        "plan_count_steps": [
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+          "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+          "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys"
+        ],
+        "create_dataset_has_parser_config": true
+      },
+      "impact": "(a) DataSet.list_documents / Document.list_chunks return object lists and discard response totals, so a 'count' must be a full-pagination enumeration; the plan's 'ds.list_documents pagination count == n_keys' does not say whether it is the batch subset (correct) or the growing dataset total (wrong after batch 2); (b) create_dataset(chunk_method='naive') without parser_config relies on an unverified server default for 'exactly 1 chunk per document'; (c) list_chunks(page_size=30) cannot detect >30 chunks. None of this is claimable as verified in preparation — the plan must state it as unverified and prescribe the verification.",
+      "required_repair": "specify per-batch subset counting (doc_name set of the batch) and cumulative expectation explicitly; pass an explicit parser_config for one-chunk-per-doc and record it in index_identity; require list_chunks total==1 by pagination; keep all of this marked unverified until the execution phase"
+    }
+  ],
+  "non_blocking_findings": [
+    {
+      "id": "NB-1",
+      "severity": "low",
+      "title": "IF NOT EXISTS on db/table DDL cannot refuse a foreign pre-existing object; the plan has no existence preflight for commerce_kb514_reviews_m6v1 / the two tables",
+      "evidence": {
+        "ddl_uses_if_not_exists": true,
+        "preflight_in_plan": []
+      }
+    },
+    {
+      "id": "NB-2",
+      "severity": "low",
+      "title": "execution_plan.json has no plan_sha256 field; the report and profile plan bind the file sha instead — fine, but the name 'execution_plan_sha256' must be defined as the file sha in the grant contract",
+      "evidence": "plan_has_no_plan_sha256_field_report_pins_file_sha_instead (PASS)"
+    },
+    {
+      "id": "NB-3",
+      "severity": "info",
+      "title": "README/architecture claim 'candidate_inserts_sys_path: false'; the evolved copies (m4_release live-compat section, commerce_knowledge_v2, knowledge_bundle_selector, review_evidence_514) still contain sys.path.insert for live imports — only reachable through legacy assert_*_readable D6 paths, not through the m6 section or the CLI",
+      "evidence": {
+        "m4_release.py": 2,
+        "commerce_knowledge_v2.py": 1,
+        "knowledge_bundle_selector.py": 1,
+        "review_evidence_514.py": 1,
+        "m6_reviews_cli.py": 0
+      }
+    },
+    {
+      "id": "NB-4",
+      "severity": "info",
+      "title": "Author's process deviations in the same turn: stray live knowledge/generated/m4/release/x directory (created then removed), a 23rd candidate helper (merged then deleted), a candidate __pycache__ (removed); 31 tests ran in 3 sequential child processes (not 2). All three residual paths are absent now; 2383 immutable / 25 external / 22 candidate sources all match; not retroactively authorized, no product drift.",
+      "evidence": {
+        "residuals": {
+          "candidate_source/services/m6_release_v2.py": false,
+          "knowledge/generated/m4/release/x": false,
+          "candidate __pycache__": false
+        },
+        "candidate_tree": {
+          "n_found": 22,
+          "equals_scope_new_files": true,
+          "source_hashes_keys_equal_new_files": true,
+          "extra": [],
+          "missing": [],
+          "pycache_dirs": [],
+          "non_py_files": []
+        },
+        "author_reported": [
+          "py_compile created candidate __pycache__, removed in-step",
+          "CLI build incorrectly wrote a new live release/x directory before path guard correction, removed in-step",
+          "23rd candidate helper file outside exact22 paths was created, merged and deleted",
+          "31 tests ran in3 sequential child processes; preserve actual count, do not describe it as2"
+        ]
+      }
+    },
+    {
+      "id": "NB-5",
+      "severity": "info",
+      "title": "unknown_timestamp / date_contradiction-style edge categories do not arise here; DS02 has 0 same-key conflicts and 0 same-key duplicates on this corpus (recomputed)",
+      "evidence": {
+        "review_id_shared_groups": 307,
+        "review_id_shared_rows": 624,
+        "identical_content_groups": 1170,
+        "identical_content_rows": 6746,
+        "same_key_conflict_keys": 0,
+        "same_key_duplicate_rows_excluded": 0,
+        "legacy_800_in_accepted": 800
+      }
+    },
+    {
+      "id": "NB-6",
+      "severity": "info (B5)",
+      "title": "Producer snapshot vs consumer binding: the candidate pins the DW parent and raw-source identity inside the manifest (correct); the live consumer/selector integration is explicitly left to B5 under a new source grant — no old grant is edited, no old data rebuilt. Index identity correctly excludes dataset/doc/chunk IDs.",
+      "evidence": "identity_separation in manifest; candidate tree contains no live edits"
+    }
+  ],
+  "independent_checks_passed": 39,
+  "independent_checks_total": 42,
+  "copied_byte_identical_review_files": {
+    "docs/implementation/M6-B3/independent_preparation_review_v1/fingerprints.txt": "3f917c687f4dad7173318386d1a1476a6bb276bf98e949301e6b7a9fbf9cb741",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/review.json": "d9f51a1447c9b87527c5552c12c4ceee80a4774c228c8abb2dfdf80f34bb6293",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/review.md": "c5f49e995a85daac8ac3131f55b97fdc2b37acc5f30ca71f71026c658403364e",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/reviewer_identity.json": "6f665efb969bb0392863c7c0c946ed08fa2d04bc5289b4dfb435695ff579f886",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/author_tests_test_m4_multi_version_release.reviewer.log": "37de02850d4920607ba6ad7ac49e1ea9fa9b0fa39d0e4079b4381ee7720977aa",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/author_tests_test_m6_review_corpus_v2.reviewer.log": "9c39d8c10b65fbb4b98ae109d15eae8582883e5560c7c506ba475f41974c092d",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/author_tests_test_m6_review_metadata_v2.reviewer.log": "d9435ecdd03f412605f39f8c1adc23afdf036a279795ea88c0f2dac34a4159e5",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/build_review_b3prep.py": "253f452674b900342119a9d89cf80de2d4c8538aa97b56e46e8dbf06baa78669",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/children_result_b3prep.json": "7895fbf903f94b0b33bb5e2a7dfb222b5fbf35de9a1a4a7e83a7bc649fe61773",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/fingerprints.txt": "3f917c687f4dad7173318386d1a1476a6bb276bf98e949301e6b7a9fbf9cb741",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/freeze_verify_b3prep.json": "a827b6a2b1ed687f52128ccedbb898c10b72b082b2da11f8196ee60a46b5c27e",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/freeze_verify_b3prep.log": "3a8363ba1f18b0a3ed97f2b81a0aedda9bf115d8011d82543e42b0884b8c9b21",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/independent_checks_b3prep.json": "a5d9bd2b3b03066523cd33dd577333850959eb0e16058d6286749b7e1a8ff322",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/independent_checks_b3prep.log": "c1ac3037bb6063086faeb630122d36caebc1ed87bf64dd2db0b7e7aff61fc2cf",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/independent_checks_b3prep.py": "312469bd0d6e80c12a15ecd4b7b5904ac6fb138fe2e0b83093044087e87c5d42",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/plan_dump.txt": "53a8e4124fd909479d144a0ce456c6dcafecdc2161e8dd6cf5446118e9a51824",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/review.json": "d9f51a1447c9b87527c5552c12c4ceee80a4774c228c8abb2dfdf80f34bb6293",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/review.md": "c5f49e995a85daac8ac3131f55b97fdc2b37acc5f30ca71f71026c658403364e",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/run_children_b3prep.log": "ff118c30cf0ee67aba3c7273c43e6bc7d9218971ee1949b79939f00f4a75520d",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/run_children_b3prep.py": "a1ef068dba117f4e498c06949095113bca6c2e5034ceb2ceaa6de546f0c0191b",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/sdk_signatures.txt": "0a332c13835698ef01a6ea0eaddad329cc02db10e5213fd5753ebf6e2e9f5a80",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/snapshot_after.txt": "1525aa86b48d4e3e90b466bae3493beac7ffa375f0a12a6ad274a7e12653d3bb",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/snapshot_before.txt": "698788a1c3a19802b6b575bab28568db2fe73979eea88645fbedd43e5df40ac4",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/snapshot_tree.py": "5c8b77e0e4a58d4ef6892885ca7d837e0008aa570e84b146856f6835594c7fdc",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/structure.txt": "cb4a3a4928ae4ade868ebd9f6dffe92d1c531d7c68de5ad2824cbba3b3a86d14",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/structure2.txt": "eb6add26bfafd3df3eaafaa41e877ff47224ee33ebb4caaadb5c86e4a064beb9",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/tree_after.json": "8ddc9510ed900e652cd79fb9ea5fef656c1cc2a7937d4aed55e03bfe07f331ce",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/tree_before.json": "8ddc9510ed900e652cd79fb9ea5fef656c1cc2a7937d4aed55e03bfe07f331ce",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/tree_diff.json": "51d1db84d0f0ad19950c15150cfa795f38e5bb9fa820dd8872ebe2bffd7c52f0",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/tree_diff.txt": "c473682516d4d5d77bcb1cf5c2990428886dfcc2c58e1df2efba8fd4bc32ca77",
+    "docs/implementation/M6-B3/independent_preparation_review_v1/live/verify_freeze_b3prep.py": "5cf3689d19a4f6bf36adf7be6694c13a346cc730b812ecfbd93151684bb00e2c"
+  },
+  "process_deviations_preserved_not_retroauthorized": true,
+  "metadata_execution_approved": false,
+  "ragflow_execution_approved": false,
+  "execution_approved": false,
+  "metadata_applied": false,
+  "ragflow_published": false,
+  "full_b3_complete": false,
+  "default_integration": false,
+  "default_activation": false,
+  "local_release_approved": false,
+  "full_project_complete": false,
+  "next": "Same author actual6 repairs exact scope, same reviewer actual6 independently reviews stopped revision2."
+}

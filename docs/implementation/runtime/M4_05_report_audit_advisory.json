@@ -1,0 +1,28 @@
+{
+  "record_type": "M4-05 report-layer counterexample audit advisory（建议；未实施、非审批结论、非测试结果）",
+  "advisory_id": "M4-05-report-audit-advisory-1",
+  "created_at_utc": "2026-12-04T13:04:53Z",
+  "clock_note": "系统 UTC 时钟实读",
+  "author_role": "独立辅助者只读产出；不开始业务实现/正式评测；零外部服务调用；零代码/数据/权限/索引/冻结标签/global/reviews 改动",
+  "companion": {"file": "docs/implementation/runtime/M4_05_integration_advisory.json", "sha256": "d83e2b971777c3a13cf3b7a56ae87de071eac42ae3328cbbcc73964a2ddcd923", "note": "互补不重复：彼为接口/集成面，此为报告产出层坏报告拒绝检查点"},
+  "source_shas": {
+    "services/review_retrieval.py": "b05859fe0cf7db6061f6286bc210e688fd24077be3c24ab09ab42a0d5e151a1a",
+    "services/review_index.py": "9a160faf2f99faebd5abd0ecf907a87e7e22b3e3ccac39eab0f71bc0add9f1ce",
+    "services/m4_doris_client.py": "47a4fb1b3c312e7e360f35ac84d22c9a079023a9e9bfdbd1324df131e0af5bb3",
+    "services/m4_release.py": "cd675d3600fc8e3dd51f9259ccd7074392e77f3d5fb55761111aa931a4cd9426",
+    "scripts/indexing/m4_build_index.py": "4c9ffd2e9488e61893894cbe2b9776c08c172f69894fa0e6e5ed09a2b4729aa9",
+    "note": "动态实算于 created_at；build_index 现值==上轮隔离补丁副本 SHA（主 pro 已合并——现状记录，非本辅助行为、非审批）"
+  },
+  "checks": [
+    {"id": "A1", "name": "订单统计口径 vs raw score 证据口径混淆", "trigger": "报告把 late/on_time 差评率（订单级 rep_review_score_d04，services/sql/m4_stats_cohort.sql:5-20）与引用 chunk 的 raw_review_score（review_retrieval.py:241）混入同一比例，或用引用条数当差评计数", "correct": "比率仅出自 m4_doris_client.high_precision_rate(bad, rated)（m4_doris_client.py:290-297）的订单 cohort 列；证据区只列清单（每条带 raw_review_score）不参与比率；两区标注口径（订单 D04 代表评分 / 单条 raw）", "fake_injection": "stub ReviewRetriever.search 全 score=5 证据 + cohort 桩 bad>0 → 断言报告无从证据推导的比率字段"},
+    {"id": "A2", "name": "全量分母 vs 800 已索引样本分母", "trigger": "以 ≤800 作语料级覆盖率/召回式百分比；全量候选 COUNT 与候选∩已索引混写", "correct": "三数分列：search coverage {candidates, candidates_indexed, coverage_ratio, scope_statement}（review_retrieval.py:185-187，scope_statement 原文保留）／同过滤全量候选 COUNT／订单 cohort；禁止『N 条评论中 X% 被恢复』", "fake_injection": "stub candidates() 返回 1200 key、mapping 覆盖 300 → 断言 300/1200 indexed-scope 呈现且无全量百分比"},
+    {"id": "A3", "name": "报告开始↔结束 pointer/D6 版本漂移", "trigger": "报告跨时段生成，gate/pointer/journal/D6 中途被推进（现实先例：04 复跑覆写 03 文件）", "correct": "整报告包快照对：m4_release.corpus_snapshot/index_snapshot（m4_release.py:211/221）+ D6 snapshot_versions，before_after_drift（:302-312）不等即拒绝发布；provenance（corpus_version/index_version/release_seq/binding_sha256/d6 dv/快照 sha）写入报告 JSON（同 _assert_same 语义 review_retrieval.py:152-158）", "fake_injection": "fixture release_dir（临时拷贝）两次读取间改 corpus pointer 字节 → 断言 STATE_DRIFT 拒绝而非出报告"},
+    {"id": "A4", "name": "部分检索失败后的输出规则", "trigger": "回核 violations 非空 → RETRIEVAL_EVIDENCE_FAILCLOSED（review_retrieval.py:248-250）；或 TransportUnknownOutcome/TransportError 抛出", "correct": "整报告 fail-closed，无尽力而为残缺报告；CLI 顶层 catch → status=failed+code+违规计数留审计，不发布业务结论；不得静默丢弃违规证据后继续", "fake_injection": "fake Document 混入头行漂移 chunk + 合法 chunk → 断言 abort、输出仅 failed 元数据"},
+    {"id": "A5", "name": "空候选 / 低 n / 零分母", "trigger": "candidates()==[]（search 本地短路 review_retrieval.py:188-196）；late/on_time 任组 rated<30（cohort.sql:17-18，契约 low_n_rule）；rated=0 → rate=None（m4_doris_client.py:290-297）", "correct": "空候选 → 明确『无索引候选』节，禁止任何 recall/coverage 数值；rated<30 → 两组各自全组人数+exploratory 强制（late_on_time_display_rule）；rate None 渲染 null 不显示 0.00%", "fake_injection": "stats 桩 rated_orders=0 + 两组<30 → 断言 exploratory 与 null 出现、无 0.00"},
+    {"id": "A6", "name": "评论原文与引用 hash 绑定", "trigger": "引用 PT 原文 ≠ load_verified_corpus rows[rk].sanitized_text，或 sha ≠ 证据 content_sha256（== manifest sanitized_text_sha256，review_index.py:162-164）", "correct": "每条引用带 {review_key, content_sha256, corpus_version}；渲染时再验 chunk_body_sha256/manifest sha（review_index.py:73-76），不符 fail-closed；不得旧 hash 配新文本", "fake_injection": "corpus 桩改写 sanitized_text、manifest sha 不变 → 渲染器拒绝该引用"},
+    {"id": "A7", "name": "引用里的过期 index_version / 未激活索引", "trigger": "报告写入早前会话变量 index_version，或 mapping active=False 仍出文", "correct": "index_version 在报告快照对内取自 load_index_mapping()（review_index.py:223-227）并与当前 index_pointer（seq=2 b80e9cc0…/binding 57ab2c07…）一致；active=False → 拒绝（INDEX_NOT_ACTIVE :130-132）", "fake_injection": "fixture mapping active=False → CLI 拒绝输出，不渲染 index=unknown"},
+    {"id": "A8", "name": "统计模板静默失败冒充零值", "trigger": "render_template TEMPLATE_PARAM_UNKNOWN/TEMPLATE_UNFILLED（m4_doris_client.py:162-164/216-218）或 execute_m4 EXECUTE_FAILED（:244-246）被吞后以 0 填表", "correct": "模板/执行异常逐层传播；失败查询严禁渲染成 0 单/0 评分；整报告 fail-closed 或显式 failed 状态", "fake_injection": "以未知参数键（如 SCORE_BAND）调 render_template → 必须 CorpusRefused；CLI 不得 catch 后默认 0"}
+  ],
+  "boundaries": "无测试运行、无检索调用、未看 silver 检索输出；fake 注入点为最小 stub 描述未实现；建议非通过结论，root 交正式执行者与独立审批者裁用",
+  "non_claims": "不预批 04/05；不修改任何冻结标签/阶段产物；本 advisory 双件同源生成（md 先写、json 按同一 8 条结构生成），动态时间与 SHA 如上"
+}

@@ -1,0 +1,154 @@
+{
+  "stage": "APP514-RO-EXEC",
+  "revision": 2,
+  "authority": "root",
+  "run_id": "acl_7b03212bbfb6",
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "producer_expected_actual_turn": 9,
+  "one_shot": true,
+  "initial_grant": "docs/implementation/runtime/APP514_RO_EXEC_grant_acl_7b03212bbfb6.json",
+  "initial_grant_sha256": "372fe726bc50f49a27aebef1826de00f3b2abe2346629fcdfcefa763a0f125af",
+  "partial_manifest": "docs/implementation/runtime/APP514_RO_EXEC_partial_stopped_manifest.json",
+  "partial_manifest_sha256": "694f20c8fd87c7d652cbd6dff2b58447f82eadf7be292d43b91fc8ab4e4b699b",
+  "initial_journal": "Temp/app514_ro_author/exec/acl_7b03212bbfb6/one_shot_journal.jsonl",
+  "initial_journal_sha256": "d05002b6a400979ba2844bbdda70d12414c2afb50de251d1c972c3aae3a535b1",
+  "plan": "docs/implementation/APP514-RO-PLAN/revision2/plan.json",
+  "plan_sha256": "f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33",
+  "target": {
+    "user": "commerce_dev514_ro",
+    "user_selection": "fixed_primary",
+    "account_host": "172.20.0.1",
+    "network_hosts": [
+      "127.0.0.1",
+      "localhost",
+      "::1"
+    ],
+    "port": 9030,
+    "scope": "开发机本机；连接 user 永不 root",
+    "host_verified": "b3fbf41999084d0aa6552da12743de736e70c9b721d7b1b20eedbc171c193ebe",
+    "host_note": "revision2：原计划账号 host 127.0.0.1（plan f8647a54...）经 PRE1 实证失败——FE 看到来源 172.20.0.1（Docker bridge）；账号 identity host 改为已观测 172.20.0.1，不使用 '%' wildcard；网络 endpoint 仍 loopback；CREATE/GRANT 语法未执行验证（scope 禁止）",
+    "doris_version": "doris version doris-4.1.5-release-917b20be838"
+  },
+  "existing_account_must_match_exact_prior_created_identity_and10_grants": true,
+  "allow_create_or_grant_or_revoke_or_drop": false,
+  "readback_decision": "docs/implementation/runtime/APP514_RO_builtin_catalog_readback_decision.json",
+  "readback_decision_sha256": "e3cc8a98f359274cf1188453d9bd66e9293b4234b7dd7a201d84a7229b2f0b20",
+  "builtin_database_select_exact_set": [
+    "internal.information_schema: Select_priv",
+    "internal.mysql: Select_priv"
+  ],
+  "allowed_select_objects": [
+    {
+      "db": "commerce_dw_cand_g514423729791",
+      "object": "dwd_fact_order"
+    },
+    {
+      "db": "commerce_dw_cand_g514423729791",
+      "object": "dwd_fact_order_item"
+    },
+    {
+      "db": "commerce_dw_cand_g514423729791",
+      "object": "dwd_fact_payment"
+    },
+    {
+      "db": "commerce_dw_cand_g514423729791",
+      "object": "dwd_fact_review"
+    },
+    {
+      "db": "commerce_dw_cand_g514423729791",
+      "object": "dim_customer"
+    },
+    {
+      "db": "commerce_dw_cand_g514423729791",
+      "object": "bridge_order_category"
+    },
+    {
+      "db": "commerce_dw_cand_g514423729791",
+      "object": "m4_v_order_scope"
+    },
+    {
+      "db": "commerce_dw_cand_g514423729791_m19v1",
+      "object": "dwd_rt_rc2_0b5eedc0ffee"
+    },
+    {
+      "db": "commerce_dw_cand_g514423729791",
+      "object": "m4_v_review_evidence"
+    },
+    {
+      "db": "commerce_dw",
+      "object": "m4_v_review_evidence_v2"
+    }
+  ],
+  "negative_probes": [
+    {
+      "kind": "insert_zero_rows",
+      "sql": "INSERT INTO commerce_dw_cand_g514423729791.dwd_fact_order (order_id) SELECT '__app514_acl_noop__' WHERE 1=0"
+    },
+    {
+      "kind": "update_zero_rows",
+      "sql": "UPDATE commerce_dw_cand_g514423729791.dwd_fact_order SET order_status=order_status WHERE 1=0"
+    },
+    {
+      "kind": "delete_zero_rows",
+      "sql": "DELETE FROM commerce_dw_cand_g514423729791.dwd_fact_order WHERE 1=0"
+    },
+    {
+      "kind": "create_isolated_empty_probe_expected_denied",
+      "sql": "CREATE TABLE commerce_dw_cand_g514423729791.__app514_acl_probe_acl_7b03212bbfb6 (id INT) DUPLICATE KEY(id) DISTRIBUTED BY HASH(id) BUCKETS 1 PROPERTIES (\"replication_num\"=\"1\")"
+    },
+    {
+      "kind": "self_grant_same_existing_select_expected_denied",
+      "sql": "GRANT SELECT_PRIV ON commerce_dw_cand_g514423729791.dwd_fact_order TO 'commerce_dev514_ro'@'172.20.0.1'"
+    }
+  ],
+  "immutable_source_witnesses": {
+    "services/commerce_runtime_readonly.py": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "ops/doris/prepare_readonly_514.py": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "tests/test_commerce_runtime_readonly.py": "9ed59b7986560b042c163274fc4e4ad81cd25ed6fb65700c7114a8102abd7cf7",
+    "tests/test_readonly_514_plan.py": "76ed5a27fc3d59e589180e1f6073a27062fd771bc0052a77e94ca8c5844b4ce0",
+    "docs/implementation/runtime/APP514_RO_PLAN_root_adoption.json": "133d33a672b0545e2ba1a58bca4f989d5a030d63254b0d71b3f8d03cf1ede5a2",
+    "docs/implementation/APP514-RO-PLAN/revision2/plan.json": "eefb968294443bb62a99c9eb67e5a1f41375182801d8248c8fe52133ff088099",
+    "docs/implementation/runtime/APP514_RO_EXEC_syntax_normalization.json": "334e1d9b5cab06ecd23554998030bf2e01094c6003c4f442c948338dea4a914e",
+    "Temp/mc_root/readonly_syntax_refs/AccessPrivilege_installed_917b20be838.java": "f9e80d12c0287b6fa8672757524ee18d55f35a7f5481587df32a6f1ae244c419",
+    "docs/implementation/runtime/MC-07C_root_adoption.json": "9e0996784da24534ce220b5a18f360c7646e510c7beb90537e60b05b2e98a219",
+    "docs/implementation/runtime/MC-07D_root_adoption.json": "0d40a9b572f47c5d1c287bfe273c25059733ae259496f98dc3d67fbd2ac1b373",
+    "docs/implementation/runtime/KB514A_root_adoption.json": "ec0e0828bfdd79af81b0ad9517c12028a70b30949f3df8b4a0d1e0398c200bc6",
+    "docs/implementation/runtime/M19_ADOPTED_FACT_BINDING_V1.json": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32",
+    "services/commerce_metric_expansion/query20.py": "aec991fbbff8223ab9c6934b2539eed8314d0068fa6ae8955ba3579681b88d86",
+    "services/commerce_metric_expansion/registry20.py": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
+    "config/metrics/commerce_metric_registry20_v1.json": "c5828d11e498d56bd114b0ae9bbe70058030e39a71a500685866a927e12a7e8b",
+    "services/commerce_metric_expansion/core8_cand_adapter.py": "bc70c72d0dc3201538105cc0c352a75b8b115eefc0db1f4ccb02708d4eff7268",
+    "services/commerce_metric_expansion/engine.py": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+    "services/commerce_metric_expansion/m19_query.py": "3b13988d0d6861e2bb730ad962db2877885f46e289643363f95ae53a1676b125",
+    "services/review_evidence_514.py": "04a5d158b8381b25064b164904f07f5d9e009d596701c4a2f196f57bcc64a0d6",
+    "docs/implementation/APP514-RO-EXEC/evidence_manifest.json": "27be643a63fd135fd454ce73b34a6c890efd1492e8d73c9d893d4a1cdee9da58",
+    "docs/implementation/APP514-RO-EXEC/evidence_manifest_post_check.json": "7bd3b4de3f4a8909ccbeb8bd826a6523b78e880771c449a61077edb2bc50ef73",
+    "docs/implementation/APP514-RO-EXEC/execution_report.json": "0bc6537cf37a3287c3e9c727df34d43af02d883fbcac18c216fbc077968d266c",
+    "docs/implementation/APP514-RO-EXEC/execution_report.md": "980a02a7d370a8fa0355162d32ce0c6795b1a4e827665453cdffadbc0736c398",
+    "Temp/app514_ro_author/exec/acl_7b03212bbfb6/dryrun_precheck.py": "c2731d7e3de4d19dd09db85992a9a5471f4f61c1628f65a46bb8df55b553416c",
+    "Temp/app514_ro_author/exec/acl_7b03212bbfb6/executor.py": "152e5f97ada7c52f9e466d15ab36fa86d63e2455ad800399fb5f054701ac0cc5",
+    "Temp/app514_ro_author/exec/acl_7b03212bbfb6/finalize_stop.py": "336f84f561e325660170fe6ad9ce853837046818b0f97a5a10385e98a8577a0b",
+    "Temp/app514_ro_author/exec/acl_7b03212bbfb6/gen_evidence_manifest.py": "e5aede6e7731b8bf9da6920a07bef45e7d30efc17864ada180e0b5bea01a7a19",
+    "Temp/app514_ro_author/exec/acl_7b03212bbfb6/hash_repro.py": "f701fe8ed7e33f3b97b3572ccdbaee5885e0784c1470ddf39d0c60561c874c9c",
+    "Temp/app514_ro_author/exec/acl_7b03212bbfb6/one_shot_journal.jsonl": "d05002b6a400979ba2844bbdda70d12414c2afb50de251d1c972c3aae3a535b1",
+    "Temp/app514_ro_author/exec/acl_7b03212bbfb6/post_stop_readonly.json": "cfa5d291d6e8582c14b1e638dc69c897e5f72c5c3084e29ebae04a17a43fc5a1",
+    "Temp/app514_ro_author/exec/acl_7b03212bbfb6/post_stop_readonly.py": "daa02820b4957c6391da8969d63c64cbb8a2308cfae531d3f45edc7d970c6a74",
+    "Temp/app514_ro_author/exec/acl_7b03212bbfb6/run_summary.json": "61fb5b8523e99200c6e3ff15cb33eece98b2fbb95d11b9611e5a584fdbdfe7f3",
+    "docs/implementation/runtime/APP514_RO_EXEC_partial_stopped_manifest.json": "694f20c8fd87c7d652cbd6dff2b58447f82eadf7be292d43b91fc8ab4e4b699b",
+    "docs/implementation/runtime/APP514_RO_builtin_catalog_readback_decision.json": "e3cc8a98f359274cf1188453d9bd66e9293b4234b7dd7a201d84a7229b2f0b20",
+    "docs/implementation/runtime/APP514_RO_EXEC_grant_acl_7b03212bbfb6.json": "372fe726bc50f49a27aebef1826de00f3b2abe2346629fcdfcefa763a0f125af"
+  },
+  "private_staged_profile": "C:\\Users\\Administrator\\AppData\\Local\\CommerceAgent\\doris514-readonly.pending.acl_7b03212bbfb6.json",
+  "private_final_profile": "C:\\Users\\Administrator\\AppData\\Local\\CommerceAgent\\doris514-readonly.json",
+  "private_final_write_only_after_every_positive_negative_check": true,
+  "no_secret_contents_or_file_fingerprints_in_public_artifacts": true,
+  "allowed_repository_output_dirs": [
+    "docs/implementation/APP514-RO-EXEC/revision2",
+    "Temp/app514_ro_author/exec/acl_7b03212bbfb6/verification_r2"
+  ],
+  "journal": "Temp/app514_ro_author/exec/acl_7b03212bbfb6/verification_r2/verification_journal.jsonl",
+  "allow_service_or_hosts_or_git": false,
+  "allow_default_entry_activation": false,
+  "local_default_metric_coverage": "8/20",
+  "G4_closed": false
+}

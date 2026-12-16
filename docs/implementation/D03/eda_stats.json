@@ -1,0 +1,217 @@
+{
+ "generated_at": "2026-12-03T15:14:16+08:00",
+ "relations": {
+  "customers": {
+   "customer_id_distinct": 99441,
+   "customer_unique_id_distinct": 96096,
+   "customers_with_multiple_customer_id": 2997,
+   "max_customer_id_per_unique": 17,
+   "note": "customer_unique_id 非唯一——基数按实测；关联用 customer_id（唯一）"
+  },
+  "orders_to_customer": {
+   "orders": 99441,
+   "orphan_orders_customer_missing": 0,
+   "customers_without_orders": 0,
+   "note": "customers_without_orders = cust_ids − cust_in_orders（同命名空间集合差）；round1 曾误用 cust_ids − order_ids（跨命名空间）得 99441 假值——review-1 B-01 订正"
+  },
+  "orders_to_items": {
+   "item_order_ids": 98666,
+   "orphan_items_orders_missing": 0,
+   "orders_without_items": 775
+  },
+  "orders_to_payments": {
+   "payment_order_ids": 99440,
+   "orphan_payments_orders_missing": 0,
+   "orders_without_payments": 1
+  },
+  "orders_to_reviews": {
+   "review_rows": 99224,
+   "review_order_ids": 98673,
+   "orphan_reviews_orders_missing": 0,
+   "orders_without_reviews": 768,
+   "review_id_distinct": 98410,
+   "review_id_duplicated_values": 789,
+   "review_id_not_unique_note": "review_id 有重复值——不假定唯一；源行寻址用 DS02 review_key"
+  },
+  "items_shipping_limit_date_beyond_observation": {
+   "beyond_purchase_max_count": 4,
+   "beyond_definition": "shipping_limit_date > orders.order_purchase_timestamp 全局最大值（观察期上界）",
+   "items_shipping_limit_max": "2020-04-09 22:35:08",
+   "handling": "保留源行+标记计数；是否纳入 D04 口径由下游裁决（不静默删除）"
+  },
+  "items_to_products": {
+   "orphan_items_products_missing": 0
+  },
+  "items_to_sellers": {
+   "orphan_items_sellers_missing": 0
+  },
+  "products_category_translation": {
+   "categories_in_products": 73,
+   "translation_rows": 71,
+   "untranslated_categories": [
+    "pc_gamer",
+    "portateis_cozinha_e_preparadores_de_alimentos"
+   ],
+   "untranslated_count": 2
+  },
+  "orders_observation_by_status": {
+   "approved": {
+    "count": 2,
+    "purchase_min": "2017-02-06 20:18:17",
+    "purchase_max": "2017-04-25 01:25:34"
+   },
+   "canceled": {
+    "count": 625,
+    "purchase_min": "2016-09-05 00:15:34",
+    "purchase_max": "2018-10-17 17:30:18"
+   },
+   "created": {
+    "count": 5,
+    "purchase_min": "2017-11-06 13:12:34",
+    "purchase_max": "2018-02-09 17:21:04"
+   },
+   "delivered": {
+    "count": 96478,
+    "purchase_min": "2016-09-15 12:16:38",
+    "purchase_max": "2018-08-29 15:00:37"
+   },
+   "invoiced": {
+    "count": 314,
+    "purchase_min": "2016-10-04 13:02:10",
+    "purchase_max": "2018-08-14 18:45:08"
+   },
+   "processing": {
+    "count": 301,
+    "purchase_min": "2016-10-05 22:44:13",
+    "purchase_max": "2018-07-23 18:03:03"
+   },
+   "shipped": {
+    "count": 1107,
+    "purchase_min": "2016-09-04 21:15:19",
+    "purchase_max": "2018-09-03 09:06:57"
+   },
+   "unavailable": {
+    "count": 609,
+    "purchase_min": "2016-10-05 14:16:28",
+    "purchase_max": "2018-08-21 12:21:00"
+   }
+  },
+  "orders_time_coverage": {
+   "purchase_min": "2016-09-04 21:15:19",
+   "purchase_max": "2018-10-17 17:30:18",
+   "bad_purchase_parse": 0,
+   "months": {
+    "2016-09": 4,
+    "2016-10": 324,
+    "2016-12": 1,
+    "2017-01": 800,
+    "2017-02": 1780,
+    "2017-03": 2682,
+    "2017-04": 2404,
+    "2017-05": 3700,
+    "2017-06": 3245,
+    "2017-07": 4026,
+    "2017-08": 4331,
+    "2017-09": 4285,
+    "2017-10": 4631,
+    "2017-11": 7544,
+    "2017-12": 5673,
+    "2018-01": 7269,
+    "2018-02": 6728,
+    "2018-03": 7211,
+    "2018-04": 6939,
+    "2018-05": 6873,
+    "2018-06": 6167,
+    "2018-07": 6292,
+    "2018-08": 6512,
+    "2018-09": 16,
+    "2018-10": 4
+   },
+   "months_count": 25,
+   "tail_last3_vs_median": {
+    "last3": [
+     6512,
+     16,
+     4
+    ],
+    "median_all_months": 4285
+   },
+   "interpretation": "观察期=订单时间字段实测范围；尾部月份稀疏/截尾可能（样本采集边界），仅看 MAX 日期不能证明整月业务完整；公开样本不视作企业全量"
+  },
+  "ds02_review_key_reconciliation": {
+   "source_sha256_16": "012b61c7593e34f5",
+   "source_logical_rows": 99224,
+   "map_lines": 99224,
+   "rows_checked": 99224,
+   "key_mismatches": 0,
+   "order_review_pair_mismatches": 0,
+   "rule": "rk_{源CSV SHA256前16位}_{0起逻辑序号:06d}（与 scripts/data_collection/02_reviews.py 现实现精确兼容）",
+   "note": "仅比对键/序号/ID 对齐；不读取或落盘评论明文"
+  }
+ },
+ "geo_conflicts": {
+  "profiled_file": "big_data\\olist_geolocation_dataset.csv",
+  "logical_rows": 1000163,
+  "zip_prefix_leading_zero_rows": 245733,
+  "zip_prefix_type": "字符串（保留前导零；csv 原样读取）",
+  "groups_zip_prefix_plus_state": 19023,
+  "groups_multi_city": 8554,
+  "groups_multi_coords": 17781,
+  "zips_spanning_multi_states": 8,
+  "zips_multi_state_samples": {
+   "02116": [
+    "RN",
+    "SP"
+   ],
+   "04011": [
+    "AC",
+    "SP"
+   ],
+   "21550": [
+    "AC",
+    "RJ"
+   ],
+   "23056": [
+    "AC",
+    "RJ"
+   ],
+   "72915": [
+    "DF",
+    "GO"
+   ]
+  },
+  "coords_outside_br_bounds": 31,
+  "bounds_used": "lat∈[-34,5], lng∈[-74,-32]（粗界，仅异常计数不剔除）",
+  "rows_per_group_median": 29,
+  "rows_per_group_max": 1146,
+  "proposal_zip_prefix_plus_state_dimension": {
+   "status": "建议（D03 不建表；D04/D05 采用本实测）",
+   "grain": "(geolocation_zip_code_prefix, geolocation_state)",
+   "coords": "组内去重坐标的稳健中心（median(lat), median(lng)）",
+   "city_rule": "组内出现次数最多的 city；并列取字典序最小（确定性规则）",
+   "unknown_conflicts": "未知/冲突组保留并标 flag（不丢弃、不静默合并）",
+   "linking_rule": "事实表一律经 zip_prefix+state 关联本维度；禁止原多对多地理表直连事实表",
+   "measured": {
+    "groups": 19023,
+    "multi_city_groups": 8554,
+    "multi_coord_groups": 17781
+   }
+  }
+ },
+ "dataset_version_block": {
+  "dataset_version": "b3fefce7bcb20ab2ce120d69140747c887d34f5f157e73893627f46d6da12ff3",
+  "method": "sha256( \"|\".join(f\"{table}={sha256}\" for table in sorted(tables)) )——表名字典序、无尾分隔符，与 etl/profile_sources.py 实现逐字一致",
+  "selected_files": {
+   "customers": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+   "geolocation": "big_data\\olist_geolocation_dataset.csv",
+   "orders": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+   "order_items": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+   "order_payments": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+   "order_reviews": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+   "products": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+   "sellers": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+   "category_translation": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "geo_selected_is": "complete_csv（五分片 excluded，见 geolocation_decision.json）"
+ }
+}

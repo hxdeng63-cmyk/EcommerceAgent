@@ -1,0 +1,133 @@
+{
+ "stage": "DV-04",
+ "review_id": "DV-04-review-1",
+ "verdict": "fail",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 14,
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_actual_turn": 2,
+ "report_sha256": "3dbd13ddbdac230fe8275aa1d6e8e1b01e77cefb3fabf8c146f58e7788475950",
+ "stopped_manifest_sha256": "6f87da89b7ca4df8630d34b41252dc550e77210097824f52bc9a848e448773c8",
+ "scope_note": "DV-04 正式切换前三前提闭合审查。清单 199 项逐一实算 0 缺漏。前提A（M4/KB 双绑定真实读取）与前提C（CLI 生产入口实现+受控测试）经独立核验闭合；**前提B（Mihomo 容器侧 DNS 持久治理）未闭合 → fail**。本轮未授权生产激活；候选切换不批准。",
+ "author_blocker_dispositions": [
+  {
+   "id": "DV-04-R4-BLOCK-1",
+   "author_claim": "容器侧 embedding DNS 依赖仍为运行时 hosts 条目；持久治理需内核重启（超本轮授权）；回落态真实检索可用（code=0）——『不阻塞 DV-04 本轮验收』",
+   "disposition": "agree_non_blocking_for_acceptance__blocking_for_activation",
+   "rationale": "本轮双绑定真实读取证据不依赖 embedding API（M4 corpus/index 内容身份复用经内容 SHA+doc_id_map 逐行相等证明，回落态真实检索 code=0，审批者独立只读核验演练库 99,224/800/800 与生产 99,441/98,673/14,494 均正常）；故对 DV-04 验收非阻断。但它是正式切换前提B 的未闭合项：激活阶段若触发重嵌入/KB 重生成，容器侧 fake-ip 依赖将导致 embedding 调用失败——因此该项必须保持为激活前必闭合（作者将其写入 blocking_findings 但称不阻断：判定=验收非阻断、激活阻断，两个表述均成立，结构上应移入 release_blockers 清单）。",
+   "evidence": "审批者只读实测：host Resolve-DnsName api.siliconflow.cn → 真实公网 IP×4（filter 在 host 路径生效）；容器 getent ahostsv4 → 47.83.139.152（hosts 回落条目，A 路径被掩蔽）；容器 /etc/hosts 含该条目；Temp/dv_author/DV-04/revision4/ab_restored_state.json = HTTP 200/body_code=0/chunk m4r_rk_012b…；独立当前态：演练库 99,224/800/800、生产 99,441/98,673/14,494"
+  }
+ ],
+ "checks": [
+  {
+   "id": "C1_bindings_and_manifest",
+   "action": "重算报告/清单 SHA；逐一实算清单 199 项；实算 evidence_manifest 29 项与 6 个实现文件当前 SHA",
+   "result": "pass——199/199 与 29/29 相符 0 缺漏；dv04_cli dce9bdb8…/release_ext 4850ee9b…/dv04_binding d9fd8ca2…/read_adapter ff671e98…/cli 测试 73e3a6d9… 全部与清单一致；identity_correction（revision3 头部 provider/model 沿用错误）有 DSH 会话存储收据且旧报告未动",
+   "evidence": "本轮 pwsh/脚本哈希输出"
+  },
+  {
+   "id": "C2_regression_and_hermetic",
+   "action": "复跑 tests.etl.test_dv03_release_ext + test_dv04_binding + test_dv04_cli_production（新输出目录）；确认 CLI 生产测试 hermetic（grep mysql/connector 0 处）",
+   "result": "pass——53/53 OK；受控测试零真实库依赖，与真实演练分离",
+   "evidence": "Temp/dv_review/DV-04/review1/unittest_dv04.log (18dc12df…)"
+  },
+  {
+   "id": "C3_prerequisite_A_dual_binding",
+   "action": "核 dual_binding_drill.json（7857da63…）：新 CLI 真实 rehearsal 发布（preflight→publish --execute --expected-active/--expected-plan-hash→released epoch3）→KB seq=5/data_version=5144…/manifest da00a4a3…/kb_query 5 entries→m4 gates corpus 8c3f3c83/seq2+index 132d8670/seq3→评论检索 3 chunks→rollback 身份锁定回退→旧绑定 seq=4/b1bc516f…/index b80e9cc0…/同 entry 集；index map 生产 vs 候选 800 行内容 sha 相等（800:b1122c09…）",
+   "result": "pass——新绑定/旧绑定断言齐全且含真实检索/读取证据（非 COUNT=800 冒充）；内容身份与 dv 无关 + 派生绑定合法同时成立",
+   "evidence": "Temp/dv_author/DV-04/revision4/dual_binding_drill.json (7857da63…)"
+  },
+  {
+   "id": "C4_prerequisite_C_cli_production_entry",
+   "action": "审 dv04_cli.py：--mode production 固定常量（view_db/state_dir/files_root/backup_dir 不可覆盖）、默认只读+显式 --execute、expected-active/expected-plan-hash 写边界、expected-epoch/expected-target ABA 守卫、setup 拒 production、操作锁；读 switch_objects.md §1 命令清单与参数（取自真实生产只读 preflight prod_preflight.json e1028f9a…）",
+   "result": "pass（实现+受控演练层）——命令清单可用于后续批准的实际切换；**真实生产对象写入未执行（按授权）**：属激活阶段本身，不构成本前提缺失，但实际切换须 root 已审计划/许可",
+   "evidence": "etl/dwd_rep_d04/dv04_cli.py (dce9bdb8…) + docs/implementation/DV-04/revision4/switch_objects.md (74e51a5a…) + production_mode_drill.json (78963c90…)"
+  },
+  {
+   "id": "C5_journal_coexistence_audit",
+   "action": "核 audit.journal_coexistence：旧读者（read_release_state/assert_target_writable/snapshot_versions）消费同名字段兼容性、backup_old_bytes.state_pre 写前取证、生产只读 preflight 消费真实 D06 active（plan_hash=9edc73b6…）",
+   "result": "pass——真实调用与受控 fixture 已区分（report 明确 production 模式受控演练用自有视图库+临时根）；state_pre 在任何状态写入前捕获原字节（受控演练实证 journal sha=播种字节）",
+   "evidence": "execution_report audit 段 + production_mode_drill.json"
+  },
+  {
+   "id": "C6_prerequisite_B_mihomo_partial_unclosed",
+   "action": "只读核 mihomo 配置与真实 DNS 查询：现配置 sha=fe696a96…（含补丁三字段 default-nameserver/nameserver DoH/fake-ip-filter[api.siliconflow.cn,.lan]）、备份 166cd818…/109006B 与报告一致；host Resolve-DnsName api.siliconflow.cn；容器 getent ahostsv4 + /etc/hosts 读取",
+   "result": "确认前提B未闭合——host 侧 A 解析返回真实公网 IP×4（filter 生效）；容器 A 路径当前由 hosts 回落条目 47.83.139.152 应答（掩蔽了 fake-ip 问题本身）；容器 /etc/hosts 仍含静态条目（ALB IP 可轮换）；持久闭合需内核重启（本轮授权禁止）。**切换前提B 不闭合 → fail**",
+   "evidence": "本轮只读查询记录 + 配置/备份 hash + Temp/dv_author/DV-04/revision4/mihomo_fix3_fakeip_flush.json (c44f6044…：fakeip flush 204 / dns flush 404)"
+  },
+  {
+   "id": "C7_attribution_scrutiny",
+   "action": "独立审查 fake-ip 归因与替代解释：①flush 后出现新轮换 198.18.0.4/.5——支持 mihomo 分配侧归因（Docker/OS 缓存会回旧 fake-ip；TTL 论据仅适用真实 ALB IP）；②host A 查询真实、容器 AAAA 真实（fake-ip 仅 A）——host 路径已生效；③容器 A 路径现被 hosts 条目掩蔽，无法在不移除条目（禁止）的情况下最终区分 mihomo 劫持路径 vs Docker VM 解析器 192.168.65.7 行为",
+   "result": "作者『TUN 劫持路径热加载后不消费 filter、需内核重启』归因合理且有 flush 后新轮换证据支持，但**非完全排他**（A 路径被 hosts 掩蔽；Docker VM 解析器缓存/宿主 DNS Cache 未逐一排除）——最终确认须重启后复核（addendum 已如此限定）",
+   "evidence": "本轮只读查询记录 + Temp/dv_author/DV-04/revision4/mihomo_fix3_fakeip_flush.json"
+  },
+  {
+   "id": "C8_scope_of_dns_patch",
+   "action": "审查补丁范围：default-nameserver（DoH 引导必需）/全局 nameserver（DoH）替换原 nameserver 段/fake-ip-filter 精确域+.lan 形态；替代方案 nameserver-policy 按域服务器未尝试",
+   "result": "非阻断但超出『精确域名修正』最小范围——default-nameserver 为所选 DoH nameserver 的引导必需；全局 nameserver 变更影响全部域名上游（行为面大于按域策略）；restore 路径完备（备份 166cd818…+还原命令）；dns_config.yaml 覆盖开关未启用（未做更大变更）——要求治理定稿时补 nameserver-policy 评估或书面说明",
+   "evidence": "本轮 dns 段只读提取（无凭据字段）+ 配置/备份 hash"
+  },
+  {
+   "id": "C9_revision2_signature_claim_inaccurate",
+   "action": "核任务给定事实『本轮无任何已签收 DV-04 子模块』对照报告 L65『dv04_read_adapter（revision2 已签模块）』",
+   "result": "确认表述失实——DV-04 无任何 root 已签收子模块；dv04_read_adapter.py 为**已冻结未签收**模块（ff671e98… 由停写清单冻结、字节验证一致），复用仍可经 SHA 验证成立，但不得称『已签』。非阻断表述错误，列入 BLOCK-2 更正项",
+   "evidence": "docs/implementation/runtime/DV-04_stopped_manifest.json + 本轮哈希"
+  },
+  {
+   "id": "C10_prior_artifacts_and_gate",
+   "action": "核 revision2/3 报告原件在档（4729f59a…/cc5327bf…）；u3_gate 运行；DV-01/02/03 审批与已签候选引用（DV-02 manifest bba39105… 于 1876+4405 清单历史核对）",
+   "result": "pass——gate pass（645/11342/approved U3-01..04）；rev3 归档 manifest b40fd486… 为用户给定值（本回合未复验，报告亦如实标注『停写后只读未复验』）",
+   "evidence": "u3_gate JSON + 本轮哈希输出"
+  }
+ ],
+ "blocking_findings": [
+  {
+   "id": "DV-04-BLOCK-1",
+   "title": "切换前提B（Mihomo 容器侧 DNS 持久治理）未闭合",
+   "detail": "fake-ip-filter 热加载后 host 侧生效（真实 IP×4 实测），容器 A 路径当前由 hosts 回落条目 47.83.139.152 掩蔽；持久修复需 mihomo 内核重启（本轮授权禁止未执行）。激活阶段若触发重嵌入/KB 重生成，容器侧 embedding DNS 依赖将失败。",
+   "required_fix": "按作者 blocked.durable_fix_requires ①–④ 执行：①用户择时重启 Clash Verge 内核；②只读复核容器 getent A 返回真实公网 IP（无 198.18.x）；③移除容器 hosts 条目（还原命令在案，原字节 sha=83365360…）；④复验 ab_check code=0。完成后以新回合提交证据；或由 root 显式重划前提边界（接受 hosts 回落态并记录风险）后另行放行"
+  },
+  {
+   "id": "DV-04-BLOCK-2",
+   "title": "报告表述失实：『revision2 已签模块』——DV-04 无任何已签收子模块",
+   "detail": "execution_report L65 称 dv04_read_adapter 为『revision2 已签模块』；root 绑定确认 DV-04 无任何已签收子模块。复用有效性不受影响（该模块 ff671e98… 由本轮停写清单冻结且字节验证一致），但签收状态表述必须准确，否则后续引用将把未签模块当已签依据。",
+   "required_fix": "以 addendum 更正为『revision2 冻结未签收模块（SHA ff671e98… 已冻结验证）』；全文检索其它『已签』表述一并订正"
+  }
+ ],
+ "non_blocking_findings": [
+  "前提A 双绑定真实读取证据完整（KB 口径 seq5↔seq4、评论检索 3 chunks、m4 读门、SQL 行级身份 800:b1122c09… 双侧相等）——本轮独立复核当前态（演练 99,224/800/800、生产 99,441/98,673/14,494、KB/corpus/index 指针回旧绑定 seq4/seq1/seq2）全部一致。",
+  "CLI 生产入口已实现+受控演练；真实生产写入未执行属激活阶段本身（须 root 已审计划/许可）——不构成本前提缺失，但激活前必须完成。",
+  "Mihomo 补丁含全局 nameserver 变更超出精确域最小范围（nameserver-policy 未尝试）——可逆、备份完备，要求治理定稿时补评估。",
+  "fake-ip 归因非完全排他（A 路径被 hosts 掩蔽）——作者结论合理，最终确认须重启后复核。"
+ ],
+ "limitations": [
+  "本轮未授权生产激活；候选切换不批准；正式切换前三前提中 B 未闭合。",
+  "只读审查约束：未执行 apply/restore/热加载/缓存清除/重启；容器 A 路径 fake-ip 终局确认被 hosts 条目掩蔽，留待重启治理。",
+  "未输出任何含凭据的代理配置；仅记录非敏感字段（公共 DNS IP、域名、hash）。",
+  "rev3 归档 manifest b40fd486… 为用户给定值未复验（报告同申）；完整 48 例未跑（按约定留集成发布候选节点）。",
+  "写入仅 docs/implementation/reviews/DV-04-review-1.{json,md} 与 Temp/dv_review/DV-04/review1/**。"
+ ],
+ "fingerprints": {
+  "docs/implementation/DV-04/revision4/execution_report.json": "3dbd13ddbdac230fe8275aa1d6e8e1b01e77cefb3fabf8c146f58e7788475950",
+  "docs/implementation/runtime/DV-04_stopped_manifest.json": "6f87da89b7ca4df8630d34b41252dc550e77210097824f52bc9a848e448773c8",
+  "docs/implementation/DV-04/revision4/evidence_manifest.json": "8db79aba04fe4b6eb11bb26f8e59b6cd927f7eb2b8d66e163d921f7f59b03161",
+  "docs/implementation/DV-04/revision4/switch_objects.md": "74e51a5af32f2f6ec7f87b2426e265923cbb76d3f1e17e8c116615c42c208368",
+  "docs/implementation/DV-04/revision2/execution_report.json": "4729f59a455a0affed49501d4130bc967b9f8b2d6a7b67d72abe478e44fea709",
+  "docs/implementation/DV-04/revision2/switch_objects.md": "5f6040f0469f8e118113fc0306d1d9cc7237e3782194eea72c99bd2247dbbcc9",
+  "docs/implementation/DV-04/revision3/execution_report.json": "cc5327bf6eaf4e0664bc6c6ac95396d4f6416e25cdea659fc6536fef2ca57c46",
+  "etl/dwd_rep_d04/dv04_cli.py": "dce9bdb87bc59d24723ae40a7a40b80c0772ccc7c2c1566f66da9a478e07d327",
+  "etl/dwd_rep_d04/release_ext.py": "4850ee9b2185a16584bba464f8c61fef321dac6901ff4c9f76717c5178e68741",
+  "etl/dwd_rep_d04/dv04_binding.py": "d9fd8ca25e048bf3fe5890d1bb8219b349c12f3c87f27a81b7b2dc278b986106",
+  "etl/dwd_rep_d04/dv04_read_adapter.py": "ff671e985c6c9b9f9dc9aa75dda1b169486b5ac1b4cc69004f3d7b60960f5e6c",
+  "etl/dwd_rep_d04/dq10_ext.py": "363bb389260105e6e39fb2f30d1bd72e70269b99c94d739b7574e7e22573d76e",
+  "tests/etl/test_dv04_cli_production.py": "73e3a6d956283a15be3ef9212abadcb50971b584add7432c575276152e258d6b",
+  "Temp/dv_author/DV-04/revision4/dual_binding_drill.json": "7857da6398c9385b8fbc5101db696fe848b8678c6dc54e7e28e71a7eb509c16a",
+  "Temp/dv_author/DV-04/revision4/production_mode_drill.json": "78963c902de5bd81534fc117817f2216f772c000adf984c5b157c0b1c0decf18",
+  "Temp/dv_author/DV-04/revision4/prod_preflight.json": "e1028f9ad0f95486a17baae10558e64010209d71b62bc260314573b1d5428ebc",
+  "Temp/dv_author/DV-04/revision4/mihomo_fix3_fakeip_flush.json": "c44f60443f2890d1314d5a61a4985275393515303ba8ce93ace753ff67dc5670",
+  "Temp/dv_author/DV-04/revision4/ab_restored_state.json": "76140786380adb4e8166d22453b1f3c033832315b3aa534b40aab1871e51d2df",
+  "Temp/dv_review/DV-04/review1/unittest_dv04.log": "18dc12df76affdb394819d57aa355ba7c66b966f8195404a9edc2179ac6419b5",
+  "Temp/dv_review/DV-04/review1/independent_current_state.py": "db9da6acf2e6d653d2a75828aa7a0c62e5469d2d9bd825bd809d4b94ce99548f",
+  "Temp/dv_review/DV-04/review1/independent_current_state.json": "8f0cd1fd5a3e7bf4813ae925172bcd51a76bba3b8e641452d1b8c75c1f8218c0"
+ }
+}

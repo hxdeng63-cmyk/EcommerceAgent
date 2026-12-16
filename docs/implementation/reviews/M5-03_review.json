@@ -1,0 +1,146 @@
+{
+ "review_id": "M5-03-review-4",
+ "verdict": "pass",
+ "stage": "M5-03 真实自然语言 QueryPlan（M5-03-review-3 RB1 修复轮；源 F 不变）",
+ "reviewer": {
+  "role": "独立原生 DSH 审批者（pro 后备；同会话续审，非作者、非旧 flash）",
+  "job_id": "hub-15-mxa205m6（原 spawn，已完成；本轮续审不虚构新 job）",
+  "session_id": "session-8029bfdd-7458-48a5-8954-956a980ff0ab",
+  "prior_round": "M5-03-review-3（verdict=changes_requested，唯一阻断 RB1；原字节已归档 history/）"
+ },
+ "reviewed_report": {
+  "path": "docs/implementation/M5-03/execution_report.json",
+  "sha256": "1d23fc831f55c59e09f7de9c02faacc3dc23a07f6f78cfe805ab3e2bc553bb57",
+  "bytes": 112035,
+  "report_version": 5
+ },
+ "prior_review_preserved": {
+  "review_id": "M5-03-review-3",
+  "json_history": "docs/implementation/reviews/history/M5-03_review_3.json",
+  "json_sha256": "b0c05263e238e74edb6bb10ac0df1f2531a6a001c57b5420173d425c3dbf4b94",
+  "md_history": "docs/implementation/reviews/history/M5-03_review_3.md",
+  "md_sha256": "14e0b56c181753910ffc34780a5d2f42404a1490167084eb4bc2ae8023b6b01c"
+ },
+ "scope_statement": "仅审 review-3 唯一阻断 RB1 的纯声明修复与必要机械一致性；源 F 八件 SHA 与 review-3 逐一相同（8/8），故 35 独立探针/107 测试/E 真实 NL/F 离线回放/SQL 范围核查全部按 SHA 复用，未发任何模型/SQL/RAG 请求、未重跑单测、未遍历全仓。本轮全部工作为只读核验+本审批独立 Temp 脚本；未修改生产/输入/配置/服务/权限/KB/global；未派 Agent；未开始 04。完成结束由 root 门禁决定。",
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  {
+   "id": "RN2",
+   "title": "（沿承 review-3 RN2←review-2 N2，源码未触仍存在）draft_with_repair 第 2 轮 ok=True content=None 时回退第 1 轮正文再校验（services/commerce_model.py L126-128，当前源=源 D 同字节）",
+   "severity": "non_blocking",
+   "detail": "本轮零业务代码变更，风险面与 review-3 判读一致；留待有真实第 2 轮行为证据时处置。"
+  },
+  {
+   "id": "RN3",
+   "title": "（沿承 review-3 RN3←review-2 N8，源码未触仍存在）重试循环边界字面量 (1,2)，MAX_MODEL_ATTEMPTS 为声明性常量",
+   "severity": "non_blocking",
+   "detail": "有界性已由 review-3 独立故障注入实测（≤2 真实请求/invocation）；仅声明一致性缺口。"
+  },
+  {
+   "id": "RN4",
+   "title": "（沿承 review-3 RN4←review-2 N4，报告已保留）网关 ReadTimeout 可用性风险",
+   "severity": "non_blocking",
+   "detail": "residual_risks 如实保留；本轮零新调用无新证据；04/07 批量评测前需正视。"
+  }
+ ],
+ "checks": [
+  {
+   "id": "R4-C01",
+   "name": "审批者身份延续（同会话续审，不虚构新 job）",
+   "result": "pass",
+   "evidence": "同一原生会话续审（hub-15-mxa205m6 / session-8029bfdd-7458-48a5-8954-956a980ff0ab，pro 派发回执为准）；原 spawn job 已完成，本轮不虚构新 job id；身份仍=独立 pro 后备审批者（非旧 flash、非作者）。作者=producer closed7（executor 段如实标示『作者续办；非审批者』，identity_source=原生 spawn origin receipt）。"
+  },
+  {
+   "id": "R4-C02",
+   "name": "review-3 原字节保全",
+   "result": "pass",
+   "evidence": "复核前复制原字节至 history/M5-03_review_3.json（b0c05263e238e74edb6bb10ac0df1f2531a6a001c57b5420173d425c3dbf4b94，25913B）与 .md（14e0b56c…，8990B），与上轮落盘值逐字节一致；原 RB1/4 非阻断/18 checks/44 指纹历史完整保留、未删除。"
+  },
+  {
+   "id": "R4-C03",
+   "name": "新报告身份/版本递增/v4 归档",
+   "result": "pass",
+   "evidence": "execution_report.json 实算 sha256=1d23fc831f55c59e09f7de9c02faacc3dc23a07f6f78cfe805ab3e2bc553bb57（=root 派发值，112035B）；report_version=5，stage=『M5-03-review-3 RB1 修复轮』；v4 归档件 superseded/rb1/execution_report.v4.json 实算=7415f7d4…（110638B）、.md=4206dc51…（4894B）——与我 review-3 所审 v4 逐字节一致，未被改动后归档。"
+  },
+  {
+   "id": "R4-C04",
+   "name": "源 F 零漂移 → 既有证据 SHA 复用（零新增业务调用）",
+   "result": "pass",
+   "evidence": "源 F 八件当前实算 8/8 与 review-3 绑定值逐一相同（planner=795e3961…、model=24b5dd73… 等）→ 复用 review-3 已做独立验证：35 项自建探针（probe_results.json 当前字节=27de565e… 与 review-3 指纹一致）、107 测试套件（OK exit 0）、E 真实 NL SQL 窗口谓词核对、F 离线 replay 字节一致复现。本轮未发任何模型/SQL/RAG 请求、未重跑单测、未遍历全仓；报告 tests 段亦如实声明『源 F 未变，v5 轮未重复执行；review-3 已独立确认』。"
+  },
+  {
+   "id": "R4-C05",
+   "name": "artifact_index 全量机械复算（RB1 核心验收）",
+   "result": "pass",
+   "evidence": "本审批独立脚本逐条 ReadAllBytes→sha256+bytes：160 条全部一致，missing=0、mismatch=0（与作者 self_check 的 160/0 独立吻合）。索引增删与 v4 精确对账：-1=m5_status.json（禁绑条目剔除），+3=superseded/rb1/manifest.json、superseded/rb1/v4_binding_audit.json、Temp/m5_date_anchor_audit/result.json（RN1 pre-fix 证据钉入索引）；158-1+3=160 自洽。"
+  },
+  {
+   "id": "R4-C06",
+   "name": "动态文件禁绑扫描（程序化类别扫描）",
+   "result": "pass",
+   "evidence": "对全部 160 个索引键按类别正则扫描（m5_status/HANDOFF/checklist/leader/completion/live pointer/本阶段当前 review 与 completion 回执/sync/queue/events 流等）：禁绑命中=0。唯一 runtime 类条目=docs/implementation/runtime/M5-02_fresh_pro_dispatch.json，属 root 明示可绑定的 immutable spawn origin（静态历史派发记录，mtime 13:08 未变）。root 合法状态更新未被当作业务漂移——本审批本轮唯一漂移指控对象即 m5_status.json，v5 已剔除，不再绑任何动态面。"
+  },
+  {
+   "id": "R4-C07",
+   "name": "publication_scan 新绑定/无自指/无循环回绑",
+   "result": "pass",
+   "evidence": "publication_scan.report_binding 实算核验：execution_report.json=1d23fc83…（=当前实算）、execution_report.md=5fcb1deb…（=当前实算）；绑定集仅含两份报告文件（files_scanned 同），不含扫描文件自身（无自指）；后置扫描未回绑循环（扫描件不在被绑集中）。pre_scan_binding security_scan.json=ce9086e9…（=当前 207B 文件实算）。"
+  },
+  {
+   "id": "R4-C08",
+   "name": "RN1 归属更正核实（顺带处置项）",
+   "result": "pass",
+   "evidence": "v5 rn1_attribution_fix 如实披露：repro_sourceD.json 在 turn5 验证时被覆写为 post-fix 结果（现 sha=0f0d400e…，三态 clarify/clarify/ready——与本审批 review-3 独立判读一致），pre-fix 原字节未保留=明示缺口；DATEWINDOW pre-fix 证据改钉 pro C 不可变审计件 Temp/m5_date_anchor_audit/result.json（实算 90245270…=声明值，源 D 时代 planner=72b93c6e，三态 ready/ready/ready——与 review-3 引述一致）。两侧 SHA 本轮均实算钉定；residual_risks 保留该缺口披露。"
+  },
+  {
+   "id": "R4-C09",
+   "name": "内容诚实性保持（证据三分/旧失败/风险/同源）",
+   "result": "pass",
+   "evidence": "JSON/MD 同源（gen_report_v5.py=30fb76d7… 实算一致）：当前源 F/真实证据 E/离线 F replay 三分不变；代际聚合表 43/75/62/10/26 与 v4 一致（本轮零新增调用）；旧失败与 residual_risks 全保留（网关 ReadTimeout、finish=length、pre-freeze 无逐跑 SHA、RN1 留痕缺口、规则快捷位恒 0）；tests/llm/review_status 段如实（human_gold=false、NOT self-approved、未开始 04）。"
+  },
+  {
+   "id": "R4-C10",
+   "name": "非阻断项延续盘点（不静默丢项）",
+   "result": "pass",
+   "evidence": "review-3 RN1（repro_sourceD 标注）→本轮已诚实更正并钉定双侧证据（R4-C08）；RN2（draft_with_repair 空正文回退）/RN3（循环边界字面量 (1,2)）源码未触仍存在，如实延续；RN4（网关可用性）报告 residual_risks 已保留。无未关闭真实问题被删除；本轮无新增发现。"
+  }
+ ],
+ "reuse_and_run_discipline": {
+  "sha_reuse": "源 F 8/8 与 review-3 相同→35 探针/107 测试/E 真实 NL/F replay/SQL 核查全复用；probe_results.json 字节=27de565e… 与 review-3 指纹一致。",
+  "new_work_this_round": "仅机械核验脚本（rb1_recheck.py）+指纹生成/校验脚本；零业务调用、零生产写入；独立 Temp 不覆写执行物。",
+  "not_done": "未重发模型/SQL/RAG；未重跑单测；未遍历全仓；未读 acceptance；未验证并发共享实例安全（无人主张）；未开始 04。"
+ },
+ "fingerprints": {
+  "docs/implementation/M5-03/execution_report.json": "1d23fc831f55c59e09f7de9c02faacc3dc23a07f6f78cfe805ab3e2bc553bb57",
+  "docs/implementation/M5-03/execution_report.md": "5fcb1deb5a4a957d563c671e4944ca1ffac4e5f75348f6adcf6f45755b61232f",
+  "docs/implementation/M5-03/publication_scan.json": "9f3ea932b59e201abbfbf8170c380c346c0fc3a35416a291b896986045c6311d",
+  "docs/implementation/M5-03/security_scan.json": "ce9086e956e800ce78aa7d9c0e50619121b84206ad291914ea30d41b9414bd51",
+  "docs/implementation/M5-03/tools/gen_report_v5.py": "30fb76d76f4969a181b687d1ad7604267123497383fb73b75deecdeee588ead9",
+  "docs/implementation/M5-03/superseded/rb1/execution_report.v4.json": "7415f7d4b5b040523e10296265b66fae48b300095ce0f8f87f87fd6ad40882dc",
+  "docs/implementation/M5-03/superseded/rb1/execution_report.v4.md": "4206dc51c36c22663ae1705c78a6b2127b60c132175b765aec3fbb6667fda9c1",
+  "docs/implementation/M5-03/superseded/rb1/manifest.json": "28f1328ab315769755c0ccc81e7db21b0097c60c83c621b71c8d5abf149e47f2",
+  "docs/implementation/M5-03/superseded/rb1/v4_binding_audit.json": "8db228d9c4ad9a37c51a3b3cb98a25c8dd4deec9fb2507dc8ec8514958dbab32",
+  "docs/implementation/reviews/history/M5-03_review_3.json": "b0c05263e238e74edb6bb10ac0df1f2531a6a001c57b5420173d425c3dbf4b94",
+  "docs/implementation/reviews/history/M5-03_review_3.md": "14e0b56c181753910ffc34780a5d2f42404a1490167084eb4bc2ae8023b6b01c",
+  "agent/commerce/planner.py": "795e39612738c06f401c1b4c782534f9d8bb24f43771d61ae8533519764227fe",
+  "services/commerce_model.py": "24b5dd73d57b3cd2d033cb0adf3db0681607510dc122228e8dab180be92dd43e",
+  "agent/commerce/schemas.py": "883c44ef5586ef4c2438849350d7b8b4aa76e92fc17f25479a890fa592768022",
+  "agent/commerce/__init__.py": "d33bf8e1777a76dd379bdb4fc98304a2f10521f951ba419c489e0e682fe6499f",
+  "prompt/commerce/planner_system.md": "3dc0aa1ac9607b75521341374c9ab6027c25fcfee632b2e4db4a2ce5095fb8f3",
+  "scripts/smoke/commerce_question.py": "be380cb17956cdea1772eb4033c5a4afb69f3fa7ae659a07a7504fce2e39183b",
+  "tests/commerce/test_planner_flow.py": "193c1a9291e982619f26796898a236d4eacd59718b8d6a5c73ab12cbbeb72140",
+  "tests/commerce/test_planner_schemas.py": "f2b7c274c319e5a11e815a9d75f26f149dc3e0328942aba2ee31bfe7e0442a08",
+  "Temp/m5_03_pro_review3/probe_review3.py": "cfce8685586872a6b72f79ca7bf64d7ad9c636521868d63ed9789248ad2a9b9b",
+  "Temp/m5_03_pro_review3/probe_results.json": "27de565e3ee15d6dbf5531ef5b3f14dadf2608a72a6f2b15076c638f2471f7ae",
+  "Temp/m5_03_pro_review3/replay_author_saved.json": "c14af7c85a109bc32bd8b0c95b04776dca3e4e6a1121dfd369d4bbd397dc4400",
+  "Temp/m5_03_pro_review3/rb1_recheck.py": "80ab1fb6b009b5a24037fae4dd05971fa9019b931722763bfe9e3709829b3428",
+  "Temp/m5_03_pro_review3/rb1_recheck_result.json": "c2d5c9e5647c8268ee7fa338ec90dc6f986679307d9d2d629d27a38cd59235f1",
+  "Temp/m5_03_pro_review3/verify_fingerprints.py": "381394e0c36dfecdf3a82cb250eb8b331f92fed4ee8cc4abc57357eb5d68a655",
+  "Temp/m5_date_anchor_audit/result.json": "90245270d7f75da6fa2e59edb2135cce5e36b6141106d6760c4fc13761ab05d4",
+  "Temp/m5_03_work/datewindow/repro_sourceD.json": "0f0d400e4569a73fe66b2bd80b38602b732d156d2d33fc8ab7035f6fd75b6cc6",
+  "Temp/m5_date_marker_probe/result.json": "1baa723cba156518837823af5483d165ff8db6e69a372063922d5b294581e970",
+  "Temp/m5_03_work/date_markers/replay_sourceF.json": "c14af7c85a109bc32bd8b0c95b04776dca3e4e6a1121dfd369d4bbd397dc4400",
+  "docs/implementation/runtime/M5-02_fresh_pro_dispatch.json": "c6d95b7f3815f298d60835fd7fbab03cfd8c1f0d06b580cbb6b51e3149e42e0b"
+ },
+ "fingerprint_verification": "生成后独立校验器逐项二次循环：每值 64 位十六进制且等于该路径当前 ReadAllBytes→sha256 实算；本轮 30 项全部通过（review-3 口径为 44 项）；校验器=Temp/m5_03_pro_review3/verify_fingerprints.py（结果=verify_fingerprints_result.json）。"
+}

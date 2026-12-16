@@ -1,0 +1,17 @@
+{
+  "name": "dsh_session_prompt",
+  "arguments": {
+    "session": "session-82c25d25-4600-4dba-af08-0bef6fad90ec",
+    "task": "D06紧急安全修复优先。root已确认当前etl/d06_load_doris.py的持久认证泄漏通道，并安装docs/implementation/runtime/D06_security_hold.json与入口guard；本步骤已检查/停止本项目旧loader进程，禁止绕过guard或换脚本继续业务装载。你若仍在原D06大回合，立即先结束该业务路径并转安全修复；本任务完成只能ready_for_security_check，不是D06全阶段ready_for_review。root复核后会解除hold并另发续跑任务，原全部D06目标仍需完成。\n真实静态问题：run_dir=data/warehouse_runs；label_state与stream_load把含Authorization的.cfg/.be.cfg写该目录，FE raw Location在剥userinfo前已写.hdr；正常unlink但缺finally，早退/timeout可残留；stdout_tail/headers_tail/query/fragment可写manifest并被LOAD FAILED打印。Hop scheme/固定host/port/精确path/query/fragment校验已有，应保留，不重新放宽。\n必须修改：curl认证全部走stdin --config -（docker -i），不要在仓库/证据目录生成任何含auth配置；原始响应头仅在内存或受控临时容器scratch处理，永久证据只存白名单字段/无userinfo重建URL。异常与所有return/log/manifest禁止原始stdout_tail/headers_tail/raw query/fragment，做允许字段结构化错误；响应JSON如含签名/认证URL要脱敏并明确标记及原bytes hash，不把脱敏件冒称原始未改。不要打印完整命令/配置/trace/ENV。\n修复前用代码读取本机真实ETL凭据仅在进程内匹配，不打印。检查受控data/warehouse_runs、D06证据、etl/debug产物，确认有哪些cfg/hdr/manifest残留；只输出路径/计数/hash。删除或定点脱敏认证调试产物和错误元数据，保留原数据payload/CSV/业务金额/映射/账本。删除前验证绝对路径位于本任务已命名run目录；不要跨shell递归删除，不清别人Temp。原始含凭据备份不能进公开workspace，留before hash和脱敏记录足够。若有本任务遗留curl容器，只按mount source在本任务run目录明确识别后停止，不能停其他容器。\n因为真实ETL凭据曾明文暂存工作区，本轮再次轮换commerce_etl密码并同步ignored .env.local；旧口令连接失败/新口令成功仅存布尔值，保留既有SELECT/LOAD权限，不动app/原MySQL/RAGFlow/模型/API钥匙。若实际发现不同账户认证值，先如实记录账号名/布尔并针对性处理，不能输出值。不得保存旧令牌以便“复核”，只留hash/证明布尔。\n加有意义的传输安全回归：mock subprocess/HTTP，证明auth不在argv/持久文件；带userinfo的合法BE重定向须剥除后重建、非白名单host/path/query拒绝，异常输出不含认证/raw headers；假fixture明确是单测非业务数据。不运行真实loader，不发布active版本，hold文件只由root移除。可以把安全transport拆为独立etl模块供纯mock测试，保留loader guard，不能通过测试绕过hold发送真实载荷。\n结果写docs/implementation/D06/security_remediation.json/.md：实际命令、修正路径、扫描范围/命中计数、轮换布尔、测试结果、文件hash、受影响未发布批次与恢复建议、未确认点。不要修改任何审批/global HANDOFF/catalog或已批DS02-05。完成结束当前回合，停等root代码/凭据审计，然后继续原全量ETL；不得把本修复当D06完成。",
+    "wait_seconds": 120,
+    "handoff": false
+  },
+  "timeout_ms": 180000,
+  "output_fields": [
+    "sessionId",
+    "delivered",
+    "done",
+    "waitedSeconds",
+    "error"
+  ]
+}

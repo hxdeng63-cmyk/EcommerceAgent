@@ -1,0 +1,124 @@
+{
+ "review_id": "U1-03-review-1",
+ "verdict": "fail",
+ "stage": "U1-03",
+ "review_scope": "U1-03 stage gate: multi-turn 12 frozen cases must pass per frozen rules; condition sources auditable; completed-conversation restart continuation; no silent condition guessing / cross-conversation reuse / auto-replay. U1-04/05/07 not judged.",
+ "reviewer_session": "session-39801f0a-6649-41a9-829c-9761c8871f5c",
+ "reviewer_tier": "flash",
+ "actual_review_turn": 11,
+ "turn_boundary_evidence": "turnBoundary={openTurnStartSeq=1763, lastTurn=11} (measured)",
+ "execution_session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+ "execution_closed_turn": 12,
+ "execution_report": "docs/implementation/U1-03/execution_report.json",
+ "execution_report_sha256": "f19f31986eb36d08e9b4795bce16759215f62d7ab6eadbca2b8f9abee1a3b261",
+ "execution_report_bytes": 9710,
+ "new_modules": {
+  "agent/unified/context.py": "ac7c4a17e2c012a133cb7dacf7e370f2bb65e560b86abcce1d11bef7a2f88605",
+  "agent/unified/conversation.py": "cad7e293299dcf8fd72e7312f42d5025eff2bf082a8120664ced765e5a3a697c"
+ },
+ "frozen_case_results": {
+  "multiturn_binding_evidence": {
+   "path": "docs/implementation/U1-03/probes/evidence/multiturn/20261209T152611/multiturn_result.json",
+   "sha256": "5a075ebd0ca1d6439cfac8766908ee59c8d4064a8926b29abe558ac3465c846d",
+   "checks": "91 checks, 90 pass, 4 failure entries all MT-12-T2"
+  },
+  "MT_01_to_MT_11": "all green with real glm-5.4 + real Doris values (report frozen_12case_results table verified against multiturn_result.json); MT-05 real clarification no-guessing + follow-up completion (CLARIFY-PERMIT live); MT-09 real subprocess restart continuation different pid; MT-10 seller_state unsupported explicit rejection with auditable inherited source; MT-11 same-question reuse zero new SQL + two-conversation interleaving isolation + crash recovery (fixture)",
+  "MT_12": {
+   "T1": "pass - 2018-06 overview 856077.86/6099/140.36 real Doris verified",
+   "T2": "FAIL - real planner clarification instead of succeeded: frozen catalog has NO 2018-07 month_overview key"
+  }
+ },
+ "mt12_t2_independent_adjudication": {
+  "question": "is MT-12 T2 a frozen-spec contradiction (not a U1-03 defect) or a U1-03-repairable defect?",
+  "answer": "FROZEN-SPEC/DATA CONTRADICTION - not repairable within U1-03 ownership",
+  "triple_evidence": [
+   "frozen oracle m5_source_oracles.json (baa0a7fc, unchanged) DOES contain monthly_table/2018-07 = 867953.46/6159/140.92 full_in_sample - the DATA exists",
+   "frozen services/monthly_analysis.py QUESTION_CATALOG (read-only re-read this turn): month_overview keys are ONLY month_overview_2018_06 (a=2018-06) and sparse_month_2016_09 (a=2016-09); NO 2018-07 overview key exists; compare_2018_06_07 exists as month_pair_compare",
+   "author probes (real glm-5.4, SHA-bound): probe_explicit -> planner honestly CLARIFIES for explicit 3-metric 2018-07 ask (catalog gap, no silent guessing); probe_compare -> compare_2018_06_07 route SUCCEEDS but report carries 867953.46/6159 WITHOUT AOV 140.92 (AOV not in compare surface)"
+  ],
+  "conclusion": "frozen MT-12 T2 expects a 3-metric overview answer for 2018-07, but the frozen M5 catalog cannot route month_overview for 2018-07 and the comparison chain does not produce AOV - the expectation is unsatisfiable under frozen capabilities; U1-03 implementation behavior (honest fail-closed clarification, no guessing) is the CORRECT frozen-rule outcome",
+  "required_resolution_owner": "ROOT (outside U1-03 ownership): either (i) M5-evolution authorization to add a month_overview_2018_07 catalog key to frozen services/monthly_analysis.py, or (ii) frozen-case evolution (root case-adoption flow) aligning MT-12 T2 with the comparison-chain surface (2 metrics). U1-03 code change cannot fix this without touching frozen M5 sources"
+ },
+ "blocking_findings": [
+  {
+   "id": "U1-03-R1-B1",
+   "severity": "blocking_spec_adjudication",
+   "title": "MT-12 T2 frozen expectation unsatisfiable under frozen M5 catalog (11/12 cases pass; gate requires 12 per frozen rules)",
+   "scoped_to": "frozen case/M5-catalog adjudication by ROOT - NOT a U1-03 implementation defect; U1-03 code is verified correct on this path (honest clarification, no guessing)"
+  }
+ ],
+ "non_blocking_findings": [
+  {
+   "id": "U1-03-R1-NF1",
+   "severity": "non_blocking",
+   "title": "multiturn run 20261209T152611 ok=false is the honest binding (91 checks 90 pass + 4 MT-12-T2 failure entries) - failures retained, not removed"
+  },
+  {
+   "id": "U1-03-R1-NF2",
+   "severity": "non_blocking",
+   "title": "frozen commerce_tx-style stale-docstring class issues do not exist here; no frozen-source edits made by U1-03 (context/conversation are new files)"
+  }
+ ],
+ "verified_facts": [
+  "report rev2 9710B sha=f19f3198 matches dispatch; context.py/conversation.py SHAs match dispatch prefixes; U1-02 modules + services/unified_* byte-unchanged (changed_files kinds verified)",
+  "baseline via .venv-commerce python: u1_gate.py baseline exit 0 pass 645 protected files (this turn)",
+  "independent catalog/oracle facts re-read from frozen sources this turn (no caching): oracle 2018-07 exists; catalog month_overview keys 2018-06/2016-09 only; compare_2018_06_07 exists",
+  "11/12 frozen cases green with real glm-5.4 + real Doris values; restart/interleave/isolation/crash-recovery/clarify-permit/unsupported-rejection all evidenced in the binding run",
+  "my reviewer probes this turn: zero business calls; catalog/oracle facts from frozen sources; A real-run probes reused by SHA"
+ ],
+ "fingerprints": {
+  "agent/unified/context.py": "ac7c4a17e2c012a133cb7dacf7e370f2bb65e560b86abcce1d11bef7a2f88605",
+  "agent/unified/conversation.py": "cad7e293299dcf8fd72e7312f42d5025eff2bf082a8120664ced765e5a3a697c",
+  "agent/unified/model.py": "a89da4b0886367efbf105292f6d54316a74fc44a7234be4c73e37217baa35049",
+  "agent/unified/tool_policy.py": "108bfa0b559324c1a3a63c0372175d9a595ba808628a795308a117a5aff78581",
+  "agent/unified/specialists.py": "1a62866832217f51c6db79380dba7ccccd06c60607c8abd9fcb5bf9b47773d93",
+  "agent/unified/supervisor.py": "adf25db1fded729fe96676e8619f61b8557ad00e9a3d44dd9ae8e4280e2bc1d9",
+  "agent/unified/budget.py": "50fac867aa023e55825ad5a4512446f3077af596eb85a0bdcc9414920da4179e",
+  "services/unified_tasks.py": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a",
+  "services/unified_dispatcher.py": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73",
+  "services/unified_commerce_adapter.py": "7630e371e48ec1f3d6703f0354b6a8868ef9b98ab35e5152aea4255845ce7aa6",
+  "services/monthly_analysis.py": "a54b93a6b4dc27228304f46195736be58e291d125b7e8af30e32ce54c2d143a2",
+  "docs/implementation/U1-03/execution_report.json": "f19f31986eb36d08e9b4795bce16759215f62d7ab6eadbca2b8f9abee1a3b261",
+  "docs/implementation/U1-03/execution_report.rev1.json": "e0e0f40a94656a487562df23a191e1476e5aad3fb3611cd489b155a1976d922c",
+  "docs/implementation/U1-03/probes/probe_u1_03_mechanism.py": "90c433e3e85698a9afc0eec65699fd65480b3d2d178001cd723642455e34fb85",
+  "docs/implementation/U1-03/probes/probe_u1_03_worker.py": "d2a2604bd00f804ad2dcb229cfafa7976b5f0e68bbf42383bbb0fa2eef2aafbf",
+  "docs/implementation/U1-03/probes/probe_u1_03_multiturn_cases.py": "67751f26da0e8ea362d503351cce1f566389a85c8b4e45d66a1e0ddc28b57f36",
+  "docs/implementation/U1-03/probes/evidence/multiturn/20261209T152611/multiturn_result.json": "5a075ebd0ca1d6439cfac8766908ee59c8d4064a8926b29abe558ac3465c846d",
+  "docs/implementation/U1-03/probes/evidence/scratch_mt12/probe_explicit.json": "7d2b3f8ff070f9ec16b4087c6edb8580e1948e5cb7fb3f88ee1a2a9e4acba586",
+  "docs/implementation/U1-03/probes/evidence/scratch_mt12/probe_compare.json": "1a6fa9557a8c71ee79222df32cf3ec4e7fa7c861577d3a60ce0de3dabaa68d29",
+  "docs/implementation/runtime/U1_case_freeze_adoption.json": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b",
+  "evaluation/unified/cases/freeze_manifest.json": "55def0f67d34be1d596fc33af032d860885cd0892e215cf2e446eea4861b22d3",
+  "evaluation/unified/cases/cases.json": "8fa0cedea3a71e642a630877172c9ff81d43622469d0fcc47fb5d6b76f5c3add",
+  "evaluation/commerce/cases/oracle/results/m5_source_oracles.json": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+  "agent/unified/contract.py": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+  "docs/implementation/runtime/U1-01_statistical_scope_addendum.json": "a61f312509203567b1082af290d25a89d1f3866ad5ba030b0443c3f9aba45616",
+  "Temp/u1_review_recovery/U1-03/review1/evidence/baseline_turn11.txt": "1b2bb5ff09138a64b39fff5454f1381272539978f10974eafe4212ee38e08de7",
+  "docs/implementation/U1-03/execution_report.rev1.md": "fa2071fb7d37f15d77ff82f73025016166517e6435bce111f713f5cacb0902e5"
+ },
+ "independent_commands_and_results": [
+  {
+   "cmd": ".venv-commerce/Scripts/python.exe -X utf8 ops/dsh/u1_gate.py baseline",
+   "exit": 0,
+   "result": "pass 645 (this turn, read-only)"
+  },
+  {
+   "cmd": "python -X utf8 (catalog/oracle fact re-read)",
+   "exit": 0,
+   "result": "oracle 2018-07 present (867953.46/6159/140.92); catalog month_overview keys = 2018-06/2016-09 only"
+  },
+  {
+   "cmd": "cases.json + multiturn + probes content reads",
+   "exit": 0,
+   "result": "MT-12 T2 failures = 4 entries (status + 3 bindings); probe_explicit real clarify; probe_compare compare-route 2-metric success"
+  }
+ ],
+ "evidence_reused_by_sha_no_rerun": "multiturn binding run (real glm-5.4+Doris), scratch probes, mechanism/worker probes (rev1 forms), U1-02 chain evidence as archived",
+ "limitations": [
+  "verdict fail is scoped to MT-12 T2 frozen-spec/data contradiction requiring ROOT adjudication; U1-03 implementation verified correct everywhere else (11/12 green + all gate honesty behaviors)",
+  "reviewer re-issued no business LLM/SQL calls; real-run evidence reused by SHA",
+  "U1-04 FactRef full guard / U1-05 API / U1-07 48-case formal acceptance remain future stages"
+ ],
+ "review_outcome_note": "FAIL scoped: MT-12 T2 cannot pass under frozen capabilities - it is a frozen-case/frozen-catalog contradiction requiring ROOT adjudication (M5 catalog evolution authorization OR frozen-case amendment). U1-03 implementation itself is verified correct and honest on this path. After root adjudication + author re-run of MT-12, re-review in this same session.",
+ "written_at_local": "2026-12-09T15:44:57+08:00",
+ "reviewer_closing": "Reviewer C - session-39801f0a-6649-41a9-829c-9761c8871f5c - flash - actual_review_turn=11 - writing stops, actual turn ends"
+}

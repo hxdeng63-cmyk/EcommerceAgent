@@ -1,0 +1,174 @@
+{
+ "record_type": "kb514e_diagnosis",
+ "stage": "KB514E-DIAG",
+ "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+ "actual_turn": 8,
+ "provider": "yijing",
+ "model": "glm-5.4",
+ "tier": "pro",
+ "identity_source": "root 授权 prompt 所给 nativePro yijing/glm-5.4",
+ "self_approved": false,
+ "ready_for_review": true,
+ "stopped_writing": true,
+ "kb_published": false,
+ "real_embedding": false,
+ "real_retrieval": false,
+ "default_chat20": "8/20",
+ "local_release": false,
+ "full_project_complete": false,
+ "diagnosis_mode": "read-only: RF GET only; docker ps; in-memory container log capture (sanitized); DNS/proxy read-only observation. 0 POST/PUT/DELETE, 0 retries, 0 trial datasets, 0 embedding, 0 retrieve, 0 config/hosts/source/credential changes",
+ "inputs_verified": {
+  "failed_freeze": {
+   "path": "docs/implementation/runtime/KB514D_stopped_manifest.json",
+   "sha256": "1d1d9db1836ebca51376c8d7f108f74fc4e3b23a9bb7c44e3d4735baf1d12d54",
+   "match": true
+  },
+  "scope": {
+   "path": "docs/implementation/runtime/KB514E_DIAG_scope.json",
+   "sha256": "30875325a77bc90b0281b6fe359021dfd327f35242e1ce964f1611ee0e5e1196",
+   "match": true
+  }
+ },
+ "CONFIRMED": [
+  {
+   "id": "C1",
+   "fact": "服务端直接原因：RAGFlow 任务执行器在 add_chunks 时做 embedding，向 https://api.siliconflow.cn/v1/embeddings 的 POST 被 RAGFlow 自身的公网地址守卫拒绝——目标解析为非公网地址 198.18.0.13",
+   "evidence": "容器日志 ragflow_standalone.log:4497 @2026-12-15T01:10:23.485Z（发布 publish_start 01:10:22Z 后 1.5s）：'add chunk failed {\"error\": \"encode chunk embedding: failed to send request: Post \\\"https://api.siliconflow.cn/v1/embeddings\\\": URL resolves to a non-public address (198.18.0.13), which is not allowed\"}'",
+   "source": "docker logs (in-memory) + docker exec grep 只读命中同一行"
+  },
+  {
+   "id": "C2",
+   "fact": "code=500 是 RAGFlow 的 JSON 业务码（HTTP 200 包体），不是 HTTP 状态码；产品只保留了 code、未保留 message——KB514D 报告的『未知 message』现已由服务端日志补齐",
+   "evidence": "传输层直接返回 requests.Response（不检 status_code）；产品读 res.json()['code']；本次 GET /datasets 返回 http_status 200。失败发生在 embedding 阶段而非请求格式阶段"
+  },
+  {
+   "id": "C3",
+   "fact": "『长正文』假设不成立：首 chunk 仅 1390 字节/18 行（53 条中最小 522、中位 1276、最大 2451）；失败与内容长度无关",
+   "evidence": "本地 candidate/chunks.json 实算；远端 doc size=1390 与本地一致"
+  },
+  {
+   "id": "C4",
+   "fact": "容器内 DNS 解析分裂：NSS 路径（getent hosts，reqwest/Rust 客户端所用）把 api.siliconflow.cn 解析为 198.18.0.13（fake-IP）；另一解析路径得到真实 47.238.75.100。容器 nameserver=127.0.0.11（Docker 内置）→ 宿主 Mihomo DNS",
+   "evidence": "docker exec getent hosts 输出三行（两行 198.18.0.13，一行 47.238.75.100）"
+  },
+  {
+   "id": "C5",
+   "fact": "宿主运行 Clash Verge / Mihomo（TUN + fake-IP 模式）：存在 Mihomo 接口 DNS=198.18.0.2；进程 clash-verge/verge-mihomo；WinINET ProxyEnable=1 → 127.0.0.1:7897；198.18.0.0/15 是 RFC 2544 基准测试段，被 Mihomo 用作 fake-IP 池——正是 RAGFlow 守卫拒绝的地址",
+   "evidence": "Get-DnsClientServerAddress / Get-Process / 注册表只读；hosts 文件无 siliconflow 条目（mtime 2026-07-09 未动）"
+  },
+  {
+   "id": "C6",
+   "fact": "远端 partial 状态与『embedding 从未发生』一致：doc ec2a57c9… size=1390、status=1、progress=0、chunk_count=0、token_count=0；dataset 1 doc/0 chunk；旧 KB 28/28、M4 800/800 不变",
+   "evidence": "GET /datasets/{id} 与 /datasets/{id}/documents（HTTP 200；只读）"
+  },
+  {
+   "id": "C7",
+   "fact": "dataset/doc 创建成功而 chunk 失败的原因：dataset 与 doc 上传不触发 embedding；add_chunks 才触发——与 C1 完全自洽",
+   "evidence": "partial_state + public_meta"
+  }
+ ],
+ "INFERENCE": [
+  {
+   "id": "I1",
+   "claim": "旧 KB（commerce_m5_knowledge_v1）发布成功时，宿主大概率未启用 Clash TUN fake-IP（或 api.siliconflow.cn 当时未走 fake-IP）；本机代理状态变化导致今日解析不同",
+   "basis": "旧 KB 28/28 存在且同形 add_chunk 曾成功；本次容器解析为 fake-IP。未验证历史 DNS 状态",
+   "confidence": "中"
+  },
+  {
+   "id": "I2",
+   "claim": "只要宿主对 api.siliconflow.cn 的容器内解析仍返回 198.18.x，任何 candidate 的 add_chunks 都会在 embedding 阶段失败——与候选内容无关",
+   "basis": "C1/C4 机制；未做新请求验证（本轮禁止）",
+   "confidence": "高（机制推断）"
+  }
+ ],
+ "UNRESOLVED": [
+  {
+   "id": "U1",
+   "item": "官方源码中该守卫的确切文件/函数与版本行",
+   "status": "宿主出口受限（raw.githubusercontent 404、GitHub code-search 401），未取到；证据为镜像内编译二进制 bin/ragflow_server 含该字符串（grep 命中）+ 日志原文。镜像 infiniflow/ragflow:nightly，image sha256:7b19d2fa…，Created 2026-11-30T02:00:26Z，OCI version 标签 24.04"
+  },
+  {
+   "id": "U2",
+   "item": "Clash/Mihomo 何时/为何对容器查询返回 fake-IP（规则/模式变更历史）",
+   "status": "未查其配置（私有 profile 只读且非本批范围）；仅观测到现状"
+  },
+  {
+   "id": "U3",
+   "item": "dataset.embedding_model=8bbdd3f1… 对应的公开模型名及其 provider 配置",
+   "status": "为内部模型 ID；模型/provider 配置属私有配置，未读取（范围禁止）；不影响 C1 根因"
+  }
+ ],
+ "proposed_fix_scope": {
+  "note": "本轮不执行；由 root 决定下一精确修复批。根因在宿主 DNS/代理环境，不在候选内容、不在产品源码。",
+  "option_A_environment_preferred": {
+   "what": "让 RAGFlow 容器对 api.siliconflow.cn 解析到公网地址（Clash 对该域名的 fake-IP 过滤/直连规则，或容器 DNS 走非 fake-IP 解析）",
+   "owner": "宿主/网络配置负责人（非本会话；本批禁止修改 hosts/代理/服务/网络）",
+   "verification_after": "只读：docker exec getent hosts api.siliconflow.cn 返回 47.238.x（非 198.18.x）",
+   "then": "另发 publish grant 后单次重试 publish（本 grant 单次已用）；partial dataset 已存在同名→ensure_dataset 回读复用，首 doc 复用，chunk 续写；0 删除"
+  },
+  "option_B_source_change": {
+   "required": false,
+   "reason": "产品与候选行为正确（fail-closed、0 删除、partial 保留）；无需改源码。若需增强『保留服务端 message』以利诊断，属可选改进",
+   "if_chosen": {
+    "files": [
+     "services/commerce_knowledge_release_v2.py"
+    ],
+    "change": "CHUNK_ADD_FAILED 错误附 body.get('message')（脱敏）",
+    "requires": "旧字节归档（KB514C_source_before 已有 61b95ee5…）+ 独立审批 + 新 scope"
+   }
+  },
+  "option_C_isolated_trial": {
+   "required": false,
+   "reason": "无需 trial dataset：服务端日志已给出直接原因；任何新 add_chunks 请求在环境未修前都会同样失败",
+   "if_root_still_wants": {
+    "unique_object": "唯一新试验 dataset（名称由 root 指定）",
+    "max_requests": "1 次 add_chunks（验证环境修复后是否成功）",
+    "forbidden": "DELETE 任何 dataset/doc/chunk；复用现有 partial dataset 做写试验"
+   }
+  },
+  "do_not": [
+   "不在环境未修前重试 publish（必然同样失败）",
+   "不删除 partial dataset 92dbbfea…（保留作证据；根因确认后由 root 决定）",
+   "不修改 hosts/代理/服务/凭据"
+  ]
+ },
+ "author_actions_this_turn": {
+  "rf_posts": 0,
+  "rf_puts": 0,
+  "rf_deletes": 0,
+  "retries": 0,
+  "trial_datasets": 0,
+  "embeddings": 0,
+  "retrieves": 0,
+  "rf_gets": 3,
+  "docker_ps": 1,
+  "docker_logs_readonly": 1,
+  "docker_exec_readonly": 3,
+  "config_hosts_proxy_service_changes": 0,
+  "source_edits": 0,
+  "credential_reads_printed_or_hashed": "0（凭据仅经既有工厂内存使用；未打印/未哈希）",
+  "raw_logs_written_to_public_artifacts": false
+ },
+ "evidence_files": [
+  {
+   "path": "Temp/kb514_author/KB514E-DIAG/log_capture.py",
+   "sha256": "c54132e2e70dfcbefed4e3605d13c7dd8ba565130d2ce1c9a5d860742d1c7a1b",
+   "bytes": 5259
+  },
+  {
+   "path": "Temp/kb514_author/KB514E-DIAG/log_classification.json",
+   "sha256": "0f3443f0e4316e71e2837e0a3d1851b79ad127b01735d9eb94852a303d68d018",
+   "bytes": 1517
+  },
+  {
+   "path": "Temp/kb514_author/KB514E-DIAG/official_source_refs.json",
+   "sha256": "992df5f4a66edb19806a948da6d0c9408eec3c23e4b228366717a412728a57f6",
+   "bytes": 351
+  },
+  {
+   "path": "Temp/kb514_author/KB514E-DIAG/public_meta.json",
+   "sha256": "01b89dcd9417d2bf456d64667087fd38cbd234a06b85804391959ca30bea5500",
+   "bytes": 1322
+  }
+ ]
+}

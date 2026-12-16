@@ -1,0 +1,119 @@
+{
+  "item_id": "DS-10",
+  "review_id": "DS-10-review-1",
+  "verdict": "pass",
+  "verdict_label": "通过（首次独立审批）：3 案例全部独立复算一致——case1/case2 在 MySQL 8.0.40 只读会话逐行复现并另用独立口径重算，case3 在本地 sqlite 3.41.2 复现且输入 CSV hash 与 DS-01 已批一致，MySQL 卖家存在性 380/842 独立复得；14/14 清单文件 hash 与 3 个结果文件内嵌 payload hash（CRLF 语义）全部复现；边界纪律（非因果、分母不混、无利润/ROI/退款率、不做企业/市场级增速声称）核验通过。5 项非阻断备注，无阻断项。",
+  "round": 1,
+  "review_type": "full（首次独立审批，聚焦本项实际来源/SQL/结果/报告/关键统计与结论，不重审已通过前项）",
+  "reviewer": "独立 native pro 子代理会话（原生派发收据 docs/data_sources/runtime/10_pro_review_dispatch.json：hub job id=hub-12-mx6ctk0k，session=session-e33fb52a-6725-4847-988d-b7f08e651911，tier=pro，provider=yijing，model=glm-5.3-flash，startedAt=2026-12-02T16:42:38.612Z，status=running）。未参与本项采集/加工；非采集会话、非 root 直接审核；仅写本审查记录与临时核验脚本（系统临时目录）。",
+  "date": "2026-12-03 (Asia/Shanghai)",
+  "checks": {
+    "identity_and_authorization": "pass（原生收据为身份依据：本会话为流程原生派发的独立 pro 子代理；收据 tier=pro 与用户『flash 不可用时以独立 pro 会话替代』授权一致；收据 status=running、endedAt=null，与本轮进行中审批相容）",
+    "artifacts_read": "pass（items/10_analysis_cases.md 全文；sql/×3、results/×3、validation_report.json；docs/analysis_cases/×3 人读报告；knowledge/staging/reports/verified_analysis_cases/ cases_registry.json + 4 张卡；scripts/data_collection/10_analysis_cases.py 关键段全文；catalog.json DS-10 段；checklist.md 第 10 行；review_policy.md 全文）。任务书所指『DS10 目录』未以该名存在，实际产物分散于上述四个目录，逐一据实定位（同 04 项处理惯例）",
+    "case_real_not_template": "pass（3 案例均有真实业务问题/期间/粒度/来源、实际可执行 SQL、逐值结果+engine/版本/时刻、独立对账、自写中文报告与证据卡；非空模板、非假 SQL、非纯预期数字——SQL 逐条在本审查会话独立执行成功且逐值命中）",
+    "case1_mysql_live_rerun": "pass（SET SESSION TRANSACTION READ ONLY 后复跑 sql/case1__monthly_ops.sql 原文：23 行 ym/revenue/orders/avg_ticket 逐值一致；记录内 cross SQL（逐单聚合后求和）复跑一致；另用审查者自写直加 SQL 独立复得 2017-01..08=2,993,456.13、2018-01..08=7,218,125.12、增长 141.1%；avg_ticket=ROUND(rev/orders,2) 逐行算术复核、period_compare 逐月 growth 与合计算术复核均一致。MySQL 结果为 live 实测，非 CSV 离线值冒充）",
+    "case2_mysql_live_rerun": "pass（复跑 case2 SQL 原文：23 行 delivered_base/late_orders/avg_score_late/avg_score_ontime 逐值一致；按月分母合计 95,824=cross 总数 95,824；另走完全独立计算路径——Python 侧拉取全部评分记录按代表规则（review_answer_timestamp 最新、并列 review_id 最大）逐 order 取代表评分后合并 delivered 订单重算 23 个月，逐值一致；观察窗口三值独立复得：2018-04 297/6,752（2.232 vs 4.297）、2018-05 437/6,722（2.757 vs 4.339）、2018-06 71/6,072（2.310 vs 4.331），迟到率 4.40%/6.50%/1.17%；全部 23 个月迟到评分<准时评分，与报告核心发现一致）",
+    "case3_local_engine_rerun": "pass（.venv 实测 sqlite3.sqlite_version=3.41.2 与 engine 声明逐字一致；输入 CSV SHA256 与记录及 DS-01 已批一致（mql=5537753b…、deals=1433f402…）；CSV 实测 8,000/842 行、deals mql_id/seller_id 各 842 全 distinct、0 条 deal mql_id 缺席于 mql；复跑 case3 SQL 原文：11 行 origin/mql_leads/declared_deals/conversion_pct 逐值一致，各 origin 合计 8,000=总量、declared 合计 842；另用 pandas 独立按 origin 重算（顺序无关比对）一致。case3 未冒称在 MySQL/Doris 执行——engine 字段明示本地 sqlite）",
+    "mysql_seller_existence": "pass（审查者以自身分块 IN 只读查询独立复得：842 个 declared seller_id → olist_sellers 在册 380（45.1%）；olist_sellers 总数 3,095 与 DS-01 已批 380/3095 口径相容；与 items『与 DS-01 已证 matched380 一致』相符）",
+    "hash_traceability": "pass（validation_report.files_inventory 14/14 文件 bytes+SHA256 独立重算全部一致；3 个结果文件内嵌 sha256 亦独立复现——语义为『追加 sha256 与后置扩展键之前的 v1 payload』且 write_text 在 Windows 落盘为 CRLF，按该语义重建字节后 hash 三者逐一命中（case1=354e46d8…、case2=0604680e…、case3=b5fd26e1…），证明结果文件未在其声称执行后被改动；registry/清单引用的最终文件 hash（87cac6…/9ec4fa…/62e838…）同样一致）",
+    "readonly_and_no_write": "pass（本审查全程 SELECT + SET SESSION TRANSACTION READ ONLY，未写库；producer 脚本逐段审读仅含 SELECT/DDL-free 只读操作（sqlite 为内存建表），无写库/无删库/无部署；凭据来自 .env 未在任何输出打印）",
+    "denominator_and_unit_discipline": "pass（case1 金额=delivered 商品金额 BRL 不含运费（仅 SUM(oi.price)，freight_value 未计入），粒度=下单月×订单，avg_ticket 分母=COUNT(DISTINCT order_id)；case2 分母=delivered 且双日期非空且有代表评分（口径已声明），自然日比较忽略时分秒（已声明），代表评分与全记录评分口径分开（本轮仅用代表规则）；case3 分母严格分层 MQL 8,000（抽样）≠ declared 842 ≠ matched 380，明确『只有 matched 卖家可关联订单、不代表全部 842 有历史订单』，未把历史关联量称为获客后增量/营销归因/因果收益）",
+    "causation_and_scope_boundaries": "pass（case2 罢工窗口仅观察性：报告/卡/清单均明示时间/地域/品类/结构差异未控制、不推因果、不推定某订单因罢工延误或 Olist 损失=行业损失；DS-04 已证罢工起始 2018-05-21 仅作背景引用；无成本/曝光/退款字段→全链路无利润/ROI/退款率结论；无『Olist 企业全量经营增速/全巴西市场增速/市场份额』类声称——+141.1% 一律绑定 delivered 口径与本轮 hash；十项采集通过≠Doris/Agent 整体上线或 V1.0 验收，多处声明）",
+    "narrative_consistency": "pass（items md 与 3 份报告、2 张 fact 卡、catalog DS-10 中的全部关键数字（2,993,456.13/7,218,125.12/141.1%/297/6,752/437/6,722/71/6,072/2.232/4.297/2.757/4.339/2.310/4.331/8,000/842/380/45.1%）与本轮独立复算值逐一相符，无缺失、无失真）",
+    "external_reference_provenance": "pass（外部知识引用均落在前项已批资料：DS-08 已验证业务表与口径（case1/2 基表）、DS-01 已批 CSV 与 matched380（case3 输入与对照）、DS-04 已证罢工期（case2 背景标注）；未发现越界引用或把事件当因果）",
+    "reviewer_writes_only": "pass（本轮仅新建 docs/data_sources/reviews/10_analysis_cases_review.md 与 .json；未改库、未改采集原件/加工产物/catalog/checklist/HANDOFF/items；核验脚本与明细写系统临时目录 %TEMP%\\ds10_review\\）"
+  },
+  "sources": {
+    "item_definition": "docs/data_sources/items/10_analysis_cases.md（sha256=f189b33bbed2719cc614f895d182aa9800414333effcc6af5a3173b252308b66）",
+    "sql": [
+      "data/derived/verified_analysis_cases/sql/case1__monthly_ops.sql=695136cca285bd16c4ed71e4c2469a4eda411fee42fd6462b92b05f7e68a94c4",
+      "data/derived/verified_analysis_cases/sql/case2__logistics_vs_reviews_by_month.sql=e3e331688c3e0b7719490f327337fe1f12f3af82e7235092f8bf69d55bf7dfe9",
+      "data/derived/verified_analysis_cases/sql/case3__funnel_by_origin.sql=f365047c75d4ee26c4206bda9f540f59b3d469828d42520e9d969ade8606389b"
+    ],
+    "results": [
+      "data/derived/verified_analysis_cases/results/case1__monthly_ops.json=87cac66f1842425bf8891b6e8dbeaea1258d85c2abe119bc71da38e14522e39a",
+      "data/derived/verified_analysis_cases/results/case2__logistics_vs_reviews_by_month.json=9ec4fa66a9741e0fd1652b82716bdea0df2b42642785cc906cf9e813d3933f6d",
+      "data/derived/verified_analysis_cases/results/case3__funnel_by_origin.json=62e83803b821846b8b2f4b514ddcfee39e8a4519f82b031cbdfc4397ea04d4be"
+    ],
+    "validation_report": "data/derived/verified_analysis_cases/validation_report.json=faa9ec124a867875c7515ff03f6424d3fea646b2ec0d51b167d04e24a241e48e",
+    "case_docs": [
+      "docs/analysis_cases/case1_monthly_ops.md=9ea55814fb605e5a50b6ebd1e0ec06beddc5232a7499d79564522fb76cd868ca",
+      "docs/analysis_cases/case2_logistics_reviews.md=cffcd59cd00b4c389b06656f07e4160638a4dfa8e6ee553f15eacedff35e2ba0",
+      "docs/analysis_cases/case3_funnel_coverage.md=bb6c621cf494822457251bc240e094fdddbc39d080c192aade6a599f5e1406c2"
+    ],
+    "knowledge_layer": [
+      "knowledge/staging/reports/verified_analysis_cases/cases_registry.json=148a618c052549abc8d9f4130a6b2bef3c311ba5543a0a660cdd8d3ef1e1cede",
+      "knowledge/staging/reports/verified_analysis_cases/cards/case1_period_compare_fact.card.json=422baf784406be8b5c34a51ec00bad67e95f6db45810ab65f14e1f413ac79e2b",
+      "knowledge/staging/reports/verified_analysis_cases/cards/case2_observational_fact.card.json=a8618e457b9038f6f0f2965ab471d728c202c85fd0051ec48284b4f29e38abd6",
+      "knowledge/staging/reports/verified_analysis_cases/cards/case3_funnel_fact.card.json=0959beaa44a26baf4c0f7d58c9e3d7b4410425579e630b737b8beb02fbd8948a",
+      "knowledge/staging/reports/verified_analysis_cases/cards/cases_scope_note.card.json=d5670641b960c87ce61c504ce45776197571364086aa28dcd5ce1f8b436c7799"
+    ],
+    "producer_script": "scripts/data_collection/10_analysis_cases.py=4c498d3a2c3630b253cb5e6c3a0eb245ee347eeebc1cc76b536674235de4711a",
+    "approved_prior_items_used_as_cross_reference": [
+      "docs/data_sources/reviews/01_marketing_funnel_review.json（matched=380/842=45.1306%，380/3095=12.2779%）",
+      "docs/data_sources/reviews/04_truck_strike_review.json（罢工起始 2018-05-21、报告时长约 10 天——仅作 case2 背景标注）",
+      "docs/data_sources/items/08_schema_metrics.md + reviews/08_schema_metrics_review.json（case1/2 基表与口径来源，不重审）"
+    ],
+    "engine_inputs": "data/external/olist_marketing_funnel/extracted/olist_marketing_qualified_leads_dataset.csv=5537753b7549ce4068e52e2402c29f2773c5375fc0575520ae8f3f301f666573；…olist_closed_deals_dataset.csv=1433f402d8fff00ca167579de641d9525f6e846368958c166f699ef1b0c31f3d（=DS-01 已批）"
+  },
+  "fingerprints": {
+    "independent_recompute_key_values": {
+      "case1": "23/23 行一致；直加独立复得 2017-01..08=2,993,456.13 BRL、2018-01..08=7,218,125.12 BRL、+141.1%；cross（逐单聚合后求和）一致",
+      "case2": "23/23 行一致（SQL 复跑与 Python 独立代表评分路径双路一致）；分母合计 95,824=cross 总数；窗口 297/6,752·437/6,722·71/6,072；迟到率 4.40%/6.50%/1.17%；23 个月迟到评分均低于准时评分",
+      "case3": "11/11 行一致（sqlite 3.41.2 复跑 + pandas 独立重算双路一致）；合计 8,000/842；输入 CSV hash 与 DS-01 已批一致；MySQL 卖家存在性 380/842=45.1%（olist_sellers 总数 3,095）",
+      "hash_chain": "清单 14/14 文件 hash 一致；3 结果文件内嵌 v1 payload hash（CRLF 语义）独立复现",
+      "engines": "MySQL SELECT VERSION()=8.0.40（server NOW()=2026-12-03 00:52:23）；.venv sqlite3.sqlite_version=3.41.2——均与产物声明一致"
+    },
+    "executed_at_chain": "results executed_at=2026-12-03T00:42:00/00:42:02+08:00，早于本审查派发收据 startedAt=2026-12-03T00:42:38+08:00（换算），时序自洽",
+    "verification_tooling": "审查者临时脚本 %TEMP%\\ds10_review\\verify_ds10.py（+diag_hash.py/diag_nl.py 诊断），明细 %TEMP%\\ds10_review\\ds10_verify_detail.json（verdict_all_checks_pass=true，fails=0）"
+  },
+  "findings": {
+    "blocking": [],
+    "non_blocking_notes": [
+      {
+        "id": "N1",
+        "severity": "low",
+        "title": "case2 报告内嵌 dict-repr 原始串（Decimal('297') 等）",
+        "detail": "docs/analysis_cases/case2_logistics_reviews.md 第 6-8 行以 {'ym': …, 'late_orders': Decimal('297'), …} 字典 repr 直出，数字正确（本轮逐值核验）但可读性差",
+        "suggested_action": "下次触及该报告时改为表格化数值；不影响本次判定"
+      },
+      {
+        "id": "N2",
+        "severity": "low",
+        "title": "case3 报告漏斗纪律语句重复拼接",
+        "detail": "docs/analysis_cases/case3_funnel_coverage.md 第 5 行『漏斗纪律：…』与模板变量 funnel_discipline 语义重复（同句连续出现两次），数值与边界表述无失真",
+        "suggested_action": "下次触及该报告时去重为一处"
+      },
+      {
+        "id": "N3",
+        "severity": "low",
+        "title": "观察窗口之外的迟到率上下文（防过度解读罢工窗口）",
+        "detail": "本轮独立复算显示 2018-02/2018-03 迟到率（912/6,507=14.0%、1,296/6,948=18.7%）高于罢工窗口三月（6.5%/4.4%/1.2%）。报告本身未声称罢工期迟到率最高、亦未推因果（边界已声明），但未来读者可能把『2018-05 窗口指标与前后月存在差异』误读为罢工量级证据",
+        "suggested_action": "下次触及 case2 产物时，可把 2018-02/03 两个高迟到月一并列入上下文或加一句防过度解读提示；不要求本轮修改"
+      },
+      {
+        "id": "N4",
+        "severity": "low",
+        "title": "case1 标题措辞可更明确绑定样本覆盖",
+        "detail": "『月度经营与分期对比』的『经营』一词较宽；正文与卡均已绑定 delivered/BRL 不含运费/本轮 hash，且无企业全量增速或市场份额声称，未见失真",
+        "suggested_action": "下次触及 case1 报告时可在标题或首行加『（Olist 公开数据样本快照）』类限定词；不要求本轮修改"
+      },
+      {
+        "id": "N5",
+        "severity": "info",
+        "title": "未来工程完善备注",
+        "detail": "① case1 对账 zip 逐位比对依赖两侧 ym 排序一致（本轮实测成立，稳健性可加 ym 对齐断言）；② case3 订单关联深度分析、Reports_KB/Analysis_KB 接入、2017 投诉完整版本补采均已在产物中如实标注为后续工作，非本项缺陷",
+        "suggested_action": "按 items/catalog 既有标注随后续工程推进，不计入本项审批条件"
+      }
+    ]
+  },
+  "not_executed": [
+    "未端到端重跑 producer 脚本（会覆写 producer 产物；以独立复算覆盖同一验证面，且 --validate-only 等价的清单 hash 校验已由审查者独立完成）",
+    "未重审 DS-01/04/08 已通过项的原始资料（仅作交叉引用核对：matched380、罢工期、业务表口径）",
+    "未核验 Reports_KB/Analysis_KB 实际接入（产物已标『待接入』，属未来工程，不在本项范围）",
+    "未对 matched 380 卖家做订单级关联深度分析（items 已声明需另行只读查询）",
+    "未验证 2016-09/2016-10/2016-12 等极小月之外的业务合理性解释（极小月为公开数据集自身残缺月，聚合算术已核）"
+  ],
+  "conclusion": "通过。DS-10 三案例的真实性、可复现性与边界纪律全部独立核验成立：case1/case2 在 MySQL 8.0.40 只读会话逐行复现并以独立口径/独立计算路径（直加窗口求和；Python 代表评分聚合）交叉验证一致；case3 在本地 sqlite 3.41.2 以 DS-01 已批 CSV（hash 在案）复现，MySQL 卖家存在性 380/842=45.1% 独立复得并与 DS-01 已批 matched380 相符；14/14 清单文件与 3 个结果文件内嵌 payload hash 全部独立复现，结果文件在声称执行时刻后未被改动；全部报告数字/比例的分母、单位、期间与口径逐项核对无失真；非因果/分母不混/无利润·ROI·退款率/不做企业与市场级增速声称等边界纪律成立。5 项非阻断备注（N1-N4 顺带修、N5 工程备注）留待下次触及产物时处理，不构成退回条件。本判定仅覆盖 DS-10 本项：十项采集清单的完成状态以全部 reviews 记录为准，不构成本审查者对 Doris/Agent 整体上线或 V1.0 里程碑的宣告。通过引用本轮实测 hash（3 结果=87cac66f…/9ec4fa66…/62e83803…，validation_report=faa9ec12…，items=f189b33b…，脚本=4c498d3a…）；上述文件再变更则本结论不自动沿用。",
+  "history": []
+}

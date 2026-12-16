@@ -1,0 +1,26 @@
+{
+ "artifact": "source_ownership_proposal",
+ "stage": "MC-07A/revision2",
+ "statement": "严格结构：existing_files（真实路径+本轮实算 SHA+类别+依据+改动范围）与 new_files（path/purpose 分离）。root 归档后 Pro26 方可实施；本文件不构成修改权限",
+ "existing_files": [
+  {"path": "services/commerce_knowledge.py", "sha256": "58a8c674bdd289192067f47e9720246258ad9d28ea1300e2ec00dbeae3351143", "classification": "MC 前阶段已批受管源（M5 系列冻结链内）", "authority_reference": "docs/implementation/runtime/MC_ROOT_NEXT.json approved_stages + DV-04 采纳链", "change_scope": "注册唯一只读 metric_query 工具（委托新 unified_metric_surface；白名单参数；不触 KB 加载/发布逻辑）"},
+  {"path": "services/commerce_metric_expansion/engine.py", "sha256": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5", "classification": "MC-owned（MC-02 起本包受管演进）", "authority_reference": "MC-02/03/04/05 各 root adoption", "change_scope": "v5 分发（core8 委托 CandClient 路径+M19 委托 m19_query）；SELECT-only/日历/参数白名单守卫零弱化"},
+  {"path": "services/commerce_metric_expansion/catalog.py", "sha256": "3e7fd7b5f56c183e60f70f2da51737e5a9347efc07921a626f7f5eb0f6abd684", "classification": "MC-owned", "authority_reference": "同上", "change_scope": "新增 v5 profile（20 指标枚举+M19 绑定引用）；v1-v4 行为零改"},
+  {"path": "services/commerce_metric_expansion/cli.py", "sha256": "4409f00825b5ae55ef7d97d6de7a2a3320035b0166143bdaece5bf0abb77d138", "classification": "MC-owned", "authority_reference": "同上", "change_scope": "--profile 增 v5+M19/core8 metric id 白名单；仍只读"},
+  {"path": "api/unified_router.py", "sha256": "ab6450d6f248b0f289c64c429685ac981c36b66811141afb5f0b91e541e91c5f", "classification": "U1 统一面受管源（U1 冻结链）", "authority_reference": "docs/implementation/U1-00/selected_binding.json+U1-07 系列", "change_scope": "追加一条只读 GET /api/unified/metrics（委托新模块；不动既有 ask/task/ws/healthz 路由）"},
+  {"path": "tests/commerce_metric_expansion/test_m19_rules_build.py", "sha256": "见本轮 manifest 实算", "classification": "MC-owned 测试（MC-06A 链）", "authority_reference": "MC-06A root adoption 0f8b5eac…", "change_scope": "零改动（本轮不需要；如 v5 影响其 fixture 再按授权演进——默认不动）"}
+ ],
+ "new_files": [
+  {"path": "services/unified_metric_surface.py", "purpose": "20 指标统一只读查询面：core8→CandClient cand 模板（DV-02 已签，仅身份注入 514/manifest）；11→engine v5；M19→m19_query；统一结果契约（provenance/SQL sha/空约定）；无写面无通用 SQL 工具"},
+  {"path": "services/commerce_metric_expansion/m19_query.py", "purpose": "M19 运行查询：M19_ADOPTED_FACT_BINDING_V1 物理 SHA 校验+固定 tuple+S1-S4+空约定+溯源+非 gold 声明；连接前负向拒绝"},
+  {"path": "config/metrics/commerce_metric_expansion_v5.json", "purpose": "v5 catalog：20 指标注册（core8 复用声明+11 沿用+M19 绑定 tuple 引用 67078697…）"},
+  {"path": "tests/commerce_metric_expansion/test_m19_query.py", "purpose": "绑定负向（错 source/rules/run/父身份→连接前具体码）/空集约定/多标签和>100%/月分母/溯源字段——业务与错误边界，非镜像实现"},
+  {"path": "tests/commerce_metric_expansion/test_core8_equivalence.py", "purpose": "core8 对 514 候选（cand 模板）与 8772 旧值逐指标等价回归（窗口抽样含六月）"},
+  {"path": "tests/test_unified_metric_surface.py", "purpose": "20 项路由/结果契约/SQL 溯源/错误边界（含 M19 query/grain/source 负向 factory0）"},
+  {"path": "docs/implementation/MC-07B/**", "purpose": "实施批报告（Pro26）"},
+  {"path": "Temp/mc_author/MC-07B/**", "purpose": "实施批证据"}
+ ],
+ "do_not_touch": ["原 645 保护清单（commerce_production_v3/surface_v1/v2/monthly_analysis/m4_doris_client* 等——core8 经复用而非改它们）", "旧 67 测试断言", "commerce_metrics_v1.json/m19 两 config/v1-v4 catalog 字节", "8772 基线（scripts/smoke/commerce_api_serve_cohort_v3.py）", "全部历史审批/reviews/冻结工件/首轮 MC-07A 文档（字节保持）"],
+ "correction_of_first_round": "首轮 proposal 的『unified_router 或新增 adapter 二选一』已定夺：**两者都做且各自最小**——router 仅加一条只读 GET 路由；工具注入走 commerce_knowledge（adapter:140 既有接缝）；不新建 REST 指标端点替代聊天链。首轮称 commerce_metric_expansion 属『原 645 内 managed12』为分类错误——实为 MC 阶段新增 MC-owned（本文件已纠正）。首轮 plan.md §4 父库字面量漏 g（笔误，旧件不改）：正确值 commerce_dw_cand_g514423729791",
+ "governance": "治理/签名门禁归 root；本清单 SHA 为 2026-12-14 本轮实算；实施批开工时 root 复核归档"
+}

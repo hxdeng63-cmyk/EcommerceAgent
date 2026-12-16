@@ -1,0 +1,19 @@
+继续同一原生 DSH-pro。先收取并沿用本会话 revision3 检索诊断结果，旧报告/日志原字节不改。下述是 root 对真实源码的静态预检，不是独立Flash审批；记录 docs/implementation/runtime/DV-04_cli_pre_review_findings.json。按 DV-04 原授权闭合可执行生产命令入口，不能只将 production 永久禁止后宣称入口完成。本轮仅实现和测试生产路径，禁止实际写生产、active、旧知识库或重启服务。你与其他人共享仓库，不回滚他人变更。
+
+已知精确缺口：
+1. dv04_cli.py cmd_publish 对 production 无条件拒绝，status/recover/rollback 的 argparse 没有 --mode，因此现命令文档 rollback --mode production 根本不可解析。实现与实际发布器兼容的 preflight/status/publish/recover/rollback 生产路径，生产namespace/文件路径必须固定并校验，setup仍限自有演练库。默认只读，执行明确 --execute，当前任务不执行生产写入。
+2. publish 的 expected-active/plan-hash 在独立连接检查后才进入另一个连接重新规划；需把关键计划和活动版本校验绑定到真正写边界、同一计划/连接/操作锁或等效机制。recover/rollback也应校验操作特定的epoch/目标/计划或journal身份，禁止错误namespace、过期ABA和混journal，不能仅execute即任意恢复。
+3. 审计旧D06 journal与扩展journal共存的实际读门，证明生产命令计划可消费现有已发布态，旧字节备份/回退与开门条件完整。确认库里的index map旧内容身份与新发布身份经真实读者可兼容；沿用 revision3 实际检索证据，源或版本变动才补受影响复验。
+
+允许演进本阶段新增 dv04_* 和 tests/etl/test_dv04*.py，以及原已精确归档授权的 etl/dwd_rep_d04/release_ext.py、tests/etl/test_dv03_release_ext.py。其它历史已签源码不静默改；确有技术需要列出最小理由和范围。不要扩大为全量重构，不改候选物料身份，不重建数仓、不重新embedding，不跑完整48例。受控测试可注入adapter/私有状态来覆盖 production 模式，真实SQL验证仍只在 DV-04 自有namespace；生产只允许SELECT/SHOW和只读preflight/status。不得把受控fixture称为生产实测。禁止重放已有写库setup脚本，最小受影响回归即可。
+
+新脚本/证据写 Temp/dv_author/DV-04/revision4/**，新合并报告写 docs/implementation/DV-04/revision4/execution_report.json/.md，明确复用rev2/3证据和所有尚存阻断。给出现有真实CLI可解析的PowerShell调用，具体参数从只读preflight结果提取并绑定完整manifestSHA/active/plan，生产publish/recover/rollback的接口必须实现；当前仅演练或受控执行。更新switch_objects.md到本revision，列全部文件/对象、历史签收链中的位置、备份和复原策略。最后evidence_manifest逐项实算核对并停写。报告包含真实producer_session/actual_turn/ready_for_review/blocking_findings，不自审批。仍未解决真实retrieval或其它前提则明确fail_closed，不能“后续再做”当作完成。
+
+本次回合身份：session-5cb03aa6-a334-4544-8668-8f3db16b5a6b，预期actual2，原生provider=yijing/model=glm-5.3。revision3报告错误沿用deepseek-account/deepseek-v4-pro，请在revision4明确纠正并引用native spawn回执，不修改旧报告掩盖错误。
+
+另有两个必须处理的精确前提：
+A. revision3仅实际查询了生产旧绑定，不能以dataset内容相同跳过新绑定真实读取验证。用 dv04_read_adapter.kb_query 或继承原CommerceKnowledge.query且仅注入本阶段私有状态的适配器，在实际新绑定和回退旧绑定下分别做至少一次知识口径和评论查询，核对真实来源ID、得分、data_version/manifest/seq/index identity与对应受控SQL上下文。不得猴补全局或静默改既有签收reader；如为注入state而替代构造函数，清楚披露，保留原query方法和真实rf.retrieve调用。新绑定确实改变的验证是必要验证，不属于无变化重跑。
+B. 当前hosts修复依赖可轮换ALB IP且不跨重建可靠。优先检查现有Mihomo的公开配置/控制接口是否支持精确域名 api.siliconflow.cn 的 fake-ip-filter/DNS 策略热加载，允许对这个项目依赖域名作最小可逆修正，但不得禁用SSRF守卫、放开内网/任意域名、改变全局代理模式或重启服务。敏感完整配置仅备份于ignored私有位置；报告只记录字段名、精确域名、非敏感差异/hash和恢复命令。若能无重启治理，移除临时hosts后验证真实公网解析和真实retrieval，失败回到已验证可用态。若确需重启或更大范围，列准确技术阻断与可审操作，不擅自扩大，不把blocking_findings同时称为不阻断。局部诊断足够，不进行泛化环境改造。
+
+revision3已停写归档，manifest如下；归档、旧revision2报告和全部历史失败原件保持不变。
+docs/implementation/runtime/DV-04_revision3_stopped/manifest.json SHA256=b40fd486f42afb73d90f486ad61183970af524ee4db54cf3bede14e4edaf17ae

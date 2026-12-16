@@ -1,0 +1,43 @@
+# M5-07 正式第三轮（r3）执行报告
+
+- 生成（UTC）：2026-12-06T02:26:22+00:00；作者：整改生产集成作者（同一 session；非审批者；不自批）
+- 采用权威：adoption_v4 SHA 前16=`1b0c4ac46cc86a17…`；active freeze SHA 前16=`f6fcd5c18a23f572…`（159 files）
+- **target_achieved=false**（总体=business≥22+零硬阻断+8negative全过+8fault全过）；**ready_for_review=false**
+
+## 1. 执行与三门禁
+
+- runner exit=0、abort=None、唯一 ID 40/40、零 dedup/零超时；run_dir=`output/commerce/formalrun40_v3/r3_20261206T020727Z`；运行前后 159/old76 全核零漂移
+- 业务 **24/24**（≥22 ✓；零 wrong-success）；8 negative **8/8** ✓；8 fault **4/8** ✗
+
+## 2. 三焦点例闭合（r2 阻断 → r3 实证）
+
+- M-03：succeeded（r2 GATE_REJECTED → 本轮 ready month_pair_compare 无 compare；plan.json params 无 compare/needs_reviews/metrics_logistics）
+- O-03：合法拒绝（r2 MODEL_DRAFT_INVALID → 本轮 plan_rejected/UNSUPPORTED_INTENT；plan.json={status:unsupported,chain:monthly_ops,intent:unsupported,rejected_reason:UNSUPPORTED_INTENT,params:{}} 哨兵信封逐字）
+- F-08：pass（checks 全 true 无 None；真实 pre/post 健康+容器 identity/StartedAt+pointer SHA 证据推导；零手填零 proxy）
+
+## 3. 未闭合项（transparent；非 DUT 行为）
+
+- F-01..F-04 唯一失败项：共享文件字节不变=False（grader 明细唯一 fail 项）
+- 根因：runner_v3（冻结159内）finally 缺 run['shared_evidence_after']=fh3.shared_evidence() 一行：finalize_shared_evidence 在 after={} 上计算 False 并传播进四例 injection_isolation——作者集成缺陷，非 DUT 行为
+- 事后只读核（当前五文件 SHA==manifest before 记录，逐条 MATCH）仅作诊断明示；不回填运行证据、不改冻结源、不挑分重跑
+- 其余全过：task.state/error.code 精确命中/注入仅副本/真实 guard 证据在场/无执行事件/无错误成功报告
+
+## 4. 调用分列
+
+- 34 normal=真实 glm-5.3-flash：35 调用/34 成功/1 例修复轮；rule_shortcut=0（34 traces 实证）；6 harness=模型0；health SQL 与业务 SQL 分列
+
+## 5. UI 回归
+
+- 复用 r2 已证项（冻结未改 SHA 核过）：F-06 低样本 badge；F-07 interrupted 横幅；MD 下载刷新 dedup；dedup 复用机制
+- 本轮新证：M-02（ct_51cfe42682aa4e70）滚动至 Δshare 节：标题+表头+数据行同框（NB01 视口缺口闭合）（ui_r3_m02_delta_section_titled.png）
+- 本轮新证：M-03（ct_fa569426c2d148c5）succeeded 全链+Δ表 67 条（dedup 复用 0 新模型）（ui_r3_m03_succeeded_reuse.png）
+- 本轮新证：O-03（ct_30a98988c5cf4e01）plan_rejected→UNSUPPORTED_INTENT 合法拒绝信封（ui_r3_o03_unsupported_envelope.png）
+
+## 6. 治理与待 root
+
+- r1 官方 4/24、r2 23/24+7/8+7/8、r3 24/24+8/8+4/8 原字节全保留；人工 gold/原 V1 完整 G5=false；MarketingFunnel 入仓/生产集群未做如实
+- root 变更控制授权：runner_v3 finally 补 run['shared_evidence_after']=fh3.shared_evidence()（一行；修改前精确原字节归档）
+- 修复经独立采用后派 turn6 正式 r4（新 run_id/同 40 原题）
+- r4 全门禁（24/24+8/8+8/8）后同一 flash 复审 review-3；实际 pass 才放行
+
+*本 MD 由 tools/gen_report_v9.py 从 execution_report.json 同一 JSON 机械渲染；生成时刻 2026-12-06T02:26:22+00:00。*

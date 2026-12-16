@@ -1,0 +1,1044 @@
+{
+ "phase": "preparation",
+ "index_identity": {
+  "index_rule": "m6-metadata-v1",
+  "corpus_version": "8da92c5398564fcfc6044ae0f122374c0b9da9ca5e4180cc03acd714f463389e",
+  "corpus_manifest_sha256": "917e43535634ef063bbeadd24997d3639249b97c6302aacfe37dc4f19ff0c17b",
+  "dw_parent": {
+   "db": "commerce_dw_cand_g514423729791",
+   "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+   "manifest_path": "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json",
+   "manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2"
+  },
+  "dataset_name_planned": "kb514_reviews_m6v2",
+  "embedding_model": "BAAI/bge-m3@yijd@SILICONFLOW",
+  "chunk_spec": "m6-chunk-v1: content = header('review_key=<k>|order_id=<o>|review_score=<s>|sanitized_version=<v>') + '\\n' + sanitized_text; one review per chunk; doc_name = 'm6r_' + review_key",
+  "target": {
+   "db": "commerce_kb514_reviews_m6v1",
+   "text_table": "m6_review_text_v2",
+   "map_table": "m6_review_index_map_v2"
+  }
+ },
+ "index_version": "1c903846d8e8f3fd7e056652de8d792e20d37ef0c846a0a0c10acce093deca1e",
+ "actions": {
+  "record_type": "m6_index_action_plan",
+  "index_version": "1c903846d8e8f3fd7e056652de8d792e20d37ef0c846a0a0c10acce093deca1e",
+  "corpus_version": "8da92c5398564fcfc6044ae0f122374c0b9da9ca5e4180cc03acd714f463389e",
+  "dataset_name": "kb514_reviews_m6v2",
+  "embedding_model": "BAAI/bge-m3@yijd@SILICONFLOW",
+  "batch_size": 2000,
+  "n_batches": 22,
+  "n_docs_planned": 42687,
+  "doc_id_policy": "None/pending until public GET receipts; never fabricated",
+  "failure_policy": "failed batch → status failed_batch, no publish, no pointer movement; earlier published state never overwritten",
+  "legacy_protection": {
+   "dataset_must_not_touch": [
+    "m4_review_corpus_v1",
+    "m4_01_capability_probe*",
+    "KB53 dataset 92dbbfeae0744c30a1b65faed1b192e6"
+   ],
+   "tables_never_written": [
+    "commerce_dw.m4_review_sanitized_text",
+    "commerce_dw.m4_review_index_map"
+   ],
+   "pointers_never_written": [
+    "knowledge/generated/m4/release/corpus_pointer.json",
+    "knowledge/generated/m4/release/index_pointer.json",
+    "knowledge/generated/m4/release/corpus_gate.json",
+    "knowledge/generated/m4/release/index_gate.json",
+    "knowledge/generated/commerce_kb_514/release/current.json",
+    "knowledge/generated/commerce_kb_514/release/gate.json"
+   ]
+  },
+  "steps": [
+   {
+    "seq": 0,
+    "action": "rf.list_datasets(page=1, page_size=100)",
+    "purpose": "preflight: planned dataset name must be absent; existing foreign dataset (or embedding != planned) → refuse",
+    "refuse_if": "any dataset named kb514_reviews_m6v2 with embedding_model != BAAI/bge-m3@yijd@SILICONFLOW",
+    "mutation": false
+   },
+   {
+    "seq": 1,
+    "action": "RAGFlow.create_dataset(name='kb514_reviews_m6v2', embedding_model='BAAI/bge-m3@yijd@SILICONFLOW', chunk_method='naive', permission='me')",
+    "purpose": "create the new namespace dataset once (never reuse m4_review_corpus_v1 / KB53 / probe)",
+    "mutation": true,
+    "requires": "grant action=index_dataset"
+   },
+   {
+    "seq": 10,
+    "batch_index": 0,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 11,
+    "batch_index": 0,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 12,
+    "batch_index": 0,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 13,
+    "batch_index": 0,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 14,
+    "batch_index": 0,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 15,
+    "batch_index": 0,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 110,
+    "batch_index": 1,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 111,
+    "batch_index": 1,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 112,
+    "batch_index": 1,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 113,
+    "batch_index": 1,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 114,
+    "batch_index": 1,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 115,
+    "batch_index": 1,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 210,
+    "batch_index": 2,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 211,
+    "batch_index": 2,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 212,
+    "batch_index": 2,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 213,
+    "batch_index": 2,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 214,
+    "batch_index": 2,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 215,
+    "batch_index": 2,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 310,
+    "batch_index": 3,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 311,
+    "batch_index": 3,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 312,
+    "batch_index": 3,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 313,
+    "batch_index": 3,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 314,
+    "batch_index": 3,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 315,
+    "batch_index": 3,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 410,
+    "batch_index": 4,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 411,
+    "batch_index": 4,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 412,
+    "batch_index": 4,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 413,
+    "batch_index": 4,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 414,
+    "batch_index": 4,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 415,
+    "batch_index": 4,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 510,
+    "batch_index": 5,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 511,
+    "batch_index": 5,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 512,
+    "batch_index": 5,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 513,
+    "batch_index": 5,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 514,
+    "batch_index": 5,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 515,
+    "batch_index": 5,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 610,
+    "batch_index": 6,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 611,
+    "batch_index": 6,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 612,
+    "batch_index": 6,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 613,
+    "batch_index": 6,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 614,
+    "batch_index": 6,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 615,
+    "batch_index": 6,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 710,
+    "batch_index": 7,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 711,
+    "batch_index": 7,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 712,
+    "batch_index": 7,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 713,
+    "batch_index": 7,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 714,
+    "batch_index": 7,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 715,
+    "batch_index": 7,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 810,
+    "batch_index": 8,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 811,
+    "batch_index": 8,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 812,
+    "batch_index": 8,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 813,
+    "batch_index": 8,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 814,
+    "batch_index": 8,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 815,
+    "batch_index": 8,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 910,
+    "batch_index": 9,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 911,
+    "batch_index": 9,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 912,
+    "batch_index": 9,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 913,
+    "batch_index": 9,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 914,
+    "batch_index": 9,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 915,
+    "batch_index": 9,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 1010,
+    "batch_index": 10,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 1011,
+    "batch_index": 10,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 1012,
+    "batch_index": 10,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 1013,
+    "batch_index": 10,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 1014,
+    "batch_index": 10,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 1015,
+    "batch_index": 10,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 1110,
+    "batch_index": 11,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 1111,
+    "batch_index": 11,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 1112,
+    "batch_index": 11,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 1113,
+    "batch_index": 11,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 1114,
+    "batch_index": 11,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 1115,
+    "batch_index": 11,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 1210,
+    "batch_index": 12,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 1211,
+    "batch_index": 12,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 1212,
+    "batch_index": 12,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 1213,
+    "batch_index": 12,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 1214,
+    "batch_index": 12,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 1215,
+    "batch_index": 12,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 1310,
+    "batch_index": 13,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 1311,
+    "batch_index": 13,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 1312,
+    "batch_index": 13,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 1313,
+    "batch_index": 13,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 1314,
+    "batch_index": 13,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 1315,
+    "batch_index": 13,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 1410,
+    "batch_index": 14,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 1411,
+    "batch_index": 14,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 1412,
+    "batch_index": 14,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 1413,
+    "batch_index": 14,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 1414,
+    "batch_index": 14,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 1415,
+    "batch_index": 14,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 1510,
+    "batch_index": 15,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 1511,
+    "batch_index": 15,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 1512,
+    "batch_index": 15,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 1513,
+    "batch_index": 15,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 1514,
+    "batch_index": 15,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 1515,
+    "batch_index": 15,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 1610,
+    "batch_index": 16,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 1611,
+    "batch_index": 16,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 1612,
+    "batch_index": 16,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 1613,
+    "batch_index": 16,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 1614,
+    "batch_index": 16,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 1615,
+    "batch_index": 16,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 1710,
+    "batch_index": 17,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 1711,
+    "batch_index": 17,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 1712,
+    "batch_index": 17,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 1713,
+    "batch_index": 17,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 1714,
+    "batch_index": 17,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 1715,
+    "batch_index": 17,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 1810,
+    "batch_index": 18,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 1811,
+    "batch_index": 18,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 1812,
+    "batch_index": 18,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 1813,
+    "batch_index": 18,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 1814,
+    "batch_index": 18,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 1815,
+    "batch_index": 18,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 1910,
+    "batch_index": 19,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 1911,
+    "batch_index": 19,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 1912,
+    "batch_index": 19,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 1913,
+    "batch_index": 19,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 1914,
+    "batch_index": 19,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 1915,
+    "batch_index": 19,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 2010,
+    "batch_index": 20,
+    "n_keys": 2000,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 2011,
+    "batch_index": 20,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 2012,
+    "batch_index": 20,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 2013,
+    "batch_index": 20,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 2014,
+    "batch_index": 20,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 2015,
+    "batch_index": 20,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 2110,
+    "batch_index": 21,
+    "n_keys": 687,
+    "action": "recover: GET ds.list_documents(page, page_size=100) full pagination; match by doc_name; skip already-parsed docs",
+    "purpose": "deterministic per-2000 recovery (idempotent)",
+    "mutation": false
+   },
+   {
+    "seq": 2111,
+    "batch_index": 21,
+    "action": "ds.upload_documents([{'display_name': doc_name, 'blob': content}]) in groups of 40",
+    "purpose": "one review per document; content = header + '\\n' + sanitized_text; content_sha256 recorded",
+    "mutation": true
+   },
+   {
+    "seq": 2112,
+    "batch_index": 21,
+    "action": "ds.async_parse_documents(doc_ids) in groups of 100; poll ds.list_documents(page, page_size=100) until run=='DONE' (cap 2700s)",
+    "purpose": "parse; failed docs recorded as status=parse_failed (batch not published)",
+    "mutation": true
+   },
+   {
+    "seq": 2113,
+    "batch_index": 21,
+    "action": "for each doc: Document.list_chunks(page=1, page_size=30) → expect exactly 1 chunk; record doc_id/chunk_id into binding mapping (None until this receipt)",
+    "purpose": "one review per chunk; server-assigned IDs only from receipts",
+    "mutation": false
+   },
+   {
+    "seq": 2114,
+    "batch_index": 21,
+    "action": "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT==n_keys",
+    "purpose": "version-keyed index map (never the legacy m4_review_index_map)",
+    "mutation": true,
+    "requires": "grant action=load_index_map"
+   },
+   {
+    "seq": 2115,
+    "batch_index": 21,
+    "action": "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "purpose": "public count check per batch",
+    "mutation": false
+   },
+   {
+    "seq": 2210,
+    "action": "spot-check: >=2% and >=40 reviews per batch-set sampled by sha256(seed|review_key): doc content_sha256 == chunk content_sha256; header/body/source sha match; privacy rescan == 0 residual",
+    "purpose": ">=2% and >=40 privacy/content/mapping sample after real indexing",
+    "mutation": false
+   }
+  ]
+ }
+}

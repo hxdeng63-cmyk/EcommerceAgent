@@ -1,0 +1,52 @@
+{
+  "$id": "commerce_m5/api_envelope@1",
+  "contract_version": "1.0.0",
+  "record_type": "M5-05 任务 API HTTP envelope 契约（新增；不改 00 原三份；06 前端以此为准）",
+  "base_path": "/api/commerce",
+  "binding": "仅 127.0.0.1（无 auth 单机 MVP；不宣称生产多用户权限隔离）",
+  "task_object": "commerce_m5/task_event@1 task_schema（逐字段一致；DTO 不增删字段）",
+  "event_object": "commerce_m5/task_event@1 event_schema（00 类型枚举投影流；04 全量 trace 另见 artifact trace.json/events.json）",
+  "endpoints": {
+    "POST /tasks": {
+      "request": {"question": "string 1..500（自然问句）", "client_request_id": "optional string 1..128"},
+      "202": {"task": "task_object", "outcome": "created|dedup_existing（202=已接受任务/返回已有任务，不代表报告已成功）"},
+      "200": {"task": "task_object", "outcome": "client_request_id_replay（同键同 body 幂等回放）"},
+      "409": {"error": {"code": "CLIENT_REQUEST_ID_CONFLICT", "message_masked": "string"}},
+      "422": {"error": {"code": "INVALID_QUESTION|QUESTION_TOO_LONG|INVALID_CLIENT_REQUEST_ID", "message_masked": "string"}}
+    },
+    "GET /tasks/{task_id}": {"200": {"task": "task_object"}, "404": {"error": {"code": "TASK_NOT_FOUND"}}},
+    "GET /tasks/{task_id}/events": {
+      "query": {"after_seq": "int>=0 默认0", "limit": "int 1..1000 默认200"},
+      "200": {"task_id": "string", "events": ["event_object 按 seq 升序"], "last_seq": "int", "has_more": "bool"}
+    },
+    "WS /tasks/{task_id}/events": {
+      "query": {"after_seq": "int>=0 默认0"},
+      "behavior": "先补历史再实时（单调轮询游标；回放与订阅之间无竞态缺口）；每消息=event_object 单条 JSON；终态且排空后 close(1000)；慢消费发送超时(5s)即断开，客户端以已收最大 seq 重连（不漏不重）；断线重连不重发业务",
+      "404": "文本帧 {\"error\":{...}} 后 close(1008)"
+    },
+    "POST /tasks/{task_id}/cancel": {
+      "202": {"task": "task_object", "note": "queued/awaiting_clarification 直接 cancelled；running 仅置 cancel_requested（受理≠已生效），在 04 节点边界生效；任务若先于边界完成则终态为实际完成态，终态不可倒退"},
+      "409": {"error": {"code": "TASK_TERMINAL"}}, "404": {"error": {"code": "TASK_NOT_FOUND"}}
+    },
+    "GET /tasks/{task_id}/artifacts": {"200": {"task_id": "string", "artifacts": [{"artifact_id": "白名单名", "bytes": "int", "sha256": "64hex", "media_type": "string"}]}},
+    "GET /tasks/{task_id}/artifacts/{artifact_id}": {
+      "200": "文件（media_type 白名单映射）",
+      "404": {"error": {"code": "ARTIFACT_NOT_FOUND|TASK_NOT_FOUND"}},
+      "whitelist": ["plan.json", "decision.json", "events.json", "trace.json", "report.json", "charts.json", "checkpoint_reopen.json", "report.md", "graph_structure.json"],
+      "guards": "仅本任务登记产物；拒绝 ../、绝对路径、跨任务、任意 filesystem 路径、非白名单扩展"
+    },
+    "GET /health": {"200": {"status": "ok"}}
+  },
+  "state_semantics": {
+    "202": "接受任务；queued/running 期间 chain 可为 null（Planner 未运行不假称已识别；00 x-chain-null-rules）",
+    "succeeded": "仅当 validate/report 完成（complete_verified|partial_with_limitations）",
+    "awaiting_clarification": "Planner 澄清挂起（00 state 枚举内；plan_clarify 事件入流；可取消→cancelled）",
+    "failed": "执行/校验失败或 unsupported（unsupported 按 00 契约真实映射 failed+rejected_reason，不伪造完整报告）",
+    "cancelled|interrupted": "节点边界取消 / 重启显式标记（不承诺自动 exactly-once）"
+  },
+  "error_envelope": {"error": {"code": "白名单大写码", "message_masked": "≤300 字符脱敏消息；无 key/headers/栈"}},
+  "idempotency": {
+    "client_request_id": "同键同规范化 body → 200 返回原任务；同键异 body → 409；SQLite UNIQUE+BEGIN IMMEDIATE 解决并发竞态",
+    "normalized_question": "同规范化问句存在任意状态任务 → 202 dedup_existing 返回已有任务不重复执行（00 x-rules；重跑需变更问句表述）；plan_fingerprint 在 plan 后登记（00 幂等判定键之一）"
+  }
+}

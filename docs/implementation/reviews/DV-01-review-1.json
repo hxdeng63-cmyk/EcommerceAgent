@@ -1,0 +1,125 @@
+{
+ "stage": "DV-01",
+ "review_id": "DV-01-review-1",
+ "verdict": "fail",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 8,
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer_actual_turn": 14,
+ "report_sha256": "4d31f28d7c2514d46d37e540ae6fa0e796c7349bc0740ebd7a44fa497a656798",
+ "stopped_manifest_sha256": "d01f32e75b60bae2d60a7d151287cf0098b07b5762327202cb15b7b059abb129",
+ "scope_note": "仅审核 DV-01 真实 Doris 只读对账及新 DataVersion 设计提案；不批准候选切换。真实基线实测独立复验全部通过；fail 由设计提案三处阻断性错误导致。",
+ "checks": [
+  {
+   "id": "C1_bindings",
+   "action": "重算报告与停写清单 SHA；逐一重算清单 7 项工件 SHA",
+   "result": "pass——报告 4d31f28d…、清单 d01f32e7… 与 root 绑定一致；7 项工件 SHA 逐一相符（producer CLOSED14，审批者 actual_turn=8 由公开边界采样佐证）",
+   "evidence": "本轮 pwsh 哈希输出"
+  },
+  {
+   "id": "C2_independent_doris_recompute",
+   "action": "独立编写并运行与作者不同实现的只读查询（单遍条件聚合、GROUP BY+HAVING 分组计数、GROUP_CONCAT 窗口 tie-break 等不同写法），保存 SQL 与原始行",
+   "result": "pass 22/22——订单 99,441；rated 98,673/unrated 768（和=总）；D04 差评 14,494；均分 4.0864；有效评论 99,224 覆盖 98,673 单、NULL 答复 0；分组计数的真多评论订单 547（最多 3 条/单、共 1,098 条）；review_key 唯一 99,224、review_id 非唯一、order_id 唯一；rep vs MAX 差异 113 且全部 rep<MAX（直方 -1:45/-2:25/-3:21/-4:22）；两口径 M16 14,494 vs 14,437（分母同 98,673）；bad_d04_good_max=57、bad_max_good_d04=0 方向正确；tie-break 全量 98,673/98,673 全匹配且分组 547/547 全匹配；对照月 6,167/rep_ne_max=0/bad 662、watches 全状态 5,624/rep_ne_max=3/848 vs 847；读前后 active pointer/gate 零漂移、零错误",
+   "evidence": "Temp/dv_review/DV-01/review1/independent_dv01_recompute.py + independent_dv01_recompute.json"
+  },
+  {
+   "id": "C3_multi_orders_alias",
+   "action": "独立判定 root 指出的作者 tie-break 别名问题：读作者 SQL L138 与 doris_observation.json 实际行",
+   "result": "确认别名不当但结论不变——作者 COUNT(*) AS multi_orders 实际=98,673（全部有有效评分订单）；真多评论订单由其分组查询正确得出 547/3/1098。报告正文『98,673/98,673 全匹配』表述与数据一致，未把 98,673 当作多评论数。列别名应更名（如 rated_orders_with_recompute），不阻断",
+   "evidence": "docs/implementation/DV-01/doris_observation/doris_observation.json (67a875cf…) tiebreak_recompute_vs_view 行 ['98673','98673','0','0','0']"
+  },
+  {
+   "id": "C4_show_and_snapshots",
+   "action": "核对 SHOW CREATE VIEW 被 guard 拒绝的记录、读前后快照与视图 SQL 原件 SHA",
+   "result": "pass——guard 正确拒绝 SHOW（SqlGuardError root=Show，仅 SELECT）；drift state/files/view_sql 全 false；视图定义以 services/sql/m4_*.sql 原件 SHA 为准（报告如实记录，非阻断）；权限不足以经 guard 验证 live DDL，已如实记录",
+   "evidence": "docs/implementation/DV-01/doris_observation/doris_observation.json view_ddl/drift 段"
+  },
+  {
+   "id": "C5_design_identity_and_bindings",
+   "action": "核 etl/identity_d06.py 的 12 项 identity_inputs（含 transform_semantic_sha256=_sha_file(etl/d06_transform_dq.py)）、D06 final_frozen_sources.identity_inputs、M4 schema registry/d07 registry/kb_manifest 对 active dv b1bc516f… 与物理库的实际绑定",
+   "result": "pass——identity_inputs 12 项齐全且含转换源码 SHA（12ac80ee…）；m4 registry data_version=b1bc516f…、captured=commerce_dw_cand_gb1bc516f5a49_r01；d07 registry 与 kb_manifest data_version=b1bc516f…；作者对现有绑定的描述属实",
+   "evidence": "etl/identity_d06.py L31-42 + docs/implementation/D06/final_frozen_sources.json + knowledge/generated/{m4/m4_schema_registry,d07/d07_metrics_registry,commerce_m5/kb_manifest}.json"
+  },
+  {
+   "id": "C6_design_finding_F1_candidate_naming",
+   "action": "独立判定 root 发现一：候选库命名约定",
+   "result": "确认阻断——实际约定为 dv 前 12 位（active=commerce_dw_cand_gb1bc516f5a49_r01、历史=gd6028d621936），且代次由 CAND_DB_RE 枚举（base/_r01）+ derive_generation_db(dv,gen) 唯一允许；设计提案规则 C 写『dv 前 16 位 {dv16}』并暗示任意 _rNN，与现有派生/白名单机制不符。按草案实现将产生 CAND_DB_RE/ALLOWED_DB 无法接受库名",
+   "evidence": "docs/implementation/D06/active_data_version.json + d06_progress.json（derive_generation_db 唯一允许）+ design_proposal.json 规则 C"
+  },
+  {
+   "id": "C7_design_finding_F2_identity_fixed_paths",
+   "action": "独立判定 root 发现二：identity 固定路径哈希 vs 版本化新增实现",
+   "result": "确认阻断——identity_d06.py 按固定路径哈希（L37 transform=_sha_file(etl/d06_transform_dq.py)、L35 ddl=warehouse/sql/doris/ddl_commerce_dw.sql），旧 DDL/转换文件处于历史完整性门禁；任务要求隔离构建落在版本化新增实现，而提案规则 A『必须落在 transform 源码 etl/d06_transform_dq.py 或 ddl 模板』未说明门禁适配，规则 B 新增 dwd_semantic_sha256 也未说明 identity/发布验证如何指向新实现文件。无显式适配则原 publish 的 identity_inputs 强校验无法验新实现",
+   "evidence": "etl/identity_d06.py L31-42 + design_proposal.json §2 规则 A/B + DV-01 任务边界（版本化新增实现）"
+  },
+  {
+   "id": "C8_design_finding_F3_read_gates_ordering",
+   "action": "独立判定 root 发现三：D06 仅切五视图、D07/M4/corpus-index 读门时序",
+   "result": "非阻断（附强制前提）——提案 §8 顺序为 对账→发布→重生成 m4/d07/KB 注册表→U3 抽样；§7 拒绝条件含注册表 dv 不一致；M4/D07/KB 客户端为 fail-closed（data_version 不匹配即拒绝），故全套对账与重生成完成前读门保持关闭而非错误打开。前提：该顺序与 fail-closed 不得放宽；d07/KB 重生成归属（DV-02 与否）由 root 定稿（提案已列为 open question）",
+   "evidence": "design_proposal.json §7/§8/§9 + knowledge/generated 绑定实测（C5）"
+  },
+  {
+   "id": "C9_design_finding_F4_isolated_m4_namespace",
+   "action": "独立判定 root 发现四：候选阶段 M4 视图隔离命名空间可行性——核查 services/sql/m4_*.sql 的 TARGET_DB 模板化与 m4_doris_client 的 APP_DB/allowlist",
+   "result": "确认阻断——视图安装侧 {TARGET_DB} 模板存在（m4_order_scope.sql/m4_category_member.sql FROM {TARGET_DB}.dwd_fact_order 等），但查询模板（m4_stats_cohort.sql/m4_m13_global/m4_m15_global）与 EXISTS 子句硬编码 commerce_dw.m4_v_order_scope，且 m4_doris_client APP_DB='commerce_dw' 固定、allowlist 为裸视图名。候选阶段视图落在候选物理库时，现有客户端无法按提案所述直接读取验证；提案未写明客户端侧隔离读取机制（如仅测试进程的显式候选 db 覆盖+候选 registry_dir），也未把查询模板硬编码列为基础改造项",
+   "evidence": "services/sql/m4_order_scope.sql L41-48 与 m4_stats_cohort.sql/m4_m13_global.sql 硬编码 + services/m4_doris_client.py APP_DB/M4_VIEWS + design_proposal.json §5 m4_install_entry/§6 step5"
+  },
+  {
+   "id": "C10_bad_direction_and_parenthetical",
+   "action": "核对 bad_d04_good_max=57 与 bad_max_good_d04=0 的方向及报告括号表述",
+   "result": "pass——方向与『全部 rep<MAX』自洽（D04 更严：57 单 D04 差评被 MAX 判好；0 单 MAX 差评被 D04 判好）；报告『M16 分子差 57（14,494 vs 14,437）』及『bad_max_good_d04=0（MAX 从不把 D04 的差评标为好）』括号表述方向正确；以停写版内容为准",
+   "evidence": "independent_dv01_recompute.json m16_two + execution_report.json L23"
+  },
+  {
+   "id": "C11_m13_denominator_semantics",
+   "action": "核对 M13 分母/分子对账口径",
+   "result": "pass——提案 §7 以 dws_logistics_monthly 对账 M13 且 must-equal 分母分子不变；与 M4 订单资格（is_delivered=1 + score_rated，即有效配送日期订单）一致，未用 population/rated 等不对应分母替代",
+   "evidence": "design_proposal.json §7 + services/sql/m4_order_scope.sql（M13 合格定义）"
+  }
+ ],
+ "blocking_findings": [
+  {
+   "id": "DV-01-BLOCK-1",
+   "title": "候选库命名约定与现有派生机制不符（dv16/任意 _rNN）",
+   "detail": "design_proposal.json 规则 C 称『commerce_dw_cand_g{dv16}_r01，dv 前 16 位』并允许任意 _rNN 递增；现有机制为 dv[:12]（gb1bc516f5a49_r01、gd6028d621936）且代次仅由 CAND_DB_RE（base/_r01）+ derive_generation_db(dv,gen) 枚举产生。按草案实现将生成白名单/派生校验拒绝的库名。",
+   "required_fix": "订正提案为 dv[:12] + derive_generation_db(dv,gen) 枚举代次；新代次需求（如需 _r02）先经 root 扩展 CAND_DB_RE/derive_generation_db，不得自行放宽"
+  },
+  {
+   "id": "DV-01-BLOCK-2",
+   "title": "identity 固定路径哈希与『版本化新增实现』要求未闭环",
+   "detail": "identity_d06.py 按固定路径哈希 etl/d06_transform_dq.py 与 ddl_commerce_dw.sql；旧文件处于历史完整性门禁，DWD 修正必须落在版本化新增实现文件。提案规则 A 的『落在 transform 源码/DDL 模板』未区分原位编辑（不可实施）与新增文件，规则 B 未说明 compute_data_version 与 d06_release 的 identity_inputs 强校验如何适配新文件路径。",
+   "required_fix": "提案须明确：新增版本化 transform/DDL 实现文件；identity 模块以显式适配（新增输入或参数化路径）纳入新文件语义哈希；d06_release 验证链对新实现的覆盖方式；原门禁文件零改动"
+  },
+  {
+   "id": "DV-01-BLOCK-3",
+   "title": "候选阶段 M4 视图隔离读取机制未闭环",
+   "detail": "视图安装有 {TARGET_DB} 模板，但查询模板硬编码 commerce_dw.m4_v_order_scope 且 m4_doris_client APP_DB 固定 commerce_dw；候选视图落候选库后现有客户端无法按提案进行候选注册表+对账。提案称『registry_dir 指向候选副本』只解决注册表，不解决查询路径。",
+   "required_fix": "提案须补客户端侧隔离方案：候选 registry_dir + 仅测试/构建进程的显式候选 APP_DB 覆盖（或查询模板参数化），生产客户端与 allowlist 语义不变；并把查询模板的 commerce_dw 硬编码列为受控改造项"
+  }
+ ],
+ "non_blocking_findings": [
+  "作者 tie-break 查询别名 multi_orders 实为全部有有效评分订单（98,673）；真多评论 547 来自其分组查询。结论不变，别名应更名。",
+  "读门时序（F3）非阻断：fail-closed + 对账先于发布的顺序成立；d07/KB 重生成归属须 root 定稿（DV-02 与否）。",
+  "m4_v_review_evidence 无 score_valid 列，有效分以 1–5 表示——作者已如实标注，需 root 确认语义等同。",
+  "历史未采集的 IO/evidence 不回填；旧报告保留为旧版本证据不回写——与 U3 证据链一致。"
+ ],
+ "limitations": [
+  "本审批不批准候选切换；design_proposal.json 为未执行提案，所有 must-equal/must-change 数值来自作者单次真实读取与本审批独立复验（两者一致）。",
+  "SHOW 被 guard 拒绝，live DDL 未经运维只读连接另行验证（权限边界如实记录）；视图定义以仓库 m4_*.sql 原件 SHA 为准。",
+  "审核仅覆盖数据版本方案与已实测基线；U3 未重跑、证据未触碰。",
+  "写入仅 docs/implementation/reviews/DV-01-review-1.{json,md} 与 Temp/dv_review/DV-01/review1/**；未改作者报告/脚本/旧证据/门禁；无写 SQL、无服务启停、无 git 提交、无覆盖旧输出命令。"
+ ],
+ "fingerprints": {
+  "docs/implementation/DV-01/execution_report.json": "4d31f28d7c2514d46d37e540ae6fa0e796c7349bc0740ebd7a44fa497a656798",
+  "docs/implementation/DV-01/execution_report.md": "9760ccbc3b111bbf11a780ca0f6f76e7d65ce13323c3ea616fc12009ac946314",
+  "docs/implementation/DV-01/design_proposal.json": "b6ed912e29a03b71434a79eda0e8930b9d67a43a7e5b2280be934c5866f95197",
+  "docs/implementation/DV-01/doris_observation/doris_observation.json": "67a875cf95a4f62821b45fb1e744d21455009265529dcb789617306bda1c3d0e",
+  "docs/implementation/DV-01/evidence_manifest.json": "740d326f0ce0a33bae1da3446b20312ca2c107dca6a0ab133e6acb2c90ce1712",
+  "docs/implementation/DV-01/observations.json": "0b6915797363d1ee43f8c2b59196285eff8d7951f78070c57ff8c8beb6b3a2ac",
+  "Temp/dv_author/DV-01/observe_doris.py": "c453efb89f230ad126dd2286c23fe12b854633d94709abad0124bbad1fdd023e",
+  "docs/implementation/runtime/DV-01_stopped_manifest.json": "d01f32e75b60bae2d60a7d151287cf0098b07b5762327202cb15b7b059abb129",
+  "etl/identity_d06.py": "36dd3cfd12b7e65790172f2be376db33aeff1d42776b6f352f79ebc07bbff9b8",
+  "Temp/dv_review/DV-01/review1/independent_dv01_recompute.py": "69fdfb92c2bbfb957c5c99f76854a73cac39a0091994f4c0914e43edfe51e7bf",
+  "Temp/dv_review/DV-01/review1/independent_dv01_recompute.json": "8055d4d6ec5d33cf5b7268bdc761f9cfd17b1e45712c1c00c31a20f626c4faa3"
+ }
+}

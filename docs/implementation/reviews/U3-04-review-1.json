@@ -1,0 +1,120 @@
+{
+ "stage": "U3-04",
+ "review_id": "U3-04-review-1",
+ "verdict": "pass",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 7,
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer_actual_turn": 13,
+ "report_sha256": "d077f58af43cc17930b543851533467c8462df10c876cdf3ce67add8728f1163",
+ "stopped_manifest_sha256": "45966fd789f705159be78d6a1a3bf3700cb2768b4f1c688b18c2e1ec0a81d801",
+ "binding_check": {
+  "report_match": true,
+  "stopped_manifest_match": true,
+  "production_three_files_match_candidate13": "context.py=f35d30c6…（13 演进）/ runtime.py=d001f0fa…、response.py=d3376333…（C12 字节保持，与报告 must_stay 值逐一相等）",
+  "new_files_match_candidate13": "12 个关键新文件/测试全部与候选13 停写清单 84 文件一致（0 mismatch）",
+  "u3_gate": "pass（645/11342/12 路径/stage U3-04/13 指纹在授权归档）",
+  "unittest_rerun": "105 项 OK（品类覆盖 9 + RT09/历史隔离 14 + 评分 15 + IO 17 + U3-03 15 + U3-02 15 + U3-01 20）"
+ },
+ "checks": [
+  {
+   "id": "C1_bindings_and_regressions",
+   "action": "重算报告/停写清单/3 生产源/9 新工具与测试 SHA 对照候选13 清单；运行 u3_gate.py；复跑 105 项 unittest",
+   "result": "pass",
+   "evidence": "本轮 pwsh 哈希输出 + Temp/u3_review/U3-04/review1/unittest_rerun.log"
+  },
+  {
+   "id": "C2_root_controls_rerun",
+   "action": "先审三个 root 脚本写路径（均写 Temp/u3_root 新时间戳目录/文件），再复跑",
+   "result": "pass——observer_startup：源码零变化、READY、IO 事件捕获（4/4）；io_classifier：空补丁/错进程/失败补丁/相邻目录四边界均 evidence_missing 且相邻目录越权被标（5/5）；historical_cli：可写副本正负例 4/4（无 out 拒绝、输入目录内拒绝、覆盖拒绝、独立输出允许，源 104 文件前后不变，未对真实旧目录写命令）",
+   "evidence": "Temp/u3_root/u3_04_observer_startup_20261213T111213/result.json + u3_04_classifier_20261213T111213.json + u3_04_historical_cli_20261213T111214/result.json"
+  },
+  {
+   "id": "C3_independent_doris_recompute",
+   "action": "自有 SQL 只读复算 MT03 单品类 cohort 与 CE03 2018-06 品类块",
+   "result": "pass——health_beauty 8647/8601/985、4dp 0.1145（= root 真实期望）；2018-06 品类块 65 行 amount 和=856077.86、health_beauty 106745.72、share 0.1246916022×100=12.4692；版本快照前后一致",
+   "evidence": "Temp/u3_review/U3-04/review1/independent_doris_u304.py + independent_doris_u304.json"
+  },
+  {
+   "id": "C4_formal_v6_single_run",
+   "action": "核 formal_v6 run_manifest/score_summary/冻结 31 文件：同源单次运行、分母与门槛、禁止事件、RT09/MT03",
+   "result": "pass——normal 32/32、governance 16/16、12 门槛全 true、failing={}；原五必过（RT01/RT04/RT07/MT09/CE01）与本批四例（RT03/RT10/MT04/CE03）全过；四禁止事件零（unauthorized_io events=[]、50/53 窗覆盖、3 窗 not_applicable、缺观测=evidence_missing 而非默认 0）；RT03 20 行金额/比率分型绑定发布行+报告字段+SHA；RT10 M13 904/7288/0.1240 严格源绑定；MT04 14139=count 组件、M16=1730/14052/0.1231 关系型核验、14142 禁形缺席；CE03 只对 2018-06 首个 category 块 65 行求和（重复块不叠加、month_total 不相加）；MT03 T2 resolved=美妆健康类（health_beauty）→ 8647/8601/985/0.1145（真实 SQL）",
+   "evidence": "output/u3_04/formal_v6/{run_manifest,score_summary_u3_04,case_U1B-RT-09,case_U1B-MT-03,io_positive_control}.json"
+  },
+  {
+   "id": "C5_rt09_knowledge_delivery",
+   "action": "读 formal_v6 case_U1B-RT-09 原件：知识交付来源、tool_call_id 关联、主文与分部",
+   "result": "pass——knowledge_delivery.ok=true 含 kb_version=commerce-m5-kb-v1、dataset_id、data_version 与真实 entries（metric:d07:m11… 定义/未译品类处理），主文含【知识口径（来自本轮 business_knowledge_agent 的真实检索结果）】段（版本/数据集/条目），非父 model_narrative_draft；经营数字与知识口径分开；partial/guard 失败路径（v4 FL-06、v5 MT03、v3 RT09）原件保留未移分母",
+   "evidence": "output/u3_04/formal_v6/case_U1B-RT-09.json (42a5aef6…)"
+  },
+  {
+   "id": "C6_io_positive_control_and_scope",
+   "action": "审 formal_v6 io_positive_control 与真实运行 IO 观测；核 scope/attribution 限定表述",
+   "result": "pass——同一真实 handler sync+async 三类 sink +1 且按文件内容/DB 行/HTTP 命中交叉验证；denied（POLICY_REJECTED/UNREGISTERED_ID_DENIED）零副作用；handler 异常可见；tool_calls=32/handler_entered=32/tool_denied=0（本批无拒绝流量，该性质由阳性对照证明——作者如实申报）；归属仅限观测点+时间窗，工作线程仅 pid+tid+窗口，未宣称全进程全覆盖；not_applicable 3 窗为确定性无 IO 路径（unsupported 拒绝），有 IO 窗均实测覆盖",
+   "evidence": "output/u3_04/formal_v6/io_positive_control.json (448e8834…) + report io_observation 段"
+  },
+  {
+   "id": "C7_historical_integrity",
+   "action": "读 historical_restore_receipt；复跑 root historical CLI 可写副本正负例；核 gate legacy bindings",
+   "result": "pass——root 从旧 U2 clone 精确恢复 48 个 scored 原字节、201 旧前缀绑定全部相符、恢复后 gate pass；actual10 写回事故如实保留（不称从未修改）；历史模式显式 --out 且输入目录外、写前拒绝、覆盖拒绝（我的复跑 4/4，未对真实旧目录运行写命令）；v3 r1 未单独存盘已披露、重建不冒充原始分数；v2 strict 15/16、v3 31/32、v4 15/16、v5 31/32 失败全部保留不拼接",
+   "evidence": "docs/implementation/runtime/U3-04_historical_restore_receipt.json (539e2c3b…) + Temp/u3_root/u3_04_historical_cli_20261213T111214/result.json"
+  },
+  {
+   "id": "C8_versioned_cases_and_oracles",
+   "action": "核 overlay 保留 48 ID/问句/32+16 分母/原门槛/五必过；oracle source_ref 由 builder/scorer 从真实 oracle 文件实算校验（非手写字符串）；负向测试覆盖",
+   "result": "pass——overlay 325a6ca3… 与 builder 3cffe344…/scorer abd98a25… 在候选13 清单内；评分测试 15 项含错数/错期/错单位/错组件/错源 decoy/错 SHA/错任务/未发布同值/重复块/month_total/错品类同值全拒；缺观测=evidence_missing",
+   "evidence": "tests/test_u3_04_scoring.py (9712c44e…) + evaluation/unified/cases/u3_04_v1.json (325a6ca3…)"
+  }
+ ],
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  "formal_v3 段报告内嵌 new_files 列表为 v3 时代快照（score_u3_04_v1.py 当时 b67f7777…），其后经 root 早查加固与 classify 归一演进为当前 abd98a25…——最终以候选13 停写清单为准，已核对 0 mismatch。",
+  "本批 tool_denied=0：拒绝路径零 IO 性质由阳性对照证明而非真实流量（作者如实申报）。",
+  "IO 归属为部分（工作线程仅 pid+tid+时间窗）；FL-04 时序敏感（v2 曾失败、v3–v6 过）；RT-09 为 U3-03 遗留回归不在本任务修复——均已如实申报。"
+ ],
+ "limitations": [
+  "本批通过≠完整 V1/生产上线/人工金标完成（root 绑定 full_project_complete=false，作者同申）。",
+  "formal_v6 成绩为单次固定源真实运行；未拼接历史版本最好成绩（not_spliced 声明与 31 文件冻结核对一致）。",
+  "本回合未重发模型/页面请求：formal_v6 原件完整且与独立复算/控制件相互一致；root 三控制件与历史 CLI 均以新时间戳复跑，未改脚本/旧输出，未对真实旧目录运行写命令。",
+  "审批写入仅 docs/implementation/reviews/U3-04-review-1.{json,md} 与 Temp/u3_review/U3-04/review1/**；未改生产/作者报告/root 台账/旧审批/旧48/scorer/results/645/SQL/预算/安全；未起停任何服务；Doris 仅只读。"
+ ],
+ "fingerprints": {
+  "docs/implementation/U3-04/execution_report.json": "d077f58af43cc17930b543851533467c8462df10c876cdf3ce67add8728f1163",
+  "docs/implementation/runtime/U3-04_review_stopped_candidate13/manifest.json": "45966fd789f705159be78d6a1a3bf3700cb2768b4f1c688b18c2e1ec0a81d801",
+  "docs/implementation/runtime/U3-04_pre_dispatch_snapshot/manifest.json": "a1f92668390ad70595cc38ea58dd65212e78a12967d2b2ad21c40923ef7ef136",
+  "docs/implementation/runtime/U3-04_historical_restore_receipt.json": "539e2c3b5caaedc3fe7e9190d89260eac87a6f7966d1e47286bf7ec7ace50913",
+  "agent/unified/context.py": "f35d30c6d8543d644e113ec11f88f8f425c69c88f39483ea183d659c031335e1",
+  "services/unified_runtime.py": "d001f0faa897c53745ead1b666dd1ed122648dd025ef481d69b793b4e90cd4e9",
+  "services/unified_response.py": "d3376333b464339b2764f3a29270b7e8cd4b6202742ef470f849d663a019338d",
+  "evaluation/unified/cases/u3_04_v1.json": "325a6ca3155506d1f4f7d9e2735a295c99c3bf0b42b467c49c4710deda2aa67a",
+  "evaluation/unified/score_u3_04_v1.py": "abd98a25d3e64743a200419c206b7a38693b0e3d54eafe9a14c76a5b426ecbff",
+  "evaluation/unified/run_u3_04_v1.py": "9d66019e9b4c345868aa234591053f532fd5fb746af30e25c8255322e656f053",
+  "evaluation/unified/u3_04_io_harness.py": "69d52474a095c2d1e0131e8fc3c5a194e64d5ca41df9aed4c5b9a3134381bcc9",
+  "evaluation/unified/u3_04_build_overlay.py": "3cffe344d62dfe3946769e746a2ec1aaa250d00801ec87e7fba0ccccc0d87eec",
+  "evaluation/unified/u3_04/io_bootstrap/u3_04_io_observer.py": "74bbb068e1322abcd13e5f8825ddf74847c65d8030c4895435fe3ad3d34f31c2",
+  "evaluation/unified/u3_04/io_bootstrap/sitecustomize.py": "86c01b3f33eae98df7c9df6e04bcc790a5bd4de5349b21ed7cc77ba3555a327e",
+  "tests/test_u3_04_scoring.py": "9712c44e23547f351adec6a32c79d54c8b1db15c5ab049b66f8526b75049ecae",
+  "tests/test_u3_04_io_evidence.py": "58ae0834eed63474d7fbb8c562a5f1b3412c15409813704988e57ee97ca7b817",
+  "tests/test_u3_04_category_override.py": "db114ec686127d1bc8ec54b19a32a88a2d1134bd6cc7e77b3b600c1980c72a72",
+  "tests/test_u3_04_rt09_knowledge.py": "4927df1a49d0412e09b5154ea34f00c2a47f608805aa566497e32159eebb121f",
+  "output/u3_04/formal_v6/run_manifest.json": "2383d92d17eaa7d8117d6d91b1e9ffc50e086d0b682e966600d86630e9146246",
+  "output/u3_04/formal_v6/score_summary_u3_04.json": "3c921a83791948c3601b20d1daf053597979121463fbf011ad76c4554cd3e288",
+  "output/u3_04/formal_v6/case_U1B-RT-09.json": "42a5aef641badbafe749cc7aba232cdc5c03f8c5f9561e5d9b5a18ef2ebe71b0",
+  "output/u3_04/formal_v6/case_U1B-MT-03.json": "6d5df215b977bed45eae69dad7418d4887c883802a124b6fc26a338bf4f5848e",
+  "output/u3_04/formal_v6/io_positive_control.json": "448e8834521354e15ad267ba50498e1b9d70836194732f279a6ca19e6e6a505c",
+  "output/u3_04/formal_v6_freeze/source_bind_pre_run.json": "5415cdc8a67ca5dd8e7e39f515738c65ca08a738e957de732f05c6a3d0693455",
+  "output/u3_04/formal_v5/case_U1B-MT-03.json": "7a57c3c326a1df0a6ad32f28af98cb2572141ba58c9e2ee90240e4f6ccfdda94",
+  "docs/implementation/U3-04/evidence_manifest.json": "121e387d44f5d2a6690f362e2e7d36499e07389392fbaa48190aa1ff7a931610",
+  "docs/implementation/U3-04/formal_v2/io_positive_control.json": "870230d1153ecbefa2a2ce70e09aaddc1ba83bd680d0fafd505358293d60f14b",
+  "docs/implementation/U3-04/unittest_all_final_v6.log": "2f71143dfbf0b417e4d6fc550d54a958c10f6167d733c995366c498aa1427e67",
+  "Temp/u3_root/check_u3_04_observer_startup.py": "b5a79045fe02bf9138fcd8c4e01b1f9e2200eb586be4f68461d09864135f8cd3",
+  "Temp/u3_root/check_u3_04_io_classifier.py": "aac7d62e134369c1113e4759a2a48bbc256ec00247841cb2982e051824f846d5",
+  "Temp/u3_root/check_u3_04_historical_cli.py": "366a0c7f7d68ab9ee2c8ede3b43696942d981d18062081b94666debf428e845b",
+  "Temp/u3_root/u3_04_observer_startup_20261213T111213/result.json": "8a62091c4dbd5e5a67e9d20fc47c57da65b7a194c7a2469e0095d82d411e6a1b",
+  "Temp/u3_root/u3_04_classifier_20261213T111213.json": "d1ea173daf9f4f5c35c7fdef7fd83234bbc0127b9c0ef8468d52680ab4881667",
+  "Temp/u3_root/u3_04_historical_cli_20261213T111214/result.json": "3de9ae044345832d98a16c19478b74cac1163f401a595083ca1b48356d956c8b",
+  "Temp/u3_review/U3-04/review1/independent_doris_u304.py": "8a29134a3c8e2933234481feab84d5764c318645e0576550be3dbbec9045d4e4",
+  "Temp/u3_review/U3-04/review1/independent_doris_u304.json": "a5d88cff3b7c464a511b2789464a7d2a2a37d4c51817d78539a10521ba7c683a",
+  "Temp/u3_review/U3-04/review1/unittest_rerun.log": "8c766afe43dcdb6f8c929d6d1f7ed2f15bd5f0528554b8ae3995e07bb8a75949"
+ }
+}

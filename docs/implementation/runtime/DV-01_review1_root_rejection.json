@@ -1,0 +1,51 @@
+{
+  "stage": "DV-01",
+  "adopted_at": "2026-12-13T13:28:07+08:00",
+  "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+  "producer_actual_closed_turn": 14,
+  "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+  "reviewer_actual_closed_turn": 8,
+  "review": "docs/implementation/reviews/DV-01-review-1.json",
+  "review_sha256": "0c6f4689fe3002c6907bbb4755aed832f7dbd8051dacce0f0f080d1e6a2fd73d",
+  "verdict": "fail",
+  "blocking_findings": [
+    {
+      "id": "DV-01-BLOCK-1",
+      "title": "候选库命名约定与现有派生机制不符（dv16/任意 _rNN）",
+      "detail": "design_proposal.json 规则 C 称『commerce_dw_cand_g{dv16}_r01，dv 前 16 位』并允许任意 _rNN 递增；现有机制为 dv[:12]（gb1bc516f5a49_r01、gd6028d621936）且代次仅由 CAND_DB_RE（base/_r01）+ derive_generation_db(dv,gen) 枚举产生。按草案实现将生成白名单/派生校验拒绝的库名。",
+      "required_fix": "订正提案为 dv[:12] + derive_generation_db(dv,gen) 枚举代次；新代次需求（如需 _r02）先经 root 扩展 CAND_DB_RE/derive_generation_db，不得自行放宽"
+    },
+    {
+      "id": "DV-01-BLOCK-2",
+      "title": "identity 固定路径哈希与『版本化新增实现』要求未闭环",
+      "detail": "identity_d06.py 按固定路径哈希 etl/d06_transform_dq.py 与 ddl_commerce_dw.sql；旧文件处于历史完整性门禁，DWD 修正必须落在版本化新增实现文件。提案规则 A 的『落在 transform 源码/DDL 模板』未区分原位编辑（不可实施）与新增文件，规则 B 未说明 compute_data_version 与 d06_release 的 identity_inputs 强校验如何适配新文件路径。",
+      "required_fix": "提案须明确：新增版本化 transform/DDL 实现文件；identity 模块以显式适配（新增输入或参数化路径）纳入新文件语义哈希；d06_release 验证链对新实现的覆盖方式；原门禁文件零改动"
+    },
+    {
+      "id": "DV-01-BLOCK-3",
+      "title": "候选阶段 M4 视图隔离读取机制未闭环",
+      "detail": "视图安装有 {TARGET_DB} 模板，但查询模板硬编码 commerce_dw.m4_v_order_scope 且 m4_doris_client APP_DB 固定 commerce_dw；候选视图落候选库后现有客户端无法按提案进行候选注册表+对账。提案称『registry_dir 指向候选副本』只解决注册表，不解决查询路径。",
+      "required_fix": "提案须补客户端侧隔离方案：候选 registry_dir + 仅测试/构建进程的显式候选 APP_DB 覆盖（或查询模板参数化），生产客户端与 allowlist 语义不变；并把查询模板的 commerce_dw 硬编码列为受控改造项"
+    }
+  ],
+  "stopped_manifest_sha256": "d01f32e75b60bae2d60a7d151287cf0098b07b5762327202cb15b7b059abb129",
+  "verified_fingerprints": 11,
+  "baseline": {
+    "pass": true,
+    "protected_files": 645,
+    "strict_legacy_bindings": 11342,
+    "managed_source_paths": 12,
+    "approved_stages": [
+      "U3-01",
+      "U3-02",
+      "U3-03",
+      "U3-04"
+    ],
+    "current_stage": "U3-04",
+    "review_fingerprints_current": 207,
+    "review_fingerprints_preserved_in_authorized_archives": 13
+  },
+  "scope": "Live Doris read-only score audit and successor DataVersion design",
+  "candidate_built": false,
+  "candidate_activated": false
+}

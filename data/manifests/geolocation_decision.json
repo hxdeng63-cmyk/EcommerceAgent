@@ -1,0 +1,114 @@
+{
+ "generated_at": "2026-12-03T15:14:01+08:00",
+ "candidates": {
+  "complete_csv": {
+   "file": "big_data\\olist_geolocation_dataset.csv",
+   "bytes": 61273883,
+   "sha256": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+   "logical_rows": 1000163,
+   "sequence_hash_row_md5_concat": "f681e2334b392fba35f60292363060e2efdea6a7c2e5a3b44a82021e5dc17c71"
+  },
+  "five_parts": {
+   "files": [
+    {
+     "file": "big_data\\olist_geolocation_dataset_part1.csv",
+     "bytes": 12011185,
+     "sha256": "2b063de35fdb8dbc5990aa3c7757ea4cbcb7a2ac1598b63260f2c9c9fb5f18b1"
+    },
+    {
+     "file": "big_data\\olist_geolocation_dataset_part2.csv",
+     "bytes": 12318354,
+     "sha256": "3c7cdb4f2eaf9cf8b1864c95d4ecae2019a9b4788a6daa54626b36d7bbecca55"
+    },
+    {
+     "file": "big_data\\olist_geolocation_dataset_part3.csv",
+     "bytes": 12599219,
+     "sha256": "a70350619f10128ff6713a543841409b9facc2b51e407237b7025b6fc4013880"
+    },
+    {
+     "file": "big_data\\olist_geolocation_dataset_part4.csv",
+     "bytes": 12112098,
+     "sha256": "91d9311e0aecb1d9e65366f34c699ddc5f22f3f309799d3a114dbbad167e2be8"
+    },
+    {
+     "file": "big_data\\olist_geolocation_dataset_part5.csv",
+     "bytes": 12233447,
+     "sha256": "bd27a0405a116c083323d560b3352186fab0f33bde490133d8d85f9292324287"
+    }
+   ],
+   "concat_logical_rows": 1000163,
+   "concat_sequence_hash_row_md5_concat": "f681e2334b392fba35f60292363060e2efdea6a7c2e5a3b44a82021e5dc17c71"
+  }
+ },
+ "content_relation": {
+  "order_sensitive_sequence_equal": true,
+  "row_count_equal": true,
+  "rows_only_in_complete": 0,
+  "rows_only_in_parts": 0,
+  "multiset_equal": true,
+  "method": "逐逻辑行 md5；顺序敏感=拼接序列 sha256；多重集合差=Counter 差值求和（不落盘任何行内容）"
+ },
+ "decision": {
+  "canonical_input": "complete_csv",
+  "canonical_file": "big_data\\olist_geolocation_dataset.csv",
+  "excluded": [
+   "big_data\\olist_geolocation_dataset_part1.csv",
+   "big_data\\olist_geolocation_dataset_part2.csv",
+   "big_data\\olist_geolocation_dataset_part3.csv",
+   "big_data\\olist_geolocation_dataset_part4.csv",
+   "big_data\\olist_geolocation_dataset_part5.csv"
+  ],
+  "excluded_reason": "五分片与完整 CSV 多重集合等价（或分片为其子集——见 content_relation 实测值）；选择唯一规范输入以防完整文件+分片重复导入叠加",
+  "completeness_proof": "分片集合差实测：complete 独有行=0，parts 独有行=0——选择 complete 不丢失内容；excluded 分片不进入任何后续导入",
+  "import_rule": "禁止 complete_csv 与分片同时导入；聚合仅基于 canonical_file"
+ },
+ "conflicts_profile": {
+  "profiled_file": "big_data\\olist_geolocation_dataset.csv",
+  "logical_rows": 1000163,
+  "zip_prefix_leading_zero_rows": 245733,
+  "zip_prefix_type": "字符串（保留前导零；csv 原样读取）",
+  "groups_zip_prefix_plus_state": 19023,
+  "groups_multi_city": 8554,
+  "groups_multi_coords": 17781,
+  "zips_spanning_multi_states": 8,
+  "zips_multi_state_samples": {
+   "02116": [
+    "RN",
+    "SP"
+   ],
+   "04011": [
+    "AC",
+    "SP"
+   ],
+   "21550": [
+    "AC",
+    "RJ"
+   ],
+   "23056": [
+    "AC",
+    "RJ"
+   ],
+   "72915": [
+    "DF",
+    "GO"
+   ]
+  },
+  "coords_outside_br_bounds": 31,
+  "bounds_used": "lat∈[-34,5], lng∈[-74,-32]（粗界，仅异常计数不剔除）",
+  "rows_per_group_median": 29,
+  "rows_per_group_max": 1146,
+  "proposal_zip_prefix_plus_state_dimension": {
+   "status": "建议（D03 不建表；D04/D05 采用本实测）",
+   "grain": "(geolocation_zip_code_prefix, geolocation_state)",
+   "coords": "组内去重坐标的稳健中心（median(lat), median(lng)）",
+   "city_rule": "组内出现次数最多的 city；并列取字典序最小（确定性规则）",
+   "unknown_conflicts": "未知/冲突组保留并标 flag（不丢弃、不静默合并）",
+   "linking_rule": "事实表一律经 zip_prefix+state 关联本维度；禁止原多对多地理表直连事实表",
+   "measured": {
+    "groups": 19023,
+    "multi_city_groups": 8554,
+    "multi_coord_groups": 17781
+   }
+  }
+ }
+}

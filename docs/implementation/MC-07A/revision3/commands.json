@@ -1,0 +1,18 @@
+{
+ "artifact": "commands",
+ "stage": "MC-07A/revision3",
+ "commands": [
+  {"id": "C1", "status": "existing_verified", "cmd": ".venv\\Scripts\\python.exe -X utf8 api\\unified_app.py --host 127.0.0.1 --port 8774", "note": "统一面启动（binding fail-closed；本轮未启动）；健康=GET /healthz（router:190 已核）", "rollback": "停自有实例（8772/Doris/RAGFlow/DSH 不在允许面）"},
+  {"id": "C2", "status": "existing_verified", "cmd": "GET http://127.0.0.1:8774/healthz", "note": "真实健康路径", "rollback": "无"},
+  {"id": "C3", "status": "existing_verified", "cmd": ".venv\\Scripts\\python.exe -X utf8 services\\commerce_metric_expansion\\cli.py --metric m05_payment_value_sum --start 2017-06-01 --end 2017-07-01 --group scalar --profile v4", "note": "候选 CLI（--help 实测）——期望值锚", "rollback": "无"},
+  {"id": "C4", "status": "planned", "cmd": ".venv\\Scripts\\python.exe -X utf8 services\\commerce_metric_expansion\\cli.py --metric m19_theme_share --start 2017-06-01 --end 2017-07-01 --group month --profile v5", "note": "M19 v5 CLI（T3 验收）", "rollback": "无（只读）"},
+  {"id": "C5", "status": "planned", "cmd": "GET http://127.0.0.1:8774/api/unified/metrics?profile=v5&group=scalar", "note": "20 卡数据面（新只读路由）", "rollback": "router 单点回退"},
+  {"id": "C6", "status": "planned", "cmd": "POST http://127.0.0.1:8774/api/unified/ask {\"query\":\"M19 六月投诉主题占比\",\"capability\":\"commerce\"}", "note": "默认 chat 20/20 验收：Router→metric graph→bridge→后端；FactRef/guard 投影入回复（联调进程执行）", "rollback": "adapter 装配回退（字节见证）"},
+  {"id": "C7", "status": "planned", "cmd": ".venv\\Scripts\\python.exe -m unittest tests.commerce_metric_expansion.test_m19_query tests.commerce_metric_expansion.test_core8_cand_equivalence tests.test_metric_chain_integration -q", "note": "本批新测试（含取消/恢复/数值失败路径）", "rollback": "无"},
+  {"id": "C8", "status": "planned", "cmd": ".venv\\Scripts\\python.exe -m unittest discover -s tests\\commerce_metric_expansion -t . -q", "note": "变更面局部回归（完整 48 留 M6/知识集成发布候选）", "rollback": "无"}
+ ],
+ "session_version_pinning": "旧 conversation（已有 commerce 任务）按原 planner 链路由（Router 委托路径）——行为不变；新 metric 意图仅新契约路径；持久任务/取消/观察协议沿用 run_commerce_graph",
+ "switch_and_rollback": "受控默认切换=adapter 装配点单点（MetricPlannerRouter 包装与否）；回退=恢复 adapter/runtime/fact_guard 三受管源字节见证+移除新模块；8772 基线全程不动（pid 33352）",
+ "kb_joint_qa": "知识联合问答冒烟沿 CommerceKnowledge.query('method'…)（现状 b1bc 锚方法论层——映射待 root 批）；数值层全 514",
+ "failure_policy": "任一验收 fail 保留证据停写报 root"
+}

@@ -1,0 +1,11 @@
+继续同一原生 DSH-pro，预期本会话actual3，provider=yijing/model=glm-5.3。原Flash actual14首审fail，原件 docs/implementation/reviews/DV-04-review-1.json（SHA256=74e024240d9c13be9195deee219082b263dcba1eb20b3648834d2f07bb41326f）及root核验 docs/implementation/runtime/DV-04_review1_root_rejection.json。不要换审查者，不规避fail，不改原报告/审批。你与他人共享仓库，禁止回滚他人变更。
+
+这轮仅修复DNS治理和据实补充报告，不改已冻结dv04_*/release_ext.py/tests与任何仓库/KB物料；已核53测试、双绑定真实查询、生产CLI实现证据复用，源码未变不重跑。原199项停写清单 docs/implementation/runtime/DV-04_stopped_manifest.json（6f87da89b7ca4df8630d34b41252dc550e77210097824f52bc9a848e448773c8）及全部原件保留当前字节。新脚本Temp/dv_author/DV-04/revision5/**，新报告/更正说明docs/implementation/DV-04/revision5/**，报告真实actual_turn=3。
+
+1. 准确更正『revision2已签模块』等表述：DV-04至今未获任何root完整签收，复用依据是冻结SHA和本轮独立核验；旧报告不改，以addendum逐处定位更正。区分代码/读者核验通过与完整切换前提未闭合，不能在blocking_findings里又称不阻断。
+2. 先收窄你上轮对Mihomo全局default-nameserver/nameserver的修改：首选从备份原始配置166cd818…恢复原有全局DNS语义，再用nameserver-policy/精确fake-ip-filter等真实支持的按域方案，仅api.siliconflow.cn及经证实的同域搜索别名改变解析，不禁用SSRF、不改全局代理mode/TUN/其它域名上游。配置完整备份只放ignored私有位置，禁止输出凭据/授权头/整个配置。先读取实际接口/配置支持并校验，再备份→最小热加载→验证→失败回退到可用态；任何失败时检索不得失去已验证hosts回落。
+3. 容器侧根因排他性尚不足：Flash C7也承认未区分Docker VM解析器/宿主缓存/搜索域等因素，不能把『必须重启Mihomo』当已证事实。进行最小定点鉴别：比较容器原始DNS查询与getent（区分hosts）、直接查询现有Mihomo DNS监听路径/系统转发路径/实际qname与TTL，以已有fakeip-flush后新IP证据为参考；允许备份后短暂移除本域hosts条目作A/B真实调用，失败立即恢复。不得清空系统所有DNS或大范围改网络；不重启/停止任何服务，不写生产Doris/active/GRANT，不重嵌、不换模型/向量、不改dataset。
+4. 若定位到可逆的精确域名策略、单容器解析路径或持久配置源问题，允许在该域/该项目依赖的最小范围内修正；持久性必须基于实际Verge配置生成来源/配置持久机制，不以可被再生成覆盖的运行时yaml冒称持久。恢复全局上游语义，并用至少两个对照域证明其原先路径仍保留。不得擅自重启内核；若确需重启，给出已排除/未排除项、确切失败证据和可审的最小动作/中断影响/备份恢复与验收命令，保留blocker，不向用户索要宽泛重新授权。
+5. 成功标准：不依赖固定ALB IP hosts条目，容器实际查询得到合法公网地址且真实M4/KB retrieval成功（来源ID、相似度、版本），精确域名配置有不会被Verge重新生成覆盖的依据或可复核机制；恢复/失败回退路径可用。若不能达到，诚实保留阻断与可用回落，勿改边界自称通过。
+
+停写后生成evidence_manifest并逐项hash验证；只对这轮变化测试，无源码变化不跑53或48例，不重新发布/回退演练库，不动原199冻结文件。原Flash实际15回合将只评这轮整改与差异，其余首审已核结果复用。

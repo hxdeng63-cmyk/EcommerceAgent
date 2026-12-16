@@ -1,0 +1,17 @@
+{
+  "name": "dsh_session_prompt",
+  "arguments": {
+    "session": "session-82c25d25-4600-4dba-af08-0bef6fad90ec",
+    "task": "继续完整D06，turn42已结束且root已读真实机器结果：DQ01-07报告7/7、DQ10 pending、publish blocked。进入剩余功能代码闭环，本回合以代码实现/有意义的隔离回归为重点，结束ready_for_next_work；root之后继续冻结代码的最终真实批次与发布恢复验收，当前不请审、不进入D07。你不是唯一参与者，不撤销他人改动；仍只改本阶段etl/warehouse-dq/tests和D06证据，不改reviews/global/已批源/5个既有M文件。\n1. 先修版本绑定断点：现在transform第25–40行按mtime找最近manifest并用旧DB覆盖当前candidate_db，且DV仍是当前代码的值，这是不允许的“旧物理数据+新身份”混用。去掉mtime权威选择。传入明确完整manifest路径/ID并验证db、data_version、九源hash、当前完整语义代码/契约hash全一致；不一致立即拒绝、不能隐式改DB来省重载。冻结后新版本目标应真实重载，旧试跑标superseded保留。若拆raw input与output snapshot identity，必须明确两版映射并验证新输出版本实际物理对象，不可仅改显示DV。\n2. 完整9个metric_id逐项实际数值对账。另一个只读pro已定位批准事实并核对9文件hash：docs/implementation/runtime/D06_D04_oracle_map.json/.md（非新Doris审批），用其文件/JSON定位检查全部当前oracle。除了m01/m02/m04/monthly/M10，M11需按注册粒度逐类别金额/贡献对账（非仅类别名集合），M13需6534/96470、率0.0677与排除8/0/0核对，M15与x01需各自值+98673订单/99224评价行粒度分列。root纠正上一提示用词：缺失8是order_delivered_customer_date，预计日期缺失0，按registry任一必要日期缺失规则，证据 runtime/D06_m13_guidance_correction.json。不要据root之前“缺失预计日期”字样改已批口径。\n3. 实现真正DQ10：同一冻结快照loader重跑不清表且原label状态skip、transform未active时重跑，23分层对象行数/键/关键金额/指标的稳定可复现摘要前后一致（排除时间/run_id等审计字段）；结果全相等才通过。geo按实际column type做精确/有明确浮点规范的多重集比较，记录规范/差异明细，不能把norm9两组差异直接忽略。源分片保序另以转换/源证明。身份/源漂移/同语义测试要真的跑小fixture并明确非业务数据。\n4. 实现5稳定视图发布/回退代码（例如etl/d06_release.py）：候选只在全部必需DQ+9指标对账通过且当前版本hash匹配后可发布；维护gate先关闭，持久journal保存实际旧5视图定义/hash、旧active完整指针/物理目标，逐对象切换成功后最后更新active_data_version并open；任一步失败恢复全部旧定义和指针，不宣称跨对象原子。首发无旧active时失败入口保持closed。进程重启若遇半切换/journal未收敛应fail-closed，并有恢复命令；D07客户端以后读取同一gate/版本映射。仅4/5个views表面指新版本但其下游仍旧库不算成功，整个依赖图必须版本一致。原commerce_dw base/6探针保留，候选库拒active重建。\n5. 给真实演练可用的控制参数：新干净派生目标fail-at3→真实只有前3块提交的partial状态→相同label/目标恢复；不能在全载目标上中断3个skip冒称partial。冻结最终代码后先在空新目标做partial，再恢复/重跑/转换，不需要为制造新代次刻意改注释。发布回退可用同源明确rehearsal物理generation/候选（数据不伪造；逻辑data_version与物理generation分列），稳定可解释命名，禁止随机label盲目重导。失败注入只影响本次子进程/自有对象，别停Doris/17服务。可先用mock验证控制状态机，本回合没跑真实演练就明确pending，下一回合root将派真实验收。\n6. 新release/版本语义模块与配置纳入identity明确版本化清单（自身文件hash安全可算，dv不写源），不能遗漏发布版本绑定；测试变化可做校验元数据，不必不断当业务语义盐制造新DB。静态DDL模板hash不混渲染版本自引用。凭据/路径/时间/run_id仍排除。保留安全stdin/tmpfs/curl硬超时/精确清理/脱敏；49项回归真正隔离无业务I/O；解释器固定项目venv。\n7. 完成功能代码后更新d06_progress：实际命令、代码hash、测试结果、所有剩余真实验收，不能旧结果继续自称current；现在execution_report顶层ready_for_review是过时状态，改为in_progress，最终完整验收后才再ready_for_review。当前d06_results可明确partial/provisional，不把尚未运行的新代码结果冒称实测。\n本回合代码闭环后结束，root再续最终冻结完整装载/恢复/DQ10/geo/5views发布回退/RSS/最终报告与独立flash。原全部D06目标不减少。",
+    "wait_seconds": 120,
+    "handoff": false
+  },
+  "timeout_ms": 180000,
+  "output_fields": [
+    "sessionId",
+    "delivered",
+    "done",
+    "waitedSeconds",
+    "error"
+  ]
+}

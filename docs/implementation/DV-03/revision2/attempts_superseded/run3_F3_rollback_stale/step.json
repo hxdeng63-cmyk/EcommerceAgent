@@ -1,0 +1,172 @@
+{
+ "step": "F3_rollback",
+ "note": "回退到旧物理库（无 rep_review_score_max）：别名恢复旧列名；8 视图+7 文件+pointer 还原；门关核验；旧绑定可读",
+ "at": "2026-12-13T14:43:44Z",
+ "gate": {
+  "gate_state": "open",
+  "reason": "rolled_back",
+  "updated_at": "2026-12-13T22:43:43+08:00",
+  "epoch": 17
+ },
+ "pointer": {
+  "active_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+  "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+  "mode": "rehearsal",
+  "note": "revision2 最终起点 = 当前 active 绑定（按生产 live 定义重建；生产已核实未变）"
+ },
+ "result": {
+  "pre": {
+   "ownership_ok": true,
+   "all_views_old": true,
+   "gate": "open",
+   "pointer": "commerce_dw_cand_gb1bc516f5a49_r01",
+   "journal": null,
+   "diag_via_rehearsal_view(old→active)": {
+    "rows": 99441,
+    "d04_vs_max_diff": 113,
+    "bad_d04_good_max": 57,
+    "bad_max_good_d04": 0,
+    "d04_lower": 113,
+    "d04_higher": 0
+   }
+  },
+  "source_sha_before": {
+   "etl/dwd_rep_d04/release_ext.py": "30edae9bbdda2519f586ee0db50ee5e43b2e9648b68c4aa56b69021485804905",
+   "tests/etl/test_dv03_release_ext.py": "8e25d8a5d6f16f99e44ea77619acaa3d60fff408d9a711753214b55ecdf9fc74"
+  },
+  "F1_gate_close_injected": "INJECTED fail_after gate_close",
+  "F1_read_while_closed": "REFUSED(GATE_NOT_OPEN)",
+  "F1_publish": {
+   "status": "released",
+   "epoch": 16,
+   "bindings_ok": true,
+   "checks": {
+    "view:dws_sales_monthly": true,
+    "view:dws_logistics_monthly": true,
+    "view:v_order_logistics": true,
+    "view:ads_v_category_ranking": true,
+    "view:m4_v_order_scope": true,
+    "view:m4_v_category_member": true,
+    "view:m4_v_review_evidence": true,
+    "view:ads_v_category_monthly_d07": true,
+    "views_target": true,
+    "diag_alias_bound_correctly": true,
+    "derived_files_bound": true,
+    "index_800_content_sha_equal_active": true
+   },
+   "metrics_equal": true
+  },
+  "F1_diag_via_published_view": {
+   "rows": 99441,
+   "d04_vs_max_diff": 113,
+   "bad_d04_good_max": 57,
+   "bad_max_good_d04": 0,
+   "d04_lower": 113,
+   "d04_higher": 0
+  },
+  "F1_cand_dwd_rep_vs_d04_diff": 0,
+  "F1_published_alias_expr": "AS SELECT `internal`.`commerce_dw_cand_g514423729791`.`o`.`order_id` AS `order_id`, `internal`.`commerce_dw_cand_g514423729791`.`c`.`customer_state` AS `customer_state`, `internal`.`commerce_dw_cand_g",
+  "F1_plan_rewrite_stats": {
+   "target_refs": 3,
+   "old_candidate_refs_left": 0,
+   "main_meta_refs": 0,
+   "stable_view_refs": 0,
+   "diag_alias": {
+    "diag_alias_hits": 1,
+    "rewritten_to": "rep_review_score_max",
+    "kept_old_column": false
+   }
+  },
+  "F1_read_after_release": {
+   "ok": true,
+   "idx": [
+    99224,
+    800,
+    800
+   ],
+   "metrics_equal": true
+  },
+  "tampered_view_rows": 0,
+  "unknown_def_applied": true,
+  "unknown_def_classified": "unknown",
+  "recover_on_unknown": "UNEXPECTED: proceeded",
+  "rollback_on_unknown": "REFUSED: unknown live 定义，拒绝覆盖: ['m4_v_order_scope']",
+  "gate_after_unknown_refusal": "closed",
+  "read_after_unknown_refusal": "REFUSED(GATE_NOT_OPEN)",
+  "after_restore_recover": {
+   "status": "released_via_recover",
+   "epoch": 16,
+   "bindings_ok": true
+  },
+  "F2_old_diag": {
+   "rows": 99441,
+   "d04_vs_max_diff": 113,
+   "bad_d04_good_max": 57,
+   "bad_max_good_d04": 0,
+   "d04_lower": 113,
+   "d04_higher": 0
+  },
+  "F2_back_to_old_read_ok": true,
+  "F2_fault_injected": "INJECTED fail_after switch:m4_v_category_member",
+  "F2_after_fault": {
+   "state": "switching",
+   "epoch": 17,
+   "steps": [
+    "switch:dws_sales_monthly",
+    "switch:dws_logistics_monthly",
+    "switch:v_order_logistics",
+    "switch:ads_v_category_ranking",
+    "switch:m4_v_order_scope",
+    "switch:m4_v_category_member"
+   ],
+   "gate": "closed"
+  },
+  "F2_read_while_closed": "REFUSED(GATE_NOT_OPEN)",
+  "F2_recover": {
+   "status": "released_via_recover",
+   "epoch": 17,
+   "bindings_ok": true,
+   "metrics_equal": true
+  },
+  "F2_diag_via_published_view": {
+   "rows": 99441,
+   "d04_vs_max_diff": 113,
+   "bad_d04_good_max": 57,
+   "bad_max_good_d04": 0,
+   "d04_lower": 113,
+   "d04_higher": 0
+  },
+  "F2_cand_dwd_rep_vs_d04_diff": 0,
+  "F2_read_after_recover": {
+   "ok": true,
+   "idx": [
+    99224,
+    800,
+    800
+   ],
+   "metrics_equal": true
+  },
+  "F3_rollback": {
+   "status": "rolled_back",
+   "restored": 8,
+   "read_ok": true,
+   "idx": [
+    99224,
+    800,
+    800
+   ],
+   "metrics_equal": true,
+   "pointer": "commerce_dw_cand_gb1bc516f5a49_r01",
+   "rv_problems": [],
+   "alias_restored_to_old_column": true,
+   "diag_via_view_after_rollback": {
+    "rows": 99441,
+    "d04_vs_max_diff": 113,
+    "bad_d04_good_max": 57,
+    "bad_max_good_d04": 0,
+    "d04_lower": 113,
+    "d04_higher": 0
+   }
+  }
+ }
+}

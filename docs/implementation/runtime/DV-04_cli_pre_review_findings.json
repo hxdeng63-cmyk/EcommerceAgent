@@ -1,0 +1,33 @@
+{
+ "stage": "DV-04",
+ "artifact": "DV-04_cli_pre_review_findings",
+ "kind": "root_static_pre_review_not_flash",
+ "reviewer": "root（静态源码预检；非独立 Flash 审批）",
+ "recorded_at": "2026-12-14T03:15:00+08:00",
+ "recorded_by_producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "target_files": [
+  "etl/dwd_rep_d04/dv04_cli.py（revision2 冻结字节 sha=0b245c35a8f7216e8612fe4d28dc09a253b7c2c60abe2004fe71c83cbb1c5487）",
+  "etl/dwd_rep_d04/release_ext.py（revision2 冻结字节 sha=8aa265246d1a4cdf8ae14e5d1e605e69669f7fbb8a8fba898f26ada1fc5f8869）"
+ ],
+ "findings": [
+  {
+   "id": "DV-04-CLI-PRE-1",
+   "severity": "blocker_for_entry_completion",
+   "finding": "dv04_cli.cmd_publish 对 production 无条件拒绝；status/recover/rollback 的 argparse 没有 --mode，命令文档中 rollback --mode production 不可解析——生产命令入口不完整，不能宣称入口完成。",
+   "required": "实现与实际发布器（release_ext.Namespace.production）兼容的 preflight/status/publish/recover/rollback 生产路径；生产 namespace/文件路径固定并校验（commerce_dw + docs/implementation/D06 + REPO files_root）；setup 仍限自有演练库；默认只读，执行需显式 --execute；本回合不实际写生产。"
+  },
+  {
+   "id": "DV-04-CLI-PRE-2",
+   "severity": "toctou_write_boundary",
+   "finding": "publish 的 expected-active/plan-hash 在独立连接检查后才进入另一连接重新规划（CLI 检查连接关闭后 RX.cmd_publish 重新 connect/plan）——校验与写入不在同一计划/连接边界。recover/rollback 无操作特定 epoch/目标/计划或 journal 身份校验，仅 --execute 即任意恢复。",
+   "required": "把关键计划与活动版本校验绑定到真正写边界（同一计划/连接/操作锁或等效）；recover/rollback 校验操作特定 epoch/目标/journal 身份，禁止错误 namespace、过期 ABA 与混 journal。"
+  },
+  {
+   "id": "DV-04-CLI-PRE-3",
+   "severity": "audit_gap",
+   "finding": "旧 D06 journal 与扩展 journal 共存的读门未审计；生产命令计划消费现有已发布态、旧字节备份/回退与开门条件完整性未证明；库内 index map 旧内容身份与新发布身份的读者兼容未闭环。",
+   "required": "审计两 journal 共存读门；证明生产命令计划可消费现有已发布态；补齐旧字节备份/回退/开门条件；确认 index map 内容身份与新发布身份经真实读者兼容（复用 revision3 实际检索证据，源/版本变动才补复验）。"
+  }
+ ],
+ "disposition": "由本会话 DV-04 revision4 修复并测试（见 docs/implementation/DV-04/revision4/execution_report.json）；本文件仅记录 root 预检结论，不构成独立审批。"
+}

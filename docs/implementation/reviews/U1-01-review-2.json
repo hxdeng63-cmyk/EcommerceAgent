@@ -1,0 +1,169 @@
+{
+ "review_id": "U1-01-review-2",
+ "verdict": "pass",
+ "stage": "U1-01",
+ "review_scope": "U1-01 stage gate only (real bridge, ID traceability, global concurrency/FIFO/dedup-isolation, no persistence bypass, ownership). N1-N4/N6 production budget/policy stay U1-02; full FactRef guard U1-04; multi-turn restart continuation U1-03. No future-stage pre-approval.",
+ "review_kind": "re-record after root record gate rejection (FP-TYPE + TREE-COVERAGE); A4 report/production/real evidence unchanged; no new executor turn required; technical pass of review-1 remains a documented independent finding, not retroactively released",
+ "reviewer_session": "session-39801f0a-6649-41a9-829c-9761c8871f5c",
+ "reviewer_tier": "flash",
+ "actual_review_turn": 7,
+ "turn_boundary_evidence": "turnBoundary={openTurnStartSeq=1125, lastTurn=7} (measured)",
+ "execution_session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+ "execution_closed_turn": 4,
+ "execution_report": "docs/implementation/U1-01/execution_report.json",
+ "execution_report_sha256": "ffb3d39eba977d2e5ea781a3364abad5ff9874bc12862800ae3f03f613628c0e",
+ "execution_report_bytes": 17881,
+ "report_revision": "rev2 (unchanged since review-1; byte re-verified this turn)",
+ "prior_attempt_record": {
+  "U1-01-review-1": {
+   "reviewer_verdict": "pass (documented independent technical finding)",
+   "reviewer_session": "session-39801f0a-6649-41a9-829c-9761c8871f5c",
+   "reviewer_turn": 6,
+   "archive_sha256": "1d57d6ae94d8cb3a94ec6452aba16b43796b9375af80da310ffee7981893900c",
+   "root_verdict": "rejected_record",
+   "root_rejection_file": "docs/implementation/runtime/u1_review_record_rejections/U1-01_review_1/root_rejection.json",
+   "root_rejection_sha256": "133afdec984301d213c7488b9f269753c2d3828d99431ad3c59a2b59fdb879b9",
+   "rejection_findings": [
+    "ROOT-U1-01-REVIEW-FP-TYPE: fingerprints contained explanatory note entries instead of path->64hex only",
+    "ROOT-U1-01-REVIEW-TREE-COVERAGE: 24 of 26 verified real-tree files were absent from direct fingerprints"
+   ],
+   "fix_status_this_review": [
+    "FP-TYPE fixed: fingerprints is now a pure path->64hex map built programmatically from fresh disk reads; explanations moved to review_kind/limitations/evidence fields",
+    "TREE-COVERAGE fixed: all 26 real-tree files (DB/charts/events/checkpoints/reports) now carry direct measured SHAs alongside all 21 changed_files paths"
+   ],
+   "both_facts_kept": "review-1 technical pass preserved as documented finding AND root record rejection preserved; review-1 bytes untouched; this review-2 supersedes as current complete review without retroactively releasing review-1"
+  }
+ },
+ "b1_b2_closure_reference": {
+  "note": "independently verified in turn6 by this same session; reused here by unchanged SHA without rerun",
+  "B1": "probe_b1_closure.py exit 0 (13 checks): pending future -> no release, same-conversation next not admitted, other-conversation legal 2/2, future done -> exactly one execution_settled release",
+  "B2": "probe_b2_durability.py exit 0 (17 checks): start-failure auto-persisted interruption w/o slot leak; mid-flight task_created->task_interrupted visible via get()-only polling with slot reclaimed; business-started compensation yields, no misfire, single closure release",
+  "evidence": "formal_review1/evidence/probe_b1_closure_result.json + probe_b2_durability_result.json (fingerprints bound below)"
+ },
+ "stage_gate": {
+  "real_bridge_success": "pass - unchanged since review-1: two real conversations each succeeded with own task ids and complete event chains; real v3 planner LLM + real Doris SQL per author evidence (not re-issued); report numbers cross-checked against frozen oracle 2018-06 without new SQL",
+  "id_traceability": "pass - links ownership to own conversation/turn/parent/capability_call; require_owned guards access",
+  "global_concurrency_fifo_dedup_isolation": "pass - independently reproduced turn6: capacity 2 enforced, FIFO held under pending future, settled release, cross-namespace isolation both directions (read-only SQLite)",
+  "no_persistence_bypass": "pass - create_or_reuse single authority; reuse dedup_existing zero new SQL (A and B)"
+ },
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  {
+   "id": "U1-01-R2-NF1",
+   "severity": "non_blocking_record",
+   "title": "denominator additive accounting",
+   "observation": "beyond the 2 verified-succeeded real executions there are 2 additional dispatched tasks interrupted by the probe process defect (disclosed in report invalid_note; evidence result JSON omits them)",
+   "statistics_limitation_declared": "THIS review limits verified real executions to the 2 evidence-complete runs (plus 1 archived A3 run hash-verifiable); the 2 interrupted dispatched tasks remain listed as interrupted/unknown - they are NOT counted as successes and NOT removed from disclosure",
+   "required_action": "next report revision adds additive task-level counters (dispatched_attempts_total=4: 2 verified succeeded + 2 interrupted-by-probe-defect unknown); keep disclosure, do not reclassify as business failures"
+  },
+  {
+   "id": "U1-01-R2-NF2",
+   "severity": "non_blocking_record",
+   "title": "INTERRUPTED_ON_STARTUP code reuse",
+   "observation": "frozen commerce_tx.mark_interrupted hard-codes INTERRUPTED_ON_STARTUP; dispatcher reuse covers both start-failure and mid-flight pool failure; code name can mislead about cause",
+   "mitigation_present": "real cause preserved in error_message_masked and task_interrupted event; frozen source NOT modified",
+   "required_action": "U1-05 must surface error_message_masked in API error payload; dedicated error code requires root-authorized source evolution"
+  },
+  {
+   "id": "U1-01-R2-NF3",
+   "severity": "non_blocking",
+   "title": "historical A3 (4 attempts/3 business successes) remains author self-report not independently verifiable; only ct_10420614167e4e4b archived and hash-verifiable; kept as reported history per evidence audit adoption"
+  }
+ ],
+ "verified_facts": [
+  "rev2 report byte re-verified unchanged at ffb3d39e (17881B); review-1 archive 1d57d6ae preserved byte-identical (both facts kept: technical pass documented, root record rejection recorded)",
+  "fingerprints rebuilt programmatically this turn: all 21 changed_files + all 26 real-tree files + anchors, each a fresh 64-hex disk measurement; no note entries inside the map",
+  "real-tree manifest bytes match disk (26/26) with per-file SHAs identical to manifest declarations",
+  "turn6 independent reproductions (B1 13 checks, B2 17 checks) reused by unchanged evidence SHA; no old fixture or business call re-run this turn",
+  "frozen U1-00 sources untouched: contract 7e4b re-measured; adoption 1e506be2 / freeze_manifest 55def0f6 re-measured unchanged",
+  "no U1-01 pointer with old bytes remains: pointer now equals this complete review (byte-identical, self-checked)"
+ ],
+ "fingerprints": {
+  "services/unified_dispatcher.py": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73",
+  "services/unified_commerce_adapter.py": "16237db3fcde7add4f5822bc12eb768c44ff297e567a97ad2f8c95fa0efd10f7",
+  "services/unified_tasks.py": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a",
+  "docs/implementation/U1-01/probes/probe_u1_01_core.py": "c9d86f860347b31763e6a79bb9971f8b47417f79a40c0a320b893b9f6b3524b2",
+  "docs/implementation/U1-01/probes/probe_u1_01_closure_control.py": "aae698b9a25209a3154e8f2cae2fea3085883e476ccc3dcef219df25bf1e4977",
+  "docs/implementation/U1-01/probes/probe_u1_01_real_two_conversations.py": "1fcab9698d908073fbc9f198d41a035b0e549a45f15a2dd0fd1c72ccc35ffd14",
+  "docs/implementation/U1-01/probes/probe_u1_01_real_bridge.py": "2d9912e495a2179475d18faafd0bdfe4fce5fb2ddb0c29cfc6de1d23809beea4",
+  "docs/implementation/U1-01/probes/evidence/core_result.rev2.json": "f799a9df2a19fbbd4460af7723044b2928b5f4ff92aaab7f07113b4f413273fb",
+  "docs/implementation/U1-01/probes/evidence/closure_control_result.json": "5aa488b4a3bf3aec886eaeb244683e458a1593d94c7a5accf1d9bf6772fbedf2",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/real_two_conversations_result.json": "7eba36cba1874ed038513d2d533a6740e67523b3ea830ecdab293a6da99b336a",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_c03ea043f7c3800992c3601b86311d41/tasks/ct_f87a8378269748fd/report.json": "de7b6788e30ab703a0517166877e3d55236ce2a320d6ea530804c51ac3634ad1",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_8bbd2e6647fbfaeb896378b21c1e6a11/tasks/ct_872a79049dbb4830/report.json": "8beb173714b25e8cab3c7fdcdf8bf2f3da7895118c4c4506e9aa7110760361f5",
+  "docs/implementation/U1-01/probes/evidence/core_result.json": "b342c5ae7c6b9a1ff662d02b81d41c1fd7af83376e2a85fd8adb252d87da5b59",
+  "docs/implementation/U1-01/probes/evidence/real_bridge_result.json": "626ae2bf5c353cf74758ef6d7bfc6cdc20dfcb1e6357739ed3f5663b7fca2a66",
+  "docs/implementation/U1-01/probes/evidence/real_bridge_artifacts/ct_10420614167e4e4b_report.json": "014a6ae7a66668650f5772b4574820b1e25f02ff1adf649747c0ef2502e250fe",
+  "docs/implementation/U1-01/execution_report.rev1.json": "9f5996a2cb435ce9de150c4b5ca75b140134a06661d435866f79fa276f267abd",
+  "docs/implementation/U1-01/execution_report.rev1.md": "456ca02d8013cebbad8aa9d9d96b0e6e9d4465a0f7ef9936f018c071d8c44cb7",
+  "docs/implementation/U1-01/execution_report.json": "ffb3d39eba977d2e5ea781a3364abad5ff9874bc12862800ae3f03f613628c0e",
+  "docs/implementation/U1-01/execution_report.md": "e851b97c6d699e10b7d8b1a09d13022b638090d6145c48c9a09e858e3625f548",
+  "docs/implementation/U1-01/execution_report.rev2.json": "ffb3d39eba977d2e5ea781a3364abad5ff9874bc12862800ae3f03f613628c0e",
+  "docs/implementation/U1-01/execution_report.rev2.md": "e851b97c6d699e10b7d8b1a09d13022b638090d6145c48c9a09e858e3625f548",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_8bbd2e6647fbfaeb896378b21c1e6a11/_system/commerce_events.sqlite": "4156a54f04ffc5f3c217d6472a58d0ff45d0aa45691f95b3703f1eaa015f03aa",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_8bbd2e6647fbfaeb896378b21c1e6a11/_system/commerce_tasks.sqlite": "41bed2fa32fb4075a5211df306de60f269a2a5eb0f12c693cddb033bcfa6febf",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_8bbd2e6647fbfaeb896378b21c1e6a11/_system/unified_links.sqlite": "66b0f00d6ca6fdd9607d8a100be47aad5a82b1eb8bb1f9e6fd0c492687e4f124",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_8bbd2e6647fbfaeb896378b21c1e6a11/tasks/ct_872a79049dbb4830/charts.json": "eaeea3ce4ada32b84bbf3a1132dff77e71ca3f90ea8b4526a4479b4e7ce4d078",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_8bbd2e6647fbfaeb896378b21c1e6a11/tasks/ct_872a79049dbb4830/checkpoint.sqlite": "4aaae31068ccea5da09904571b7f51e964bb24cf20435887edd16405431cd125",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_8bbd2e6647fbfaeb896378b21c1e6a11/tasks/ct_872a79049dbb4830/checkpoint_reopen.json": "9ae288a3a49b247720db92a4ee1f0478de7104a20af9f12cfb6a3f60be0e4338",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_8bbd2e6647fbfaeb896378b21c1e6a11/tasks/ct_872a79049dbb4830/decision.json": "7828bfc6b94d49075f3c4f90c2b44776d34d7cfd18ca4b116c4dbb5f8881c374",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_8bbd2e6647fbfaeb896378b21c1e6a11/tasks/ct_872a79049dbb4830/events.json": "a77089634dba3e52869a68c4939a54d04b54f5ca27c7d81dc9ca62181be69069",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_8bbd2e6647fbfaeb896378b21c1e6a11/tasks/ct_872a79049dbb4830/graph_structure.json": "cd6f6c099c56b1d0afb8f317874ad8653a5e6f0ab44176c6a5f565c1db5b3406",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_8bbd2e6647fbfaeb896378b21c1e6a11/tasks/ct_872a79049dbb4830/plan.json": "6f7f3cbd35d329bc6ef0d92fa5f1fc26e03dee05f96b8aee69ad5b0896867206",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_8bbd2e6647fbfaeb896378b21c1e6a11/tasks/ct_872a79049dbb4830/report.md": "1adcb71369b58a553dd70db214b1802a8d5fe98ec3156a899af4ce8d99d8d686",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_8bbd2e6647fbfaeb896378b21c1e6a11/tasks/ct_872a79049dbb4830/trace.json": "235908a3166ece6a54c16528490934228a2063cab5f72d96d0fa54aec3e08ea2",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_c03ea043f7c3800992c3601b86311d41/_system/commerce_events.sqlite": "bbaf36fc6b72027010dc5d75ec40c36c3fbc8fd4243677f2f181705644bcc598",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_c03ea043f7c3800992c3601b86311d41/_system/commerce_tasks.sqlite": "97f4423a82b6a4780420c585f7f38943abe2a8176b39bb38a7d33e7e0d8daa75",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_c03ea043f7c3800992c3601b86311d41/_system/unified_links.sqlite": "cc2956085f8b80cb58ccf396e28023dca91b93672a94b12a611e0b9ea896fb82",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_c03ea043f7c3800992c3601b86311d41/tasks/ct_f87a8378269748fd/charts.json": "498ca7c84a6b520debfbd1979b296d8eefcc4633a31ab1ac8f38c8266b529bde",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_c03ea043f7c3800992c3601b86311d41/tasks/ct_f87a8378269748fd/checkpoint.sqlite": "1189f4becc92b9fc1ba2eddbccaf044724d1e12a7802f1f424739f7ea69823ad",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_c03ea043f7c3800992c3601b86311d41/tasks/ct_f87a8378269748fd/checkpoint_reopen.json": "d23142e7c74a84a0364282350d415f4913fdb208245bfa64ff39082ecb21f943",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_c03ea043f7c3800992c3601b86311d41/tasks/ct_f87a8378269748fd/decision.json": "663100e759a14d0032ab14b516be1085957b593840662726cc211762a5a06c95",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_c03ea043f7c3800992c3601b86311d41/tasks/ct_f87a8378269748fd/events.json": "b9f86e544c4e45aa1665529769ce276bedde90604f6e918a29cb3218030b1d99",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_c03ea043f7c3800992c3601b86311d41/tasks/ct_f87a8378269748fd/graph_structure.json": "cd6f6c099c56b1d0afb8f317874ad8653a5e6f0ab44176c6a5f565c1db5b3406",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_c03ea043f7c3800992c3601b86311d41/tasks/ct_f87a8378269748fd/plan.json": "c688082540671434f580b743b8f594c8261ec2630f9b9cb026787708de87fbb9",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_c03ea043f7c3800992c3601b86311d41/tasks/ct_f87a8378269748fd/report.md": "4f8b1b4e8614ae55dfccdf09561f1ea05c45d2bd3240cdae2b105874bd776507",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_c03ea043f7c3800992c3601b86311d41/tasks/ct_f87a8378269748fd/trace.json": "60eaa779ad0903c6c8225940ce92647ab218a3a070c5133a9ec847829108f763",
+  "agent/unified/contract.py": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+  "services/commerce_worker.py": "7fcc463ecdf9d43dd6294dc0cef6e6ca8c6619986bc2d07ebfbb7ba36de854a1",
+  "services/commerce_tx.py": "b8a9d8e5d2cf90955909cbff95d2b1ed81729be6857350e6b081122fd5752ec9",
+  "services/commerce_tasks.py": "8b1c326e47b6e9e6d50bc59d26b8a2858eae1b1516d794fd6efd8e4e2a300aaf",
+  "docs/implementation/runtime/U1_case_freeze_adoption.json": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b",
+  "evaluation/unified/cases/freeze_manifest.json": "55def0f67d34be1d596fc33af032d860885cd0892e215cf2e446eea4861b22d3",
+  "docs/implementation/reviews/U1-01_pre_review-1.json": "ed622b717122670029622f149c3cf192539b1fc089b163b90ea5bfb8ff684a46",
+  "docs/implementation/runtime/U1-01_root_findings_disposition.json": "fe51003951d7e2fe7eeb49ff3a6feb9a694147e8ac19e81d589918365dcda2af",
+  "docs/implementation/runtime/U1-01_evidence_audit_adoption.json": "9feeaaf9d957097ed2dc1f5cb68b7f5dea84c4eb7aeb1474015d8fdfc951bcfe",
+  "docs/implementation/runtime/U1-01_repaired_report_root_observation.json": "78bd4b4073f2c95c846efd2ebd8d757e844d8bc39a1c22a0a30a2861ef711758",
+  "docs/implementation/runtime/u1_review_record_rejections/U1-01_review_1/root_rejection.json": "133afdec984301d213c7488b9f269753c2d3828d99431ad3c59a2b59fdb879b9",
+  "Temp/u1_support/U1-01/support_findings.json": "930aaf52a567c89c8078aea8da4d61a94f65b1f93524ea2768995c5cefadf842",
+  "Temp/u1_review_recovery/U1-01/formal_review1/evidence/turn6_bytes_and_tree.json": "cf662419167071180bad1090678782f58141322edfc028a4a6aa74172cd8d69d",
+  "Temp/u1_review_recovery/U1-01/formal_review1/evidence/real_tree_deep_verify.json": "84938a1cfa127f902b7c9c293705c4811ace07068ac0088b87f647ea72547a95",
+  "Temp/u1_review_recovery/U1-01/formal_review1/evidence/probe_b1_closure_result.json": "9a7890d152bb0113f23a71ee9cef0d19d14119b9dc3fd45a18933fe0300ae774",
+  "Temp/u1_review_recovery/U1-01/formal_review1/evidence/probe_b2_durability_result.json": "9a357da1ff60fd9be446211d08e782057d24f108e9b8faad7114244e9c370263",
+  "Temp/u1_review_recovery/U1-01/formal_review1/evidence/self_validation_turn6.json": "da503a5cc1bb9fe42afa76546eb435bf94f3c5481e6263b976e582a714f100b7",
+  "Temp/u1_review_recovery/U1-01/formal_review1/probe_b1_closure.py": "04a27100d4ce416c8f6fb8e5f0e0c0ee110eb23b452c1263d724b4918db36396",
+  "Temp/u1_review_recovery/U1-01/formal_review1/probe_b2_durability.py": "3afb0187413a83d2635685aac216873df687dcb1cefc17ef29898340b098a13c"
+ },
+ "independent_commands_and_results": [
+  {
+   "cmd": "(turn6 archived) probe_b1_closure.py / probe_b2_durability.py / verify_turn6_bytes.py / verify_real_tree_deep.py",
+   "exit": "0/0/0/0",
+   "result": "13 checks B1; 17 checks B2; 21 changed_files; 72 checks real tree - reused by unchanged SHA this turn"
+  },
+  {
+   "cmd": "this turn: programmatic fingerprints rebuild + byte re-verification of report/review-1/adoption/manifest",
+   "exit": 0,
+   "result": "zero drift; pure path->64hex map asserted via regex before write"
+  }
+ ],
+ "evidence_reused_by_sha_no_rerun": "core_result.json b342c5ae; core_result.rev2.json f799a9df; real_bridge_result.json 626ae2bf; old A3 artifact 014a6ae7; turn6 probe/verify evidence files (bound below); U1-00 chain evidence as archived",
+ "limitations": [
+  "U1-01 gate only; zero business LLM/SQL/RAG re-issued by reviewer; no U1-02+ pre-approval",
+  "statistics limitation declared: verified real executions = 2 evidence-complete (+1 archived A3); 2 probe-interrupted dispatched tasks stay disclosed as unknown, additive counters required next revision (NF1)",
+  "reviewer probes were process-local fixtures, explicitly labeled; no frozen-source edits; no global config changes",
+  "no HANDOFF/U1_checklist/u1_status fingerprints bound (per dispatch); final CLOSED/release decision remains with root"
+ ],
+ "review_outcome_note": "U1-01 stage gate passes (unchanged technical substance from review-1, now with gate-compliant record). U1-02+ each require root dispatch and independent approval. Root finish-review still required before next stage.",
+ "written_at_local": "2026-12-07T11:07:02+08:00",
+ "reviewer_closing": "Reviewer C - session-39801f0a-6649-41a9-829c-9761c8871f5c - flash - actual_review_turn=7 - writing stops, actual turn ends"
+}

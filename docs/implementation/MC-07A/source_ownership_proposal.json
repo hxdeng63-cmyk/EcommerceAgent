@@ -1,0 +1,27 @@
+{
+ "artifact": "source_ownership_proposal",
+ "stage": "MC-07A",
+ "statement": "拟改/拟增文件清单与当前 SHA——root 归档授权后下一实施回合（Pro25）方可动手；本文件不构成修改权限",
+ "classification_legend": {"protected645": "原 645 保护——不直接改", "managed12": "现有受管理 12 源——走既有演进路径（root 归档旧字节见证）", "new_batch": "本批新增", "frozen_witness": "需字节见证后演进"},
+ "evolve_existing": [
+  {"path": "services/commerce_metric_expansion/engine.py", "class": "managed12+protected645 内受管演进", "necessity": "M19 分发到 m19_query（白名单 metric id）+core8 新增 8 条 SQL 注册——SELECT-only 守卫/日历校验/参数白名单零弱化", "witness_required": true},
+  {"path": "services/commerce_metric_expansion/catalog.py", "class": "managed12 演进", "necessity": "v5 profile=core8+11+M19 全 20（v1-v4 字节不动）", "witness_required": true},
+  {"path": "services/commerce_metric_expansion/cli.py", "class": "managed12 演进", "necessity": "--profile v5+M19 metric id+--group；默认仍只读", "witness_required": true},
+  {"path": "api/unified_router.py", "class": "统一面受管源（U1 冻结链）", "necessity": "受控最小接线：20 指标查询路由/指标卡——若可则改为新增 adapter 承载，router 仅加一条委托路由（实施批定，二选一呈 root）", "witness_required": true},
+  {"path": "tests/commerce_metric_expansion/__init__.py 或现有测试组织", "class": "测试", "necessity": "仅当新增测试模块需要注册——不改旧 67 断言", "witness_required": false}
+ ],
+ "new_files": [
+  "services/commerce_metric_expansion/m19_query.py（M19 运行查询：绑定校验+S1-S4+溯源；纯查询无写面）",
+  "services/commerce_metric_expansion/core8_legacy_sql.py（core8 新 DW 等价 SQL——从 8772 cohort v3 口径对齐 ch7 合同重写；含等价映射注释）",
+  "services/unified_metric_surface.py（统一面 20 指标适配层：engine 调用→统一结果契约→指标卡/SQL 溯源投影；优先新增 adapter 而非改 router 核心）",
+  "config/metrics/commerce_metric_expansion_v5.json（v5 catalog：20 指标注册含 M19 绑定 tuple 引用）",
+  "tests/commerce_metric_expansion/test_m19_query.py（绑定负向/空集/多标签/月分母/溯源）",
+  "tests/commerce_metric_expansion/test_core8_equivalence.py（core8 新旧值等价回归）",
+  "tests/test_unified_metric_surface.py（20 项路由/结果契约/溯源字段——业务与错误边界，非镜像实现）",
+  "docs/implementation/MC-07B/**（实施批报告）",
+  "Temp/mc_author/MC-07B/**（实施批证据）"
+ ],
+ "do_not_touch": ["原 645 保护清单其余文件", "旧 67 测试断言", "commerce_metrics_v1.json（20 指标 spec 权威——只读）", "m19_complaint_rules_v2.json（2127d8d5…）/m19_implementation_contract_v1.json（2729b705…）", "四版 catalog v1-v4 字节", "8772 cohort v3（scripts/smoke/commerce_api_serve_cohort_v3.py+services/commerce_production_v3.py——回退基线不改）", "全部历史审批/reviews/冻结工件/Temp 既有证据"],
+ "current_sha_note": "实施批开工前由 root 重新实算各演进文件当前 SHA 归档（本清单文件在实施时点重算，避免本计划文件自身成为陈旧指纹源）",
+ "governance": "治理/签名门禁归 root；不通过改断言/批准文件放行；本批新增代码纳入完整代码 SHA 绑定（沿 MC-06A 惯例）"
+}

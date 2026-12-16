@@ -1,0 +1,86 @@
+{
+ "stage": "MC-06A",
+ "revision": 4,
+ "title": "MC-06A revision4：review-2 唯一阻断 BLOCK-4（首次建库 bootstrap）修复",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 20,
+  "basis": "本会话第 20 个实际回合（…MC-06A=17-19；本轮=20）。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "gate": {
+  "review2_fail": "docs/implementation/reviews/MC-06A-review-2.json（2c516849… 复验一致——BLOCK-1/2/3 已确认关闭；Flash29 独立 JSON 规则匹配器复得完整 rowset hash 相等）",
+  "root_rejection": "docs/implementation/runtime/MC-06A_review2_root_rejection.json（7c9069df…——82 冻结/43 指纹/保护链已核）",
+  "source_authorization": "docs/implementation/runtime/MC-06A_revision4_source/manifest.json（f0f97dde…——两源演进授权+本轮新增模块纳入代码 SHA）",
+  "cold_probe": "Temp/mc_root/MC-06A_cold_metadata_probe.json（369706e5…——派生库不存在+1105 Unknown database 实证）",
+  "independent_rowset": "Temp/mc_review/MC-06A/review2/independent_r3_verify.json（4b0efa58…——独立完整行集 hash 17979475… 相等）"
+ },
+ "block4_fix": {
+  "root_cause": "_observed_txn_status 向不存在派生库发 SHOW TRANSACTION 抛 1105（errCode=2 Unknown database <derived>）；cmd_execute 一律当观测失败→CREATE 永不可达",
+  "strict_discrimination": [
+    "①SHOW DATABASES 精确判库存在（BOOT.derived_db_exists——只读无歧义）；SHOW DATABASES 自身失败→OBSERVATION_FAILED 零写",
+    "②库确认不存在 ∧ SHOW TRANSACTION 异常文本【绑定本派生库名】的 Unknown database →『确认不存在』=fresh 候选（仍须无既往写尝试）",
+    "③库存在 ∧ 'transaction with label … does not exist'（暖实测语义）→ 服务端明确 label 无事务=NONE（非观测失败）",
+    "④网络/权限/语法/任意未绑定 1105 → 一律 OBSERVATION_FAILED 零写（1105 是通用码——不把任意 1105 当 NONE）",
+    "⑤既往写尝试（journal 事件）→ 即便库/表随后缺失也不视为首次（NONE_WITH_PRIOR 零写）；表存在无事务→NONE_TABLE_PRESENT 零写"
+  ],
+  "preserved_boundaries": "PREPARE/COMMITTED/UNKNOWN_FORMAT 不重发零写；ABORTED FAILED 不自动重导（重建须另 root 批准新 run/label）；VISIBLE 只读恢复绝不重发 INSERT；READY 不可重写；canonical 执行目录；grant 全绑定（含 execution_output_dir）；verify 无授权收据不发布 READY；scratch 不触碰冻结件",
+  "new_module": "services/commerce_metric_expansion/m19_bootstrap.py（小型专用：derived_db_exists/is_unknown_derived_db/is_label_txn_not_found/safe_exc_summary——不依赖 Temp，不扩大规则词汇；纳入 CODE_FILES 完整代码 SHA 绑定）"
+ },
+ "actual_coldwarm_probe": {
+  "file": "Temp/mc_author/MC-06A/revision4/coldwarm_probe.py→coldwarm_probe.json（本轮新实测——只读 SELECT/SHOW；测试 label 永不执行）",
+  "cold": "SHOW DATABASES LIKE <derived> → 0 行（库不存在实证）；SHOW TRANSACTION FROM <derived> → DatabaseError 1105 'Unknown database <derived>'（绑定库名 token=true）",
+  "warm": "SHOW DATABASES LIKE <parent> → 1 行（父库存在控制）；SHOW TRANSACTION FROM <parent> WHERE LABEL=<测试label> → DatabaseError 1105 detailMessage='transaction with label … does not exist'——【关键实测发现】：该 Doris 对『库存在+label 不存在』也抛 1105 特定文本（非空行集）——产品据此实现第③类精确分类",
+  "safety": "不输出凭据/评论正文；安全摘要仅类型/errno/token；未触碰旧 active 库"
+ },
+ "tests": {
+  "count": "32/32（test_m19_rules_build 单模块——未跑旧 67；一次 fixture 修正后重跑失败子集）",
+  "block4_new": ["首次派生库不存在（真实 1105 语义：FakeDb 对齐实测）→合法 grant→CREATE DB+TABLE+INSERT 各一次→VISIBLE 全核验→READY", "库已存在+新表+新 label（label-not-found 暖语义）→fresh→1 INSERT→READY", "库存在+表存在无事务→零写 NONE_TABLE_PRESENT", "既往写尝试+库缺失→不视为首次（零写/READY 不可重写）", "未 READY 既往尝试注入→NONE_WITH_PRIOR 零写"],
+  "observation_matrix": "SHOW DATABASES 网络错/SHOW TRANSACTION 网络超时/不相关 1105→全部 OBSERVATION_FAILED 零写",
+  "fakedb_statement": "FakeDb=受控模拟（对齐实测冷/暖接口语义——SHOW DATABASES 精确/库缺失抛绑定名 Unknown database/label 缺失抛 does not exist/实际列 TransactionStatus）——非真实 Doris；实际导入/故障恢复待 MC-06B",
+  "frozen_invariance": "双跑测试→revision2 两冻结 mock SHA 不变（实测 True）",
+  "failure_log": "过程失败保留：test_table_without_txn 需 derived_missing=False（fixture 语义修正非断言放松）；TestBlock3 类头被插入吞掉——补回后全绿"
+ },
+ "real_readonly_dryrun": {
+  "run_id": "0dd06a6c0f0f（合法 12 hex）",
+  "results": "full 40968/5079/5391；June 1428/139/147；SQL/Python 等价 true（root 52c69545 权威基线全中）",
+  "rowset_invariant": "17979475d27d314bea305b29cc510afc977ffa397e3cbdb07e73b79b116f222d（与 17/18/19 轮及 Flash29 独立复算一致）",
+  "reuse_statement": "规则字节/父 DV/SQL 语义未变——本轮未全量重扫语料：完整业务值复用 root 原 8 主题/June 基线+Flash29 independent_r3_verify.json（4b0efa58…）独立行集；本轮 dry-run 仅作等价复核与计划生成",
+  "plan": {"file": "Temp/mc_author/MC-06A/revision4/m19_execution_plan_0dd06a6c0f0f.json",
+            "plan_sha256_canonical": "103888d7fece04792c2582eeb134bdb8bd4a50e902925f548408039d58e76429",
+            "target": "commerce_dw_cand_g514423729791_m19v1.dwd_rt_rc2_0dd06a6c0f0f",
+            "code_map": "含 m19_bootstrap.py（三模块完整代码 SHA）"},
+  "cli_probes": "verify→NOT_BUILT（真实目标未建）；execute 无 grant→execute_requires_grant exit2 零触库；--help 实调在档"
+ },
+ "process_defects_fixed": [
+  "FakeDb SHOW TABLES 对缺失库此前静默空回（跳过真实接口）——对齐实测：缺失库抛绑定名 Unknown database；label 缺失抛 does-not-exist",
+  "test_table_without_txn fixture 缺 derived_missing=False（真实语义修正）",
+  "TestBlock3 类头插入事故（补回——非改断言）"
+ ],
+ "coverage": {
+  "m19_implemented": false,
+  "m19_ddl_executed": false,
+  "database_write_grant_issued": false,
+  "signed_candidate_metrics_unchanged": 11,
+  "local_default_metric_coverage": "8/20",
+  "legacy_production_metric_coverage": "8/20",
+  "production_deployment_required": false,
+  "local_release_approved": false,
+  "activation_approved": false,
+  "full_project_complete": false
+ },
+ "scope_compliance": {
+  "changed": ["services/commerce_metric_expansion/m19_rules_build.py（授权演进：BLOCK-4 判别+bootstrap 分支）", "services/commerce_metric_expansion/m19_bootstrap.py（新增专用模块）", "tests/commerce_metric_expansion/test_m19_rules_build.py（授权演进：BLOCK-4 用例+FakeDb 对齐实测）", "docs/implementation/MC-06A/revision4/**", "Temp/mc_author/MC-06A/revision4/**"],
+  "not_changed": ["m19_rules.py/两 config（2127d8d5…·2729b705…）/engine/catalog/cli/init/四 catalog/旧 67 测试", "首轮 39/r2/r3 报告·计划·真实证据·日志·两 mock 现状/旧 reviews", "Doris/KB/active/GRANT/网络（零写零重启）；未 git commit/push"],
+  "others_changes_untouched": true
+ },
+ "blocking_findings": [],
+ "evidence_manifest": "docs/implementation/MC-06A/revision4/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停；同 Flash 下一 actual30 仅复核 BLOCK-4 与受影响路径（既有通过结果按 SHA 复用）；通过后 root 再签精确 MC-06B 真执行 grant。"
+}

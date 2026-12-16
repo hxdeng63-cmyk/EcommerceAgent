@@ -1,0 +1,26 @@
+--- r1_archived/services/commerce_knowledge_v2.py
++++ r2/services/commerce_knowledge_v2.py
+@@ -30,7 +30,13 @@
+ from pathlib import Path
+ 
+-REPO = Path(__file__).resolve().parents[1]
+-if str(REPO) not in sys.path:
+-    sys.path.insert(0, str(REPO))
++# RC8/NB-3（revision2）：live 原件把仓库根插入 sys.path；候选副本**绝不**插入任何目录（README 原声称"不插入"与事实不符，已改正）。
++# 仓库根只在调用时由调用方显式传入（load_authority(repo=...) / load_bundle(..., repo=...) 已是显式参数）；默认 None → 拒绝，不按本文件位置推断。
++REPO = None
++
++
++def _repo_or_refuse(repo) -> Path:
++    if repo is None:
++        raise KnowledgeNotReady("REPO_REQUIRED", "candidate commerce_knowledge_v2 needs an explicit repo (no implicit live root, no sys.path insertion)")
++    return Path(repo).resolve(strict=True)
+ 
+ KTYPES = ("schema", "metric", "method")
+@@ -92,5 +98,5 @@
+     index = M4 index_pointer ↔ index manifest ↔ binding 三者真实字节互证
+     """
+-    rp = Path(repo) if repo else REPO
++    rp = _repo_or_refuse(repo)
+     adopt = _read_json(rp / MC07C_ADOPTION, "MC-07C_root_adoption.json")
+     adopt_sha = _sha_b((rp / MC07C_ADOPTION).read_bytes())

@@ -1,0 +1,117 @@
+{
+ "review_id": "U1-06-review-1",
+ "verdict": "pass",
+ "stage": "U1-06",
+ "review_scope": "Unified chat UI + real progress + legacy WS contract + artifacts whitelist, verified by reviewer-run real Chromium browser E2E. U1-07 not judged.",
+ "reviewer_session": "session-39801f0a-6649-41a9-829c-9761c8871f5c",
+ "reviewer_tier": "flash",
+ "actual_review_turn": 15,
+ "turn_boundary_evidence": "turnBoundary={openTurnStartSeq=2210, lastTurn=15} (measured)",
+ "execution_session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+ "execution_closed_turn": 16,
+ "execution_report": "docs/implementation/U1-06/execution_report.json",
+ "execution_report_sha256": "e9c049e51a03ee667b7c85f786bbbe81c8020f8b13d45607248be4281c3aa3b8",
+ "execution_report_bytes": 24208,
+ "module_sha_verified": {
+  "api/unified_ui_router.py": "b629f275e3f7713f45100976260a36f2bb3a76021588dabf35457549017093cd",
+  "api/unified_ui_app.py": "a2dd229a95bc7b5549f1f539d3194c2ed5d2ef427aabb199c00ad9e19fa0a064",
+  "static/unified/index.html": "729ab57f41cbd423088ad2826e5695f29f0737646f0a7d7059c1c1998353f843",
+  "static/unified/app.js": "62867d5dac1428f27d206ef160aafb1caa1f49901563b20708b01dfd48938c0a",
+  "static/unified/styles.css": "135198776f5d3bb5ebbc70a8058803d5760a1eb0c5f810a95a0dfb422fd5f86e"
+ },
+ "red_line_code_review": {
+  "hub_reuse_and_5_events": "pass (imports api.unified_router.hub singleton; WS events strictly session_created/assistant_call/tool_start/task_result/error + legacy pong)",
+  "real_progress_no_fabrication": "pass (progress from EventStore projection + commerce_tasks row via progress_node/progress_last_seq; no *_start fabrication)",
+  "same_conversation_mutex": "pass (_busy set + _busy_lock: concurrent submit in same conversation rejected before start; different conversations parallel)",
+  "artifacts_whitelist": "pass (UI_ARTIFACT_WHITELIST exactly report.json/charts.json/report.md/plan.json/decision.json; filename regex; session ownership check; trace/events/checkpoint/graph_structure refused; path traversal rejected)",
+  "honest_settle_never_all_stopped": "pass (cutoff/cancel-without-terminal shows 已截止/已请求取消/子任务仍在收尾 + child_task_id reference, keeps polling to real terminal; browser run confirms zero 已全部停止)",
+  "no_unimplemented_buttons": "pass (no PDF/upload controls; 8-phase graph shown as real progress nodes not 8 business agents)",
+  "ui_app_fail_closed": "pass (reuses create_app verify_binding SHA + assert_port_free + workers=1; static assets missing = fail-closed)"
+ },
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  {
+   "id": "U1-06-R1-NF1",
+   "severity": "non_blocking",
+   "title": "conversation switch-back render timing",
+   "detail": "reviewer DOM polling (up to 30s) after clicking a previous conversation li sometimes still showed the previous conversation tail while the persistent layer was already correct (separate per-conversation stores: June conv turns=1 succeeded, July conv turns=1 succeeded; server-side /history returns correct turns). selectConversation does async history fetch then render; a slow/large history can exceed the reviewer window. No cross-talk in persistence; recommend render-state guard (loading indicator or request-version token) as future polish",
+   "assessment": "frontend render-timing observation; persistence and API truth verified correct; not a gate item"
+  },
+  {
+   "id": "U1-06-R1-NF2",
+   "severity": "non_blocking",
+   "title": "entry path is /unified (redirect to /static/unified/index.html), root path returns 404",
+   "detail": "documented entry; reviewer initial root-path assumption corrected"
+  }
+ ],
+ "verified_facts": [
+  "all 5 production files + report SHA match dispatch exactly",
+  "baseline 645 pass this turn (.venv-commerce exit 0)",
+  "browser E2E part1: server up on 8774 (single process glm-5.4); composer present; server-side restore after localStorage.clear+reload (before=1 after=1 conversations); commerce turn shows 856077.86; knowledge turn shows kb content; research turn shows retrieval content",
+  "browser E2E part2: July overview answers 867953.46 + 140.92 on page; new-conversation isolation (old numbers absent); artifacts whitelist live: trace.json/events.json/checkpoint.sqlite/graph_structure.json -> 404, report.json -> 200, path traversal -> 404; cancel during running -> honest banner seen, child_task_id visible, zero 已全部停止",
+  "browser E2E part4: persistence truth - two conversations each own store (June conv turns=1 succeeded; July conv turns=1 succeeded); history endpoint returns server-persisted turns; cleanup 8774 FREE / 8772 LISTENING untouched",
+  "author browser E2E evidence reused by SHA from report (run4 cutoff banner + cancel_requested persistence + awaiting-clarification button wording verified by author)",
+  "reviewer zero business LLM/SQL issued beyond the UI-driven real turns (glm-5.4 authorized); probes fully disclosed in evidence files"
+ ],
+ "fingerprints": {
+  "api/unified_ui_router.py": "b629f275e3f7713f45100976260a36f2bb3a76021588dabf35457549017093cd",
+  "api/unified_ui_app.py": "a2dd229a95bc7b5549f1f539d3194c2ed5d2ef427aabb199c00ad9e19fa0a064",
+  "static/unified/index.html": "729ab57f41cbd423088ad2826e5695f29f0737646f0a7d7059c1c1998353f843",
+  "static/unified/app.js": "62867d5dac1428f27d206ef160aafb1caa1f49901563b20708b01dfd48938c0a",
+  "static/unified/styles.css": "135198776f5d3bb5ebbc70a8058803d5760a1eb0c5f810a95a0dfb422fd5f86e",
+  "docs/implementation/U1-06/execution_report.json": "e9c049e51a03ee667b7c85f786bbbe81c8020f8b13d45607248be4281c3aa3b8",
+  "docs/implementation/U1-06/execution_report.md": "b756aa271a7cfd10c6b4fc1c32aad5634376cfbcb039d6745ffff11c4cee4349",
+  "docs/implementation/U1-00/selected_binding.json": "a8a6c578a1043165c86727c4ed9f995f31d5661c2df63d4e8e5c99e93b55e65b",
+  "docs/implementation/runtime/U1_case_freeze_adoption.json": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b",
+  "agent/unified/contract.py": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+  "services/commerce_worker.py": "7fcc463ecdf9d43dd6294dc0cef6e6ca8c6619986bc2d07ebfbb7ba36de854a1",
+  "services/commerce_tx.py": "b8a9d8e5d2cf90955909cbff95d2b1ed81729be6857350e6b081122fd5752ec9",
+  "services/commerce_tasks.py": "8b1c326e47b6e9e6d50bc59d26b8a2858eae1b1516d794fd6efd8e4e2a300aaf",
+  "api/unified_app.py": "c8434c72518f3683e7a0ee267de1dd04dff9e964429f2867906b5cfd176c3b7e",
+  "api/unified_router.py": "55ed9d42b9524697d5d26eef8a1a4220dddcd55d42babc224ead42f78a4a2907",
+  "api/unified_events.py": "fdc8cd63cfb95205f8701356cd8858c2973e8b7b6a3f0e88cf4fa72a9e58f83c",
+  "Temp/u1_review_recovery/U1-06/review1/browser_e2e_p1.py": "139e6f00463cf3bedd78c4b448f2cf82f6f65b54b1f58eb77c4bb025a7b9e4f0",
+  "Temp/u1_review_recovery/U1-06/review1/browser_e2e_p2.py": "34642855f4b3fc6c878354a38573ca86f76b6ad32478acf55412c29e31d9e817",
+  "Temp/u1_review_recovery/U1-06/review1/browser_e2e_p4.py": "29c1206f95256f67183984b897b607bb87a1da114b29e09d82ac3ea664239a2c",
+  "Temp/u1_review_recovery/U1-06/review1/evidence/browser_e2e_p1.json": "7e3f121a7646627db67c049e1fb35ba6c166300843c6cbd783384c826a6fb93a",
+  "Temp/u1_review_recovery/U1-06/review1/evidence/browser_e2e_p2.json": "3afe1f3a0dcc5344450614fd1908761d94aff8a163437f42a83ca01b8a4fef21",
+  "Temp/u1_review_recovery/U1-06/review1/evidence/browser_e2e_p3.json": "073beb43a457fa82c479888245016a73c638f032aeac9dd1ef703958b8c414e1",
+  "Temp/u1_review_recovery/U1-06/review1/evidence/browser_e2e_p4.json": "318f4d7d908a921d3c2dbc9086571b576c78a19ed75efc13f0c0862718a732e7",
+  "Temp/u1_review_recovery/U1-06/review1/evidence/baseline_turn15.txt": "1b2bb5ff09138a64b39fff5454f1381272539978f10974eafe4212ee38e08de7"
+ },
+ "independent_commands_and_results": [
+  {
+   "cmd": ".venv-commerce/Scripts/python.exe -X utf8 ops/dsh/u1_gate.py baseline",
+   "exit": 0,
+   "result": "pass 645"
+  },
+  {
+   "cmd": "browser_e2e_p1.py (Python312 + playwright chromium, reviewer-run)",
+   "exit": 0,
+   "result": "8 checks: server up/restore/commerce/knowledge/research"
+  },
+  {
+   "cmd": "browser_e2e_p2.py (reviewer-run)",
+   "exit": 0,
+   "result": "16 checks: july/isolation-new-clean/artifacts whitelist+traversal/cancel honesty/never-all-stopped/cleanup"
+  },
+  {
+   "cmd": "browser_e2e_p3.py + browser_e2e_p4.py (reviewer-run)",
+   "exit": 0,
+   "result": "isolation persistence truth + history endpoint + render-timing NF1 documented"
+  }
+ ],
+ "limitations": [
+  "U1-06 gate only; U1-07 formal 48-case acceptance remains the final stage",
+  "browser automation used system Python312 playwright chromium (no pip install); server used .venv per implementer disclosure (.venv-commerce lacks fastapi/httpx/langchain; u1_gate baseline runs read-only under either venv)",
+  "conversation switch-back render timing documented as NF1 (persistence correct)"
+ ],
+ "review_outcome_note": "U1-06 stage gate PASSES. U1-07 (formal 48-case acceptance vs frozen set) is the remaining final stage and requires root dispatch with independent approval.",
+ "written_at_local": "2026-12-10T02:51:39+08:00",
+ "pending_root_record_action": {
+  "checker_command": "python -X utf8 ops/dsh/u1_review_record_check.py U1-06",
+  "checker_exit_code": "not runnable until root populates ledger U1-06 entry (expected_review_id/review_session/minimum_review_turn/execution_report_sha256)",
+  "required_root_step": "root populates ledger U1-06 entry per this dispatch binding, then read-only checker passes"
+ },
+ "reviewer_closing": "Reviewer C - session-39801f0a-6649-41a9-829c-9761c8871f5c - flash - actual_review_turn=15 - writing stops, actual turn ends"
+}

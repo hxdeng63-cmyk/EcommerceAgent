@@ -1,0 +1,43 @@
+{
+  "record_type": "root adoption of static installed-source API findings with explicit corrections; not independent approval or runtime execution",
+  "support_session": "session-a7d460d9-62d6-4549-9d35-bb2d7f264dbf",
+  "closed_turn": 5,
+  "report": "Temp/u1_support/U1-02/support_contracts.json",
+  "report_sha256": "26f4daa52fad910a0f4cd032fd8092401232af84dd09ec01d91505e4561a08f2",
+  "installed_versions": {
+    "deepagents": "0.4.3",
+    "langchain": "1.2.10",
+    "langchain-core": "1.2.14",
+    "langgraph": "1.0.9",
+    "langgraph-checkpoint-sqlite": "3.0.3"
+  },
+  "verified_source_sha": {
+    ".venv/Lib/site-packages/deepagents/graph.py": "9491b3a8b9393c98a153776cc764b6e2be53a1b7a1dce15e742c4ab2a2bafc1b",
+    ".venv/Lib/site-packages/deepagents/middleware/subagents.py": "cb0ba531414830e4a333899432c12a488f3fc879c7f13c804b5e1a9e848ed237",
+    ".venv/Lib/site-packages/deepagents/backends/state.py": "48d5139c8c570f7482a658e4ef738c0c378bb21e11200f8b6bba8b8305656c1b",
+    ".venv/Lib/site-packages/langchain/agents/middleware/types.py": "5d7626c39879687b6e23ace7693f4e64a9cffe4256960bd2ac986b61f24e1985",
+    ".venv/Lib/site-packages/langchain_core/language_models/chat_models.py": "f29267280509acad4d2f83d714d8905442becf165eb7570db6396a024c617c77",
+    ".venv/Lib/site-packages/langgraph/prebuilt/tool_node.py": "754a225b648738d627cb2708520425ce8b7d647b9812269d5bb08b1195134d44",
+    "services/m4_llm_client.py": "f259eb13335950bb291758a257d65ed312abdd8d092d4e414d006eabf14e4b51",
+    "services/commerce_model.py": "24b5dd73d57b3cd2d033cb0adf3db0681607510dc122228e8dab180be92dd43e",
+    "docs/implementation/U1-00/probes/probe_deepagents_mechanics.py": "2900feb140688f458327d1b552d68364f30be2fbba057f8ffd2dabff63fb9d7b",
+    "docs/implementation/U1-00/probes/probe_seams.py": "2c02b08dd8f1cdbdb470d387fd75b8e9de3939fc5e6f1615bdd41d626439834b",
+    "docs/implementation/U1-00/probes/probe_contract_selfcheck.py": "30fc042772031982bb7ec5216589a0a85eb87417d695f4179a0bcd8d9ea78958"
+  },
+  "root_corrections": [
+    {
+      "topic": "tool budget vs chat budget",
+      "correction": "Middleware before handler charges tool/capability submission quota; charge_chat must occur at each actual HTTP transport attempt only. Do not literally double-charge chat at both tool wrapper and HTTP layer from B wording."
+    },
+    {
+      "topic": "async BaseChatModel default",
+      "correction": "Base _agenerate offloads _generate via executor; explicit async HTTP implementation is not mandatory if installed default is genuinely nonblocking and sync/async policies/budgets are verified. Do not treat executor itself as blocking the event loop."
+    },
+    {
+      "topic": "Commerce call_once",
+      "correction": "Override or implement in new bounded adapter/subclass; never edit old CommerceModel/600s client or globally monkeypatch them."
+    }
+  ],
+  "unverified_items": "ToolNode sync/async/batch execution semantics need actual new-production probes; U1-00 P1-P5 are historical checks not rerun here",
+  "business_or_network_requests_this_support_turn": 0
+}

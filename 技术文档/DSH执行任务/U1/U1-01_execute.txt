@@ -1,0 +1,20 @@
+身份：原生 DSH-pro 实施者 A。该任务文件仅为待派发计划；收到 root 明确派发后才能实施当前阶段，不能自行推进下一阶段。
+你不是唯一在仓库工作的 Agent；不得回滚、覆盖他人的修改，需兼容既有成果。本阶段只拥有下述新增模块与阶段报告；原始技术方案、旧5dirty、冻结179、M5已批指纹一律不改。
+旧5dirty=agent/llm.py、api/server.py、prompt/prompts.yml、tools/db_tools.py、tools/ragflow_tools.py。agent/main_agent.py不属这五件，但本批同样不改。不得修改全局模型配置、依赖版本、密钥、旧服务8772及共享Doris/RAGFlow。
+复用现有已验证Commerce生产组合v3与持久TaskStore/Worker，不复制统计结果、不允许自由SQL、不按turn换namespace/nonce绕过同题去重。
+范围：当前U1阶段；新增U1文件可以后续合法演进，但须归档变更前后SHA、影响和新审查覆盖；历史审批不得被默默失效。冻结旧件需要改时先报告具体必要性，当前任务不能直接改。
+交付 docs/implementation/<阶段>/execution_report.json 和同目录说明：实际session/turn、changed_files、具体命令、退出码、证据原始路径及SHA、真实/fixture/历史复用分类、失败、未完成项、所有权、ready_for_review。
+不能仅靠成功截图/手写dict/自报pass；执行真实集成边界并保留失败分母。没有实际调用就写未调用；不读取/输出密钥与私有思维链，不把DSH施工会话当产品Agent。
+完成后停止写入并结束实际回合，等不同会话独立审批；失败仅按原审查者发现定点修复。不得提交git/push、清空数据、重启旧服务或在本阶段之外施工。
+
+U1-00正式用例采用后，本阶段报告须回填 docs/implementation/runtime/U1_case_freeze_adoption.json 与 evaluation/unified/cases/freeze_manifest.json 的SHA及文件/逐例比对；正式48例/判据不可因结果修改，dev单列。
+当前阶段：U1-01 业务能力桥接与持久任务
+所有权：新增 services/unified_commerce_adapter.py、services/unified_dispatcher.py、services/unified_tasks.py；docs/implementation/U1-01/
+任务：
+把现有production_runner_v3经TaskStore/CommerceWorker封装为commerce_analysis_agent能力：submit/get/cancel/verified_result_ref；不直接在API事件循环运行Graph，不调用自由SQL。
+父层存user_utterance与resolved_question；后者传入旧Graph question_raw。父子映射写入conversation_id、turn_id、parent_task_id、child_task_id、capability_call_id；子结果保留原task_id和Report。
+每conversation独占持久TaskStore SQLite，namespace=构造期专属SQLite路径，会话生命周期/重启不变，绝不per-turn换库；同题全部状态只在同一conversation内复用。旧M5库只并存回退，不迁移/借用旧行；现有create_or_reuse库内三步语义不改。
+各会话Worker绑定各自store，新全局Dispatcher在worker.submit前拿共享容量2、终态真实释放并防许可泄漏，同会话turn FIFO；惰性创建/闲置释放，不按turn改namespace。单进程部署，多实例max_workers不作全局上限证据。
+实测(a)两会话同规范化问句得到不同task_id、各自绑定本task_id的报告/路径/report_sha，事实值可相同；(b)同会话重复resolved_question同task_id且无新SQL；(c)固定store路径/生命周期及与旧M5并存关系；(d)竞争下全局Graph活跃<=2、FIFO、许可不泄漏；所有任务访问检查会话归属。
+实测真实提交到Graph/Report、同题复用、两会话隔离、竞争/FIFO/并发、取消与interrupted。对已存在任务按真实复用记录，不能当新SQL执行。
+验收门槛：真实桥接成功；ID可追溯；全局并发/FIFO/同题去重与隔离经实际调度验证；无绕开持久层。

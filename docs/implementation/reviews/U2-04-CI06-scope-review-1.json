@@ -1,0 +1,102 @@
+{
+ "review_id": "U2-04-CI06-scope-review-1",
+ "review_kind": "harness_alignment_scope_only",
+ "verdict": "pass",
+ "reviewer_session": "session-39801f0a-6649-41a9-829c-9761c8871f5c",
+ "reviewer_tier": "flash",
+ "actual_review_turn": 25,
+ "turn_boundary_evidence": "turnBoundary={openTurnStartSeq=3454, lastTurn=25} (measured this turn)",
+ "proposal_sha256": "5b39318dcefdb344359c14ceb34d4a26a2b69624d6d20a1f072e9def6c8c1fa6",
+ "proposal_sha_verified": true,
+ "snapshot_manifest_sha256": "dc2162335a1c80d98441fbb2d2c15472d13b19ce6accd7f10f293a9f9350e35e",
+ "snapshot_manifest_verified": true,
+ "snapshot_bytes_verified": "10/10 archive entries recomputed: archive==declared sha AND live file==declared sha (harness/score/runner/cases/conversation/context/contract/dispatcher + failed case + score_summary)",
+ "diagnosis_independently_confirmed": {
+  "actual_failed_run": "snapshot 08_case_U1B-CI-06.json (formal_20261211T002446): t5_after task_id=null state=awaiting_clarification with dispatcher observation ALL NULL (dispatched/runner_entered/runner_exited/worker_future_done all null); t5_released.released=false; t6 same shape - the U2-01 clarify gate intercepted the harness 近况 questions BEFORE capability.submit: no task, no worker, no permit -> frozen CI06 t5/t6 goals (REAL worker clarification settling + permit release) NOT exercised; t1/t2/t3/t4/t6b/t7 behaved normally",
+  "root_cause": "harness t5/t6 questions (看一下订单差评率的近况。/2018年7月的订单差评率近况如何？) contain 近况 -> context.py rule4 (_NEAR_RE) sets clarify_pending -> conversation.py clarify gate (U2-01) short-circuits with zero child; the frozen case never intended these near-term questions for CI06 - the frozen literals are explicit-month fixture descriptions"
+ },
+ "frozen_literal_fidelity_verified": "proposed t5/t6 replacements are BYTE-IDENTICAL to frozen cases.json U1B-CI-06 turns[4].request and turns[5].request (2018年6月经营概况。（fixture流程产生澄清：缺月份→clarification_pending，runner真实退出后任务持久态=awaiting_clarification） / 2017年11月配送超时情况。（第二个fixture澄清执行同上收口；随后紧接一条真实提交验证容量承接）) - read from snapshot 03_cases.json",
+ "feasibility_static_verification_13_13": {
+  "method": "PURE rule-engine only: context.resolve_turn loaded from FROZEN snapshot bytes (no capability/model/SQL/service/network); sequence replicated t1->t3->t4->t5NEW->t6NEW->t6b->t7 plus dedup hash proof via frozen commerce_tasks.norm_hash",
+  "gate_avoidance": "t5/t6 new literals contain NO 近况/最近情况 -> rule4 no fire -> no clarify_pending from context -> no gate interception (root cause eliminated)",
+  "rule3_no_merge_despite_pending": "t5 worker-awaiting sets clarify_pending=True (old worker awaiting branch); t6 arrives with pending=True but is NOT pure-month -> _FOLLOWUP_MONTH_ONLY no match -> rule3 no fire -> t6 proceeds as its own submission; t6b same",
+  "rule5_no_misfire": "_OVERRIDE_HINTS=(换成,不对，我要，看7月，看2018)+呢/我要 - none present in frozen t5/t6 literals (suffixes contain 缺月份/clarification_pending/第二个fixture澄清 etc.) -> new_baseline path",
+  "dedup_necessity_and_sufficiency_PROVEN": "normalize_question=strip only; dedup matches ANY state by full normalized string. t5-WITH-suffix norm_hash != t1 plain (new task submitted); t5-WITHOUT-suffix WOULD EXACTLY COLLIDE with t1 (dedup_existing -> fixture never runs -> assertions false again); t6-with-suffix != t4; t6-without-suffix WOULD collide with t4. Full frozen literal suffix is NECESSARY AND SUFFICIENT",
+  "s_ask_sufficiency": "with the two question replacements the existing harness code path works as designed: s.ask -> new_baseline -> real capability.submit -> dispatcher -> clarify_runner fixture -> awaiting_clarification -> runner exit -> permit released -> wait_release true; NO other harness changes needed for t5/t6 (fixture mechanism pre-exists and ignores question content)",
+  "no_bar_lowering": "frozen score_u1_07.py CI-06 checks byte-unchanged (t5_settled_clarification_released / t6_second_clarification_released / t6b_real_submit_absorbed / t7 not-exit-reject-release / final_active_zero remain ORIGINAL strict assertions); the replacement makes the mechanism actually EXERCISE them - passing will require the real permit/future path to genuinely work",
+  "mt05_zerochild_retained": "CI06 restored to frozen worker-level clarification intent; the U2-01 missing-month zero-child/zero-SQL behavior remains separately covered (MT05 probes + clarify gate code untouched in this scope)"
+ },
+ "approved_exact_scope": {
+  "path": "evaluation/unified/u1_07_harness.py",
+  "oldsha": "4a9dc8dfac0eb2aa39a4e40bb03d11ed7a6c045b80f5f1f8bc5323b4d50c414b",
+  "change": "ONLY two ask-string replacements (t5: 看一下订单差评率的近况。 -> 2018年6月经营概况。（fixture流程产生澄清：缺月份→clarification_pending，runner真实退出后任务持久态=awaiting_clarification）; t6: 2018年7月的订单差评率近况如何？ -> 2017年11月配送超时情况。（第二个fixture澄清执行同上收口；随后紧接一条真实提交验证容量承接）)",
+  "no_other_relaxation": "no other lines changed; frozen cases/oracles/adoption/score_u1_07.py/run_u1_07_acceptance.py untouched; fixture/real submit/dispatcher/Worker/future/PermitReleaseRule path unchanged; no wait_release(None)=true shortcut; no predicate/dedup/TaskStore/FIFO/budget changes; all other CI06 steps/observations/assertions and raw attempts kept",
+  "conditions": "implementation by B sole writer; after implementation actual standalone CI06 + full48 rerun with unchanged thresholds/denominator; main U2-04 independent review still mandatory; full result before harness evolution remains 25/32+15/16=false with no historical rewrite"
+ },
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  {
+   "id": "U2-04-CI06-NF1",
+   "severity": "non_blocking",
+   "title": "implementation not yet done - scope approval only",
+   "detail": "this review approves the exact scope; no implementation/no real run has occurred; actual CI06 + full48 must pass on real runs with unchanged scorer"
+  },
+  {
+   "id": "U2-04-CI06-NF2",
+   "severity": "non_blocking",
+   "title": "t6 arrives with clarify_pending=True from t5 (worker awaiting) - benign",
+   "detail": "rule3 does not fire (not pure month); pending is overwritten by t6's own worker awaiting; no behavior impact; noted for completeness"
+  }
+ ],
+ "verified_facts": [
+  "proposal sha 5b39318d verified; snapshot manifest dc216233 verified; 10/10 snapshot bytes recomputed identical (archive==declared==live)",
+  "diagnosis confirmed from frozen failed-run case: t5/t6 task_id=null with all-null dispatcher observation and released=false (gate interception, no worker/permit)",
+  "frozen literals byte-identical to cases.json CI-06 turns 5/6; current harness t5/t6 are different 近况 questions",
+  "static rule verification 13/13 on frozen snapshot bytes: no gate interception, no rule3 merge, no rule5 misfire; dedup suffix necessity+sufficiency proven by norm_hash recomputation",
+  "s.ask sufficient; no other harness changes needed; scorer checks remain original strictness (byte-unchanged)",
+  "reviewer ran NO services/API/network/model/SQL/capability - pure-file and pure-function verification only; author B remains active in research source scope (no interference)"
+ ],
+ "limitations": [
+  "scope approval ONLY - implementation/real CI06/full48 not yet performed and not judged",
+  "not a U2-04 stage approval; final real CI06 and full48 independent review still mandatory",
+  "no dynamic ledger bindings in fingerprints"
+ ],
+ "independent_commands_and_results": [
+  {
+   "cmd": "SHA verification: proposal + manifest + 10 snapshot entries (archive==declared==live)",
+   "exit": 0,
+   "result": "all verified"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u2_review/U2-04/CI06-scope-review-1/static_rule_verify.py (pure resolve_turn + norm_hash, frozen snapshot bytes)",
+   "exit": 0,
+   "result": "13/13 flags green incl. dedup necessity+sufficiency proof"
+  }
+ ],
+ "fingerprints": {
+  "docs/implementation/runtime/U2-04_CI06_scope/proposal.json": "5b39318dcefdb344359c14ceb34d4a26a2b69624d6d20a1f072e9def6c8c1fa6",
+  "docs/implementation/runtime/U2-04_CI06_scope/manifest.json": "dc2162335a1c80d98441fbb2d2c15472d13b19ce6accd7f10f293a9f9350e35e",
+  "docs/implementation/runtime/U2-04_CI06_scope/snapshot/00_u1_07_harness.py": "4a9dc8dfac0eb2aa39a4e40bb03d11ed7a6c045b80f5f1f8bc5323b4d50c414b",
+  "docs/implementation/runtime/U2-04_CI06_scope/snapshot/01_score_u1_07.py": "69c58d1b33fff90623218682e35fe343654b661fdc19927d45055467a2dd193a",
+  "docs/implementation/runtime/U2-04_CI06_scope/snapshot/02_run_u1_07_acceptance.py": "2957ed245e3ed810f7a805d79d245035d6258fc90b266251801178d400be6318",
+  "docs/implementation/runtime/U2-04_CI06_scope/snapshot/03_cases.json": "8fa0cedea3a71e642a630877172c9ff81d43622469d0fcc47fb5d6b76f5c3add",
+  "docs/implementation/runtime/U2-04_CI06_scope/snapshot/04_conversation.py": "f49213dd5ac8c639c259762df671ddaee0203d174f6bc44359d679abcb9d46f3",
+  "docs/implementation/runtime/U2-04_CI06_scope/snapshot/05_context.py": "5c4a53d061829a571b711facd6bd72e85f95a54bf0a39472284b93ce4f3d918a",
+  "docs/implementation/runtime/U2-04_CI06_scope/snapshot/06_contract.py": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+  "docs/implementation/runtime/U2-04_CI06_scope/snapshot/07_unified_dispatcher.py": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73",
+  "docs/implementation/runtime/U2-04_CI06_scope/snapshot/08_case_U1B-CI-06.json": "3e7e4eb81c20a4d4a2ef46c79ec744f96fd1d749959b522d0346e44721119591",
+  "docs/implementation/runtime/U2-04_CI06_scope/snapshot/09_score_summary.json": "548a6780b8cf66048c37448373fa0a63ebfefd3ff50e0ec5347c5852e6c3d950",
+  "evaluation/unified/u1_07_harness.py": "4a9dc8dfac0eb2aa39a4e40bb03d11ed7a6c045b80f5f1f8bc5323b4d50c414b",
+  "evaluation/unified/cases/cases.json": "8fa0cedea3a71e642a630877172c9ff81d43622469d0fcc47fb5d6b76f5c3add",
+  "agent/unified/conversation.py": "f49213dd5ac8c639c259762df671ddaee0203d174f6bc44359d679abcb9d46f3",
+  "agent/unified/context.py": "5c4a53d061829a571b711facd6bd72e85f95a54bf0a39472284b93ce4f3d918a",
+  "agent/unified/contract.py": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+  "services/commerce_tasks.py": "8b1c326e47b6e9e6d50bc59d26b8a2858eae1b1516d794fd6efd8e4e2a300aaf",
+  "services/unified_commerce_adapter.py": "e8ffd8922cb9b290bc05c725b4852e1588d6371ffd2c83251073f60e11127a5e",
+  "Temp/u2_review/U2-04/CI06-scope-review-1/static_rule_verify.py": "3a2261dd42e0565405a422cf070a66a9f12e497124ddcbfe41b6ab684a55ae8c",
+  "Temp/u2_review/U2-04/CI06-scope-review-1/evidence/static_rule_verification.json": "1656ed56ceabb04531e86e8485ddf7be7d5a5e1e37605b628ef43e264b818fa4",
+  "Temp/u2_review/U2-04/CI06-scope-review-1/selfcheck.txt": "90a6307e765015e4252969dada4516756a9622740d7faff908db704f33db998d"
+ },
+ "written_at_local": "2026-12-11T00:52:07+08:00",
+ "reviewer_closing": "Reviewer C - session-39801f0a-6649-41a9-829c-9761c8871f5c - flash - actual_review_turn=25 - writing stops, actual turn ends"
+}

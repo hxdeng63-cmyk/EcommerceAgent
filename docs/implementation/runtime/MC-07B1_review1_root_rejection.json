@@ -1,0 +1,63 @@
+{
+  "stage": "MC-07B1",
+  "verdict": "fail",
+  "verified_at": "2026-12-14T20:04:38+08:00",
+  "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+  "producer_actual_closed_turn": 27,
+  "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+  "reviewer_actual_closed_turn": 36,
+  "review": "docs/implementation/reviews/MC-07B1-review-1.json",
+  "review_sha256": "0893946835e4c7c7b2ce45d028eb7772ffd6f6c81cd4a12bf2077f748863dee6",
+  "stopped_manifest": "docs/implementation/runtime/MC-07B1_stopped_manifest.json",
+  "stopped_manifest_sha256": "6526233720eee71c46803a839ebaba4ad39ebd5cda9607e65ece79061dde7fd4",
+  "verified_stopped_files": 14,
+  "verified_direct_fingerprints": 26,
+  "baseline": {
+    "limited_plan_adoption": "docs/implementation/runtime/MC-07A_limited_root_adoption.json",
+    "limited_plan_adoption_sha256": "491f13c28189fcdd1bdf58e9a5a58375003a1517f0bfd01909f2493f16a8c936",
+    "unchanged_plan_files": 33,
+    "unchanged_plan_review_fingerprints": 43,
+    "prior_readonly_plan_history": {
+      "m19_fact_adoption": "docs/implementation/runtime/MC-06B_root_adoption.json",
+      "m19_fact_adoption_sha256": "aa794efef3ec3905f10f7109dd27e4d777741602e87d956298baf7e86eca2a77",
+      "unchanged_fact_frozen_files": 31,
+      "unchanged_fact_review_fingerprints": 39,
+      "adopted_fact_binding": "docs/implementation/runtime/M19_ADOPTED_FACT_BINDING_V1.json",
+      "adopted_fact_binding_sha256": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32",
+      "first_unapproved_plan_files_preserved": 10,
+      "root_pre_review_rejection": "docs/implementation/runtime/MC-07A_pre_review_root_rejection.json",
+      "root_pre_review_rejection_sha256": "108a1a284dfd7937896cd47420bd04e51cf414ad9489e69a4accc9683b9ef798",
+      "older_history_reused_from_fact_adoption": true,
+      "older_history_note": "No changed legacy source in this read-only plan phase; prior root signatures/source witnesses reused, not rehashed.",
+      "previous_plan_files_preserved": 34,
+      "previous_review_fingerprints_preserved": 38,
+      "previous_failure": "docs/implementation/runtime/MC-07A_review1_root_rejection.json",
+      "previous_failure_sha256": "65680fbfb60d40cfaebecebd896078a43091bf67f3ade7c7490ef369f67b93ea"
+    }
+  },
+  "approval_scope": "isolated M19 readonly query runtime only",
+  "m19_query_implemented": true,
+  "local_default_metric_coverage": "8/20",
+  "local_release_approved": false,
+  "production_deployment_required": false,
+  "full_project_complete": false,
+  "blocking_findings": [
+    {
+      "id": "MC-07B1-BLOCK-1",
+      "component": "tests",
+      "title": "TestBindingGuards 直接 write_bytes 生产规则文件（ROOT-TEST-SCOPE）",
+      "required_fix": "改为自身隔离副本或受控 patch（mock/临时目录），绝不写 config/metrics/m19_complaint_rules_v2.json 真实文件；保留原版本与自报历史（17/17 报告原件）；修复后以新测试文件版本重审"
+    },
+    {
+      "id": "MC-07B1-BLOCK-2",
+      "component": "query/_verify_chain",
+      "title": "journal 延伸核验接受任意后缀（ROOT-JOURNAL-EXACT）",
+      "required_fix": "改为 journal 全文精确 sha256==journal_sha256_at_adoption（root binding 精确要求）；如需延伸兼容须 root 显式授权并定义可检验延伸协议（逐行链式 hash 等）——本批未授权，默认拒绝延伸；作者修后以新查询版本重审"
+    }
+  ],
+  "m19_query_adopted": false,
+  "numeric_verification_reusable": true,
+  "reuse_condition": "Query SQL builders/parameters/aggregation/lineage/result transformations unchanged; only exact journal guard and isolated tests may evolve.",
+  "protected_rules_current_sha256": "2127d8d5a6d0a9893a720a095d1b65bb327496a21e35a7903e510aa2dfee3250",
+  "incident": "Author unit test transiently overwrote protected live rules then restored. Current bytes match signed original; past request impact unknown. Original source/report/fail retained; future tests must never repeat live writes."
+}

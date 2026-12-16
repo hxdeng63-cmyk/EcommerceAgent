@@ -1,0 +1,9 @@
+你是 DV-01 同一 DSH-pro 作者，前轮实际 CLOSED15。root 已在复审前核对修订版，发现旧 loader 和旧 resolve_loaded_target 的调用计划仍不可执行。请只修订设计，在 docs/implementation/DV-01/revision3/ 产出新版，复用首版已独立复算及 revision2 的实际 M13/live DDL 证据和 SHA。保留所有旧目录原字节。不要重做已完成的查询或候选装载。此任务下一实际回合预期 16。
+
+核心修订要具体到调用顺序和契约。
+- etl/d06_load_doris.py:206 在写库前直接 I.candidate_target(REPO, generation=GEN)，且 assert_target_writable 入连接前执行；旧 CLI 无法接受外部 dv_ext。严禁调用旧 CLI 装载后补 manifest。新 load_ext 入口先调用 identity_ext 计算并锁定 dv_ext/target/gen，后校验当前 gate、禁止 active/主库/范围外，最后将同一三元组传给版本化装载控制流、DDL 和受控 transport。复用旧已有通用函数或移植必要调用顺序，不替换旧模块全局，不能声称旧 main 能收外部目标。manifest 由同一执行链直接产生并绑定实际目标、stream load 批次和源字节。
+- etl/identity_d06.py:95–118 的 resolve_loaded_target 会要求 manifest.dv/db 与当前旧 identity 派生相等，不能拿 dv_ext manifest 调它。verify_manifest_ext 用允许复用的纯函数 semantic_inputs/precheck_sources/derive_generation_db，独立比较完整扩展键集、九源实际 SHA、版本、代次和真实落表对象。需给出伪代码或签名、同源新转换正常通过及旧/缺键/关联错目标/假冒目标各拒绝的验收项。不要通过建立假旧 manifest 跳过旧检查。
+- DQ10 使用 etl/d06_dq10.py（不在 identity 模块）。原 run_dq10/_bind/子命令绑定旧 loader/transform，不能直接拿新版 manifest 调。扩展入口复用 snapshot_all/diff_snapshots 和纯对账子件，将两次装载/转换明确指向新版入口；发布单列 release_ext，显式编排可安全复用的子函数与新顺序。新执行模块与渲染 SQL 的 SHA 作为版本输入，写产物不得形成自引用哈希。当前 revision2 没实际运行任何新路径。
+- 按真实状态采证。M4 旧静态注册表的 m4-index-not-loaded 不能证明当前 corpus/index 未就绪。检查 knowledge/generated/m4/release/{corpus,index}_{pointer,gate}.json 及 KB release gate 和登记文件的真实路径，捕获非敏感字段与 SHA。把 M4 v2、索引/文本派生版本、KB release gate、D07 等需要随切换验证的对象纳入列单，新旧绑定不一致则保持读门 closed。回退需要备份全部旧字节与真实视图定义，不能用 hash 反推内容。旧绑定在回退核验均通过前保持 closed，实际业务入口通过后才宣布恢复。当新 gate/marker 变更影响旧 signed 状态，应要求后续另行精确授权并保留旧快照。此回合不触碰。
+
+验收文件：revision3/design_proposal.json、execution_report.json/.md、evidence_manifest.json，统一原样含 producer_session、actual_turn、ready_for_review、blocking_findings。证据清单沿用 evidence_files 和 read_only_inputs_fingerprinted。验证关键 JSON 解析、旧工件散列。只在 revision3 及 Temp/dv_author/DV-01/revision3/ 写入。停止写入后正常结束。root 将送同一个 DSH-flash 复审。严禁写 SQL、触碰现有 D06 文件、启动/停止服务和提交 git。

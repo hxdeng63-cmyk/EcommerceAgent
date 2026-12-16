@@ -1,0 +1,257 @@
+--- snapshot/agent/unified/context.py
++++ agent/unified/context.py
+@@ -32,4 +32,21 @@
+ _UNION_RE = re.compile(r"把\s*美妆健康类\s*[（(]health_beauty[)）]\s*也加进来")
+ _CAT_OVERRIDE_RE = re.compile(r"那\s*美妆健康类\s*[（(]health_beauty[)）]\s*呢")
++# ---- U3-01 默认入口意图分解（需求侧标记；仅判「需要哪些能力」，不产出答案） ----
++# 知识扩展标记：指标口径解释类（旧 _METRIC_Q 之外；命中且无独立经营统计分句仍只走知识）
++_METRIC_Q_EXT = re.compile(
++    r"解释[^，,；;。？?\n]{0,24}口径|口径[^，,；;。？?\n]{0,6}(?:是什么|怎么|如何)|"
++    r"是什么意思|如何定义|怎么定义")
++# 研究标记：公开背景/外部资料
++_RESEARCH_RE = re.compile(r"背景|公开资料|联网|新闻|行业报告|研究报告|官方来源|政策")
++# 经营统计锚位（未带月份也视为统计请求）
++_STAT_ANCHOR_RE = re.compile(
++    r"经营概况|经营情况|销售额|销售情况|订单差评率|配送超时|品类销售|销售贡献|"
++    r"商品金额|客单价|环比|同比|Top\s*\d", re.IGNORECASE)
++# 业务名词（须与显式月份同现才视为统计请求）
++_BIZ_NOUN_RE = re.compile(r"经营|销售|订单|配送|品类|营业收入|差评")
++# 显式「不限定月份」语义（全期/Top-N）：不触发缺月澄清，亦不计入带月统计分句
++_PERIOD_FREE_RE = re.compile(r"全期|全部时期|所有时期|历史全部|整个观察期")
++_LEAD_CONNECTIVE_RE = re.compile(r"^(?:另外|此外|同时|并|并且|请|再|然后|也|帮我|帮忙)+")
++_COREF_PERIOD_RE = re.compile(r"同期|同时期|当时|那个月|这个月|本月|该月")
+ 
+ 
+@@ -87,4 +104,129 @@
+ 
+ 
++def _all_months(text: str) -> list[str]:
++    """完整月份 ∪ 年份锚后的裸「X月」（与规则9既有提取同一口径）。"""
++    out = set(_months(text))
++    year_matches = list(re.finditer(r"(20\d{2})\s*年", text))
++    for yi, ym_ in enumerate(year_matches):
++        seg_end = year_matches[yi + 1].start() if yi + 1 < len(year_matches) else len(text)
++        for bm in re.finditer(r"(?<![\d年])(\d{1,2})\s*月", text[ym_.end():seg_end]):
++            out.add(f"{ym_.group(1)}-{int(bm.group(1)):02d}")
++    return sorted(out)
++
++
++def _split_clauses(text: str) -> list[str]:
++    return [c.strip() for c in re.split(r"[，,；;。？?\n]", text) if c.strip()]
++
++
++def _is_knowledge_clause(clause: str) -> bool:
++    return bool(_METRIC_Q.search(clause) or _METRIC_Q_EXT.search(clause))
++
++
++def _is_stat_clause(clause: str) -> bool:
++    """经营统计分句：带统计锚位，或显式月份与业务名词同现；口径解释分句不计。"""
++    if _is_knowledge_clause(clause) or _PERIOD_FREE_RE.search(clause):
++        return False
++    if _STAT_ANCHOR_RE.search(clause):
++        return True
++    if _NEAR_RE.search(clause) and _BIZ_NOUN_RE.search(clause):
++        return True     # 「经营近况」=缺月经营统计意图（公开资料的「最近情况」不算）
++    return bool(_all_months(clause) and _BIZ_NOUN_RE.search(clause))
++
++
++def _needs(text: str, *, skip_knowledge_route: bool = False) -> dict:
++    """确定性意图分解：本句需要哪些能力（commerce|knowledge|research）。"""
++    commerce = knowledge = research = False
++    for c in _split_clauses(text):
++        if not skip_knowledge_route and _is_knowledge_clause(c):
++            knowledge = True
++        if _is_stat_clause(c):
++            commerce = True
++        if _RESEARCH_RE.search(c):
++            research = True
++    return {"commerce": commerce, "knowledge": knowledge, "research": research,
++            "has_month": bool(_all_months(text)),
++            "period_free": bool(_PERIOD_FREE_RE.search(text))}
++
++
++def _commerce_question(resolved: str, month_prefix: str | None = None) -> str | None:
++    """混合问句中的经营统计分句（交给 commerce 能力的补全问题；不含背景/口径分句）。
++    分句自身无月份时用 month_prefix 补齐（前缀补月场景）；无法确定返回 None。"""
++    for c in _split_clauses(resolved):
++        if _is_stat_clause(c):
++            seg = _LEAD_CONNECTIVE_RE.sub("", c).strip()
++            if month_prefix and not _all_months(seg):
++                seg = month_prefix + seg
++            return seg or None
++    return None
++
++
++def _route_baseline(idx: int, raw: str, resolved: str, base: TurnContext | None,
++                    skip_knowledge_route: bool, rule: str) -> TurnContext:
++    """U3-01 默认入口路由：按需求侧能力集合路由（规则9新基线/澄清跟进/换月的落地面）。
++
++    - 纯经营统计 → commerce 受控快速路径（既有行为）；
++    - 纯口径/纯公开资料 → knowledge / research；
++    - ≥2 类能力 → mixed（既有两阶段 Supervisor，同一预算/截止）；
++    - 经营统计缺月份：有同会话基线月份则继承；否则仅在同时需要其它能力（mixed）
++      时提交前澄清（零 submit/零 SQL）并挂起原话，下轮补月恢复原混合意图；
++      纯经营缺月沿用既有路径（由真实 planner 输出澄清，不在本层拦截）。"""
++    nd = _needs(resolved, skip_knowledge_route=skip_knowledge_route)
++    if skip_knowledge_route:
++        # 显式 capability=commerce：只按经营能力处理（不因背景词改走研究）
++        nd = {**nd, "knowledge": False, "research": False}
++    months_all = _all_months(resolved)
++    inherited: dict = {}
++    month_prefix: str | None = None
++    if nd["commerce"] and not months_all and not nd["period_free"]:
++        base_months = (_all_months(base.resolved_question)
++                       if base is not None else [])
++        if base_months:
++            m0 = base_months[-1]
++            month_prefix = f"{m0[:4]}年{int(m0[5:7])}月"
++            resolved = month_prefix + resolved
++            months_all = _all_months(resolved) or [m0]
++            inherited = {"period": m0, "source_turn": base.turn_index}
++        elif nd["knowledge"] or nd["research"]:
++            needs = [n for n in ("commerce", "knowledge", "research") if nd[n]]
++            return TurnContext(
++                idx, raw, raw, "commerce", clarify_pending=True,
++                pending_clarification={
++                    "topic": "mixed", "code": "MISSING_MONTH",
++                    "message": "缺少统计月份，等待用户补充",
++                    "deferred_question": raw, "needs": needs},
++                detail={"rule": "clarify_needed_no_month_mixed", "needs": needs})
++    elif (nd["research"] and not nd["commerce"] and not months_all
++          and base is not None and _COREF_PERIOD_RE.search(resolved)
++          and _all_months(base.resolved_question)):
++        # 纯背景追问（「补充同期…背景」）：月份不拦截，仅继承基线月份补全问题
++        m0 = _all_months(base.resolved_question)[-1]
++        resolved = f"{m0[:4]}年{int(m0[5:7])}月" + resolved
++        inherited = {"period": m0, "source_turn": base.turn_index}
++        months_all = [m0]
++    explicit: dict = {}
++    if months_all:
++        explicit["period"] = (months_all[0] if len(months_all) == 1
++                              else months_all)
++    cat0 = _category_token(resolved)
++    if cat0:
++        explicit["category"] = cat0
++    needs = [n for n in ("commerce", "knowledge", "research") if nd[n]]
++    detail: dict = {"rule": rule, "needs": needs}
++    if len(needs) >= 2:
++        detail["route"] = "supervisor"
++        cq = _commerce_question(resolved, month_prefix)
++        if cq:
++            detail["commerce_question"] = cq
++        action = "mixed"
++    elif needs == ["research"]:
++        action = "research"
++    elif needs == ["knowledge"]:
++        action = "knowledge"
++    else:
++        action = "commerce"
++    return TurnContext(idx, raw, resolved, action, explicit_filters=explicit,
++                       inherited_filters=inherited, detail=detail)
++
++
+ def resolve_turn(history: list[TurnContext], user_text: str,
+                  *, turn_index: int | None = None,
+@@ -100,5 +242,5 @@
+     base = None
+     for h in reversed(history):
+-        if h.action == "commerce" and h.verified_result_refs:
++        if h.action in ("commerce", "mixed") and h.verified_result_refs:
+             base = h
+             break
+@@ -111,7 +253,11 @@
+     skip_knowledge_route = force_action == "commerce"
+     # ---- 1) 知识路由（指标怎么算） ----
+-    if not skip_knowledge_route and _METRIC_Q.search(text):
+-        return TurnContext(idx, text, text, "knowledge",
+-                            detail={"route": "knowledge", "rule": "metric_question"})
++    # U3-01：仅当本句不含独立的经营统计分句时才整句走知识；「经营概况+口径」
++    # 混合句交由规则9按能力集合路由（无月份的纯口径问句行为不变）。
++    if not skip_knowledge_route and _is_knowledge_clause(text):
++        nd0 = _needs(text)
++        if not nd0["commerce"] and not nd0["research"]:
++            return TurnContext(idx, text, text, "knowledge",
++                               detail={"route": "knowledge", "rule": "metric_question"})
+     # ---- 2) 不支持维度（卖家所在州）→ 显式 unsupported ----
+     if _SELLER_RE.search(text):
+@@ -140,13 +286,33 @@
+             else:
+                 resolved = f"{month[:4]}年{int(month[5:7])}月的经营概况。"
++            # U3-01：混合问句澄清挂起（deferred_question=缺月原话逐字）→ 补月后
++            # 恢复原混合意图，按能力集合重新路由（显式月份=本轮补齐值）
++            dq = last.pending_clarification.get("deferred_question")
++            if dq:
++                mpfx = f"{month[:4]}年{int(month[5:7])}月"
++                dq_months = _all_months(dq)
++                if dq_months:
++                    # 原混合意图已含月份而子任务仍澄清：以本轮补月替换原月份
++                    resolved = dq if month in dq_months else _sub_months(dq, [month])
++                else:
++                    resolved = mpfx + dq      # 缺月原话 → 前缀补月
++                ctx0 = _route_baseline(idx, text, resolved,
++                                       base, skip_knowledge_route, "clarify_followup")
++                ctx0.explicit_filters = {**ctx0.explicit_filters, "period": month}
++                ctx0.detail = {**ctx0.detail, "merged_from_turn": last.turn_index}
++                return ctx0
+             return TurnContext(idx, text, resolved, "commerce",
+                                 explicit_filters={"period": month},
+                                 detail={"rule": "clarify_followup",
+                                          "merged_from_turn": last.turn_index})
+-    # ---- 4) 近况（无月份）→ 原样提交，由真实 planner 输出澄清（pending 记录）
++    # ---- 4) 近况（无月份）→ 提交前澄清（pending 记录；零child/零SQL）
+     # U2-04 B25（root授权最小修正）：问句已含显式合法月份（既有 _MONTH_RE 命中，
+     # 中文/ISO 均算）时不缺月——不设澄清，落入后续规则/新基线正常分析；
+-    # 无月问句（MT05『看一下订单差评率的近况。』）仍先澄清，零child/零SQL不变。 ----
+-    if _NEAR_RE.search(text) and not _months(text):
++    # 无月问句（MT05『看一下订单差评率的近况。』）仍先澄清，零child/零SQL不变。
++    # U3-01 修订（U3-01-PRE-01）：仅当本句确含经营统计意图（近况+业务名词，见
++    # _is_stat_clause）才走本规则；纯公开资料检索（『检索…最近情况的公开资料』）
++    # 不得被改判为经营月份澄清，落入规则9按能力集合路由（research）。 ----
++    if _NEAR_RE.search(text) and not _months(text) \
++            and _needs(text)["commerce"] and not _needs(text)["research"]:
+         return TurnContext(idx, text, text, "commerce",
+                             clarify_pending=True,
+@@ -188,4 +354,12 @@
+         resolved = _sub_months(base.resolved_question, new_months)
+         old_months = _months(base.resolved_question)
++        if base.action == "mixed":
++            # U3-01：混合基线换月——保持原混合意图，按能力集合重新路由
++            ctx0 = _route_baseline(idx, text, resolved, None,
++                                   skip_knowledge_route, "month_override")
++            ctx0.explicit_filters = {**ctx0.explicit_filters, "period": new_months}
++            ctx0.inherited_filters = {"period": old_months,
++                                      "source_turn": base.turn_index}
++            return ctx0
+         return TurnContext(idx, text, resolved, "commerce",
+                             explicit_filters={"period": new_months},
+@@ -208,26 +382,6 @@
+                                 detail={"rule": "coref_pair_from_base",
+                                          "coref_month": month})
+-    # ---- 9) 默认：新基线（原样作为 resolved 提交/路由；显式条件自原话提取入档） ----
+-    explicit: dict = {}
+-    months0 = _months(text)
+-    # U2-02-R2（root 授权最小补全）：同年『2018年5月与6月』类裸月补全——仅在句中
+-    # 存在显式年份锚时，把该年份后的裸「X月」补全为完整月份（不猜当前年/未知年）；
+-    # 保留原话与既有 _MONTH_RE 提取，二者并集去重。
+-    anchored: set = set()
+-    year_matches = list(re.finditer(r"(20\d{2})\s*年", text))
+-    for yi, ym_ in enumerate(year_matches):
+-        y = ym_.group(1)
+-        seg_end = year_matches[yi + 1].start() if yi + 1 < len(year_matches) else len(text)
+-        for bm in re.finditer(r"(?<![\d年])(\d{1,2})\s*月", text[ym_.end():seg_end]):
+-            anchored.add(f"{y}-{int(bm.group(1)):02d}")
+-    months_all = sorted(set(months0) | anchored)
+-    if months_all:
+-        explicit["period"] = months_all[0] if len(months_all) == 1 else months_all
+-    cat0 = _category_token(text)
+-    if cat0:
+-        explicit["category"] = cat0
+-    action = ("commerce" if skip_knowledge_route
+-               else ("knowledge" if _METRIC_Q.search(text) else "commerce"))
+-    return TurnContext(idx, text, text, action,
+-                        explicit_filters=explicit,
+-                        detail={"rule": "new_baseline"})
++    # ---- 9) 默认：新基线（U3-01：按需求侧能力集合路由；显式条件自原话提取入档） ----
++    # 月份提取口径不变（U2-02-R2：完整月份 ∪ 年份锚后的裸「X月」，见 _all_months）。
++    return _route_baseline(idx, text, text, base, skip_knowledge_route,
++                           "new_baseline")

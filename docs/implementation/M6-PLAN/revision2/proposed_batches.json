@@ -1,0 +1,103 @@
+{
+ "record_type": "m6_plan_proposed_batches",
+ "stage": "M6-PLAN",
+ "revision": 2,
+ "artifact": "proposed_batches",
+ "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+ "actual_turn": 11,
+ "planning_only": true,
+ "implemented": false,
+ "self_approved": false,
+ "ready_for_review": true,
+ "stopped_writing": true,
+ "prerequisites_all_batches": [
+  "MC-07E 最终签收（接口以签收版校准；当前 c817 actual3 在审，**不视为已通过**）",
+  "默认入口组合激活由 root 另批批准；本方案任何批次不自行激活",
+  "root 对本方案逐批批准；未批准不写代码",
+  "每批独立 Pro 审批门禁；原失败/旧字节归档保留",
+  "原 645 / 已签数值后端 / MC-07D 源 / KB reader-selector-publisher（KB514G 签收版）/ legacy index 800 只读",
+  "源码接口变更后再核准（本方案给出的 API 均为『需演进/需新增』，非已存在）"
+ ],
+ "batch_count_rationale": "最少可落地：B1 客户分析三工具+契约（全在 10 对象内）；B2 运营比较/异常/拆解（全在 10 对象内）；B3 评论语料扩容（真实 corpus/index 多版本流水线，最重、独立）；B4 六类 KB 条目化（可离线，不依赖 DB）；B5 集成（依赖 MC07E）。B2b 装饰名为**可选**独立小批，只因涉及新身份/新 policy 须单独审批，不为小字段开主门禁。",
+ "batches": [
+  {
+   "id": "M6-B1",
+   "title": "客户分析工具：RFM / 客户留存 Cohort（新建）/ ABC（product·category-key·seller-key）+ analysis_surface_v1 契约",
+   "data_access": "既有 f92 10 对象 SELECT（零扩权）：dwd_fact_order + dim_customer（RFM/Cohort）、dwd_fact_order_item（ABC-product/seller-key）、bridge_order_category（ABC-category-key）。readonly_factory = commerce_metric_entry.readonly_factory()（final profile, f92）",
+   "inputs_versions": ["DW db=commerce_dw_cand_g514423729791 dv=514423729791a8eb… parent manifest bba39105…", "规则版本 rule_version 字段逐工具", "as_of = 查询时 dv"],
+   "files_existing_readonly": ["services/commerce_metric_entry.py（readonly_factory）", "services/unified_metric_fact_guard.py（守卫）", "services/unified_fact_guard.py（FactRef）"],
+   "files_new": ["services/analysis_surface.py（analysis_surface_v1 报告契约：tool/params/rule_version/population_count/data_version/sql_sha256/rows/conservation/as_of/observation_window）", "services/sql/analysis_rfm.sql", "services/sql/analysis_customer_cohort.sql（**新建**；≠ services/sql/m4_stats_cohort.sql 的 cohort_v3）", "services/sql/analysis_abc_product.sql", "services/sql/analysis_abc_category.sql", "services/sql/analysis_abc_seller.sql", "tests/test_analysis_surface.py", "tests/test_customer_analysis_tools.py"],
+   "public_api_proposed": ["analysis_surface.run_tool(tool, params, *, cand, as_of) -> AnalysisReport（analysis_surface_v1）", "tools: rfm_segment | customer_cohort_retention | abc_product | abc_category | abc_seller"],
+   "contracts": {"distinct_customer": "customer_unique_id（dim_customer）", "first_purchase_full_history": "min(purchase_ts) 全历史，不受 observation_window 截断", "retention_right_censored": "cohort_age 超可观测 → NULL", "abc_threshold": "A/B/C 边界值记录", "amount_conservation": "ΣABC==Σ口径未舍入；残差单列", "unknown_dimension": "category/seller NULL → n_unknown_amount 不丢账", "delivered_observability": "三日期非空且 delivered>=purchase；不可观测单列"},
+   "positive_tests": ["RFM 分母 == distinct customer_unique_id", "Cohort 分母 == cohort 内 distinct customer_unique_id；右截尾为 NULL 非 0", "首购不受窗口截断（窗口内首购单列）", "ABC 金额守恒（未舍入）；跨界值命中规则", "未知维度计入 n_unknown_amount"],
+   "negative_tests": ["dv 漂移 → 拒", "守卫/FactRef 缺 → 拒", "窗口外首购被冒充全历史首购 → 拒"],
+   "exit_conditions": ["独立 Pro 审批 + root 签收", "完整 48 集中 RC 中受影响项 + 本批小回归", "不激活默认入口"],
+   "depends_on": ["MC-07E final adoption", "root 批准本方案"]
+  },
+  {
+   "id": "M6-B2",
+   "title": "运营比较：物流比较 / 异常扫描 / 销售贡献拆解（金额面，全在 10 对象内）",
+   "data_access": "既有 f92 10 对象：dwd_fact_order（物流）、dwd_fact_order/order_item/payment/review（异常）、dwd_fact_order + dwd_fact_order_item + bridge_order_category（拆解，按 category 键）。**品类英文名展示不在本批**（见 B2b）",
+   "files_new": ["services/sql/analysis_logistics_compare.sql", "services/sql/analysis_anomaly_scan.sql", "services/sql/analysis_sales_decomp.sql", "tests/test_ops_analysis_tools.py（追加）"],
+   "files_existing_to_evolve": ["services/analysis_surface.py（新增 tools: logistics_compare | anomaly_scan | sales_decomp）"],
+   "public_api_proposed": ["analysis_surface.run_tool 扩展同名三工具"],
+   "contracts": {"logistics": "Wilson 区间；n<30 标探索性；送达时点可观测性契约同 B1", "anomaly": "异常点只引用可观察变量；候选解释不越界", "sales_decomp": "顺序分解守恒（未舍入）+ 残差；category 键；translated_flag 单列"},
+   "positive_tests": ["拆解守恒", "物流 n<30 标探索性", "未知维度不丢账"],
+   "negative_tests": ["dv/守卫漂移拒", "把 category PT 键当英文名展示 → 拒"],
+   "exit_conditions": ["独立 Pro 审批 + root 签收", "受影响 RC + 小回归"],
+   "depends_on": ["M6-B1 签收", "root 批准"]
+  },
+  {
+   "id": "M6-B2b",
+   "title": "可选：品类英文名 / 卖家地理 展示装饰 —— 独立 analytics 最小权限身份",
+   "data_access": "需 dim_category / dim_seller（/ bridge_order_seller 仅订单级卖家归因）。**f92 与原 profile 字节不变；本批不执行 GRANT**。路径 A（首选）：新建独立 analytics 身份 + 独立 profile（仅这 2–3 对象 SELECT），消费者显式选择工厂；路径 B：独立审批的新 exact policy（新 plan_sha）+ profile + 消费者迁移。任一路径须新计划版本与 root 批准。",
+   "files_new": ["ops/doris/prepare_analytics_514.py（新计划生成器，仅生成计划+inspect，不执行）", "services/commerce_runtime_analytics.py（新只读工厂）", "tests/test_analytics_514_plan.py", "tests/test_commerce_runtime_analytics.py"],
+   "files_existing_readonly": ["ops/doris/prepare_readonly_514.py（f92，不改）", "services/commerce_runtime_readonly.py（不改）"],
+   "public_api_proposed": ["commerce_runtime_analytics.readonly_factory()（独立身份；与 f92 工厂并存）"],
+   "positive_tests": ["新身份 SELECT 恰为批准对象；拒绝写", "f92 10 对象回读不变"],
+   "negative_tests": ["同 username@'%' 拒", "对象数不符拒"],
+   "exit_conditions": ["独立 Pro 审批 + root 批准 + 实际 GRANT 需另签执行 grant（本批不执行）"],
+   "depends_on": ["root 明确需要展示名（否则本批不做）", "M6-B2 签收"],
+   "optional": true
+  },
+  {
+   "id": "M6-B3",
+   "title": "评论语料扩容：新 corpus/index **版本**（800 → accepted_keys，按精确清洗定义），多版本 authority 迁移",
+   "data_access": "读：dwd_fact_review（10 内）、DS02 规则文件；写：**新**版本化元数据表（m4_review_index_map_v2 / m4_review_sanitized_text_v2，或带 corpus_version 列）、新 dataset（唯一名）。**绝不** DELETE/改写旧 800 的 m4_review_index_map 行、旧 dataset、旧 pointer/binding。",
+   "denominator": "accepted_keys = 通过 N3 清洗定义（normalize_text；按 review_key 去重；order 关联；mask_pii 后非空；空白排除）的键数，**由真实运行产出**。既有观测：99,224 全量 / 56,537 empty_text / 42,687 pool_eligible / 42,697 M20 any_text / 40,968 M20 body_text=M19 资格。42,697 不是分母；与 42,687 差 10 不可混用。",
+   "files_existing_to_evolve": ["scripts/data_collection/m4_corpus_sample.py（扩容模式：全量而非 800 分层）", "scripts/data_collection/m4_corpus_load.py（写版本化表）", "scripts/indexing/m4_build_index.py（_load_index_map 不 DELETE 旧表；pointer 带版本；新 dataset）", "services/m4_release.py（release/indexes/<corpus_version>/pointer.json；兼容旧单指针）", "services/review_evidence_514.py（按 (corpus_version,index_version) 直证，不调全局 assert_index_readable）", "services/commerce_knowledge_v2.py（load_authority 按 bundle.index_reference 版本直证；全局指针仅默认兜底）", "services/knowledge_bundle_selector.py（verify 按 pin 版本直证；旧 pin 兼容）"],
+   "files_new": ["tests/test_m4_multi_version_release.py（旧 pin + 新版本并存；全局指针移动不破坏旧 pin）"],
+   "files_existing_readonly": ["scripts/data_collection/02_reviews.py（DS02 规则，同源装载不改）", "scripts/data_collection/m4_corpus_common.py（m4san1 版本；若规则变则新版本号）", "旧 800 corpus/pointer/binding/dataset/元数据表"],
+   "public_api_proposed": ["m4_release.pointer_for(corpus_version) / assert_index_readable(release_dir, corpus_version=None)", "review_evidence_514.load_verified_corpus_514(..., index_version=…)", "commerce_knowledge_v2.load_authority(repo, *, index_reference=None)（按版本直证）"],
+   "mapping_contract": "review_key → order_id → doc_id → chunk_id → dataset_id（沿用 m4_review_index_map 列契约 + corpus_version）；一评一 chunk（头：review_key|order_id|score）；recovery：按 review_key 排序 2,000/批，失败批保留不覆盖已发布，每批 chunk 清单 + SHA",
+   "positive_tests": ["新版本发布后：旧 800 pin 仍 verify 通过；新 pin verify 通过；全局指针指向新版本时旧会话不串", "accepted_keys == 实际 GET 公开 doc/chunk 计数", "抽核 ≥2% 且 ≥40 条：原文 SHA==manifest、脱敏命中、映射一致、无 PII"],
+   "negative_tests": ["全局指针移动导致旧 pin 失效 → 拒（测试必须证明不发生）", "复用/清空旧元数据表 → 拒", "accepted 计数预填 → 拒"],
+   "exit_conditions": ["独立 Pro 审批 + root 签收新 corpus/index approval 与发布 grant", "实际 indexed 计数以 GET 公开为准"],
+   "depends_on": ["M6-B1（Analysis_KB 条目需工具自述）", "root 批准多版本 authority 设计", "KB514G 签收版 reader/selector 作为演进基线（旧字节归档）"],
+   "gap_declared": "现无多版本 pointer API、无版本化元数据表、无 corpus_version 维度 authority 校验、无扩容 builder。全部未实现。"
+  },
+  {
+   "id": "M6-B4",
+   "title": "六类知识条目化：Business_KB / Analysis_KB / Reports_KB + 六类覆盖报告",
+   "data_access": "无 DB（离线文档；输入为 DS-03..07 已签材料与 B1/B2 实现 SHA）",
+   "files_new": ["docs/implementation/M6-KB/**（条目草稿/审批/抽核）", "新 kb_version candidate（经 kb514_finalize_candidate 演进版，不改已签 53）"],
+   "files_existing_readonly": ["scripts/knowledge/kb514_finalize_candidate.py（演进前归档）", "commerce_knowledge_release_v2.py（发布合同不变）", "已签 53 candidate / approval"],
+   "contracts": ["Business_KB 每条标年份/地区/来源/许可；项目规则标 project_rule；不称 Olist 官方", "Analysis_KB 方法条目引用 B1/B2 实现 SHA", "Reports_KB internal_historical vs industry_external 分开", "六类覆盖报告逐类条目数 vs 规格区间，缺口如实"],
+   "exit_conditions": ["独立 Pro 审批 + root 签收发布（新 kb_version/seq；approval 另签）"],
+   "depends_on": ["M6-B1/B2（实现 SHA）", "KB514G 签收"]
+  },
+  {
+   "id": "M6-B5",
+   "title": "集成：统一入口接入全部工具 + 每 turn DW-KB-index 绑定 + 默认入口组合激活（由 root 另批）",
+   "files_existing_to_evolve": ["services/unified_commerce_adapter.py", "services/unified_runtime.py", "agent/unified/conversation.py", "agent/unified/specialists.py", "api/unified_router.py", "services/commerce_bundle_runtime.py", "tests/test_metric_entry_assembly.py", "tests/test_bundle_entry_isolation.py"],
+   "files_existing_readonly": ["MC-07E 12 源（以签收版为准校准，本批前不改）"],
+   "contracts": ["每 turn snapshot 绑定 DW-KB-index 身份", "response evidence 带 DW-KB-index", "mixed/supervisor 轮同一 pin", "工具经同一 owner 预算/取消"],
+   "exit_conditions": ["MC-07E final adoption", "root 批准默认入口组合激活（本方案不自行激活）", "完整 48 集中 RC"],
+   "depends_on": ["M6-B1/B2/B3/B4 签收", "MC-07E final adoption"]
+  }
+ ],
+ "regression_policy": "完整 48 集中 RC 只在 B5（集成）；B1–B4 每批只跑受影响 + 本批小回归（匹配变更）；不重复 20 SQL/800 provider",
+ "M7_and_final_48_interface_dependencies_only": "同原 plan：M7 人工评审未标；B5 依赖最终 48 接口",
+ "explicitly_not_added": ["MarketingFunnel 新场景", "HA/多 BE", "复杂前端", "持续外部补采", "外部法规补造", "把帮助中心当 2018 规则", "把 cohort_v3 当客户留存", "用 KB publisher 发评论", "全局单指针换版本而不迁移 authority"],
+ "state": {"planning_only": true, "implemented": false, "default_activated": false, "default_chat20": "8/20", "kb_published_53": "已签收（KB514G，本方案不重跑）", "full_V1": false, "M7_manual_review": "未标", "local_release_approved": false, "full_project_complete": false}
+}

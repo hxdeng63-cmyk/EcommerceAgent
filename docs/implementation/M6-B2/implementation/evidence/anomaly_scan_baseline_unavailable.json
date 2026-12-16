@@ -1,0 +1,989 @@
+﻿{
+ "contract": "analysis_surface_v1",
+ "surface_version": "analysis_surface@1",
+ "rule_version": "analysis_rules_v1",
+ "tool": "anomaly_scan",
+ "stage": "M6-B2",
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "status": "baseline_unavailable",
+ "refusal": null,
+ "default_integration": false,
+ "default_activation": false,
+ "sql_executed": [
+  {
+   "stmt": "an_orders",
+   "sql": "SELECT DATE_FORMAT(s.purchase_ts, '%Y-%m') AS ym, COUNT(DISTINCT s.order_id) AS delivered_orders, SUM(CASE WHEN s.m13_eligible = 1 THEN 1 ELSE 0 END) AS m13_eligible_orders, SUM(CASE WHEN s.late_group = 'late' THEN 1 ELSE 0 END) AS late_orders, SUM(CASE WHEN s.score_rated = 1 THEN 1 ELSE 0 END) AS rated_orders, SUM(CASE WHEN s.score_rated = 1 AND s.rep_review_score_d04 BETWEEN 1 AND 2 THEN 1 ELSE 0 END) AS bad_1_2_orders, SUM(CASE WHEN s.rep_review_score_d04 IS NOT NULL THEN s.rep_review_score_d04 ELSE 0 END) AS rep_score_sum FROM `commerce_dw_cand_g514423729791`.m4_v_order_scope s JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = s.order_id WHERE s.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND s.purchase_ts >= '2018-01-01 00:00:00' AND s.purchase_ts < '2018-12-01 00:00:00' GROUP BY DATE_FORMAT(s.purchase_ts, '%Y-%m')",
+   "sql_sha256": "73a01354be4ba0ae671005b926f8e6f626d8f1b801ff23fd6c93cc51f93f70a0",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.m4_v_order_scope"
+    ],
+    "cte_names": []
+   },
+   "rows": 8,
+   "rows_sha256": "90ec657e9d7cfd4f8640b23460cdaef932022e79a148ec253567290cfbe304f6"
+  },
+  {
+   "stmt": "an_items",
+   "sql": "SELECT DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m') AS ym, COUNT(i.order_item_id) AS item_rows, COALESCE(SUM(i.price), 0) AS amount, COUNT(DISTINCT i.product_id) AS n_products FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' GROUP BY DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m')",
+   "sql_sha256": "66387d88e58e13cf09d5bd544aab2410b097a164668ed19097f3b07686d437df",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+    ],
+    "cte_names": []
+   },
+   "rows": 8,
+   "rows_sha256": "79c3f7bdf1a0ec9cf214008fdb1263aeffd32d83eaa8ebb283e3dd78a8e98115"
+  },
+  {
+   "stmt": "an_payments",
+   "sql": "SELECT DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m') AS ym, COUNT(p.payment_sequential) AS payment_rows, COALESCE(SUM(p.payment_value), 0) AS payment_value_sum, COUNT(DISTINCT o.order_id) AS orders_with_payment FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_payment p ON p.order_id = o.order_id AND p.payment_value_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' GROUP BY DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m')",
+   "sql_sha256": "5ace541b3962e5655319bbbe5c1b5faf1f31373ba13f4b25219743c38181cb58",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.dwd_fact_payment"
+    ],
+    "cte_names": []
+   },
+   "rows": 8,
+   "rows_sha256": "1ee81a2177fecd8105237f329880157b070e073e828010fbb570c2840230fc3c"
+  },
+  {
+   "stmt": "an_reviews",
+   "sql": "SELECT DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m') AS ym, SUM(CASE WHEN r.score_valid = 1 THEN 1 ELSE 0 END) AS review_rows_valid, COUNT(DISTINCT o.order_id) AS orders_with_review FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_review r ON r.order_id = o.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' GROUP BY DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m')",
+   "sql_sha256": "fa767694ebf942528868329932c22dfe61507b15d285e26757ecf94dd508c0ab",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.dwd_fact_review"
+    ],
+    "cte_names": []
+   },
+   "rows": 8,
+   "rows_sha256": "21632cd7c90bce9403a0f4f2a4fc71a7ae7769940c322e05972e05c9e1525844"
+  },
+  {
+   "stmt": "an_states",
+   "sql": "SELECT DATE_FORMAT(s.purchase_ts, '%Y-%m') AS ym, CASE WHEN s.customer_state IS NULL OR s.customer_state = '' THEN '(unknown)' ELSE s.customer_state END AS state, COUNT(DISTINCT s.order_id) AS orders FROM `commerce_dw_cand_g514423729791`.m4_v_order_scope s JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = s.order_id WHERE s.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND s.purchase_ts >= '2018-01-01 00:00:00' AND s.purchase_ts < '2018-12-01 00:00:00' GROUP BY DATE_FORMAT(s.purchase_ts, '%Y-%m'), CASE WHEN s.customer_state IS NULL OR s.customer_state = '' THEN '(unknown)' ELSE s.customer_state END",
+   "sql_sha256": "f5e05f6af65a5a02dd1bbc1e6ef105bda935b2f87b0cfbf161ece1e4265147bc",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.m4_v_order_scope"
+    ],
+    "cte_names": []
+   },
+   "rows": 215,
+   "rows_sha256": "cb281fecf11d0bef74f522ac74b8707d783a82e401b1d09270a1ffe07ea20ad7"
+  },
+  {
+   "stmt": "an_categories",
+   "sql": "SELECT DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m') AS ym, b.category AS category, COALESCE(SUM(b.item_amount), 0) AS amount FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.bridge_order_category b ON b.order_id = o.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' GROUP BY DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m'), b.category",
+   "sql_sha256": "0d00a122f4f14fc19bb3a5530dc1a0187086177ca375984a7d9f25c8be54c277",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.bridge_order_category",
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "cte_names": []
+   },
+   "rows": 531,
+   "rows_sha256": "aeb8d1de12f208d75b662690dd07ad16d41cffc5c22b4bf6f5bf130137995783"
+  },
+  {
+   "stmt": "an_control",
+   "sql": "SELECT COUNT(DISTINCT o.order_id) AS delivered_orders, COALESCE(SUM(i.price), 0) AS amount, COUNT(i.order_item_id) AS item_rows FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-03-01 00:00:00' AND o.order_purchase_timestamp < '2018-04-01 00:00:00'",
+   "sql_sha256": "a454d8ef84f9cc03834a1d8145f6041cf02d38fd43bf5e75210daa11003f90e5",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "813ea34900e7c414bc36a44860ddf2cae4c456622ea388c847fae36412c042b7"
+  },
+  {
+   "stmt": "an_obs_range",
+   "sql": "SELECT MIN(o.order_purchase_timestamp) AS min_purchase_ts, MAX(o.order_purchase_timestamp) AS max_purchase_ts FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+   "sql_sha256": "8c0d8f7051daa8590d78405f12edf9e330df676258741c0a38b5466565004bec",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "40b98bfd37d834a615f1892600001a7d4738df2a73721c6398643338a279e1bc"
+  },
+  {
+   "stmt": "an_time_travel",
+   "sql": "SELECT COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date IS NULL THEN o.order_id END) AS n_delivered_missing_ts, COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date >= '2018-12-01 00:00:00' THEN o.order_id END) AS n_delivered_on_or_after_asof, MIN(CASE WHEN o.order_delivered_customer_date >= '2018-12-01 00:00:00' THEN o.order_delivered_customer_date END) AS first_delivered_on_or_after_asof FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+   "sql_sha256": "590b3a23c4a11d802b1c9f58f7c6b7e9ffc309b01a843b9a9135ee9919af9ef7",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "64ac9cd773b751e2ecfc74b231df738fe85e16bd167f6258d32187c953fe6039"
+  }
+ ],
+ "connection_opened": true,
+ "params": {
+  "metric": "all",
+  "baseline_months": 6,
+  "k": "2.5",
+  "start": "2018-01-01",
+  "as_of": "2018-12-01",
+  "target_month": "2018-03"
+ },
+ "provenance": {
+  "parent_db": "commerce_dw_cand_g514423729791",
+  "parent_data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+  "parent_manifest_path": "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json",
+  "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "fact_binding_sha256": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32",
+  "parent_access": "readonly",
+  "dependency_sha256": {
+   "services/commerce_metric_entry.py": {
+    "sha256": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4",
+    "expected": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4",
+    "match": true
+   },
+   "services/commerce_runtime_readonly.py": {
+    "sha256": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "expected": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "match": true
+   },
+   "services/sql_guard.py": {
+    "sha256": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799",
+    "expected": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799",
+    "match": true
+   },
+   "services/commerce_metric_expansion/registry20.py": {
+    "sha256": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
+    "expected": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
+    "match": true
+   },
+   "ops/doris/prepare_readonly_514.py": {
+    "sha256": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "expected": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "match": true
+   },
+   "etl/d06_transform_dq.py": {
+    "sha256": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+    "expected": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+    "match": true
+   },
+   "services/sql/cand/m4_order_scope.sql": {
+    "sha256": "d53174eebb7924dd9524357fcbe8cdb18cb5a2fa23e24004e86d57690d8a40b8",
+    "expected": "d53174eebb7924dd9524357fcbe8cdb18cb5a2fa23e24004e86d57690d8a40b8",
+    "match": true
+   }
+  },
+  "template": {
+   "path": "services/sql/analysis_anomaly_scan.sql",
+   "sha256": "b1edee1286e184567182b57a6e15b4ba044563a05894d1d99b75aa211d8c40af"
+  },
+  "readonly_factory": "services.commerce_metric_entry.readonly_factory()",
+  "sql_guard": "services.sql_guard.validate_sql",
+  "allowed_objects": [
+   "bridge_order_category",
+   "dim_customer",
+   "dwd_fact_order",
+   "dwd_fact_order_item",
+   "dwd_fact_payment",
+   "dwd_fact_review",
+   "m4_v_order_scope"
+  ],
+  "sql_execution_policy": "guard before execute (every statement)",
+  "plan_sha256": "f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33",
+  "factory_public_status": {
+   "ready": true,
+   "code": "OK",
+   "user": "commerce_dev514_ro",
+   "network_host": "127.0.0.1",
+   "port": 9030,
+   "plan_sha256": "f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33",
+   "target": {
+    "db": "commerce_dw_cand_g514423729791",
+    "m19_db": "commerce_dw_cand_g514423729791_m19v1",
+    "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0"
+   },
+   "available": true
+  },
+  "sql": [
+   {
+    "stmt": "an_orders",
+    "sql": "SELECT DATE_FORMAT(s.purchase_ts, '%Y-%m') AS ym, COUNT(DISTINCT s.order_id) AS delivered_orders, SUM(CASE WHEN s.m13_eligible = 1 THEN 1 ELSE 0 END) AS m13_eligible_orders, SUM(CASE WHEN s.late_group = 'late' THEN 1 ELSE 0 END) AS late_orders, SUM(CASE WHEN s.score_rated = 1 THEN 1 ELSE 0 END) AS rated_orders, SUM(CASE WHEN s.score_rated = 1 AND s.rep_review_score_d04 BETWEEN 1 AND 2 THEN 1 ELSE 0 END) AS bad_1_2_orders, SUM(CASE WHEN s.rep_review_score_d04 IS NOT NULL THEN s.rep_review_score_d04 ELSE 0 END) AS rep_score_sum FROM `commerce_dw_cand_g514423729791`.m4_v_order_scope s JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = s.order_id WHERE s.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND s.purchase_ts >= '2018-01-01 00:00:00' AND s.purchase_ts < '2018-12-01 00:00:00' GROUP BY DATE_FORMAT(s.purchase_ts, '%Y-%m')",
+    "sql_sha256": "73a01354be4ba0ae671005b926f8e6f626d8f1b801ff23fd6c93cc51f93f70a0",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order",
+      "commerce_dw_cand_g514423729791.m4_v_order_scope"
+     ],
+     "cte_names": []
+    },
+    "rows": 8,
+    "rows_sha256": "90ec657e9d7cfd4f8640b23460cdaef932022e79a148ec253567290cfbe304f6"
+   },
+   {
+    "stmt": "an_items",
+    "sql": "SELECT DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m') AS ym, COUNT(i.order_item_id) AS item_rows, COALESCE(SUM(i.price), 0) AS amount, COUNT(DISTINCT i.product_id) AS n_products FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' GROUP BY DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m')",
+    "sql_sha256": "66387d88e58e13cf09d5bd544aab2410b097a164668ed19097f3b07686d437df",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order",
+      "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+     ],
+     "cte_names": []
+    },
+    "rows": 8,
+    "rows_sha256": "79c3f7bdf1a0ec9cf214008fdb1263aeffd32d83eaa8ebb283e3dd78a8e98115"
+   },
+   {
+    "stmt": "an_payments",
+    "sql": "SELECT DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m') AS ym, COUNT(p.payment_sequential) AS payment_rows, COALESCE(SUM(p.payment_value), 0) AS payment_value_sum, COUNT(DISTINCT o.order_id) AS orders_with_payment FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_payment p ON p.order_id = o.order_id AND p.payment_value_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' GROUP BY DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m')",
+    "sql_sha256": "5ace541b3962e5655319bbbe5c1b5faf1f31373ba13f4b25219743c38181cb58",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order",
+      "commerce_dw_cand_g514423729791.dwd_fact_payment"
+     ],
+     "cte_names": []
+    },
+    "rows": 8,
+    "rows_sha256": "1ee81a2177fecd8105237f329880157b070e073e828010fbb570c2840230fc3c"
+   },
+   {
+    "stmt": "an_reviews",
+    "sql": "SELECT DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m') AS ym, SUM(CASE WHEN r.score_valid = 1 THEN 1 ELSE 0 END) AS review_rows_valid, COUNT(DISTINCT o.order_id) AS orders_with_review FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_review r ON r.order_id = o.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' GROUP BY DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m')",
+    "sql_sha256": "fa767694ebf942528868329932c22dfe61507b15d285e26757ecf94dd508c0ab",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order",
+      "commerce_dw_cand_g514423729791.dwd_fact_review"
+     ],
+     "cte_names": []
+    },
+    "rows": 8,
+    "rows_sha256": "21632cd7c90bce9403a0f4f2a4fc71a7ae7769940c322e05972e05c9e1525844"
+   },
+   {
+    "stmt": "an_states",
+    "sql": "SELECT DATE_FORMAT(s.purchase_ts, '%Y-%m') AS ym, CASE WHEN s.customer_state IS NULL OR s.customer_state = '' THEN '(unknown)' ELSE s.customer_state END AS state, COUNT(DISTINCT s.order_id) AS orders FROM `commerce_dw_cand_g514423729791`.m4_v_order_scope s JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = s.order_id WHERE s.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND s.purchase_ts >= '2018-01-01 00:00:00' AND s.purchase_ts < '2018-12-01 00:00:00' GROUP BY DATE_FORMAT(s.purchase_ts, '%Y-%m'), CASE WHEN s.customer_state IS NULL OR s.customer_state = '' THEN '(unknown)' ELSE s.customer_state END",
+    "sql_sha256": "f5e05f6af65a5a02dd1bbc1e6ef105bda935b2f87b0cfbf161ece1e4265147bc",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order",
+      "commerce_dw_cand_g514423729791.m4_v_order_scope"
+     ],
+     "cte_names": []
+    },
+    "rows": 215,
+    "rows_sha256": "cb281fecf11d0bef74f522ac74b8707d783a82e401b1d09270a1ffe07ea20ad7"
+   },
+   {
+    "stmt": "an_categories",
+    "sql": "SELECT DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m') AS ym, b.category AS category, COALESCE(SUM(b.item_amount), 0) AS amount FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.bridge_order_category b ON b.order_id = o.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' GROUP BY DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m'), b.category",
+    "sql_sha256": "0d00a122f4f14fc19bb3a5530dc1a0187086177ca375984a7d9f25c8be54c277",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.bridge_order_category",
+      "commerce_dw_cand_g514423729791.dwd_fact_order"
+     ],
+     "cte_names": []
+    },
+    "rows": 531,
+    "rows_sha256": "aeb8d1de12f208d75b662690dd07ad16d41cffc5c22b4bf6f5bf130137995783"
+   },
+   {
+    "stmt": "an_control",
+    "sql": "SELECT COUNT(DISTINCT o.order_id) AS delivered_orders, COALESCE(SUM(i.price), 0) AS amount, COUNT(i.order_item_id) AS item_rows FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-03-01 00:00:00' AND o.order_purchase_timestamp < '2018-04-01 00:00:00'",
+    "sql_sha256": "a454d8ef84f9cc03834a1d8145f6041cf02d38fd43bf5e75210daa11003f90e5",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order",
+      "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "813ea34900e7c414bc36a44860ddf2cae4c456622ea388c847fae36412c042b7"
+   },
+   {
+    "stmt": "an_obs_range",
+    "sql": "SELECT MIN(o.order_purchase_timestamp) AS min_purchase_ts, MAX(o.order_purchase_timestamp) AS max_purchase_ts FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+    "sql_sha256": "8c0d8f7051daa8590d78405f12edf9e330df676258741c0a38b5466565004bec",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "40b98bfd37d834a615f1892600001a7d4738df2a73721c6398643338a279e1bc"
+   },
+   {
+    "stmt": "an_time_travel",
+    "sql": "SELECT COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date IS NULL THEN o.order_id END) AS n_delivered_missing_ts, COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date >= '2018-12-01 00:00:00' THEN o.order_id END) AS n_delivered_on_or_after_asof, MIN(CASE WHEN o.order_delivered_customer_date >= '2018-12-01 00:00:00' THEN o.order_delivered_customer_date END) AS first_delivered_on_or_after_asof FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+    "sql_sha256": "590b3a23c4a11d802b1c9f58f7c6b7e9ffc309b01a843b9a9135ee9919af9ef7",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "64ac9cd773b751e2ecfc74b231df738fe85e16bd167f6258d32187c953fe6039"
+   }
+  ]
+ },
+ "as_of": "2018-12-01",
+ "as_of_ts": "2018-12-01 00:00:00",
+ "window": {
+  "end_exclusive": "2018-12-01",
+  "right_open": true,
+  "cutoff_convention": "order_delivered_customer_date < as_of 00:00:00 (actual TIMESTAMP, half-open)",
+  "requested_start": "2018-01-01",
+  "effective_start": "2018-01-01",
+  "target_month": "2018-03",
+  "target_month_range": [
+   "2018-03-01",
+   "2018-04-01"
+  ],
+  "baseline_months_requested": 6,
+  "baseline_eligibility": "complete calendar months within [2018-01-01, 2018-12-01) strictly before the target month; need >= 3",
+  "no_future_leakage": "purchase_ts < as_of AND delivered_ts < as_of (half-open); baseline strictly before target",
+  "metric": "all",
+  "k": "2.5"
+ },
+ "populations": {
+  "target_month": "2018-03",
+  "target_delivered_orders": 7003,
+  "months_in_series": 8,
+  "eligible_months": 8,
+  "baseline_months_used": [
+   "2018-01",
+   "2018-02"
+  ],
+  "baseline_pool_size": 2
+ },
+ "exclusions": {
+  "n_delivered_on_or_after_asof": 0,
+  "n_delivered_missing_ts": 6,
+  "months_not_fully_observable": [],
+  "months_after_target_in_series": [
+   "2018-04",
+   "2018-05",
+   "2018-06",
+   "2018-07",
+   "2018-08"
+  ],
+  "note": "incomplete months are never used as baseline or target; months after the target are in the series only and never used"
+ },
+ "baseline": {
+  "requested": 6,
+  "min_required": 3,
+  "used": [
+   "2018-01",
+   "2018-02"
+  ],
+  "available": 2,
+  "unavailable": true,
+  "eligibility": "complete calendar months within [2018-01-01, 2018-12-01) strictly before the target month; need >= 3"
+ },
+ "rule": {
+  "method": "robust_z_mad_v1",
+  "scale": "1.4826 * MAD",
+  "threshold": "k * 1.4826 * MAD(baseline)",
+  "anomaly": "|x - median(baseline)| > threshold",
+  "degenerate": "MAD == 0 (constant/zero baseline) -> anomaly undeterminable (null)",
+  "low_sample": "target-month delivered orders < 30 -> exploratory flag (result still computed)",
+  "min_target_orders": 30,
+  "k": "2.5"
+ },
+ "low_sample": {
+  "flag": false,
+  "min_target_orders": 30,
+  "note": "exploratory only when target-month delivered orders < min"
+ },
+ "metrics": {
+  "delivered_orders": {
+   "target": 7003,
+   "status": "baseline_unavailable",
+   "anomaly": null
+  },
+  "delivered_amount": {
+   "target": "953356.25",
+   "status": "baseline_unavailable",
+   "anomaly": null
+  },
+  "avg_item_price": {
+   "target": "118.9168329799176749407509043",
+   "status": "baseline_unavailable",
+   "anomaly": null
+  },
+  "late_rate": {
+   "target": "0.1896330144223904041125232043",
+   "status": "baseline_unavailable",
+   "anomaly": null
+  },
+  "bad_review_rate": {
+   "target": "0.2117156016119746689694876223",
+   "status": "baseline_unavailable",
+   "anomaly": null
+  }
+ },
+ "anomalies": [],
+ "candidate_explanations": {
+  "rule": "observable covariates whose target-month value breaches the same robust threshold against the same baseline; co-movement only, NOT causal",
+  "covariates": [],
+  "values": {}
+ },
+ "covariates_all": {
+  "item_rows": {
+   "target": 8017,
+   "status": "baseline_unavailable",
+   "anomaly": null
+  },
+  "n_products": {
+   "target": 4085,
+   "status": "baseline_unavailable",
+   "anomaly": null
+  },
+  "avg_rep_score": {
+   "target": "3.812607944732297063903281520",
+   "status": "baseline_unavailable",
+   "anomaly": null
+  },
+  "payment_rows": {
+   "target": 7297,
+   "status": "baseline_unavailable",
+   "anomaly": null
+  },
+  "orders_with_payment": {
+   "target": 7003,
+   "status": "baseline_unavailable",
+   "anomaly": null
+  },
+  "review_rows_valid": {
+   "target": 6986,
+   "status": "baseline_unavailable",
+   "anomaly": null
+  },
+  "orders_with_review": {
+   "target": 6948,
+   "status": "baseline_unavailable",
+   "anomaly": null
+  },
+  "n_states": {
+   "target": 27,
+   "status": "baseline_unavailable",
+   "anomaly": null
+  },
+  "top_state_share": {
+   "target": "0.4242467513922604598029415965",
+   "status": "baseline_unavailable",
+   "anomaly": null
+  },
+  "n_categories": {
+   "target": 67,
+   "status": "baseline_unavailable",
+   "anomaly": null
+  },
+  "top_category_share": {
+   "target": "0.1003414830500140949408995850",
+   "status": "baseline_unavailable",
+   "anomaly": null
+  }
+ },
+ "causality": "no causal claims; no invented costs/refunds/exposure (payment_value is reported as an observed aggregate only)",
+ "verification": [
+  {
+   "check": "target_month_orders_match_control",
+   "ok": true,
+   "series": 7003,
+   "control": 7003
+  },
+  {
+   "check": "target_month_amount_match_control",
+   "ok": true,
+   "series": "953356.25",
+   "control": "953356.25"
+  },
+  {
+   "check": "target_month_item_rows_match_control",
+   "ok": true,
+   "series": 8017,
+   "control": 8017
+  },
+  {
+   "check": "no_future_leakage",
+   "ok": true,
+   "max_purchase_ts": "2018-08-29 15:00:37",
+   "target_month": "2018-03"
+  }
+ ],
+ "source_facts": {
+  "an_control": {
+   "delivered_orders": 7003,
+   "amount": "953356.25",
+   "item_rows": 8017
+  },
+  "an_obs_range": {
+   "min_purchase_ts": "2018-01-01 02:48:41",
+   "max_purchase_ts": "2018-08-29 15:00:37"
+  },
+  "an_time_travel": {
+   "n_delivered_missing_ts": 6,
+   "n_delivered_on_or_after_asof": 0,
+   "first_delivered_on_or_after_asof": null
+  },
+  "series": {
+   "2018-06": {
+    "delivered_orders": 6096,
+    "delivered_amount": "855591.97",
+    "item_rows": 7007,
+    "avg_item_price": "122.1053189667475381761096047",
+    "n_products": 3987,
+    "m13_eligible_orders": 6096,
+    "late_orders": 71,
+    "late_rate": "0.01164698162729658792650918635",
+    "rated_orders": 6072,
+    "bad_1_2_orders": 606,
+    "bad_review_rate": "0.09980237154150197628458498024",
+    "avg_rep_score": "4.307312252964426877470355731",
+    "payment_rows": 6347,
+    "payment_value_observed": "1011561.35",
+    "orders_with_payment": 6096,
+    "review_rows_valid": 6078,
+    "orders_with_review": 6072,
+    "n_states": 27,
+    "top_state_share": "0.4486548556430446194225721785",
+    "n_categories": 65,
+    "top_category_share": "0.1247624144953113573517993630"
+   },
+   "2018-02": {
+    "delivered_orders": 6555,
+    "delivered_amount": "826437.13",
+    "item_rows": 7518,
+    "avg_item_price": "109.9277906358073955839318968",
+    "n_products": 3745,
+    "m13_eligible_orders": 6555,
+    "late_orders": 926,
+    "late_rate": "0.1412662090007627765064836003",
+    "rated_orders": 6507,
+    "bad_1_2_orders": 1261,
+    "bad_review_rate": "0.1937913016751191025049946212",
+    "avg_rep_score": "3.880590133702166897187644076",
+    "payment_rows": 6776,
+    "payment_value_observed": "966510.88",
+    "orders_with_payment": 6555,
+    "review_rows_valid": 6591,
+    "orders_with_review": 6507,
+    "n_states": 27,
+    "top_state_share": "0.4015255530129672006102212052",
+    "n_categories": 65,
+    "top_category_share": "0.1211610494799525766708957038"
+   },
+   "2018-05": {
+    "delivered_orders": 6749,
+    "delivered_amount": "977544.69",
+    "item_rows": 7810,
+    "avg_item_price": "125.1657733674775928297055058",
+    "n_products": 4011,
+    "m13_eligible_orders": 6749,
+    "late_orders": 443,
+    "late_rate": "0.06563935397836716550600088902",
+    "rated_orders": 6722,
+    "bad_1_2_orders": 723,
+    "bad_review_rate": "0.1075572746206486164831895269",
+    "avg_rep_score": "4.236387979767926212436774769",
+    "payment_rows": 7002,
+    "payment_value_observed": "1128836.69",
+    "orders_with_payment": 6749,
+    "review_rows_valid": 6730,
+    "orders_with_review": 6722,
+    "n_states": 27,
+    "top_state_share": "0.4649577715217069195436360942",
+    "n_categories": 65,
+    "top_category_share": "0.1221069289425529998019834776"
+   },
+   "2018-01": {
+    "delivered_orders": 7069,
+    "delivered_amount": "924645.00",
+    "item_rows": 8037,
+    "avg_item_price": "115.0485255692422545726017171",
+    "n_products": 4022,
+    "m13_eligible_orders": 7069,
+    "late_orders": 403,
+    "late_rate": "0.05700947800254632904229735465",
+    "rated_orders": 7013,
+    "bad_1_2_orders": 961,
+    "bad_review_rate": "0.1370312277199486667617282190",
+    "avg_rep_score": "4.108512762013403678882076144",
+    "payment_rows": 7351,
+    "payment_value_observed": "1078606.86",
+    "orders_with_payment": 7069,
+    "review_rows_valid": 7053,
+    "orders_with_review": 7013,
+    "n_states": 27,
+    "top_state_share": "0.4208516056019238930541802235",
+    "n_categories": 67,
+    "top_category_share": "0.09319558316975704189175305117"
+   },
+   "2018-03": {
+    "delivered_orders": 7003,
+    "delivered_amount": "953356.25",
+    "item_rows": 8017,
+    "avg_item_price": "118.9168329799176749407509043",
+    "n_products": 4085,
+    "m13_eligible_orders": 7003,
+    "late_orders": 1328,
+    "late_rate": "0.1896330144223904041125232043",
+    "rated_orders": 6948,
+    "bad_1_2_orders": 1471,
+    "bad_review_rate": "0.2117156016119746689694876223",
+    "avg_rep_score": "3.812607944732297063903281520",
+    "payment_rows": 7297,
+    "payment_value_observed": "1120678.00",
+    "orders_with_payment": 7003,
+    "review_rows_valid": 6986,
+    "orders_with_review": 6948,
+    "n_states": 27,
+    "top_state_share": "0.4242467513922604598029415965",
+    "n_categories": 67,
+    "top_category_share": "0.1003414830500140949408995850"
+   },
+   "2018-07": {
+    "delivered_orders": 6156,
+    "delivered_amount": "867486.47",
+    "item_rows": 6960,
+    "avg_item_price": "124.6388606321839080459770115",
+    "n_products": 4125,
+    "m13_eligible_orders": 6156,
+    "late_orders": 208,
+    "late_rate": "0.03378817413905133203378817414",
+    "rated_orders": 6118,
+    "bad_1_2_orders": 592,
+    "bad_review_rate": "0.09676364825106243870545930042",
+    "avg_rep_score": "4.317423994769532526969597908",
+    "payment_rows": 6367,
+    "payment_value_observed": "1027383.10",
+    "orders_with_payment": 6156,
+    "review_rows_valid": 6139,
+    "orders_with_review": 6118,
+    "n_states": 27,
+    "top_state_share": "0.4405458089668615984405458090",
+    "n_categories": 67,
+    "top_category_share": "0.1193381379193153294944185124"
+   },
+   "2018-04": {
+    "delivered_orders": 6798,
+    "delivered_amount": "973534.09",
+    "item_rows": 7827,
+    "avg_item_price": "124.3815114347770537881691580",
+    "n_products": 4248,
+    "m13_eligible_orders": 6798,
+    "late_orders": 306,
+    "late_rate": "0.04501323918799646954986760812",
+    "rated_orders": 6752,
+    "bad_1_2_orders": 796,
+    "bad_review_rate": "0.1178909952606635071090047393",
+    "avg_rep_score": "4.205864928909952606635071090",
+    "payment_rows": 7067,
+    "payment_value_observed": "1132933.95",
+    "orders_with_payment": 6798,
+    "review_rows_valid": 6763,
+    "orders_with_review": 6752,
+    "n_states": 27,
+    "top_state_share": "0.4416004707266843189173286261",
+    "n_categories": 69,
+    "top_category_share": "0.09353391004520447763673072815"
+   },
+   "2018-08": {
+    "delivered_orders": 6351,
+    "delivered_amount": "838576.64",
+    "item_rows": 7142,
+    "avg_item_price": "117.4148193783253990478857463",
+    "n_products": 4308,
+    "m13_eligible_orders": 6351,
+    "late_orders": 393,
+    "late_rate": "0.06188001889466225791213982050",
+    "rated_orders": 6330,
+    "bad_1_2_orders": 604,
+    "bad_review_rate": "0.09541864139020537124802527646",
+    "avg_rep_score": "4.310268562401263823064770932",
+    "payment_rows": 6535,
+    "payment_value_observed": "985414.28",
+    "orders_with_payment": 6351,
+    "review_rows_valid": 6332,
+    "orders_with_review": 6330,
+    "n_states": 26,
+    "top_state_share": "0.4981892615336167532672020154",
+    "n_categories": 66,
+    "top_category_share": "0.1423734031036209165091934829"
+   }
+  }
+ },
+ "rows": [
+  {
+   "ym": "2018-06",
+   "delivered_orders": 6096,
+   "m13_eligible_orders": 6096,
+   "late_orders": 71,
+   "rated_orders": 6072,
+   "bad_1_2_orders": 606,
+   "rep_score_sum": 26154
+  },
+  {
+   "ym": "2018-02",
+   "delivered_orders": 6555,
+   "m13_eligible_orders": 6555,
+   "late_orders": 926,
+   "rated_orders": 6507,
+   "bad_1_2_orders": 1261,
+   "rep_score_sum": 25251
+  },
+  {
+   "ym": "2018-05",
+   "delivered_orders": 6749,
+   "m13_eligible_orders": 6749,
+   "late_orders": 443,
+   "rated_orders": 6722,
+   "bad_1_2_orders": 723,
+   "rep_score_sum": 28477
+  },
+  {
+   "ym": "2018-01",
+   "delivered_orders": 7069,
+   "m13_eligible_orders": 7069,
+   "late_orders": 403,
+   "rated_orders": 7013,
+   "bad_1_2_orders": 961,
+   "rep_score_sum": 28813
+  },
+  {
+   "ym": "2018-03",
+   "delivered_orders": 7003,
+   "m13_eligible_orders": 7003,
+   "late_orders": 1328,
+   "rated_orders": 6948,
+   "bad_1_2_orders": 1471,
+   "rep_score_sum": 26490
+  },
+  {
+   "ym": "2018-07",
+   "delivered_orders": 6156,
+   "m13_eligible_orders": 6156,
+   "late_orders": 208,
+   "rated_orders": 6118,
+   "bad_1_2_orders": 592,
+   "rep_score_sum": 26414
+  },
+  {
+   "ym": "2018-04",
+   "delivered_orders": 6798,
+   "m13_eligible_orders": 6798,
+   "late_orders": 306,
+   "rated_orders": 6752,
+   "bad_1_2_orders": 796,
+   "rep_score_sum": 28398
+  },
+  {
+   "ym": "2018-08",
+   "delivered_orders": 6351,
+   "m13_eligible_orders": 6351,
+   "late_orders": 393,
+   "rated_orders": 6330,
+   "bad_1_2_orders": 604,
+   "rep_score_sum": 27284
+  },
+  {
+   "ym": "2018-02",
+   "item_rows": 7518,
+   "amount": "826437.13",
+   "n_products": 3745
+  },
+  {
+   "ym": "2018-04",
+   "item_rows": 7827,
+   "amount": "973534.09",
+   "n_products": 4248
+  },
+  {
+   "ym": "2018-08",
+   "item_rows": 7142,
+   "amount": "838576.64",
+   "n_products": 4308
+  },
+  {
+   "ym": "2018-06",
+   "item_rows": 7007,
+   "amount": "855591.97",
+   "n_products": 3987
+  },
+  {
+   "ym": "2018-01",
+   "item_rows": 8037,
+   "amount": "924645.00",
+   "n_products": 4022
+  },
+  {
+   "ym": "2018-05",
+   "item_rows": 7810,
+   "amount": "977544.69",
+   "n_products": 4011
+  },
+  {
+   "ym": "2018-03",
+   "item_rows": 8017,
+   "amount": "953356.25",
+   "n_products": 4085
+  },
+  {
+   "ym": "2018-07",
+   "item_rows": 6960,
+   "amount": "867486.47",
+   "n_products": 4125
+  },
+  {
+   "ym": "2018-02",
+   "payment_rows": 6776,
+   "payment_value_sum": "966510.88",
+   "orders_with_payment": 6555
+  },
+  {
+   "ym": "2018-06",
+   "payment_rows": 6347,
+   "payment_value_sum": "1011561.35",
+   "orders_with_payment": 6096
+  },
+  {
+   "ym": "2018-04",
+   "payment_rows": 7067,
+   "payment_value_sum": "1132933.95",
+   "orders_with_payment": 6798
+  },
+  {
+   "ym": "2018-08",
+   "payment_rows": 6535,
+   "payment_value_sum": "985414.28",
+   "orders_with_payment": 6351
+  },
+  {
+   "ym": "2018-05",
+   "payment_rows": 7002,
+   "payment_value_sum": "1128836.69",
+   "orders_with_payment": 6749
+  },
+  {
+   "ym": "2018-07",
+   "payment_rows": 6367,
+   "payment_value_sum": "1027383.10",
+   "orders_with_payment": 6156
+  },
+  {
+   "ym": "2018-03",
+   "payment_rows": 7297,
+   "payment_value_sum": "1120678.00",
+   "orders_with_payment": 7003
+  },
+  {
+   "ym": "2018-01",
+   "payment_rows": 7351,
+   "payment_value_sum": "1078606.86",
+   "orders_with_payment": 7069
+  },
+  {
+   "ym": "2018-02",
+   "review_rows_valid": 6591,
+   "orders_with_review": 6507
+  },
+  {
+   "ym": "2018-06",
+   "review_rows_valid": 6078,
+   "orders_with_review": 6072
+  },
+  {
+   "ym": "2018-08",
+   "review_rows_valid": 6332,
+   "orders_with_review": 6330
+  },
+  {
+   "ym": "2018-04",
+   "review_rows_valid": 6763,
+   "orders_with_review": 6752
+  },
+  {
+   "ym": "2018-07",
+   "review_rows_valid": 6139,
+   "orders_with_review": 6118
+  },
+  {
+   "ym": "2018-05",
+   "review_rows_valid": 6730,
+   "orders_with_review": 6722
+  },
+  {
+   "ym": "2018-01",
+   "review_rows_valid": 7053,
+   "orders_with_review": 7013
+  },
+  {
+   "ym": "2018-03",
+   "review_rows_valid": 6986,
+   "orders_with_review": 6948
+  }
+ ],
+ "_cli": {
+  "argv": [
+   "--tool",
+   "anomaly_scan",
+   "--start",
+   "2018-01-01",
+   "--as-of",
+   "2018-12-01",
+   "--target-month",
+   "2018-03"
+  ],
+  "tool": "anomaly_scan",
+  "params": {
+   "start": "2018-01-01",
+   "as_of": "2018-12-01",
+   "target_month": "2018-03"
+  },
+  "exit_code": 2,
+  "mode": "stdout",
+  "rows_in_result": 32,
+  "rows_written": null,
+  "rows_truncated": false,
+  "out_file": null
+ }
+}

@@ -1,0 +1,35 @@
+{
+  "stage": "APP514-RO-DENIAL-DIAG",
+  "authority": "root",
+  "status": "additional_proposal_for_independent_review_only",
+  "not_an_execution_grant": true,
+  "reason": "Author P1 still has U3 and would target a real business table; prefer a meaningful authorization test confined to a separate synthetic fixture.",
+  "preferred_option": {
+    "temporary_database": "commerce_acl_probe_acl_7b03212bbfb6",
+    "temporary_table": "readonly_privilege_probe",
+    "require_database_absent_before_creation": true,
+    "ddl": "CREATE TABLE commerce_acl_probe_acl_7b03212bbfb6.readonly_privilege_probe (k INT NOT NULL, v INT NOT NULL) UNIQUE KEY(k) DISTRIBUTED BY HASH(k) BUCKETS 1 PROPERTIES(\"replication_num\"=\"1\",\"enable_unique_key_merge_on_write\"=\"true\")",
+    "fixture_insert_root_only": "INSERT INTO commerce_acl_probe_acl_7b03212bbfb6.readonly_privilege_probe VALUES (1, 0)",
+    "fixture_label": "one synthetic authorization-test row, never business evidence",
+    "temporary_select_grant": "GRANT SELECT_PRIV ON commerce_acl_probe_acl_7b03212bbfb6.readonly_privilege_probe TO 'commerce_dev514_ro'@'172.20.0.1'",
+    "new_user_expected_rows_before_and_after": [[1, 0]],
+    "new_user_delete_probe": "DELETE FROM commerce_acl_probe_acl_7b03212bbfb6.readonly_privilege_probe WHERE k = 1",
+    "new_user_update_probe": "UPDATE commerce_acl_probe_acl_7b03212bbfb6.readonly_privilege_probe SET v = v + 1 WHERE k = 1",
+    "expected_probe_result": "actual LOAD permission denial, not no-op success or unsupported-table error",
+    "why_business_rows_cannot_change": "Both probes name only the dedicated new fixture database/table; no probe touches the signed warehouse. Any unexpected success can affect only the explicitly synthetic row and must fail G4 immediately.",
+    "temporary_privileges": "exact original10SELECT plus only this one temporary SELECT; no LOAD, admin, global or business database privilege",
+    "cleanup_after_success_only": "new precise grant must authorize root to revoke only the temporary SELECT, drop only this probe table and then only the freshly created probe database; verify final exact original10SELECT before profile promotion",
+    "unexpected_success_or_unknown_outcome": "stop immediately, do not promote profile; retain public state and await root-specific recovery, no blind repeat or broad cleanup"
+  },
+  "review_requirements": [
+    "Independently assess this option and the author diagnosis; normal fail if evidence or scope is inadequate.",
+    "Check installed source paths for UNIQUE KEY/MOW UPDATE and DELETE, including DeleteFromUsingCommand if applicable; propose required remaining evidence before implementation.",
+    "The seeded real fixture row avoids treating constant-false or empty-table no-op as permission evidence; source/planner paths and exact error messages still require verification.",
+    "Do not authorize actual creation, grants, probes, cleanup or profile promotion in this review; root issues a separate exact implementation grant only after approval.",
+    "Keep original f92 semantic policy and final10-object target unchanged; any temporary11-object readback is test-only. Do not rewrite the private profile plan hash or claim ops generator fixes automatically approve a new policy.",
+    "Ops SELECT_PRIV emitter/readback and hermetic planner-test repairs may be a separate source-evolution batch; source changes must have old-byte witnesses and independent approval. They need not be bundled into fixture execution."
+  ],
+  "G4_closed": false,
+  "real_application_profile_written": false,
+  "local_release_approved": false
+}

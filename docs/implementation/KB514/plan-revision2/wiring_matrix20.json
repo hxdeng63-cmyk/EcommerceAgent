@@ -1,0 +1,1128 @@
+{
+ "record_type": "kb514_wiring_matrix20",
+ "stage": "KB514-PLAN-REPAIR",
+ "produced_by": "revision2/plan_verify.py (stdlib file reads)",
+ "authority": {
+  "root_decision": {
+   "path": "docs/implementation/runtime/KB514_versioned_plan_repair_decision.json",
+   "sha256": "37ca79a3e386e3eed846fa4cd81504741cf6ef92534860ee455f8dbd2a9617e3"
+  },
+  "fact_adoption": {
+   "path": "docs/implementation/runtime/KB514_fact_inventory_limited_root_adoption.json",
+   "sha256": "41ca92d894db7f583f1a6d4fa68ec64d8bacacfc3b64b38dca287fb25ac09fcd"
+  }
+ },
+ "correction_M07": {
+  "statement": "M07=取消率：numerator order_status='canceled' / denominator COUNT(*) 全部下单（MC-01 metric_contracts_v2 + expansion v2 m07_order_cancel_rate）",
+  "wrong_original_immutable": {
+   "path": "docs/implementation/MC-07A/revision3/metric_wiring_matrix.json",
+   "sha256": "d692b3675dbc330796fbd02a8a38834bedc14a778fe7a42664d709c250622dd3",
+   "wrong_row": "M07 state_customer3/state 分布（保持原件不改，不作为来源）"
+  }
+ },
+ "query_impl_signatures": {
+  "engine": "MetricEngine(catalog_path=None, connection_factory=default_connection_factory, profile='v1').query(metric_id, *, start, end, grouping='scalar', params=None) -> dict",
+  "m19_query": "query_m19(measure, start, end, group='scalar', theme=None, source=ALLOWED_SOURCE, connect_fn=None) -> dict",
+  "core8": "未冻结未读：不记签名与 SHA"
+ },
+ "status_summary": {
+  "rows": 20,
+  "local_default_metric_coverage": "8/20",
+  "registry20_signed": false,
+  "query_facade_signed": false,
+  "core8": "IN_FINAL_ISO_REVIEW_UNFROZEN_NOT_READ",
+  "adopted_engine_query_impls": 11,
+  "adopted_m19_query_impl": 1,
+  "new_docs_generated": 0,
+  "new_docs_proposed": 12
+ },
+ "rows": [
+  {
+   "code": "M01",
+   "metric_id": "m01_goods_revenue_delivered_brl",
+   "name_zh": "商品销售额",
+   "semantics": "已送达且有有效明细订单的 SUM(item_amount=price)；不含运费（includes_freight=false）",
+   "legal_group": {
+    "grain_base_contract": "全局标量（对 month/category/seller/customer_state 可加）"
+   },
+   "contract": {
+    "base": {
+     "path": "config/metrics/commerce_metrics_v1.json",
+     "sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4"
+    },
+    "m4_contract": null
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/core8_cand_adapter.py",
+    "sha256": null,
+    "adoption": null,
+    "status": "IN_FINAL_ISO_REVIEW_UNFROZEN_NOT_READ",
+    "legacy_default": "commerce_dw 视图链（active DV b1bc）"
+   },
+   "numeric_surface": {
+    "target_db": "commerce_dw_cand_g514423729791",
+    "equality_evidence": {
+     "path": "docs/implementation/DV-02/revision2/reconciliation.json",
+     "sha256": "ff24392472e3c8781e54707f5247d07f4d914bb29aac044afe065c9ba6fe0bd6"
+    },
+    "runnable_514_surface": "UNSIGNED：候选库无 ADS/DWS 视图；待 core8 采纳或另批候选只读面"
+   },
+   "kb_doc": {
+    "existing_entries": [
+     "metric:d07:m01_goods_revenue_delivered_brl",
+     "metric:d07:m01_monthly_goods_revenue_delivered_brl"
+    ],
+    "proposed_entry": null,
+    "doc_status": "BODY_REUSE_EXACT 正文；端点行为旧 ADS，必须重绑",
+    "generation_gate": "core8 签收 + registry20/query facade 签收；文档端点/绑定必须改写为 514 数值后端"
+   }
+  },
+  {
+   "code": "M02",
+   "metric_id": "m02_valid_delivered_orders",
+   "name_zh": "有效订单量",
+   "semantics": "delivered 且 has_valid_items 的 COUNT(order_id)",
+   "legal_group": {
+    "grain_base_contract": "订单（distinct）"
+   },
+   "contract": {
+    "base": {
+     "path": "config/metrics/commerce_metrics_v1.json",
+     "sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4"
+    },
+    "m4_contract": null
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/core8_cand_adapter.py",
+    "sha256": null,
+    "adoption": null,
+    "status": "IN_FINAL_ISO_REVIEW_UNFROZEN_NOT_READ",
+    "legacy_default": "commerce_dw 视图链（active DV b1bc）"
+   },
+   "numeric_surface": {
+    "target_db": "commerce_dw_cand_g514423729791",
+    "equality_evidence": {
+     "path": "docs/implementation/DV-02/revision2/reconciliation.json",
+     "sha256": "ff24392472e3c8781e54707f5247d07f4d914bb29aac044afe065c9ba6fe0bd6"
+    },
+    "runnable_514_surface": "UNSIGNED：候选库无 ADS/DWS 视图；待 core8 采纳或另批候选只读面"
+   },
+   "kb_doc": {
+    "existing_entries": [
+     "metric:d07:m02_valid_delivered_orders"
+    ],
+    "proposed_entry": null,
+    "doc_status": "BODY_REGENERATE（内嵌 775/0 未核）",
+    "generation_gate": "core8 签收 + registry20/query facade 签收；文档端点/绑定必须改写为 514 数值后端"
+   }
+  },
+  {
+   "code": "M03",
+   "metric_id": "m03_goods_unit_sales_delivered",
+   "name_zh": "商品销量",
+   "semantics": "{\"function\": \"COUNT\"} | population=[\"o.order_status = 'delivered'\", \"o.has_items = 1\"]",
+   "legal_group": {
+    "supported_groupings": [
+     "scalar",
+     "month"
+    ],
+    "dimensions_in_contract": [
+     "category",
+     "customer_state",
+     "month",
+     "seller"
+    ],
+    "deferred_dimensions": [
+     "category",
+     "customer_state",
+     "seller"
+    ],
+    "params": []
+   },
+   "contract": {
+    "mc01": {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd"
+    },
+    "expansion": {
+     "path": "config/metrics/commerce_metric_expansion_v1.json",
+     "sha256": "ee4251e0ced7fb653ce9e0b1f11da70e5f16ef8e06368a67d5dfcf72ce361a18"
+    },
+    "sql_lineage": {
+     "map": {
+      "path": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+      "sha256": "52c6ddd2358448bbaf5c88f6ba718f3e926cabd5125866ed9df095288c374e2d"
+     },
+     "keys": [
+      "M03_main",
+      "M03_fanout_guard_v2"
+     ]
+    }
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/engine.py",
+    "sha256": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+    "adoption": {
+     "path": "docs/implementation/runtime/MC-02_root_adoption.json",
+     "sha256": "51146abae10322fc1babbfda1bee4d34520abed2d2f73a7fa91cf8d7a4f5f7cb"
+    },
+    "status": "ADOPTED_QUERY_IMPL__NOT_IN_DEFAULT_ENTRY"
+   },
+   "numeric_surface": {
+    "db": "commerce_dw_cand_g514423729791",
+    "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+    "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+    "binding_mode": "immutable_candidate_explicit_qualification"
+   },
+   "kb_doc": {
+    "existing_entries": [],
+    "proposed_entry": "metric:expansion:m03_goods_unit_sales_delivered",
+    "doc_status": "NEW_DOC_NOT_GENERATED",
+    "generation_gate": "registry20/query facade 签收 + 数值 facade 通过"
+   }
+  },
+  {
+   "code": "M04",
+   "metric_id": "m04_avg_order_value_delivered_brl",
+   "name_zh": "商品客单价（第7章 M04）",
+   "semantics": "M01 / M02；分母为零返回 NULL（§7.1）",
+   "legal_group": {
+    "grain_base_contract": "全局标量（不可加）"
+   },
+   "contract": {
+    "base": {
+     "path": "config/metrics/commerce_metrics_v1.json",
+     "sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4"
+    },
+    "m4_contract": null
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/core8_cand_adapter.py",
+    "sha256": null,
+    "adoption": null,
+    "status": "IN_FINAL_ISO_REVIEW_UNFROZEN_NOT_READ",
+    "legacy_default": "commerce_dw 视图链（active DV b1bc）"
+   },
+   "numeric_surface": {
+    "target_db": "commerce_dw_cand_g514423729791",
+    "equality_evidence": {
+     "path": "docs/implementation/DV-02/revision2/reconciliation.json",
+     "sha256": "ff24392472e3c8781e54707f5247d07f4d914bb29aac044afe065c9ba6fe0bd6"
+    },
+    "runnable_514_surface": "UNSIGNED：候选库无 ADS/DWS 视图；待 core8 采纳或另批候选只读面"
+   },
+   "kb_doc": {
+    "existing_entries": [
+     "metric:d07:m04_avg_order_value_delivered_brl"
+    ],
+    "proposed_entry": null,
+    "doc_status": "BODY_REUSE_EXACT 正文；端点行为旧 ADS，必须重绑",
+    "generation_gate": "core8 签收 + registry20/query facade 签收；文档端点/绑定必须改写为 514 数值后端"
+   }
+  },
+  {
+   "code": "M05",
+   "metric_id": "m05_payment_value_sum",
+   "name_zh": "支付记录金额",
+   "semantics": "{\"function\": \"SUM\", \"argument\": \"p.payment_value\"} | population=[\"p.payment_value_valid = 1\", \"status_scope=delivered → o.order_status = 'delivered'\"]",
+   "legal_group": {
+    "supported_groupings": [
+     "scalar",
+     "month"
+    ],
+    "dimensions_in_contract": [
+     "customer_state",
+     "month"
+    ],
+    "deferred_dimensions": [
+     "category",
+     "customer_state",
+     "seller"
+    ],
+    "params": [
+     "status_scope∈delivered/all_status"
+    ]
+   },
+   "contract": {
+    "mc01": {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd"
+    },
+    "expansion": {
+     "path": "config/metrics/commerce_metric_expansion_v1.json",
+     "sha256": "ee4251e0ced7fb653ce9e0b1f11da70e5f16ef8e06368a67d5dfcf72ce361a18"
+    },
+    "sql_lineage": {
+     "map": {
+      "path": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+      "sha256": "52c6ddd2358448bbaf5c88f6ba718f3e926cabd5125866ed9df095288c374e2d"
+     },
+     "keys": [
+      "M05_main",
+      "M05_neg_fanout",
+      "guards_delivered_scope"
+     ]
+    }
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/engine.py",
+    "sha256": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+    "adoption": {
+     "path": "docs/implementation/runtime/MC-02_root_adoption.json",
+     "sha256": "51146abae10322fc1babbfda1bee4d34520abed2d2f73a7fa91cf8d7a4f5f7cb"
+    },
+    "status": "ADOPTED_QUERY_IMPL__NOT_IN_DEFAULT_ENTRY"
+   },
+   "numeric_surface": {
+    "db": "commerce_dw_cand_g514423729791",
+    "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+    "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+    "binding_mode": "immutable_candidate_explicit_qualification"
+   },
+   "kb_doc": {
+    "existing_entries": [],
+    "proposed_entry": "metric:expansion:m05_payment_value_sum",
+    "doc_status": "NEW_DOC_NOT_GENERATED",
+    "generation_gate": "registry20/query facade 签收 + 数值 facade 通过"
+   }
+  },
+  {
+   "code": "M06",
+   "metric_id": "m06_freight_amount_delivered",
+   "name_zh": "运费金额",
+   "semantics": "{\"function\": \"SUM\", \"calibers\": {\"order_freight\": {\"argument\": \"o.freight_amount_sum\", \"grain\": \"order_row\"}, \"item_freight\": {\"argument\": \"i.freight_value\", \"grain\": \"item_row\"}}} | population=[\"o.order_status = 'delivered'\", \"o.has_items = 1\"]",
+   "legal_group": {
+    "supported_groupings": [
+     "scalar",
+     "month"
+    ],
+    "dimensions_in_contract": [
+     "category",
+     "customer_state",
+     "month",
+     "seller"
+    ],
+    "deferred_dimensions": [
+     "category",
+     "customer_state",
+     "seller"
+    ],
+    "params": [
+     "freight_caliber∈order_freight/item_freight"
+    ]
+   },
+   "contract": {
+    "mc01": {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd"
+    },
+    "expansion": {
+     "path": "config/metrics/commerce_metric_expansion_v1.json",
+     "sha256": "ee4251e0ced7fb653ce9e0b1f11da70e5f16ef8e06368a67d5dfcf72ce361a18"
+    },
+    "sql_lineage": {
+     "map": {
+      "path": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+      "sha256": "52c6ddd2358448bbaf5c88f6ba718f3e926cabd5125866ed9df095288c374e2d"
+     },
+     "keys": [
+      "M06_main",
+      "M06_neg_empty_window"
+     ]
+    }
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/engine.py",
+    "sha256": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+    "adoption": {
+     "path": "docs/implementation/runtime/MC-02_root_adoption.json",
+     "sha256": "51146abae10322fc1babbfda1bee4d34520abed2d2f73a7fa91cf8d7a4f5f7cb"
+    },
+    "status": "ADOPTED_QUERY_IMPL__NOT_IN_DEFAULT_ENTRY"
+   },
+   "numeric_surface": {
+    "db": "commerce_dw_cand_g514423729791",
+    "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+    "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+    "binding_mode": "immutable_candidate_explicit_qualification"
+   },
+   "kb_doc": {
+    "existing_entries": [],
+    "proposed_entry": "metric:expansion:m06_freight_amount_delivered",
+    "doc_status": "NEW_DOC_NOT_GENERATED",
+    "generation_gate": "registry20/query facade 签收 + 数值 facade 通过"
+   }
+  },
+  {
+   "code": "M07",
+   "metric_id": "m07_order_cancel_rate",
+   "name_zh": "取消率",
+   "semantics": "{\"function\": \"RATIO\", \"numerator\": \"order_status='canceled'\", \"denominator\": \"COUNT(*)\"} | population=[\"无状态过滤（全部下单订单）\"]",
+   "legal_group": {
+    "supported_groupings": [
+     "scalar",
+     "month"
+    ],
+    "dimensions_in_contract": [
+     "customer_state",
+     "month"
+    ],
+    "deferred_dimensions": [
+     "category",
+     "customer_state",
+     "seller"
+    ],
+    "params": []
+   },
+   "contract": {
+    "mc01": {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd"
+    },
+    "expansion": {
+     "path": "config/metrics/commerce_metric_expansion_v2.json",
+     "sha256": "cbca73348b28c060e2a7a11dc1522db0cff6eac3696ea434ffee9c1d217e3274"
+    },
+    "sql_lineage": {
+     "map": {
+      "path": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+      "sha256": "52c6ddd2358448bbaf5c88f6ba718f3e926cabd5125866ed9df095288c374e2d"
+     },
+     "keys": [
+      "M07_main",
+      "M07_neg_zero_denominator"
+     ]
+    }
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/engine.py",
+    "sha256": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+    "adoption": {
+     "path": "docs/implementation/runtime/MC-03_root_adoption.json",
+     "sha256": "2f395ac916e104ec6a819310fd4729b2096d282a8e675278ff598bf875c05473"
+    },
+    "status": "ADOPTED_QUERY_IMPL__NOT_IN_DEFAULT_ENTRY"
+   },
+   "numeric_surface": {
+    "db": "commerce_dw_cand_g514423729791",
+    "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+    "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+    "binding_mode": "immutable_candidate_explicit_qualification"
+   },
+   "kb_doc": {
+    "existing_entries": [],
+    "proposed_entry": "metric:expansion:m07_order_cancel_rate",
+    "doc_status": "NEW_DOC_NOT_GENERATED",
+    "generation_gate": "registry20/query facade 签收 + 数值 facade 通过"
+   }
+  },
+  {
+   "code": "M08",
+   "metric_id": "m08_observed_distinct_customers",
+   "name_zh": "观察期独立客户数",
+   "semantics": "{\"function\": \"COUNT_DISTINCT\", \"argument\": \"c.customer_unique_id\"} | population=[\"o.order_status = 'delivered'\", \"o.has_items = 1\"]",
+   "legal_group": {
+    "supported_groupings": [
+     "scalar",
+     "month"
+    ],
+    "dimensions_in_contract": [
+     "category",
+     "month",
+     "seller"
+    ],
+    "deferred_dimensions": [
+     "category",
+     "customer_state",
+     "seller"
+    ],
+    "params": []
+   },
+   "contract": {
+    "mc01": {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd"
+    },
+    "expansion": {
+     "path": "config/metrics/commerce_metric_expansion_v2.json",
+     "sha256": "cbca73348b28c060e2a7a11dc1522db0cff6eac3696ea434ffee9c1d217e3274"
+    },
+    "sql_lineage": {
+     "map": {
+      "path": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+      "sha256": "52c6ddd2358448bbaf5c88f6ba718f3e926cabd5125866ed9df095288c374e2d"
+     },
+     "keys": [
+      "M08_main",
+      "M08_nonadditive_final"
+     ]
+    }
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/engine.py",
+    "sha256": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+    "adoption": {
+     "path": "docs/implementation/runtime/MC-03_root_adoption.json",
+     "sha256": "2f395ac916e104ec6a819310fd4729b2096d282a8e675278ff598bf875c05473"
+    },
+    "status": "ADOPTED_QUERY_IMPL__NOT_IN_DEFAULT_ENTRY"
+   },
+   "numeric_surface": {
+    "db": "commerce_dw_cand_g514423729791",
+    "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+    "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+    "binding_mode": "immutable_candidate_explicit_qualification"
+   },
+   "kb_doc": {
+    "existing_entries": [],
+    "proposed_entry": "metric:expansion:m08_observed_distinct_customers",
+    "doc_status": "NEW_DOC_NOT_GENERATED",
+    "generation_gate": "registry20/query facade 签收 + 数值 facade 通过"
+   }
+  },
+  {
+   "code": "M09",
+   "metric_id": "m09_observed_repeat_purchase_rate",
+   "name_zh": "观察期复购率",
+   "semantics": "{\"function\": \"RATIO\", \"numerator\": \"窗口内 COUNT(有效订单)>=2 的 customer_unique_id 数\", \"denominator\": \"窗口内 COUNT(DISTINCT customer_unique_id)\"} | population=[\"o.order_status = 'delivered'\", \"o.has_items = 1\"]",
+   "legal_group": {
+    "supported_groupings": [
+     "scalar",
+     "month"
+    ],
+    "dimensions_in_contract": [
+     "month"
+    ],
+    "deferred_dimensions": [
+     "category",
+     "customer_state",
+     "seller"
+    ],
+    "params": [
+     "window"
+    ]
+   },
+   "contract": {
+    "mc01": {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd"
+    },
+    "expansion": {
+     "path": "config/metrics/commerce_metric_expansion_v2.json",
+     "sha256": "cbca73348b28c060e2a7a11dc1522db0cff6eac3696ea434ffee9c1d217e3274"
+    },
+    "sql_lineage": {
+     "map": {
+      "path": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+      "sha256": "52c6ddd2358448bbaf5c88f6ba718f3e926cabd5125866ed9df095288c374e2d"
+     },
+     "keys": [
+      "M09_main",
+      "M09_neg_empty_window"
+     ]
+    }
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/engine.py",
+    "sha256": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+    "adoption": {
+     "path": "docs/implementation/runtime/MC-03_root_adoption.json",
+     "sha256": "2f395ac916e104ec6a819310fd4729b2096d282a8e675278ff598bf875c05473"
+    },
+    "status": "ADOPTED_QUERY_IMPL__NOT_IN_DEFAULT_ENTRY"
+   },
+   "numeric_surface": {
+    "db": "commerce_dw_cand_g514423729791",
+    "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+    "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+    "binding_mode": "immutable_candidate_explicit_qualification"
+   },
+   "kb_doc": {
+    "existing_entries": [],
+    "proposed_entry": "metric:expansion:m09_observed_repeat_purchase_rate",
+    "doc_status": "NEW_DOC_NOT_GENERATED",
+    "generation_gate": "registry20/query facade 签收 + 数值 facade 通过"
+   }
+  },
+  {
+   "code": "M10",
+   "metric_id": "m10_sales_mom_pct_goods_revenue",
+   "name_zh": "销售环比（第7章 M10）",
+   "semantics": "(当月 m01_monthly − 上月 m01_monthly)/上月 m01_monthly；精确上月日历关联（月键−1 月），非 LAG（§7.3）；上月=0→NULL；缺月→NULL（不可被跳过补位）",
+   "legal_group": {
+    "grain_base_contract": "月对（相邻自然月）"
+   },
+   "contract": {
+    "base": {
+     "path": "config/metrics/commerce_metrics_v1.json",
+     "sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4"
+    },
+    "m4_contract": null
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/core8_cand_adapter.py",
+    "sha256": null,
+    "adoption": null,
+    "status": "IN_FINAL_ISO_REVIEW_UNFROZEN_NOT_READ",
+    "legacy_default": "commerce_dw 视图链（active DV b1bc）"
+   },
+   "numeric_surface": {
+    "target_db": "commerce_dw_cand_g514423729791",
+    "equality_evidence": {
+     "path": "docs/implementation/DV-02/revision2/reconciliation.json",
+     "sha256": "ff24392472e3c8781e54707f5247d07f4d914bb29aac044afe065c9ba6fe0bd6"
+    },
+    "runnable_514_surface": "UNSIGNED：候选库无 ADS/DWS 视图；待 core8 采纳或另批候选只读面"
+   },
+   "kb_doc": {
+    "existing_entries": [
+     "metric:d07:m10_sales_mom_pct_goods_revenue"
+    ],
+    "proposed_entry": null,
+    "doc_status": "BODY_REUSE_EXACT 正文；端点行为旧 ADS，必须重绑",
+    "generation_gate": "core8 签收 + registry20/query facade 签收；文档端点/绑定必须改写为 514 数值后端"
+   }
+  },
+  {
+   "code": "M11",
+   "metric_id": "m11_category_sales_contribution",
+   "name_zh": "品类销售贡献（含 UNKNOWN）",
+   "semantics": "类别商品金额 / 全平台商品金额（M01 口径）；由明细计算；UNKNOWN 仅含空品类；未译 2 类（pc_gamer / portateis_cozinha_e_preparadores_de_alimentos）保留葡语原名参与统计（不并入 UNKNOWN、不虚构译名）；各品类金额之和=总金额（分部=整体，无遗漏",
+   "legal_group": {
+    "grain_base_contract": "月×类别（或全期）"
+   },
+   "contract": {
+    "base": {
+     "path": "config/metrics/commerce_metrics_v1.json",
+     "sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4"
+    },
+    "m4_contract": null
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/core8_cand_adapter.py",
+    "sha256": null,
+    "adoption": null,
+    "status": "IN_FINAL_ISO_REVIEW_UNFROZEN_NOT_READ",
+    "legacy_default": "commerce_dw 视图链（active DV b1bc）"
+   },
+   "numeric_surface": {
+    "target_db": "commerce_dw_cand_g514423729791",
+    "equality_evidence": {
+     "path": "docs/implementation/DV-02/revision2/reconciliation.json",
+     "sha256": "ff24392472e3c8781e54707f5247d07f4d914bb29aac044afe065c9ba6fe0bd6"
+    },
+    "runnable_514_surface": "UNSIGNED：候选库无 ADS/DWS 视图；待 core8 采纳或另批候选只读面"
+   },
+   "kb_doc": {
+    "existing_entries": [
+     "metric:d07:m11_category_sales_contribution"
+    ],
+    "proposed_entry": null,
+    "doc_status": "BODY_REUSE_EXACT 正文；端点行为旧 ADS(d07 投影)，必须重绑",
+    "generation_gate": "core8 签收 + registry20/query facade 签收；文档端点/绑定必须改写为 514 数值后端"
+   }
+  },
+  {
+   "code": "M12",
+   "metric_id": "m12_avg_delivery_duration",
+   "name_zh": "平均配送时长",
+   "semantics": "{\"function\": \"AVG\", \"calibers\": {\"ts_precise\": {\"argument\": \"TIMESTAMPDIFF(SECOND, o.order_purchase_timestamp, o.order_delivered_customer_date)/86400.0\"}, \"natural_day\": {\"argument\": \"DATEDIFF(o.order_delivered_customer_date, o.order_purchase_timestamp)\"}}} | population=[\"o.order_status = 'delivered'\", \"o.order_delivered_customer_date IS NOT NULL\", \"o.order_delivered_customer_date >= o.order_purchase_timestamp\"]",
+   "legal_group": {
+    "supported_groupings": [
+     "scalar",
+     "month"
+    ],
+    "dimensions_in_contract": [
+     "customer_state",
+     "month"
+    ],
+    "deferred_dimensions": [
+     "category",
+     "customer_state",
+     "seller"
+    ],
+    "params": [
+     "duration_caliber∈ts_precise/natural_day"
+    ]
+   },
+   "contract": {
+    "mc01": {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd"
+    },
+    "expansion": {
+     "path": "config/metrics/commerce_metric_expansion_v3.json",
+     "sha256": "7c9d8a5b649da697d9ba5fac028b53f92be440f2d92ea1a1617f6c0f20442fcf"
+    },
+    "sql_lineage": {
+     "map": {
+      "path": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+      "sha256": "52c6ddd2358448bbaf5c88f6ba718f3e926cabd5125866ed9df095288c374e2d"
+     },
+     "keys": [
+      "M12_main",
+      "M12_three_populations"
+     ]
+    }
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/engine.py",
+    "sha256": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+    "adoption": {
+     "path": "docs/implementation/runtime/MC-04_root_adoption.json",
+     "sha256": "e6f1ef6c2c8cd63c0d784817f1f103f2e8a49148be0b39f9f662328f185c0dc7"
+    },
+    "status": "ADOPTED_QUERY_IMPL__NOT_IN_DEFAULT_ENTRY"
+   },
+   "numeric_surface": {
+    "db": "commerce_dw_cand_g514423729791",
+    "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+    "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+    "binding_mode": "immutable_candidate_explicit_qualification"
+   },
+   "kb_doc": {
+    "existing_entries": [],
+    "proposed_entry": "metric:expansion:m12_avg_delivery_duration",
+    "doc_status": "NEW_DOC_NOT_GENERATED",
+    "generation_gate": "registry20/query facade 签收 + 数值 facade 通过"
+   }
+  },
+  {
+   "code": "M13",
+   "metric_id": "m13_delivery_late_rate_naturaldays",
+   "name_zh": "配送超时率（第7章 M13）",
+   "semantics": "DATE(order_delivered_customer_date) > DATE(order_estimated_delivery_date) 订单数 / 有效配送订单数；自然日 DATE 比较（§7.1 防当天零点误判）",
+   "legal_group": {
+    "grain_base_contract": "订单（distinct，has_valid_items）"
+   },
+   "contract": {
+    "base": {
+     "path": "config/metrics/commerce_metrics_v1.json",
+     "sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4"
+    },
+    "m4_contract": {
+     "path": "config/metrics/commerce_metrics_m4_v1.json",
+     "sha256": "0615401ab2a3714563c5ab1636f3e90ab56b91e5a1b8fbe706909322ea2ba4c8"
+    }
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/core8_cand_adapter.py",
+    "sha256": null,
+    "adoption": null,
+    "status": "IN_FINAL_ISO_REVIEW_UNFROZEN_NOT_READ",
+    "legacy_default": "commerce_dw 视图链（active DV b1bc）"
+   },
+   "numeric_surface": {
+    "target_db": "commerce_dw_cand_g514423729791",
+    "equality_evidence": {
+     "path": "docs/implementation/DV-02/revision2/reconciliation.json",
+     "sha256": "ff24392472e3c8781e54707f5247d07f4d914bb29aac044afe065c9ba6fe0bd6"
+    },
+    "runnable_514_surface": "UNSIGNED：候选库无 ADS/DWS 视图；待 core8 采纳或另批候选只读面"
+   },
+   "kb_doc": {
+    "existing_entries": [
+     "metric:d07:m13_delivery_late_rate_naturaldays",
+     "metric:m4:m13_delivery_late_rate_naturaldays"
+    ],
+    "proposed_entry": null,
+    "doc_status": "BODY_REUSE_EXACT 正文 + 重复条目 REGENERATE；端点必须重绑",
+    "generation_gate": "core8 签收 + registry20/query facade 签收；文档端点/绑定必须改写为 514 数值后端"
+   }
+  },
+  {
+   "code": "M14",
+   "metric_id": "m14_ontime_delivery_rate",
+   "name_zh": "准时送达率（1−M13）",
+   "semantics": "{\"function\": \"RATIO\", \"numerator\": \"late_flag=0\", \"denominator\": \"COUNT(*)\"} | population=[\"o.order_status = 'delivered'\", \"o.m13_excluded_reason IS NULL\"]",
+   "legal_group": {
+    "supported_groupings": [
+     "scalar",
+     "month"
+    ],
+    "dimensions_in_contract": [
+     "customer_state",
+     "month"
+    ],
+    "deferred_dimensions": [
+     "category",
+     "customer_state",
+     "seller"
+    ],
+    "params": []
+   },
+   "contract": {
+    "mc01": {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd"
+    },
+    "expansion": {
+     "path": "config/metrics/commerce_metric_expansion_v3.json",
+     "sha256": "7c9d8a5b649da697d9ba5fac028b53f92be440f2d92ea1a1617f6c0f20442fcf"
+    },
+    "sql_lineage": {
+     "map": {
+      "path": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+      "sha256": "52c6ddd2358448bbaf5c88f6ba718f3e926cabd5125866ed9df095288c374e2d"
+     },
+     "keys": [
+      "M14_main",
+      "M14_neg_complementarity"
+     ]
+    }
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/engine.py",
+    "sha256": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+    "adoption": {
+     "path": "docs/implementation/runtime/MC-04_root_adoption.json",
+     "sha256": "e6f1ef6c2c8cd63c0d784817f1f103f2e8a49148be0b39f9f662328f185c0dc7"
+    },
+    "status": "ADOPTED_QUERY_IMPL__NOT_IN_DEFAULT_ENTRY"
+   },
+   "numeric_surface": {
+    "db": "commerce_dw_cand_g514423729791",
+    "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+    "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+    "binding_mode": "immutable_candidate_explicit_qualification"
+   },
+   "kb_doc": {
+    "existing_entries": [],
+    "proposed_entry": "metric:expansion:m14_ontime_delivery_rate",
+    "doc_status": "NEW_DOC_NOT_GENERATED",
+    "generation_gate": "registry20/query facade 签收 + 数值 facade 通过"
+   }
+  },
+  {
+   "code": "M15",
+   "metric_id": "m15_order_avg_representative_score",
+   "name_zh": "订单平均评分（一订单一代表评分·第7章 M15）",
+   "semantics": "SUM(订单代表评分)/有效评分订单数；代表排序=完整确定性：(review_answer_timestamp IS NULL) ASC→review_answer_timestamp DESC→review_key DESC（review_key=DS02 稳定键，源行序号唯一→全序无并列；NULL 显式排最后不丢弃",
+   "legal_group": {
+    "grain_base_contract": "订单（有 ≥1 评价行）"
+   },
+   "contract": {
+    "base": {
+     "path": "config/metrics/commerce_metrics_v1.json",
+     "sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4"
+    },
+    "m4_contract": {
+     "path": "config/metrics/commerce_metrics_m4_v1.json",
+     "sha256": "0615401ab2a3714563c5ab1636f3e90ab56b91e5a1b8fbe706909322ea2ba4c8"
+    }
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/core8_cand_adapter.py",
+    "sha256": null,
+    "adoption": null,
+    "status": "IN_FINAL_ISO_REVIEW_UNFROZEN_NOT_READ",
+    "legacy_default": "commerce_dw 视图链（active DV b1bc）"
+   },
+   "numeric_surface": {
+    "target_db": "commerce_dw_cand_g514423729791",
+    "equality_evidence": {
+     "path": "docs/implementation/DV-02/revision2/reconciliation.json",
+     "sha256": "ff24392472e3c8781e54707f5247d07f4d914bb29aac044afe065c9ba6fe0bd6"
+    },
+    "runnable_514_surface": "UNSIGNED：候选库无 ADS/DWS 视图；待 core8 采纳或另批候选只读面"
+   },
+   "kb_doc": {
+    "existing_entries": [
+     "metric:m4:m15_avg_representative_review_score"
+    ],
+    "proposed_entry": null,
+    "doc_status": "BODY_REGENERATE（字面 None）",
+    "generation_gate": "core8 签收 + registry20/query facade 签收；文档端点/绑定必须改写为 514 数值后端"
+   }
+  },
+  {
+   "code": "M16",
+   "metric_id": "m16_order_bad_review_rate",
+   "name_zh": "订单差评率（代表评分口径，M4 冻结契约）",
+   "semantics": "在指定合格订单群（eligible cohort）内：bad = 代表评分落在 1-2 的订单数；分母 = 该订单群内有有效代表评分（rep_review_score 非空，1-5）的订单数（rated）",
+   "legal_group": {
+    "grain_base_contract": "cohort 标量（all_orders/delivered_valid/m13_eligible；M4 合同 cohort_rules）"
+   },
+   "contract": {
+    "base": {
+     "path": "config/metrics/commerce_metrics_v1.json",
+     "sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4"
+    },
+    "m4_contract": {
+     "path": "config/metrics/commerce_metrics_m4_v1.json",
+     "sha256": "0615401ab2a3714563c5ab1636f3e90ab56b91e5a1b8fbe706909322ea2ba4c8"
+    }
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/core8_cand_adapter.py",
+    "sha256": null,
+    "adoption": null,
+    "status": "IN_FINAL_ISO_REVIEW_UNFROZEN_NOT_READ",
+    "legacy_default": "commerce_dw 视图链（active DV b1bc）"
+   },
+   "numeric_surface": {
+    "target_db": "commerce_dw_cand_g514423729791",
+    "equality_evidence": {
+     "path": "docs/implementation/DV-02/revision2/reconciliation.json",
+     "sha256": "ff24392472e3c8781e54707f5247d07f4d914bb29aac044afe065c9ba6fe0bd6"
+    },
+    "runnable_514_surface": "UNSIGNED：候选库无 ADS/DWS 视图；待 core8 采纳或另批候选只读面"
+   },
+   "kb_doc": {
+    "existing_entries": [
+     "metric:m4:m16_order_bad_review_rate"
+    ],
+    "proposed_entry": null,
+    "doc_status": "BODY_REUSE_EXACT 正文；端点 commerce_dw.m4_v_order_scope，须改绑候选视图",
+    "generation_gate": "core8 签收 + registry20/query facade 签收；文档端点/绑定必须改写为 514 数值后端"
+   }
+  },
+  {
+   "code": "M17",
+   "metric_id": "m17_review_record_bad_rate",
+   "name_zh": "评价记录差评率",
+   "semantics": "{\"function\": \"RATIO\", \"numerator\": \"r.review_score <= 2\", \"denominator\": \"COUNT(*)\"} | population=[\"r.score_valid = 1\"]",
+   "legal_group": {
+    "supported_groupings": [
+     "scalar",
+     "month"
+    ],
+    "dimensions_in_contract": [
+     "customer_state",
+     "month"
+    ],
+    "deferred_dimensions": [
+     "category",
+     "customer_state",
+     "seller"
+    ],
+    "params": []
+   },
+   "contract": {
+    "mc01": {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd"
+    },
+    "expansion": {
+     "path": "config/metrics/commerce_metric_expansion_v3.json",
+     "sha256": "7c9d8a5b649da697d9ba5fac028b53f92be440f2d92ea1a1617f6c0f20442fcf"
+    },
+    "sql_lineage": {
+     "map": {
+      "path": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+      "sha256": "52c6ddd2358448bbaf5c88f6ba718f3e926cabd5125866ed9df095288c374e2d"
+     },
+     "keys": [
+      "M17_main",
+      "M17_neg_attribution"
+     ]
+    }
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/engine.py",
+    "sha256": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+    "adoption": {
+     "path": "docs/implementation/runtime/MC-04_root_adoption.json",
+     "sha256": "e6f1ef6c2c8cd63c0d784817f1f103f2e8a49148be0b39f9f662328f185c0dc7"
+    },
+    "status": "ADOPTED_QUERY_IMPL__NOT_IN_DEFAULT_ENTRY"
+   },
+   "numeric_surface": {
+    "db": "commerce_dw_cand_g514423729791",
+    "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+    "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+    "binding_mode": "immutable_candidate_explicit_qualification"
+   },
+   "kb_doc": {
+    "existing_entries": [],
+    "proposed_entry": "metric:expansion:m17_review_record_bad_rate",
+    "doc_status": "NEW_DOC_NOT_GENERATED",
+    "generation_gate": "registry20/query facade 签收 + 数值 facade 通过"
+   }
+  },
+  {
+   "code": "M18",
+   "metric_id": "m18_payment_type_value_share",
+   "name_zh": "支付方式金额占比",
+   "semantics": "{\"function\": \"SHARE\", \"numerator\": \"SUM(p.payment_value) GROUP BY p.payment_type\", \"denominator\": \"同口径总支付金额（分母不随 payment_type 分组/partition——展示筛选只作用于展示行）\"} | population=[\"p.payment_value_valid = 1\", \"o.order_status = 'delivered'\"]",
+   "legal_group": {
+    "supported_groupings": [
+     "scalar",
+     "month"
+    ],
+    "dimensions_in_contract": [
+     "customer_state",
+     "month",
+     "payment_type"
+    ],
+    "deferred_dimensions": [
+     "category",
+     "customer_state",
+     "seller"
+    ],
+    "params": [
+     "status_scope∈delivered/all_status"
+    ]
+   },
+   "contract": {
+    "mc01": {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd"
+    },
+    "expansion": {
+     "path": "config/metrics/commerce_metric_expansion_v4.json",
+     "sha256": "51694667dd54eefd8e49314f620322f86baea703b26f6999fa4434f09f065b2e"
+    },
+    "sql_lineage": {
+     "map": {
+      "path": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+      "sha256": "52c6ddd2358448bbaf5c88f6ba718f3e926cabd5125866ed9df095288c374e2d"
+     },
+     "keys": [
+      "M18_main",
+      "M18_neg_overlap",
+      "guards_delivered_scope"
+     ]
+    }
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/engine.py",
+    "sha256": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+    "adoption": {
+     "path": "docs/implementation/runtime/MC-05_root_adoption.json",
+     "sha256": "MISSING"
+    },
+    "status": "ADOPTED_QUERY_IMPL__NOT_IN_DEFAULT_ENTRY"
+   },
+   "numeric_surface": {
+    "db": "commerce_dw_cand_g514423729791",
+    "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+    "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+    "binding_mode": "immutable_candidate_explicit_qualification"
+   },
+   "kb_doc": {
+    "existing_entries": [],
+    "proposed_entry": "metric:expansion:m18_payment_type_value_share",
+    "doc_status": "NEW_DOC_NOT_GENERATED",
+    "generation_gate": "registry20/query facade 签收 + 数值 facade 通过"
+   }
+  },
+  {
+   "code": "M19",
+   "metric_id": "m19_complaint_theme_share",
+   "name_zh": "投诉主题占比",
+   "semantics": "{\"function\": \"SHARE\", \"numerator\": \"COUNT(DISTINCT t.review_key WHERE t.theme=<theme>)\", \"denominator\": \"COUNT(DISTINCT t.review_key)（有效已分类文本；valid=1）\", \"coverage_def\": \"已分类有效文本数 / 全部符合文本资格评价记录（r.score_valid=1 AND message 非空且 TRIM 非空白=M20 primary）——与占比分列\"}",
+   "legal_group": {
+    "runtime_group": [
+     "scalar",
+     "month"
+    ],
+    "theme_filter": "仅过滤分子，不缩小已分类分母",
+    "params": [
+     "classification_source=rules_v2"
+    ]
+   },
+   "contract": {
+    "mc01": {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd"
+    },
+    "m19_contract": {
+     "path": "config/metrics/m19_implementation_contract_v1.json",
+     "sha256": "2729b705bdfc06688c856ee5e0941604bf6515a7ce6cfb842e72bcdc8aaf8972"
+    },
+    "fact_binding": {
+     "path": "docs/implementation/runtime/M19_ADOPTED_FACT_BINDING_V1.json",
+     "sha256": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32"
+    }
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/m19_query.py",
+    "sha256": "3b13988d0d6861e2bb730ad962db2877885f46e289643363f95ae53a1676b125",
+    "adoption": {
+     "path": "docs/implementation/runtime/MC-07B1_root_adoption.json",
+     "sha256": "4762e854c94bc1cedf95b1533ee3cc6a4f9d70965d0384902eeb24edbe1a8080"
+    },
+    "status": "ADOPTED_QUERY_IMPL__ENGINE_INTEGRATION_NOT_IMPLEMENTED"
+   },
+   "numeric_surface": {
+    "derived_db": "commerce_dw_cand_g514423729791_m19v1",
+    "table": "dwd_rt_rc2_0b5eedc0ffee",
+    "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+    "not_human_gold": true
+   },
+   "kb_doc": {
+    "existing_entries": [],
+    "proposed_entry": "metric:m19:theme_share",
+    "doc_status": "NEW_DOC_NOT_GENERATED",
+    "generation_gate": "registry20/query facade 签收 + 数值 facade 通过"
+   }
+  },
+  {
+   "code": "M20",
+   "metric_id": "m20_review_comment_coverage",
+   "name_zh": "评论覆盖率",
+   "semantics": "{\"function\": \"RATIO\", \"calibers\": {\"body_text\": {\"numerator\": \"r.review_comment_message IS NOT NULL AND TRIM(...)<>''\", \"denominator\": \"COUNT(*)（score_valid=1）\"}, \"any_text\": {\"numerator\": \"body OR (title 非空且 TRIM 非空白)\", \"denominator\": \"同上\"}}} | population=[\"r.score_valid = 1\"]",
+   "legal_group": {
+    "supported_groupings": [
+     "scalar",
+     "month"
+    ],
+    "dimensions_in_contract": [
+     "customer_state",
+     "month"
+    ],
+    "deferred_dimensions": [
+     "category",
+     "customer_state",
+     "seller"
+    ],
+    "params": [
+     "text_caliber∈body_text/any_text"
+    ]
+   },
+   "contract": {
+    "mc01": {
+     "path": "docs/implementation/MC-01/revision3/metric_contracts_v2.json",
+     "sha256": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd"
+    },
+    "expansion": {
+     "path": "config/metrics/commerce_metric_expansion_v3.json",
+     "sha256": "7c9d8a5b649da697d9ba5fac028b53f92be440f2d92ea1a1617f6c0f20442fcf"
+    },
+    "sql_lineage": {
+     "map": {
+      "path": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+      "sha256": "52c6ddd2358448bbaf5c88f6ba718f3e926cabd5125866ed9df095288c374e2d"
+     },
+     "keys": [
+      "M20_main",
+      "M20_neg_text_forms",
+      "M20_any_text_caliber"
+     ]
+    }
+   },
+   "query_impl": {
+    "module": "services/commerce_metric_expansion/engine.py",
+    "sha256": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+    "adoption": {
+     "path": "docs/implementation/runtime/MC-04_root_adoption.json",
+     "sha256": "e6f1ef6c2c8cd63c0d784817f1f103f2e8a49148be0b39f9f662328f185c0dc7"
+    },
+    "status": "ADOPTED_QUERY_IMPL__NOT_IN_DEFAULT_ENTRY"
+   },
+   "numeric_surface": {
+    "db": "commerce_dw_cand_g514423729791",
+    "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+    "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+    "binding_mode": "immutable_candidate_explicit_qualification"
+   },
+   "kb_doc": {
+    "existing_entries": [],
+    "proposed_entry": "metric:expansion:m20_review_comment_coverage",
+    "doc_status": "NEW_DOC_NOT_GENERATED",
+    "generation_gate": "registry20/query facade 签收 + 数值 facade 通过"
+   }
+  }
+ ]
+}

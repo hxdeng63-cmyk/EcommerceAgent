@@ -1,0 +1,171 @@
+{
+  "review_id": "U1-00-pre-review-C-2",
+  "pre_review_only": true,
+  "review_kind": "repair_technical_re_review",
+  "stage": "U1-00",
+  "technical_verdict": "conditional_pass",
+  "technical_verdict_meaning": "两项必修（U1-00-PRE-B1 角色分桶预算；ROOT-U1-00-CLARIFY-PERMIT 执行收口/FIFO）在源码层已按要求实现，并经审查者字节级只读复算逐条核对；A 的运行时证据字节完整且与源码语义一致。但审查者本回合因 DSH 后台重启丢失 exec 面，未能亲自执行 Python 运行时复现，故两项维持『修复已实施、待独立运行时复现』，不标 resolved。本结论不是阶段审批。",
+  "reviewer_session": "session-c9f00221-a892-4dc0-9c4c-2a682e7aa76b",
+  "reviewer_tier": "flash",
+  "actual_turn": 5,
+  "turn_boundary_evidence": "DSH 投影缓存 session_projcache/sessions/session-c9f00221-a892-4dc0-9c4c-2a682e7aa76b.json：turnBoundary={openTurnStartSeq:867,lastStepStartSeq:990,lastTurn:5}",
+  "executor_session": "session-68b51077-d8a0-4481-8e25-6f7715e7ea3e",
+  "executor_closed_turn": 2,
+  "rev2_report_path": "docs/implementation/U1-00/execution_report.rev2.json",
+  "rev2_report_sha256": "1bc5eef77e68e50076a825f4eacc6e9ee6eae4e003fd640d4c74d35a8f56f431",
+  "contract_rev2_sha256": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+  "service_interruption": {
+    "prior_turn_4": "第4回合在 DSH 后台进程停止中未结束，未产出任何结论；不视为 CLOSED、不视为通过。",
+    "current_turn": "本回合为恢复后的真实第5回合。",
+    "model_preset_unchanged": "modelSelection.lastUsed={provider:yijing, model:MiniMax-M3.1-Flash, reasoningEffort:max}; agentPreset=minimal; sandboxMode=danger-full-access（同一投影缓存实读）；未暗换模型。"
+  },
+  "capability_gap": {
+    "missing": "本会话 shell/exec 工具（pwsh）在后台重启后从工具注册表消失；omd ast-grep 在此环境不匹配；hub http://127.0.0.1:8773 对浏览器请求返回 401。",
+    "consequence": "本回合无 Python 运行时复现；未伪造任何探针输出。",
+    "mitigation": "改用字节级只读复算（浏览器端 FileReader + crypto.subtle，逐字节 SHA-256，已用 3 个已知 SHA 自校验）+ 浏览器端真实 JS 源码分析；并提供独立复现脚本供 root 一条命令执行。"
+  },
+  "findings_disposition": [
+    {
+      "id": "U1-00-PRE-B1",
+      "title": "CHAT_BUDGET_BY_ROLE 只声明不可强制",
+      "status": "fixed_at_source_level_pending_independent_runtime_rerun",
+      "resolved": false,
+      "source_verification": [
+        "charge_chat(key, *, child_task_id=None, n=1) 同一 RLock 内按序：未知 role ValueError(548/567) → commerce 缺 child ValueError(877) → validate_id(child_task_id)(1055) → 复合桶键 commerce_analysis:<ct_16hex>(1115) → 分桶上限(1266) → 全turn总额(1521) → 子任务登记上限(1907) → 首次写状态(2150)。",
+        "5 个 raise 全部位于首次写状态之前(548/920/1300/1563/1955 < 2150) ⇒ 拒绝零副作用且不触发传输。",
+        "nonce/换名规避被堵：validate_id 强制 ct_+16hex，复合桶含完整 child id；未知 role 不创建桶。",
+        "无两套权威预算：contract 内 def charge_chat( 恰 1 处；仅 BudgetExhausted 一个预算类；无退款 API；docstring 声明唯一权威且禁第二套。",
+        "常量与方案 §3.4 逐项一致：supervisor4/knowledge2/research2/commerce每子任务2、全turn12、COMMERCE_CHILDREN_PER_TURN=2。"
+      ],
+      "a_runtime_evidence": {
+        "seams_rev2": {
+          "sha256": "abf627df3cc825e8ed746ff44e99cc157033bd3fec9d02cf2b159ec1ed309596",
+          "checks": 71,
+          "ok": true,
+          "values_checked": "4+2+2+2+2 后 global_remaining_after=0；role_used={supervisor4, business_knowledge2, web_research2, commerce_analysis:ct_aaaa:2, commerce_analysis:ct_bbbb:2}；ledger_len=12；supervisor_5th_rejected_with_global_balance=true；third_commerce_child_rejected=true；rejection_zero_side_effect=true；api_misuse_rejected=4；cross_thread_race={24 attempts, ok4, rejected20, final_remaining8, no_negative_balance:true}"
+        },
+        "selfcheck_rev2": {
+          "sha256": "b3933979d0346b5420e484be66c347072c50c68eb1e5938a250f8b65038f750f",
+          "checks": 44,
+          "ok": true,
+          "values_checked": "role_values_ok; children_limit=2; api_misuse_rejected=3; nonce_variants_rejected=3; single_authoritative_impl=true"
+        },
+        "note": "rev1 旧口径『同key连调12』被显式废弃并说明原因，未删断言变绿。"
+      },
+      "remaining": "审查者未亲自执行运行时复现（exec 面缺失）→ 需 root 执行 probe_c_rev2_independent.py 并回传 stdout/证据 SHA；在此之前不标 resolved。"
+    },
+    {
+      "id": "ROOT-U1-00-CLARIFY-PERMIT",
+      "title": "冻结 Worker 持久 awaiting_clarification 且 runner 已退出但不释放许可",
+      "status": "fixed_at_source_level_pending_independent_runtime_rerun",
+      "resolved": false,
+      "source_verification": [
+        "新增 TaskState.EXECUTION_SETTLED=(SUCCEEDED,FAILED,CANCELLED,INTERRUPTED,AWAITING_CLARIFICATION)；旧 TERMINAL 值逐字未变(rev1≡rev2)；TRANSITIONS 字典逐字未变(rev1≡rev2) 且与冻结 services/commerce_tasks.py::_TRANSITIONS 归一化后完全相同。",
+        "awaiting_clarification ∈ EXECUTION_SETTLED 且 ∉ TERMINAL ⇒ 逻辑终态与执行收口两维度分离，未把挂起伪装成终态。",
+        "PermitReleaseRule.may_release = runner_exited ∧ state∈EXECUTION_SETTLED ⇒ awaiting+已退出释放 / awaiting+未退出拒 / queued·running拒 / cancelled+未退出拒 / cancelled+已退出释放。",
+        "新增 TurnFifoRule：活跃执行=未收口∧state∈{queued,running,awaiting_clarification}；may_admit_next_reply=非活跃 ⇒ 父 clarification_pending 只逻辑等待、不持活跃执行 FIFO 槽，下一条用户补充可进入。"
+      ],
+      "a_runtime_evidence": {
+        "worker_lifecycle": {
+          "sha256": "54495feea367b55cb32fa030acbd448264a6ca7039dd22de13d37d0b320742ff",
+          "checks": 20,
+          "ok": true,
+          "values_checked": "case A rev1_rule_may_release=false → rev2_rule_may_release=true, bug_reproduced=true, ledger_released=true（真实冻结 CommerceWorker+TaskStore+EventStore+AtomicStore + fixture runner）；case B held_mid_correct=true / released_after_exit=true；case C 拒绝矩阵；case D state_untouched=true / may_admit_next_reply=true / capacity_admitted_next=true"
+        }
+      },
+      "remaining": "同 B1：待 root 执行我的独立脚本闭合运行时复现。"
+    }
+  ],
+  "new_findings": [
+    {
+      "id": "U1-00-R2-N7",
+      "severity": "non_blocking",
+      "title": "agent/unified/__init__.py 未导出 PermitReleaseRule 与 TaskState.EXECUTION_SETTLED",
+      "evidence": "__init__.py sha256 2aab9914290ba6051dca06f766401dcc8d23ff6d9ce5c39dc1bec5f08c028cc2；已导出 TurnFifoRule 与 COMMERCE_CHILDREN_PER_TURN，但无 PermitReleaseRule / EXECUTION_SETTLED",
+      "impact": "U1-01/U1-02 若从 agent.unified 包级导入许可规则/收口集合会取不到",
+      "suggestion": "包级补导出，或明确『许可相关一律从 agent.unified.contract 直接导入』"
+    }
+  ],
+  "carry_forward_unchanged": {
+    "N1": "U1-02 生产 tool_policy.py 类并对生产类重跑同一组断言",
+    "N2": "U1-02 子层『拒绝再次 task 扩散』进生产用例",
+    "N3": "U1-02 显式 backend=StateBackend 断言 + 虚拟文件不落盘证明",
+    "N4": "U1-02 真实 planner/runner 与生产有界传输执行",
+    "N5": "U1-01 TaskStore.create_or_reuse 为去重唯一权威",
+    "N6": "U1-02 180s 截止复用同一 TurnBudget 实现、禁第二套预算/截止实现",
+    "R2-N7": "包级导出补充（见 new_findings）",
+    "registered_in": "docs/implementation/U1-00/ownership_and_budget_seams.md §6（sha256 4844210497d423b1527940c6c1a0a1c73475087c1916292d09919db0c22a8215）"
+  },
+  "independent_verification_this_round": {
+    "method": "浏览器端 FileReader 逐字节读取 + crypto.subtle SHA-256（读路径已用 3 个已知 SHA 自校验，含 CRLF 文件）+ 浏览器端真实 JS 源码分析",
+    "frozen179_round4_manifest": {
+      "total": 179,
+      "matching": 179,
+      "drift": 0,
+      "missing": 0
+    },
+    "u1_protected_645_manifest": {
+      "total": 645,
+      "matching": 645,
+      "drift": 0,
+      "missing": 0
+    },
+    "m5_pre_dispatch_93_manifest": {
+      "total": 93,
+      "matching": 93,
+      "drift": 0,
+      "missing": 0
+    },
+    "a_rev1_report_and_evidence_unchanged": "10/10（rev1 报告 b92a0699…、rev1 证据 6 份、selected_binding a8a6c578…、root 澄清令 0584917f…）",
+    "a_rev2_evidence_shas": {
+      "seams_rev2": "abf627df3cc825e8ed746ff44e99cc157033bd3fec9d02cf2b159ec1ed309596",
+      "selfcheck_rev2": "b3933979d0346b5420e484be66c347072c50c68eb1e5938a250f8b65038f750f",
+      "worker_lifecycle": "54495feea367b55cb32fa030acbd448264a6ca7039dd22de13d37d0b320742ff"
+    },
+    "root_copy_of_my_turn3_review": {
+      "json": "129f7e538c0e33f320945d02c5f1bfd6bbe223dddf4a548620d2d0a1e0724b07",
+      "md": "2c13e64bb87ca95722812e571d009ea48a3a9a013890dd958de09c0b4f1b0e85",
+      "note": "与我的第3回合产物逐字节一致 → 初审记录未被改写"
+    },
+    "my_turn3_artifacts_unchanged": "4/4（probe_c_independent.py 0a371f0f…、independent_probe_result.json 4778f458…、technical_review.json 129f7e53…、technical_review.md 2c13e64b…）",
+    "ledger_state": {
+      "phase": "awaiting_case_adoption",
+      "current_stage": "U1-00",
+      "approved_stages": []
+    }
+  },
+  "pending_root_action": {
+    "command": "Set-Location -LiteralPath 'E:/python/code/MultiAgent'; .venv\\Scripts\\python.exe -X utf8 Temp/u1_pre_review/U1-00/probe_c_rev2_independent.py",
+    "script_path": "Temp/u1_pre_review/U1-00/probe_c_rev2_independent.py",
+    "script_sha256": "f1b9abaa239d07d1a1310d1375a3bfe8a056c05bb859abb9e177a0e24a4c7105",
+    "script_bytes": 17722,
+    "writes_only_to": "Temp/u1_pre_review/U1-00/evidence/（绝不写 A 的 probes/evidence/）",
+    "covers": "supervisor 第5次在总额余8被拒且零副作用；K/R 各第3次被拒；两 ct_ 子任务各2且各第3拒；第3子任务拒；坏ID/缺ID/未知role/nonce变体 ValueError 零消耗；4+2+2+2+2=12 用满后发送前拒；24线程×3恰4成功20拒无负余额；失败已扣不退/无退款API/唯一权威；真实冻结 Worker awaiting+已退出释放/未退出拒/queued·running拒/cancelled未退出拒；挂起不改写且父回复可进入；旧 TERMINAL/TRANSITIONS 与冻结件逐项相同",
+    "note": "每条规则用独立 TurnBudget 实例，避免一条规则耗尽总额掩盖另一条规则（我第3回合『同supervisor连调12』旧断言在新契约下不成立，已弃用并说明）",
+    "not_executed_by_reviewer": true
+  },
+  "limitations": [
+    "本轮不是 U1-00 的阶段审批；未写 U1-00_review 当前指针、未写 stage pass（u1_status.json approved_stages 实测为空）。",
+    "未执行任何 Python 探针（exec 面缺失）；A 的运行时证据仅做字节完整性 + 与源码语义一致性核对，不能替代独立执行。",
+    "未审/未绑定 B 正在 Temp 修订的活跃草案；未把 A 对 B 旧快照的观察哈希当冻结依据；正式48例仍未采用。",
+    "真实 API 调度与后续澄清答复端到端仍属 U1-01/U1-03；本阶段仅契约+fixture 边界，不得当生产成功。",
+    "未读取/输出任何 env 值、密钥、私有思维链。"
+  ],
+  "fingerprints": {
+    "A 的 U1-00 rev2 交付": {
+      "docs/implementation/U1-00/execution_report.rev2.json": "1bc5eef77e68e50076a825f4eacc6e9ee6eae4e003fd640d4c74d35a8f56f431",
+      "agent/unified/contract.py": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+      "agent/unified/__init__.py": "2aab9914290ba6051dca06f766401dcc8d23ff6d9ce5c39dc1bec5f08c028cc2",
+      "docs/implementation/U1-00/probes/evidence/seams_probe_result.rev2.json": "abf627df3cc825e8ed746ff44e99cc157033bd3fec9d02cf2b159ec1ed309596",
+      "docs/implementation/U1-00/probes/evidence/contract_selfcheck_result.rev2.json": "b3933979d0346b5420e484be66c347072c50c68eb1e5938a250f8b65038f750f",
+      "docs/implementation/U1-00/probes/evidence/worker_lifecycle_permit_result.json": "54495feea367b55cb32fa030acbd448264a6ca7039dd22de13d37d0b320742ff",
+      "docs/implementation/U1-00/ownership_and_budget_seams.md": "4844210497d423b1527940c6c1a0a1c73475087c1916292d09919db0c22a8215",
+      "docs/implementation/runtime/U1-00_execution_settled_contract_supplement.json": "0584917ff59145b75773e55dd29b86a2505842950c5e49425bd790c64ddd96e0"
+    },
+    "审查者自有产物（本目录）": {
+      "Temp/u1_pre_review/U1-00/probe_c_rev2_independent.py": "f1b9abaa239d07d1a1310d1375a3bfe8a056c05bb859abb9e177a0e24a4c7105",
+      "Temp/u1_pre_review/U1-00/technical_review_rev2.md": "cce3abf100ab1cd0c37808b69b320b5bee997bc83baa783a01ba7249826dc17f"
+    }
+  },
+  "reviewer_closing": "审查者 C · session-c9f00221-a892-4dc0-9c4c-2a682e7aa76b · flash · actual_turn=5 · 结束实际回合"
+}

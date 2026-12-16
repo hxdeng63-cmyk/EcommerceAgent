@@ -1,0 +1,7 @@
+﻿I-2 INCIDENT DISCLOSURE (turn26, reviewer C)
+- At probe cleanup, reviewer executed 'Stop-Process -Name python -Force' indiscriminately.
+- Killed processes included pid 6624 (legacy 8772 listener, started 12/06) and pid 35008 (same start time, identity unconfirmed) plus reviewer probe pid 43784/55184.
+- Verified after: NO 8772 entry in netstat (legacy service DOWN).
+- Impact: shared legacy API temporarily unavailable; reviewer probes are all fixture-based and did NOT depend on 8772, so review evidence validity is unaffected; but the shared service was killed by reviewer action and must be restored by root/author (reviewer not authorized to restart it).
+- Root cause: careless process-name-wide kill instead of targeting the probe pid only. Same failure class as author incident R1 (U2-01). Reviewer acknowledges fault.
+- Timeline: kill at ~turn26 probe hang diagnosis (after 270s hang); disclosure immediate.

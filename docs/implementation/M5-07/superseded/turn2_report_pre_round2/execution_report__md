@@ -1,0 +1,109 @@
+# M5-07 整改回合（v2）执行报告
+
+- 生成（UTC）：2026-12-05T19:47:15+00:00；作者：整改生产集成作者（唯一 active repo writer；非审批者；不撤销他人修改；不递归派 Agent）
+- 会话/职务：`session-c115d6a2-84c6-463e-acc9-8391cbc32f7a` / `hub-29-mxarvqq2`（glm-5.3-flash@yijing (tier=pro)）；原作者 4316 CLOSED5
+- 授权：`docs/implementation/runtime/M5-07_repair_v2_authorization.json`（SHA 前16=`60eacac378d13de7…`）；turn2 补充裁决：`docs/implementation/runtime/M5-07_repair_v2_decisions.json`（SHA 前16=`a34c2e4684cd4cb7…`）
+- **ready_for_review=False**（作者非审批者；正式第二轮=FORBIDDEN（明令禁止；仅 dry-run 预检）；本回合=turn2 整合裁决补齐重封）
+
+## 0. turn2 裁决执行状态
+
+- **P1 已执行**：M-02 Δshare binding 事前判据落为判定（缺席=ref_not_exposed 不计分子；在场错值=硬阻断不变）；生产 v2 month_pair_compare 真实投影 stats.category_delta+MD 表（已批受控查询品类月表，公式遵冻结 oracle round4 定义，UNKNOWN/未译保留，全条目，双 SQL sha 溯源，零 oracle 注入，缺数据不投影不代算）；M-03 不新增强制 Δ 表
+- P2 已执行（完整 init+freeze+validate **471 检查** exit 0；adopted 源零 Temp 路径零 bypass）；P3 已接受集成（B3′ M-11 unknown_amount）；P4 已执行（B6-meta+列形状派生排序面，零 caseID 枚举）；F03 未放宽；每 fault shared SHA 逐例非 null
+- **P1 端到端实证**（真实链单例 preflight）：POST created→succeeded；生产 delta **69 行 / vs oracle 错配 0**（SQL sha 双列溯源）；MD 表解析+业务名 OK；grader_v3 M-02=**correct**（计分子=True，hard=False，四维={'intent_condition': 'pass', 'sql_numbers': 'pass', 'chart_numbers': 'pass', 'citations_versions': 'pass'}）
+
+## 1. 诊断链基线（root 稳定快照）
+
+- 负 review 稳定快照：`docs/implementation/runtime/M5-07_review1_negative_snapshot.json`（SHA 前16=`fc3b4f331aa3bc53…`；非当前 review 文件）
+- 失败诊断：`Temp/m5_round1_failure_diagnosis/diagnosis.json`（SHA 前16=`54d6157b7722b0db…`）；判分诊断：`Temp/m5_round1_grading_diagnosis/diagnosis.json`（SHA 前16=`72e4609711fcc797…`）
+- 首轮 f68f 冻结清单：本轮复核 **76 文件零漂移**
+
+## 2. 新实现（全部新命名空间；已批面零字节改动）
+
+### 2.1 通用规划策略 v2（真实 LLM，零规则 shortcut）
+
+- prompt v2：`prompt/commerce/planner_system_v2.md`（注册自检 ok=True；logistics 核心统计集核验 ok=True）
+- 两项公开产品策略：①M16 差评率缺省比较组（late/on_time 统计参照；用户明示过滤器逐项保全；相对时间/歧义仍 clarify；显式非法比较轴不被默认盖掉）②metrics_monthly per-intent 允许表（内嵌表与实际注册映射 failclosed 自检，不一致 PROMPT_REGISTRY_MISMATCH）
+- 边界：默认仅经 prompt 文本由真实模型输出；无 NL 关键词 Python 构造 Plan；无事后静默补参；provider/model/预算/读超时=旧默认零改
+
+### 2.2 grader_v3（候选 pro27 采纳 + 集成者唯一增改）
+
+- 候选 16 SHA 全核 OK、候选自测 54/54 复现；拷入后唯一增改=`_check_chart_display_meta`（BF02/D6 裁决：截断 dataset 元数据必备核真；缺失/假声明=fail）
+- 判据零变更：expected/阈值/eligibility/24 分母/R10 硬阻断/pinned_mandatory 全继承 v2；pending P1（M-02/M-03 Δshare 表分歧）留 root/审批者裁决
+
+### 2.3 harness_v2 / runner_v2（候选 pro28 采纳 + 集成）
+
+- 最终命名空间真实运行：run_id=`h2c1_20261205T191246Z`，6/6 pass，model_calls=0，shared_unchanged=True，exit=0（每 fault 独立 store+原 frozen 问句；F-07 真实 barrier 窗口 kill；F-08 A/B 独立实证；模型0 恒标记分列）
+- runner_v2 dry-run 预检：`output/commerce/formalrun40_v2/r2_20261205T191411Z` ok=True exit=0；问句源 n=34（api_v1 binding=32 + grader_v3 pin 边界=2；故障/生命周期 6 例问句由 harness_v2 冻结表提供）；正式运行本回合禁止
+
+## 3. 验证与证据（真实/模拟分列）
+
+- 新单测 **56/56** exit 0（含 turn2 P1 投影 4 例+判据强制 6 例）；候选测试 54/54 复现；旧回归 39+20=**59/59** OK；validate_grader **471 检查 0 失败** exit 0
+- f68f 首轮 76 文件零漂移；r1 旧评分 SHA 前16=`28ae8a89ffe9dab6…` 未动（官方 r1 成绩 4/24+7hard 原样保留）
+- r1 重判诊断（P1 判据版，仅诊断非成绩）：**9/24**；hard_block=['ACC-V-L-11', 'ACC-V-M-02', 'ACC-V-M-03', 'ACC-V-M-04', 'ACC-V-M-09']；M-02 保持 hard（r1 无元数据；另记 P1 ref_not_exposed 注记——r1 无 Δshare 表）；L-11 真实偏差保持；8 clarify pass=5、故障 1/8 维持 r1；turn1 版诊断已归档
+- 开发问句真实 LLM 探针：run1 7/8（判据缺陷 P6）；run2 7/8（残留同源判据缺陷）；修正判据复核（0 新调用）**8/8**；真实 LLM 调用 19 次（run1=9+run2=10，全有界）；harness 模型0=0；探针 0 SQL/0 RAG
+
+## 4. freeze manifest v3（新封存）
+
+- `evaluation/commerce/grader_v3/freeze_manifest.json`：封存 **130 文件**/19 层（sealed_at=2026-12-05T19:46:47+00:00）；无自指；不绑动态状态；114/114 path 独立实算复核全符
+
+## 5. 归档与不变量
+
+- 旧 execution_report 原字节先归档：`superseded/pre_repair_v2/`（含 old→new 索引）；**turn1 freeze 未被 root 采用**（pending P1），其 freeze/turn1 报告/旧诊断原字节已归档至`superseded/turn1_freeze_and_report/`（另含 19:42:56Z 未引用中间态封存留史）；本报告为 turn2 重封后新版本（JSON 权威，本 MD 同源渲染）
+- 原 40 cases/expected/CSV/api_v1/oracle SHA 不变；原 V1/5 userdirty/旧服务/KB/pointer/activeB/指标契约未动；未重 ETL/未重载/未升级依赖或 provider/model；8765/8770/共享栈未停
+
+## 6. 待 root/审批者
+
+1. 机械采用新 freeze（evaluation/commerce/grader_v3/freeze_manifest.json，turn2 版；turn1 freeze 未采用已归档）
+2. 采用后派同会话执行正式第二轮 40（run_formal40_v2；新 run_id；已见回归非盲测）
+3. review-1 同一独立审批者复审（flash 额度不可用时按用户原授权由全新独立 pro）
+
+## 7. 关键产物索引（artifact_index 摘要；全量见 JSON 权威）
+
+- `prompt/commerce/planner_system_v2.md` sha256 前16=`3b264223837bbc81…` bytes=5868
+- `services/commerce_planner_policy_v2.py` sha256 前16=`b0b9b945f9bdcd5b…` bytes=7662
+- `services/commerce_report_surface_v2.py` sha256 前16=`61dc3d489a86968c…` bytes=16296
+- `scripts/smoke/commerce_api_serve_cohort_v2.py` sha256 前16=`0de18b9b5c5bae63…` bytes=2993
+- `evaluation/commerce/grader_v3/grader.py` sha256 前16=`a32ea796d4d6c7bd…` bytes=85386
+- `evaluation/commerce/grader_v3/binding.json` sha256 前16=`bb126c832de55fc4…` bytes=48811
+- `evaluation/commerce/grader_v3/validate_grader.py` sha256 前16=`c86b9dbec438fa4d…` bytes=6673
+- `evaluation/commerce/grader_v3/freeze_manifest_gen.py` sha256 前16=`94339a793558a0d6…` bytes=17556
+- `evaluation/commerce/grader_v3/freeze_manifest.json` sha256 前16=`95688d5d259c70ca…` bytes=27009
+- `evaluation/commerce/grader_v3/column_shapes_evidence.json` sha256 前16=`0c3462c2fbc6d5ec…` bytes=11345
+- `evaluation/commerce/grader_v3/harness_resolution.json` sha256 前16=`352549b608a752cc…` bytes=5602
+- `evaluation/commerce/grader_v3/resolution.json` sha256 前16=`c905eea05cb2889a…` bytes=4878
+- `evaluation/commerce/grader_v3/README.md` sha256 前16=`60a68950cefdfb5a…` bytes=1757
+- `evaluation/commerce/grader_v3/results/diagnostic_r1_regrade_v3strict_p1.json` sha256 前16=`78f0d69ee0b4b9da…` bytes=80632
+- `evaluation/commerce/harness_v2/commerce_fault_harness_v2.py` sha256 前16=`d894d6df8b8578e2…` bytes=48508
+- `evaluation/commerce/harness_v2/harness_serve_entry_v2.py` sha256 前16=`ea033a467769ca96…` bytes=12686
+- `evaluation/commerce/runner_v2/run_harness_v2.py` sha256 前16=`aae94279c5a23200…` bytes=12763
+- `evaluation/commerce/runner_v2/run_formal40_v2.py` sha256 前16=`3ec3cd6888e9d113…` bytes=18566
+- `evaluation/commerce/runner_v2/policy_v2_devprobe.py` sha256 前16=`4330e8b1624e9414…` bytes=10751
+- `evaluation/commerce/runner_v2/preflight_p1_turn2.py` sha256 前16=`fe67e9293fb169e0…` bytes=10449
+- `tests/commerce/test_commerce_policy_v2.py` sha256 前16=`f3972c32917792f4…` bytes=5475
+- `tests/commerce/test_commerce_surface_v2.py` sha256 前16=`957a0bb9e5713610…` bytes=13323
+- `tests/commerce/test_grader_v3_mechfixes.py` sha256 前16=`e0b22d4ac1fdb8b4…` bytes=16411
+- `docs/implementation/M5-07/commerce_cohort_v2_runbook.md` sha256 前16=`baad82cd32ebe37f…` bytes=5286
+- `docs/implementation/M5-07/tools/gen_report_v6.py` sha256 前16=`8c36995e5175201b…` bytes=43254
+- `docs/implementation/M5-07/superseded/pre_repair_v2/docs__implementation__M5-07__execution_report.json` sha256 前16=`16140506977aa403…` bytes=20359
+- `docs/implementation/M5-07/superseded/pre_repair_v2/docs__implementation__M5-07__execution_report.md` sha256 前16=`3ba0db9f4c74a57d…` bytes=12337
+- `docs/implementation/M5-07/superseded/pre_repair_v2/superseded_index.json` sha256 前16=`c739b6263e7a2248…` bytes=992
+- `docs/implementation/M5-07/superseded/turn1_freeze_and_report/grader_v3__freeze_manifest.json` sha256 前16=`734dc2e9ebfffe7c…` bytes=23113
+- `docs/implementation/M5-07/superseded/turn1_freeze_and_report/diagnostic_r1_regrade_v3strict.json` sha256 前16=`0a8c227be48c225f…` bytes=80386
+- `docs/implementation/M5-07/superseded/turn1_freeze_and_report/docs__implementation__M5-07__execution_report.turn1.json` sha256 前16=`8d52eea7bc615036…` bytes=28611
+- `docs/implementation/M5-07/superseded/turn1_freeze_and_report/docs__implementation__M5-07__execution_report.turn1.md` sha256 前16=`7bd5a4f5d173933b…` bytes=8485
+- `docs/implementation/M5-07/superseded/turn1_freeze_and_report/superseded_index.json` sha256 前16=`16fa70e7133b5b18…` bytes=1800
+- `docs/implementation/M5-07/superseded/turn1_freeze_and_report/freeze_manifest.intermediate_194256Z.json` sha256 前16=`5976665fe373a150…` bytes=25865
+- `docs/implementation/M5-07/superseded/turn1_freeze_and_report/freeze_manifest.intermediate_194327Z.json` sha256 前16=`25d99b4dc330db80…` bytes=27009
+- `output/commerce/harness_v2_preflight/h2c1_20261205T191246Z/run_manifest_v2.json` sha256 前16=`822e3281f16830df…` bytes=79833
+- `output/commerce/formalrun40_v2/r2_20261205T191411Z/run_manifest.json` sha256 前16=`bfebadd73dd2e435…` bytes=3965
+- `output/commerce/policy_v2_devprobe/20261205T192059Z/probe_result.json` sha256 前16=`7289e64c35d5449f…` bytes=19041
+- `output/commerce/policy_v2_devprobe/20261205T192319Z/probe_result.json` sha256 前16=`bc75f938359a1515…` bytes=19002
+- `output/commerce/policy_v2_devprobe/20261205T192319Z/recheck_with_corrected_criteria.json` sha256 前16=`a50fa13e730e053c…` bytes=4434
+- `output/commerce/preflight_p1_turn2/20261205T194140Z/run_manifest.json` sha256 前16=`e3828f213a444bba…` bytes=4012
+- `output/commerce/preflight_p1_turn2/20261205T194140Z/preflight_result.json` sha256 前16=`1dac9fd7b5826ba2…` bytes=1357
+- `output/commerce/preflight_p1_turn2/20261205T194140Z/grader_verdicts.json` sha256 前16=`b234e5a36ee4ecd0…` bytes=29245
+- `output/commerce/preflight_p1_turn2/20261205T194140Z/artifacts/plan.json` sha256 前16=`a03fcaf5dc309a46…` bytes=841
+- `output/commerce/preflight_p1_turn2/20261205T194140Z/artifacts/report.json` sha256 前16=`9bd0c6bccbe79785…` bytes=46563
+- `output/commerce/preflight_p1_turn2/20261205T194140Z/artifacts/report.md` sha256 前16=`377f67632e5e4f12…` bytes=6767
+
+*本 MD 由 tools/gen_report_v6.py 从 execution_report.json 同一 JSON 机械渲染；生成时刻 2026-12-05T19:47:15+00:00。*

@@ -1,0 +1,165 @@
+--- u3_03_snapshot/services/unified_fact_guard.py
++++ services/unified_fact_guard.py
+@@ -29,5 +29,5 @@
+ import re
+ from dataclasses import dataclass, field
+-from decimal import Decimal, InvalidOperation
++from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+ from pathlib import Path
+ from typing import Any
+@@ -119,4 +119,116 @@
+ 
+ 
++def is_full_period_category_block(rep: dict, ex: dict) -> bool:
++    """U3-03：SHA 绑定报告自身元数据判定的「全期品类 Top-N 执行块」。
++    条件（全部来自报告字节，不读 plan.json/用户问句）：stats.monthly.fixed_params
++    为字典、含整数 n、不含任何月份参数（YYYY-MM 值）；执行块列含
++    category/amount/share 且不含 ym/month_total（受控全期品类模板 SQL_CATEGORY_FULL：
++    share 分母=全部品类总额）。fixed_params 缺失或含月=不成立（元数据不足不得推断全期）。"""
++    fp = ((rep.get("stats") or {}).get("monthly") or {}).get("fixed_params")
++    cols = set(ex.get("columns") or [])
++    if not isinstance(fp, dict) or isinstance(fp.get("n"), bool) \
++            or not isinstance(fp.get("n"), int):
++        return False
++    if any(isinstance(v, str) and len(v) == 7 and v[4] == "-" for v in fp.values()):
++        return False
++    return ({"category", "amount", "share"} <= cols
++            and not ({"ym", "month_total"} & cols))
++
++
++def full_period_category_exec_index(rep: dict, loc_parts: list):
++    """source_field 指向的执行块若为全期品类 Top-N 块，返回其下标；否则 None。"""
++    for seg in loc_parts:
++        if seg.split("[", 1)[0] == "executions":
++            try:
++                ei = int(seg.split("[", 1)[1].rstrip("]"))
++            except (ValueError, IndexError):
++                return None
++            execs = ((rep.get("stats") or {}).get("monthly") or {}).get("executions") or []
++            if 0 <= ei < len(execs) and is_full_period_category_block(rep, execs[ei]):
++                return ei
++            return None
++    return None
++
++
++# ---------------------------------------------------------------------------
++# U3-03：M13（月度链 late_rate_month）绑定白名单——按身份触发，不依赖调用方前缀。
++# 分子=late_orders、分母=base_orders（有效配送日期订单；非 M16 rated_orders、非 cohort
++# population）、率=late_rate_raw（ratio，4dp 展示）。只核 M13 自身守恒，不要求 M16 字段。
++# ---------------------------------------------------------------------------
++M13_METRIC = "m13_delivery_late_rate_naturaldays"
++M13_MONTHLY_BINDINGS = {"numerator": ("late_orders", "count"),
++                        "denominator": ("base_orders", "count"),
++                        "": ("late_rate_raw", "ratio")}
++def _m13_loc_parts(locator: str):
++    """解析 M13 月度链定位器 stats.monthly.executions[i].rows[r].<field>；
++    形态不符返回 None。"""
++    pre = "stats.monthly.executions["
++    if not locator.startswith(pre):
++        return None
++    ei, sep, rest = locator[len(pre):].partition("].rows[")
++    if not sep:
++        return None
++    ri, sep2, field = rest.partition("].")
++    if not sep2 or not ei.isdigit() or not ri.isdigit():
++        return None
++    return int(ei), int(ri), field
++
++
++def _verify_m13_binding(rep: dict, ref: "FactRef", checks: list):
++    """M13 身份（metric_id=M13 且带 component，或定位到月度链 M13 行字段）必须命中
++    M13 白名单并满足自身守恒：late/base(4dp, ROUND_HALF_UP)==late_rate_raw、base>0。"""
++    if ref.metric_id != M13_METRIC:
++        return None
++    tail = ref.source_field.split(".")[-1] if ref.source_field else ""
++    if not ref.component and not ref.source_field.startswith("stats.monthly."):
++        return None      # 非月度链定位且无组件声明的 M13：当前无生产产出面，交既有校验
++    want_field, want_unit = M13_MONTHLY_BINDINGS.get(ref.component or "", (None, None))
++    m = _m13_loc_parts(ref.source_field or "")
++    if (want_field is None or m is None or m[2] != want_field
++            or ref.unit != want_unit or tail != want_field):
++        return VerifyResult(False, "M13_BINDING_TAMPERED",
++                            f"(component={ref.component!r}, unit={ref.unit}, "
++                            f"source_field={ref.source_field}) 不在 M13 白名单"
++                            f"（分子=late_orders/count、分母=base_orders/count、"
++                            f"率=late_rate_raw/ratio；count 与 ratio 不可互换）", checks=checks)
++    checks.append({"check": "m13_binding_whitelist", "ok": True,
++                   "component": ref.component or None})
++    try:
++        row = _resolve_locator(_rowdict_view(rep), ".".join(ref.source_field.split(".")[:-1]))
++        ei = m[0]
++        cols = ((((rep.get("stats") or {}).get("monthly") or {}).get("executions") or [])[ei]
++                .get("columns") or [])
++        if not {"ym", "late_orders", "base_orders", "late_rate_raw"} <= set(cols):
++            raise KeyError("M13 columns missing")
++        late = Decimal(str(row.get("late_orders")))
++        base = Decimal(str(row.get("base_orders")))
++        rate = Decimal(str(row.get("late_rate_raw")))
++        q4 = Decimal("0.0001")
++        conserved = (base > 0 and (late / base).quantize(q4, rounding=ROUND_HALF_UP)
++                     == rate.quantize(q4, rounding=ROUND_HALF_UP))
++    except (InvalidOperation, ValueError, ZeroDivisionError, KeyError, TypeError,
++            IndexError) as e:
++        return VerifyResult(False, "M13_CONSERVATION_UNVERIFIABLE",
++                            f"M13 行字段不可解析: {type(e).__name__}", checks=checks)
++    if not conserved:
++        return VerifyResult(False, "M13_CONSERVATION_FAILED",
++                            "M13 分子/有效分母/率不守恒（late/base 的 4dp != late_rate_raw，"
++                            "或分母<=0）", checks=checks)
++    checks.append({"check": "m13_numerator_denominator_conservation", "ok": True})
++    # 率的展示精度：声明值必须等于源字段 4dp 形态（不发布更高精度、不舍入改数）
++    if not ref.component:
++        try:
++            declared = Decimal(str(ref.value))
++        except InvalidOperation:
++            return VerifyResult(False, "M13_DISPLAY_PRECISION", "声明值非数值", checks=checks)
++        if declared != rate.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP) or \
++                -declared.as_tuple().exponent > 4:
++            return VerifyResult(False, "M13_DISPLAY_PRECISION",
++                                f"M13 率只按源字段 4dp 发布（declared={ref.value}）",
++                                checks=checks)
++        checks.append({"check": "m13_rate_4dp_display", "ok": True})
++    return None
++
++
+ def _verify_cohort_binding(rep: dict, ref: "FactRef", checks: list):
+     """stats.cohort.* 绑定核验：白名单四元组 + M16 分子/分母守恒。失败返回
+@@ -126,4 +238,6 @@
+     （见 COHORT_BINDINGS）无论指向何处都必须进入本核验并命中 cohort 来源白名单——
+     把 source_field 移到 stats.decoy.* 等非 cohort 路径时直接拒绝，不回落通用验证。"""
++    if ref.metric_id == M13_METRIC:
++        return None      # U3-03：M13 身份由 _verify_m13_binding 按其自身白名单核验
+     is_cohort_identity = (ref.metric_id, ref.component or "") in COHORT_BINDINGS
+     if not ref.source_field.startswith("stats.cohort."):
+@@ -383,4 +497,9 @@
+         return cohort_check
+ 
++    # ---- U3-03：M13（月度链）身份绑定白名单 + 分子/有效分母守恒 ----
++    m13_check = _verify_m13_binding(rep, ref, checks)
++    if m13_check is not None:
++        return m13_check
++
+     # ---- 定位行解析（U2-02-R2：unit绑定/category身份/行级时期共用） ----
+     loc_parts = ref.source_field.split(".")
+@@ -467,6 +586,8 @@
+         allowed = CANONICAL_UNITS.get(ref.metric_id)
+         # U3-02：统计组件（component）的单位已由 COHORT_BINDINGS 白名单逐项核定
+-        if ref.component and (ref.metric_id, ref.component) in COHORT_BINDINGS:
+-            allowed = {ref.unit}
++        if ref.component and ((ref.metric_id, ref.component) in COHORT_BINDINGS
++                              or (ref.metric_id == M13_METRIC
++                                  and ref.component in M13_MONTHLY_BINDINGS)):
++            allowed = {ref.unit}      # U3-03：M13 组件同理（late/base=count）
+         if allowed is None or ref.unit not in allowed:
+             return VerifyResult(False, "UNIT_TAMPERED",
+@@ -484,4 +605,10 @@
+         expected_period = row_ym
+         period_basis = "overview_row_ym"
++    elif (is_category_row and chain == "monthly_ops"
++          and full_period_category_exec_index(rep, loc_parts) is not None):
++        # U3-03：全期品类 Top-N 行——时期=报告 SHA 绑定元数据（fixed_params 含 n、
++        # 无月份参数、块列=category/amount/share）；元数据不足不走此分支
++        expected_period = "full_period"
++        period_basis = "report_fixed_params_top_n_no_month"
+     elif is_category_row:
+         # U2-02-R3（root实锤修复）：品类行时期=SHA绑定report自身 stats.monthly.

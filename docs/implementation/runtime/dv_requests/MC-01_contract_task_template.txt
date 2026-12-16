@@ -1,0 +1,12 @@
+你是原生 DSH-pro，负责 MC-01 剩余12指标口径与真实SQL基线，工作区 E:/python/code/MultiAgent。你与他人共享仓库，不回滚他人变更。只有本任务末尾绑定的DV-04工件范围签收成立后才执行；生产激活仍因DNS release blocker禁止，不处理网络配置、不重启服务、不写生产/候选表或active/GRANT/KB。
+
+先读用户精简约定 技术文档/CommerceAgent_V1.0_必做范围与精简执行约定_2026-12-13.md、原方案V1.0.md §7.1–7.3、现有机器注册表config/metrics/commerce_metrics_v1.json及knowledge/generated/d07、m4/v2对应指标注册表；仅读当前任务与依赖，复用已签DV-02候选和DV-04协议证据，不重跑53/48或既有8指标基线。当前完整项目未完成，正式支持8/20（M01/M02/M04/M10/M11/M13/M15/M16）。本轮是口径/SQL工件，不把设计稿计为正式支持。
+
+目标12项严格对应原第7章：M03商品销量、M05支付记录金额、M06运费金额、M07取消率、M08观察期独立客户、M09观察期复购率、M12平均配送时长、M14准时率、M17评价记录差评率、M18支付方式金额占比、M19投诉主题占比、M20评论覆盖率。业务编码与实际metric_id显式映射，禁止把legacy DS08编号或扩展项当成原20项。现有默认经营口径delivered、有有效明细、下单日期左闭右开、BRL/Decimal等以原件与实际注册表为准；例外按原M07全订单/M17提交日/多标签M19显式声明。
+
+1. 每项给真实源表/列与粒度、有效人群/分子分母/状态/时间归属/空值与零分母/去重/单位/可加性/桥表扇出约束，列实际物理列类型与维度白名单。不改原口径，不编造新字段；必要业务选择从原文与既有契约推导并说明。
+2. 用实际只读SHOW/SELECT核对已签候选 commerce_dw_cand_g514423729791（dv514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0）及必要commerce_dw元数据；所有SQL显式限定库，拒DDL/DML；每项给可运行SQL、真实结果、时间、source_version/manifestSHA/SQL SHA和不变量。结果只存汇总/去标识化证据，不输出原个人评论/敏感凭据。需要source tables桥等先核真实schema，SQL不调用不存在接口。
+3. 提交验收矩阵：每项1个主要真实样例+有意义负向/边界条件（空窗/零分母/多支付扇出/跨品类非可加/多标签重叠/时间异常等），受控样例明确fixture，不能假称真实订单数据。M14同分母与M13互补；M09客户customer_unique_id观察窗≥2有效订单；M17记录粒度提交日区别M16订单粒度；M19有效已分类真实文本及分类覆盖率必须据实（没有可信分类列/证据就列准确数据建设缺口，不把索引800条冒称分类覆盖，不以AI伪造人工金标）。
+4. 输出后续最小分批实施清单（例如交易/客户/物流评价/支付主题，按真实依赖确定），逐批源文件/模块所有权与演进必要性、旧签名影响、只读服务/API/Planner接入与验收边界。此轮不改任何已签代码或注册表，不开始MC-02；待同Flash审批+root签收后再派实施。不得把独立计划误称正式指标已上线。
+
+仅写docs/implementation/MC-01/**与Temp/mc_author/MC-01/**（新SQL/探针/证据）。报告execution_report.json/.md含producer_session/真实actual_turn/provider/model、ready_for_review、blocking_findings、implemented_metric_coverage=8/20、planned_metric_definitions、真实已验证SQL数与缺口。清单最后逐项hash核对后停写，由原Flash独立审。

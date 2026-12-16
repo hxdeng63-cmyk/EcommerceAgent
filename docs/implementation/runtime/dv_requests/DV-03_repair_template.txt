@@ -1,0 +1,11 @@
+你是同一 DSH-pro。DV-03 首轮作者实际 CLOSED20、同一 Flash CLOSED12 verdict=fail。先读末尾绑定的独立否决与 root 纯函数复现，按精简约定只修受影响范围并复验，旧负面审批和原交付不改写。当前阶段仍为 DV-03。
+
+修复一：DV-03-BLOCK-1 发布态 m4_v_order_scope 的 rep_review_score_dwd_max 误读新 rep_review_score（已为 D04），应明确读候选的 rep_review_score_max。计划生成时核对目标实际 schema，对诊断别名进行精确的 SQL 语义变换，避免宽泛替换或改动其他评分统计。增加发布态定义负向测试，以及候选发布/恢复后经该视图真实核验：代表评分与旧 MAX 仍有113笔差异（方向57/0），而新 DWD rep 与 D04 差异为0。回退到旧物理库时需恢复旧定义，旧表没有新增列，不能把新列名用于旧库。
+
+修复二：root 已用语法合法的真实计划定义追加 WHERE 1=0，semantic_view_state 仍返回 new。这不是线上篡改事件，是纯函数控制复现，证明仅“列清单+物理引用集合”会接受错误筛选。见 Temp/dv_root/DV-03_classifier_predicate_probe.json。视图计划/live/backup 的分类与回退核验须涵盖 WHERE、JOIN、聚合/表达式、DISTINCT、GROUP/HAVING 等影响数据的部分，篡改即 unknown 拒绝继续或覆盖。可采用可靠 AST 规范化，或在演练创建后保存真实 SHOW CREATE 的已核规范形式并严格比较，不能只比列名/引用集合。保留 Doris 正常回显差异的支持。增加相同列和表但谓词/连接/聚合表达式变化的负向回归。
+
+本次仅授权修改 etl/dwd_rep_d04/release_ext.py 及本阶段已创建的 test_dv03*.py；root 已归档其原字节。其余新辅助代码放 Temp/dv_author/DV-03/revision2/**，报告、日志、演练镜像/state/backup 放 docs/implementation/DV-03/revision2/**。原 docs/implementation/DV-03（除新revision2）、旧Temp驱动与运行快照、DV-02 源/已签仓均保持字节不变。继续使用已有演练库时，先从当前已恢复的旧态验证所有权/定义，不删除现有演练库，也不改主库/旧或新签收物理库/生产状态。
+
+源冻结后一次重演练 F1 发布、F2 中断恢复、F3 回退，补上述经视图实际诊断与未知定义拒绝的结果。已有未变化的内容/ID映射证据按 SHA 复用，避免重复嵌入。生产 M4/KB 发布器联调、生产 journal 兼容和 CLI 未闭合部分继续明确列为激活前待完成，不将本次局部修复称为生产切换完成。完整48例集中到集成发布候选节点。
+
+修订报告 execution_report.json/.md 与 evidence_manifest.json 含 producer_session、actual_turn（预期21）、ready_for_review、blocking_findings。不要把 root 自有的动态 DV_ROOT_NEXT.json 当冻结实施工件；原先清单曾误含此路径，root已在否决收据如实注明。清单最后生成、逐项校验后停写，交原 Flash 复审。

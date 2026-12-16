@@ -1,0 +1,198 @@
+--- snapshot/services/unified_runtime.py
++++ services/unified_runtime.py
+@@ -216,5 +216,6 @@
+                 s = ConversationSession(self.root, conversation_id,
+                                          capability=self.capability,
+-                                         model_name=self.model_name)
++                                         model_name=self.model_name,
++                                         orchestrator=self._orchestrate_turn)
+                 s.knowledge_factory = self._knowledge_factory
+                 self._sessions[conversation_id] = s
+@@ -308,5 +309,11 @@
+              capability: str = "auto", mode: str = "conversation",
+              deadline_seconds: int | None = None) -> dict:
+-        conv, _created = self.resolve_conversation(thread_id)
++        # U3-01：未提供 thread_id 时生成并绑定到实际 conversation，回显该真实
++        # thread_id（下一轮携此值确能续接同一会话；不再回显未绑定值）
++        if thread_id is not None and (not isinstance(thread_id, str)
++                                      or not thread_id.strip()):
++            raise ValueError("thread_id must be non-empty string")
++        tid = thread_id.strip() if thread_id else str(uuid.uuid4())
++        conv, _created = self.resolve_conversation(tid)
+         session = self._session(conv)
+         turn_id = "turn_" + hashlib.sha256(
+@@ -337,9 +344,24 @@
+                 out = self._honest_error(e, mode)
+             out["conversation_id"] = conv
+-            out["thread_id"] = thread_id or None
++            out["thread_id"] = tid
+             out["turn_id"] = turn_id
+             return out
+         finally:
+             UB.end_turn_budget(turn_id)
++
++    def _orchestrate_turn(self, session: ConversationSession, ctx, budget, deadline) -> dict:
++        """U3-01 默认入口能力组合轮（ConversationSession.orchestrator 钩子）：
++        mixed → 既有两阶段 Supervisor；research → 既有研究子层。均为同一轮 owner
++        预算/同一绝对 deadline；补全问题=ctx.resolved_question，原话与经营分句经
++        configurable 传给 commerce 子层（specialists 小范围适配）。"""
++        conv = session.conversation_id
++        if ctx.action == "research":
++            return self._ask_research(ctx.resolved_question, budget, deadline, conv)
++        tq = {"raw_question": ctx.raw_question,
++              "resolved_question": ctx.resolved_question,
++              "commerce_question": (ctx.detail or {}).get("commerce_question"),
++              "context": ctx.as_dict()}
++        return self._ask_supervisor(session, ctx.resolved_question, budget,
++                                    deadline, conv, turn_questions=tq)
+ 
+     def _honest_error(self, e: Exception, mode: str) -> dict:
+@@ -355,4 +377,9 @@
+         if attempts:
+             out["budget_attempts"] = attempts   # 脱敏元数据（无secret/推理）
++        # U3-01-PRE-03：编排已执行后出错——已产生的真实子任务如实透出（不重跑）
++        child = getattr(e, "orchestrated_child_task_id", None)
++        if child:
++            out["orchestrated_child_task_id"] = child
++            out["orchestrated_turn_not_retried"] = True
+         return out
+ 
+@@ -361,5 +388,8 @@
+         out = session.ask(query, budget=budget, deadline=dl,
+                            force_action=force_action)
+-        out["capability_effective"] = out.get("action")
++        # U3-01：能力组合轮已含编排钩子给出的 capability_effective（实际路由子层）
++        out.setdefault("capability_effective", out.get("action"))
++        if "guard" in out:       # U3-01：mixed/research 轮守卫已由编排钩子完成
++            return out
+         return self._with_guard(out, conv)
+ 
+@@ -408,6 +438,6 @@
+                               "error_code_masked": self._mask_err(e)})
+             e.budget_attempts = attempts
+-            if not self._retryable(e):
+-                raise
++            if not self._retryable(e) or getattr(e, "orchestrated_turn", False):
++                raise    # U3-01：能力组合轮失败不整轮自动重试（防重复委派）
+             fn = lambda b, d: self._ask_session(session, query, b, d, conv,  # noqa: E731
+                                                  force_action)
+@@ -698,5 +728,6 @@
+ 
+     def _ask_supervisor(self, session: ConversationSession, query: str,
+-                         budget, deadline, conv: str) -> dict:
++                         budget, deadline, conv: str,
++                         turn_questions: dict | None = None) -> dict:
+         from langchain_core.messages import AIMessage, HumanMessage
+         from agent.unified.supervisor import (build_supervisor_for_turn,
+@@ -718,13 +749,15 @@
+                                            "请求不属于三能力锚位范围（显式拒绝；"
+                                            "零 capability 调用、零业务副作用）"}}
+-            return self._with_guard(out, conv, summary=None)
++            return self._turn_guard(out, conv, turn_questions, summary=None)
+         graph, subs, dl_used = build_supervisor_for_turn(
+             capability=self.capability, budget=budget, deadline=deadline,
+             model_name=self.model_name,
+             deep_agent_factory=self._supervisor_disciplined_factory())
+-        state = graph.invoke({"messages": [HumanMessage(content=query)]},
+-                              config=supervisor_config(budget=budget,
+-                                                        deadline=dl_used,
+-                                                        conversation_id=conv))
++        cfg = supervisor_config(budget=budget, deadline=dl_used,
++                                 conversation_id=conv)
++        if turn_questions:
++            # U3-01：原话/补全问题/经营分句随本轮 configurable 传给子层
++            cfg["configurable"]["u1_turn_questions"] = dict(turn_questions)
++        state = graph.invoke({"messages": [HumanMessage(content=query)]}, config=cfg)
+         routed = []
+         answer = ""
+@@ -740,18 +773,27 @@
+         # 无 commerce summary → 结构化 unsupported + 拒绝文案（绝不空答假成功） ----
+         if not routed and summary is None:
+-            answer = ("该请求超出本系统三个受控能力（commerce_analysis_agent/"
+-                       "business_knowledge_agent/web_research_agent）的范围："
+-                       "不涉及巴西电商经营分析、业务口径解释或公开资料检索，"
+-                       "系统无法处理，已拒绝执行（out_of_scope_supervisor）。")
++            if turn_questions:
++                # U3-01 默认入口能力组合轮：零路由≠越界——如实回执未派发（不假成功、
++                # 不冒充越界拒答；零 capability 调用）
++                rule = "orchestrated_no_route"
++                answer = ("本轮未完成能力派发：Supervisor 未把请求路由到任何专业能力，"
++                          "未产生经营报告或背景来源。请重试或拆分问题后重试"
++                          "（orchestrated_no_route）。")
++                detail = "Supervisor 零路由（未派发能力；零副作用）"
++            else:
++                rule = "out_of_scope_supervisor"
++                answer = ("该请求超出本系统三个受控能力（commerce_analysis_agent/"
++                          "business_knowledge_agent/web_research_agent）的范围："
++                          "不涉及巴西电商经营分析、业务口径解释或公开资料检索，"
++                          "系统无法处理，已拒绝执行（out_of_scope_supervisor）。")
++                detail = ("请求不属于三能力锚位范围（显式拒绝；"
++                          "零 capability 调用、零业务副作用）")
+             out: dict = {"mode": "supervisor", "routed": routed, "answer": answer,
+                           "commerce_summary": None,
+                           "capability_effective": "supervisor_direct",
+-                          "context": {"action": "unsupported",
+-                                       "rule": "out_of_scope_supervisor"},
+-                          "refusal": {"rule": "out_of_scope_supervisor",
+-                                       "detail_masked":
+-                                           "请求不属于三能力锚位范围（显式拒绝；"
+-                                           "零 capability 调用、零业务副作用）"}}
+-            return self._with_guard(out, conv, summary=None)
++                          "context": {"action": "unsupported", "rule": rule},
++                          "refusal": {"rule": rule, "detail_masked": detail}}
++
++            return self._turn_guard(out, conv, turn_questions, summary=None)
+         out = {"mode": "supervisor", "routed": routed, "answer": answer,
+                 "commerce_summary": summary, "capability_effective":
+@@ -839,7 +881,7 @@
+                 out["refusal_markers_matched"] = refusals[:6]
+             out["mixed_parts"] = mixed_parts
+-            return self._with_guard(out, conv, summary=summary,
++            return self._turn_guard(out, conv, turn_questions, summary=summary,
+                                      mixed_parts=mixed_parts)
+-        return self._with_guard(out, conv, summary=summary)
++        return self._turn_guard(out, conv, turn_questions, summary=summary)
+ 
+     def _ask_research(self, query: str, budget, deadline, conv: str) -> dict:
+@@ -1145,6 +1187,19 @@
+                                            or pack.get("results")
+                                            or pack.get("fetch")))
+-        if out.get("capability_effective") == "web_research_agent" or trusted_research_pack:
+-            fetch_info = pack.get("fetch") if isinstance(pack.get("fetch"), dict) else {}
++        # U3-01：混合轮网页来源（非 local_verified）同样形成证据记录（URL/日期可核）；
++        # 证据面用来源视图，叙述数字授权集仍只取可信 pack（不放宽）。
++        sources_view = {"results": [
++            {"title": s.get("title"), "url": s.get("url") or s.get("original_url"),
++             "published_date": s.get("published_date") or s.get("published_at")}
++            for s in (out.get("sources") or []) if isinstance(s, dict)]} \
++            if out.get("sources") else None
++        if trusted_research_pack:
++            ev_pack = pack
++        elif out.get("capability_effective") == "web_research_agent":
++            ev_pack = pack
++        else:
++            ev_pack = sources_view            # None=无来源，不生成证据（既有行为）
++        if ev_pack is not None:
++            fetch_info = ev_pack.get("fetch") if isinstance(ev_pack.get("fetch"), dict) else {}
+             fetch_info = fetch_info or {}
+             # URL 优先真实 fetch 面逐字取用；answer 正则兜底（不编造）
+@@ -1153,5 +1208,5 @@
+                 url = fetch_info.get("final_url") or fetch_info.get("url")
+             if not url:
+-                for r0 in (pack.get("results") or [])[:1]:
++                for r0 in (ev_pack.get("results") or [])[:1]:
+                     if isinstance(r0, dict) and r0.get("url"):
+                         url = r0["url"]
+@@ -1225,4 +1280,12 @@
+         return out
+ 
++    def _turn_guard(self, out: dict, conv: str, turn_questions: dict | None, **kw):
++        """U3-01：能力组合轮守卫入口——把本轮解析上下文（显式/继承月份）交给
++        _with_guard（范围绑定用）；显式 supervisor 轮无该上下文=既有行为。"""
++        ctx = (turn_questions or {}).get("context")
++        if ctx and isinstance(out, dict) and "context" not in out:
++            out = {**out, "context": ctx}
++        return self._with_guard(out, conv, **kw)
++
+     # ---- legacy fire-and-forget（后台线程启动任务；立即返回） ----
+     def submit_task_background(self, query: str, thread_id: str,

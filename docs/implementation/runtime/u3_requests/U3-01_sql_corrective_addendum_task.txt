@@ -1,0 +1,38 @@
+继续同一原生 DSH-pro 实施者 session-417bdda1-37df-4c0c-a0fb-7da141c99185。上一回合实际 CLOSED2，当前新任务预计实际第3回合。你不是唯一 Agent，不回滚其他人的修改。本项仍是 U3-01，不能开始 MT04 或下一阶段。
+
+独立原生 Flash 已 CLOSED2，U3-01-review-1 范围内 pass（45指纹全部root实算一致），但明确 SQL 文本未独立复算。root 最终门禁要求把 SQL 指纹含义补清，因此尚未签收阶段。旧审批不能改，也不能以换审查者处理，本轮补证后仍由同一 Flash 专项复核。
+
+已确认问题
+- 原 evaluation/unified/u3_01_real_e2e.py 的 sql_fingerprints 对键名含sql的所有字符串再做SHA，遇到 report 内既存 sql_sha256 时得到 hash-of-hash。
+- 例：v2 June 原report内 token=5114eb39b40b40ac5f5d23c2041673f8a0edc88ccca1559a41d33119900230d1，外层宣称sql_sha256的de8795b7d8818dab0c9091bd06c7b72f683b75136e8a6a84367cac49b90acf42实为该token的再哈希。
+- 原生产报告真实数值、报告SHA及页面/API成功已有独立核验，本轮不改业务实现，不重复模型请求。请读审批的limitations和 Temp/u3_review/U3-01/sql_pointer_recompute.json。
+
+允许写入：只新增以下文件/目录
+- evaluation/unified/u3_01_sql_evidence.py（准确区分SQL文本、模板指纹和既存指纹token的新辅助脚本）
+- docs/implementation/U3-01/sql_corrective_addendum.json 与 .md，以及 sql_corrective_evidence/**
+- Temp/u3_impl/U3-01/sql_corrective/**
+- output/u3_01/sql_corrective_v1/**
+不得修改任何既有文件，特别是 execution_report.json/.md、原e2e脚本、20测试、6个生产源、旧manifest/旧SQL/审批/root台账和全部保护645。需要其它既有文件则先列精确原因停写，不擅自更改。
+
+交付要求
+1. 阅读实际已绑定的只读SQL编译、模板和执行代码，确定原 report 内 sql_sha256 的真实计算对象，不预设它一定是渲染后SQL。保存该语义的源码路径/行与SHA。
+2. 至少对 v2 的一个 June 实际经营报告和一个 July 报告，从原 report/checkpoint 的真实查询名及fixed_params重建相同受控查询，经现有只读Doris入口真实回放。捕获实际发送到数据库的SQL文本与绑定参数，计算对应指纹；另保留模板/原token指纹，分别命名。不能只对旧hash token再哈希后当SQL文本指纹。
+3. 保存真实查询命令、观察时间、只读连接目标（不含凭据）、完整结果、SQL文本/参数/真实Hash、原report位置与SHA、数据版本；用Decimal等正确方式对照原M01/M02/M04。若重建语句哈希与report内token含义不同，据实解释两者，不强造一致。
+4. 明确这是现在执行的只读回放/补证，原始运行没有保存SQL全文，不得称为恢复旧SQL原字节。原页面/API记录及旧独立审批保持原样。当前补证中的真实Doris回放不得用mock、SQLite或仅复制原结果替代。
+5. 以独立追加文件订正原执行报告的具体JSON指针/字段，解释wrong_outer_double_hash、original_report_sql_token、sql_template_sha256、executed_statement_sha256的区别和实际对应值。若不适用某字段则用明确语义名，不伪写。说明原e2e的该提取字段不能当SQL文本指纹，后续复用本新脚本。
+6. 新实际回放前绑定本新脚本及使用的当前编译/查询源SHA，所有尝试独立新目录，不覆盖旧原件。回放过程中源码不变。这里不要求重跑20项、不要求页面/API/模型/full48，因为不修改其生产源；需要的验证是新辅助提取语义与真实SQL回放真实性。
+
+追加JSON至少包含 stage=U3-01、kind=sql_corrective_addendum、producer_session、actual_turn=3（最终以root公开回合核验为准）、core_report_actual_turn=2、core_report_sha256、ready_for_review、superseded_report_fields、query_replays、changed_files（全为新增）、evidence_manifest、limitations、blocking_findings。
+
+使用正常已注册 pwsh/read 等文件工具，禁止 read_mcp_resource。不要启动/停止8774、8772、Doris、RAG或DSH，不改账户/权限/全局provider模型。只读查询可以复用现有Doris账户，任何凭据不可打印到报告或工具输出。
+
+完成后停写 CLOSED，root 绑定新追加文件并派同一 Flash 专项补审。该任务不是审批，不自批。
+
+ROOT_PRIMARY_BINDING
+core_report_sha256=205b5bc5b6f1eb6576653db777f457da32be0812abbfe208df5a5be3c9f0c6f0
+primary_review=docs/implementation/reviews/U3-01-review-1.json
+primary_review_sha256=bd36d26fcc857fd0a15dcb55dcc92bb9002f1dabdfd9d8b165a9d8d0fc79b1aa
+primary_reviewer_session=session-a736fbed-11fa-490d-840c-f36d37b3afa3
+primary_reviewer_actual_closed_turn=2
+producer_actual_closed_turn=2
+next_expected_producer_turn=3

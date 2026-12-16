@@ -1,0 +1,52 @@
+{
+  "record_type": "M4-04 TransportUnknownOutcome caller patch support（隔离副本；未合并、未审批）",
+  "patch_id": "M4-unknown-outcome-caller-patch-1",
+  "created_at_utc": "2026-12-04T07:41:38Z",
+  "clock_note": "created_at/测试时间为系统 UTC 时钟实读（datetime.now(timezone.utc)），非手填",
+  "author_role": "辅助隔离补丁作者；仅拥有 Temp/m4_unknown_outcome_patch/ 与本支持稿；不改被审源码/阶段产物/数据/服务/权限；零真实 API/模型/DB 调用",
+  "status": "isolated_candidate_only（root 交主 pro 在独立 review 全部 B 闭合后整合；flash 复审；不自开 05/不派审）",
+  "context": {
+    "root_gate_hold": "runtime/M4-04_root_gate_hold.json（finding_id=ROOT-M4-04-POST-UNKNOWN，source_sha256 92009f7f…，hold 保持；原 hold 字节未动）",
+    "counterexample": "runtime/M4_unknown_post_counterexample.json：首 POST 提交合成 chunk 后抛 TransportUnknownOutcome，caller catch-all 盲重放→第 2 次 POST→重复 chunk→CHUNK_RECONCILE_FAILED（post_attempts=2, chunks_at_exit=2）",
+    "before_fix_probe": "runtime/M4_unknown_post_probe_before_fix.json：normal ok；commit_then_response_loss fail（adds=2）；unknown_without_commit fail（adds=2、未 failclosed）",
+    "transport_context": "services/m4_ragflow_transport.py:43 TransportUnknownOutcome(TransportError)；变更型 POST 不自动重试，超时/断流 → Unknown（主 pro 已集成实例级适配）"
+  },
+  "shas": {
+    "source_baseline_sha256": "92009f7fe6a4b755f33d0e02cbfa2bf682740bd5a137ee84879a67174b59c633",
+    "source_baseline_verified": "本回合实际拷贝后实算 == root 记录值（BASELINE_MATCH）",
+    "patched_copy_sha256": "4c9ffd2e9488e61893894cbe2b9776c08c172f69894fa0e6e5ed09a2b4729aa9",
+    "unified_diff_sha256": "7b1294b3f474ffd2f9451053ffff9dc83801ba968337708a44bc9aa723aad013",
+    "diff_file": "Temp/m4_unknown_outcome_patch/m4_build_index.minimal.patch (2739B)",
+    "test_results_sha256": "d42a6ed3258f10912f313b4687985e9de5083d3c76fb379c5a5a7a779a9566de",
+    "root_probe_file_sha256": "70387874c3f938a252c33a40bad994527f3cceed7c6d384be6aa5abd4c154698"
+  },
+  "patch_content": {
+    "file": "Temp/m4_unknown_outcome_patch/m4_build_index.py（实际 builder 整件隔离副本，仅两处最小 diff）",
+    "diff_1_import": "+from m4_ragflow_transport import TransportUnknownOutcome（:38 后插入）",
+    "diff_2_caller": "_build_chunks add_chunk 重试块（原 :259-273）重写：新增 except TransportUnknownOutcome 分支——禁止盲重发；有界回读 doc.list_chunks(page=1,page_size=50) 并按原四重判据（review_key/order_id/review_score/bodySHA==want_sha）分拣 good/stray；恰 1 good 且 0 stray → 复用真实 ID（c=good[0]，不再 POST）；0/多个/漂移 → 立即 raise CorpusRefused('CHUNK_ADD_UNKNOWN_OUTCOME') fail-closed（gate 保持关闭）；明确失败分支（except Exception）保留原 3 次 0/2/5s 重试语义但分类不变",
+    "compatibility": "接口/正常路径/identity/模型/配置零改动；明确失败重试策略保留；不删 counterexample、不吞异常、不假成功",
+    "not_touched": "真实 800 索引、gate/pointer/journal、生产 scripts/indexing、SDK 全局、其他任何文件"
+  },
+  "verification": {
+    "runner": "Temp/m4_unknown_outcome_patch/run_isolated_verification.py（独立进程；sys.path 先注入 Temp 副本，import 后断言 builder.__file__==副本路径；root 实际 probe 经 importlib 从 ops/dsh 原路径加载，run_case 三例全部作用于隔离副本；未改生产/SDK 全局）",
+    "command_exit": "python run_isolated_verification.py → exit 0",
+    "root_probe_3case": [
+      {"case": "normal", "ok": true, "post_attempts": 1, "chunks_at_exit": 1},
+      {"case": "commit_then_response_loss", "ok": true, "post_attempts": 1, "chunks_at_exit": 1, "note": "回读恰一 good → 复用真实 ID，不再 POST（修复原 adds=2 缺陷）"},
+      {"case": "unknown_without_commit", "ok": true, "post_attempts": 1, "chunks_at_exit": 0, "note": "回读 0 good → fail-closed CHUNK_ADD_UNKNOWN_OUTCOME（修复原 adds=2 未分类缺陷）"}
+    ],
+    "own_extra_cases": [
+      {"case": "readback_multiple", "ok": true, "post_attempts": 1, "chunks_at_exit": 2, "note": "回读 2 good → fail-closed，不盲重发、不在未知态内删除"},
+      {"case": "content_drift", "ok": true, "post_attempts": 1, "chunks_at_exit": 1, "note": "提交内容漂移 → 四重判据判 stray → good=0 → fail-closed"}
+    ],
+    "all_ok": true,
+    "results_file": "Temp/m4_unknown_outcome_patch/isolated_patch_test_results.json (sha256 d42a6ed3…)"
+  },
+  "merge_instructions_for_main_pro": [
+    "前提：当前独立 review 全部 B 闭合、root 解除 hold/attestation 后才可触碰生产文件",
+    "应用：以 unified diff（sha 7b1294b3…）对 scripts/indexing/m4_build_index.py 打补丁，或整件替换为副本并实算 SHA==4c9ffd2e…",
+    "集成后必跑：python ops/dsh/m4_unknown_post_probe.py --out <新路径>（对生产源，期望 3/3 ok、adds 均 1）+ m4_build_index.py --check 只读后验",
+    "不得：重复 800 上传/嵌入；改 identity/binding/pointer 既有值；在 hold 未解除前触碰生产"
+  ],
+  "non_claims": "本补丁未合并进任何被审源码；未获任何审批；不冒称 M4-04 通过；不开始 05"
+}

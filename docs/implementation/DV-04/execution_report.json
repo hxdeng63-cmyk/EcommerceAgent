@@ -1,0 +1,167 @@
+{
+ "stage": "DV-04",
+ "title": "闭合三个正式切换前提的真实组合联调：M4 corpus/index/KB 发布器绑定、D06 journal 兼容、可执行命令入口与目标/路径守卫",
+ "producer_session": "session-ae02baa3-0ea2-4dac-a43c-0837ffd42357",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "deepseek-account",
+ "model": "deepseek-v4-pro",
+ "actual_turn": {
+  "value": 1,
+  "basis": "本会话为 DV-04 恢复任务的首个（也是实际执行）回合；本回合内完成全部核对、代码、演练与交付，完工停写。以本会话原生 DSH_SESSION_ID 与实际回合为准，不沿用旧台账 author actual22 的回合。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "full_project_complete": false,
+ "production_switch_executed": false,
+ "blocking_findings": [],
+ "prerequisites": {
+  "P1_m4_kb_publisher_binding": {
+   "status": "closed",
+   "what": "M4 corpus/index/KB 发布器绑定到新候选 dv=514423729791…/physical_db=commerce_dw_cand_g514423729791，身份公式闭合。",
+   "identity_formula_verified": {
+    "corpus_version": "= canonical_content_sha256(corpus identity)（identity 内嵌 d6.data_version/physical_db）——实算旧 9b660bc6… 与 manifest 全等",
+    "index_version": "= canonical_content_sha256(index identity)（identity 内嵌 corpus_version/d6/embedding/chunk_spec/dataset_name/expected_doc_count）——实算旧 b80e9cc0… 全等",
+    "binding_sha256": "= sha256(binding manifest 文件字节)；binding 内 doc_id_map_sha256/ragflow_dataset_id/doc_count/chunk_count 复用",
+    "old_identity_mismatch_root_cause": "DV-03 release_ext.plan_derived_files 仅改写 corpus_pointer/index_pointer 的 d6_data_version/d6_physical_db，却保留旧 corpus_version/index_version/binding_sha256（其 identity 仍自证旧 d6）——即任务书所指『仅改 d6 字段却保留与公式矛盾的旧 index identity/hash』"
+   },
+   "derived_new_values": {
+    "new_corpus_version": "8c3f3c83575ddcf564a4cc30dd2f25f252aa71eee02b10daab1b3e2fd1b47f0f",
+    "new_index_version": "132d86707257e31cb2df5a08eb5a3dc39eae1a6c594ed8f059baddbdd0338214",
+    "new_corpus_manifest_sha256": "b11046644f34533b8dbfea6893da6a2dcf541251443e0441a4e8fc196f5777f5",
+    "new_index_manifest_sha256": "37b4d1ecd1d6e54675aab8be9c0b0974663870a43984657a9862cb5d2c45e72e",
+    "kb_content_binding_sha256": "00068f186220a956447f881b95673ed8975c7eeb5509e01fec2d91517542af88",
+    "binding_sha256_note": "binding_sha256 与 kb_manifest_sha256 因 bound_at/published_at/index_pointer.released_at 时间戳而随切换时刻计算（非确定性）；corpus_version/index_version/manifest_sha256 确定。演练实际发布例 binding_sha256=5e9c827a…"
+   },
+   "reused_content": {
+    "corpus_records": 800,
+    "doc_id_map_sha256": "a530e2b35848a4feffd2683905ae0739780dfd7813d77be970701063d96a6089",
+    "ragflow_m4_dataset_id": "162c16d3d4de4b49b5b2ac6491170773（800 docs/800 chunks）",
+    "kb_entries": 28,
+    "ragflow_kb_dataset_id": "b0c849f1b3994bc891ecf71fc469b5be（28 docs/28 chunks）",
+    "no_reembedding": true,
+    "note": "内容相同→按全量内容 SHA + ID 映射复用索引；无需重复 embedding。"
+   },
+   "new_seq_epoch": {
+    "corpus_release_seq": "1→2",
+    "index_release_seq": "2→3",
+    "kb_release_seq": "4→5",
+    "epoch": "演练 release_ext journal epoch 单调递增（1→2），无 ABA"
+   },
+   "registry_completed": "d07 schema/metrics、m4 v1 schema/metrics、m4 v2 schema/metrics 共 6 注册表重绑定 data_version/captured_physical_db，并消除 m4_index_version=m4-index-not-loaded → 新 index_version"
+  },
+  "P2_journal_compatibility": {
+   "status": "closed",
+   "what": "证明现有客户端（etl/d06_release.read_release_state、services/doris_client.snapshot_versions、services/m4_release.assert_corpus_readable/assert_index_readable、commerce_knowledge_release.status）在隔离状态目录用与生产相同文件名/结构，正确识别 released/rolled_back，拒绝半切换/混版本/ABA。",
+   "evidence": {
+    "read_release_state_on_rehearsal": "blocked=false, gate_state=open, active_physical_db=commerce_dw_cand_g514423729791",
+    "snapshot_versions_on_rehearsal": "gate=open, journal=released, active_dv=514423729791…",
+    "m4_corpus_readable": "ok, corpus_version=8c3f3c83…, release_seq=2",
+    "m4_index_readable": "ok, index_version=132d8670…, release_seq=3, binding_sha256 绑定互核通过",
+    "kb_readable": "state=released, gate=open, release_seq=5, entry_count=28, data_version=514423729791…",
+    "half_switch_rejected": "故障注入后 gate=closed + journal=switching（半切换）；read_release_state 判 blocked（journal unstable state=switching）",
+    "recover_converged": "recover → released_via_recover（epoch 单调 2），verify_ok=true",
+    "rollback_converged": "rollback → rolled_back，pointer 删除（首发无旧 active 不冒充 old active；本回合修复 release_ext.cmd_rollback 首发病例），8 指标回退后与生产旧态等价",
+    "aba_rejected": "epoch 单调（next_epoch 不回退旧 epoch）+ cmd_publish 的『命名空间 pointer 已指向目标』重发布守卫"
+   }
+  },
+  "P3_cli_and_guards": {
+   "status": "closed",
+   "what": "新增 etl/dwd_rep_d04/dv04_cli.py 提供 publish/status/recover/rollback/preflight/setup；默认只读预检，写入需显式 --execute；目标/活动版本/计划 hash 复用 verify_manifest_ext G1-G10；文件范围/命名空间守卫。",
+   "commands": ["preflight", "status", "publish", "recover", "rollback", "setup"],
+   "guards": {
+    "write_requires_execute": "publish/recover/rollback/setup 缺 --execute 即拒绝",
+    "view_db_guard": "仅 commerce_dw_dv04_rehearsal；主库/DV-03 演练库/候选库/任何其它库拒绝",
+    "state_dir_scope_guard": "state-dir 仅 docs/implementation/DV-04/** 或 Temp/dv_author/DV-04/**；根外拒绝",
+    "ddl_target_guard": "每条 DDL 执行前 assert_ddl_targets_namespace 校验视图库==view_db（沿用 DV-03 revision2 修复）",
+    "target_active_guard": "verify_manifest_ext G2/G3/G8 校验目标!=主库/active/保护库；G10 校验 ddl_plan_sha256",
+    "production_mode": "本阶段拒绝 production 模式（不执行实际生产切换）"
+   },
+   "negative_controls_verified": {
+    "view_db_misuse": "commerce_dw / commerce_dw_dv03_rehearsal / commerce_dw_cand_g514423729791 均拒绝（测试）",
+    "state_dir_out_of_scope": "docs/implementation/DV-03/rehearsal、Temp/dv_author/other、docs/implementation/D06 均拒绝（测试）",
+    "write_without_execute": "拒绝（测试）"
+   }
+  }
+ },
+ "rehearsal_env": {
+  "db": "commerce_dw_dv04_rehearsal",
+  "ownership": "docs/implementation/DV-04/rehearsal/OWNERSHIP.json",
+  "created_views": ["dws_sales_monthly", "dws_logistics_monthly", "v_order_logistics", "ads_v_category_ranking", "m4_v_order_scope", "m4_v_category_member", "m4_v_review_evidence", "ads_v_sales_overview", "ads_v_category_monthly_d07"],
+  "writes_only_in": ["commerce_dw_dv04_rehearsal", "docs/implementation/DV-04/**", "Temp/dv_author/DV-04/**"],
+  "did_not_reuse_dv03_rehearsal": true,
+  "ddl_target_parsed_before_exec": true
+ },
+ "final_combined_drill": {
+  "sequence": "旧态可读→门关→发布新绑定→读门协议+八指标/评论检索/KB 口径→中途故障与重启恢复→回退并验证旧态",
+  "steps": [
+   {"step": "setup", "result": "setup_ok（建库+9 视图指向旧 active）"},
+   {"step": "preflight", "result": "preflight_ok（目标/版本/计划hash/文件范围全通过，writes=none）"},
+   {"step": "F1_publish", "result": "released epoch=1 verify_ok=true metrics_equal=true"},
+   {"step": "F1_status", "result": "gate=open journal=released pointer=commerce_dw_cand_g514423729791"},
+   {"step": "read_gates", "result": "d06 read_release_state blocked=false；doris snapshot_versions ok；m4 corpus/index readable；kb readable；评论检索 800；8 指标全等；RAGFlow KB 28/28 + M4 800/800"},
+   {"step": "F3_rollback", "result": "rolled_back epoch=1；pointer 删除（无旧 active）"},
+   {"step": "F2a_fault", "result": "fail_closed（注入 switch:m4_v_category_member 后失败）→ gate=closed journal=switching（半切换）"},
+   {"step": "F2b_recover", "result": "released_via_recover epoch=2 verify_ok=true metrics_equal=true"},
+   {"step": "F3b_rollback", "result": "rolled_back epoch=2；gate=open journal=rolled_back pointer=null（旧态）"}
+  ],
+  "metrics_equal_all": true,
+  "metrics_sample": {"M16_global": [99441, 98673, 14494], "M15_avg": 4.0864, "M01_M02_orders": 96478, "M13_base": 96470, "M11_monthly_rows": 1273},
+  "comment_retrieval": 800,
+  "kb_retrieval": {"dataset": "commerce_m5_knowledge_v1", "docs": 28, "chunks": 28},
+  "m4_index_retrieval": {"dataset": "m4_review_corpus_v1", "docs": 800, "chunks": 800}
+ },
+ "metrics_via_views_all_equal": true,
+ "reused_vs_executed": {
+  "reused_by_sha_reference": [
+   "DV-03 revision2 已核：分类器 AST 规范化、诊断别名修复、DDL 命名空间守卫、80 项回归（基线 SHA 引用，未重跑 48 例）",
+   "M4 corpus/index 内容与 ID 映射（800 texts、doc_id_map_sha256=a530e2b3…、RAGFlow dataset 162c16d3…）",
+   "KB 28 文档内容（content_binding_sha256=00068f18… 不变）",
+   "DV-02 候选 23 物理表 + dwd_fact_order 99441 行（九源/实现清单 SHA 由 verify_manifest_ext 复核）",
+   "完整 48 例：未跑（集中到集成发布候选节点，按精简执行约定 §8）"
+  ],
+  "actually_executed_this_round": [
+   "实算身份公式：corpus_version/index_version/binding_sha256 与旧 manifest 全等自证",
+   "派生重绑定：新 corpus_version=8c3f3c83…/index_version=132d8670…/binding_sha256（内容复用 + identity.d6 重派生）",
+   "新建 commerce_dw_dv04_rehearsal + 9 视图（限定库 DDL，逐条目标库校验）",
+   "真实发布/故障/恢复/回退组合演练（真实 Doris 5.7.99，隔离演练库）",
+   "读门协议：read_release_state/snapshot_versions/m4_release.assert_*_readable/kb status 全链实测",
+   "8 指标经演练视图 vs 生产视图实测全等；评论检索 800 行；RAGFlow KB/M4 实际只读检索",
+   "新增 dv04_binding.py + dv04_cli.py；演进 release_ext.py（plan_derived_files 委托 dv04_binding + Namespace.rehearsal_dv04 + 首发回退 pointer 删除修复）与 test_dv03_release_ext.py；新增 test_dv04_binding.py（38 项测试全绿）"
+  ]
+ },
+ "source_freeze": {
+  "etl/dwd_rep_d04/dv04_binding.py": "d9fd8ca25e048bf3fe5890d1bb8219b349c12f3c87f27a81b7b2dc278b986106（新增）",
+  "etl/dwd_rep_d04/dv04_cli.py": "7f7d8ddfa892f3ebcf1120cb2dd8cb269d3373b04aaca31711d2cc77eab9abf1（新增）",
+  "etl/dwd_rep_d04/release_ext.py": "8aa265246d1a4cdf8ae14e5d1e605e69669f7fbb6a8fba898f26ada1fc5f8869（演进；旧字节 08e82edf… 由 DV-04_pre_dispatch_source 归档）",
+  "tests/etl/test_dv03_release_ext.py": "353dd2b1b9b72fcd516fb613b4e74a3621fb5f93d0f4a6a23d1baf9c3c82d51c（演进；旧字节 8e25d8a5… 归档）",
+  "tests/etl/test_dv04_binding.py": "035e0e2044259085b60e83af30bfab012d443a462ba147fcd0e431371e8500f0（新增）",
+  "tests_result": "38/38 OK（tests.etl.test_dv03_release_ext 30 + tests.etl.test_dv04_binding 8）",
+  "production_files_untouched": true,
+  "old_delivery_preserved": true
+ },
+ "production_change_plan": {
+  "note": "本阶段不执行实际生产切换；以下为下一阶段（独立审批+root 签收后）生产将实际变更的精确对象。",
+  "sql_objects": "主库 commerce_dw 5 稳定视图（dws_sales_monthly/dws_logistics_monthly/v_order_logistics/ads_v_category_ranking）+ 3 M4 视图（m4_v_order_scope/m4_v_category_member/m4_v_review_evidence）+ d07 视图 ads_v_category_monthly_d07 定义改指向候选库 commerce_dw_cand_g514423729791；ads_v_sales_overview 传递跟随不改定义",
+  "file_objects": "knowledge/generated/ 下 6 注册表 + m4/release/{corpus,index}_{pointer,gate,journal}.json + 新归档 manifests/{corpus__8c3f3c83,index__132d8670}.json + binding/index__132d8670.binding.json + commerce_m5/{kb_manifest.json,release/current.json,release/gate.json}",
+  "old_byte_backup": "旧字节=生产当前 b1bc516f…/gb1bc516f5a49_r01 绑定态（corpus_version=9b660bc6…/index_version=b80e9cc0…/binding_sha256=57ab2c07…）；切换前按 release_ext.backup_old_bytes 落 epoch_* 备份",
+  "expected_new_values": "corpus_version=8c3f3c83…；index_version=132d8670…；binding_sha256/ kb_manifest_sha256 随切换时刻计算",
+  "switch_command": "python -X utf8 etl/dwd_rep_d04/dv04_cli.py publish --manifest <candidate manifest.json> --execute（生产 Namespace 经 root 授权后启用）",
+  "rollback_command": "python -X utf8 etl/dwd_rep_d04/dv04_cli.py rollback --execute",
+  "gate_open_condition": "verify_bindings.ok ∧ metrics.all_equal ∧ read_gate（read_release_state blocked=false + m4 corpus/index readable + kb readable）",
+  "protected_approval_position": "待激活对象已登记于旧保护/审批清单（D06/D07/M4/M5 各自 stopped_manifest + DV_ROOT_NEXT 台账）；root 在实际切换前登记新版本与历史见证，禁止改签原记录"
+ },
+ "non_blocking_findings": [
+  "m4_review_index_map.index_version 列仍为内容身份 b80e9cc0…（复用），与派生 index_pointer.index_version=132d8670…（发布身份，identity 内嵌 d6）分层不同；读门以 pointer 为准。生产切换阶段需决策是否把 map 表 index_version 列同步为派生值（本阶段按『内容复用』保持，且读门不依赖该列）。",
+  "binding_sha256/kb_manifest_sha256 因时间戳随切换时刻计算（非确定性），生产切换清单按切换时刻实算记账。",
+  "完整 48 例未跑（集中到集成发布候选节点，符合精简执行约定 §8）。"
+ ],
+ "limitations": [
+  "本阶段为隔离演练 + 新增适配模块；未执行生产视图/pointer 写入，未起停服务，未 commit，无凭据/PII 输出。",
+  "演练库 m4_v_review_evidence 经主库元数据表读 800 行；RAGFlow 只读 GET 未触发任何写。",
+  "root 会基于本报告与独立审批在实际切换前登记生产新版本；本报告不授权激活。"
+ ],
+ "evidence_manifest": "docs/implementation/DV-04/evidence_manifest.json（最后生成并逐项核验；排除 root 动态 DV_ROOT_NEXT.json）",
+ "handoff": "写完即停；交同一 Flash 独立审批。只有三个前提均闭合、独立审批与 root 签收后，下一阶段才执行实际切换。"
+}

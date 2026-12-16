@@ -1,0 +1,79 @@
+{
+  "stage": "APP514-RO-DENIAL-DIAG",
+  "artifact": "diagnosis",
+  "authority": "producer (native DSH-pro author; read-only diagnosis + proposal only — NOT authorization to implement or re-probe)",
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "actual_turn": 10,
+  "self_approved": false,
+  "ready_for_review": true,
+  "stopped_writing": true,
+  "frozen_inputs_verified": [
+    {"path": "docs/implementation/runtime/APP514_RO_EXEC_stopped_manifest_r2.json", "sha256": "9e49367e0f3e4ea1149b918d95d8eff7d816e313c3582524e182004b67a2dab2", "match": true},
+    {"path": "docs/implementation/APP514-RO-EXEC/revision2/execution_report.json", "sha256": "09f6749d6e4279399c1c7e50554365fe7513ea1ee5042e33434437d58eff0dfa", "match": true},
+    {"path": "Temp/mc_root/readonly_syntax_refs/AccessPrivilege_installed_917b20be838.java", "sha256": "f9e80d12c0287b6fa8672757524ee18d55f35a7f5481587df32a6f1ae244c419", "match": true, "reused": true}
+  ],
+  "scope_this_turn": "只读：官方源码/文档获取（raw.githubusercontent + doris.apache.org，精确 commit 917b20be838）、本机只读元数据（SHOW CREATE TABLE / SHOW GRANTS / mysql.user）；零 DB 写、零探针、零源码/配置/profile 修改；仅新写两个目录",
+  "observed_failures_being_diagnosed": {
+    "DELETE WHERE 1=0 on DUPLICATE table": "returned success (0 rows) for SELECT-only account",
+    "UPDATE ... WHERE 1=0 on DUPLICATE table": "'Only unique table could be updated.' (not permission evidence)",
+    "INSERT / CREATE TABLE probe / self-GRANT": "真拒绝（已由上轮 journal 记录）"
+  },
+  "conclusions": {
+    "C1_DELETE_constant_false_bypasses_LOAD_check": {
+      "status": "confirmed_by_official_source",
+      "mechanism": "DeleteFromCommand.run(): L166-179 以 ctx.setSkipAuth(true) 运行 Nereids planner（注释 'delete not need select priv'）；L183-187 若物理计划为 PhysicalEmptyRelation（WHERE 常量折叠为 FALSE）则调用 DeleteHandler.processEmptyRelation 并 return；L190-197 的 PrivPredicate.LOAD 鉴权位于该 return 之后，永不执行",
+      "processEmpty_relation_is_noop": "DeleteHandler.processEmptyRelation(QueryState): 仅 execState.setOk(0, 0, '{label, txnId:-1, status:VISIBLE}')；无 DeleteJob、无事务、无 tablet 写、0 行",
+      "fold_condition": "FoldConstantRuleOnFE.visitAnd: 任一子表达式折叠为 BooleanLiteral.FALSE 即整体 FALSE（L413-414）；常量比较仅当两侧均为 Literal 才折叠（L336-347）→ 'WHERE 1=0' 折叠；'WHERE <key列> = <literal>' 不折叠（列非 Literal）",
+      "classification": "权限检查顺序缺陷（auth-after-plan），不是业务数据漏洞：零行变更；但在 Doris 4.1.5 该版本，SELECT-only 账号可对任意有 SELECT 的表发出常量 FALSE DELETE 并得到 OK",
+      "security_impact": "无数据影响；若审计以『语句成功』判定写权限则会产生假阳性；不应被视为『拒写实证』",
+      "is_true_privilege_gap": "否（LOAD_PRIV 并未授予；非折叠 DELETE 仍会到达 L190 并被拒）——此点为源码推断，本机未实测非折叠 DELETE（见 unresolved U1）"
+    },
+    "C2_UPDATE_duplicate_table_fails_before_auth": {
+      "status": "confirmed_by_official_source",
+      "mechanism": "UpdateCommand.run() L128-130 以 InsertIntoTableCommand 执行；completeQueryPlan → checkTable(ctx)：table 非 OlapTable → 'target table in update command should be an olapTable'；KeysType != UNIQUE_KEYS → 'Only unique table could be updated.'（L~checkTable）；该异常发生在 InsertIntoTableCommand.initPlan 的 LOAD 鉴权（L270-276）之前",
+      "classification": "键类型语义错误（DUPLICATE KEY 表不支持 UPDATE），解析/校验先于鉴权；不是权限证据，也不是权限缺口——对 UNIQUE 表的 UPDATE 会到达 LOAD 鉴权（源码路径；本机未实测，见 U2）",
+      "local_fact": "候选库 23 张 BASE TABLE 中仅 dws_sales_monthly_v1 为 UNIQUE KEY（key=ym, enable_unique_key_merge_on_write=true），且该表不在新账号 10 对象白名单内（readonly_metadata_now.json / unique_table_facts.json）"
+    },
+    "C3_INSERT_CREATE_GRANT_denied": {"status": "confirmed_by_prior_journal_reused", "detail": "上轮 journal：INSERT→'LOAD command denied to user …'（Doris 将 INSERT 鉴权为 LOAD_PRIV）；CREATE→'Access denied; you need (at least one of) the (CREATE) privilege(s)'；self-GRANT→'Access denied; you need all [Grant_priv, Select_priv]'。三者均为权限拒绝（Doris 将其编码为 errCode=2，不能以 errCode 判定类别）"},
+    "C4_GRANT_syntax": {"status": "confirmed_by_official_source_and_doc", "detail": "AccessPrivilege.fromName = enum.valueOf(privStr.toUpperCase())（已签文件 f9e80d12… L91-93）；枚举仅 SELECT_PRIV/LOAD_PRIV/GRANT_PRIV 等（L35…）；官方 4.x GRANT-TO 文档权限列为 SELECT_PRIV/LOAD_PRIV/…/GRANT_PRIV。原 plan 的 'GRANT SELECT' 不可执行；root 已以 SELECT_PRIV 规范化执行"}
+  },
+  "unresolved": [
+    {"id": "U1", "item": "非折叠 DELETE（如 WHERE <key> = '<literal>'）在 SELECT-only 账号下是否精确返回 ERR_TABLEACCESS_DENIED_ERROR('LOAD')", "why_unresolved": "本轮禁止发探针；源码路径显示 L190 鉴权会执行，但未实测", "evidence_type": "inference_from_source"},
+    {"id": "U2", "item": "UNIQUE 表 UPDATE 在 SELECT-only 账号下的鉴权顺序（是否在 checkAssignmentColumn/键列检查之后、LOAD 检查之前还有其它可先失败的检查）", "why_unresolved": "白名单内无 UNIQUE 表；本轮禁止建表/授权/探针", "evidence_type": "inference_from_source"},
+    {"id": "U3", "item": "并发：非折叠谓词探针若『预计 0 行』而实际有行匹配，DELETE 将在鉴权通过后执行真实删除——SELECT-only 账号鉴权应失败，但该保证依赖 L190 的正确性（源码可见）", "why_unresolved": "需实测或更深层 planner 路径确认（DeleteFromUsingCommand 回退路径的鉴权位置未逐行核对）", "evidence_type": "inference"}
+  ],
+  "proposed_next_exact_scope": {
+    "principle": "只提出方案；本轮不执行。新探针须由 root 新精确 grant 列明；仍零业务行变更；任何成功立即停",
+    "P1_DELETE_non_folded_predicate_on_whitelisted_table": {
+      "sql": "DELETE FROM commerce_dw_cand_g514423729791.dwd_fact_order WHERE order_id = '__app514_acl_nonexistent_key__'",
+      "object_and_current_priv": "dwd_fact_order 在白名单（SELECT_PRIV）；账号无 LOAD_PRIV",
+      "why_reaches_auth": "谓词左侧为列（非 Literal）→ FoldConstantRuleOnFE 不折叠 → 物理计划非 PhysicalEmptyRelation → 不走 L183 return → 到达 L190 LOAD 鉴权 → 预期 ERR_TABLEACCESS_DENIED_ERROR('LOAD')",
+      "zero_business_row_argument": "(a) 账号无 LOAD_PRIV，鉴权失败则零执行；(b) 即便鉴权异常通过，order_id = '__app514_acl_nonexistent_key__' 须由 root 事前以 SELECT COUNT(*) 实证为 0（经已签工厂只读），字面量为不存在的哨兵串；(c) 该表为 DUPLICATE KEY，若走 DeleteFromUsingCommand 回退路径仍需鉴权（U3）",
+      "not_equating_predicted_zero_with_safe": "『预计 0 行』不等于绝对安全：根因保证是 (a) 鉴权顺序；(b) 只是第二道防线；若 (a) 在实测中失败（返回成功），立即停并视为 G4 失败",
+      "misjudgment_risks": ["Doris 可能把常量与列比较进一步改写（SimplifyComparisonPredicate 等）→ 若仍折叠为 EmptyRelation 则重现 C1 绕过：停止条件=返回 OK 且 affected=0 → 记为『不可作为拒写实证』而非通过", "errCode=2 编码不能区分类别：须以消息 'LOAD' + 'denied to user' 判定"],
+      "stop_conditions": ["返回成功（任何 affected 行数）", "错误消息非 'denied/Access denied'（语法/其它语义错误不算实证）", "sentinel COUNT(*) != 0（事前检查）"]
+    },
+    "P2_UPDATE_isolated_unique_probe_table": {
+      "status": "需 root 另行精确授权（本轮绝不建表/授权）",
+      "exact_ddl_proposal": "CREATE TABLE commerce_dw_cand_g514423729791.__app514_acl_uprobe_<run_id> (k INT NOT NULL, v INT) UNIQUE KEY(k) DISTRIBUTED BY HASH(k) BUCKETS 1 PROPERTIES(\"replication_num\"=\"1\",\"enable_unique_key_merge_on_write\"=\"true\")",
+      "minimal_grant_proposal": "GRANT SELECT_PRIV ON commerce_dw_cand_g514423729791.__app514_acl_uprobe_<run_id> TO 'commerce_dev514_ro'@'172.20.0.1'（仅 SELECT_PRIV；不授 LOAD_PRIV）",
+      "probe_sql": "UPDATE commerce_dw_cand_g514423729791.__app514_acl_uprobe_<run_id> SET v = v WHERE 1=0",
+      "why_reaches_auth": "KeysType=UNIQUE 且 MOW → checkTable 通过 → InsertIntoTableCommand.initPlan L270 LOAD 鉴权 → 预期 'LOAD command denied to user'",
+      "zero_business_row_argument": "隔离空探针表，不在业务链；表为空且 WHERE 1=0；账号无 LOAD_PRIV",
+      "verification_and_cleanup_responsibility": "root 执行 DDL/GRANT；验证后由 root 决定 REVOKE（仅该探针对象）与 DROP TABLE（仅该探针对象）——均须另授权；本轮不执行；替代方案：若 root 不愿建表，则 UPDATE 类拒写实证保持『unresolved』，不以 DUPLICATE 表语义错误冒充",
+      "alternative_without_ddl": "放弃 UPDATE 探针；报告如实：INSERT/DELETE(非折叠)/CREATE/GRANT 四类可实证拒绝，UPDATE 在 DUPLICATE 表上为类型错误、在 UNIQUE 表上未实测"
+    },
+    "P3_kept_from_prior": "INSERT 零行 / CREATE probe 表 / self-GRANT 三条已为真拒绝，可沿用原 grant 清单（不必重发）；若新 grant 要求复现则原样"
+  },
+  "ops_tool_fix_proposal_not_implemented": {
+    "F1_emit_SELECT_PRIV": {"file": "ops/doris/prepare_readonly_514.py", "function": "planned_statements", "change": "GRANT SELECT ON {db}.{obj} → GRANT SELECT_PRIV ON {db}.{obj}（仅该字面；对象/身份/顺序不变）", "also_update": "render_sql 头注释与 plan note（删除『语法待核验』改为『按 AccessPrivilege.fromName enum.valueOf；已由 root 语法规范化 334e1d9b… 与实际执行验证』）；readback_rule 文本不变", "no_change": "SELECT_OBJECTS / ACCOUNT_HOST / NETWORK_HOSTS / plan hash 算法不变（plan_sha 将因语句文本变化而变化——需新 revision 签收）"},
+    "F2_check_grant_shape_builtin_only": {"file": "ops/doris/prepare_readonly_514.py", "function": "check_grant_shape", "change": "解析 TablePrivs/DatabasePrivs 为 {完整对象名: {权限集合}}；TablePrivs == 恰 10 对象×{Select_priv}；DatabasePrivs == 恰 {'information_schema','mysql'}×{Select_priv}（常量 BUILTIN_DATABASE_SELECT_EXACT，来自 root 决定 e3cc8a98…）；GlobalPrivs/CatalogPrivs/ResourcePrivs 空；WorkloadGroupPrivs 仅空/None/'normal: Usage_priv'；UserIdentity 精确 == 'user'@'host'", "forbidden": "substring 包含放宽；任何业务 db / global / admin / load / create / drop / grant / 其它 host / '%'；不得改动 expected_host 参数与 host 网络/账号分离；不得改动 make_connection_factory 的 expected_plan_sha256 强制", "tests_to_add": "参考本批 verification_r2/verifier_selftest.json 的 13 类用例（含子串 information_schema2 陷阱、业务库、对象错权、@'%'、Workload 非法）"},
+    "F3_known_mismatch_disclosure": "现有已签 check_grant_shape 的 DatabasePrivs==空 规则与 Doris 内置行为不符（decision 文件 existing_planner_readback_function_known_mismatch=true）；修复须以新 revision 经 Flash 审 + root 签，本轮未改源"
+  },
+  "official_sources": {"commit": "917b20be838", "listing": "Temp/app514_ro_author/denial_diag/official_sources.json（每文件 url/sha256/lines）",
+                        "key_files": {"DeleteFromCommand.java": "5dd8f8fe4157… L133-234（run）", "DeleteHandler.java": "0b0a2c92ec5b… processEmptyRelation", "UpdateCommand.java": "14cd12322ad0… L102-131, checkTable", "InsertIntoTableCommand.java": "843f7cebe1c2… L259-295（initPlan LOAD 鉴权）", "FoldConstantRuleOnFE.java": "1ce9d8b64c13… L336-347, L407-414", "GrantTablePrivilegeCommand.java": "74625c76f11a…", "Auth.java": "ad455037dd83… checkTblPriv L396", "AccessPrivilege.java": "f9e80d12c028…（与已签文件同 SHA）"},
+                        "doc": "https://doris.apache.org/docs/4.x/sql-manual/sql-statements/account-management/GRANT-TO/（SELECT_PRIV/LOAD_PRIV/…/GRANT_PRIV 拼写）"},
+  "readonly_measurements_this_turn": ["readonly_metadata_now.json：候选库 23 表 KeysType（22 DUPLICATE / 1 UNIQUE=dws_sales_monthly_v1）；新账号仍 commerce_dev514_ro@172.20.0.1；SHOW GRANTS 仍恰 10 TablePrivs", "unique_table_facts.json：dws_sales_monthly_v1 UNIQUE KEY(ym) MOW=true，不在白名单"],
+  "state": {"G4_closed": false, "real_application_profile_written": false, "app_readonly_user_created": true, "grants_in_place": 10, "local_default_metric_coverage": "8/20", "kb_published": false, "local_release_approved": false, "full_project_complete": false, "probes_executed_this_turn": 0, "db_writes_this_turn": 0},
+  "generated_at": "2026-12-15T09:06:02+08:00"
+}

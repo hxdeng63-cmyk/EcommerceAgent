@@ -1,0 +1,137 @@
+{
+ "record_type": "D07 view-only GRANT narrowing + same-DB read-only probes (authorized operation)",
+ "at": "2026-12-04T03:44:36+0800",
+ "app_user_ref": "<suppressed>",
+ "grants_after_revoke_sha256": "2ef5f80ff26282fd7158c872e67c413a7b4d5088e30aae47ad26ab901b583659",
+ "grants_after_revoke_count": 1,
+ "views_granted": [
+  "commerce_dw.ads_v_category_ranking",
+  "commerce_dw.ads_v_sales_overview",
+  "commerce_dw.dws_logistics_monthly",
+  "commerce_dw.dws_sales_monthly",
+  "commerce_dw.v_order_logistics"
+ ],
+ "grants_final_sha256": "2ef5f80ff26282fd7158c872e67c413a7b4d5088e30aae47ad26ab901b583659",
+ "grants_final_count": 1,
+ "narrowing": {
+  "revoked": [
+   "SELECT_PRIV commerce_dw.*"
+  ],
+  "granted": [
+   "SELECT_PRIV commerce_dw.ads_v_category_ranking",
+   "SELECT_PRIV commerce_dw.ads_v_sales_overview",
+   "SELECT_PRIV commerce_dw.dws_logistics_monthly",
+   "SELECT_PRIV commerce_dw.dws_sales_monthly",
+   "SELECT_PRIV commerce_dw.v_order_logistics"
+  ],
+  "not_granted": [
+   "Show_view_priv",
+   "Load/Alter/Create/Drop",
+   "候选物理库",
+   "information_schema",
+   "主库其余对象"
+  ]
+ },
+ "probes": [
+  {
+   "probe": "view_select_dws_sales_monthly",
+   "allowed": true,
+   "expect": "allowed",
+   "match": true,
+   "ms": 0,
+   "rows_or_none": 1
+  },
+  {
+   "probe": "view_select_ads_sales_overview",
+   "allowed": true,
+   "expect": "allowed",
+   "match": true,
+   "ms": 15,
+   "rows_or_none": 1
+  },
+  {
+   "probe": "view_select_other_three",
+   "allowed": true,
+   "expect": "allowed",
+   "match": true,
+   "ms": 16,
+   "rows_or_none": 1
+  },
+  {
+   "probe": "base_table_select_denied",
+   "allowed": false,
+   "expect": "denied",
+   "match": true,
+   "errno": 1105,
+   "sqlstate": "HY000",
+   "ms": 16
+  },
+  {
+   "probe": "candidate_physical_denied",
+   "allowed": false,
+   "expect": "denied",
+   "match": true,
+   "errno": 1105,
+   "sqlstate": "HY000",
+   "ms": 0
+  },
+  {
+   "probe": "write_insert_denied",
+   "allowed": false,
+   "expect": "denied",
+   "match": true,
+   "errno": 1105,
+   "sqlstate": "HY000",
+   "ms": 0
+  },
+  {
+   "probe": "ddl_create_denied",
+   "allowed": false,
+   "expect": "denied",
+   "match": true,
+   "errno": 1105,
+   "sqlstate": "HY000",
+   "ms": 0
+  },
+  {
+   "probe": "show_create_view_denied",
+   "allowed": false,
+   "expect": "denied",
+   "match": true,
+   "errno": 1105,
+   "sqlstate": "HY000",
+   "ms": 0
+  },
+  {
+   "probe": "metadata_show_full_columns_allowed",
+   "allowed": true,
+   "expect": "allowed",
+   "match": true,
+   "ms": 0,
+   "rows_or_none": 7
+  },
+  {
+   "probe": "multi_statement_app_side",
+   "allowed": true,
+   "expect": "denied",
+   "match": null,
+   "ms": 31,
+   "rows_or_none": 1,
+   "verdict": "reframed_connector_semantics",
+   "note": "mysql-connector 在该层仅执行首条语句——本探针不构成 Doris 级多语句放行证据；多语句拒绝权威在 sql_guard（parse 长度>1/Block，30/30 隔离回归），客户端只发送单条已校验语句。"
+  }
+ ],
+ "all_match": true,
+ "denied_verified": [
+  "base_table_select_denied",
+  "candidate_physical_denied",
+  "write_insert_denied",
+  "ddl_create_denied",
+  "show_create_view_denied"
+ ],
+ "meaningful_probes": 9,
+ "reframed": [
+  "multi_statement_app_side"
+ ],
+ "honesty_note": "reframed 条目如实保留，不删除；多语句防护证据=tests/sql_guard 隔离回归+客户端单语句发送契约"
+}

@@ -1,0 +1,31 @@
+{
+ "stage": "M6-B1",
+ "artifact": "asof_boundary_witness",
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "actual_turn": 2,
+ "as_of": "2018-01-01",
+ "as_of_ts": "2018-01-01 00:00:00",
+ "convention": "order_delivered_customer_date < as_of_ts (half-open, actual TIMESTAMP)",
+ "db": "commerce_dw_cand_g514423729791",
+ "sql": "SELECT COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date < '2018-01-01 00:00:00' THEN o.order_id END) AS n_observable, COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date >= '2018-01-01 00:00:00' AND o.order_delivered_customer_date < '2018-01-02 00:00:00' THEN o.order_id END) AS n_same_day, COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date = '2018-01-01 00:00:00' THEN o.order_id END) AS n_exact_midnight, COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date >= '2018-01-02 00:00:00' THEN o.order_id END) AS n_later_days, COUNT(DISTINCT CASE WHEN DATE(o.order_delivered_customer_date) <= '2018-01-01' THEN o.order_id END) AS n_date_level_draft, MIN(CASE WHEN o.order_delivered_customer_date >= '2018-01-01 00:00:00' THEN o.order_delivered_customer_date END) AS first_excluded_ts, MAX(CASE WHEN o.order_delivered_customer_date < '2018-01-01 00:00:00' THEN o.order_delivered_customer_date END) AS last_included_ts FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp < '2018-01-01 00:00:00' AND o.order_delivered_customer_date IS NOT NULL",
+ "sql_sha256": "bc94e65ab115f9cc95a8ed5db30b2c8181ae963c9b9d2f8e5ddb5394ed624d21",
+ "guard": {
+  "statement_type": "Select",
+  "referenced_views": [
+   "commerce_dw_cand_g514423729791.dwd_fact_order"
+  ]
+ },
+ "counts": {
+  "n_observable": 41197,
+  "n_same_day": 1,
+  "n_exact_midnight": 0,
+  "n_later_days": 2495,
+  "n_date_level_draft": 41198,
+  "first_excluded_ts": "2018-01-01 05:47:11",
+  "last_included_ts": "2017-12-31 15:19:16"
+ },
+ "identity": {
+  "date_level_draft_equals_observable_plus_same_day": true,
+  "same_day_leakage_admitted_by_draft_predicate": 1
+ }
+}

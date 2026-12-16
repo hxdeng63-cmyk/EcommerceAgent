@@ -1,0 +1,126 @@
+{
+ "stage": "MC-01",
+ "revision": 2,
+ "artifact": "metric_contracts",
+ "note": "12 项机器可判合同（草稿——不计 implemented；coverage 8/20 不变）。defaults 为公共块；每项 override 键显式覆盖，未列出键即继承 defaults。",
+ "defaults": {
+  "db": "commerce_dw_cand_g514423729791",
+  "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+  "manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "status_scope": "order_status='delivered' AND has_items=1",
+  "date_field": "dwd_fact_order.order_purchase_timestamp",
+  "window_convention": "[start,end) 左闭右开，自然月默认",
+  "unit_money": "BRL DECIMAL，不预舍入；展示层 2 位",
+  "zero_denominator": "NULL（NULLIF）",
+  "null_rule": "业务语义缺失不删除、不虚构维度（grain_conventions.missing_policy）",
+  "dimension_whitelist": ["month", "category", "seller", "customer_state"],
+  "allowed_joins": {"category": "bridge_order_category(order_id,category)", "customer": "dim_customer(customer_id→customer_unique_id)", "seller": "dwd_fact_order_item.seller_id"},
+  "nonadditivity_default": "比率/占比一律不可加；COUNT(DISTINCT) 跨分组不可加",
+  "canonical_sql_ref": "docs/implementation/MC-01/revision2/canonical_sql_map.json"
+ },
+ "contracts": {
+  "M03": {
+   "spec_code": "M03", "metric_id_draft": "m03_goods_unit_sales_delivered", "name_zh": "商品销量",
+   "source_relation": "dwd_fact_order_item", "source_columns": {"order_id": "varchar(64)", "price_valid": "tinyint"},
+   "grain": "有效明细行（item_count≡1/行——Olist 无数量列，§7.1 明细行数语义）",
+   "population_override": "delivered AND has_items=1（订单侧）AND price_valid=1（行侧）",
+   "aggregation": "COUNT(*)", "unit": "件（行数）", "additivity": "对 dimension_whitelist 全可加",
+   "fanout_guard": "订单→明细 1:N；明细级聚合为准；桥护栏全状态 112650==112650",
+   "canonical_sql": "M03_main/M03_fanout_guard_v2", "main_value": "全窗 110197；2017-06 3489"
+  },
+  "M05": {
+   "spec_code": "M05", "metric_id_draft": "m05_payment_value_sum", "name_zh": "支付记录金额",
+   "source_relation": "dwd_fact_payment", "source_columns": {"order_id": "varchar(64)", "payment_sequential": "int", "payment_type": "varchar(32)", "payment_value": "decimal(10,2)", "payment_value_valid": "tinyint"},
+   "grain": "支付行", "parameters": {"status_scope": ["delivered（默认主口径）", "all（显式变体）"]},
+   "population_override": "status_scope=delivered 时 JOIN 订单侧 delivered；payment_value_valid=1 恒适用",
+   "aggregation": "SUM(payment_value)", "unit": "BRL",
+   "fanout_guard": "pay_rows==Σpayment_rows（103886==103886）；订单级 join 禁止重复计金额；voucher 扇出 delivered 5493/3679、全状态 5775/3866（逐数字标总体）",
+   "canonical_sql": "M05_main/M05_neg_fanout/guards_delivered_scope", "main_value": "delivered=15422461.77；all=16008872.12"
+  },
+  "M06": {
+   "spec_code": "M06", "metric_id_draft": "m06_freight_amount_delivered", "name_zh": "运费金额",
+   "source_relation": "dwd_fact_order.freight_amount_sum（等效 dwd_fact_order_item.freight_value 明细级，实测相等）",
+   "grain": "订单级预聚合或明细级（两路互证 2198275.64）", "aggregation": "SUM", "unit": "BRL",
+   "canonical_sql": "M06_main/M06_neg_empty_window", "main_value": "2198275.64"
+  },
+  "M07": {
+   "spec_code": "M07", "metric_id_draft": "m07_order_cancel_rate", "name_zh": "取消率",
+   "source_relation": "dwd_fact_order", "source_columns": {"order_status": "varchar(32)"},
+   "population_override": "全部下单订单（任意状态——§7.1 例外）",
+   "numerator": "order_status='canceled'", "denominator": "COUNT(*)（窗口内全部订单）",
+   "status_value_domain_whitelist": ["delivered", "shipped", "canceled", "unavailable", "invoiced", "processing"],
+   "note": "unavailable(609) 不入分子（原文明示 canceled-only）",
+   "canonical_sql": "M07_main/M07_neg_zero_denominator", "main_value": "2017-06 16/3245=0.004930662557781202"
+  },
+  "M08": {
+   "spec_code": "M08", "metric_id_draft": "m08_observed_distinct_customers", "name_zh": "观察期独立客户数",
+   "source_relation": "dwd_fact_order JOIN dim_customer", "dedup_key": "customer_unique_id（非 customer_id）",
+   "aggregation": "COUNT(DISTINCT customer_unique_id)",
+   "nonadditivity_override": "category/seller/month 跨组求和禁止（Σ95789>全局93358 实证）",
+   "canonical_sql": "M08_main/M08_nonadditive_final", "main_value": "全窗 93358；2017-06 3076"
+  },
+  "M09": {
+   "spec_code": "M09", "metric_id_draft": "m09_observed_repeat_purchase_rate", "name_zh": "观察期复购率",
+   "numerator": "窗口内有效订单数≥2 的 customer_unique_id 数", "denominator": "窗口内 ≥1 有效订单的 customer_unique_id 数（=M08 同窗值）",
+   "scope_note": "窗口内口径，非生命周期留存", "parameters": {"window": "必填 [start,end)"},
+   "canonical_sql": "M09_main/M09_neg_empty_window", "main_value": "2017-06 58/3076=0.0188556566970091"
+  },
+  "M12": {
+   "spec_code": "M12", "metric_id_draft": "m12_avg_delivery_duration", "name_zh": "平均配送时长",
+   "source_relation": "dwd_fact_order", "source_columns": {"order_purchase_timestamp": "datetime", "order_delivered_customer_date": "datetime", "delivery_duration_days": "int"},
+   "population_override": "delivered AND order_delivered_customer_date IS NOT NULL AND delivered>=purchase（96470；null 8 排除、负时长 0）",
+   "calibers": {
+    "ts_precise": "AVG(TIMESTAMPDIFF(SECOND,…))/86400.0 = 12.558217098051976 天（=301.39721035324743 小时/24）",
+    "natural_day": "AVG(DATEDIFF(delivered,purchase)) = 12.496848761272934（同 96470 总体）",
+    "wide_diagnostic_only": "预计算列无状态过滤宽总体（n=96476=96470+6 非 delivered 有日期）=12.497336125046644——独立全状态诊断变体，非口径值"
+   },
+   "decomposition_decimal": {"truncation_effect_same_population": "0.061368336779042", "population_effect_wide_vs_same": "0.000487363773710"},
+   "nonadditivity_override": "均值不可跨组平均（需重聚合）",
+   "canonical_sql": "M12_main + M12_three_populations（revision2）", "main_value": "双口径分列（上）"
+  },
+  "M14": {
+   "spec_code": "M14", "metric_id_draft": "m14_ontime_delivery_rate", "name_zh": "准时送达率（1−M13）",
+   "population_override": "delivered AND m13_excluded_reason IS NULL（96470——与 M13 同分母同源 late_flag）",
+   "numerator": "late_flag=0", "denominator": "COUNT(*)", "computation": "复用 late_flag，不重算日期谓词",
+   "canonical_sql": "M14_main/M14_neg_complementarity", "main_value": "89936/96470=0.9322690992018244"
+  },
+  "M17": {
+   "spec_code": "M17", "metric_id_draft": "m17_review_record_bad_rate", "name_zh": "评价记录差评率",
+   "source_relation": "dwd_fact_review", "grain": "评价行；唯一键=review_key（review_id 有重复 98410/99224——禁用作去重键）",
+   "population_override": "score_valid=1（无订单状态过滤）",
+   "date_field_override": "review_creation_date（提交日——与 M16 下单日严格区分，同月差 190 行实证）",
+   "numerator": "review_score<=2", "denominator": "COUNT(*)（=COUNT(DISTINCT review_key)，键唯一）",
+   "canonical_sql": "M17_main/M17_neg_attribution", "main_value": "2017-06 452/3440=0.1313953488372093"
+  },
+  "M18": {
+   "spec_code": "M18", "metric_id_draft": "m18_payment_type_value_share", "name_zh": "支付方式金额占比",
+   "source_relation": "dwd_fact_payment", "grain": "支付行（和=100%）",
+   "numerator": "该 payment_type 的 SUM(payment_value)", "denominator": "同口径总支付金额",
+   "overlap_note": "订单级方式占比可重叠>100%（delivered 2182 单≥2 方式 / 全状态 2246——逐数字标总体）；not_defined 3 行 0.00 BRL",
+   "canonical_sql": "M18_main/M18_neg_overlap/guards_delivered_scope", "main_value": "cc 0.78464/boleto 0.17960/voucher 0.02224/debit 0.01351（delivered）"
+  },
+  "M19": {
+   "spec_code": "M19", "metric_id_draft": "m19_complaint_theme_share", "name_zh": "投诉主题占比",
+   "execution_status": "NOT_EXECUTED_FUTURE_SCHEMA",
+   "future_source_relation": "dwd_fact_review_theme（拟建：review_key varchar(64)+theme varchar(64)+source varchar(32)+confidence tinyint+valid tinyint；主键 (review_key,theme)——多标签去重键）",
+   "share_def": "主题 t 占比 = COUNT(DISTINCT review_key WHERE theme=t) / COUNT(DISTINCT review_key)（有效已分类文本总体）；多标签之和可>100%",
+   "coverage_def": "分类覆盖率 = 已分类有效文本数（DISTINCT review_key 且 valid=1）/ 全部符合文本资格的评价记录数（文本资格=M20 primary：score_valid=1 AND message 非空且 TRIM 非空白）；两口径分列",
+   "boundary_meanings": "主题=投诉语义类别（来源须为受控规则集或人工金标，二者严格分列）；时间=review_creation_date；评分资格不限定（文本资格已含）",
+   "fixture_counterexample_declared": "受控 fixture（非真实数据）：2 条文本（review_key=R1,R2），R1 含 2 主题（a,b）、R2 含 1 主题（a）→ (review_key,theme) 去重后 3 标签；占比 a=2/2=100%、b=1/2=50%，和=150%>100% ✓ 定义自洽",
+   "template_sql_not_executed": "WITH labelled AS (SELECT review_key, theme FROM `db`.`dwd_fact_review_theme` WHERE valid=1) SELECT theme, COUNT(DISTINCT review_key) AS n, CAST(COUNT(DISTINCT review_key) AS DOUBLE)/(SELECT COUNT(DISTINCT review_key) FROM labelled) AS share FROM labelled GROUP BY theme",
+   "gap": "见 data_construction_prerequisites（本轮 report）：无任何可信分类列/表；主库 d02_*_probe.label=合成验收标签（acceptance-alpha/beta/delta/epsilon，Flash 独立实证）非评论主题分类；800 sanitized 索引文本=内容非分类；不以 AI 伪造金标"
+  },
+  "M20": {
+   "spec_code": "M20", "metric_id_draft": "m20_review_comment_coverage", "name_zh": "评论覆盖率",
+   "source_relation": "dwd_fact_review", "grain": "评价行（score_valid=1）",
+   "date_field_override": "review_creation_date",
+   "calibers": {
+    "primary_body_text": "message 非空且 TRIM 非空白=有正文留言（业务选择显式声明）→ 全窗 40968/99224=0.41292；2017-06 1428/3440=0.41512",
+    "reference_any_text": "title 或 body 任意非空非空白 → 42697/99224（=40968+1729）——文本存在性判据，供消费端选用"
+   },
+   "exclusions_declared": "空白正文 9 行不计入分子（TRIM 防御）；仅标题 1729 行不入 primary、入 reference",
+   "boundary_distinctions": "本指标≠DS02 脱敏有效语料资格（独立清洗契约）≠索引覆盖率（800 索引条不混入）",
+   "canonical_sql": "M20_main/M20_neg_text_forms/M20_any_text_caliber", "main_value": "见 calibers"
+  }
+ }
+}

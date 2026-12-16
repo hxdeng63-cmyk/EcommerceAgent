@@ -1,0 +1,141 @@
+{
+ "stage": "MC-07A",
+ "review_id": "MC-07A-review-1",
+ "verdict": "fail",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 34,
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_actual_turn": 25,
+ "report_sha256": "ab666f7cb9435190c4e9ad3f1b02eeddc382d625ed2732f01fa8e3ec01962d0d",
+ "stopped_manifest_sha256": "f62252fa142e7e8c18a6faf2a413ee347405f2868fd8ecc847ae2bb800593a22",
+ "planning_only": true,
+ "implementation_started": false,
+ "m19_query_implemented": false,
+ "local_default_metric_coverage": "8/20",
+ "local_release_approved": false,
+ "production_deployment_required": false,
+ "scope_note": "首次独立审 MC-07A revision2 只读集成方案（actual34；作者 actual25 CLOSED25）。首轮作者24 仅 root 送审前拒收、未派我——不称独立 fail。M19 事实（root aa794…/binding 67078697…）只核引用与有效版本。核心裁决：计划声称『commerce_knowledge 注册 metric_query 经 adapter:140 既有接缝进 planner』是否真可达新执行器——我方实码独立核验结论为否（见 BLOCK-1）。零写库/零服务启停/零网络修改；仅安全 GET/--help/只读源核。",
+ "root_gap_verification": {
+  "pre_review_rejection_sha256": "108a1a284dfd7937896cd47420bd04e51cf414ad9489e69a4accc9683b9ef798",
+  "adjudicated_points": {
+   "planner_constructor_L152": "knowledge 参数仅存为 self.knowledge（CommerceKnowledge 实例）——无工具注册机制",
+   "planner_kb_block_L202": "唯一消费点=self.knowledge.query('method', question, top_k=3)——纯字符串语义检索（RAG chunks），返回 entries 文本块；CommerceKnowledge.query 源码实核：无 metric_query 分发、无工具注册 API、KTYPES 白名单不含 metric_query",
+   "build_v3_planner_L152": "仅透传 knowledge 到 CommercePlanner——不创建任何工具执行缝",
+   "adapter_effective_runner": "unified_commerce_adapter._effective_runner→production_runner_v3→commerce_report_surface→MonthlyAnalyzer——链内无工具调用循环；M01/M05 实走即此 core8 面",
+   "metric_registry": "schemas.py METRICS_MONTHLY(≤8)/METRICS_LOGISTICS 白名单仍限定 core8；plan 内无新执行循环/tool_call 机制（我方全文检索：'工具执行'/'tool_call'/'执行循环' 均无）"
+  }
+ },
+ "checks": [
+  {
+   "id": "V1_bindings_and_34_manifest",
+   "action": "重算报告/清单/ownership SHA；逐项实算 34 项清单；pre_review 拒收（108a1a28…）与首轮工件保持核对",
+   "result": "pass——34/34 相符 0 缺漏；producer CLOSED25、reviewer CLOSED33→actual_turn=34；plan/binding 67078697…/aa794 引用有效版本在档",
+   "evidence": "本轮 pwsh 哈希输出"
+  },
+  {
+   "id": "V2_chat_chain_and_sha_accuracy",
+   "action": "逐核 chat_call_chain 八段 path:line+SHA（unified_app/unified_router/unified_runtime/unified_commerce_adapter/commerce_planner_policy_v3/commerce_production_v3/monthly_analysis/surface+ws）；healthz 源路由核；8774 无监听如实；8772 pid 只读观测",
+   "result": "pass（附一处格式缺陷）——链各步文件与行号实码相符；6/7 实算 SHA 相符；monthly_analysis SHA 字段夹带中文字样（'a54b93a6…（mo'）致解析混杂——非阻断格式缺陷（NB-1）；/healthz 确在 router:190（首轮 404 猜测已如实纠正）；8774 无监听如实、启停边界仅自有实例",
+   "evidence": "Temp/mc_review/MC-07A/review1/independent_adjudication.py + independent_adjudication.json"
+  },
+  {
+   "id": "V3_BLOCK_chat_reachability_of_metric_query",
+   "action": "独立核计划核心声明：『commerce_knowledge 注册 metric_query（经 adapter:140 既有接缝）进入 planner→答 M01-M20』——实码追踪 knowledge 从 graph.py:199 创建→CommercePlanner(knowledge=…)→唯一消费点 _kb_block:202 knowledge.query('method',question,top_k=3)；CommerceKnowledge.query 源码（KTYPES 白名单+RAG retrieve）无工具分发/注册 API；planner/adapter/production_v3 链内无工具执行循环；schemas METRICS_* 白名单仍 core8；plan.json 全文无 tool_call/工具执行/执行循环机制",
+   "result": "确认 fail（BLOCK-1）——**注册 metric_query 进 CommerceKnowledge 实例不会让 chat 问句到达 metric 执行器**：_kb_block 仅消费其返回的 entries 文本作解释块；QueryPlan 由 LLM draft+schema 校验生成（metrics_monthly/logistics 白名单≤8+core8 维度），随后走既有 core8 执行面。计划缺少真实接线设计：谁解析 metric_query 调用/QueryPlan 如何携带 M19+11 候选/执行器在哪被调用/结果如何进报告卡。T4 的 accept『默认聊天答 M01-M20』以现有实码不可达——非仅文档缺口，是方案可行性缺口",
+   "evidence": "agent/commerce/planner.py L152/L202 实码 + services/commerce_knowledge.py query 源码 + independent_adjudication.json root_gap_verification"
+  },
+  {
+   "id": "V4_matrix_and_m19_rows",
+   "action": "核 20 行矩阵：core8 复用已签 CandClient+DV-02 cand 模板（不从 ch7 草稿重写）；候选 11 v1-v4 语义不改；M19 行=唯一 root binding（67078697…/0b5eedc0ffee/rules_v2）、share 分母=同窗 classified、coverage 分母=eligibility、月窗口交集/提交日/空集约定/多标签>1、条形表禁归一化饼图、accept=5391/5079/8 主题/June 1428/139/147/rowset 17979475… 锚复用",
+   "result": "pass（矩阵层）——20 行完整；M19 行合同与已签事实绑定一致；无人工 gold/客观投诉率声称（not_default_complete_clause+exclusions 在档）",
+   "evidence": "docs/implementation/MC-07A/revision2/metric_wiring_matrix.json rows[M19]"
+  },
+  {
+   "id": "V5_ownership_proposal",
+   "action": "独立实算 5 拟演进文件 SHA vs 声明（commerce_knowledge/engine/catalog/cli/unified_router 全 OK）；零改动 M19 测试行 sha 字段为文字占位（'见本轮 manifest 实算'）——root 已按 c208 冻结清单 93a3ea76… 实核且现字节相符，列为 immutable reference 排除变更权限；类别：MC-owned（MC-02 起受管演进，auth=各 root adoption）vs U1 受管（router auth=U1-00 selected_binding）——未把候选模块说成 managed12；645 保护不直接改",
+   "result": "pass——类别/SHA/依据可核；占位澄清不替代真实类别依据（已另核 authority_reference 链）",
+   "evidence": "independent_adjudication.py 实算 + MC-06B_stopped_manifest_r2.json 93a3ea76… 现字节相符"
+  },
+  {
+   "id": "V6_dw_kb_and_514",
+   "action": "核 DW-KB 部分：DV-04 采纳+load_state 接口声明+两阻断在案+514 一致性规则；实际 profile/index/version 差集",
+   "result": "fail（BLOCK-2）——**load_state 仅给名字未给实际差集**：plan/kb_dw_bundle_refs 未列 DW-KB 实际 profile/source/index/version 与 514 需要的批准映射或待做差集（commerce_knowledge.load_state 源码实核仅 pointer 机制）；知识联合问答冒烟（T5）依赖该差集但关键依赖缺失——按任务判据『缺失关键依赖据实 fail』",
+   "evidence": "actual_interface_map.json kb_dw_bundle_refs + services/commerce_knowledge.py load_state 源码"
+  },
+  {
+   "id": "V7_commands_and_planning_only",
+   "action": "核 commands 区分当前已核（--help/只读 GET/healthz/8772 观测）与实施后拟增；任务依赖/验收/失败点可派发；本批不提前跑 M6/KB 后最终 48；完整 M6/M7 保留、人工确认需真实人员",
+   "result": "pass（命令层）——当前已核/拟增区分清楚；T1-T6 文件/依赖/验收/回退完整；planning_only=true/implementation_started=false 如实；不称 20 已实施",
+   "evidence": "docs/implementation/MC-07A/revision2/commands.json + plan.json task_pack"
+  }
+ ],
+ "blocking_findings": [
+  {
+   "id": "MC-07A-BLOCK-1",
+   "component": "chat_wiring/T4",
+   "title": "『commerce_knowledge 注册 metric_query 经既有接缝进 planner』不可达——无工具执行缝",
+   "detail": "实码核验：CommercePlanner.knowledge 唯一消费点=_kb_block:202 的 knowledge.query('method',question,top_k=3)——纯 RAG 字符串检索（KTYPES 白名单不含 metric_query、无工具分发/注册 API）；build_v3_planner 仅透传该对象；adapter._effective_runner→production_runner_v3 链无工具执行循环；QueryPlan 生成走 LLM draft+METRICS_* 白名单（≤8 core8）。T4『默认聊天答 M01-M20』以该声明不可达。",
+   "required_fix": "方案补真实接线设计（任一并明示所有权）：①planner 侧新增受控工具执行缝（如 QueryPlan 新 channel/新 node 调 unified_metric_surface——需 planner/schemas/nodes 演进授权）；②或 adapter._effective_runner 包装层在 production_runner 之外先经 unified_metric_surface 解析 metric 询问（需 adapter 演进授权）；③或 prompt+schema 白名单扩展走完整 planner 契约（需 schemas/planner 演进授权）。须写明调用点 path:line、函数签名、错误码、负向 factory0 与各文件所有权/类别（现 5 演进清单不足以覆盖该接线——须增补真实所需文件与类别）"
+  },
+  {
+   "id": "MC-07A-BLOCK-2",
+   "component": "dw_kb/T5",
+   "title": "DW-KB 仅给 load_state 名字，未给实际 profile/source/index/version 差集与批准映射",
+   "detail": "知识联合问答冒烟（T5）与 514 一致性规则依赖 DW-KB 状态装载，但方案未列 DW-KB 实际 profile/source/index/version 与 514 需要的差集/批准映射——关键依赖缺失，T5 不可派发。",
+   "required_fix": "补 DW-KB 实际 bundle 清单（profile/source/index/version/加载参数）与 514 所需映射/待做差集；或明确 T5 中 KB 冒烟降级为已签只读引用并调整验收（须 root 认可）"
+  }
+ ],
+ "non_blocking_findings": [
+  "NB-1：monthly_analysis SHA 字段夹带中文字样（'a54b93a6…（mo'）——格式缺陷，该步 SHA 以 manifest 实算为准（我方实测 a54b93a6b4dc… 前缀相符）。",
+  "M19 测试行 sha 占位澄清：proposal 原文保留；root 按 c208 清单 93a3ea76… 核字节且现字节相符——immutable reference 成立，不替代真实类别依据（已另核 authority 链）。",
+  "20 行矩阵 core8 复用已签路径与 M19 行合同/锚正确；M19 row 分母/窗口/多标签/展示与已签事实绑定一致。",
+  "root 预检其余缺口（chat chain 逐段 path:line、healthz 源路由、8774 无监听如实、8772 只读观测、task pack 可派发性、planning_only 声明）均成立。"
+ ],
+ "limitations": [
+  "本审批为方案审（planning_only=true）；不实施/不跑 48/旧 67/32 矩阵/不重扫已签 M19 5391；不重建/不再模拟 canonical。",
+  "零写库/DDL/DML/execute/服务启停/active/KB/重嵌/网络/hosts/代理/git；仅安全 GET/--help/只读源核。",
+  "生产 DNS/部署非本机前提；真实检索与本机恢复仍须未来实测——未测不说成已修。",
+  "更早已签 31/39 与历史链按 root 签名复用（未宣称本轮全量重哈希 11342）。",
+  "写入仅 docs/implementation/reviews/MC-07A-review-1.{json,md} 与 Temp/mc_review/MC-07A/review1/**；JSON 程序生成、严格无重复键、指纹键为真实相对路径、值全实算纯 64 hex。"
+ ],
+ "fingerprints": {
+  "docs/implementation/MC-07A/revision2/execution_report.json": "ab666f7cb9435190c4e9ad3f1b02eeddc382d625ed2732f01fa8e3ec01962d0d",
+  "docs/implementation/MC-07A/revision2/execution_report.md": "9c89e0ce7db165b1d568ced074c9d3422ec14c1ead67a32b0c60d2ed940a1f83",
+  "docs/implementation/MC-07A/revision2/evidence_manifest.json": "96ddb1ca92a47056efc273b34bd431f74bc295259e3b92df3c9382c1b548e9a9",
+  "docs/implementation/MC-07A/revision2/evidence_manifest_post_check.json": "dd4e5626861a23c51e7035c73594e30b231ffbb31be53f4b87985b58cb32fc82",
+  "docs/implementation/MC-07A/revision2/plan.json": "e4d5c503342051070d40c311d041dfcf3e46cc04a3f3fa533cfc47a3cd818ac6",
+  "docs/implementation/MC-07A/revision2/plan.md": "46a0719a80492bb53123734059da2cea23eca978769ac272346bbdea91ad54d4",
+  "docs/implementation/MC-07A/revision2/actual_interface_map.json": "386d0dc87d8bfaf403bd782f51cc89d700a682f08a55e5014b067c92d352fd0b",
+  "docs/implementation/MC-07A/revision2/metric_wiring_matrix.json": "ff7e1b829d188ff502f846f82a8a3f6afe8305250c4913c86489af5706d21681",
+  "docs/implementation/MC-07A/revision2/source_ownership_proposal.json": "291f993589ea862d4dbc9520fb2e8774e18fdeabf5db29e7ef06ad0f430ab0ab",
+  "docs/implementation/MC-07A/revision2/commands.json": "5f9444c7cfb02c00d2224b274eb6853e04bae11c16920cd2ef21a4c454f3060f",
+  "docs/implementation/runtime/MC-07A_stopped_manifest_r2.json": "f62252fa142e7e8c18a6faf2a413ee347405f2868fd8ecc847ae2bb800593a22",
+  "docs/implementation/runtime/MC-07A_scope_and_ownership.json": "f5322b22e76e82ab0aebe1ccd217955cf50c2ad53bc0d47b786fab96becc1544",
+  "docs/implementation/runtime/MC-07A_first_delivery_manifest.json": "893019163e04f2a29e5bd873e57bf41227a266e5803e4e48b9bf4905a604a2d5",
+  "docs/implementation/runtime/MC-07A_pre_review_root_rejection.json": "108a1a284dfd7937896cd47420bd04e51cf414ad9489e69a4accc9683b9ef798",
+  "docs/implementation/runtime/MC-06B_root_adoption.json": "aa794efef3ec3905f10f7109dd27e4d777741602e87d956298baf7e86eca2a77",
+  "docs/implementation/runtime/M19_ADOPTED_FACT_BINDING_V1.json": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32",
+  "docs/implementation/runtime/MC-06B_stopped_manifest_r2.json": "c208d2d709e629e5fefbe8b048ad535aee44c3c1aa81a25046ce9112e0197d60",
+  "agent/commerce/planner.py": "795e39612738c06f401c1b4c782534f9d8bb24f43771d61ae8533519764227fe",
+  "agent/commerce/graph.py": "6565899fe6191786395d00ae6c46b5f50dd4f97104d536570cd3d18d7156305d",
+  "agent/commerce/nodes.py": "65a38b4b432a37a2779d207fa9ef2f64e5d0df7efb9e297a0a8a46b3ef884d32",
+  "agent/commerce/schemas.py": "883c44ef5586ef4c2438849350d7b8b4aa76e92fc17f25479a890fa592768022",
+  "services/commerce_planner_policy_v3.py": "e40928d1174a40ffea3bd608f25f1c561d37a4e58a42db7c2fd3f0136840a879",
+  "services/commerce_knowledge.py": "58a8c674bdd289192067f47e9720246258ad9d28ea1300e2ec00dbeae3351143",
+  "services/commerce_production_v3.py": "7c91e4d1eac8ea96bd16ffa7c8ac177203134cadfbb9241df6c6ee490c918c4b",
+  "services/unified_commerce_adapter.py": "aef17efc910debbf9ff9eff7b33be40e2db99ad1cc497b504bb6ad464f164599",
+  "services/unified_runtime.py": "d001f0faa897c53745ead1b666dd1ed122648dd025ef481d69b793b4e90cd4e9",
+  "api/unified_router.py": "ab6450d6f248b0f289c64c429685ac981c36b66811141afb5f0b91e541e91c5f",
+  "api/unified_app.py": "c8434c72518f3683e7a0ee267de1dd04dff9e964429f2867906b5cfd176c3b7e",
+  "services/monthly_analysis.py": "a54b93a6b4dc27228304f46195736be58e291d125b7e8af30e32ce54c2d143a2",
+  "services/commerce_metric_expansion/engine.py": "a2ffcb7e6b403473f023f15d1110e0695b7acf183f71ba51d44395ee366e5aa5",
+  "services/commerce_metric_expansion/catalog.py": "3e7fd7b5f56c183e60f70f2da51737e5a9347efc07921a626f7f5eb0f6abd684",
+  "services/commerce_metric_expansion/cli.py": "4409f00825b5ae55ef7d97d6de7a2a3320035b0166143bdaece5bf0abb77d138",
+  "config/metrics/m19_complaint_rules_v2.json": "2127d8d5a6d0a9893a720a095d1b65bb327496a21e35a7903e510aa2dfee3250",
+  "docs/implementation/MC-01/revision3/metric_contracts_v2.json": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+  "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "技术文档/CommerceAgent_V1.0.0_开发机交付与验收约定_2026-12-14.md": "fb907d8ec5e00bafa424a4592ec365062ea9c110555f39de81f558ea6fec7d1b",
+  "Temp/mc_review/MC-07A/review1/independent_adjudication.py": "1a826e5976825ebdf8027d80df6034b99168923161eed851dfcc61f236577d47",
+  "Temp/mc_review/MC-07A/review1/independent_adjudication.json": "c260a7028ee0a67f6cd1fb89c47236208396dbd6f189925eafafe09b20ac2b76"
+ }
+}

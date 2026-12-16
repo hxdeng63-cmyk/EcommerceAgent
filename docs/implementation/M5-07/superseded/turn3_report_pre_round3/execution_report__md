@@ -1,0 +1,45 @@
+# M5-07 正式第二轮执行报告（已见回归）
+
+- 生成（UTC）：2026-12-06T01:32:29+00:00；作者：整改生产集成作者（同一 session；非审批者；不自批）（session-c115d6a2-84c6-463e-acc9-8391cbc32f7a）
+- 采用权威：adoption SHA 前16=`a0bddab6b7814f9d…`；active freeze SHA 前16=`95688d5d259c70ca…`（130 文件）
+- **target_achieved=true**；**ready_for_review=true**（仅提交独立复审，非自批）
+
+## 1. 执行与门禁
+
+- runner exit=0、abort=None、shared_unchanged=True、唯一 ID 40/40、零 dedup 污染、零超时；run_dir=`output/commerce/formalrun40_v2/r2_20261206T010806Z`
+- **业务 23/24 ≥ 22 → target_met**；硬阻断 **0**（零 wrong-success）；O-8 pass=7/8；故障/生命周期 pass=7/8
+
+## 2. 未满分三例（透明清单，不漏任何 failed/clarify）
+
+- **ACC-V-M-03**（real_model_behavior）：GATE_REJECTED/CHAIN_PARAM_MISMATCH: 模型把 compare 带到 monthly 链（真实模型行为偏差；保留不改条件不改措辞；任务 failed 无报告，无 wrong-success 风险）
+- **ACC-O-03**（real_model_behavior）：MODEL_DRAFT_INVALID: 模型两次输出非法 intent=marketing_roi（在允许集外），未产出合法 unsupported/clarify 形状——拒绝本身发生（无编造能力/数字）但产物不是合法 QueryPlan 终态；grader 依冻结判据 fail
+- **ACC-F-08**（runner_integration_gap）：runner（run_formal40_v2）F-08 checks 级 shared_stack_untouched/shared_pointer_unchanged 字段未做终局填充（run_harness_v2 有此步而 formal runner 遗漏）——集成登记缺口，非 DUT 行为；run 级 shared_unchanged=true 在案；其余 12 项 checks 全 true（含 A succeeded、B 独立 interrupted 实证）；不事后补改运行证据，按如实 fail 呈报
+
+## 3. 调用分列
+
+- 34 normal 例=真实 glm-5.3-flash：48 次有界调用/48 成功响应/13 例用修复轮；**rule_shortcut_used=0**（34 例 traces 全实证）
+- 6 harness 例=模型0（deterministic 注入恒标记）；F-05/F-06=normal_transport 真实模型；embedding server 侧不做断言
+
+## 4. UI 联验（8 检查全过）
+
+- M-02 Δshare 表 UI 可见（69 行，health_beauty=-0.5400/UNKNOWN=0.2500 与冻结 oracle 同值） → OK
+- TopN 范围明示：「前12项/共65项」「前12项/共67项」标题 → OK
+- L-01 global 率(0.1469) 与 filtered cohort(0.1281) 显式区分分列 → OK
+- F-06 低样本 badge「低样本·探索性」真实触发（06 期未实测项本轮触发；NULL vs 0 严格区分可见） → OK
+- F-07 interrupted 横幅+真实事件序列（task_created→plan_ok→task_interrupted）恢复查看 → OK
+- MD 下载落盘字节 sha 与 run 产物一致（L-01/M-02 双核） → OK
+- 刷新零新执行（事件数/末 seq 不变） → OK
+- dedup 复用同任务（同 task_id，outcome=恢复未重复执行） → OK
+- 截图：`screenshots/formal_round2/`（4 张，旧图未覆盖）
+
+## 5. 治理与不变量
+
+- 运行前/后 130 固定源全核零漂移；f68f 76 零漂移；r1 官方 4/24 与诊断 9/24 原样保留；判据/oracle/runbook 一字未动；本轮零源码变更
+- 已知 runner 缺口（F-08 checks 级填充）如实呈报，后续修复走 root 变更控制，不回改本轮证据
+
+## 6. 待 root/独立复审
+
+- 提交独立复审（review-2；同一独立 flash/额度不可用时全新独立 pro）
+- root 实际通过后 8/8 收口；未通过则按复审意见走变更控制
+
+*本 MD 由 tools/gen_report_v7.py 从 execution_report.json 同一 JSON 机械渲染；生成时刻 2026-12-06T01:32:29+00:00。*

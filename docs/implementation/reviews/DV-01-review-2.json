@@ -1,0 +1,124 @@
+{
+ "stage": "DV-01",
+ "review_id": "DV-01-review-2",
+ "verdict": "fail",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 9,
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer_actual_turn": 16,
+ "report_sha256": "8da13c998d0ace22120fc458e0b38835dae8c15778c350a41b7a6cf9b224511a",
+ "stopped_manifest_sha256": "af3d28f1d448a2dec63416f33db996ef3314f024fa0d8b0972c7e37bafb18ef3",
+ "scope_note": "DV-01 修订复审（revision3）。review1 三项阻断在设计中已闭合；真实基线结论经 SHA 绑定复用核验保持不变。fail 由一项新的阻断性引用错误导致：设计引用了旧代码中不存在的 ReleaseExecutor。候选构建设计与未来发布分别给结论；存在未闭合发布前提 → 明确禁止激活。",
+ "review1_conclusions_unchanged": {
+  "author_first_version_artifacts": "execution_report 4d31f28d…/design b6ed912e…/doris_observation 67a875cf…/observe_doris c453efb8… 全部与 review1 实算一致（未改动）",
+  "reviewer_review1_outputs": "independent_dv01_recompute.py 69fdfb92… / .json 8055d4d6… 与 review1 一致（本轮按 SHA 绑定复用，未重跑查询、无新增实跑查询）",
+  "baseline_verdict_stands": "22/22 独立复算、版本零漂移——结论保持"
+ },
+ "checks": [
+  {
+   "id": "R1_bindings_and_prior_evidence_intact",
+   "action": "重算 revision3 报告/清单/7 项工件 SHA；重算 review1 全部负面结论对应工件（作者首版 5 件 + 我方 2 输出）与 revision2 停写 8 件（root preflight 记录）",
+   "result": "pass——全部一致；revision2 8/8 字节与预检记录一致（本回合独立复核）；root preflight 6ef25c6f… 相符；producer CLOSED16、审批者 actual_turn=9（公开边界采样）",
+   "evidence": "本轮 pwsh 哈希输出"
+  },
+  {
+   "id": "R2_BLOCK1_naming_closed",
+   "action": "核 revision3 对候选命名/代次的修订：design §1 S4 derive_generation_db(dv_ext, generation) + CAND_DB_RE fullmatch + GENERATIONS 枚举；与 identity_d06.py L165 实有函数比对",
+   "result": "pass（设计层闭合）——review1 BLOCK-1 的 dv16/任意 _rNN 已撤回，改为复用实有 derive_generation_db + 枚举；GENERATIONS 是否扩展列为 root open question，未擅自放宽",
+   "evidence": "docs/implementation/DV-01/revision3/design_proposal.json §1 S2/S4 + etl/identity_d06.py L165"
+  },
+  {
+   "id": "R3_BLOCK2_identity_lock_closed",
+   "action": "核写前锁定扩展身份与旧入口不可达：design §1 S3–S6（identity_ext 先算 → derive target → 连接前门禁 → 三元组不可变）+ §2 never_calls 清单 + 新文件位于 etl/dwd_rep_d04/ 版本化新增；对照旧 loader L206 candidate_target 写库前固定旧 identity、旧 resolver L95–118 拒外部 dv 的事实陈述",
+   "result": "pass（设计层闭合）——manifest 由同一链产生（撤回装载后补 manifest）；identity_ext 键集 15⊃旧 12，同源必不同 dv；resolve_loaded_target/candidate_target/bind_manifest/_bind 全部不调用；旧 loader 字节不变、main 不被调用；实有纯函数（semantic_inputs L27/precheck_sources L56/derive_generation_db L165）与 dq10 纯件（select_physical_23 L214/snapshot_all L167/key_metrics L171/diff_snapshots L193/run_subprocess L255/check_loader_rerun_manifest L230）逐一实存",
+   "evidence": "design_proposal.json §0/§1/§2/§3 + etl/identity_d06.py + etl/d06_dq10.py 函数清单实查"
+  },
+  {
+   "id": "R4_physical_build_strong_verification",
+   "action": "核参与物理构建的 loader/渲染 SQL 实际 SHA、九源与真表对象是否强校验（非键存在）",
+   "result": "pass（设计层）——verify_manifest_ext 伪代码逐键比较（缺键/未知键/逐键不等拒）+ tables[].source_file_sha256 与 repo 实文件重算比对（九源实际 SHA）+ 可选连接后 SHOW TABLES 对照 PHYSICAL_23 实集合（physical_objects_incomplete）+ db==derive(dv_ext,gen) + target!=active；实现输入（load_ext/transform/DDL/identity_ext SHA）缺一即拒",
+   "evidence": "design_proposal.json §2 伪代码 L46-64 与 acceptance 9 例"
+  },
+  {
+   "id": "R5_release_ext_cited_functions",
+   "action": "逐一实查 release_ext 声明复用的 d06_release 函数/类；全文搜索 ReleaseExecutor",
+   "result": "fail——**design_proposal.json §3『复用 d06_release 的 ReleaseExecutor 状态机』引用了不存在的类**：etl/ 与 services/ 全文无 ReleaseExecutor；d06_release.py 实有面为函数式编排 run_publish(L720)/run_recover(L847)/run_rollback(L987)/converge_closed(L675)/apply_switch(L436)/restore_from_journal(L418)/plan_release(L411)/build_journal(L393)/RealAdapter(L461) 及 rewrite_def_to_cand(L262)/fetch_view_defs(L496)/_classify(L647)/bind_manifest(L237)/read_release_state(L1078)/assert_target_writable(L1120)。rewrite_def_to_cand/fetch_view_defs/recover 分类/bind_manifest/derive_generation_db/CAND_DB_RE 等其余引用均实存",
+   "evidence": "etl/d06_release.py 函数清单实查 + 全文 grep 无 ReleaseExecutor"
+  },
+  {
+   "id": "R6_real_m4_kb_state_correction",
+   "action": "核 revision3 对 revision2『M4 index not-loaded』错误的订正：读 release_state.json（本地采证）与 m4_index_live.json（真实 Doris 只读查询）",
+   "result": "pass——release_state 采证含 corpus/index pointer+gate/journal、KB gate、kb_manifest、m4/d07 注册表（脱敏记 bytes/sha256），corpus released(seq1, 9b660bc6…)、index released(seq2, b80e9cc0…, binding 57ab2c07…)、两 gate open、kb gate open(seq4)、kb_manifest.data_version=b1bc516f…；m4_index_live 实测 index_ready=800/text_ready=800/单一 index_version b80e9cc0…；m4_schema_registry.m4_index_version='m4-index-not-loaded' 确为过时静态字段。早期静态注册表未被当作当前发布状态（订正正确）",
+   "evidence": "docs/implementation/DV-01/revision3/release_state.json (cc5f51d8…) + m4_index_live.json (3e898cf9…，含 SQL 原文)"
+  },
+  {
+   "id": "R7_revision2_supplements_verified_then_reused",
+   "action": "revision2 的 live DDL 与 M13 补证（作者只读补证）核实后再引用：SHA 与 preflight 记录一致；M13 96,470/6,534（M4 资格口径）与 DWS 逐月一致在原件中",
+   "result": "pass——live_ddl.json 55959831…/m13_supplement.json 38da461e… 与预检记录一致；m13_supplement 实含 96,470/6,534 与读前后快照；版本链 d6_data_version→corpus_version→index_version→kb_manifest.m4_index_observed 绑定 active dv 的采证与我的 C5 前轮核验一致",
+   "evidence": "docs/implementation/DV-01/revision2/{live_ddl,m13_supplement}.json + review1 C5 绑定核验（SHAs 不变）"
+  },
+  {
+   "id": "R8_switch_gates_and_prohibition",
+   "action": "核切换/回退读门与激活前提闭合性",
+   "result": "pass（附强制禁止）——S0–S8 全程 gate closed 至最后；S2 journal 备份全部旧字节原文（非 hash）；R1–R5 回退按原文恢复+unknown 拒覆盖+九项相等核验+业务入口通过才宣布恢复；corpus/index 重绑定方式未实测被列为阻断条件而非假设。**存在未闭合发布前提（corpus/index 重绑定方式、GENERATIONS/候选验证客户端旁路待 root 定稿、R5-F 门禁）→ 本审批明确禁止激活与任何生产视图/pointer 写入**",
+   "evidence": "design_proposal.json §4 + execution_report limitations"
+  },
+  {
+   "id": "R9_review1_negative_conclusions_preserved",
+   "action": "确认 review1 的 3 项阻断结论作为历史结论保持（未被改写），其证据工件 SHA 不变",
+   "result": "pass——review1 JSON/MD 未改动（本轮只新增 review2 文件）；作者首版工件未动；BLOCK-1/2/3 在 revision3 设计层闭合的判定不改变 review1 当时对候选1 提案的 fail",
+   "evidence": "docs/implementation/reviews/DV-01-review-1.{json,md}（未触碰）+ R1 哈希"
+  }
+ ],
+ "blocking_findings": [
+  {
+   "id": "DV-01-BLOCK-4",
+   "title": "release_ext 设计引用不存在的 ReleaseExecutor 类",
+   "detail": "revision3 design_proposal §3『复用 d06_release 的 ReleaseExecutor 状态机（gate_close/journal_write/view switch/graph_verify/pointer_write/gate_open）』——etl/ 与 services/ 全文无 ReleaseExecutor；实有可复用面为 run_publish/run_recover/run_rollback/converge_closed/apply_switch/restore_from_journal/plan_release/build_journal/RealAdapter 与 rewrite_def_to_cand/fetch_view_defs/_classify/bind_manifest/read_release_state/assert_target_writable 及步骤名常量 FAIL_AFTER_STEPS。引用不存在的符号使发布编排的复用边界不可实现。",
+   "required_fix": "把 §3 的复用清单改为实有符号（如 run_publish 编排 + RealAdapter 注入点 + converge_closed/apply_switch/restore_from_journal），或明确哪些编排步骤属新写代码并说明与旧 run_publish 的分叉点；不得引入不存在的类名/函数名"
+  }
+ ],
+ "non_blocking_findings": [
+  "review1 三项阻断在 revision3 设计层已闭合（R2/R3/R4）；旧 entry 不可达与写前锁定三元组为正确修复方向。",
+  "corpus/index 在 dv 切换下的重绑定方式（重生成 pointer vs 重建索引 800 条）未实测——设计已如实列为阻断条件，须 root 定稿后才可进入任何激活流程。",
+  "load_ext/dq10_ext/release_ext 字节仅记 implementation_inputs 不进 dv_ext——为合理设计选择，已列为 root open question。",
+  "候选验证客户端/模板副本作为新增旁路文件需 root 认可（open question），在认可前不得视为已授权实现路径。",
+  "基线数字与 revision2 一致（99,441/98,673/768；113；14,494/14,437；57；547；M13 96,470/6,534），本轮按 SHA 绑定复用 review1 复算，无新增实跑查询。"
+ ],
+ "limitations": [
+  "revision3 与 revision2 均未实际运行任何新路径——本审批不批准候选构建执行与任何激活；通过阻断修订后需另行复审。",
+  "审核仅覆盖数据版本方案与已实测基线；U3 证据未触碰。",
+  "写入仅 docs/implementation/reviews/DV-01-review-2.{json,md} 与 Temp/dv_review/DV-01/review2/**；未改作者报告/脚本/旧证据/门禁/review1；无写 SQL、无服务启停、无 git 提交、无覆盖旧输出命令。"
+ ],
+ "fingerprints": {
+  "docs/implementation/DV-01/revision3/execution_report.json": "8da13c998d0ace22120fc458e0b38835dae8c15778c350a41b7a6cf9b224511a",
+  "docs/implementation/DV-01/revision3/execution_report.md": "94b4237db5aa632e8de3a3993dc5f02c0c5743a5db80464c3236e09858d789e1",
+  "docs/implementation/DV-01/revision3/design_proposal.json": "1eef7927483ce111b62e7e59b042f3bc22d23f1eac606c6235381addab037294",
+  "docs/implementation/DV-01/revision3/evidence_manifest.json": "c2987ec687a51662929fafb21b54ac0045b18762c482e667251f1df4aecdc400",
+  "docs/implementation/DV-01/revision3/m4_index_live.json": "3e898cf968298e7ae56f2baed0cc610ea5471183f153a099b087ead27f38fa1b",
+  "docs/implementation/DV-01/revision3/release_state.json": "cc5f51d8499df6061b0b93d13806541e7ec6c37b4cc4620f0be6797230010920",
+  "Temp/dv_author/DV-01/revision3/release_state.py": "153a07a2b4d971c2800f3c14e85d1e3c762c0a93266e42f58d08d616e65fbb56",
+  "docs/implementation/runtime/DV-01_stopped_manifest_r2.json": "af3d28f1d448a2dec63416f33db996ef3314f024fa0d8b0972c7e37bafb18ef3",
+  "docs/implementation/runtime/DV-01_revision2_root_preflight.json": "6ef25c6f252c47218a391b44338d68dec87cd407b5203c705a8e90b446d90f88",
+  "docs/implementation/DV-01/revision2/design_proposal.json": "3b60480e28f92b0b53a3505db6a62cec3b39fe35ad66897f98c0a659ad4766f2",
+  "docs/implementation/DV-01/revision2/evidence_manifest.json": "1612673f6564ae639b46b9e73b1c950874dd460950ca2ff898dad50f045a3be6",
+  "docs/implementation/DV-01/revision2/execution_report.json": "b33bd847c1e434e7db082559a370c8a862585ee5dc2b6b4ad318c0291f7df0cf",
+  "docs/implementation/DV-01/revision2/execution_report.md": "65f70aaf06be980bc9bb764a181fcfcc2856160b5955f9340f2810b44a8a36e6",
+  "docs/implementation/DV-01/revision2/live_ddl.json": "559598312644b38a0fea19251c72b445ff88fb83a8634af74b68e33584a0253a",
+  "docs/implementation/DV-01/revision2/m13_supplement.json": "38da461eefcd4e72e981aac7605be45cef2261b0de53e8997a07e16258d7eec1",
+  "Temp/dv_author/DV-01/revision2/live_ddl.py": "62d36e068bc9f66e7edac25acffe9a28108cd4945d6de51fac648625cb683440",
+  "Temp/dv_author/DV-01/revision2/m13_supplement.py": "075bdd04cd0db77b722e69c60b5b81b8ccfa23d58f25ed1bbd5fff294a73085b",
+  "docs/implementation/DV-01/execution_report.json": "4d31f28d7c2514d46d37e540ae6fa0e796c7349bc0740ebd7a44fa497a656798",
+  "docs/implementation/DV-01/design_proposal.json": "b6ed912e29a03b71434a79eda0e8930b9d67a43a7e5b2280be934c5866f95197",
+  "docs/implementation/DV-01/doris_observation/doris_observation.json": "67a875cf95a4f62821b45fb1e744d21455009265529dcb789617306bda1c3d0e",
+  "docs/implementation/DV-01/evidence_manifest.json": "740d326f0ce0a33bae1da3446b20312ca2c107dca6a0ab133e6acb2c90ce1712",
+  "docs/implementation/DV-01/observations.json": "0b6915797363d1ee43f8c2b59196285eff8d7951f78070c57ff8c8beb6b3a2ac",
+  "docs/implementation/DV-01/execution_report.md": "9760ccbc3b111bbf11a780ca0f6f76e7d65ce13323c3ea616fc12009ac946314",
+  "Temp/dv_author/DV-01/observe_doris.py": "c453efb89f230ad126dd2286c23fe12b854633d94709abad0124bbad1fdd023e",
+  "docs/implementation/runtime/DV-01_stopped_manifest.json": "d01f32e75b60bae2d60a7d151287cf0098b07b5762327202cb15b7b059abb129",
+  "etl/identity_d06.py": "36dd3cfd12b7e65790172f2be376db33aeff1d42776b6f352f79ebc07bbff9b8",
+  "etl/d06_release.py": "a2d41b65b9e7efaf373fc4e9f19bbbed7b4f8cb6f52fe028178d1978d7e73add",
+  "Temp/dv_review/DV-01/review1/independent_dv01_recompute.py": "69fdfb92c2bbfb957c5c99f76854a73cac39a0091994f4c0914e43edfe51e7bf",
+  "Temp/dv_review/DV-01/review1/independent_dv01_recompute.json": "8055d4d6ec5d33cf5b7268bdc761f9cfd17b1e45712c1c00c31a20f626c4faa3"
+ }
+}

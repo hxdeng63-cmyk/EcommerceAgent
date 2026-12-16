@@ -1,0 +1,104 @@
+{
+ "stage": "DV-03",
+ "review_id": "DV-03-review-1",
+ "verdict": "fail",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 12,
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer_actual_turn": 20,
+ "report_sha256": "9c849445385c2ecfe24f31418ccaac71aa61f93ac647888b0de8dd482861dce5",
+ "stopped_manifest_sha256": "360ae56dccc23a5f7747715fc8aef0ca947833aec4ce9d1ed72a2d1ffe07ce39",
+ "scope_note": "DV-03 隔离演练复审。清单 1876 项逐一实算 0 缺漏。隔离演练机制（发布/中断恢复/回退/负向/保留）核验通过；fail 由候选指向视图的 DWD 诊断列语义错误导致（root 预警的自比较掩盖在演练发布态坐实）。不批准生产切换。",
+ "checks": [
+  {
+   "id": "C1_bindings_and_manifest",
+   "action": "重算报告/清单 SHA；逐一实算清单 1876 项",
+   "result": "pass——1876/1875 相符、0 缺漏；producer CLOSED20、审批者 actual_turn=12（公开边界采样）",
+   "evidence": "本轮 pwsh 哈希/脚本输出"
+  },
+  {
+   "id": "C2_new_coordinator_boundaries",
+   "action": "审 release_ext.py：导入/符号、Namespace.rehearsal 全名守卫（fullmatch commerce_dw_dv03_rehearsal）、production() 需显式调用、不复用 run_publish/run_recover/run_rollback/apply_switch/converge_closed/restore_from_journal/build_journal/plan_new_defs/_classify/bind_manifest；新写 rewrite_to_target（实测冻结 R6 对 live 四段引用只改写 10/43）",
+   "result": "pass——接口/命名空间守卫/不复用清单与实码一致；默认演练路径不可能写主库/已签收候选/active 状态（writes_limited 到演练库+DV-03 目录）",
+   "evidence": "etl/dwd_rep_d04/release_ext.py (3051d314…) 实码审查"
+  },
+  {
+   "id": "C3_negative_and_recovery_tests",
+   "action": "复跑 tests.etl.test_dv03_release_ext（14）+ test_dv02_isolated_build（50）；审 attempts_kept（run1a 中断/run1b 自动回退/run2a+run2b 故障恢复前进/run3a 显式回退/run3b 篡改拒绝/run3c 负向矩阵）",
+   "result": "pass——64/64 OK；演练记录含真实中断（进程死亡形态）、gate 关期间拒读、错版本/缺文件/篡改备份拒绝收口、epoch 单调",
+   "evidence": "Temp/dv_review/DV-03/review1/unittest_dv03.log (e3f28519…)"
+  },
+  {
+   "id": "C4_independent_rehearsal_db_verification",
+   "action": "只读连接演练库独立核验：9 视图存在且指向 active（follow 视图经主库传递）、无视图指向 DV-02 候选；8 视图可读；m4_v_review_evidence 99,224/800/800；M16 99,441/98,673/14,494；M15 4.0864；M13 904/7288；演练 state gate=open/epoch9、pointer 回 active、journal rolled_back",
+   "result": "pass（独立复核修正：报告视图 SHA 为 raw SHOW CREATE SHA——以 raw 重算 9/9 相符；follow 视图引用主库属正确传递指向）",
+   "evidence": "Temp/dv_review/DV-03/review1/independent_rehearsal_checks.py + independent_rehearsal_checks.json（checks 中 nine_views/all_views 两项 false 为我方脚本归一化/直连断言缺陷，已在正文订正并附实码证据）"
+  },
+  {
+   "id": "C5_production_preservation",
+   "action": "主库 9 视图当前定义与 DV-02 prebuild（Temp/dv_root live_ddl.json 64d6b8e4…，entry.ddl 字段）逐视图比对；D06 active_data_version 核对；DV-02 已签收 manifest/sidecar SHA 核对（含于 1876 清单）",
+   "result": "pass——9/9 视图定义与 prebuild 完全相同；active 未变；DV-02 已签收 manifest bba39105…/sidecar b0a85c6b… 未动",
+   "evidence": "本轮实查（entry key=ddl；首轮 false 为我方读错字段 definition，已订正）"
+  },
+  {
+   "id": "C6_m4_corpus_index_kb_compatibility",
+   "action": "核 m4_corpus_index_identity 段：corpus 身份重算=9b660bc6…、index 身份（800 条/doc_id_map a530e2b3…/d6 绑定段）、active 与候选 800 行内容 SHA 相等（800:b1122c09…）、无新 RAGFlow dataset",
+   "result": "pass——内容身份与 ID 映射逐行相同的结论有据（内容 SHA 相等 + 复用现有 dataset）；但派生绑定重生成器未与 M4/KB 发布器 gate/journal 联调（作者如实申报），故 KB/corpus/index 兼容结论仅限『内容可复用』，发布器联调仍未完成",
+   "evidence": "execution_report.json m4_corpus_index_identity 段 + revision3 release_state.json（DV-01-review-2 已核 c c5f51d8…）"
+  },
+  {
+   "id": "C7_BLOCKING_view_diagnostic_column",
+   "action": "核演练 journal plan/发布态 m4_v_order_scope 新定义中 rep_review_score_dwd_max 别名的实际绑定列（root 预警点）",
+   "result": "确认阻断——发布态定义把别名绑到候选 DWD 的 **`rep_review_score`（新 D04 列）**而非 `rep_review_score_max`（新诊断列）：journal.plan.m4_v_order_scope.definition 含 `internal`.`commerce_dw_cand_g514423729791`.`o`.`rep_review_score` AS `rep_review_score_dwd_max`，全文无 rep_review_score_max。原因=rewrite_to_target 仅按库名改写 active live 定义（active dwd 的旧 MAX 列名即 rep_review_score），候选库中同名列已改语义为 D04 → 诊断列与新列自比较，DWD-vs-D04 差异在发布态经 M4 视图观察恒为 0（演练核验未含该项故未暴露）。违反 DV-01 设计『m4_v_order_scope 诊断列 rep_review_score_dwd_max 改读新列名 rep_review_score_max』与本任务核查点",
+   "evidence": "docs/implementation/DV-03/rehearsal/state/release_journal.json (14d4ebed…) plan.m4_v_order_scope.definition + 候选 DESCRIBE dwd_fact_order（列=rep_review_score,rep_review_score_max）"
+  },
+  {
+   "id": "C8_switch_plan_executability",
+   "action": "读 production_switch_plan.json（待审）：下一步切换命令/目标范围/回退条件",
+   "result": "附阻断——计划基于本演练；在 BLOCKING-1 修复（候选视图 dwd_max 别名改读 rep_review_score_max 并重演练）前不可执行实际切换。回退条件/门时序在演练范围已验证可执行",
+   "evidence": "docs/implementation/DV-03/production_switch_plan.json (d59b9d05…)"
+  }
+ ],
+ "blocking_findings": [
+  {
+   "id": "DV-03-BLOCK-1",
+   "title": "候选指向视图 rep_review_score_dwd_max 别名误绑新 D04 列（自比较掩盖）",
+   "location": "docs/implementation/DV-03/rehearsal/state/release_journal.json plan.m4_v_order_scope.definition（发布态新定义）；根因=release_ext.rewrite_to_target 按库名改写 active live 定义，未处理候选 DWD 中 rep_review_score 语义已改为 D04、诊断列已更名 rep_review_score_max 的语义漂移",
+   "proof": "journal 定义含 `commerce_dw_cand_g514423729791`.`o`.`rep_review_score` AS `rep_review_score_dwd_max`，不含 rep_review_score_max；候选 dwd_fact_order 实列（DESCRIBE）= rep_review_score(D04)/rep_review_score_max(旧MAX)",
+   "violates": "DV-01 review3 通过的设计（诊断列改读新列名）与本任务核查点『新 M4 视图的旧诊断别名 rep_review_score_dwd_max 应明确读 rep_review_score_max，保持旧诊断语义』；发布态下 DWD-vs-D04 诊断经该视图恒 diff=0，掩盖语义差异",
+   "required_fix": "候选指向的 m4_v_order_scope 定义（及生成它的 rewrite/plan 逻辑）对 dwd_fact_order 的诊断别名显式改读 rep_review_score_max（含定义文本断言：发布态定义必须含 rep_review_score_max 且诊断别名不得绑 rep_review_score）；补负向回归（发布态定义含该误绑即拒）；修复后重演练 F1/F2 并更新 journal/报告"
+  }
+ ],
+ "non_blocking_findings": [
+  "演练核验未包含『经 M4 视图的 DWD-vs-D04 诊断对比』——这正是本阻断未被演练暴露的原因；修复时应把该项加入 F1/F2 核验清单。",
+  "view 分类器已含 d07 物理引用集合一致教训（run4→run5 修复，F3 恢复 8 视图含 d07）——root 预警的表达式级变化仍建议在分类器中对 WHERE/JOIN 文本差异加白名单外拒绝（本版以物理引用集合+定义 SHA 处理，未见实际漏判案例）。",
+  "演练独立 state_dir 与生产 D06 目录共存策略、生产 CLI 包装、M4/KB 发布器联调归属：三项 open question 仍未决，属后续阶段。",
+  "报告视图 SHA 为 raw SHOW CREATE SHA（无归一化）——我首轮复算用归一化导致 9 项误报不一致，已按 raw 重算确认 9/9 相符；报告中可注明口径。"
+ ],
+ "limitations": [
+  "本审批不批准生产切换/激活；production_switch_plan 待审且受 BLOCK-1 影响。",
+  "M4/KB 发布器 gate/journal 联调、corpus/index 重绑定方式未演练（作者如实申报为后续阻断条件）。",
+  "基线沿用 DV-01/02 已核原件（SHA 引用）：DV-02 manifest/sidecar、DV-01 审批链在本轮 1876 清单与独立核验中确认未变。",
+  "写入仅 docs/implementation/reviews/DV-03-review-1.{json,md} 与 Temp/dv_review/DV-03/review1/**；只读 SQL/SHOW；未写库、未起停服务、未 commit、无凭据/PII 输出、未重放任何会写数据库的命令。"
+ ],
+ "fingerprints": {
+  "docs/implementation/DV-03/execution_report.json": "9c849445385c2ecfe24f31418ccaac71aa61f93ac647888b0de8dd482861dce5",
+  "docs/implementation/runtime/DV-03_stopped_manifest.json": "360ae56dccc23a5f7747715fc8aef0ca947833aec4ce9d1ed72a2d1ffe07ce39",
+  "docs/implementation/DV-03/production_switch_plan.json": "d59b9d05dee3c6d3984878a6b29d7d3c5e644983fb6cdd26238074f54b1f6a97",
+  "docs/implementation/DV-03/evidence_manifest.json": "b73ce78e356f0f0a55c1143e1d8f6cb8f8a5765ef794de833ca0e55ed4d58b35",
+  "etl/dwd_rep_d04/release_ext.py": "3051d314051e79d6daa4209aa6794202b658a5c10a41af984a604654842b0b4c",
+  "tests/etl/test_dv03_release_ext.py": "50a4f20fa037f2ae13e302ebca6102e8df2245c72611ac7560359bfc8b57d33e",
+  "Temp/dv_author/DV-03/rehearsal_env.py": "11f3a44e3a98108a95af863359988d9e7a7fa38e419adeceb1d0d20f7664f08c",
+  "Temp/dv_author/DV-03/final_chain.py": "eea8fd17eba4f986b8ad1f47b7c2f9454dd5bc02191e22dd5b531f2b482ab522",
+  "Temp/dv_author/DV-03/run3b_negative.py": "61a38c14bfc2c5a9d1ccfd7823da766181948bca665fe39f666da3f55a91ea82",
+  "docs/implementation/DV-03/rehearsal/state/release_gate.json": "c16e156f3f39a8853a090289c973eb9e4ad58ac4b5f36b6509794fa37f12092c",
+  "docs/implementation/DV-03/rehearsal/state/active_data_version.json": "56b5fa45d62276103b0754a973a7262b0a8f1bb36edc0d8d15f9fe6d67dc9048",
+  "docs/implementation/DV-03/rehearsal/state/release_journal.json": "14d4ebed67d56df432b909ecfd62a065219e76563cae6d37ccb9c58a1c4bad68",
+  "Temp/dv_root/DV-02_prebuild_live/live_ddl.json": "64d6b8e4075a1e1afbe600c73adcda5c594908e3ae4c7c86b8917ee3457ea271",
+  "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "docs/implementation/runtime/U3-04_root_adoption.json": "5fe1e8394008fb98f9f9e0ce8b62744d1251d48079c25991c5ea69c630819722",
+  "Temp/dv_review/DV-03/review1/independent_rehearsal_checks.py": "0a9e48e01facf622588e2d72986e0aaf8cc1c2644bae8a2bd07d8aa6255305cb",
+  "Temp/dv_review/DV-03/review1/independent_rehearsal_checks.json": "d9c7403239cfe51c44fc3a3710627ed3e51d389e06b5c66874b90071cc4857a4",
+  "Temp/dv_review/DV-03/review1/unittest_dv03.log": "e3f28519e048bfb64ea8c97e5eb4d5373642be3bd367b4bdd0e630f3a1891ef0"
+ }
+}

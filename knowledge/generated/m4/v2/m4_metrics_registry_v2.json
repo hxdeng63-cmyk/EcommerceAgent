@@ -1,0 +1,100 @@
+{
+ "registry_version": "m4-metrics-registry-v2",
+ "captured_at": "2026-12-04T12:59:40+08:00",
+ "m4_metrics_config_sha256": "0615401ab2a3714563c5ab1636f3e90ab56b91e5a1b8fbe706909322ea2ba4c8",
+ "base_contract_sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4",
+ "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+ "source_contract": "config/metrics/commerce_metrics_m4_v1.json（M4-02 冻结；引用 base 不改 base）",
+ "m4_index_version": "m4-index-not-loaded",
+ "metrics": [
+  {
+   "metric_id": "m16_order_bad_review_rate",
+   "spec_code": "M16",
+   "name_zh": "订单差评率（代表评分口径，M4 冻结契约）",
+   "unit": "ratio",
+   "precision": {
+    "rate": "client-side Decimal 原始计数高精度除法（rated>0 才计算）；4dp 仅便利列",
+    "counts": "int"
+   },
+   "additive": false,
+   "definition": "在指定合格订单群（eligible cohort）内：bad = 代表评分落在 1-2 的订单数；分母 = 该订单群内有有效代表评分（rep_review_score 非空，1-5）的订单数（rated）",
+   "endpoint": "commerce_dw.m4_v_order_scope（m4 应用只读账户；多类别经 commerce_dw.m4_v_category_member EXISTS）",
+   "inheritance": null,
+   "display_fields_required": [
+    "eligible_orders",
+    "rated_orders",
+    "unrated_orders",
+    "bad_1_2_orders"
+   ],
+   "cohort_rules": {
+    "eligible_base_m13": "delivered 且三日期有效（delivered/estimated/purchase 非空）且 delivered>=purchase 且无 m13 排除原因（继承 M13 合格定义）",
+    "delivered_valid": "delivered 口径（C02 族），与 m13_eligible 分列（两者相差 missing_delivered 边界）",
+    "all_orders": "不限状态的对照口径（C01）",
+    "single_category": "桥内 (order,category) 唯一，单类无 fanout",
+    "multi_category": "必须 EXISTS 集合去重（先去重），禁止 join 计数放大",
+    "window": "半开区间 [start, end)",
+    "low_n_rule": "任一比较组 rated<30 → exploratory 标记（项目规则），不得作为正式结论",
+    "causality": "late/on_time 比较是观察关联，非因果"
+   },
+   "late_on_time_display_rule": "取证范围内 late/on_time 两组必须各自显示全组订单数与 rated/unrated，不得把 rated 子群当全组混分母",
+   "empty_cohort_rule": "无成员 cohort → 全零 + rate=None（真实零月如实，不虚构样本）",
+   "forbidden": [
+    "不得用 MAX(score) 代替 D04 代表评分排序",
+    "不得把 M15 平均分当作差评率",
+    "不得把全评价行差评率混入订单差评率"
+   ],
+   "index_version_policy": null
+  },
+  {
+   "metric_id": "m13_delivery_late_rate_naturaldays",
+   "spec_code": "M13",
+   "name_zh": "送达自然日超时率（继承已批口径）",
+   "unit": "ratio",
+   "precision": "继承 base 契约",
+   "additive": false,
+   "definition": null,
+   "endpoint": "commerce_dw.m4_v_order_scope（M4 只读包装）",
+   "inheritance": "定义/排除原样继承 base（自然日超时；缺失/异常日期边界按当前批准定义：missing_actual/missing_estimated/时间异常排除并显示排除数）",
+   "display_fields_required": null,
+   "cohort_rules": null,
+   "late_on_time_display_rule": null,
+   "empty_cohort_rule": null,
+   "forbidden": null,
+   "index_version_policy": null
+  },
+  {
+   "metric_id": "m15_avg_representative_review_score",
+   "spec_code": "M15",
+   "name_zh": "代表评分均值（继承；交叉校验用，不是差评率）",
+   "unit": "score",
+   "precision": "4dp 便利列；原始计数优先",
+   "additive": null,
+   "definition": null,
+   "endpoint": "commerce_dw.m4_v_order_scope",
+   "inheritance": "原样继承 base；分母=有有效代表评分订单数",
+   "display_fields_required": null,
+   "cohort_rules": null,
+   "late_on_time_display_rule": null,
+   "empty_cohort_rule": null,
+   "forbidden": null,
+   "index_version_policy": null
+  },
+  {
+   "metric_id": "m4_review_evidence_readiness",
+   "spec_code": "M4-EV",
+   "name_zh": "评论证据索引就绪状态（M4 独立元数据空间）",
+   "unit": "flag",
+   "precision": null,
+   "additive": null,
+   "definition": "m4_review_index_map/m4_review_sanitized_text 由 operator 写入；本阶段为空表 → index_ready=false、text_ready=false，如实标注 NOT READY；G4 未放行，不得输出带评论证据的综合结论",
+   "endpoint": "commerce_dw.m4_v_review_evidence",
+   "inheritance": null,
+   "display_fields_required": null,
+   "cohort_rules": null,
+   "late_on_time_display_rule": null,
+   "empty_cohort_rule": null,
+   "forbidden": null,
+   "index_version_policy": "m4 index_version 独立列（本阶段 NULL），不冒称索引完成、不假装纳入 D6 DV"
+  }
+ ]
+}

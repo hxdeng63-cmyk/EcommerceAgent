@@ -1,0 +1,104 @@
+{
+ "item": "D06_lifecycle_release_cli_and_dq10_real_driver",
+ "generated_at": "2026-12-03T23:10:00+08:00",
+ "status": "ready_for_integration",
+ "executor": "independent native DSH pro（本回合独立实现者；与 turn43 原 pro 不同会话）",
+ "scope_note": "仅代码交付+隔离回归。真实发布/DQ10 两遍/9metric 实跑/G2 全部未执行、未宣称——由原 pro 下一回合按本文件集成后真实演练。",
+ "delivered_files": [
+  {"path": "etl/d06_release.py", "sha256": "10adbd79712b96432bef38b5c4d260818d705e5fb8551573ddd2c46c17b0a1e2", "bytes": 52052},
+  {"path": "etl/d06_dq10.py", "sha256": "302a0506d90ffc8b3da457208c5a86482391a5c1e9f8cf94e998accfce2f0315", "bytes": 25265},
+  {"path": "tests/etl/test_d06_lifecycle.py", "sha256": "787af807f576fe0b0c4803f0e4efff3a524bc0fd56642b5af6d5d7ce9e778c4f", "bytes": 48168},
+  {"path": "tests/etl/test_transport_security.py", "sha256": "f4c1050799109fc5e3b7ddf503b593ed254d0f0505ba83da6e75bdc5e9539dab", "bytes": 16189,
+   "change_scope": "仅 T11 发布 mock 段（API 兼容新语义）；其余 49 项传输安全回归未动"}
+ ],
+ "self_note": "本 json/md 自身不列入 deliverables（避免自引用失效 hash）",
+
+ "cli_contract": {
+  "release": {
+   "publish": "E:/python/code/MultiAgent/.venv/Scripts/python.exe -X utf8 etl/d06_release.py publish --manifest <data/warehouse_runs/<batch>/<run>/manifest.json> --results <docs/implementation/D06/d06_results.json> [--dq10-result <docs/implementation/D06/dq10_result.json>] [--state-dir <dir>] [--fail-after STEP --rehearsal]",
+   "fail_after_steps": ["gate_close", "journal_write", "view:dws_sales_monthly", "view:dws_logistics_monthly", "view:v_order_logistics", "view:ads_v_category_ranking", "graph_verify", "pointer_write", "gate_open"],
+   "fail_after_rule": "--fail-after 必须与 --rehearsal 成对，否则 exit 2；注入失败走真实 fail-closed 收敛路径（恢复旧定义/旧 pointer）",
+   "recover": "python -X utf8 etl/d06_release.py recover --direction rollback [--state-dir DIR]（默认）| recover --direction forward --manifest M --results R [--dq10-result P]（forward 必须重过全部门禁，缺参 exit 2）",
+   "rollback": "python -X utf8 etl/d06_release.py rollback [--state-dir DIR]（允许 journal=released 的发布后回退；先关入口再恢复）",
+   "status": "python -X utf8 etl/d06_release.py status [--state-dir DIR] [--live]（--live 附加实库依赖图只读检查）",
+   "exit_codes": {"0": "成功/收敛", "2": "拒绝（缺参/门禁未完成/校验失败/候选对象不符/状态矛盾/未知子命令）", "3": "半切换需 recover（journal switching/rollback_failed 或 status 发现）", "4": "执行失败（已 fail-closed 收敛；含演练注入）", "5": "恢复遇到 unknown 视图定义拒绝覆盖"}
+  },
+  "dq10": {
+   "run": "python -X utf8 etl/d06_dq10.py run --manifest <loader manifest.json> [--out <dq10_result.json>] [--merge-results <d06_results.json>]",
+   "snapshot": "python -X utf8 etl/d06_dq10.py snapshot --manifest M [--out P]（只快照不重跑）",
+   "protocol": "snapshot ODS9 → loader 重跑(--rounds 1 --schema <派生候选>；label 幂等 LAE→skip) → snapshot ODS9 比对 → transform --manifest 两遍 → 23 对象 SELECT * 全字段规范多重集摘要两两深比较 + 关键金额/指标块比对",
+   "exit_codes": {"0": "pass", "2": "拒绝（manifest 绑定/对象选择非恰 23）", "4": "驱动失败（loader/transform 非零或超时；重跑 manifest 复核失败）", "5": "内容比较不一致"}
+  }
+ },
+
+ "state_layout": {
+  "state_dir_default": "docs/implementation/D06",
+  "files": {
+   "release_gate.json": "入口 open/closed（先 closed 后 open；原子 temp+os.replace）",
+   "release_journal.json": "state ∈ switching/released/rolled_back/rollback_failed + 旧5视图完整 SHOW CREATE 定义+sha256 + 旧完整 pointer + 计划新定义 + steps_done（每步 DDL 成功后立即持久）",
+   "active_data_version.json": "active_data_version + physical_db + batch_id + released_at（全部视图切换且依赖图验证后才写）",
+   "dq10_result.json": "DQ10 独立实测结果（rows/content_sha256/columns_hashed 逐表 + key_metrics + loader_rerun 复核 + transform 两遍摘要）"
+  },
+  "d07_note": "D07 只读 client 按上述四文件消费 active 版本/物理库映射/发布状态；gate 表 d06_release_gate 仅 --gate-table 显式启用时创建（会新增主库对象→须登记 D05 指纹，默认关闭防指纹漂移误判）"
+ },
+
+ "gate_semantics": {
+  "publish_requires": [
+   "manifest 与当前 identity 全等：db/data_version/九源 sha/identity_inputs 逐键全等（identity_inputs 缺失键=旧代次 manifest 直接拒绝）",
+   "results.db/results.data_version 与派生一致",
+   "DQ01-07 逐项 ok is True（缺项逐条列出）",
+   "registry(config/metrics/commerce_metrics_v1.json)∩oracle_map(runtime/D06_D04_oracle_map.json) 的 9 个 metric_id：reconciliation[mid].match is True 且 doris 侧证据非 None 且 oracle 侧证据非 None（None==\"None\" 假通过显式拒绝——m10 陷阱防护）",
+   "DQ10：独立 dq10_result.json status=pass 且绑定一致；或 canonical results.dq10 pass 且绑定一致；两源冲突拒绝"
+  ],
+  "candidate_objects": "候选库 SHOW FULL TABLES 必须恰为 23 BASE TABLE（缺/多/探针/视图在候选→拒绝并列出）",
+  "target_rule": "仅接受派生 commerce_dw_cand_g[0-9a-f]{12}；commerce_dw 主库硬拒绝"
+ },
+
+ "view_switch_strategy": {
+  "switched_4": ["dws_sales_monthly→cand.dws_sales_monthly_v1", "dws_logistics_monthly→cand.dws_logistics_monthly_v1", "v_order_logistics→cand.dwd_fact_order", "ads_v_category_ranking→cand.bridge_order_category"],
+  "follow_1": "ads_v_sales_overview 定义引用主库视图 dws_sales_monthly（2026-12-03 实库 SHOW CREATE 采样证实）——定义不改，经传递依赖指向候选",
+  "post_condition": "5 视图传递解析终点必须全部 ∈ 同一候选库 23 物理表；拒绝残留主库物理表/探针/未批准库/非 internal catalog/环",
+  "parser": "按真实 Doris 5.7.99 SHOW CREATE VIEW 三段名 `internal`.`db`.`obj` 反引号格式解析（实库只读采样 2026-12-03T22:52+08:00，主库 29 BASE+5 VIEW、候选 23 BASE 证实）",
+  "pending_real_db": "CREATE OR REPLACE VIEW `commerce_dw`.`v` (列清单) AS SELECT 跨库 internal.cand 引用的真实可执行性与 SHOW CREATE 回读形态未实库验证——下一回合首步以 scratch 对象 smoke 确认（不冒称实测）"
+ },
+
+ "dq10_semantics": {
+  "content_digest": "SELECT * 全列流式读取；逐行 canonical（Decimal 定点无指数/日期 isoformat/NULL 显式/bytes hex）；行 sha 排序后整体 sha=多重集摘要（行序无关）；追溯字段 source_row_no/source_file/batch_id/review_key 一律参与",
+  "exempt_audit_list": "EXEMPT_AUDIT_COLUMNS 当前为空（23 表无运行时间戳列）；豁免必须逐表列名显式登记且业务/追溯列永不豁免（测试 Q18-Q20 证明豁免不掩盖业务变化）",
+  "loader_rerun": "subprocess 参数列表调项目 venv（零凭据入 argv）；复核 RUNS/<batch>/latest_run_id.txt 指向的重跑 manifest：batch_id/全 events ok/逐表 loaded_sum==source_logical_rows",
+  "transform_two_pass": "两遍均 --manifest 显式；退出码 0=其 DQ+recon 通过（其 dq10_pending 标记属预期接口，不算失败也不替代本实测）；非零→读 canonical 区分失败 DQ 清单如实报告",
+  "merge": "--merge-results 显式传入才原子并入 canonical d06_results.json 的 dq10 节点（含结果文件 sha256）；默认不写他人文件"
+ },
+
+ "tests": {
+  "lifecycle": {"command": "E:/python/code/MultiAgent/.venv/Scripts/python.exe -X utf8 tests/etl/test_d06_lifecycle.py", "result": "83/83 PASS", "output": "%TEMP%/d06_lifecycle_out.txt", "output_sha256": "82e3b25d0c9dbdacfde6ae622b1e118f0f5e352b3c94806e64d101195a62bfca", "isolations": "DB=FakeAdapter/FakeCursor 注入；subprocess=fake runner 注入；state 全在 Temp；RUNS 指针重定向 Temp；真实仓库仅只读 identity 派生+门禁权威文件"},
+  "transport": {"command": "E:/python/code/MultiAgent/.venv/Scripts/python.exe -X utf8 tests/etl/test_transport_security.py", "result": "53/53 PASS（49 原项未动 + T11a-d 新语义）", "output": "%TEMP%/d06_t_transport_out.txt", "output_sha256": "8e5db178bc50a10ccbdc478f79bc2b5548657a20c1e39550031405d9a413a849"},
+  "covered_proofs": [
+   "9metric 缺项/match=False/m10 None 陷阱/DQ fail/版本错/dq10 pending/绑定不一致逐项拒绝（C2-C9）",
+   "发布 happy：4 DDL 顺序+依赖图+pointer 最后写+gate open+ads 定义不动（D1-D10）",
+   "首发部分失败 closed 且不冒充 old active（E1-E5）；旧 active 部分切换完全回退（E6-E9）",
+   "恢复真实读磁盘 journal（篡改旧定义后按磁盘执行，F2-F3）；unknown 定义拒绝覆盖（F4）；恢复 DDL 失败保持 closed 可重试收敛（F5-F6）",
+   "混代依赖图/探针/他库/环拒绝（G3-G6）；候选缺表/探针/视图拒绝（G7-G9）；半切换 publish 阻断+状态矛盾 status 2+recover gate=open 拒绝（H2-H6）",
+   "DQ10 驱动命令真实构造/零凭据 argv/固定超时（Q5-Q10）；23 表 rows+hash（Q11）；同 count 业务变检出（Q13）；loader 重跑 ODS 变检出（Q14）；transform 非零如实报告（Q15）；重跑 manifest 坏事件/行数不符失败（Q16-Q17）；豁免列不掩盖业务变化（Q18-Q20）；多重集行序无关（Q21）",
+   "现状真实 d06_results 只读门禁演练：如实拒绝（I1——缺失 9metric 对账+DQ10 pending，绝不假 PASS）"
+  ]
+ },
+
+ "integration_interfaces_for_original_pro": [
+  {"id": "IF1", "need": "transform 侧 m10 无 doris_for 分支 → reconciliation[m10] doris=None，且 oracle_map m10 的 mysql json_path ($.key_rows（...）) 含中文注解不可被 jp() 解析 → None==\"None\" 假 match=True。本发布门禁已按证据缺失拒绝。需要 transform（非本所有权）产出 m10 真实 Doris 实测结构（mom/comparable/comparable_chain 对齐 m10_policy_v2）或以结构化 subreport 声明 m10 由发布器旁路核验", "owner": "transform/原 pro"},
+  {"id": "IF2", "need": "oracle_map m01_monthly 的 json_path \"$.v1.m01_monthly_goods_revenue_delivered_brl[0..22]（ym/goods_revenue_brl/orders）\" 中 \"[0..22]（...）\" 非 jp() 可解析 → 解析出 None 后 transform 走 Decimal(\"None\") 分支预计 InvalidOperation 崩溃（该 9-metric 对账路径 turn43 未实跑过）。冻结重载后 transform 首跑即会触达——需 transform 侧修复 json_path 解析或 omap 侧给机器可读路径", "owner": "transform/oracle_map 持有人；本回合不改 transform（所有权受限）"},
+  {"id": "IF3", "need": "release/dq10 的 bind_manifest 强制 identity_inputs 逐键全等（比 transform 的交集校验严）——冻结重载必须用本回合冻结后的 loader（其 manifest 自带 identity_inputs）；旧代次 manifest 会被拒（列出缺失键）", "owner": "原 pro（冻结重载流程）"},
+  {"id": "IF4", "need": "本回合改动 release/dq10 语义 hash → data_version 变化 → 需按冻结代码重载新代次候选 DB（commerce_dw_cand_g{新 dv12}）后方可真实演练；现 cand_g35c6cd8290a4 之后亦会随冻结再变", "owner": "原 pro"},
+  {"id": "IF5", "need": "DQ10 --merge-results 写 canonical dq10 节点（原子）；发布门禁接受独立 dq10_result.json 或 canonical pass（冲突拒绝）——集成时原 pro 决定合并时机", "owner": "原 pro"},
+  {"id": "IF6", "need": "--gate-table 默认关闭；如启用会在主库新建 d06_release_gate 对象→必须按 D05 指纹漂移登记（readonly design §8 纪律）", "owner": "原 pro/root"}
+ ],
+
+ "not_executed_not_claimed": [
+  "真实 publish/recover/rollback/半切换恢复演练（含 scratch smoke CREATE OR REPLACE VIEW 跨库语法确认）",
+  "真实 DQ10 loader 重跑+transform 两遍（1,550,922 行级）",
+  "9 metric 对账实跑（IF1/IF2 待 transform 侧接口）",
+  "geo Decimal 多重集终验/RSS 采样/最终单一 d06_results+execution_report",
+  "G2/D06 审批——明确未通过未宣称"
+ ],
+ "boundary": "未改 loader/transform/identity/原 CSV/warehouse 模型/D01-D05 批准件/reviews/global/HANDOFF/模型绑定；transport 测试仅 T11 段；测试全程无真实 Doris 写入/真实 StreamLoad/真实 loader-transform 执行；凭据零读取零打印（仅测试内进程内 fake）；未派子代理"
+}

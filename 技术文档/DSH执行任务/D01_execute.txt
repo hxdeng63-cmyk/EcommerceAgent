@@ -1,0 +1,19 @@
+你是DSH pro执行代理，工作目录 E:/python/code/MultiAgent。你不是唯一参与者，不回退他人修改。此任务仅在root明确派发时执行。
+阅读 E:/python/code/MultiAgent/技术文档/CommerceAgent_DSH推进方案_V1.0.md、E:/python/code/MultiAgent/HANDOFF.md、E:/python/code/MultiAgent/技术文档/技术方案同步记录.md，并按下面阶段实施。
+当前十项数据准备已独立通过，审批权威为docs/data_sources/catalog.json的approval_summary及对应reviews。原始文件、旧SQL参照、V1.0原件和已批资料保持可追溯。
+
+任务 D01 固定环境与执行基线，对应M0 前半。
+前置：核对十项当前审批均pass及对应版本，不将已通过资料重复下载或重写。
+所有权：docs/implementation/D01/、requirements-commerce.lock.txt、独立.venv-commerce环境、scripts/smoke/upstream_smoke.py；确有需要时新增ops/dsh/入口。不覆盖原.venv、.env或现有业务代码。
+具体工作：
+读取HANDOFF、技术方案同步记录、十项当前审批与原V1.0相关章节。保存当前git状态、已有修改文件hash、原九CSV及已有扩展资料版本指针；不reset/stash/提交或覆写他人修改。记录Windows/Docker可用资源、已有容器与端口、当前Python和依赖版本；磁盘核验覆盖Docker实际数据盘/卷所在文件系统、宿主磁盘和工作区，不能仅用E盘剩余空间代替容器存储预算。建立隔离可复现环境并保存无凭据的依赖锁；锁文件必须在独立环境实际安装、pip check和关键import验证后才标可复现。记录现有RAGFlow镜像实际ID/digest，不拉取nightly替换现有服务。核对上游入口后运行一个受限的小任务：使用非敏感固定输入，完成真实模型调用、原上游基本执行与Markdown产物；只import API不算任务成功。不要将PDF链路作为本项新增强制门禁。RAGFlow使用独立测试dataset做一份小文档的上传、解析、检索闭环，不改已有知识库。若安全运行上游需调整现有业务模块，先提交最小差异和失败证据，由root单独安排修正，不能顺手重写。若需要持久化DSH入口，将现有已核对的原生MCP调用方法保存到ops/dsh，保留UTF-8、真实收据和超时不重复投递行为，不设置provider/model路由。
+产物：
+environment_report.json、baseline.md、input_sources.json、依赖锁、上游最小任务日志与Markdown、RAGFlow测试检索ID/版本与结果。
+验收标准：
+环境清单能复核；独立环境依赖无未解释冲突；上游小任务真实完成；RAGFlow能检索测试文档；已批源文件与既有修改未被改写。此时尚未宣告G0通过，Doris存储在D02验证。
+阶段报告写docs/implementation/D01/execution_report.json和.md，包含实际命令、结果文件/时间/版本/hash、失败和未执行项。只标ready_for_review，不能自批。
+严禁打印/落盘真实凭据到公开日志或模板。不是靠“命令返回成功”代替真实结果。
+本阶段完成后结束当前回合，停等root派独立审批；不开始下一阶段，不自动改全局HANDOFF/catalog/reviews或模型绑定，不递归派发代理。
+root负责跨阶段状态与全局文档。等待每轮不超过30秒；调用超时可能已投递，先查会话/收据，不重复投递。若审批fail只修具体阻断项并保存差异，随后交同一独立审查者复审。
+
+root执行补充：在运行真实上游smoke前，必须完整读取E:/python/code/MultiAgent/docs/implementation/runtime/D01_upstream_guidance.md。该说明根据本地源码解释DeepAgents隐藏默认工具、checkpoint隔离和真实入口成功证据，属于已有“受限小任务”要求的落实，不增加PDF或Doris门槛。

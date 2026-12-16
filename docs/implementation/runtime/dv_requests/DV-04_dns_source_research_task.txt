@@ -1,0 +1,11 @@
+继续同一原生 DSH-pro，预期actual5。现在停止任何进一步现场试配，本轮为【有官方源码/文档依据的只读研究与可审修复设计】，不是新一轮盲试。保留revision6及199冻结原件、应用源码、Doris、KB、全部运行态不变；不得重启任何服务（本轮一次Mihomo重启已用且无效，不再重复）。研究材料/脚本仅Temp/dv_author/DV-04/revision7/**，报告docs/implementation/DV-04/revision7/execution_report.json/.md。你与他人共享仓库，不回滚他人变更。
+
+问题：v1.19.15当前Mihomo配置在DNS监听器路径将api.siliconflow.cn解析为公网，但容器→Docker原生127.0.0.11→宿主TUN劫持路径仍fake-ip；按域filter+policy已写入运行时和持久Merge，重载/一次内核重启均无效。容器DNS绕行会破坏内部服务，已撤回；当前hosts仅本域47.83.139.152临时映射。不要把『版本级缺陷』或『必须升级』当已证事实：排除配置/API使用错误需源码证据。
+
+1. 用官方版本标签/对应提交的Mihomo源码与官方DNS/TUN文档（互联网查询由你负责，记录准确URL/版本/获取时间/相关最小片段与内容hash，不用无来源记忆）追踪：TUN DNS hijack handler、默认resolver与hostmapper/fakeip-filter初始化、enhanced-mode/enable/listen/fake-ip-filter-mode/nameserver-policy在当前配置省略时的默认值及两路径使用条件。只摘必要片段，不复制整站。实际二进制版本/编译标识用只读/version或现有证据核对。必须分开『实测现象』『源码直接支持』『仍是推断』。
+2. 检查当前实际生效配置来源与Merge结构是否正确（例如字段所在层级、配置生效的enable默认、重启时是否读同份文件、持久生成源、重复YAML键、API命中同一内核）。只读获取非敏感字段，不输出完整含凭据配置。排除先前仅改yaml但某字段未被消费/错误层级造成假象。
+3. 核查api.siliconflow.cn的实际CNAME链、真实DNS qname/响应是否含未纳入filter/policy的canonical别名，按源码判据分析精确别名或匹配表达式是否才是最小修复。不得先行扩大到全部域名/禁用SSRF/关闭全局fake-ip；若有明确按域修复，生成精确字段差异、配置语法校验稿、备份/单次热加载/无ALB条目下实际KB+M4及对照域/内部DNS验收方案，当前只设计不应用。
+4. 如最终确需跨域DNS行为或升级/重建依赖，列一条推荐路径及精确范围、当前配置→目标字段、是否涉及RAGFlow/Docker/宿主服务重启、预计连接影响、回退路径和源码/文档支持。不推荐没有证据的『修复版本』；不提供几条泛泛选项让用户重新设计。优先最小且可逆、只影响项目依赖的方案。
+
+复用53测试/双绑定与真实回落检索，不重跑；不用新建基础设施绕过原问题。报告真实session/provider/model/actual_turn5、ready_for_review、blocking_findings、source_evidence与可审动作。最后清单逐项hash核对后停写，root据有证方案决定下一步，不发散试验。
+docs/implementation/runtime/DV-04_revision6_stopped/manifest.json SHA256=3f25f50caea91e572be6ce6e658f3f567ab413cfd125bb18ae873be5e17941f5

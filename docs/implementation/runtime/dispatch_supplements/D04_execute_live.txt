@@ -1,0 +1,20 @@
+root衔接：先读D03当前已批规范九表manifest、月份覆盖和异常裁决。按V1.0第7章及DS08真实注册表区分运营口径与历史编号。旧M01 delivered并不必然等于有有效明细的V1.0 M02，旧M05仅要求两个日期非空，DS10物流还限制有代表评分，均不可无说明充当新M13。代表评价并列用DS02 review_key，显式NULL排序；旧review_id排序差异需计算。月份作相邻自然月JOIN，缺月不可被LAG跳过；历史24期窗口须核对月键集合、尾端稀疏与前后边界，不仅按存在日期或zip截断逐行对比。按分精确对账Decimal/DECIMAL，末端应用注册精度。先重跑旧SQL作为控制，再执行新版实际SQL/独立源计算；旧快照不可覆写。
+
+你是DSH pro执行代理，工作目录 E:/python/code/MultiAgent。你不是唯一参与者，不回退他人修改。此任务仅在root明确派发时执行。
+阅读 E:/python/code/MultiAgent/技术文档/CommerceAgent_DSH推进方案_V1.0.md、E:/python/code/MultiAgent/HANDOFF.md、E:/python/code/MultiAgent/技术文档/技术方案同步记录.md，并按下面阶段实施。
+当前十项数据准备已独立通过，审批权威为docs/data_sources/catalog.json的approval_summary及对应reviews。原始文件、旧SQL参照、V1.0原件和已批资料保持可追溯。
+
+任务 D04 统一指标与清洗契约，对应M1 语义基线与 G1。
+前置：D03的独立审批JSON顶层pass、当前版本hash相符、执行与审批回合已结束；否则停止依赖工作并报告。
+所有权：config/metrics/、services/metrics_registry.py、warehouse/sql/reference_mysql/、tests/metrics/、docs/implementation/D04/、knowledge/generated/；不覆写DS08旧基线。
+具体工作：
+以V1.0第7章业务定义为目标，建立commerce_metrics_v1命名空间的指标注册表与生成文档。DS08旧编号并不等同V1.0：旧M01_delivered_orders是交付订单数，而V1.0 M01是商品销售额；保留legacy_mysql_validation_v0并写显式业务映射，禁止仅按编号对齐或覆盖旧快照。至少覆盖商品金额、有效订单量、客单价、月度金额及可比环比、配送超时、代表订单评分与全记录评分的粒度区别。记录source_tables实际依赖而非null、日期字段、状态、has_items、自然日规则、单位/精度、分子分母、未知类别、缺失及排除规则、可加性、观察月份与data_version。代表评分采用完整确定性排序，核对DS08的review_id并列规则与V1.0/source review_key规则差异，给受影响订单/指标差异，不静默替换。用实际MySQL只读SQL和源文件独立计算建立参照结果；同定义才要求一致，过滤或排序改动则保存差异和理由。修复旧基线source_tables空字段、自引用/重复清单等问题应体现在新版本，旧已批文件留作历史。不得编造成本/库存/曝光/退款指标。
+产物：
+版本化指标注册表、旧新编号/口径映射、清洗契约、MySQL只读参照SQL/真实结果、差异报告、自动生成指标文档。
+验收标准：
+核心指标每项都有可执行定义及真实结果；数量和金额对账成立；口径变化有定量说明；完整月份与评价排序无隐式假设；结合D03粒度/字典确定后通过G1。
+阶段报告写docs/implementation/D04/execution_report.json和.md，包含实际命令、结果文件/时间/版本/hash、失败和未执行项。只标ready_for_review，不能自批。
+严禁打印/落盘真实凭据到公开日志或模板。不是靠“命令返回成功”代替真实结果。
+本阶段完成后结束当前回合，停等root派独立审批；不开始下一阶段，不自动改全局HANDOFF/catalog/reviews或模型绑定，不递归派发代理。
+root负责跨阶段状态与全局文档。等待每轮不超过30秒；调用超时可能已投递，先查会话/收据，不重复投递。若审批fail只修具体阻断项并保存差异，随后交同一独立审查者复审。
+D03-review-2 传递的非阻断建议：shipping_limit_date 应按本订单购买日期测滞后，而非只看全样本MAX；独立观察到大于30天239行、中位6天、最大1056天。30天仅诊断阈值，不自动等于无效业务，清洗契约须写实际用途；通用M13用实际/预计送达自然日，不能混用shipping_limit_date。产品尺寸类各2行缺失保留NULL与质量标志，不据此虚构维度或删除有效销售。D03已批产物不改写；任何新增裁决在D04版本记录。

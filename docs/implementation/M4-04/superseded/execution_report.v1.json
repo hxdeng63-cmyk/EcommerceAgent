@@ -1,0 +1,406 @@
+{
+ "stage": "M4-04 候选约束索引与检索",
+ "report_version": 1,
+ "generated_at": "2026-12-04T15:01:25+08:00",
+ "executor": {
+  "role": "原生 DSH pro 执行者（04 为同会话续办 turn2；非新 job、非旧 c84）",
+  "identity_source": "docs/implementation/runtime/M4-03_pro_dispatch.json（origin 收据；session 沿用）",
+  "dispatch": {
+   "origin_id": "hub-2-mx8hm9eq",
+   "session_id": "session-da2c37a1-8b36-4e57-91d3-f82b45f0edfc",
+   "tier": "pro",
+   "model": "glm-5.3-flash",
+   "provider": "yijing",
+   "origin_started_at": "2026-12-04T04:32:28.706Z"
+  }
+ },
+ "ready_for_review": true,
+ "review_status": "awaiting root 派不同会话 flash 独立审批（04 独立审当前实现并将 03 遗留 NB01-03 关闭情况写入）；NOT self-approved；不自开 M4-05",
+ "nb_closure": {
+  "NB01": {
+   "status": "closed_in_04",
+   "how": "services/review_index.load_verified_corpus()：消费者逐行强制比对 text_data_version/sanitized_version/§sha256(sanitized_text) 与已批 corpus manifest（575822ec…）；建库/检索每次实例化都执行；负控=单元+探针（错版/漂移 fail-closed 判据由 03-review R4-04 证明有效并沿用）；负控操作全部用隔离副本/替身，未改已批 800 正文"
+  },
+  "NB02": {
+   "status": "closed_in_04",
+   "how": "services/m4_release.verify_archived_manifest()：读侧实读归档 manifest 字节→实算 SHA256==pointer.manifest_sha256；文件名前缀==corpus_version[:8]；归档 corpus_version==pointer；identity 内容 hash 自证；missing/corrupt/drift/路径逃逸一律拒"
+  },
+  "NB03": {
+   "status": "closed_in_04",
+   "how": "读取协议强绑定 corpus_version：pointer 单点漂移同时破坏文件名绑定/内容互核/identity 自证三链必拒；新 gate 携带 bound_corpus_version（04 index gate 自出生即绑）；03 legacy gate（无该字段）按存在才校验并经归档链兜底（单测 test_gate_legacy_without_binding_still_selfproved）"
+  },
+  "NB04_07": {
+   "status": "kept_with_batch_boundaries",
+   "how": "NB04 本批 0 PII 行如实（不称脱敏承压）；NB05 首跑实录按 run 快照保留+本次 run1 记录覆写偏差如实披露（见 deviations）；NB06 不重跑过期 02 verify 探针（自有回归覆盖旧视图/授权面）；NB07 业务索引一评一 doc 结构断言 + 映射唯一性强制（test/probe ONE_KEY_PER_DOC）"
+  }
+ },
+ "predecessor": {
+  "m4_03": "M4-03-review-1 独立 pass（0 blocking/7 non_blocking）；corpus_version=9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f；manifest sha=575822ec…f6ad",
+  "route": "01 已核准路线 route_A（doc 级 document_ids 硬过滤，正负探针已证）；metadata_condition 不用（inconclusive）；reranker 未配置不用；embedding=BAAI/bge-m3@yijd@SILICONFLOW 观测维度 1024"
+ },
+ "deliverables": {
+  "new_modules": {
+   "services/review_index.py": {
+    "path": "E:\\python\\code\\MultiAgent\\services\\review_index.py",
+    "sha256": "9a160faf2f99faebd5abd0ecf907a87e7e22b3e3ccac39eab0f71bc0add9f1ce",
+    "bytes": 12567
+   },
+   "services/review_retrieval.py": {
+    "path": "E:\\python\\code\\MultiAgent\\services\\review_retrieval.py",
+    "sha256": "8bbb2beb0380ae004e6092726ca652e3df60bbc9d80e2a6d87019f0daf4b016f",
+    "bytes": 13870
+   },
+   "scripts/indexing/m4_build_index.py": {
+    "path": "E:\\python\\code\\MultiAgent\\scripts\\indexing\\m4_build_index.py",
+    "sha256": "4560c1a4621f91d3bffc42c66118b7877f0a3b093119e85dfceab5bf687eb7e5",
+    "bytes": 27783
+   },
+   "scripts/indexing/m4_retrieval_probes.py": {
+    "path": "E:\\python\\code\\MultiAgent\\scripts\\indexing\\m4_retrieval_probes.py",
+    "sha256": "5849d91510737be2eef1b4a06b7d33c50df1d4c4cef7bcbb944fe3f6bd5ebf44",
+    "bytes": 11829
+   },
+   "scripts/indexing/m4_es_dim_probe.py": {
+    "path": "E:\\python\\code\\MultiAgent\\scripts\\indexing\\m4_es_dim_probe.py",
+    "sha256": "c434390856dc284c76dca5a04b65c64d0e28f579ae02e58ab2004d35f78a0ae4",
+    "bytes": 6297
+   }
+  },
+  "upgraded_with_archive": {
+   "services/m4_release.py": {
+    "path": "E:\\python\\code\\MultiAgent\\services\\m4_release.py",
+    "sha256": "cd675d3600fc8e3dd51f9259ccd7074392e77f3d5fb55761111aa931a4cd9426",
+    "bytes": 20227
+   },
+   "tests/m4/test_corpus_release.py": {
+    "path": "E:\\python\\code\\MultiAgent\\tests\\m4\\test_corpus_release.py",
+    "sha256": "df5e0e3d37764d60060a7b9adc3f12d9b644aafcf5faa6559a76762976bb674f",
+    "bytes": 11452
+   },
+   "record": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-04\\m4_release_upgrade_record.json",
+    "sha256": "6861173fbe8d785af11e40d1f981876552e4d406cfa7c6d92521cbb935e6b7a8",
+    "bytes": 5101
+   },
+   "archive_index": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-04\\superseded_M4-03\\superseded_index.json",
+    "sha256": "311d5017ce2c258b8abee9c57443739057412d43e9af30fcd5322931b5df4a2c",
+    "bytes": 858
+   },
+   "note": "原字节逐件归档并校 SHA 等于 03 review 绑定值；接口兼容（既有调用面/03 已发布状态读侧实测可读）；不倒写 03 报告/review"
+  },
+  "tests": {
+   "test_retrieval_mapping.py": "d250e2979805088d23eda680235de0ae460048311fcb596f4842533e4538d6fd",
+   "test_retrieval_release.py": "1a6e114458bb6e229240a46bf69d1d0e0a0e88a5e68b343a6f85f9812509fe55"
+  },
+  "index_manifest_frozen": {
+   "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\manifests\\index__b80e9cc0.json",
+   "sha256": "daf24bbc79b8b4ed525721f450eade008ca9b797c4e667b9c27a6355394762fc",
+   "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+   "identity_frozen_before_build": true,
+   "identity_in": [
+    "corpus_version",
+    "corpus_manifest_sha256",
+    "d6 dv/db",
+    "embedding model id+观测维度",
+    "chunk 模板版本/规格",
+    "dataset 命名空间",
+    "expected_doc_count"
+   ],
+   "identity_out": [
+    "run_id/墙钟/输出路径/pointer 值/后生成 dataset-doc-chunk ID/query-policy"
+   ]
+  },
+  "binding_manifest_post_generated": {
+   "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\binding\\index__b80e9cc0.binding.json",
+   "sha256": "57ab2c07305f604a5bc7bfdbe92cdaef7a7423e898e32353b0b1c3b1158d3b73",
+   "ragflow_dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+   "doc_id_map_sha256": "a530e2b35848a4feffd2683905ae0739780dfd7813d77be970701063d96a6089",
+   "doc_count": 800,
+   "chunk_count": 800,
+   "note": "真实 dataset/doc/chunk ID 只进后生成 binding，不进建库前 identity（无循环）"
+  }
+ },
+ "index_build": {
+  "dataset": {
+   "name": "m4_review_corpus_v1",
+   "id": "162c16d3d4de4b49b5b2ac6491170773",
+   "embedding_model": "BAAI/bge-m3@yijd@SILICONFLOW",
+   "namespace": "独立业务命名空间；M4-01 probe dataset 保持 2doc/3chunk 未触碰（check 实测）",
+   "probe_kb": [
+    {
+     "name": "m4_01_capability_probe_20261204",
+     "document_count": 2,
+     "chunk_count": 3
+    }
+   ]
+  },
+  "documents": 800,
+  "logical_chunks": 800,
+  "one_review_one_doc_one_chunk": true,
+  "es_dim_probe": {
+   "file": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-04\\m4_es_dim_probe.json",
+    "sha256": "b5175302595b6639c284ab5ac15238dd0f19a246303765300da9e89d86f455b9",
+    "bytes": 713
+   },
+   "all_ok": true,
+   "vector_field": "q_1024_vec",
+   "vector_length": 1024,
+   "expected": 1024
+  },
+  "es_mapping_dims": {
+   "q_1024_vec": {
+    "dims": 1024,
+    "similarity": "cosine"
+   }
+  },
+  "release_state": {
+   "pointer": {
+    "release_seq": 2,
+    "state": "released",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+    "binding_sha256": "57ab2c07305f604a5bc7bfdbe92cdaef7a7423e898e32353b0b1c3b1158d3b73",
+    "manifest_sha256": "daf24bbc79b8b4ed525721f450eade008ca9b797c4e667b9c27a6355394762fc",
+    "expected_counts": {
+     "index_map_rows": 800,
+     "document_count": 800,
+     "dataset_chunk_count": 800
+    }
+   },
+   "gate": {
+    "gate_state": "open",
+    "bound_release_seq": 2,
+    "bound_corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+    "bound_manifest_sha256": "daf24bbc79b8b4ed525721f450eade008ca9b797c4e667b9c27a6355394762fc"
+   },
+   "journal": {
+    "state": "released"
+   },
+   "files": {
+    "index_pointer": {
+     "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\index_pointer.json",
+     "sha256": "1dd2efcd2bcba47293c0b4ed420a7903ab7cc7f727c7e1235705b13913c284f1",
+     "bytes": 801
+    },
+    "index_gate": {
+     "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\index_gate.json",
+     "sha256": "a7cc5b5cbcb3730f06a844328b64cf98e29ce3aaa01d1ec7940b0030e04351ce",
+     "bytes": 412
+    },
+    "index_journal": {
+     "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\index_journal.json",
+     "sha256": "a302b84feb393b588b98d7540755a8dec311685d473691c3e70885edb30a7c49",
+     "bytes": 326
+    },
+    "index_manifest_archive": {
+     "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\manifests\\index__b80e9cc0.json",
+     "sha256": "daf24bbc79b8b4ed525721f450eade008ca9b797c4e667b9c27a6355394762fc"
+    }
+   },
+   "protocol": "gate=closed→identity 冻结归档→写前备份→journal=switching（读者拒）→DELETE+INSERT 受控替换（禁止追加）→operator 审计→pointer(seq 单调)→journal 收口互核→gate=open(绑定 corpus_version+manifest+seq+d6)→journal=released；失败路径=gate 保持 closed+恢复备份",
+   "controlled_snapshot_audit": {
+    "rows": 800,
+    "dup_rows": 0,
+    "distinct_index_version": 1,
+    "distinct_data_version": 1,
+    "null_id_rows": 0,
+    "binding_crosscheck": "index_map 行与 binding manifest 逐键一致（mapping 装载校验）",
+    "doris_delete_rowcount_note": "Doris DELETE rowcount 返回 0（非权威计数）；终态全表审计（800/唯一/单版本）为权威证明"
+   }
+  },
+  "build_record": {
+   "file": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-04\\m4_index_build.json",
+    "sha256": "9d6d9b6b099253150be3721815fec32347af35413440668b555f1c9ab84acc0d",
+    "bytes": 2425
+   },
+   "outcome": {
+    "status": "released",
+    "release_seq": 2,
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "expected_counts": {
+     "index_map_rows": 800,
+     "document_count": 800,
+     "dataset_chunk_count": 800
+    }
+   },
+   "reconcile_idempotent_run": {
+    "kept": 800,
+    "added": 0,
+    "stray_deleted": 0,
+    "to_upload": 0,
+    "meaning": "重跑 0 上传/0 追加/0 残留删除/800 复用同 chunk → 幂等实证"
+   },
+   "run_history": {
+    "run1": {
+     "release_seq": 1,
+     "summary_recorded_in_session": true,
+     "audit_sha256_at_completion": "aba377bacb221deda372f98f2cfbad2630535fc3feb1de786b4743bcd320c61c",
+     "note": "run1 完成实录文件被 run2 同文件覆写（快照复制晚于覆写）——如实披露；run1 事实由 pointer seq 历史与 backups/index-00000001 空表快照佐证"
+    },
+    "run2": {
+     "release_seq": 2,
+     "file": {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-04\\m4_index_build.json",
+      "sha256": "9d6d9b6b099253150be3721815fec32347af35413440668b555f1c9ab84acc0d",
+      "bytes": 2425
+     }
+    }
+   },
+   "backups": {
+    "index_00000001": {
+     "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\backups\\index-00000001\\backup_manifest.json",
+     "sha256": "5f130b50b76cf0f2146874c06408be578df9ee99e3f6517c8fd3e1656ce9f9c5",
+     "bytes": 213
+    },
+    "index_00000002": {
+     "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\backups\\index-00000002\\backup_manifest.json",
+     "sha256": "2f596f90c67634deb4c0f087fcc1bbea13ddaaff1f95d218ff0c335651517efd",
+     "bytes": 215
+    }
+   }
+  }
+ },
+ "retrieval": {
+  "implementation": "services/review_retrieval.py：候选（02 受控 SQL 白名单视图+参数正则）→ 映射过滤（v2 可信 index_map，禁发空 document_ids）→ 候选内语义检索（route A document_ids）→ 逐 chunk 回核（doc/chunk ∈ 可信映射、头行解析、正文 sha==manifest、∈候选集；越界=整体 fail-closed）→ 前后 D6+corpus+index 三方快照全等才提交",
+  "no_global_topk_intersect": "候选外高相似干扰存在时（G4），若为全库 TopK 后相交，top_k=5 窗口内候选证据将缺失或越界触发 fail-closed；实测证据全在候选内且非空",
+  "probes": {
+   "file": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-04\\m4_retrieval_probes.json",
+    "sha256": "08ed4536a89aa5d3ebe8a7ece957c0e3853bb7b710ee6e4cb8365202d2849d60",
+    "bytes": 8189
+   },
+   "all_ok": true,
+   "P1_zh": true,
+   "P1_pt": true,
+   "G4_counterexample": {
+    "ok": true,
+    "candidates_on_time": 614,
+    "doc_filter_count": 614,
+    "interference_late_outside_candidates": 102,
+    "evidence_all_inside_candidates": true,
+    "evidence_nonempty": true
+   },
+   "N3_shortcircuit": true,
+   "N2_invalid_doc_ids_returned": 0,
+   "N1_empty_list_boundary": {
+    "returned_chunks": 5,
+    "returned_in_real_docs": true
+   },
+   "DRIFT_refused_code": "INDEX_NOT_ACTIVE",
+   "DUP_dedup": true,
+   "candidate_coverage_batch_scope": {
+    "category_single": 71,
+    "category_multi": 132,
+    "purchase_ym": 53,
+    "delivered_only": 716,
+    "window": 53
+   },
+   "injection_hits_in_batch": 0,
+   "one_key_per_doc": true
+  },
+  "coverage_statement": "覆盖率仅候选∩已索引批次范围；结论只称已索引候选范围 TopK；不冒称全局/全库 TopK；不用 BM25/FTS 冒称中葡语义（term_similarity 分列）",
+  "content_discipline": "正文只作证据数据（来源/版本/hash 随附）；探针产物零评论正文落盘（仅 ID/相似度/hash 前缀）；不把 chunk 正文交给任何 LLM；不输出业务综合结论"
+ },
+ "tests": {
+  "suite": "tests/m4 全套：既有 22+03 corpus 40 + 04 新增 retrieval 21 = 83",
+  "result": "83/83 OK"
+ },
+ "executed_real_commands": [
+  {
+   "cmd": "pwsh ok + 归档 03 原字节（2 件 SHA==03 review 绑定值）",
+   "exit_code": 0
+  },
+  {
+   "cmd": "py_compile 全部新模块 + unittest discover tests/m4",
+   "exit_code": "83/83 OK（初跑 5F+10E 为测试 fixture 未按自证链供给归档 → 修正测试后全绿；生产代码同期含 NB01-03 新增判据）"
+  },
+  {
+   "cmd": "m4_build_index.py --freeze",
+   "exit_code": "首跑 exit1（升级后读侧 POINTER_VERSION 校验未兼容 03 版本串）→ 修 POINTER_VERSIONS_OK → exit0；index_version=b80e9cc0…（NB01 逐行消费 800/800 通过）"
+  },
+  {
+   "cmd": "m4_corpus_verify.py --run（兼容回归）",
+   "exit_code": 0,
+   "deviation": "该 03 脚本原地覆写 docs/implementation/M4-03/m4_corpus_verify.json（已披露，见 deviations）"
+  },
+  {
+   "cmd": "m4_build_index.py --build（run1）",
+   "exit_code": "第1次 exit7（identity records 无正文字段 → 改用 NB01 校验行文本）；第2次 exit6（PARSE_TIMEOUT 720s 上限不足，558 pending）→ 提高上限+只触发未启动文档；第3次 exit7（RUNNING 文档重复触发被服务端拒绝 → 改逐文档安全触发，RUNNING 错误归类跳过）；第4次 exit7（嵌入服务瞬断 EOF，799/800）→ add_chunk 有界重试(3次/2s/5s)；第5次 exit0 released seq=1"
+  },
+  {
+   "cmd": "m4_build_index.py --check + m4_es_dim_probe.py --run",
+   "exit_code": "check exit0（800/800+probe 2/3）；ES 探针 3 次迭代（容器名/认证/trust_env 位置）→ exit0（q_1024_vec dims=1024 cosine；业务 chunk 存储向量 len=1024）"
+  },
+  {
+   "cmd": "m4_retrieval_probes.py --run",
+   "exit_code": 0,
+   "all_ok": true
+  },
+  {
+   "cmd": "m4_build_index.py --build（run2 幂等证明）",
+   "exit_code": 0,
+   "result": "seq=2 单调；to_upload=0/kept=800/added=0/stray=0；800/800 保持；无重复 chunk"
+  }
+ ],
+ "deviations": [
+  {
+   "what": "03 绑定件 docs/implementation/M4-03/m4_corpus_verify.json 被 04 兼容回归覆写",
+   "original": "7c9c74e480ac70ea0305ee8c544012d99543cb46b817143206cb9d3460de71db",
+   "current": "c0c60a19254a0a49f49e0794ece956fb9459453a25c023d2f814114e53e6b392",
+   "handling": "确定性重生成（同一脚本同一状态；仅时间戳）；字节不可复原；04 副本 m4_corpus_verify_compat_rerun.json；纪律修正=03 脚本复跑一律 Temp 重定向；交 root/flash 裁定"
+  },
+  {
+   "what": "index run1 完成实录被 run2 同文件覆写（快照复制晚于覆写）",
+   "handling": "run1 摘要在会话记录（seq=1/audit sha aba377ba…）；run1 事实由 backups/index-00000001 空表快照与 seq 单调历史佐证；后续运行实录按 run 追加不覆写（NB-05 类整改在 04 记录）"
+  }
+ ],
+ "boundaries_not_executed": [
+  "不动 03 已批语料/reports/review/注册表/v2 视图与全部 02 面（pinned SHA 校验通过）",
+  "不动 M4-01 probe dataset（2doc/3chunk 实测保持）；不动旧电商 KB/助手；不改 D6 pointer/gate/ETL",
+  "G4 未放行：不输出带评论证据的业务综合结论；05 阶段才可经已批读投影消费",
+  "reranker 未配置不用（不伪称重排）；metadata_condition 不用（inconclusive）",
+  "translation/topics 不做；检索覆盖率仅批次范围口径",
+  "不写 reviews/global HANDOFF/catalog/rootledger；不派子 agent；不改模型/provider 绑定",
+  "凭据零打印零 argv（ES/RAGFlow/Doris 凭据仅进程内存读取；Authorization 仅白名单摘要）"
+ ],
+ "pinned_byte_identity": {
+  "docs/implementation/M4-04/superseded_M4-03/services/m4_release.py": {
+   "expected": "cc9bba73989fd692783d430608602e14b34446c59953088bf460f961c735fa26",
+   "actual": "cc9bba73989fd692783d430608602e14b34446c59953088bf460f961c735fa26",
+   "match": true
+  },
+  "docs/implementation/M4-04/superseded_M4-03/tests/m4/test_corpus_release.py": {
+   "expected": "908c109c09c2236019df2cb037daa5e817c2f850fe9c9352690b150538db6c21",
+   "actual": "908c109c09c2236019df2cb037daa5e817c2f850fe9c9352690b150538db6c21",
+   "match": true
+  },
+  "services/m4_corpus_client.py": {
+   "expected": "e9a523697bd3b8bb15db27111e98bf9b18bd7f3c36ef653f74078644b27b8ed4",
+   "actual": "e9a523697bd3b8bb15db27111e98bf9b18bd7f3c36ef653f74078644b27b8ed4",
+   "match": true
+  },
+  "data/processed/m4_reviews/corpus_manifest.json": {
+   "expected": "575822ec5910f8496dba510985e3dfd17e4a8d33e83946e67713540f7782f6ad",
+   "actual": "575822ec5910f8496dba510985e3dfd17e4a8d33e83946e67713540f7782f6ad",
+   "match": true
+  },
+  "knowledge/generated/m4/release/manifests/corpus__9b660bc6.json": {
+   "expected": "575822ec5910f8496dba510985e3dfd17e4a8d33e83946e67713540f7782f6ad",
+   "actual": "575822ec5910f8496dba510985e3dfd17e4a8d33e83946e67713540f7782f6ad",
+   "match": true
+  }
+ },
+ "artifacts": {
+  "report_generator": {
+   "path": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\m4_04_gen_report.py",
+   "sha256": "4af4d132fb08a73cf532822299d30aebb680491ac969cec8fa9f196f32569955",
+   "bytes": 25262
+  },
+  "output_rule": "公开 artifact 白名单：真实 ID/状态/数值/hash；无凭据/评论正文/原始错误落盘"
+ }
+}

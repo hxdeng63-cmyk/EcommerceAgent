@@ -1,0 +1,271 @@
+{
+  "files": {
+    "DeleteStmt.java": {
+      "declared_sha": "none",
+      "url_status": "error HTTPError: HTTP Error 404: Not Found",
+      "sha_match": false
+    },
+    "UpdateStmt.java": {
+      "declared_sha": "none",
+      "url_status": "error HTTPError: HTTP Error 404: Not Found",
+      "sha_match": false
+    },
+    "TableRef.java": {
+      "declared_sha": "77374ecadd3bd0f5",
+      "url_status": "ok",
+      "sha_match": true,
+      "lines": 647
+    },
+    "AccessPrivilege.java": {
+      "declared_sha": "f9e80d12c0287b6f",
+      "url_status": "ok",
+      "sha_match": true,
+      "lines": 122
+    },
+    "PaloAuth.java": {
+      "declared_sha": "none",
+      "url_status": "error HTTPError: HTTP Error 404: Not Found",
+      "sha_match": false
+    },
+    "ConnectProcessor.java": {
+      "declared_sha": "17976f9454d390f8",
+      "url_status": "ok",
+      "sha_match": true,
+      "lines": 868
+    },
+    "DdlExecutor.java": {
+      "declared_sha": "none",
+      "url_status": "error HTTPError: HTTP Error 404: Not Found",
+      "sha_match": false
+    },
+    "InsertStmt.java": {
+      "declared_sha": "none",
+      "url_status": "error HTTPError: HTTP Error 404: Not Found",
+      "sha_match": false
+    },
+    "InsertTarget.java": {
+      "declared_sha": "a4637549fc0d49bb",
+      "url_status": "ok",
+      "sha_match": true,
+      "lines": 36
+    },
+    "Load.java": {
+      "declared_sha": "none",
+      "url_status": "error HTTPError: HTTP Error 404: Not Found",
+      "sha_match": false
+    },
+    "StatementBase.java": {
+      "declared_sha": "dbba166afc97e2a3",
+      "url_status": "ok",
+      "sha_match": true,
+      "lines": 195
+    },
+    "StmtExecutor.java": {
+      "declared_sha": "c5997c54b83186c9",
+      "url_status": "ok",
+      "sha_match": true,
+      "lines": 2409
+    },
+    "DeleteFromCommand.java": {
+      "declared_sha": "5dd8f8fe41575d17",
+      "url_status": "ok",
+      "sha_match": true,
+      "lines": 591
+    },
+    "UpdateCommand.java": {
+      "declared_sha": "14cd12322ad086fa",
+      "url_status": "ok",
+      "sha_match": true,
+      "lines": 317
+    },
+    "GrantTablePrivilegeCommand.java": {
+      "declared_sha": "74625c76f11ad6db",
+      "url_status": "ok",
+      "sha_match": true,
+      "lines": 242
+    },
+    "Auth.java": {
+      "declared_sha": "ad455037dd83eda6",
+      "url_status": "ok",
+      "sha_match": true,
+      "lines": 2193
+    },
+    "InsertIntoTableCommand.java": {
+      "declared_sha": "843f7cebe1c2c549",
+      "url_status": "ok",
+      "sha_match": true,
+      "lines": 840
+    },
+    "DeleteHandler.java": {
+      "declared_sha": "0b0a2c92ec5b2dbf",
+      "url_status": "ok",
+      "sha_match": true,
+      "lines": 318
+    },
+    "FoldConstantRuleOnFE.java": {
+      "declared_sha": "1ce9d8b64c13cb9e",
+      "url_status": "ok",
+      "sha_match": true,
+      "lines": 854
+    }
+  },
+  "key_claims": {
+    "C1_delete_run_160_200": [
+      "DeleteFromCommand L160:             }",
+      "DeleteFromCommand L161:             new PaimonDeleteCommand(nameParts, tableAlias, logicalQuery, false).run(ctx, executor);",
+      "DeleteFromCommand L162:             return;",
+      "DeleteFromCommand L163:         }",
+      "DeleteFromCommand L164: ",
+      "DeleteFromCommand L165:         // Continue with OLAP table delete logic",
+      "DeleteFromCommand L166:         LogicalPlanAdapter logicalPlanAdapter = new LogicalPlanAdapter(logicalQuery, ctx.getStatementContext());",
+      "DeleteFromCommand L167:         updateSessionVariableForDelete(ctx.getSessionVariable());",
+      "DeleteFromCommand L168:         StatementContext statementContext = ctx.getStatementContext();",
+      "DeleteFromCommand L169:         // delete not prune predicate after partition prune",
+      "DeleteFromCommand L170:         statementContext.setSkipPrunePredicate(true);",
+      "DeleteFromCommand L171:         NereidsPlanner planner = new NereidsPlanner(statementContext);",
+      "DeleteFromCommand L172:         boolean originalIsSkipAuth = ctx.isSkipAuth();",
+      "DeleteFromCommand L173:         // delete not need select priv",
+      "DeleteFromCommand L174:         ctx.setSkipAuth(true);",
+      "DeleteFromCommand L175:         try {",
+      "DeleteFromCommand L176:             planner.plan(logicalPlanAdapter, ctx.getSessionVariable().toThrift());",
+      "DeleteFromCommand L177:         } finally {",
+      "DeleteFromCommand L178:             ctx.setSkipAuth(originalIsSkipAuth);",
+      "DeleteFromCommand L179:         }",
+      "DeleteFromCommand L180:         executor.setPlanner(planner);",
+      "DeleteFromCommand L181:         executor.checkBlockRules();",
+      "DeleteFromCommand L182:         // if fe could do fold constant to get delete will do nothing for table, just return.",
+      "DeleteFromCommand L183:         if (planner.getPhysicalPlan() instanceof PhysicalEmptyRelation) {",
+      "DeleteFromCommand L184:             Env.getCurrentEnv()",
+      "DeleteFromCommand L185:                     .getDeleteHandler().processEmptyRelation(ctx.getState());",
+      "DeleteFromCommand L186:             return;",
+      "DeleteFromCommand L187:         }",
+      "DeleteFromCommand L188:         OlapTable olapTable = getTargetTable(ctx);",
+      "DeleteFromCommand L189: ",
+      "DeleteFromCommand L190:         // check auth",
+      "DeleteFromCommand L191:         if (!Env.getCurrentEnv().getAccessManager()",
+      "DeleteFromCommand L192:                 .checkTblPriv(ConnectContext.get(), olapTable.getDatabase().getCatalog().getName(),",
+      "DeleteFromCommand L193:                         olapTable.getDatabase().getFullName(), olapTable.getName(), PrivPredicate.LOAD)) {",
+      "DeleteFromCommand L194:             ErrorReport.reportAnalysisException(ErrorCode.ERR_TABLEACCESS_DENIED_ERROR, \"LOAD\",",
+      "DeleteFromCommand L195:                     ConnectContext.get().getQualifiedUser(), ConnectContext.get().getRemoteIP(),",
+      "DeleteFromCommand L196:                     olapTable.getDatabase().getFullName() + \".\" + Util.getTempTableDisplayName(olapTable.getName()));",
+      "DeleteFromCommand L197:         }",
+      "DeleteFromCommand L198: ",
+      "DeleteFromCommand L199:         Optional<PhysicalFilter<?>> optFilter = (planner.getPhysicalPlan()",
+      "DeleteFromCommand L200:                 .<PhysicalFilter<?>>collect(PhysicalFilter.class::isInstance)).stream()"
+    ],
+    "C1_processEmptyRelation": [
+      "DeleteHandler L97:     public void processEmptyRelation(QueryState execState) {",
+      "DeleteHandler L98:         String sb = \"{'label':'\" + DeleteJob.DELETE_PREFIX + UUID.randomUUID()",
+      "DeleteHandler L99:                 + \"', 'txnId':'\" + -1",
+      "DeleteHandler L100:                 + \"', 'status':'\" + TransactionStatus.VISIBLE.name() + \"'}\";",
+      "DeleteHandler L101:         execState.setOk(0, 0, sb);",
+      "DeleteHandler L102:     }",
+      "DeleteHandler L103: ",
+      "DeleteHandler L104:     /**",
+      "DeleteHandler L105:      * used for Nereids planner",
+      "DeleteHandler L106:      */",
+      "DeleteHandler L107:     public void process(Database targetDb, OlapTable targetTbl, List<Partition> selectedPartitions,",
+      "DeleteHandler L108:             List<Predicate> deleteConditions, QueryState execState, List<String> partitionNames) {",
+      "DeleteHandler L109:         DeleteJob deleteJob = null;",
+      "DeleteHandler L110:         try {"
+    ],
+    "C1_fold_children_336_347": [
+      "FoldConstantRuleOnFE L330:         Optional<Expression> checkedExpr = preProcess(nullSafeEqual);",
+      "FoldConstantRuleOnFE L331:         if (checkedExpr.isPresent()) {",
+      "FoldConstantRuleOnFE L332:             return checkedExpr.get();",
+      "FoldConstantRuleOnFE L333:         }",
+      "FoldConstantRuleOnFE L334:         Literal l = (Literal) nullSafeEqual.left();",
+      "FoldConstantRuleOnFE L335:         Literal r = (Literal) nullSafeEqual.right();",
+      "FoldConstantRuleOnFE L336:         if (l.isNullLiteral() && r.isNullLiteral()) {",
+      "FoldConstantRuleOnFE L337:             return BooleanLiteral.TRUE;",
+      "FoldConstantRuleOnFE L338:         } else if (!l.isNullLiteral() && !r.isNullLiteral()) {",
+      "FoldConstantRuleOnFE L339:             if (nullSafeEqual.left() instanceof ComparableLiteral",
+      "FoldConstantRuleOnFE L340:                     && nullSafeEqual.right() instanceof ComparableLiteral) {",
+      "FoldConstantRuleOnFE L341:                 return BooleanLiteral.of(((ComparableLiteral) nullSafeEqual.left())",
+      "FoldConstantRuleOnFE L342:                         .compareTo((ComparableLiteral) nullSafeEqual.right()) == 0);",
+      "FoldConstantRuleOnFE L343:             } else {",
+      "FoldConstantRuleOnFE L344:                 return BooleanLiteral.of(l.equals(r));",
+      "FoldConstantRuleOnFE L345:             }",
+      "FoldConstantRuleOnFE L346:         } else {",
+      "FoldConstantRuleOnFE L347:             return BooleanLiteral.FALSE;",
+      "FoldConstantRuleOnFE L348:         }",
+      "FoldConstantRuleOnFE L349:     }",
+      "FoldConstantRuleOnFE L350: "
+    ],
+    "C1_visitAnd_413_414": [
+      "FoldConstantRuleOnFE L405: ",
+      "FoldConstantRuleOnFE L406:     @Override",
+      "FoldConstantRuleOnFE L407:     public Expression visitAnd(And and, ExpressionRewriteContext context) {",
+      "FoldConstantRuleOnFE L408:         List<Expression> nonTrueLiteral = Lists.newArrayList();",
+      "FoldConstantRuleOnFE L409:         int nullCount = 0;",
+      "FoldConstantRuleOnFE L410:         boolean changed = false;",
+      "FoldConstantRuleOnFE L411:         for (Expression e : and.children()) {",
+      "FoldConstantRuleOnFE L412:             Expression newExpr = deepRewrite ? e.accept(this, context) : e;",
+      "FoldConstantRuleOnFE L413:             if (BooleanLiteral.FALSE.equals(newExpr)) {",
+      "FoldConstantRuleOnFE L414:                 return BooleanLiteral.FALSE;",
+      "FoldConstantRuleOnFE L415:             } else if (newExpr instanceof NullLiteral) {",
+      "FoldConstantRuleOnFE L416:                 nullCount++;",
+      "FoldConstantRuleOnFE L417:                 changed = true;",
+      "FoldConstantRuleOnFE L418:                 nonTrueLiteral.add(newExpr);",
+      "FoldConstantRuleOnFE L419:             } else if (!BooleanLiteral.TRUE.equals(newExpr)) {",
+      "FoldConstantRuleOnFE L420:                 changed |= !e.equals(newExpr);"
+    ],
+    "C2_update_run_128_130": [
+      "UpdateCommand L120:             return;",
+      "UpdateCommand L121:         }",
+      "UpdateCommand L122:         if (table instanceof PaimonExternalTable) {",
+      "UpdateCommand L123:             new PaimonUpdateCommand(nameParts, tableAlias, assignments, logicalQuery, cte)",
+      "UpdateCommand L124:                     .run(ctx, executor);",
+      "UpdateCommand L125:             return;",
+      "UpdateCommand L126:         }",
+      "UpdateCommand L127: ",
+      "UpdateCommand L128:         // NOTE: update command is executed as insert command, so txn insert can support it",
+      "UpdateCommand L129:         new InsertIntoTableCommand(completeQueryPlan(ctx, logicalQuery), Optional.empty(), Optional.empty(),",
+      "UpdateCommand L130:                 Optional.empty(), true, Optional.empty()).run(ctx, executor);",
+      "UpdateCommand L131:     }",
+      "UpdateCommand L132: ",
+      "UpdateCommand L133:     /**",
+      "UpdateCommand L134:      * add LogicalOlapTableSink node, public for test.",
+      "UpdateCommand L135:      */",
+      "UpdateCommand L136:     @VisibleForTesting",
+      "UpdateCommand L137:     public LogicalPlan completeQueryPlan(ConnectContext ctx, LogicalPlan logicalQuery) {",
+      "UpdateCommand L138:         checkTable(ctx);",
+      "UpdateCommand L139: ",
+      "UpdateCommand L140:         Map<String, Expression> colNameToExpression = Maps.newTreeMap(String.CASE_INSENSITIVE_ORDER);"
+    ],
+    "C2_insert_load_auth_270_276": [
+      "InsertIntoTableCommand L265:         ctx.getStatementContext().setIsInsert(true);",
+      "InsertIntoTableCommand L266:         while (++retryTimes < Math.max(ctx.getSessionVariable().dmlPlanRetryTimes, 3)) {",
+      "InsertIntoTableCommand L267:             TableIf targetTableIf = getTargetTableIf(ctx, qualifiedTargetTableName);",
+      "InsertIntoTableCommand L268:             DatabaseIf<?> targetDatabase = getTargetDatabase(targetTableIf);",
+      "InsertIntoTableCommand L269:             // check auth",
+      "InsertIntoTableCommand L270:             if (needAuthCheck(targetTableIf) && !Env.getCurrentEnv().getAccessManager()",
+      "InsertIntoTableCommand L271:                     .checkTblPriv(ConnectContext.get(), targetDatabase.getCatalog().getName(),",
+      "InsertIntoTableCommand L272:                             targetDatabase.getFullName(), targetTableIf.getName(),",
+      "InsertIntoTableCommand L273:                             PrivPredicate.LOAD)) {",
+      "InsertIntoTableCommand L274:                 ErrorReport.reportAnalysisException(ErrorCode.ERR_TABLEACCESS_DENIED_ERROR, \"LOAD\",",
+      "InsertIntoTableCommand L275:                         ConnectContext.get().getQualifiedUser(), ConnectContext.get().getRemoteIP(),",
+      "InsertIntoTableCommand L276:                         targetDatabase.getFullName()",
+      "InsertIntoTableCommand L277:                                 + \".\" + Util.getTempTableDisplayName(targetTableIf.getName()));",
+      "InsertIntoTableCommand L278:             }",
+      "InsertIntoTableCommand L279:             BuildInsertExecutorResult buildResult;",
+      "InsertIntoTableCommand L280:             try {"
+    ],
+    "C4_fromName_91_93": [
+      "AccessPrivilege L85: ",
+      "AccessPrivilege L86:     // Used to restrict which permissions support column permissions",
+      "AccessPrivilege L87:     public boolean canHasColPriv() {",
+      "AccessPrivilege L88:         return this == SELECT_PRIV;",
+      "AccessPrivilege L89:     }",
+      "AccessPrivilege L90: ",
+      "AccessPrivilege L91:     public static AccessPrivilege fromName(String privStr) {",
+      "AccessPrivilege L92:         try {",
+      "AccessPrivilege L93:             return AccessPrivilege.valueOf(privStr.toUpperCase());",
+      "AccessPrivilege L94:         } catch (Exception e) {",
+      "AccessPrivilege L95:             return null;",
+      "AccessPrivilege L96:         }",
+      "AccessPrivilege L97:     }",
+      "AccessPrivilege L98: "
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+M4-01独立flash已closed turn1，M4-01-review-1 PASS/0阻断，33检查确认安全闭环、真实凭据0匹配、doc级过滤/真实vector1024可行。仍同一阶段，不开02；root暂保securityhold直到本次元数据整改复审。读当前review NB01-08，定点收口NB01-07，NB08固有限制保留不宣称消除。你不是审批者，不写reviews/global，不改已批D6/D7/数据/KB，不重复服务探针/LLM/创建上传。
+1. NB01/02/03：把最终安全扫描与报告出版顺序理顺。扫描工具必须覆盖自有Temp工具（含m4_01_gen_report_v2.py、扫描脚本自身及本轮新增工具），只输出path/category/count，真实值仅在内存。先扫描固定运行产物/源码（避免把将嵌入scanHash的报告作为上游同文件循环）；固定security_scan.json后，生成报告v3/MD引用它真实SHA和动态files_scanned。再对最终report/MD做独立publication_scan.json，**不把该post-scan hash反写report形成循环**；报告可只写post-scan路径，独立review可同时绑定它。明确两次各扫描什么、范围/时点/数量，不能称预出版扫描已经扫新报告。根源不是要求反复重跑真实API，只需元数据/私有内存扫描。若不采用双扫描也可其他真正无自指的顺序，但必须保证报告嵌入的scan hash和count始终实际一致，并独立验证最终报告0匹配。
+2. NB04：F3 attempts=2无对应保留证据；严格以实际p1_llm.json有可核的request_count=1等字段为准，区分“保留证据中的本轮尝试”与开发历史未留存尝试，不推测/补跑API造次数。不重复LLM。D07旧calls0为成功计数而非无尝试，保留限定。
+3. NB05：准确称“JSON类型约束+敏感键删除；调用方显式字段提取”，不要把通用sanitize说成全面字段正向白名单；如确有白名单只标具体调用方。不能为措辞放宽目前不调用任意对象的安全实现。
+4. NB06：SecretRegistry注册范围排除RERANK_TOKEN_LIMIT_MODE/MAX_TOKENS这类非凭据，秘密键判定按实际credential词位/后缀，不是含TOKEN一律secret。加一项针对性离线回归，保证HOST/PORT/USER/URL和token限额模式不注册，实际API_KEY/PASSWORD/ACCESS_TOKEN等假canary仍注册和脱敏。不改任何真实配置/secret值，不打印它们。重跑受影响安全自测/扫描即可，不跑现有API。
+5. NB07：二进制grep计数只当诊断，不作服务能力权威；当前版本/image/gitcommit来自实测主证据。如果报告数字与独立审核不同，删除无意义总数断言或逐条明确命令/参数/输出，不硬填某个无证数字。
+生成唯一current execution_report v3 JSON/MD（version/当前计数/扫描hash从机器结果渲染，旧v1/v2明确superseded，旧报告和已有probe结果不重算），本轮命令注明新跑/前轮复用。所有原模型/RAG/ES能力证据复用原文件hash，不重新创建dataset、doc、chunk或改模型配置；原probe KB保留2doc3chunks。原账号权限和64保护hash不变。root会交同一独立flash做增量复审，完成ready_for_review=true并结束本turn3，不自行解hold/放行02。

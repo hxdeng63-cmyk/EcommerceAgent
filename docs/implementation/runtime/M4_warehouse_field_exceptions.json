@@ -1,0 +1,26 @@
+{
+  "record_type": "root warehouse source-field exception; not a new independent verdict",
+  "id": "DW-REP-SCORE-001",
+  "status": "independently_confirmed_by_M4-02_review-1",
+  "affected_snapshot": "commerce_dw_cand_gb1bc516f5a49_r01",
+  "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+  "source": "etl/d06_transform_dq.py:630 MAX(review_score) rep stored into dwd_fact_order.rep_review_score",
+  "source_code_sha256": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+  "canonical_rule": "D04 ordered representative: valid reviews, answer_dateNULLlast/answerDESC/review_keyDESC; do notuseMAX asrepresentative",
+  "reported_impact": {
+    "max_bad_orders": 14437,
+    "canonical_bad_orders": 14494,
+    "max_avg_score": "4.0889",
+    "canonical_avg_score": "4.0864",
+    "rated_order_count": 98673
+  },
+  "current_containment": "M4 order_scope recomputes canonical from dwd_fact_review; raw stored column renamed rep_review_score_dwd_max diagnostic only; all M16/M15 templates must use canonical. D07 sixviews do notexpose rating percurrentSchema. Independentreviewmustconfirm.",
+  "required_future_fix": "Correct warehouse transform storage in a new approved warehouse DataVersion and compatibility publication; do not mutate activeB/frozen source during M4. Existing review facts and canonical metric queries remain separately bound, do not rewrite old reviews as no defect.",
+  "blocked_uses": [
+    "rawstoredrep_review_score ascanonicalM15/M16",
+    "newSQLAgentdirectDWDaccess withoutcorrectprojection"
+  ],
+  "current_m4_gate": "freshM4-02review mustverifycanonicalnewview andexactraw-sourceoracles18",
+  "independent_review": "M4-02-review-1",
+  "verified_impact": "547multi-revieworders;57badclassificationdifferences; canonical14494 vsMAX14437; D7live6viewsratingnotexposed; currentM4canonicalcorrect"
+}

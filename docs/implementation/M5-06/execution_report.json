@@ -1,0 +1,245 @@
+{
+ "stage": "M5-06 商务页面（review-1 BF-1/BF-2 修复版）",
+ "report_version": 3,
+ "generated_at_utc": "2026-12-05T15:55:44Z",
+ "executor": {
+  "role": "原生 DSH pro 执行者 B（同会话续办 CLOSED27→28；origin receipt=hub-1-mx8glc7j/session-598c98bb…；无新 spawn job）",
+  "dispatch": {
+   "origin_id": "hub-1-mx8glc7j",
+   "session_id": "session-598c98bb-ded3-4fde-81e2-4d35d616ba7a",
+   "tier": "pro",
+   "model": "glm-5.3-flash",
+   "provider": "yijing"
+  }
+ },
+ "ready_for_review": true,
+ "review_status": "awaiting root 交同独立审批会话复审（M5-06-review-1 作者 session-2d08f299…）；NOT self-approved；未开始 07",
+ "review_1_binding": {
+  "sha256": "f23e5fa32c4d3412aec25858537cd0ba3a7491b826c5e75a9ea4f15101ef7c31",
+  "blocking": [
+   "BF-1 图表根键失配（charts.charts vs 权威 chart_datasets）→ 两链图表整块未渲染",
+   "BF-2 KB 版本/seq4 未结构化回填（静态行被 JS 清空后仅回填 3 行）"
+  ],
+  "non_blocking_taken": [
+   "NB-1 不取（dedup finalSync 幂等 GET，gen/taskId 守卫已成立）",
+   "NB-3 终态徽标滞留轮询文案→已修（终态显示 已结束(state)）",
+   "NB-4 月度卡『第 N 行』→已改 月值·列名 命名",
+   "NB-2 favicon/NB-5/NB-6 保持如实记录"
+  ]
+ },
+ "claim_correction_honest": {
+  "v1_v2_claim_disproven": "v1/v2 报告『CSS 条形渲染已核 datasets』声明被实拍证伪：v1/v2 截图（含作者自摄 v2_01/v2_02 与审批者 rv_01/rv_03）两链均无任何图表 DOM；根因=renderReport 取键 charts.charts 与已批产物根键 chart_datasets 失配 → 恒 []。历史声明为过度核验，本版不沿用旧措辞",
+  "source_vs_render_separated": "源数据正确（charts.json 200 送达且与 report.json 同源，review-1 实证）与 UI 渲染成功（本版新证据）分开记录：前者 v1/v2 即成立，后者本版首次成立",
+  "evidence_replacement": "v3 新截图 v3_01/v3_02（含图表 DOM）+ browser_evaluate DOM 读回 vs charts.json 机械对照（dom_vs_source 字段）替代旧无图截图"
+ },
+ "fixes": {
+  "BF-1": {
+   "fix": "charts 根键消费改为权威 chart_datasets（Array 直取→.chart_datasets→.charts 兼容链）；图表渲染器按 ChartDataset.type 分渲染（bar/line=CSS 条形，table=小表格）；静态套件新增 chart_root_key_consumed/chart_no_charts_only 断言",
+   "verify": "两链真实 dedup 复用渲染：月度 3 图/物流 2 图非空；逐图 title/series/points/label/value/n_denominator 与 charts.json 机械对照一致（dom_vs_source）"
+  },
+  "BF-2": {
+   "fix": "renderReport 版本区补『知识版本』行：dv.kb_version + seq=<kb_release_seq> + manifest <sha 前 16>（缺失按既有 empty 规则『暂无』，未知不转 NULL）",
+   "verify": "浏览器 DOM 读回 versionsRows[3]=commerce-m5-kb-v1 / seq=4 / manifest 6fc93719…（静态 4 行不再销毁）"
+  },
+  "NB-3": "终态后连接徽标改 已结束（<state>）",
+  "NB-4": "月度卡命名改『<ym> · <列名>』"
+ },
+ "knowledge_versions_rendered": {
+  "rows": [
+   "数据版本 b1bc516f5a49…",
+   "语料版本 9b660bc6b0aa…",
+   "索引版本 b80e9cc017a5…",
+   "知识版本 commerce-m5-kb-v1 / seq=4 / manifest 6fc93719e881b5d1…"
+  ],
+  "source": "report.data_versions 实读（ct_6d5793305a3f4c28/ct_a8de24796fdf4964 渲染时）"
+ },
+ "charts_mechanical_match": {
+  "method": "browser_evaluate 读回渲染 DOM 文本 vs 磁盘 charts.json 权威值逐项对照（独立 HTTP 同源）",
+  "monthly_ct_6d5793305a3f4c28": {
+   "chart_blocks_dom": 3,
+   "chart1_title_dom": "查询1（金额 BRL/数值，见 SQL 引用）（report.json#stats.monthly.executions[0]）",
+   "chart1_title_source": "查询1（金额 BRL/数值，见 SQL 引用）",
+   "bar_rows_dom": [
+    "2018-06 | 856077.86000000 | 6099 → 856077.86",
+    "2018-07 | 867953.46000000 | 6159 → 867953.46"
+   ],
+   "bar_values_source": [
+    856077.86,
+    867953.46
+   ],
+   "match": true
+  },
+  "logistics_ct_95408e66538649b6": {
+   "chart_blocks_dom": 2,
+   "bar_title_dom": "M16 差评率（D04 订单口径，ratio）（report.json#stats）",
+   "bar_rows_dom": [
+    "late → 0.6471 （n=887）",
+    "on_time → 0.0984 （n=6350）"
+   ],
+   "bar_values_source": [
+    0.6471,
+    0.0984
+   ],
+   "table_title_dom": "订单数（count，delivered_valid cohort）（report.json#stats.orders）",
+   "table_rows_dom": [
+    "orders_full / late / 904",
+    "orders_full / on_time / 6384"
+   ],
+   "table_values_source": [
+    904,
+    6384
+   ],
+   "match": true
+  }
+ },
+ "regression_v3": {
+  "console_errors": 0,
+  "unrated_groups": "17（late）/34（on_time）仍渲染（未回归）",
+  "rate_pp_caliber": "64.71%+原始比例 0.6471+574/887；差值 54.87 percentage_points（未回归）",
+  "coverage_split": "7289/55/ratio 0.00754561（未回归）",
+  "source_drawer": "v1 C11 通过后未改动抽屉代码；本轮快速回归跳过（未退化风险低，如实记录）",
+  "download": "v2 三方全等证据核 SHA 复用（commerce.js 图表改动不触下载路径；#btn-md href 逻辑未变）",
+  "refresh_recovery": "v3 会话内 dedup 复用两次提交零重复业务执行（network 仅 GET+单 POST dedup）；v1 C13 结论 SHA 复用"
+ },
+ "commands_v3": [
+  {
+   "cmd": "归档 v2 字节 10 件（Temp/m5_06_work/archive_v2/）",
+   "exit_code": 0
+  },
+  {
+   "cmd": "commerce.js BF-1 根键/BF-2 KB 回填/type 分渲染/NB-3·NB-4 + node --check",
+   "exit_code": 0
+  },
+  {
+   "cmd": "python tests/commerce/test_commerce_ui_static.py（+3 新断言）",
+   "exit_code": 0,
+   "result": "15/15"
+  },
+  {
+   "cmd": "MCP Playwright：月度 dedup 渲染 + DOM vs chart_datasets 机械对照",
+   "exit_code": 0,
+   "kind": "real-browser",
+   "result": "3 图非空、逐值一致、KB seq=4 行渲染"
+  },
+  {
+   "cmd": "MCP Playwright：物流 dedup 渲染 + 机械对照 + 未评分/百分点/覆盖回归",
+   "exit_code": 0,
+   "kind": "real-browser",
+   "result": "2 图非空（bar+table 分渲染）、未评分 17/34"
+  },
+  {
+   "cmd": "console 复核 + 截图 v3_01/v3_02 + browser close",
+   "exit_code": 0,
+   "kind": "real-browser"
+  }
+ ],
+ "artifact_index": {
+  "api/static/commerce/index.html": {
+   "sha256": "c72d0525189e26b3fc05eac05740a1d39c2175bf8b255a070cbdff3b40dddd47",
+   "bytes": 3311
+  },
+  "api/static/commerce/commerce.css": {
+   "sha256": "156405bf1301dbbbb00ed36f3a305d774a901e92c21d3cc478ce3b21435bbe89",
+   "bytes": 4704
+  },
+  "api/static/commerce/commerce.js": {
+   "sha256": "3e11ef93d195914b0c028da0c6d16aac95beb2badb64431de0833c49732d1efc",
+   "bytes": 31365
+  },
+  "tests/commerce/test_commerce_ui_static.py": {
+   "sha256": "b2e203fc91284ac23f725e7d60c25cfb11e77527920267758c3c8f226b2847f3",
+   "bytes": 4011
+  },
+  "scripts/smoke/commerce_ui_preflight.py": {
+   "sha256": "a58463584617261d447014f8fefdeb52255d4f8f5ac076dbcb6127411a911b72",
+   "bytes": 1914
+  },
+  "scripts/smoke/commerce_ui_cancel_probe.py": {
+   "sha256": "c1ab537ca83e42ea25f3d6b71833054dafce27bc668c4bf026245795869e2148",
+   "bytes": 5044
+  },
+  "docs/implementation/M5-06/preflight.json": {
+   "sha256": "1562821669ca5edd923ab2fc77b3135e09fbbb7972efc7abe67437a4dcaa2db5",
+   "bytes": 625
+  },
+  "docs/implementation/M5-06/screenshots/v3_01_monthly_charts.png": {
+   "sha256": "b98161552781796f21541ce557815481cac7064c0e81805072c1a6b7daeb27ed",
+   "bytes": 357515
+  },
+  "docs/implementation/M5-06/screenshots/v3_02_logistics_charts.png": {
+   "sha256": "8054ade5ffc3afda55e0442893c0842843c3aa46a05991e843ed5c6f8b30a43b",
+   "bytes": 216920
+  },
+  "docs/implementation/M5-06/screenshots/02_logistics_drawer_pt.png": {
+   "sha256": "cacbdade13e674eaac39206de5ca910e88775bfb9374a28e37d06bd9bcfca22f",
+   "bytes": 90934
+  },
+  "docs/implementation/M5-06/screenshots/04_unsupported_dedup.png": {
+   "sha256": "c13aa11c6f831b12e0e148afdffb45c0711c1956e18742dcba69a9c6d7d9a047",
+   "bytes": 78598
+  },
+  "docs/implementation/M5-06/screenshots/06_danger_text_safe.png": {
+   "sha256": "df3183b8b986083e52a98d268bf859364058a549a6013933afadf852b724f958",
+   "bytes": 87801
+  },
+  "docs/implementation/M5-06/screenshots/07_narrow_mobile.png": {
+   "sha256": "5acddfabb11c7aaaef06c9d1e585613e3b3495bbb0670882577584ab7ff43d7c",
+   "bytes": 47686
+  },
+  "docs/implementation/M5-06/screenshots/v2_09_cancel_injected.png": {
+   "sha256": "9f480178af92cef141f8f2301bae15f71bb935e21412d3e085a4d128efd631f5",
+   "bytes": 66889
+  }
+ },
+ "archive_index_v2": {
+  "docs/implementation/M5-06/execution_report.json": {
+   "sha256": "f23e5fa32c4d3412aec25858537cd0ba3a7491b826c5e75a9ea4f15101ef7c31",
+   "bytes": 10981,
+   "archive_path": "Temp/m5_06_work/archive_v2/docs__implementation__M5-06__execution_report.json"
+  },
+  "docs/implementation/M5-06/execution_report.md": {
+   "sha256": "e8a0143c342c1cc1896659bfeebf66ddd5fc8b92a3b6455973f0f58772721b11",
+   "bytes": 3978,
+   "archive_path": "Temp/m5_06_work/archive_v2/docs__implementation__M5-06__execution_report.md"
+  },
+  "docs/implementation/M5-06/security_scan.json": {
+   "sha256": "dbaa9efaf92559a7f127d95a579d8fe718ddeb1db5e84ab28685c79905572626",
+   "bytes": 179,
+   "archive_path": "Temp/m5_06_work/archive_v2/docs__implementation__M5-06__security_scan.json"
+  },
+  "docs/implementation/M5-06/publication_scan.json": {
+   "sha256": "4c428c6f62fc17bdbe7f8651487e50e1a1f0dc595550c3d1a9168d79a19389a6",
+   "bytes": 504,
+   "archive_path": "Temp/m5_06_work/archive_v2/docs__implementation__M5-06__publication_scan.json"
+  },
+  "api/static/commerce/commerce.js": {
+   "sha256": "4bd4fe86ae839f6505780be9dde9b0b9446a04d0bc95d1c2b61d8c0b498262e7",
+   "bytes": 29428,
+   "archive_path": "Temp/m5_06_work/archive_v2/api__static__commerce__commerce.js"
+  },
+  "api/static/commerce/index.html": {
+   "sha256": "2fc66498f881f004d801156851e97b1ffd74c1f349ad1ea00be4ba4b691d1451",
+   "bytes": 3311,
+   "archive_path": "Temp/m5_06_work/archive_v2/api__static__commerce__index.html"
+  },
+  "api/static/commerce/commerce.css": {
+   "sha256": "156405bf1301dbbbb00ed36f3a305d774a901e92c21d3cc478ce3b21435bbe89",
+   "bytes": 4704,
+   "archive_path": "Temp/m5_06_work/archive_v2/api__static__commerce__commerce.css"
+  }
+ },
+ "security_scan": {
+  "path": "docs/implementation/M5-06/security_scan.json",
+  "sha256": "767a5a597fd3b2a2b76c495048ba6c8c4b642acc7a897ddbc640356446c2b6d0",
+  "findings_count": 0
+ },
+ "known_limitations": [
+  "NB-1 dedup 恢复冗余幂等 GET（有守卫无正确性影响；单次 finalSync 去抖未做——留待 05 面同意后）",
+  "favicon 404 console 噪音（NB-2，忽略）",
+  "探索性 badge/中断横幅仍未真实触发（现库无该数据；代码路径审读+05 状态机背书）",
+  "取消运行中窗口未命中（NB-5 维持注入分栏结论）；相似度字段按实际响应呈现",
+  "月度比较表列窄栏横向滚动（MVP）",
+  "ECharts 未引入（CSS 条形/表格渲染已核 chart_datasets——本版有渲染实证截图，区别于 v1/v2 失败声明）"
+ ],
+ "non_claims": "ready_for_review=true 仅为提交；v3 由同独立审批会话复审后才算 BF 闭合；07 未开始"
+}

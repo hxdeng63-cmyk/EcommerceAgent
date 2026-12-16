@@ -1,0 +1,28 @@
+{
+  "record_type": "root static observations requiring independent reproduction, not stage verdict",
+  "stage": "U1-01",
+  "execution_report_sha256": "9f5996a2cb435ce9de150c4b5ca75b140134a06661d435866f79fa276f267abd",
+  "source_snapshot": "docs/implementation/runtime/U1-01_pre_review_source_snapshot/manifest.json",
+  "findings": [
+    {
+      "id": "ROOT-U1-01-WORKER-CLOSURE",
+      "severity": "must_verify",
+      "observation": "observed_runner finally sets runner_exited=True before frozen CommerceWorker._finish and checkpoint close/future.done. For awaiting_clarification already persisted by observer, sweep can release before Worker truly exits. Root dispatch supplement explicitly requires real Worker/future closure."
+    },
+    {
+      "id": "ROOT-U1-01-SUBMIT-DURABILITY",
+      "severity": "must_verify",
+      "observation": "_submit_to_worker catches submit exception and releases slot, but only wait_settled calls mark_interrupted. A caller using submit/get without wait may leave durable queued forever. _worker_handle creation is outside try and may leak admitted slot on start failure. Existing T10 hook may raise before actual submit_created commit instead of pool-submit-after-event failure."
+    },
+    {
+      "id": "ROOT-U1-01-CANCEL-RACE",
+      "severity": "must_verify",
+      "observation": "cancel snapshots queued/awaiting then atomic.cancel_terminal may returnFalse after state advanced to running; code has no fallback request_cancel for this branch."
+    },
+    {
+      "id": "ROOT-U1-01-REPORT-SCHEMA",
+      "severity": "confirmed_record_issue",
+      "observation": "Current report has deliverables/probes_and_evidence but no changed_files list required by approved execution task and prepare-review gate."
+    }
+  ]
+}

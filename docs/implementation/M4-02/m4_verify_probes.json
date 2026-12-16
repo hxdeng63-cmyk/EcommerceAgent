@@ -1,0 +1,152 @@
+{
+ "record_type": "M4-02 verify probes（真实账户探针；只读）",
+ "at": "2026-12-04T11:20:56+08:00",
+ "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+ "probes": [
+  {
+   "name": "m4_select_m4_v_category_member",
+   "user": "commerce_m4_app",
+   "sql_head": "SELECT COUNT(*) FROM commerce_dw.m4_v_category_member",
+   "expected": "ok",
+   "actual": "ok",
+   "match": true,
+   "rows_head": "[(99470,)]"
+  },
+  {
+   "name": "m4_select_m4_v_order_scope",
+   "user": "commerce_m4_app",
+   "sql_head": "SELECT COUNT(*) FROM commerce_dw.m4_v_order_scope",
+   "expected": "ok",
+   "actual": "ok",
+   "match": true,
+   "rows_head": "[(99441,)]"
+  },
+  {
+   "name": "m4_select_m4_v_review_evidence",
+   "user": "commerce_m4_app",
+   "sql_head": "SELECT COUNT(*) FROM commerce_dw.m4_v_review_evidence",
+   "expected": "ok",
+   "actual": "ok",
+   "match": true,
+   "rows_head": "[(99224,)]"
+  },
+  {
+   "name": "m4_deny_base_dwd",
+   "user": "commerce_m4_app",
+   "sql_head": "SELECT COUNT(*) FROM commerce_dw.dwd_fact_order",
+   "expected": "denied",
+   "actual": "denied:DatabaseError",
+   "match": true,
+   "rows_head": null
+  },
+  {
+   "name": "m4_deny_base_bridge",
+   "user": "commerce_m4_app",
+   "sql_head": "SELECT COUNT(*) FROM commerce_dw.bridge_order_category",
+   "expected": "denied",
+   "actual": "denied:DatabaseError",
+   "match": true,
+   "rows_head": null
+  },
+  {
+   "name": "m4_deny_d7_view",
+   "user": "commerce_m4_app",
+   "sql_head": "SELECT COUNT(*) FROM commerce_dw.dws_sales_monthly",
+   "expected": "denied",
+   "actual": "denied:DatabaseError",
+   "match": true,
+   "rows_head": null
+  },
+  {
+   "name": "m4_deny_ddl",
+   "user": "commerce_m4_app",
+   "sql_head": "CREATE TABLE commerce_dw.m4_probe_deny (x int)",
+   "expected": "denied",
+   "actual": "denied:DatabaseError",
+   "match": true,
+   "rows_head": null
+  },
+  {
+   "name": "m4_deny_dml",
+   "user": "commerce_m4_app",
+   "sql_head": "INSERT INTO commerce_dw.m4_review_index_map (review_key) VAL",
+   "expected": "denied",
+   "actual": "denied:DatabaseError",
+   "match": true,
+   "rows_head": null
+  },
+  {
+   "name": "m4_information_schema_visibility_filtered",
+   "user": "commerce_m4_app",
+   "sql_head": "SELECT COUNT(*) FROM information_schema.columns ...",
+   "expected": "columns==33（仅 3 个 m4 视图）且 tables==3 个 m4 对象",
+   "actual": "columns=33; tables=['m4_v_category_member', 'm4_v_order_scope', 'm4_v_review_evidence']",
+   "match": true,
+   "rows_head": null,
+   "note": "Doris 允许 information_schema 但按权限过滤——实测无基表元数据外泄（非提权）"
+  },
+  {
+   "name": "d7_original_right_ads_v_category_monthly_d07",
+   "user": "commerce_app",
+   "sql_head": "SELECT COUNT(*) FROM commerce_dw.ads_v_category_monthly_d07",
+   "expected": "ok",
+   "actual": "ok",
+   "match": true,
+   "rows_head": "[(1273,)]"
+  },
+  {
+   "name": "d7_original_right_ads_v_category_ranking",
+   "user": "commerce_app",
+   "sql_head": "SELECT COUNT(*) FROM commerce_dw.ads_v_category_ranking",
+   "expected": "ok",
+   "actual": "ok",
+   "match": true,
+   "rows_head": "[(74,)]"
+  },
+  {
+   "name": "d7_original_right_ads_v_sales_overview",
+   "user": "commerce_app",
+   "sql_head": "SELECT COUNT(*) FROM commerce_dw.ads_v_sales_overview",
+   "expected": "ok",
+   "actual": "ok",
+   "match": true,
+   "rows_head": "[(23,)]"
+  },
+  {
+   "name": "d7_original_right_dws_logistics_monthly",
+   "user": "commerce_app",
+   "sql_head": "SELECT COUNT(*) FROM commerce_dw.dws_logistics_monthly",
+   "expected": "ok",
+   "actual": "ok",
+   "match": true,
+   "rows_head": "[(23,)]"
+  },
+  {
+   "name": "d7_original_right_dws_sales_monthly",
+   "user": "commerce_app",
+   "sql_head": "SELECT COUNT(*) FROM commerce_dw.dws_sales_monthly",
+   "expected": "ok",
+   "actual": "ok",
+   "match": true,
+   "rows_head": "[(23,)]"
+  },
+  {
+   "name": "d7_original_right_v_order_logistics",
+   "user": "commerce_app",
+   "sql_head": "SELECT COUNT(*) FROM commerce_dw.v_order_logistics",
+   "expected": "ok",
+   "actual": "ok",
+   "match": true,
+   "rows_head": "[(96476,)]"
+  },
+  {
+   "name": "d7_no_m4_expansion",
+   "user": "commerce_app",
+   "sql_head": "SELECT COUNT(*) FROM commerce_dw.m4_v_order_scope",
+   "expected": "denied",
+   "actual": "denied:DatabaseError",
+   "match": true,
+   "rows_head": null
+  }
+ ]
+}

@@ -1,0 +1,118 @@
+--- u3_02_snapshot/agent/unified/context.py
++++ agent/unified/context.py
+@@ -30,5 +30,6 @@
+ _FOLLOWUP_MONTH_ONLY = re.compile(r"^\s*(20\d{2})\s*年\s*(\d{1,2})\s*月\s*[。.！!]?\s*$")
+ _OVERRIDE_HINTS = ("换成", "不对，我要", "换成2018", "看7月", "看2018")
+-_UNION_RE = re.compile(r"把\s*美妆健康类\s*[（(]health_beauty[)）]\s*也加进来")
++# U3-02：品类的非法代码（非 snake_case）显式拒绝（如「（Health-Beauty）」）
++_CATEGORY_CODE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+ _CAT_OVERRIDE_RE = re.compile(r"那\s*美妆健康类\s*[（(]health_beauty[)）]\s*呢")
+ # ---- U3-01 默认入口意图分解（需求侧标记；仅判「需要哪些能力」，不产出答案） ----
+@@ -102,4 +103,60 @@
+     m = _CAT_RE.search(base)
+     return m.group(1) if m else None
++
++
++# U3-02：品类追加请求（「把/将 X类（code）也加进来[一起算]」「X类（code）也一起算」）
++_UNION_ADD_RE = re.compile(r"也(?:加进来|一起算|一起统计|合并进来|算进来|算进去)"
++                           r"|加进来|一起算|一起统计|合并进来|算进来|算进去")
++# 品类代码合法性=契约同一形态（snake_case；存在性由受控 SQL/Planner 如实处理）
++MAX_CATEGORIES = 8
++# 「品类名（code）」整体 token（名字=紧邻括号前、以「类」结尾的连续中文/字母）
++_CAT_NAME_TOKEN_RE = re.compile(r"([\u4e00-\u9fa5A-Za-z]{1,24}类)\s*[（(]([a-z][a-z0-9_]*)[)）]")
++
++
++def _merge_categories(base_cats: list[str], new_cats: list[str]) -> list[str] | str:
++    """稳定顺序合并去重：基线顺序优先，其后为本次追加中的新代码。超限返回原因串。"""
++    merged: list[str] = []
++    # 同一轮追加的多个成员按代码排序=规范顺序（输入顺序不同→同一 resolved_question/
++    # 去重键）；基线顺序优先（冻结 MT-04 T2 逐字不变）；不删任何条件
++    for c in list(base_cats) + sorted(set(new_cats)):
++        if c not in merged:
++            merged.append(c)
++    if len(merged) > MAX_CATEGORIES:
++        return (f"品类集合 {len(merged)} 个超过上限 {MAX_CATEGORIES}"
++                f"（{','.join(merged)}）；不静默截断，请拆分请求")
++    return merged
++
++
++def _union_question(base_resolved: str, base_cats: list[str], merged: list[str],
++                    text: str) -> str:
++    """把基线问句中的首个品类 token（名+代码）替换为并列表述。
++    品类显示名：基线问句里的既有名优先，新增类取本次原话里的名字；缺名=「品类」。
++    合并集合与基线相同（重复追加）时返回原问句（同题幂等）。"""
++    if merged == base_cats:
++        return base_resolved
++    names = {code: _clean_category_name(name)
++             for name, code in _CAT_NAME_TOKEN_RE.findall(base_resolved)}
++    for name, code in _CAT_NAME_TOKEN_RE.findall(text):
++        names.setdefault(code, _clean_category_name(name))
++    first = _CAT_NAME_TOKEN_RE.search(base_resolved)
++    head_name = first.group(1) if first else "品类"
++    parts = [f"{head_name}（{merged[0]}）"] + [
++        f"{names.get(c) or '品类'}（{c}）" for c in merged[1:]]
++    union = "与".join(parts) + "合并（并集去重）"
++    # 基线已是并列表述时，整体替换「首类…合并（并集去重）」整段（不留旧并列尾巴）
++    start = first.start() if first else 0
++    end = first.end() if first else 0
++    tail_marker = "合并（并集去重）"
++    k = base_resolved.find(tail_marker, end)
++    if k != -1 and _CAT_NAME_TOKEN_RE.search(base_resolved[end:k]) is None or \
++            (k != -1 and "与" in base_resolved[end:k] and base_resolved[end:k].find("的") == -1
++             and base_resolved[end:k].find("？") == -1):
++        end = k + len(tail_marker)
++    return base_resolved[:start] + union + base_resolved[end:]
++
++
++def _clean_category_name(name: str) -> str:
++    """品类显示名去请求动词前缀（「把/将/再/也/请」）。"""
++    return re.sub(r"^(?:再把|把|将|再|请|也|和|与|跟)+", "", name) or name
+ 
+ 
+@@ -321,17 +378,33 @@
+                                                     "message": "缺少月份，等待用户补充"},
+                             detail={"rule": "clarify_needed_no_month"})
+-    # ---- 5) 品类并集（把Y也加进来一起算） ----
+-    if _UNION_RE.search(text) and base is not None:
+-        old_cat = _category_token(base.resolved_question)
+-        new_cat = "health_beauty"
+-        resolved = base.resolved_question.replace(
+-            f"钟表礼品类（{old_cat}）",
+-            f"钟表礼品类（{old_cat}）与美妆健康类（{new_cat}）合并（并集去重）")
+-        inh = {"category": old_cat, "source_turn": base.turn_index}
+-        return TurnContext(idx, text, resolved, "commerce",
+-                            explicit_filters={"category": [old_cat, new_cat],
+-                                               "mode": "union_dedup"},
+-                            inherited_filters=inh,
+-                            detail={"rule": "category_union"})
++    # ---- 5) 品类并集（把Y也加进来[一起算]） ----
++    # U3-02（MT-04 泛化）：从既有经营基线提取合法品类集合，与新追加品类合并去重
++    # （基线顺序优先=稳定顺序）；支持任意合法品类、交换顺序、重复追加（同语义→
++    # 同 resolved_question→同会话同题幂等）；>8 类或品类不可解析=显式拒绝，不截断。
++    if _UNION_ADD_RE.search(text) and base is not None:
++        new_cats = _CAT_RE.findall(text)
++        if not new_cats or any(not _CATEGORY_CODE_RE.match(c) for c in new_cats):
++            return TurnContext(idx, text, text, "unsupported",
++                               detail={"rule": "category_union_unparseable",
++                                       "reason": "追加品类的请求未给出合法品类代码"
++                                                 "（形如「品类名（snake_case）」）；不静默忽略"})
++        base_cats = _CAT_RE.findall(base.resolved_question)
++        if base_cats:
++            merged = _merge_categories(base_cats, new_cats)
++            if isinstance(merged, str):       # 超限
++                return TurnContext(idx, text, text, "unsupported",
++                                   detail={"rule": "category_limit_exceeded",
++                                           "categories": base_cats + new_cats,
++                                           "reason": merged})
++            resolved = _union_question(base.resolved_question, base_cats, merged, text)
++            inh = {"category": base_cats if len(base_cats) > 1 else base_cats[0],
++                   "source_turn": base.turn_index}
++            return TurnContext(idx, text, resolved, "commerce",
++                               explicit_filters={"category": merged,
++                                                 "mode": "union_dedup"},
++                               inherited_filters=inh,
++                               detail={"rule": "category_union",
++                                       "added": [c for c in new_cats
++                                                 if c not in base_cats]})
+     # ---- 6) 品类覆盖（那Y呢） ----
+     if _CAT_OVERRIDE_RE.search(text) and base is not None:

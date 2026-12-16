@@ -1,0 +1,363 @@
+{
+ "record_type": "M5-07 turn4（round3 修复）执行报告：BF-03/04/05 修复集成+证据+新冻结；NO formal r3（待 root 独立采用后另 turn 整轮）",
+ "stage": "M5-07 turn4（review-2 changes_requested 后；review1 BF01/BF02 已关闭，BF03 残留+BF04/BF05 新阻断本回合修复）",
+ "generated_at_utc": "2026-12-06T02:01:42+00:00",
+ "author": {
+  "role": "整改生产集成作者（同一 session；非审批者；不自批；不写 reviews/global）",
+  "session": "session-c115d6a2-84c6-463e-acc9-8391cbc32f7a",
+  "origin_job": "hub-29-mxarvqq2",
+  "model": "glm-5.3-flash@yijing (tier=pro)"
+ },
+ "authority": {
+  "round3_authorization": {
+   "path": "docs/implementation/runtime/M5-07_repair_round3_authorization.json",
+   "sha256": "88eda45d55cd21e4f574ea31a9e5deff25eba4c0441169bd7e4b08c68b53d96e"
+  },
+  "review2_negative_snapshot": {
+   "path": "docs/implementation/runtime/M5-07_review2_negative_snapshot.json",
+   "sha256": "d4e7815b11918ab07c883419404d162a88e782b239b2a688a1514c24384163c9"
+  },
+  "root_round2_findings": {
+   "path": "docs/implementation/runtime/M5-07_round2_root_findings.json",
+   "sha256": "16a748216ffe02a3f17ed1a1c3e0679e5039e3acb4710d57788deb45e7408750"
+  },
+  "gap_diagnosis": {
+   "path": "Temp/m5_round2_gap_diagnosis/diagnosis.json",
+   "sha256": "607d0cce222c2be3a9206f90ebcb847cc7cef5df47bbf5e3d7751cdf133b659a"
+  },
+  "before_repair3_snapshot": "docs/implementation/runtime/M5_snapshots/M5-07/before_repair3/manifest.json（完整187file，root 已封）"
+ },
+ "ready_for_review": false,
+ "formal_round3_this_turn": "FORBIDDEN（明令禁止；root 独立采用新 freeze 后另 turn 整轮 r3）",
+ "bf_responses": {
+  "BF-03_residual": {
+   "review_demand": "F-08 共享栈真实健康/identity 证据；checks 由证据推导禁 proxy 硬编码；formal runner 与 harness 填充同源；不回填 r2",
+   "done": [
+    "harness_v3 health_probe_v3（候选 CLOSED2 SHA=6986a0e6… 集成）：F-08 前后真实只读采样（Doris 批准视图 LIMIT 1 经 execute_approved+docker identity/StartedAt+端口owner；RAGFlow 容器 identity+API 端口+只读元数据 API）→ derive_checks 由证据推导，探针不可用=None（unknown 不冒充）；proxy 键改名 shared_files_unchanged 移入 real_guard_evidence（round2 诊断纪律）",
+    "finalize_shared_evidence 单一填充路径（harness_v3 提供；formal runner_v3 同源调用）——消除 r2『harness 有、formal runner 无』",
+    "runner_v3 F-08=run_f08_case_v3（pre→冻结 v2 run_f08_case_v2 原字节→post→证据推导），证据落 health_evidence/<case>/；措辞含『仅 kill 自有进程/前后可用/identity 与 StartedAt 一致/pointer 字节不变/单样本不证全时连续』",
+    "不回填 r2：r2 F-08 fail 原样保留"
+   ],
+   "evidence": "候选 F08 selftest 12/12（CLOSED2，0模型）+ 集成后 probe 真实采样冒烟（Doris SELECT 批准视图 250ms ok/容器 3 个/RAGFlow 元数据 200/pointer 5 文件/derive 全 true——health_probe_integration_smoke.json）+ 离线回放单测"
+  },
+  "BF-04": {
+   "review_demand": "prompt 新版显式非ready合法形状（哨兵 intent+非null chain+rejected_reason取值域），不改 validation/expected，无 case 路由",
+   "done": [
+    "prompt v3 规则 8+chain 硬性形状（候选 21/21 离线真实接口检查复用；集成收窄规则8 params 行=clarify 保留用户明示且链支持过滤字段，与 anchor 降级既有行为一致，避免过度禁止破坏 7/8 负例既有合法形状）；planner L306-308 哨兵降级既有路径闭环，生产零代码改动",
+    "真实模型端到端预检 P1：generic 不支持业务 → status=unsupported/intent=\"unsupported\"/chain=monthly_ops/rejected_reason=UNSUPPORTED_INTENT 全过"
+   ]
+  },
+  "BF-05": {
+   "review_demand": "prompt 显式链条件字段形状（monthly 禁 compare；logistics 必 compare/needs_reviews；key/months 互斥），真实模型自行输出，无 NL 路由",
+   "done": [
+    "prompt v3 规则 9+形状表（与契约 L210-216/L193-194 逐条对应；policy_v3 文本核验 failclosed）；候选 C2/C3/C4/C6/C7/C11 机械反例全过",
+    "真实模型端到端预检 P2：generic 双月金额对比 → ready month_pair_compare 且 params 无 compare/needs_reviews/metrics_logistics，真实 Doris 执行 complete_verified"
+   ]
+  }
+ },
+ "turn4_implementation": {
+  "new_files_layer": "见 artifact_index（prompt v3/policy_v3/production_v3/launcher_v3/harness_v3×2/runner_v3×2/round3 freeze+validator/tests/新文档）",
+  "minimal_composition": "production_runner_v3 把真实 v3 planner 传入已采用 surface_v2.production_runner_v2 公开 planner= 接缝；cohort_fns_v2 全套统计/图表/Delta/MD 函数对象同一性单测实证（零复制零改数零 override）",
+  "notdone_items": [
+   "repair 反馈文本写入 planner_trace 可观测性：需要改旧 planner.py（冻结130）——按授权边界 notdone，不扩大范围"
+  ],
+  "old_surface_untouched": "surface_v1/v2、harness_v2、runner_v2、grader_v3、旧 prompt/130 全部字节零改动（round3 validator C 项机械核）"
+ },
+ "verification": {
+  "unit_tests": "新 10 例（policy v3 自检/漂移恢复、production 组合同一性、finalize 填充/F-08 键不覆盖/None 保留、v2 重导出同一性、候选真实 health 证据离线回放）+ 既有 56 = 66/66 OK exit 0",
+  "candidate_evidence": "prompt 候选 21/21（0模型，真实接口形状）；health 候选 F08 selftest 12/12（0模型，真实 Graph/SQL/health）——候选证据非正式 F08 成绩，不回填 r2",
+  "real_model_preflights": {
+   "count": 2,
+   "dir": "output/commerce/preflight_round3_v3/20261206T015554Z",
+   "P1": {
+    "q": "店铺的营销活动ROI是多少？",
+    "ok": true,
+    "task_state": "failed"
+   },
+   "P2": {
+    "q": "比较2018年5月与6月的商品金额",
+    "ok": true,
+    "task_state": "succeeded"
+   },
+   "note": "generic 问句（无 caseID 路由）；created 断言；每问 ≤2 次真实调用；非正式成绩"
+  },
+  "probe_integration_smoke": {
+   "doris_sql_ok": true,
+   "doris_latency_ms": 250,
+   "ragflow_api_ok": true,
+   "pointer_files": 5
+  },
+  "round3_validator": {
+   "checks": 1604,
+   "failures": [],
+   "entry": "evaluation/commerce/round3/validate_round3.py（生成器内子进程实跑解析）"
+  },
+  "integrity": {
+   "adopted130_drift": 0,
+   "f68f76_drift": 0,
+   "r1_r2_raw_score_untouched": true,
+   "cases_oracle_api_sha_unchanged": true,
+   "old_surface_harness_runner_bytes_untouched": true
+  }
+ },
+ "freeze_round3": {
+  "path": "evaluation/commerce/round3/freeze_manifest.json",
+  "sealed_at_utc": "2026-12-06T01:59:19+00:00",
+  "files_sealed": 159,
+  "layers": {
+   "adopted_130_layer": 130,
+   "round3_new_layer": 11,
+   "round3_evidence_layer": 2,
+   "round3_authority_layer": 14,
+   "round2_baseline_layer": 2
+  },
+  "adopted_baseline": "130 全量（root 采用版 SHA=95688d5d…，生成时逐 path 复核零漂移）",
+  "validator": "evaluation/commerce/round3/validate_round3.py（必需引用+反例：运行时无 Temp import/eval-oracle 读取；判据源 grader.py/binding.json 字节一致）",
+  "awaiting": "root 独立采用后方可正式 r3"
+ },
+ "r2_results_preserved": {
+  "business": "23/24 correct（≥22 达标）+ 零 wrong-success——不以此推 MVP 通过",
+  "negative": "7/8（O-03 fail：模型两次非法非ready形状——本轮 BF-04 修复面）",
+  "fault": "7/8（F-08 fail：共享栈健康证据缺失+runner 登记缺口——本轮 BF-03 修复面）",
+  "m03": "failed（monthly 携 compare 被gate拒——本轮 BF-05 修复面）",
+  "raw_score_untouched": true,
+  "note": "r2 原始结果/官方分/三缺口透明保留；不以单项达标或单测通过代替终审"
+ },
+ "commands_log": [
+  {
+   "step": "round3 预检（≤2 真实模型）",
+   "cmd": "runner_v3/preflight_round3_v3.py",
+   "exit_code": 0,
+   "kind": "real_run"
+  },
+  {
+   "step": "probe 集成真实采样冒烟",
+   "cmd": "health_probe_v3.sample_stack（只读）",
+   "exit_code": 0,
+   "kind": "real_readonly"
+  },
+  {
+   "step": "单测 66",
+   "cmd": "python -m unittest tests.commerce.…",
+   "exit_code": 0,
+   "kind": "real_local"
+  },
+  {
+   "step": "round3 freeze 生成+验证（validator 子进程实跑）",
+   "cmd": "freeze_manifest_gen.py; validate_round3.py",
+   "exit_code": 0,
+   "kind": "real_local",
+   "validator_checks": 1604
+  },
+  {
+   "step": "turn3 报告归档",
+   "cmd": "Copy-Item + 索引",
+   "exit_code": 0,
+   "kind": "real_local"
+  }
+ ],
+ "artifact_index": [
+  {
+   "path": "prompt/commerce/planner_system_v3.md",
+   "sha256": "3ed14a452975972b6fd33d82a60fe57cd008f185d9f6edcd25baff0ea56e1833",
+   "bytes": 10226
+  },
+  {
+   "path": "services/commerce_planner_policy_v3.py",
+   "sha256": "e40928d1174a40ffea3bd608f25f1c561d37a4e58a42db7c2fd3f0136840a879",
+   "bytes": 7934
+  },
+  {
+   "path": "services/commerce_production_v3.py",
+   "sha256": "7c91e4d1eac8ea96bd16ffa7c8ac177203134cadfbb9241df6c6ee490c918c4b",
+   "bytes": 2805
+  },
+  {
+   "path": "scripts/smoke/commerce_api_serve_cohort_v3.py",
+   "sha256": "fa7e68d7acb378ff097ba71fdf982768699f8f43386e73143d7eb407ba8dc2cd",
+   "bytes": 2768
+  },
+  {
+   "path": "evaluation/commerce/harness_v3/commerce_fault_harness_v3.py",
+   "sha256": "e765b588a1b511cf6bb4b5331acfefd64a0cf9ab2b67dfb9a760f3758f4c886e",
+   "bytes": 6753
+  },
+  {
+   "path": "evaluation/commerce/harness_v3/health_probe_v3.py",
+   "sha256": "baa0f97f9c406bf71254219d858ae263399cce14584126d461792d6221a29edd",
+   "bytes": 18372
+  },
+  {
+   "path": "evaluation/commerce/runner_v3/run_formal40_v3.py",
+   "sha256": "b726516755618948a7ae00496bb26d8736bb81c9ba23e9317f5f77edecbd364c",
+   "bytes": 18001
+  },
+  {
+   "path": "evaluation/commerce/runner_v3/preflight_round3_v3.py",
+   "sha256": "9caa4817649025afab94116e6b617b062fabde098d73a042b0d96c98bbc7233e",
+   "bytes": 8610
+  },
+  {
+   "path": "evaluation/commerce/round3/freeze_manifest_gen.py",
+   "sha256": "abdd064f9f7e5e292b701c9f1344c81bab06ce6278da5f8fab8328ef334462cc",
+   "bytes": 10438
+  },
+  {
+   "path": "evaluation/commerce/round3/validate_round3.py",
+   "sha256": "8866f83413bc65badc33405a9766038a23b363e0e0bdaca030963dff01e0122e",
+   "bytes": 8013
+  },
+  {
+   "path": "evaluation/commerce/round3/freeze_manifest.json",
+   "sha256": "f6fcd5c18a23f572a23eb31da6151a3b76a0f36b36ad53eb06a49341769bcda7",
+   "bytes": 30582
+  },
+  {
+   "path": "tests/commerce/test_round3_v3_modules.py",
+   "sha256": "28f6c592f7ce79214b6a02299ddc18b62377eaea808c1063e55906e8ee583d8e",
+   "bytes": 7018
+  },
+  {
+   "path": "docs/implementation/M5-07/architecture_v4_cohort_v3_round3.md",
+   "sha256": "957ee77c45164df970810343e9fde71265813b4124faeb0dd947230043267b7b",
+   "bytes": 4375
+  },
+  {
+   "path": "docs/implementation/M5-07/tools/gen_report_v8.py",
+   "sha256": "1f6439331fb7182ec1b831d97f0315714ac9be2c5289859911f95c3b986daa06",
+   "bytes": 19274
+  },
+  {
+   "path": "docs/implementation/M5-07/superseded/turn3_report_pre_round3/execution_report__json",
+   "sha256": "749d1d9d21e38a52cc036d96be721c1f983030c451e45bdca6d1dd90538f40a0",
+   "bytes": 13885
+  },
+  {
+   "path": "docs/implementation/M5-07/superseded/turn3_report_pre_round3/execution_report__md",
+   "sha256": "6a58ecb9b3ed02b18449c906eaea61bb64c58a8dcd37047b1242776b61278ae8",
+   "bytes": 3644
+  },
+  {
+   "path": "docs/implementation/M5-07/superseded/turn3_report_pre_round3/superseded_index.json",
+   "sha256": "5b576254659afcce0e3032b1924213498b457ee2067c2be0073cc7b0fe5df1ca",
+   "bytes": 947
+  },
+  {
+   "path": "docs/implementation/M5-07/superseded/round3_freeze_intermediates/freeze_manifest.intermediate_195858Z.json",
+   "sha256": "3d041b615cd79fd19aaa2b1158c9ca1480ceb7465aed62f60276a8c0a33de8dc",
+   "bytes": 30418
+  },
+  {
+   "path": "output/commerce/preflight_round3_v3/20261206T015554Z/preflight_result.json",
+   "sha256": "d055d5265ac5c94538f8d2e95c3d0b7f0977a09395487fd78a01c88679ecb71c",
+   "bytes": 1496
+  },
+  {
+   "path": "Temp/m5_repair_v2_checks/health_probe_integration_smoke.json",
+   "sha256": "c997acfa72ceb29d79c5abe30cbed1ed1f0f56f4b07095d50e11be4955c109f8",
+   "bytes": 2766
+  }
+ ],
+ "stable_inputs_bound": [
+  {
+   "path": "docs/implementation/runtime/M5-07_repair_round3_authorization.json",
+   "sha256": "88eda45d55cd21e4f574ea31a9e5deff25eba4c0441169bd7e4b08c68b53d96e",
+   "bytes": 3190
+  },
+  {
+   "path": "docs/implementation/runtime/M5-07_repair_v2_decisions.json",
+   "sha256": "a34c2e4684cd4cb7b65dc3caa4d6990ee8bcfd946577f54df2cb8c57b1931ccc",
+   "bytes": 1875
+  },
+  {
+   "path": "docs/implementation/runtime/M5-07_freeze_adoption_v3.json",
+   "sha256": "a0bddab6b7814f9d6d87fca61fccc1a796b5ce09285fa5b2b17854db6fbf478d",
+   "bytes": 1155
+  },
+  {
+   "path": "docs/implementation/runtime/M5-07_review2_negative_snapshot.json",
+   "sha256": "d4e7815b11918ab07c883419404d162a88e782b239b2a688a1514c24384163c9",
+   "bytes": 44632
+  },
+  {
+   "path": "docs/implementation/runtime/M5-07_round2_root_findings.json",
+   "sha256": "16a748216ffe02a3f17ed1a1c3e0679e5039e3acb4710d57788deb45e7408750",
+   "bytes": 3004
+  },
+  {
+   "path": "Temp/m5_round2_gap_diagnosis/diagnosis.json",
+   "sha256": "607d0cce222c2be3a9206f90ebcb847cc7cef5df47bbf5e3d7751cdf133b659a",
+   "bytes": 11190
+  },
+  {
+   "path": "docs/implementation/runtime/M5_snapshots/M5-07/before_repair3/manifest.json",
+   "sha256": "b07394494da1db871e24592bc98bb253f3f15085aa0478810c3b88265d685ece",
+   "bytes": 66237
+  },
+  {
+   "path": "Temp/m5_prompt_v3_candidate/planner_system_v3_candidate.md",
+   "sha256": "8c450636791a086680ce3d27fc87b5bf2525abe0fbce6c5614d889cbb16d8e60",
+   "bytes": 9591
+  },
+  {
+   "path": "Temp/m5_prompt_v3_candidate/mechanical_check.json",
+   "sha256": "efc544bcbaea65759af28483364ee36b72c5075e15e49b6a345259ab8ed00c97",
+   "bytes": 8321
+  },
+  {
+   "path": "Temp/m5_harness_v3_health_candidate/candidate_files/health_probe_v3.py",
+   "sha256": "6986a0e63a47ad1c8e023752ece4b60933a28762a082d5a12208f6159ce145d2",
+   "bytes": 17926
+  },
+  {
+   "path": "Temp/m5_harness_v3_health_candidate/candidate_results.json",
+   "sha256": "cdf80c76cb2ca956e396cded59ea6009229ef061f09ef8ca7bbb668aa59f8571",
+   "bytes": 2895
+  },
+  {
+   "path": "evaluation/commerce/grader_v3/freeze_manifest.json",
+   "sha256": "95688d5d259c70ca2bffa43148c1a256e4bfe4cbbd27bc354d4fc87a479672d5",
+   "bytes": 27009
+  },
+  {
+   "path": "output/commerce/formalrun40_v2/r2_20261206T010806Z/run_manifest.json",
+   "sha256": "3ab7f79d47f422cdc3d361cd0133e7484a484eb0069e64e093ad37294eee3f68",
+   "bytes": 224126
+  },
+  {
+   "path": "output/commerce/formalrun40_v2/r2_20261206T010806Z/grader_verdicts.json",
+   "sha256": "a7e75977b701b23e326e0cbbba17979dade58c6b28ce757cdaa80dbe1ffc719b",
+   "bytes": 103694
+  },
+  {
+   "path": "evaluation/commerce/cases/acceptance/cases.json",
+   "sha256": "343f3ecf0a8a8aec08401776d37f47adf8ca35cbda9776128283ceb86a7d10d5",
+   "bytes": 67892
+  },
+  {
+   "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+   "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+   "bytes": 116188
+  },
+  {
+   "path": "evaluation/commerce/bindings/api_v1/binding.json",
+   "sha256": "f95d89e2dac730f884c46bc9bb3db05b3501ca50c1f129f7111a105b65dcb729",
+   "bytes": 81794
+  }
+ ],
+ "not_binding": [
+  "HANDOFF.md",
+  "docs/implementation/M5_checklist.md",
+  "m5_status.json",
+  "leader_continuation/技术方案同步记录",
+  "本阶段当前 review JSON/MD（复审将覆盖）",
+  "当前 completion/live session/current pointer",
+  "本报告自身（无自指）",
+  "未来 release pointer/动态台账"
+ ],
+ "pending_for_root": [
+  "独立采用 round3 新 freeze（evaluation/commerce/round3/freeze_manifest.json）",
+  "采用后派 turn5 整轮 r3（run_formal40_v3；新 run_id/同 40 原题/真实模型）",
+  "通过所有门禁后同一 flash（review-2 作者）复审 review-3；未达仍继续"
+ ]
+}

@@ -1,0 +1,588 @@
+{
+ "record_type": "m6_b1_implementation_contract",
+ "stage": "M6-B1",
+ "revision": 2,
+ "artifact": "implementation-contract",
+ "contract_version": "analysis_rules_v1",
+ "surface": "analysis_surface_v1",
+ "rule_version_note": "项目固定规则版本（project_rule），非行业唯一标准；阈值/枚举/默认全部白名单并由代码校验；版本随规则变更递增并保留旧版可复算",
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "actual_turn": 2,
+ "implemented": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "frozen_draft_untouched": {
+  "dir": "docs/implementation/M6-B1/contract-draft",
+  "files": {
+   "docs/implementation/M6-B1/contract-draft/acceptance_cases.json": "ae64cb8574d53281e8122e8836b225de4bbb77b103cdad53ed700684c5b7caf8",
+   "docs/implementation/M6-B1/contract-draft/contracts.json": "8429b959e12b3a96ca4aa37a48b958729c48b18003220f7a5fb38d50808bde1d",
+   "docs/implementation/M6-B1/contract-draft/contracts.md": "20595a4d07c81a39fc8ea35f908c580516b94a6d0d82ca712a95fab616e02d2e",
+   "docs/implementation/M6-B1/contract-draft/evidence_manifest.json": "861f753c8e4f179e1117204c77dc25bc8ad25d4f919c6f432aea07649b5befc2",
+   "docs/implementation/M6-B1/contract-draft/sql_templates.sql": "88403907ab27b2ac251da81ce32a23ee34822aa5e8a10b1a6100fa62a6f22926"
+  },
+  "all_match_collected": true
+ },
+ "supersedes_draft_in": [
+  "services/analysis_surface.py",
+  "services/sql/analysis_rfm.sql",
+  "services/sql/analysis_customer_cohort.sql",
+  "services/sql/analysis_abc_product.sql",
+  "services/sql/analysis_abc_category.sql",
+  "services/sql/analysis_abc_seller.sql"
+ ],
+ "shared_context": {
+  "parent_db": "commerce_dw_cand_g514423729791",
+  "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+  "parent_manifest_path": "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json",
+  "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "identity_chain": "core8_cand_adapter._verified_parent() (M19 binding sha 67078697…) == registry20.ROOT_ADOPTED.parent_514 == parent manifest real bytes/content == profile public target (no secrets)",
+  "readonly_factory": "services.commerce_metric_entry.readonly_factory(profile_path=None)  (f92 plan sha f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33; zero root/.env fallback)",
+  "sql_guard": "services.sql_guard.validate_sql(allowed_views={dwd_fact_order,dwd_fact_order_item,dim_customer,bridge_order_category} ⊆ f92 ten, app_db=parent db) — guard BEFORE execute, every rendered statement",
+  "objects_used": [
+   "dwd_fact_order",
+   "dwd_fact_order_item",
+   "dim_customer",
+   "bridge_order_category"
+  ],
+  "objects_not_used": [
+   "dwd_fact_payment",
+   "dwd_fact_review",
+   "m4_v_order_scope",
+   "m4_v_review_evidence",
+   "m4_v_review_evidence_v2",
+   "dwd_rt_rc2_0b5eedc0ffee"
+  ],
+  "no_permission_expansion": "dim_category / dim_seller / bridge_order_seller / dim_product / geo are outside f92: category and seller are exposed as KEY only",
+  "dependency_witnesses": {
+   "services/commerce_metric_entry.py": {
+    "sha256": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4",
+    "scope_witness": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4",
+    "witness_match": true
+   },
+   "services/commerce_runtime_readonly.py": {
+    "sha256": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "scope_witness": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "witness_match": true
+   },
+   "services/sql_guard.py": {
+    "sha256": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799",
+    "scope_witness": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799",
+    "witness_match": true
+   },
+   "services/commerce_metric_expansion/registry20.py": {
+    "sha256": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
+    "scope_witness": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
+    "witness_match": true
+   },
+   "services/commerce_metric_expansion/core8_cand_adapter.py": {
+    "sha256": "bc70c72d0dc3201538105cc0c352a75b8b115eefc0db1f4ccb02708d4eff7268",
+    "scope_witness": null,
+    "witness_match": null
+   },
+   "ops/doris/prepare_readonly_514.py": {
+    "sha256": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "scope_witness": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "witness_match": true
+   },
+   "etl/d06_transform_dq.py": {
+    "sha256": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+    "scope_witness": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+    "witness_match": true
+   },
+   "services/sql/cand/m4_order_scope.sql": {
+    "sha256": "d53174eebb7924dd9524357fcbe8cdb18cb5a2fa23e24004e86d57690d8a40b8",
+    "scope_witness": null,
+    "witness_match": null
+   },
+   "docs/implementation/runtime/M19_ADOPTED_FACT_BINDING_V1.json": {
+    "sha256": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32",
+    "scope_witness": null,
+    "witness_match": null
+   },
+   "Temp/kb514_author/KB514A/schema_514_snapshot.json": {
+    "sha256": "4aabc0061d97cb29149d8a5f33325f0f1c0c8931b2abb3b043f86da86eaf5400",
+    "scope_witness": null,
+    "witness_match": null
+   },
+   "docs/implementation/runtime/M6_PLAN_revision2_root_adoption.json": {
+    "sha256": "21a8c396001ddc82afdd8e26fc7a40a7752b59c228b636561aaddd7fe34e7d6b",
+    "scope_witness": "21a8c396001ddc82afdd8e26fc7a40a7752b59c228b636561aaddd7fe34e7d6b",
+    "witness_match": true
+   },
+   "docs/implementation/runtime/M6_B1_CONTRACT_PREPARATION_COLLECTED.json": {
+    "sha256": "97b1ffd008b0807f78b80d944d80b4833328a9e7e68353d1bdf17e1815c9aa10",
+    "scope_witness": "97b1ffd008b0807f78b80d944d80b4833328a9e7e68353d1bdf17e1815c9aa10",
+    "witness_match": true
+   },
+   "docs/implementation/M6-B1/contract-draft/contracts.json": {
+    "sha256": "8429b959e12b3a96ca4aa37a48b958729c48b18003220f7a5fb38d50808bde1d",
+    "scope_witness": "8429b959e12b3a96ca4aa37a48b958729c48b18003220f7a5fb38d50808bde1d",
+    "witness_match": true
+   },
+   "docs/implementation/M6-B1/contract-draft/sql_templates.sql": {
+    "sha256": "88403907ab27b2ac251da81ce32a23ee34822aa5e8a10b1a6100fa62a6f22926",
+    "scope_witness": "88403907ab27b2ac251da81ce32a23ee34822aa5e8a10b1a6100fa62a6f22926",
+    "witness_match": true
+   },
+   "docs/implementation/M6-B1/contract-draft/acceptance_cases.json": {
+    "sha256": "ae64cb8574d53281e8122e8836b225de4bbb77b103cdad53ed700684c5b7caf8",
+    "scope_witness": "ae64cb8574d53281e8122e8836b225de4bbb77b103cdad53ed700684c5b7caf8",
+    "witness_match": true
+   },
+   "docs/implementation/M6-B1/contract-draft/contracts.md": {
+    "sha256": "20595a4d07c81a39fc8ea35f908c580516b94a6d0d82ca712a95fab616e02d2e",
+    "scope_witness": "20595a4d07c81a39fc8ea35f908c580516b94a6d0d82ca712a95fab616e02d2e",
+    "witness_match": true
+   },
+   "docs/implementation/M6-B1/contract-draft/evidence_manifest.json": {
+    "sha256": "861f753c8e4f179e1117204c77dc25bc8ad25d4f919c6f432aea07649b5befc2",
+    "scope_witness": "861f753c8e4f179e1117204c77dc25bc8ad25d4f919c6f432aea07649b5befc2",
+    "witness_match": true
+   }
+  },
+  "amount_caliber_table": {
+   "price_M01": {
+    "expr": "SUM(i.price) WHERE i.price_valid=1 over delivered observable orders",
+    "used_by": [
+     "rfm.M",
+     "abc_product",
+     "abc_seller"
+    ],
+    "signed_source": "core8_cand_adapter L185-189 (M01)"
+   },
+   "bridge_item_amount": {
+    "expr": "SUM(bridge_order_category.item_amount)",
+    "used_by": [
+     "abc_category"
+    ],
+    "builder": "etl/d06_transform_dq.py L632-643: SUM(i.price) WHERE price_valid=1 GROUP BY (order_id, category, translated_flag) over ALL orders",
+    "distinction_from_price": "none proven at run time: whole-table Σbridge == Σprice and window Σbridge == Σprice; grain (order_id, category) unique (no fanout)",
+    "evidence": {
+     "abc_items_control": {
+      "amount_window_items": "13220248.93",
+      "n_orders_window_items": 96470
+     },
+     "abc_grain": {
+      "n_bridge_rows": 99470,
+      "n_bridge_orders": 98666,
+      "n_bridge_order_category": 99470,
+      "n_bridge_categories": 74,
+      "amount_bridge_all": "13591643.70000000"
+     },
+     "abc_items_total": {
+      "amount_items_all": "13591643.70",
+      "n_item_rows_valid": 112650
+     }
+    },
+    "equivalent_to_price_caliber": true
+   },
+   "item_amount_sum_dwd": {
+    "expr": "dwd_fact_order.item_amount_sum",
+    "used_by": [],
+    "note": "not used"
+   },
+   "payment_amount_M05": {
+    "expr": "dwd_fact_payment.payment_value",
+    "used_by": [],
+    "note": "never used for M (freight/installments)"
+   },
+   "freight": {
+    "expr": "dwd_fact_order_item.freight_value",
+    "used_by": [],
+    "note": "never mixed into M"
+   }
+  },
+  "time_semantics": {
+   "as_of": "caller-supplied DATE (YYYY-MM-DD); the observation cutoff; NOT the data version (separate fields); not 'today'",
+   "cutoff": "dwd_fact_order.order_delivered_customer_date < as_of 00:00:00 — actual TIMESTAMP, half-open; delivered-status orders with NULL delivery ts or delivered on/after as_of are excluded and COUNTED",
+   "purchase_window": "order_purchase_timestamp >= start 00:00:00 AND < as_of 00:00:00 (right-open)",
+   "date_level_column_not_used": "m4_v_order_scope.delivered_date (DATE) — frozen draft's delivered_date <= as_of would admit same-day deliveries (root B1-ASOF-TIMESTAMP)",
+   "boundary_witness": {
+    "n_observable": 41197,
+    "n_same_day": 1,
+    "n_exact_midnight": 0,
+    "n_later_days": 2495,
+    "n_date_level_draft": 41198,
+    "first_excluded_ts": "2018-01-01 05:47:11",
+    "last_included_ts": "2017-12-31 15:19:16"
+   }
+  },
+  "lookback_window": "effective_start = max(requested_start, as_of - lookback_days) — explicit intersection; control SQL counts orders/amount excluded by the intersection (requested window preserved for conservation)",
+  "exact_tiers": {
+   "rule": "preceding_count_tercile: b(v) = #customers with strictly better value; tier = 1 if b*3<n, 2 if b*3<2n, else 3 (exact integer compare)",
+   "direction": "R lower better (b = #R<v); F, M higher better (b = #F>v / #M>v)",
+   "ties": "tier depends only on the value → same value same tier",
+   "degenerate": "all same value → all tier 2, degenerate_dims",
+   "tiny_population": "n=1 → degenerate 2; n=2 two values → [1,2]; n=3 three values → [1,2,3]; n=3 [5,5,7] → [1,1,3]",
+   "collapse": "multi-valued dimension landing entirely in one tier under skew is reported in collapsed_dims (not split artificially)",
+   "segment": "R{r}F{f}M{m}"
+  },
+  "abc_rule": {
+   "thresholds": "cum80_95 (whitelist)",
+   "ordering": "amount DESC, key ASC (stable ties)",
+   "tier": "by PRECEDING cumulative share: cum_before*100 < 80*total → A; < 95*total → B; else C (whole row, exact Decimal)",
+   "boundary_rows": "row where cumulative share first reaches a threshold; records cum_share_before/after and next_tier_first_key",
+   "zero_amount": "amount 0 keys fall to C, counted",
+   "negative": "any negative amount → REFUSED negative_amount",
+   "all_zero": "status empty_population, no ratios",
+   "unknown_key": {
+    "abc_product": "product_id NULL or '' → '(unknown)'",
+    "abc_seller": "seller_id NULL or '' → '(unknown)'",
+    "abc_category": "builder sentinel 'UNKNOWN'",
+    "policy": "row_unknown_keep (participates) | row_unknown_exclude (removed; total + n_unknown_amount == total_all_keys)"
+   }
+  },
+  "cohort_rule": {
+   "first_purchase": "MIN(purchase_ts) over ALL observable delivered orders (full history; no cohort/purchase window) → cohort month",
+   "relative_month": "k = 12*(YEAR(active)-YEAR(first)) + MONTH(active)-MONTH(first)",
+   "month_zero": "k=0 ratio 1.0 by definition",
+   "monthly_active": "|customers with ≥1 observable delivered order in month k| / cohort_size",
+   "cumulative_repeat": "|customers whose first repeat month ≤ k| / cohort_size (union, not sum); k≥1 monotone",
+   "right_censoring": "cell NULL (not 0) when cohort_month+(k+1) > as_of; observable_upto_k per cohort",
+   "activity_param": "selects cell.ratio; both numerators always exposed",
+   "not_cohort_v3": "does not reuse services/sql/cand/m4_stats_cohort.sql"
+  },
+  "conservation_rule": "independent control SQL (same predicates, no customer/key grouping) must reconcile with the result exactly (Decimal); partitions are disjoint; zero-amount orders retained via non-multiplying order-level aggregate; global M01/M02 anchors compared directly ONLY when predicates match, otherwise reconciled as window + excluded(NULL delivery ts) == anchor",
+  "refusal_codes": [
+   "tool_invalid",
+   "param_unknown",
+   "param_missing",
+   "window_invalid",
+   "as_of_not_date",
+   "as_of_before_start",
+   "lookback_days_invalid",
+   "tiers_invalid",
+   "r_unit_invalid",
+   "cohort_window_invalid",
+   "cohort_window_not_month_aligned",
+   "as_of_before_cohort_start",
+   "max_relative_month_invalid",
+   "activity_invalid",
+   "thresholds_invalid",
+   "unknown_key_policy_invalid",
+   "negative_amount",
+   "amount_conservation_violation",
+   "population_conservation_violation",
+   "bridge_caliber_mismatch",
+   "global_anchor_mismatch",
+   "dv_drift",
+   "anchor_drift",
+   "dependency_drift",
+   "factory_not_ready",
+   "factory_refused",
+   "connection_factory_required",
+   "guard_rejected",
+   "db_error",
+   "template_invalid",
+   "template_missing",
+   "path_invalid",
+   "literal_invalid",
+   "internal_error"
+  ],
+  "envelope": [
+   "contract",
+   "surface_version",
+   "rule_version",
+   "tool",
+   "status",
+   "refusal",
+   "params",
+   "as_of",
+   "as_of_ts",
+   "window",
+   "populations",
+   "exclusions",
+   "amounts|conservation",
+   "tiers|tier_sums",
+   "verification",
+   "global_anchor_check",
+   "source_facts",
+   "provenance{parent_db,parent_data_version,parent_manifest_path,parent_manifest_sha256,plan_sha256,factory_public_status,dependency_sha256,template,sql[]}",
+   "rows",
+   "sql_executed",
+   "connection_opened",
+   "default_integration",
+   "default_activation"
+  ]
+ },
+ "root_requirements_resolved": [
+  {
+   "id": "B1-ASOF-TIMESTAMP",
+   "resolution": "actual TIMESTAMP dwd_fact_order.order_delivered_customer_date < as_of 00:00:00 (half-open); DATE-level m4_v_order_scope.delivered_date not used anywhere",
+   "evidence": {
+    "boundary_witness": {
+     "n_observable": 41197,
+     "n_same_day": 1,
+     "n_exact_midnight": 0,
+     "n_later_days": 2495,
+     "n_date_level_draft": 41198,
+     "first_excluded_ts": "2018-01-01 05:47:11",
+     "last_included_ts": "2017-12-31 15:19:16"
+    },
+    "template_assert": "tests/test_customer_analysis_tools.py::test_timestamp_cutoff_boundary_midnight_and_later_same_day",
+    "cohort_run_exclusions": {
+     "n_delivered_on_or_after_asof": 2496,
+     "first": "2018-01-01 05:47:11"
+    }
+   }
+  },
+  {
+   "id": "B1-LOOKBACK-WINDOW",
+   "resolution": "effective_start = max(start, as_of - lookback_days); control SQL keeps requested start and counts the excluded slice",
+   "evidence": {
+    "lookback_run": {
+     "end_exclusive": "2018-12-01",
+     "right_open": true,
+     "cutoff_convention": "order_delivered_customer_date < as_of 00:00:00 (actual TIMESTAMP, half-open)",
+     "lookback_days": 365,
+     "lookback_bound_start": "2017-12-01",
+     "lookback_bound_applied": true,
+     "requested_start": "2016-01-01",
+     "effective_start": "2017-12-01"
+    },
+    "excluded_orders": 38180,
+    "excluded_amount": "5277043.50",
+    "population_plus_excluded_equals_window": true,
+    "test": "tests/test_analysis_surface.py::RealDorisTests::test_rfm_lookback_explicit_intersection"
+   }
+  },
+  {
+   "id": "B1-EXACT-TIERS",
+   "resolution": "preceding_count_tercile (exact integer), R lower better, F/M higher better, same value same tier, degenerate/tiny/collapse defined",
+   "evidence": {
+    "rfm_tiers": {
+     "R": {
+      "1": [
+       94,
+       242
+      ],
+      "2": [
+       243,
+       383
+      ],
+      "3": [
+       384,
+       807
+      ]
+     },
+     "F": {
+      "1": [
+       1,
+       15
+      ]
+     },
+     "M": {
+      "1": [
+       "127.90",
+       "13440.00"
+      ],
+      "2": [
+       "58.90",
+       "127.89"
+      ],
+      "3": [
+       "0.85",
+       "58.89"
+      ]
+     }
+    },
+    "rfm_tier_counts": {
+     "R": {
+      "1": 31188,
+      "3": 31074,
+      "2": 31088
+     },
+     "F": {
+      "1": 93350
+     },
+     "M": {
+      "1": 31138,
+      "3": 31100,
+      "2": 31112
+     }
+    },
+    "collapsed_dims": [
+     "F"
+    ],
+    "tests": "TercileRuleTests (6 cases)"
+   }
+  },
+  {
+   "id": "B1-CONSERVATION-BASELINE",
+   "resolution": "independent control SQL per tool reconciles exactly; exclusions counted; global anchors compared only if predicates match, else reconciled with the NULL-ts exclusion",
+   "evidence": {
+    "rfm_reconciliation": {
+     "applicable": true,
+     "excluded_null_delivery_ts_orders": 8,
+     "excluded_null_delivery_ts_amount": "1249.18",
+     "window_plus_exclusion_amount": "13221498.11",
+     "window_plus_exclusion_orders": 96478,
+     "m01_reconciled": true,
+     "m02_reconciled": true
+    },
+    "abc_category_reconciliation": {
+     "applicable": true,
+     "excluded_null_delivery_ts_orders": 8,
+     "excluded_null_delivery_ts_amount": "1249.18000000",
+     "window_plus_exclusion_amount": "13221498.11000000",
+     "window_plus_exclusion_orders": 96478,
+     "m01_reconciled": true,
+     "m02_reconciled": true
+    },
+    "direct_compare_applicable": false,
+    "reason": "explicit exclusions present (NULL delivery ts / delivered on-or-after as_of) or start > floor: direct anchor equality not applicable"
+   }
+  }
+ ],
+ "draft_property_traceability": {
+  "RFM-P1": [
+   "RealDorisTests::test_rfm_positive_conserves_and_reconciles_anchors",
+   "test_rfm_independent_sql_reconciliation"
+  ],
+  "RFM-P2": [
+   "RealDorisTests::test_rfm_independent_sql_reconciliation (n_orders_population == independent COUNT DISTINCT order_id)"
+  ],
+  "RFM-P3": [
+   "RealDorisCustomerToolsTests::test_timestamp_cutoff_boundary_midnight_and_later_same_day",
+   "ParamGuardTests::test_no_payment_or_freight_or_date_level_cutoff_in_templates"
+  ],
+  "RFM-P4": [
+   "TercileRuleTests::test_same_value_same_tier_even_across_cut",
+   "RealDorisTests::test_rfm_rows_are_consistent_with_tiers"
+  ],
+  "RFM-P5": [
+   "TercileRuleTests::test_degenerate_all_same_value",
+   "RealDorisTests::test_rfm_rows_are_consistent_with_tiers (degenerate_dims == [])"
+  ],
+  "RFM-P6": [
+   "RealDorisTests::test_rfm_positive… (real DW: 0 zero-amount customers; retention path = LEFT JOIN COALESCE in analysis_rfm.sql; control identity n_delivered_window == n_orders_with_items_window)"
+  ],
+  "RFM-P7": [
+   "RealDorisTests::test_rfm_independent_sql_reconciliation (real DW: 0 missing-customer orders; exclusion bucket present in control)"
+  ],
+  "RFM-P8": [
+   "RealDorisTests::test_empty_population_is_status_not_error"
+  ],
+  "RFM-P9": [
+   "RealDorisTests::test_rfm_lookback_explicit_intersection"
+  ],
+  "RFM-N1..N4,N6": [
+   "ParamGuardTests::test_window_and_enum_refusals",
+   "test_unknown_param_is_refused_before_any_connection"
+  ],
+  "RFM-N5": [
+   "conservation → amount_conservation_violation (code path); global_anchor_mismatch on anchor drift"
+  ],
+  "COH-P1": [
+   "RealDorisCustomerToolsTests::test_cohort_positive_right_censored_on_real_data (Σ cohort_size == n_customers_full_history)",
+   "test_cohort_independent_sql_reconciliation"
+  ],
+  "COH-P2": [
+   "CohortRuleTests::test_first_purchase_is_full_history_not_window_truncated"
+  ],
+  "COH-P3": [
+   "CohortRuleTests::test_right_censoring_null_not_zero",
+   "RealDorisCustomerToolsTests::test_cohort_positive_right_censored_on_real_data"
+  ],
+  "COH-P4": [
+   "CohortRuleTests::test_cumulative_repeat_vs_monthly_active_distinguished",
+   "RealDorisCustomerToolsTests::test_cohort_monthly_vs_cumulative_both_exposed_and_distinct"
+  ],
+  "COH-P5": [
+   "CohortRuleTests::test_empty_cohort_months_produce_no_rows"
+  ],
+  "COH-P6": [
+   "RealDorisCustomerToolsTests::test_timestamp_cutoff_boundary… (same/later-day deliveries excluded)",
+   "cohort_run n_delivered_on_or_after_asof > 0"
+  ],
+  "COH-P7": [
+   "CohortRuleTests::test_template_does_not_reuse_cohort_v3 (delivered-only predicates)",
+   "RealDorisCustomerToolsTests::test_cohort_independent_sql_reconciliation"
+  ],
+  "COH-N1..N3": [
+   "CohortRuleTests::test_cohort_param_refusals_zero_connection"
+  ],
+  "COH-N4": [
+   "population_conservation_violation (code path)"
+  ],
+  "COH-N5": [
+   "CohortRuleTests::test_template_does_not_reuse_cohort_v3"
+  ],
+  "ABC-P1": [
+   "RealDorisTests::test_abc_product_and_seller_positive",
+   "RealDorisCustomerToolsTests::test_abc_seller_positive_and_independent_sql"
+  ],
+  "ABC-P2": [
+   "order-level CTE dedup (analysis_abc_*.sql) + control n_orders_window == independent count"
+  ],
+  "ABC-P3": [
+   "AbcTierTests::test_boundary_row_belongs_by_cum_before",
+   "test_real_boundary_values_from_prior_run_reproduce"
+  ],
+  "ABC-P4": [
+   "AbcTierTests::test_stable_tie_order_key_asc"
+  ],
+  "ABC-P5": [
+   "AbcTierTests::test_zero_amount_falls_to_c_and_conserves"
+  ],
+  "ABC-P6": [
+   "AbcTierTests::test_unknown_key_keep_and_exclude_both_conserve",
+   "RealDorisCustomerToolsTests::test_abc_category_exclude_policy_conserves ('UNKNOWN' kept/excluded on real DW)"
+  ],
+  "ABC-P7": [
+   "AbcTierTests::test_all_zero_is_empty_population_not_ratio"
+  ],
+  "ABC-N1": [
+   "AbcTierTests::test_negative_amount_refused"
+  ],
+  "ABC-N2,N3": [
+   "ParamGuardTests::test_window_and_enum_refusals",
+   "AbcCategorySellerRuleTests::test_param_refusals_for_category_and_seller"
+  ],
+  "ABC-N4": [
+   "amount_conservation_violation (code path; conservation_ok asserted in every real run)"
+  ],
+  "ABC-N5": [
+   "whole-row rule asserted in AbcTierTests; rule_version pinned"
+  ],
+  "X-P1": [
+   "RealDorisTests::test_cross_tool_amount_consistency (RFM ΣM == product == seller)",
+   "category total == abc_items_control (test_abc_category_positive…)"
+  ],
+  "X-N1": [
+   "ParamGuardTests::test_no_payment_or_freight_or_date_level_cutoff_in_templates"
+  ],
+  "X-N2": [
+   "RealDorisTests::test_negative_dv_drift_refuses_before_connection",
+   "preflight F9"
+  ],
+  "X-N3": [
+   "RealDorisTests::test_negative_guard_rejection_zero_connection",
+   "RealDorisCustomerToolsTests::test_negative_guard_rejection_zero_connection_category"
+  ],
+  "new_revision2_tools": {
+   "abc_category": [
+    "caliber proof",
+    "grain",
+    "exclude policy",
+    "independent SQL"
+   ],
+   "abc_seller": [
+    "positive",
+    "independent SQL",
+    "key-only"
+   ]
+  }
+ },
+ "deviations_from_frozen_draft": [
+  "delivered_date (DATE, m4_v_order_scope) → order_delivered_customer_date (TIMESTAMP, dwd_fact_order) with half-open '<' (B1-ASOF-TIMESTAMP)",
+  "lookback [as_of-N, as_of) → explicit intersection max(start, as_of-N) with excluded-slice accounting (B1-LOOKBACK-WINDOW)",
+  "tertile rule made exact: preceding_count_tercile with integer compare; collapse flag added (B1-EXACT-TIERS)",
+  "conservation: independent control SQL per tool; global anchors compared only on predicate match, else reconciled with the NULL-delivery-ts exclusion (B1-CONSERVATION-BASELINE)",
+  "objects_used: dwd_fact_order/order_item/dim_customer + bridge_order_category (category); m4_v_order_scope NOT used (draft listed it)",
+  "abc_product/abc_seller unknown sentinel '(unknown)' (draft: 'unknown'); abc_category sentinel = builder 'UNKNOWN'",
+  "boundary_rows record the crossing row plus next_tier_first_key (draft example mixed the two notions)",
+  "cohort activity param selects cell.ratio; both monthly_active and cumulative_repeat numerators always exposed",
+  "new revision2 tools abc_category/abc_seller added with caliber/grain proof and key-only exposure"
+ ]
+}

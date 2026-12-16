@@ -1,0 +1,284 @@
+{
+  "record_type": "U1-00 implementer A execution report rev2 (repair round for U1-00-PRE-B1 + ROOT-U1-00-CLARIFY-PERMIT; delivery for independent re-review by same reviewer C; not self-approved)",
+  "phase": "U1-00",
+  "revision": "rev2",
+  "predecessor": {
+    "turn1_report": "docs/implementation/U1-00/execution_report.json",
+    "turn1_report_sha256": "b92a069945a874b53f05d8f4fa71dce419fc75a6109e5094a17361bbb778d0e5",
+    "preserved_untouched": true,
+    "rev1_source_archive": "docs/implementation/runtime/U1-00_pre_review_source_archive.json",
+    "rev1_archive_dir": "docs/implementation/runtime/u1_source_revisions/U1-00/technical_pre_review_turn1/",
+    "archive_verified_this_round": "same-path 对比：仅 4 个计划内文件按本轮修订变化；全部 rev1 证据文件与 rev1 报告字节不变"
+  },
+  "executor": {
+    "role": "实施A（原生DSH-pro，唯一生产代码写入者）",
+    "session": "session-68b51077-d8a0-4481-8e25-6f7715e7ea3e",
+    "origin_receipt": "docs/implementation/runtime/U1-00_pro_dispatch.json",
+    "origin_job": "hub-33-mxbvbfo1",
+    "actual_turn_note": "第2实际执行回合（root 已核第1回合 CLOSED；原生flash C 预审 U1-00-pre-review-C-1 第3回合 CLOSED 后派发本修复回合）；公开 turnBoundary 由 root 复核",
+    "self_approval": false
+  },
+  "inputs_read": [
+    {
+      "path": "docs/implementation/reviews/U1-00_pre_review-1.json",
+      "sha256": "见文件（C 原文；A 不改写）",
+      "note": "blocking U1-00-PRE-B1 + non-blocking N1..N6"
+    },
+    {
+      "path": "docs/implementation/runtime/U1-00_execution_settled_contract_supplement.json",
+      "note": "root 澄清令 ROOT-U1-00-CLARIFY-PERMIT（must_fix）"
+    },
+    {
+      "path": "Temp/u1_root_findings/clarification_repro/result.json",
+      "sha256": "c77445a291c6e05bfb86c4984893c09702bec5691295091aae3d04dcee5a0bfc",
+      "note": "root 真实 Worker counterexample；bug_reproduced=true"
+    },
+    {
+      "path": "Temp/u1_root_findings/repro_clarification_permit.py",
+      "note": "root 复现脚本（只读参考；A 独立重放）"
+    },
+    {
+      "path": "docs/implementation/runtime/U1-00_pre_review_source_archive.json",
+      "note": "rev1 17文件封存索引"
+    }
+  ],
+  "changed_files_this_round": [
+    {
+      "path": "agent/unified/contract.py",
+      "kind": "revised",
+      "change": "U1-00-PRE-B1：TurnBudget 角色分桶原子检查扣账（supervisor4/knowledge2/research2/commerce 每子任务2，复合键 commerce_analysis:<child_task_id>，COMMERCE_CHILDREN_PER_TURN=2，未知role/缺child ValueError，拒绝零副作用，失败已扣不退，权威实现声明）；ROOT-U1-00-CLARIFY-PERMIT：TaskState.EXECUTION_SETTLED=四终态∪awaiting_clarification（TERMINAL/状态机不变），PermitReleaseRule 执行收口 predicate+单一权威观测点，新增 TurnFifoRule（活跃执行判定/澄清挂起不锁会话）",
+      "sha256": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+      "bytes": 34532
+    },
+    {
+      "path": "agent/unified/__init__.py",
+      "kind": "revised",
+      "change": "导出 COMMERCE_CHILDREN_PER_TURN、TurnFifoRule",
+      "sha256": "2aab9914290ba6051dca06f766401dcc8d23ff6d9ce5c39dc1bec5f08c028cc2",
+      "bytes": 1239
+    },
+    {
+      "path": "docs/implementation/U1-00/probes/probe_seams.py",
+      "kind": "revised",
+      "change": "P6 重写为真实角色分布 4+2+2+2+2（旧『同key连调12』口径废弃，废弃原因=PRE-B1）；新增分桶拒绝/并发竞争/失败已计数/拒绝零副作用/API误用断言；P7 fixture 模型改扣 commerce_analysis:<child> 复合桶；证据文件改 seams_probe_result.rev2.json（rev1 证据不覆盖）",
+      "sha256": "2c02b08dd8f1cdbdb470d387fd75b8e9de3939fc5e6f1615bdd41d626439834b",
+      "bytes": 34615
+    },
+    {
+      "path": "docs/implementation/U1-00/probes/probe_contract_selfcheck.py",
+      "kind": "revised",
+      "change": "P11 增补 rev2 断言（角色值/子任务上限/API误用/nonce变体/唯一权威实现/EXECUTION_SETTLED/许可真值表/FIFO 规则/旧终态与状态机不变）；证据改 contract_selfcheck_result.rev2.json",
+      "sha256": "30fc042772031982bb7ec5216589a0a85eb87417d695f4179a0bcd8d9ea78958",
+      "bytes": 14161
+    },
+    {
+      "path": "docs/implementation/U1-00/probes/probe_worker_lifecycle_permit.py",
+      "kind": "new",
+      "change": "P12：真实冻结 CommerceWorker+TaskStore+EventStore+AtomicStore × 许可收口 lifecycle（counterexample 复现+修复正负证据+FIFO）",
+      "sha256": "f53329b44176fb989fef2fd20f2b7956b694dc97096ec48039e20482a7263b4f",
+      "bytes": 14109
+    },
+    {
+      "path": "docs/implementation/U1-00/ownership_and_budget_seams.md",
+      "kind": "revised",
+      "change": "§2 rev2 预算接缝（角色分桶表+权威声明）、§5 许可观测与 turn FIFO、§6 C N1..N6 结转表",
+      "sha256": "4844210497d423b1527940c6c1a0a1c73475087c1916292d09919db0c22a8215",
+      "bytes": 9731
+    },
+    {
+      "path": "docs/implementation/U1-00/execution_report.rev2.json",
+      "kind": "new_report"
+    },
+    {
+      "path": "docs/implementation/U1-00/execution_report.rev2.md",
+      "kind": "new_report"
+    }
+  ],
+  "new_evidence_files": [
+    {
+      "path": "docs/implementation/U1-00/probes/evidence/seams_probe_result.rev2.json",
+      "note": "P6-P10 rev2 重跑（71 checks）",
+      "sha256": "abf627df3cc825e8ed746ff44e99cc157033bd3fec9d02cf2b159ec1ed309596"
+    },
+    {
+      "path": "docs/implementation/U1-00/probes/evidence/contract_selfcheck_result.rev2.json",
+      "note": "P11 rev2（44 checks）",
+      "sha256": "b3933979d0346b5420e484be66c347072c50c68eb1e5938a250f8b65038f750f"
+    },
+    {
+      "path": "docs/implementation/U1-00/probes/evidence/worker_lifecycle_permit_result.json",
+      "note": "P12（20 checks）",
+      "sha256": "54495feea367b55cb32fa030acbd448264a6ca7039dd22de13d37d0b320742ff"
+    }
+  ],
+  "preserved_untouched_this_round": [
+    "docs/implementation/U1-00/execution_report.json / .md（turn1 报告原字节）",
+    "docs/implementation/U1-00/execution_report.json 同目录全部 rev1 证据（baseline_fingerprints_result.json / deepagents_mechanics_result.json / seams_probe_result.json / contract_selfcheck_result.json / port_binding_survey.json / validate_round4_rerun_stdout.txt —— 实测与 root 封存索引逐一一致）",
+    "docs/implementation/U1-00/selected_binding.json（端口绑定 rev1 未变）",
+    "C/root 证据（reviews/U1-00_pre_review-1.*、runtime/U1-00_execution_settled_contract_supplement.json、Temp/u1_root_findings/**）零触碰",
+    "Temp/u1_support/**（B 冻结前修订区）零触碰、未读作正式案例",
+    "root 台账（runtime/u1_status.json 等）零写入；旧645保护件/冻结179/五dirty/main_agent 零触碰（P0 终验 exit 0）"
+  ],
+  "commands": [
+    {
+      "cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-00/probes/probe_seams.py",
+      "exit_code": 0,
+      "checks": 71,
+      "evidence": "probes/evidence/seams_probe_result.rev2.json",
+      "note": "rev1 口径废弃；本 rev2 一次通过"
+    },
+    {
+      "cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-00/probes/probe_contract_selfcheck.py",
+      "exit_code": 0,
+      "checks": 44,
+      "evidence": "probes/evidence/contract_selfcheck_result.rev2.json",
+      "note": "本 rev2 一次通过"
+    },
+    {
+      "cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-00/probes/probe_worker_lifecycle_permit.py",
+      "exit_code": 0,
+      "checks": 20,
+      "iterations": "第1次 exit1（动态加载 rev1 封存契约缺 sys.modules 注册——dataclass 处理需要；修正后 exit0）；第2次运行后修正证据字段命名歧义（may_release_mid→held_mid_correct）并复跑 exit0",
+      "evidence": "probes/evidence/worker_lifecycle_permit_result.json"
+    },
+    {
+      "cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-00/probes/verify_baseline_fingerprints.py",
+      "exit_code": 0,
+      "checks": 205,
+      "note": "rev2 收口终验（冻结179/8阶段/六件零漂移）"
+    }
+  ],
+  "fix_b1_role_buckets": {
+    "finding": "U1-00-PRE-B1（C 预审 blocking）：CHAT_BUDGET_BY_ROLE 只声明不可强制，charge_chat 只减总额",
+    "fix": "contract.TurnBudget：分桶键=角色；commerce_analysis 强制真实 child_task_id 复合键 commerce_analysis:<ct_+16hex>；COMMERCE_CHILDREN_PER_TURN=2（首次扣账自动登记或 register_commerce_child 预登记）；同锁原子顺序=①分桶②总额③子任务登记④扣账+台账；拒绝（BudgetExhausted/ValueError）零副作用不触发传输；失败已扣不退（无退款 API）；nonce/大小写/空白变体被 ID 正则拒绝",
+    "authority": "TurnBudget 为唯一权威预算实现；P11(rev2) 断言 contract 模块内具备 charge_chat 的类恰 1 个；U1-02 必须复用（契约 docstring + ownership §2 双处声明）",
+    "assertions_now_green": [
+      "第5次 supervisor 在全局余额=8 时被拒（transport 4、余额/分桶/台账零变化）",
+      "两个不同真实子任务各2次成功、各自第3次被拒",
+      "第3个不同子任务（未登记）被拒",
+      "真实角色分布 4+2+2+2+2=12 恰用尽；此后 supervisor/commerce 再拒",
+      "24 线程×3 次竞争 supervisor 桶：恰 4 成功 20 拒绝，无负余额",
+      "扣账成功后传输失败/未发出 → 台账保留、余额保持已扣（无退款 API）",
+      "未知 role/缺 child/坏 ID/nonce 变体 4/4 ValueError 拒绝",
+      "P11：CHAT_BUDGET_BY_ROLE 值断言 + COMMERCE_CHILDREN_PER_TURN=2 + 唯一实现断言"
+    ],
+    "old_probe_note": "rev1 P6『同 key 连调 12』在新契约下不再正确（同 key 第 5 次即被拒）；rev2 以真实角色分布重写并保留 rev1 证据与废弃原因，未靠删断言变绿"
+  },
+  "fix_clarify_permit": {
+    "finding": "ROOT-U1-00-CLARIFY-PERMIT（root 真实 counterexample）：冻结 Worker 对 clarify 决策持久化 awaiting_clarification（非逻辑终态）且 future 已完成；rev1 规则 may_release=False → 全局容量 2 泄漏",
+    "contract_refinement": "TERMINAL 四状态与状态机逐项不变（P11/P6 机械比对仍过）；新增 EXECUTION_SETTLED=四终态∪awaiting_clarification；PermitReleaseRule.may_release = runner_exited ∧ state∈EXECUTION_SETTLED（单一权威 predicate）；权威观测点=持久 TaskStore 行状态（store 实读）∧ runner 真实收口信号，事件/限频仅兜底不得单独释放；新增 TurnFifoRule：活跃执行=runner未收口∧state∈{queued,running,awaiting_clarification}，澄清挂起（已收口）不持执行许可/FIFO 槽、may_admit_next_reply=True（下一条用户补充可进入，不锁死会话）；不自动取消/不改写悬挂状态",
+    "counterexample_evidence": {
+      "probe": "probes/probe_worker_lifecycle_permit.py case A（独立重放 root repro 形态）",
+      "real_classes": "冻结 CommerceWorker/TaskStore/EventStore/AtomicStore + fixture runner（无业务 LLM/SQL/RAG/外网）",
+      "rev1_rule_loaded_from": "docs/implementation/runtime/u1_source_revisions/U1-00/technical_pre_review_turn1/agent/unified/contract.py",
+      "rev1_contract_sha256": "6678f19c310c8e0777279d70b148471a623cb06420b7bc285e39d7255cd06f80",
+      "result": "持久 state=awaiting_clarification、future 完成：rev1 may_release=False（bug_reproduced=true）；rev2 may_release=True；台账按新规则释放"
+    },
+    "positive_negative_matrix": {
+      "awaiting+runner已退出": "释放（真实 Worker lifecycle case A）",
+      "awaiting+runner未退出": "不释放（真实 Worker lifecycle case B：真实观察者路径发 plan_clarify 置挂起、runner 阻塞收尾，future 未完成→held；退出后释放）",
+      "queued/running": "一律拒绝（真实 store 行 case C）",
+      "cancelled而runner未退出": "拒绝（case C predicate + cancel_flag_while_running_held 真实行）",
+      "cancelled+runner退出": "释放（case C）",
+      "挂起不改写/不自动取消/无伪成功": "case D：行状态保持 awaiting_clarification（非终态如实保留）+ may_admit_next_reply=True + 许可释放后容量承接下一提交"
+    },
+    "boundary": "真实调度/补充追问端到端归 U1-01/U1-03（两个产生澄清挂起的已完成执行不占容量2、真实澄清续接）；本阶段为契约+fixture 边界，已在报告与探针内明确标注"
+  },
+  "carry_forward_c_findings": {
+    "N1": "U1-02：ToolPolicyMiddleware 提升为 agent/unified/tool_policy.py 生产类并对生产类重跑同一组断言",
+    "N2": "U1-02：子层『拒绝再次 task 扩散』断言进生产用例",
+    "N3": "U1-02：显式 backend=StateBackend 断言 + 虚拟文件工具不落盘证明",
+    "N4": "U1-02：真实 planner/runner 与生产有界传输执行（connect/read/无 monkeypatch/MODEL_UNAVAILABLE+预算已扣断言）",
+    "N5": "U1-01：TaskStore.create_or_reuse 为去重唯一权威，契约键仅辅助索引",
+    "N6": "U1-02：180s 截止复用同一 TurnBudget 实现，禁止第二套预算/截止实现",
+    "recorded_in": "docs/implementation/U1-00/ownership_and_budget_seams.md §6"
+  },
+  "classification": {
+    "real": [
+      "P12 真实冻结 Worker/TaskStore/EventStore/AtomicStore 生命周期（fixture runner）",
+      "rev1 封存契约动态加载实测 counterexample",
+      "P6 commerce_tasks 常量机械比对（rev2 复跑仍一致）",
+      "P7 build_v3_planner 真实接缝（复合桶台账）",
+      "P8/P9/P10 rev2 复跑",
+      "P11 唯一实现/真值表/FIFO 断言",
+      "P0 冻结件终验"
+    ],
+    "fixture": [
+      "P12 runner/许可台账/临时目录/任务 id",
+      "P6 TurnBudget 模拟调用方与并发线程",
+      "P7 FixturePlannerModel（静态 draft）",
+      "P9 回环 HTTP 服务器与 BoundedFixtureAdapter"
+    ],
+    "historical_reuse": [
+      "rev1 全部证据与报告原字节（root 封存）",
+      "m5_status/pre_dispatch_snapshot 绑定值引用",
+      "冻结 validate_round4 复跑证据（rev1 留存，本轮未重复跑业务面）"
+    ],
+    "not_called": [
+      "业务 LLM",
+      "业务 SQL/Doris",
+      "RAG",
+      "外网",
+      "真实 Supervisor/能力链路",
+      "production_runner_v3 业务执行",
+      "B 的 Temp/u1_support 当前修订内容（未读作正式）"
+    ]
+  },
+  "failures_and_repairs_this_round": [
+    {
+      "id": "R2F1",
+      "what": "P12 动态加载 rev1 封存契约 AttributeError（dataclass 处理需要 sys.modules 注册）",
+      "fix": "exec_module 前 sys.modules 注册",
+      "result": "resolved"
+    },
+    {
+      "id": "R2F2",
+      "what": "P12 证据字段 may_release_mid 命名歧义（实际存 held 判定）",
+      "fix": "改名 held_mid_correct / released_after_exit 并复跑",
+      "result": "resolved"
+    }
+  ],
+  "constraints_respected": {
+    "no_git_commit_push": true,
+    "no_data_cleared": true,
+    "no_old_service_restart": true,
+    "no_dependency_upgrade": true,
+    "no_global_model_config_change": true,
+    "no_secrets_read_or_output": true,
+    "no_coT_output": true,
+    "no_runtime_ledger_writes_by_A": true,
+    "no_business_llm_sql_rag_calls": true,
+    "no_subagents_dispatched": true,
+    "no_rollback_of_others": true,
+    "turn1_report_and_evidence_preserved": true,
+    "c_root_evidence_untouched": true,
+    "b_draft_not_treated_as_formal": true,
+    "no_advance_to_U1_01": true
+  },
+  "acceptance_gate_status": {
+    "契约完整": "pass（rev2：角色分桶强制+执行收口 predicate+FIFO 规则；P11 rev2 44 checks）",
+    "既有8阶段指纹与源179无漂移": "pass（P0 rev2 收口终验 205 checks exit 0）",
+    "真实框架可机械拒绝GP/越权工具": "pass（rev1 证据保留；生产类提升归 U1-02=N1）",
+    "48例及判定规则已冻结": "not_yet（B 冻结前修订中；root 待 B 刷新最终契约 SHA 后采用）",
+    "兼容边界明确": "pass（rev1 冻结未变）",
+    "端口与单进程绑定已落盘": "pass（rev1 selected_binding.json 未变）"
+  },
+  "case_freeze_status": {
+    "awaiting_root_case_adoption": true,
+    "ready_for_review": false,
+    "ready_for_review_reason": "正式48例/判据仍由 B 在 Temp/u1_support 冻结前修订、root 待其刷新对最终契约 SHA 的引用后采用落盘；A 本回合不读作正式、不代采用；root 采用后 A 只补采用引用（adoption/freeze_manifest SHA 回填）",
+    "b_activity_observed": "Temp/u1_support/ 仍在 B 会话修订中（A 零触碰、零引用为正式）"
+  },
+  "next": [
+    "回同一 C 复审上下文（U1-00-pre-review-C-1）复核两项必修修复",
+    "B 完成冻结前案例修订并刷新对最终契约 SHA 的引用 → root 采用落盘 evaluation/unified/cases/ + U1_case_freeze_adoption.json",
+    "root 采用后 A 续接：仅补采用引用与本报告回填（不改正式48例/判据）",
+    "U1-01/03 按任务文件另行派发（真实调度/澄清续接端到端）"
+  ],
+  "ready_for_review": false,
+  "ready_for_review_blockers": [
+    "awaiting_root_case_adoption（正式48例未采用）"
+  ],
+  "report_written_at_local": "2026-12-06T22:30:16+08:00",
+  "report_written_at_utc": "2026-12-06T14:30:16Z"
+}

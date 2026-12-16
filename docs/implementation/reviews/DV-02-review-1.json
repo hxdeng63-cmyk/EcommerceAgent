@@ -1,0 +1,103 @@
+{
+ "stage": "DV-02",
+ "review_id": "DV-02-review-1",
+ "verdict": "pass",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 11,
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer_actual_turn": 19,
+ "report_sha256": "3dfddf142794ad5e83a42e023b49a3202f689b1fd2fb65f98bd8ab39e82ee0ac",
+ "stopped_manifest_sha256": "e8136c059170528a5d08420b00b6e30b4ec35fb35fc1555d97e5285fe83d2c7b",
+ "scope_note": "DV-02 候选未激活；本审批不覆盖生产切换。基线沿用 DV-01 已核原件（SHA 引用），聚焦真实候选与受影响负向路径。",
+ "checks": [
+  {
+   "id": "C1_stopped_manifest_and_implementation_sha",
+   "action": "逐项实算停写清单 125 项 SHA；实算 7 个 dwd_rep_d04/cand 实现文件当前 SHA 并对照 final_candidate.implementation_inputs",
+   "result": "pass——125/125 相符零缺漏；load_ext 69d11b9c…/transform ced814bd…/identity_ext 12682ea6…/verify_manifest_ext 0d2c27bb…/dq10_ext 363bb389…/cand client a586e43c… 与 manifest.implementation_inputs 逐一相等；release_ext.py 不存在=与 DV-01-review-3『未实施属发布阻断』结论一致（DV-02 无切换范围）",
+   "evidence": "Temp/dv_review/DV-02/review1/verify_bindings.py 输出"
+  },
+  {
+   "id": "C2_run_manifest_and_ddl_sidecar",
+   "action": "实算 run manifest（bba39105…）与 ddl sidecar（b0a85c6b…）SHA；核对 ddl_plan_sha256=001b2b14…；sidecar 23 表含 sha256/source/ddl",
+   "result": "pass——全部相符；sidecar 23 表（22 live SHOW CREATE + 1 候选渲染）；manifest 含 pre_connect_gates/db_setup/tables/events/identity_inputs(17 键)/implementation_inputs",
+   "evidence": "Temp/dv_review/DV-02/review1/verify_bindings.py"
+  },
+  {
+   "id": "C3_negative_paths_and_boundary_tests",
+   "action": "复跑 tests.etl.test_dv02_isolated_build（新输出目录 Temp/dv_review/DV-02/review1/）；代码审查 rounds/label/INSTALL/事件路径",
+   "result": "pass——50/50 OK（含 revision2 新增 9 项负向/契约）；rounds≠1 连接前明确拒绝（load_ext.py L247-250，真实拒绝日志 load_ext_rounds2_refused.log d34f127c…）；label=batch+dv_ext12+table/chunk+chunk_sha16（L319，同源不同转换/代次⇒不同 label 不误跳过）；install_m4_views_cand 仅 {TARGET_DB}={候选}（79/84 行 SHOW 限定候选）；skip_reload 伪 ROW_COUNT_MISMATCH 已如实申报且 events.ok/loaded 为真实 FE 行数",
+   "evidence": "Temp/dv_review/DV-02/review1/unittest_dv02.log + 代码实查"
+  },
+  {
+   "id": "C4_independent_candidate_recompute",
+   "action": "独立 SQL（不同写法）经既有运维只读连接（dq10_ext._connect_real，仅 SELECT）对候选库真实对账并保存原件",
+   "result": "pass 13/13——对象 26（23 物理+3 候选 M4 视图）；dwd_fact_order 唯一 99,441；dwd_fact_review score_valid=1 的 review_key 全唯一；候选 DWD rep_review_score(D04) 与 active m4_v_order_scope.rep_review_score_d04 **diff=0**；rep_review_score_max(新诊断列) 与 active 旧 rep_review_score_dwd_max **diff=0**；M16=14,494/98,673/99,441、bad_max=14,437；M15=98,673/4.0864；M13 全期 **6,534/96,470**；113 迁移（rep_lower=113/higher=0，方向 57/0）；对照月 2018-06 6,167/rep_ne_max=0；watches 子集非空",
+   "evidence": "Temp/dv_review/DV-02/review1/independent_dv02_recompute.py + independent_dv02_recompute.json"
+  },
+  {
+   "id": "C5_load_consistency_manifest_vs_actual",
+   "action": "manifest 九源 source_logical_rows/chunks.rows_converted/labels 与候选实表 COUNT(*) 逐表交叉核对；events 结构审查",
+   "result": "pass——9 表 logical=loaded=actual 全等（合计 1,550,922 行：ods_orders 99,441、order_items 112,650、payments 103,886、reviews 99,224、customers 99,441、products 32,951、sellers 3,095、geolocation 1,000,163、category_translation 71）；events 11/11 ok=true 且 loaded 为真实 FE 事务行数（非伪造 FINISHED）；被拒失败尝试（G10 三次漂移 g8e5b5d87a375/ga15c83bb141b/g020e8ef8380b、attempt4/5 作废）保留未覆盖",
+   "evidence": "Temp/dv_review/DV-02/review1/verify_load_consistency.py 输出"
+  },
+  {
+   "id": "C6_preservation_and_live_views",
+   "action": "active_data_version（b1bc516f…/gb1bc516f5a49_r01）核对；9 个 live 视图当前定义与 root prebuild（Temp/dv_root/DV-02_prebuild_live/live_ddl.json 64d6b8e4…）规范化逐视图比对；确认无视图指向 DV-02 候选",
+   "result": "pass——active 未变；9/9 视图定义与 prebuild 捕获规范化后逐一相同；prebuild 无视图指向 g514423729791；ads_v_sales_overview 经主库 dws_sales_monthly 传递指向 active（报告 points_to_active=false 为直连判定，传递判定 true 如实分列）",
+   "evidence": "Temp/dv_review/DV-02/review1/verify_live_views.py 输出"
+  },
+  {
+   "id": "C7_gates_and_prior_approvals",
+   "action": "运行 u3_gate.py；核对 DV-01 三次审批与 U3-04 adoption 在档",
+   "result": "pass——u3_gate pass（645/11342/12 路径/approved U3-01..04/13 指纹在授权归档）；DV-01-review-1/2/3 与 U3-04_root_adoption.json（5fe1e839…）在档未动",
+   "evidence": "u3_gate JSON + docs/implementation/runtime/U3-04_root_adoption.json"
+  },
+  {
+   "id": "C8_root_pre_review_fixes",
+   "action": "核 DV-02_pre_review_findings（1e8effcf…）四项（清单 SHA/M11 直接对账/rounds 伪造回执/DDL 计划强校验）逐项关闭",
+   "result": "pass——F1 清单最后生成+逐项字节比对（evidence_manifest_post_check.json 307908f6…）；F2 M11 直接对账 equal=true（1,273 行月×类+74 排名）且不再出现矛盾表述；F3 rounds 分支删除+真实 FE 判定；F4 冻结 DDL 计划+G10 强校验且实际拦下 3 次真实漂移",
+   "evidence": "docs/implementation/runtime/DV-02_pre_review_findings.json + revision2 fixes 段证据"
+  }
+ ],
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  "skip_reload 路径 FE 回 NumberTotalRows=0 导致 response.Status=ROW_COUNT_MISMATCH 伪标记——events.ok/resolution 为准，作者如实申报并留 root 定夺是否后续修源（会变动 identity）。",
+  "候选 m4_v_review_evidence 主库元数据表不在候选库 → index_ready=0，仅用于 D04 对账（已申报）。",
+  "commerce_etl 对候选库 GRANT 在 SHOW GRANTS 不可见，装载由 root 完成——留 root 运维核查（open question）。",
+  "NULL-answer-last 分支当前数据未触发，由 SQL 契约测试保证（沿用前轮局限）。"
+ ],
+ "limitations": [
+  "候选未激活；本审批不覆盖生产切换/激活/corpus-index 重绑定（DV-01-review-3 §G 演练阻断继续有效）。",
+  "基线沿用 DV-01 已核原件（SHA 引用不重跑）；DV-01-review-1/2/3 原字节未动。",
+  "本回合独立对账通过既有运维只读连接（dq10_ext._connect_real）执行，仅 SELECT；作者正式对账（reconciliation.json ff243924…）与本审批独立对账分别独立成立。",
+  "写入仅 docs/implementation/reviews/DV-02-review-1.{json,md} 与 Temp/dv_review/DV-02/review1/**；未写库、未起停服务、未 commit、未输出凭据/PII、未重放任何装载命令、未改既有输出。"
+ ],
+ "fingerprints": {
+  "docs/implementation/DV-02/revision2/execution_report.json": "3dfddf142794ad5e83a42e023b49a3202f689b1fd2fb65f98bd8ab39e82ee0ac",
+  "docs/implementation/runtime/DV-02_stopped_manifest.json": "e8136c059170528a5d08420b00b6e30b4ec35fb35fc1555d97e5285fe83d2c7b",
+  "docs/implementation/runtime/DV-02_pre_review_findings.json": "1e8effcf156ea68d47f1157569dc7e47e67520074b8f886c1c0bf38955c2fd33",
+  "docs/implementation/DV-02/revision2/reconciliation.json": "ff24392472e3c8781e54707f5247d07f4d914bb29aac044afe065c9ba6fe0bd6",
+  "docs/implementation/DV-02/revision2/evidence_manifest.json": "c10e794dd2589a38155c868a33185efadb4a86216002b4dceda337907e2dd3e1",
+  "docs/implementation/DV-02/revision2/evidence_manifest_post_check.json": "307908f62a96e21a25c3ba46db49a1a630741b4f6fb7267ad21e32c511028de0",
+  "docs/implementation/DV-02/revision2/ddl_sidecar/ddl_plan_514423729791.json": "b0a85c6b7464b0c3eebec3b9c02a9539bed16f1cbe8c73cc577e56b80e87bbef",
+  "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "docs/implementation/DV-02/revision2/load_ext_rounds2_refused.log": "d34f127cde7bcd3597fc815b532cc9e6c74873bb0ae5d96e2dce406160989fc8",
+  "etl/dwd_rep_d04/load_ext.py": "69d11b9cc4656195c4e175ccac6fe2d1628b66658c76cfb8a997c1930b933179",
+  "etl/dwd_rep_d04/transform_dwd_rep_d04.py": "ced814bd700727a9012d93e274a70b2fa5d0a822d28746cd3b672817bafa1fd1",
+  "etl/dwd_rep_d04/identity_ext.py": "12682ea61558471a83b91f77bab48b9eb4e1e6a91d2178e5a6e8a1e106098d0c",
+  "etl/dwd_rep_d04/verify_manifest_ext.py": "0d2c27bb09ea23102f14e281007aa93b7cf3597288862cc3306baa67b5703bb4",
+  "etl/dwd_rep_d04/dq10_ext.py": "363bb389260105e6e39fb2f30d1bd72e70269b99c94d739b7574e7e22573d76e",
+  "etl/dwd_rep_d04/install_m4_views_cand.py": "0a512c20564b25f7804f235aed87ac26b03e8d398109d4b2d565d3fc5b460408",
+  "services/m4_doris_client_cand.py": "a586e43cb0cf7cc2245e4f9e2adb06bdfb9645b0754c238425c63c5faaad59de",
+  "tests/etl/test_dv02_isolated_build.py": "1638f482f914ba63a08f1c0efb0ee00e489a5cf5539f43f20e5e3433f8f20e81",
+  "Temp/dv_root/DV-02_prebuild_live/live_ddl.json": "64d6b8e4075a1e1afbe600c73adcda5c594908e3ae4c7c86b8917ee3457ea271",
+  "docs/implementation/runtime/U3-04_root_adoption.json": "5fe1e8394008fb98f9f9e0ce8b62744d1251d48079c25991c5ea69c630819722",
+  "Temp/dv_review/DV-02/review1/verify_bindings.py": "e2a4e25b54fb82290c218dd18b9396c51134fa74573b1d4175b7faaa5c0cee79",
+  "Temp/dv_review/DV-02/review1/verify_preservation_and_load.py": "18e855ba6ed6b13f2126a651752db6bba0bb7d75aab9140692ff7b8e90037650",
+  "Temp/dv_review/DV-02/review1/verify_load_consistency.py": "f7f65051ebf61d0a15a83cec1f515f925855223f159d0681a0c712c79c69301d",
+  "Temp/dv_review/DV-02/review1/verify_live_views.py": "1b2b00b35547d82a31362c8484f187c4e6ac4fe28b92adbeec886d5da81ee9c0",
+  "Temp/dv_review/DV-02/review1/independent_dv02_recompute.py": "98f5e6add9e815a98457acffdd332021a12020a89e4d85f116db234ef61ef78e",
+  "Temp/dv_review/DV-02/review1/independent_dv02_recompute.json": "2d4f93a20219c599341cb59b8df8279992a9fc863dcb1edae54a08b99433a79c",
+  "Temp/dv_review/DV-02/review1/unittest_dv02.log": "d28ecd540ee95949f448b7acc79e1f3556f69b062c040ff87bd19846eeed967a"
+ }
+}

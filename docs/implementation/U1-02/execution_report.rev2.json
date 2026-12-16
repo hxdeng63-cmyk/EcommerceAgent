@@ -1,0 +1,102 @@
+{
+  "record_type": "U1-02 execution report rev2 (turn6 targeted repair for U1-02-R1-B1 + NF1..NF6 + allowed_fetch; inherits independent FAIL U1-02-review-1; ready_for_review=false due to a real upstream blocker honestly reported to root; not self-approved)",
+  "phase": "U1-02",
+  "phase_title": "统一Supervisor与三个专业能力",
+  "revision": "rev2",
+  "predecessor": {
+    "turn5_report_A5": "docs/implementation/U1-02/execution_report.rev1.json",
+    "turn5_report_A5_sha256": "b9a3cc8f4d877c047970e6714c34570cfefbbecd4c5b2ae543e57629a3d7b619",
+    "turn5_report_A5_md_sha256": "9c70f621a8215d088263b2d9cadeacca1231131504c5270fd87fd254ea703839",
+    "snapshot": "docs/implementation/runtime/U1-02_pre_review_source_snapshot/manifest.json（55文件已封存，未触碰）",
+    "independent_fail": {"review": "docs/implementation/reviews/U1-02-review-1.json", "sha256": "e372bcbe40b0c3a47a4028f648931329b4bb56f83679eb39211f139072dc47f7", "verdict": "fail", "reviewer": "session-39801f0a-6649-41a9-829c-9761c8871f5c CLOSED8（同一会话复审）"}
+  },
+  "executor": {
+    "role": "实施A（同一 live 接替会话）",
+    "session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+    "actual_turn": 6,
+    "prior_closed": "CLOSED5（A5）",
+    "self_approval": false
+  },
+  "findings_disposition": [
+    {"id": "U1-02-R1-B1 (blocking)", "status": "fixed_verified", "fix": "预算/截止绑定到实际 execution owner：CommerceAnalysisCapability.submit 增 capability_call_id/turn_budget/turn_deadline 形参并以 task 为键登记不可变 owner 绑定（首个提交者即 owner；复用 alias/并行/后续 turn 不改写）；_effective_runner 按 task 绑定构造 BoundedChargedCommerceModel（真实 HTTP 前预扣 owner 桶）；require_turn_budget=True（Supervisor 路径）缺预算 fail-closed 于入队前（行 interrupted+零排程零HTTP）；turn_budget_provider（全局闭包，C8 probe_b 实证误账）弃用不再参与", "evidence": "repair_mechanism_result.json M1（production 分支 stub 捕获：planner.model 即 owner 桶/child 同一；alias 不偷账；fail-closed；跨线程直连 4 实例逐笔 charged+attempt_log）+ 真实运行 owner 绑定字段实证（20261209T104608 turns.commerce.summary.budget_owner/owner_call_id）"},
+    {"id": "U1-02-R1-NF1", "status": "fixed_verified", "fix": "父/子中间件接入同一 TurnBudget：放行工具调用 handler 前 charge_tool_call（全turn12；第13个零handler IO）；task 入口 charge_capability_submit（Commerce2/K1/R1——第二次K/R在child入口前拒）；显式工具白名单（未登记已注册 canary handler 前拒零IO）；工厂显式 backend=StateBackend 并以真实 canary 验证", "evidence": "repair_mechanism_result.json M2（顺序13：12过+第13 BUDGET_EXHAUSTED；并发13：恰12+1，计数准确；admin_panel canary 零handler IO；第二次K入口拒）"},
+    {"id": "U1-02-R1-NF2", "status": "fixed_verified", "fix": "BoundedChargedCommerceModel 自有实际 HTTP 接缝（不再 super 到冻结 connect30）：单次尝试 connect<=5、read<=30 且随剩余收敛；两条路径均发送前扣账；draft/repair 语义保留（repair 同账）；逐笔脱敏 attempt 日志（started_at_utc/result/latency/http_status/role/turn_id/child_task_id/charged/attempt_counter，失败同样入账）", "evidence": "M1_d（4实例逐笔 transport_error 日志）+ 真实运行 20261209T104608：commerce 2笔 ReadTimeout 逐笔持久化（charged=true/started/result）"},
+    {"id": "U1-02-R1-NF3", "status": "fixed_verified", "fix": "工厂缺省建立并共享唯一 180s 时钟；中间件截止门（过期后 tool/task/search/fetch/新HTTP 零新 IO）；commerce 等待按剩余收敛（无≥5下限；≤0 立即合作取消）；summary 携带在途真实标识（worker_future_done/released）；Tavily 协作等待剩余收敛+底层httpx read 随剩余；受限不可强停边界如实标注（thread/远端在途）", "evidence": "M3（过期后 task/工具 DEADLINE_EXCEEDED 零IO；web_research_pack 过期零网络；等待中过期→cancel_requested+summary 时 running+future 未完→最终真实收口 cancelled）"},
+    {"id": "U1-02-R1-NF5", "status": "fixed_verified", "fix": "capability.submit 接收 capability_call_id 并注册同一 ID 进 SQLite links；summary 返回该真实 ID；owner_call_id 与 alias call_id 分列可追溯", "evidence": "M4（summary ID == links 行）+ 真实运行 20261209T104608 summary.capability_call_id=cap_e613e0b4…（与 links 同一）"},
+    {"id": "U1-02-R1-NF6", "status": "fixed_verified", "fix": "model.to_openai_messages 完整 OpenAI 协议序列化（assistant.tool_calls id/type/function、tool 消息 tool_call_id+name+content）；模型真实请求负载（last_request_messages）批量多call 关联实证", "evidence": "M5（单元+不可达端点真实序列化面）"},
+    {"id": "U1-02-R1-NF4", "status": "fixed_verified", "fix": "模型类级逐笔登记表（UnifiedBoundedChatModel.ALL_HTTP_ATTEMPTS / BoundedChargedCommerceModel.ALL_ATTEMPT_LOGS）+ 每 turn budget charges 全量持久化进 run JSON", "evidence": "real_supervisor_e2e/20261209T104608/real_supervisor_e2e_result.json（commerce 2笔+unified 4/3/3 笔逐项在案）"},
+    {"id": "item7 allowed_fetch", "status": "fixed_verified", "fix": "urljoin 正确处理相对/绝对重定向；逐跳重新公网校验；流式读取真实 1MB 上限（超出截断标注）；content-type 显式白名单（非文本/JSON 拒读）；read 随剩余收敛；异常/超时/越界诚实错误返回；未对真实私网/管理面发探针", "evidence": "repair_mechanism M3（过期零网络）；代码审读面（allowed_fetch rev2 全量重写）+ A5 run 真实抓取成功史（115c369b 树）"},
+    {"id": "U1-01-R1-NF1 统计口径", "status": "attached", "note": "runtime/U1-01_statistical_scope_addendum.json（a61f3125…）继续附；本轮独立分母见 statistical_scope"}
+  ],
+  "changed_files": [
+    {"path": "agent/unified/budget.py", "sha256": "50fac867aa023e55825ad5a4512446f3077af596eb85a0bdcc9414920da4179e", "bytes": 3625, "kind": "unchanged_from_A5", "note": "TurnDeadline 接线沿用（NF3 允许的唯一时钟面）"},
+    {"path": "agent/unified/model.py", "sha256": "471393d19992fdedc13b50dd5b92607177a8be0e99eae3e58d8293a53debff53", "bytes": 19243, "kind": "evolved", "old_sha256": "52a36a07808c318fd62a65e29802063cd35f258a8ce891793ee49841da6110dd", "impact": "新增 to_openai_messages（NF6）/last_request_messages/类级逐笔登记表（NF4）/BoundedChargedCommerceModel 自有有界HTTP接缝+剩余收敛+逐笔日志（NF2）"},
+    {"path": "agent/unified/tool_policy.py", "sha256": "fe00cf440149d6ec448611492eae8eb18065a07e613b486bd4ac6306bc7703e1", "bytes": 8447, "kind": "evolved", "old_sha256": "e741b1a18e9bc904adfd6f2f8e93b2bf51c15afc0dc743cb51dd16d32637afef", "impact": "预算/截止/白名单三重前置门 + charge_tool_call/charge_capability_submit 接线（NF1/NF3）"},
+    {"path": "agent/unified/specialists.py", "sha256": "06c285b182b8119eb0fd6fc3a3f247c75fc5bd9e45c91a83e23f0c41cd85fd43", "bytes": 25271, "kind": "evolved", "old_sha256": "e94da070b6e3c237b9601be3c29c061b02d81257daad8729927d4eb6a813300c", "impact": "commerce 桥传 owner 预算/call_id；等待无下限+在途标识；工具闭包化（截止+底层超时+语义不可用诚实降级）；显式 StateBackend+白名单"},
+    {"path": "agent/unified/supervisor.py", "sha256": "c90cbebd4433bffa76d28ce63cff39a09773e067c7e797b558019bf4376c40e9", "bytes": 4022, "kind": "evolved", "old_sha256": "c1575bd6160a5320d07f990276939c904c9989e4618626624330bfe94a7166b6", "impact": "缺省共享唯一180s时钟；显式StateBackend工厂；父策略带预算/截止/白名单；提示词加一次性派发纪律"},
+    {"path": "services/unified_tasks.py", "sha256": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a", "bytes": 10048, "kind": "authorized_unchanged", "note": "演进授权内零改动（按当前字节列入覆盖）"},
+    {"path": "services/unified_dispatcher.py", "sha256": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73", "bytes": 26165, "kind": "authorized_unchanged", "note": "同上"},
+    {"path": "services/unified_commerce_adapter.py", "sha256": "1b599fa9751611e201667e55fe407f89fb8c769e77765d6094747a4dd76a7766", "bytes": 13116, "kind": "authorized_evolved", "old_sha256_previous_stage": "d2ec8bff6a25365a58f315984f28c60f56bd262574f3d9f27eea6503beaa6fb4", "archive_prev": "docs/implementation/runtime/u1_source_revisions/U1-02/services/unified_commerce_adapter.py", "impact": "B1：submit 增 capability_call_id/turn_budget/turn_deadline 形参与不可变 owner 绑定表；require_turn_budget fail-closed；_effective_runner 改按 task 绑定构造 charged planner；turn_budget_provider 弃用（签名兼容、值忽略）"},
+    {"path": "docs/implementation/U1-02/probes/probe_u1_02_repair_mechanism.py", "sha256": "f1bbc6eba26ef42b94b54d24e8b5c7e65448e220d51fb42edb3cf6cadf865ff0", "bytes": 25832, "kind": "new_probe_fixture", "summary": "20 checks 全过（M1-M5）"},
+    {"path": "docs/implementation/U1-02/probes/probe_u1_02_real_supervisor_e2e.py", "sha256": "cef7ef6eac01b503dd7030d3795df9b9e12612bd483e578b36087bf7a5b38d67", "bytes": 9876, "kind": "new_probe_real", "summary": "Supervisor 工厂路由三能力真实E2E（分母归类已修正供复审复跑）"},
+    {"path": "docs/implementation/U1-02/probes/probe_u1_01_core_rerun.py", "sha256": "73cd6de7c52b752a69fa823f8cf348b48757557297be8a7c17df289f1f836b30", "bytes": 25214, "kind": "regression_copy", "summary": "U1-01 27断言回归副本（输出重定向，未改断言）"},
+    {"path": "docs/implementation/U1-02/probes/probe_u1_01_closure_rerun.py", "sha256": "0fd6296ca657947ca284cdc1ea955ca12a99213fdd127d8655d6d4d38edabc78", "bytes": 16335, "kind": "regression_copy", "summary": "U1-01 11断言回归副本"},
+    {"path": "docs/implementation/U1-02/probes/evidence/repair_mechanism_result.json", "sha256": "1f2472b45a6a33ee6fa36e06c25f46e604c406c8e7825389fcc94ca46ba61c19", "bytes": 6328, "kind": "evidence", "summary": "20 checks 0 failures"},
+    {"path": "docs/implementation/U1-02/probes/evidence/u1_regression_core_result.json", "sha256": "4bc6e1aca4e8bf1c2c25e988fa6974166b454ae749bd99a029e4b34a9310d080", "bytes": 29083, "kind": "evidence", "summary": "27 checks 0 failures（演进源上无退化）"},
+    {"path": "docs/implementation/U1-02/probes/evidence/u1_regression_closure_result.json", "sha256": "ca21c874a7fcc5c6ffb8bf81a1837b23d57c320a7d7fdb2a9051504bc9ecea4a", "bytes": 4211, "kind": "evidence", "summary": "11 checks 0 failures（无退化）"},
+    {"path": "docs/implementation/U1-02/probes/evidence/real_supervisor_e2e/20261209T103829/real_supervisor_e2e_result.json", "sha256": "b1275ed1bc3a4acd5dad1fbba81e83ff5993d8a6a3298173670bc530deb62ffe", "bytes": null, "kind": "real_run_history", "summary": "真实运行史1（commerce planner 2×ReadTimeout charged；knowledge embedding fake-ip 失败；Tavily timeout形参探针缺陷）"},
+    {"path": "docs/implementation/U1-02/probes/evidence/real_supervisor_e2e/20261209T104243/real_supervisor_e2e_result.json", "sha256": "81fc4fb5f2e4c1f5a5d35ace22c94e52486275b2368121cb418cc15eb7d77cc5", "bytes": null, "kind": "real_run_history", "summary": "真实运行史2（commerce 4轮未派发 supervisor 桶耗尽——促成一轮派发纪律；knowledge 完成；research 第3派发入口拒）"},
+    {"path": "docs/implementation/U1-02/probes/evidence/real_supervisor_e2e/20261209T104608/real_supervisor_e2e_result.json", "sha256": "6ae28e3ce8171688918e56e676b86f90c92442a0ec3326b6bd8fff26bdadcf8a", "bytes": null, "kind": "real_run_history", "summary": "真实运行史3（commerce 正确派发+owner绑定+links同ID+2笔charged ReadTimeout；knowledge/research supervisor 首聊 ReadTimeout）"},
+    {"path": "docs/implementation/U1-02/execution_report.rev1.json", "sha256": "b9a3cc8f4d877c047970e6714c34570cfefbbecd4c5b2ae543e57629a3d7b619", "bytes": null, "kind": "new_archive_copy", "summary": "A5 原字节归档（另有 root 55文件快照封存）"},
+    {"path": "docs/implementation/U1-02/execution_report.rev1.md", "sha256": "9c70f621a8215d088263b2d9cadeacca1231131504c5270fd87fd254ea703839", "bytes": null, "kind": "new_archive_copy"},
+    {"path": "docs/implementation/U1-02/execution_report.json", "sha256": "SELF(当前报告path-only)", "bytes": null, "kind": "current_report"},
+    {"path": "docs/implementation/U1-02/execution_report.md", "sha256": "SELF_PAIR", "bytes": null, "kind": "current_report"},
+    {"path": "docs/implementation/U1-02/execution_report.rev2.json", "sha256": "SELF_COPY(与当前等字节)", "bytes": null, "kind": "current_report_rev2_copy"},
+    {"path": "docs/implementation/U1-02/execution_report.rev2.md", "sha256": "SELF_COPY", "bytes": null, "kind": "current_report_rev2_copy"}
+  ],
+  "commands": [
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-02/probes/probe_u1_02_repair_mechanism.py", "exit_code": 0, "checks": 20, "evidence": "probes/evidence/repair_mechanism_result.json", "iterations": "3次失败迭代（探针自身：tempfile未导入/_effective_runner直调会执行真实Graph改stub捕获/断言口径）后一次通过"},
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-02/probes/probe_u1_01_core_rerun.py", "exit_code": 0, "checks": 27, "evidence": "probes/evidence/u1_regression_core_result.json"},
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-02/probes/probe_u1_01_closure_rerun.py", "exit_code": 0, "checks": 11, "evidence": "probes/evidence/u1_regression_closure_result.json"},
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-02/probes/probe_u1_02_real_supervisor_e2e.py", "exit_code": 1, "runs": 3, "evidence": "probes/evidence/real_supervisor_e2e/20261209T103829|20261209T104243|20261209T104608/", "note": "3次真实运行全部保留（详见 upstream_blocker）"},
+    {"cmd": "python -X utf8 ops/dsh/u1_gate.py baseline", "exit_code": 0, "stdout": "{\"baseline\": \"pass\", \"protected_files\": 645}", "when": "turn开始+收口"}
+  ],
+  "upstream_blocker": {
+    "status": "real_external_dependency_degraded_today",
+    "facts": [
+      "axonhub（既有LLM服务）2026-12-09 上午间歇性 read>30s：commerce planner 两笔8.6k字符 prompt 各30.3s ReadTimeout（逐笔charged/started持久化）；同 run 内小 prompt supervisor 聊天4笔200 OK；另一 run 中 knowledge/research 的 supervisor 首聊亦 ReadTimeout——上游波动，非本批代码路径（12-07 同链路两次成功且 14-20s 完成，证据留档）",
+      "本机 DNS 现将 api.siliconflow.cn 解析为 198.18.0.63（fake-ip 保留段）→ KB 语义检索（embedding）真实失败：knowledge_explain 诚实降级为 registry+manifest 可核面并显式标注 degraded（12-07 语义面成功史留档）",
+      "installed tavily SDK 无 timeout 形参 → 已改协作等待（剩余收敛）+不可强停边界如实标注"
+    ],
+    "per_contract_behavior_held": "单次尝试、发送前扣账、失败已计、MODEL_UNAVAILABLE 不改写、无隐藏重试、逐笔日志——所有约定语义在失败路径同样成立",
+    "runs_today_denominator": "3次 supervisor 工厂真实运行全保留：dispatches=3（commerce1+knowledge2）、business_failures=1（commerce graph MODEL_UNAVAILABLE）、transport_failures=2 turn 级（knowledge/research supervisor 首聊 ReadTimeout）+attempt 级 commerce 2 笔、pre-send 拒=2（K第2次/R第3次入口拒——正是 NF1 要求的行为）、unknown=0",
+    "instruction_followed": "按派发令第9条：真实失败如实保留并报告 root，不强行重试、不造成功；ready=false 由真实上游阻塞所致，非未完成项"
+  },
+  "statistical_scope": {
+    "nf1_inheritance": "a61f3125… 继续附；A5 三轮/ReadTimeout 历史按 SHA 引用不覆盖",
+    "turn6_new_real_runs_ledger": {"supervisor_e2e_runs": 3, "task_submissions": 2, "graph_succeeded": 0, "business_failures": 1, "planner_transport_attempts_charged": 4, "planner_transport_failures": 4, "supervisor_child_chat_attempts_charged": 10, "supervisor_child_chat_failures_readtimeout": 6, "pre_send_rejections": 2, "knowledge_semantic_degraded_today": true, "note": "逐笔见三个 run JSON（http_attempts_* 与 charges 数组全量在案）——不再使用≈口径"},
+    "dev_vs_formal": "dev 面最小E2E；正式48例在 U1-07 对照冻结集；不冒充"
+  },
+  "acceptance_gate_status": {
+    "meaning_note": "核验事实记录，供同一 Flash C 复审；非阶段审批，无自我pass。",
+    "三能力真可调用": "mechanism pass（M2-K入口/路由、C8 probe_c 复核面）+ today real：knowledge 完成一轮、commerce 派发/绑定/逐笔失败如实；research 因上游首聊 ReadTimeout 未达工具面（12-07 成功史留档）",
+    "预算前置/无隐藏重试": "pass（机制+真实失败路径同样成立；逐笔日志持久化）",
+    "允许面/越权/GP": "pass（M2 canary/批次/GP；显式白名单+显式StateBackend）",
+    "路由失败不伪装": "pass（4个失败运行原样保留并归类）"
+  },
+  "constraints_respected": {
+    "no_git_commit_push": true, "no_dependency_or_global_config_change": true,
+    "no_service_restart_or_stop": true, "no_frozen_source_edit": true,
+    "u1_00_u1_01_bytes_irreversible": true, "no_advance_to_U1_03": true,
+    "no_secrets_output": true, "no_forced_retries": "3次真实运行后停止；失败保留",
+    "HANDOFF_COMMANDER_untouched": true
+  },
+  "unfinished_and_blockers": [
+    "BLOCKER（如实报root）：①axonhub 今日间歇 read>30s（commerce planner/小 prompt 均现 ReadTimeout；30s 为契约硬界，单次尝试无隐藏重试）②本机 DNS fake-ip 致 api.siliconflow.cn 不可达→KB 语义检索真实失败（已诚实降级 registry 面）。两者均为外部/环境依赖，非本批代码路径；待上游恢复或环境解除后，按同一探针（real_supervisor_e2e）补跑绿证即可，不需要新代码",
+    " knowledge/research/commerce 三能力经 Supervisor 的绿色完成今日未齐（knowledge 在 20261209T104243 完成、commerce 完成在 12-07 留档）"
+  ],
+  "ready_for_review": false,
+  "ready_for_review_reason": "第1-8/10项修复与回归已真实完成并逐项验证；第9项三能力绿色完成被真实上游阻塞（如实保留4个运行目录与逐笔日志）。按派发令『遇到确实无法修复的外部依赖/真实业务失败，保留原样报告root，不造成功』——本回合停写，交 root 裁决（等待上游恢复补跑，或以既有成功史+今日失败史交同一C复审裁量）",
+  "report_written_at_local": "2026-12-09T10:52:00+08:00",
+  "report_written_at_utc": "2026-12-09T02:52:00Z"
+}

@@ -1,0 +1,99 @@
+{
+ "type": "D06 emergency security remediation round3（D06-security-review-1 B1-B4+NB-01/02/04 修复）",
+ "status": "ready_for_security_check",
+ "completed_at": "2026-12-03T21:13:11+08:00",
+ "superseded": {
+  "prior_reports": [
+   "security_remediation.json@3a60b4b5…（round2）",
+   "security_remediation.md@d54cd18a…"
+  ],
+  "reason": "round2 报告内部哈希（manifest before/after、凭据匹配哈希）不可复现（review C13/B4）；本报告由当前单一事实重生成；round2 credential_match 绑定 gen2 口令（其后又轮换）——其零残留结论限该代次"
+ },
+ "hold": {
+  "file": "docs/implementation/runtime/D06_security_hold.json",
+  "respected": true,
+  "loader_guard": "main() 首行 check_root_hold()（import 无 I/O；CLI hold 下立即退出；无环境开关不可旁路——T10/T10b 实测）；未运行真实 loader/StreamLoad；未发布"
+ },
+ "fixes": {
+  "B1_scrub": {
+   "fix": "_scrub_str 小写匹配+扩集（token/session/cookie/accesskey/apikey/signature/sig/secret/password/passwd/credential/authorization/bearer/authz/pwd= 等）；_scrub_value 递归 dict/list；userinfo URL 无 password 字样亦清；ErrorURL 剥 query/fragment/userinfo 保留 host/path；白名单业务字段保留有意义值",
+   "tests": [
+    "T6a",
+    "T6d",
+    "T6e",
+    "T6f"
+   ]
+  },
+  "B2_container": {
+   "fix": "docker_cmds 加 --tmpfs /tmp:rw,noexec,nosuid,size=1m + curl --connect-timeout 10 --max-time 1740（<宿主 1800）+ 独立容器名 d06sl-{label}-{uuid8}；TimeoutExpired/早退按精确名 docker rm -f 回收（finally 兜底；结构化返回不打印 docker 原文）；docstring/报告如实称容器临时层非永久泄漏；保留 stdin --config -/docker -i；零 cfg/hdr 宿主写盘",
+   "tests": [
+    "T2b",
+    "T2c",
+    "T2d",
+    "T8"
+   ]
+  },
+  "B3_manifest": {
+   "path": "data\\warehouse_runs\\b_8f61fb4d2d721259\\run_c64ea534b528\\manifest.json",
+   "before_sha256": "da2f54c095cde5a74f363e05eee04193dc4383a990ca16a593dc25c7d03b677f",
+   "after_sha256": "2c0c78fbdc1f82046bc25baa281b749e6bf1aacdbad45d84b371e7ef1c84e45e",
+   "json_parse_after": true,
+   "business_fields_kept": true,
+   "rounds": 1,
+   "note": "无秘密原文副本保存",
+   "generated_at": "2026-12-03T21:09:45+08:00"
+  },
+  "B4_evidence": {
+   "fix": "本报告全部 hash 由实际文件 full sha256 现算（输入=文件字节）；凭据只报代次/形态/布尔/路径/计数（无哈希——低熵口令哈希不输出）；zero_residual 仅对数据产物（data/warehouse_runs）判定且 JSON/MD 一致；描述性 token 词单列非泄漏；不再轮换"
+  }
+ },
+ "nb_fixes": {
+  "NB-01": "缺省端口拒绝（explicit_port 布尔；port_not_whitelisted）——T4_implicit_port",
+  "NB-02": "非数字端口/None 解析异常→结构化拒绝（url_parse_error/port_not_whitelisted）——T4_non_numeric_port/T4_parse_error_none",
+  "NB-03": "ErrorURL 剥 query/fragment/userinfo（从严）——T6d",
+  "NB-04": "T2 改 AST 真断言；T4 括号修正；T6b 精确 hash；真实 loader.stream_load 受控 mock（T7 成功链/T8 超时回收/T9 非法重定向）+ guard CLI 实测（T10 hold 退出/T10b 无环境开关）；测试委托真函数不复制实现；全部 mock 禁真实 StreamLoad"
+ },
+ "scan_current": {
+  "data_products": {
+   "files_scanned": 43,
+   "credential_form_hits": {},
+   "raw_meta_hits": [],
+   "zero_residual": true
+  },
+  "descriptive_files": {
+   "files_scanned": 81,
+   "credential_form_hits": {},
+   "raw_meta_hits": [
+    "tests\\etl\\test_transport_security.py"
+   ],
+   "note": "唯一命中=测试文件的否定断言字符串（非凭据）；不作 zero_residual 判据"
+  },
+  "dedup": "路径集合去重；计数=去重后条数"
+ },
+ "rotation": {
+  "rounds_total": 2,
+  "current_generation": "gen3（第2次轮换后现行值）",
+  "history_limit": "gen1/gen2 秘密不留存——旧代次匹配不重测（root 指示）；本轮未再轮换",
+  "booleans_last_recorded": {
+   "old_rejected": true,
+   "new_works": true,
+   "grants_entries": 1
+  }
+ },
+ "current_hashes": {
+  "etl/transport_doris.py": "b337ac89b62da2b27a223ecd2fae75613d8639ba4efe502ea8c02a1e84af01b4",
+  "etl/d06_load_doris.py": "90a31e520bf7ce4226375aa5915b1b2ce85f29f5a40e8aa42e52f8cf93460f59",
+  "tests/etl/test_transport_security.py": "6ab1db12e57ea870d9673b541e95fe9c4d093f71275607abf2c1ccb43ad6364a",
+  "docs/implementation/D06/security_remediation_scan.json": "e2ab52a06ae354451d591fd2e14f7cbebd69949fa295e35c09668bcf981548bf"
+ },
+ "command_executed": [
+  "python -X utf8 tests/etl/test_transport_security.py（48/48 PASS；全部 mock 无真实网络）",
+  "python -X utf8 <临时扫描/修复脚本>（B3 manifest 修复+B4 重扫；用后即删；证据=security_remediation_scan.json）"
+ ],
+ "unverified": [
+  "真实 FE 307 线格式/端到端 StreamLoad 行为（hold 下禁测）",
+  "ETL 用户 LOAD 权限明细（Doris SHOW GRANTS 限制——NB-05，root 授权窗口处理）",
+  "gen1/gen2 代次历史残留（秘密不留存不可重测）"
+ ],
+ "boundary": "不改 hold/审批/global/已批 DS02-05/原始 CSV/他人 5 文件/其他容器；不称 G2 或 D06 完成；本修复不恢复业务装载"
+}

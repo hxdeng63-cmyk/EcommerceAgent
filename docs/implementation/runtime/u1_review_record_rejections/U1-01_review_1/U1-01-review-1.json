@@ -1,0 +1,156 @@
+{
+ "review_id": "U1-01-review-1",
+ "verdict": "pass",
+ "stage": "U1-01",
+ "review_scope": "U1-01 stage gate only (real bridge, ID traceability, global concurrency/FIFO/dedup-isolation, no persistence bypass, ownership). N1-N4/N6 production budget/policy stay U1-02; full FactRef guard U1-04; multi-turn restart continuation U1-03. No future-stage pre-approval.",
+ "reviewer_session": "session-39801f0a-6649-41a9-829c-9761c8871f5c",
+ "reviewer_tier": "flash",
+ "actual_review_turn": 6,
+ "turn_boundary_evidence": "turnBoundary={openTurnStartSeq=956, lastTurn=6} (measured)",
+ "execution_session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+ "execution_closed_turn": 4,
+ "execution_report": "docs/implementation/U1-01/execution_report.json",
+ "execution_report_sha256": "ffb3d39eba977d2e5ea781a3364abad5ff9874bc12862800ae3f03f613628c0e",
+ "execution_report_bytes": 17881,
+ "report_revision": "rev2 (rev1 archived 9f5996a2/456ca02d bound in changed_files; rev2 copies self-listed, bytes computed by reviewer)",
+ "prior_negative_inheritance": {
+  "U1-01_pre_review-1": {
+   "sha256": "ed622b717122670029622f149c3cf192539b1fc089b163b90ea5bfb8ff684a46",
+   "B1": "CONFIRMED_FIXED_BY_INDEPENDENT_REPRO (probe_b1 exit 0, 13 checks)",
+   "B2": "CONFIRMED_FIXED_BY_INDEPENDENT_REPRO (probe_b2 exit 0, 17 checks, 3 scenarios)",
+   "CANCEL_RACE_N2": "stays refuted (turn5 evidence; no fallback forced, frozen commerce_tx untouched)",
+   "original_bytes_preserved": true
+  },
+  "ROOT-U1-01-REPORT-SCHEMA": "fixed: changed_files now lists 21 paths; 17 real SHAs match disk, 4 report-path SHAs computed by reviewer",
+  "root_disposition": "docs/implementation/runtime/U1-01_root_findings_disposition.json (adopted C5 fail; CANCEL-RACE withdrawn)",
+  "evidence_audit_adoption": "two-real-conversation namespaces + complete tree delivered (verified below); historical A3 kept as author self-report"
+ },
+ "b1_b2_closure_independent_repro": {
+  "B1": {
+   "probe": "probe_b1_closure.py exit 0 (13 checks)",
+   "window": "future pending + _finish blocked: released=False, slots=1 (holder keeps slot - exact inverse of turn5 defect)",
+   "fifo": "same-conversation next NOT dispatched while inflight",
+   "capacity": "other-conversation legal dispatch -> total inflight 2 (never 3)",
+   "closure": "gate open -> future done -> released exactly once, reason=execution_settled, worker_future_done=True"
+  },
+  "B2": {
+   "probe": "probe_b2_durability.py exit 0 (17 checks)",
+   "a_start_failure": "BrokenStart: plain get() polling -> auto interrupted persisted, INTERRUPTED_ON_STARTUP code, real cause in masked msg, slot NOT leaked, 1 release entry, task_interrupted event persisted",
+   "b_midflight": "real task_created committed then instance-level _pool_submit raise: events=[task_created, task_interrupted], get()-only polling sees interrupted, slot reclaimed",
+   "c_business_started_yield": "compensation=aborted_business_started; slot held (available 1); business NOT killed (running preserved); after settle -> execution_settled release exactly once; inflight<=2"
+  }
+ },
+ "stage_gate": {
+  "real_bridge_success": "pass - two real conversations (conv_c03ea.../conv_8bbd2e...) each succeeded with own task ids (ct_f87a.../ct_872a...), full event chains task_created..task_succeeded incl plan_ok/sql_ok/report_ok; real v3 planner LLM + real Doris SQL per author evidence (not re-issued by reviewer); report numbers cross-checked against frozen oracle 2018-06 (856077.86/6099/140.36) without new SQL",
+  "id_traceability": "pass - unified_links rows map child_task_id to own conversation/turn/parent/capability_call; require_owned guards all access (T8 rejection)",
+  "global_concurrency_fifo_dedup_isolation": "pass - independently reproduced: capacity 2 enforced (never 3), per-conversation FIFO held under pending future, clarification-settled release, cross-namespace isolation both directions (read-only SQLite)",
+  "no_persistence_bypass": "pass - adapter submits via create_or_reuse -> dispatcher -> worker.submit; reuse dedup_existing with zero new SQL (A and B both verified)"
+ },
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  {
+   "id": "U1-01-R1-NF1",
+   "severity": "non_blocking_record",
+   "title": "denominator additive accounting",
+   "observation": "report discloses invalid_attempt_probe_defect=1 with invalid_note (2 dispatched tasks interrupted by probe process termination, partial evidence cleaned) but real_graph_attempts=2 counts only the final complete invocation; the aborted 2 dispatched tasks are disclosed yet not additive in any total; evidence result JSON omits the aborted run entirely",
+   "required_action": "next report revision adds additive task-level counters (dispatched_attempts_total=4: 2 verified succeeded + 2 interrupted-by-probe-defect unknown outcome); keep them listed, do NOT reclassify as business failures",
+   "assessment": "disclosure present and honest (no silent removal), so not blocking"
+  },
+  {
+   "id": "U1-01-R1-NF2",
+   "severity": "non_blocking_record",
+   "title": "INTERRUPTED_ON_STARTUP code reuse",
+   "observation": "frozen commerce_tx.mark_interrupted hard-codes code INTERRUPTED_ON_STARTUP; dispatcher reuses it for both start-failure and mid-flight pool failures - code name suggests infrastructure startup while actual cause is per-case dispatch/submit failure",
+   "mitigation_present": "real cause preserved in error_message_masked (unified dispatch failure: <exception>) and task_interrupted event; frozen source NOT silently modified",
+   "required_action": "U1-05 must surface error_message_masked in API error payload; dedicated error code requires root-authorized source evolution"
+  },
+  {
+   "id": "U1-01-R1-NF3",
+   "severity": "non_blocking",
+   "title": "historical A3 (4 attempts/3 success) remains author self-report; only ct_10420614167e4e4b archived and independently hash-verifiable; kept as reported history per evidence audit adoption"
+  }
+ ],
+ "verified_facts": [
+  "rev2 report 17881B sha=ffb3d39e matches dispatch; all 21 changed_files verified: 17 real SHAs match disk, 4 report-path SHAs computed by reviewer from actual bytes; rev1 archive 9f5996a2/456ca02d bound",
+  "real two-conversations evidence tree: 26 files SHA-verified individually; both reports contain real Doris numbers matching frozen oracle without new SQL; decision complete_verified error-free; internal artifact references all exist",
+  "read-only SQLite inspection (mode=ro): tasks rows succeeded; event chains complete; links ownership maps to own conversation; cross-namespace isolation verified both directions; no writes to author evidence",
+  "B1/B2 closure independently reproduced with process-local fixtures (ControlledWorker subclass of _FutureTrackingWorker, instance-level _pool_submit/hook wrappers) - all gates released in finally, no global monkeypatch, no frozen-source edits",
+  "frozen U1-00 sources untouched: contract.py still 7e4b; adoption 1e506be2 / freeze_manifest 55def0f6 re-asserted unchanged",
+  "author classification honest: new probe real executions 2/2 disclosed with invalid probe run separately noted; my reviewer probes this turn are 100 percent fixture"
+ ],
+ "fingerprints": {
+  "services/unified_dispatcher.py": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73",
+  "services/unified_commerce_adapter.py": "16237db3fcde7add4f5822bc12eb768c44ff297e567a97ad2f8c95fa0efd10f7",
+  "services/unified_tasks.py": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a",
+  "docs/implementation/U1-01/probes/probe_u1_01_core.py": "c9d86f860347b31763e6a79bb9971f8b47417f79a40c0a320b893b9f6b3524b2",
+  "docs/implementation/U1-01/probes/probe_u1_01_closure_control.py": "aae698b9a25209a3154e8f2cae2fea3085883e476ccc3dcef219df25bf1e4977",
+  "docs/implementation/U1-01/probes/probe_u1_01_real_two_conversations.py": "1fcab9698d908073fbc9f198d41a035b0e549a45f15a2dd0fd1c72ccc35ffd14",
+  "docs/implementation/U1-01/probes/probe_u1_01_real_bridge.py": "2d9912e495a2179475d18faafd0bdfe4fce5fb2ddb0c29cfc6de1d23809beea4",
+  "docs/implementation/U1-01/probes/evidence/core_result.rev2.json": "f799a9df2a19fbbd4460af7723044b2928b5f4ff92aaab7f07113b4f413273fb",
+  "docs/implementation/U1-01/probes/evidence/closure_control_result.json": "5aa488b4a3bf3aec886eaeb244683e458a1593d94c7a5accf1d9bf6772fbedf2",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/real_two_conversations_result.json": "7eba36cba1874ed038513d2d533a6740e67523b3ea830ecdab293a6da99b336a",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_c03ea043f7c3800992c3601b86311d41/tasks/ct_f87a8378269748fd/report.json": "de7b6788e30ab703a0517166877e3d55236ce2a320d6ea530804c51ac3634ad1",
+  "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_8bbd2e6647fbfaeb896378b21c1e6a11/tasks/ct_872a79049dbb4830/report.json": "8beb173714b25e8cab3c7fdcdf8bf2f3da7895118c4c4506e9aa7110760361f5",
+  "docs/implementation/U1-01/probes/evidence/core_result.json": "b342c5ae7c6b9a1ff662d02b81d41c1fd7af83376e2a85fd8adb252d87da5b59",
+  "docs/implementation/U1-01/probes/evidence/real_bridge_result.json": "626ae2bf5c353cf74758ef6d7bfc6cdc20dfcb1e6357739ed3f5663b7fca2a66",
+  "docs/implementation/U1-01/probes/evidence/real_bridge_artifacts/ct_10420614167e4e4b_report.json": "014a6ae7a66668650f5772b4574820b1e25f02ff1adf649747c0ef2502e250fe",
+  "docs/implementation/U1-01/execution_report.rev1.json": "9f5996a2cb435ce9de150c4b5ca75b140134a06661d435866f79fa276f267abd",
+  "docs/implementation/U1-01/execution_report.rev1.md": "456ca02d8013cebbad8aa9d9d96b0e6e9d4465a0f7ef9936f018c071d8c44cb7",
+  "docs/implementation/U1-01/execution_report.json": "ffb3d39eba977d2e5ea781a3364abad5ff9874bc12862800ae3f03f613628c0e",
+  "docs/implementation/U1-01/execution_report.md": "e851b97c6d699e10b7d8b1a09d13022b638090d6145c48c9a09e858e3625f548",
+  "docs/implementation/U1-01/execution_report.rev2.json": "ffb3d39eba977d2e5ea781a3364abad5ff9874bc12862800ae3f03f613628c0e",
+  "docs/implementation/U1-01/execution_report.rev2.md": "e851b97c6d699e10b7d8b1a09d13022b638090d6145c48c9a09e858e3625f548",
+  "agent/unified/contract.py": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+  "services/commerce_worker.py": "7fcc463ecdf9d43dd6294dc0cef6e6ca8c6619986bc2d07ebfbb7ba36de854a1",
+  "services/commerce_tx.py": "b8a9d8e5d2cf90955909cbff95d2b1ed81729be6857350e6b081122fd5752ec9",
+  "services/commerce_tasks.py": "8b1c326e47b6e9e6d50bc59d26b8a2858eae1b1516d794fd6efd8e4e2a300aaf",
+  "docs/implementation/runtime/U1_case_freeze_adoption.json": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b",
+  "evaluation/unified/cases/freeze_manifest.json": "55def0f67d34be1d596fc33af032d860885cd0892e215cf2e446eea4861b22d3",
+  "docs/implementation/reviews/U1-01_pre_review-1.json": "ed622b717122670029622f149c3cf192539b1fc089b163b90ea5bfb8ff684a46",
+  "docs/implementation/runtime/U1-01_root_findings_disposition.json": "fe51003951d7e2fe7eeb49ff3a6feb9a694147e8ac19e81d589918365dcda2af",
+  "docs/implementation/runtime/U1-01_evidence_audit_adoption.json": "9feeaaf9d957097ed2dc1f5cb68b7f5dea84c4eb7aeb1474015d8fdfc951bcfe",
+  "docs/implementation/runtime/U1-01_repaired_report_root_observation.json": "78bd4b4073f2c95c846efd2ebd8d757e844d8bc39a1c22a0a30a2861ef711758",
+  "Temp/u1_review_recovery/U1-01/pre_review1/technical_review.json": "ed622b717122670029622f149c3cf192539b1fc089b163b90ea5bfb8ff684a46",
+  "Temp/u1_review_recovery/U1-01/formal_review1/evidence/turn6_bytes_and_tree.json": "cf662419167071180bad1090678782f58141322edfc028a4a6aa74172cd8d69d",
+  "Temp/u1_review_recovery/U1-01/formal_review1/evidence/real_tree_deep_verify.json": "84938a1cfa127f902b7c9c293705c4811ace07068ac0088b87f647ea72547a95",
+  "Temp/u1_review_recovery/U1-01/formal_review1/evidence/probe_b1_closure_result.json": "9a7890d152bb0113f23a71ee9cef0d19d14119b9dc3fd45a18933fe0300ae774",
+  "Temp/u1_review_recovery/U1-01/formal_review1/evidence/probe_b2_durability_result.json": "9a357da1ff60fd9be446211d08e782057d24f108e9b8faad7114244e9c370263",
+  "Temp/u1_review_recovery/U1-01/formal_review1/probe_b1_closure.py": "04a27100d4ce416c8f6fb8e5f0e0c0ee110eb23b452c1263d724b4918db36396",
+  "Temp/u1_review_recovery/U1-01/formal_review1/probe_b2_durability.py": "3afb0187413a83d2635685aac216873df687dcb1cefc17ef29898340b098a13c",
+  "note_changed_files_detail": "Temp/u1_review_recovery/U1-01/formal_review1/evidence/turn6_bytes_and_tree.json (21 paths, per-file actual)",
+  "note_real_tree_detail": "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/real_two_conversations_result.json evidence_tree.files: 26 files each SHA re-verified this turn (real_tree_deep_verify.json)"
+ },
+ "independent_commands_and_results": [
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-01/formal_review1/verify_turn6_bytes.py",
+   "exit": 0,
+   "result": "21 changed_files SHA verified; result json sha matches root observation"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-01/formal_review1/verify_real_tree_deep.py",
+   "exit": 0,
+   "result": "72 checks ok (26 tree files, read-only sqlite, report internals, oracle cross-check, isolation); two earlier failing runs were verifier-side shape assumptions (business_results keyed A/B, events column etype, decision complete_verified) fixed in place and disclosed"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-01/formal_review1/probe_b1_closure.py",
+   "exit": 0,
+   "result": "13 checks ok - B1 closure verified"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-01/formal_review1/probe_b2_durability.py",
+   "exit": 0,
+   "first_run_exit_code": 1,
+   "result": "first run exit 1: reviewer fixture restored wrong class (own bug, disclosed, raw kept in turn record); fixed rerun exit 0, 17 checks ok - B2 verified"
+  }
+ ],
+ "evidence_reused_by_sha_no_rerun": "core_result.json b342c5ae (27 checks rev1); core_result.rev2.json f799a9df (27 checks rev2, T10 get-only); real_bridge_result.json 626ae2bf + artifacts 014a6ae7 (old A3 archived); U1-00 gate baseline/dedup-scope evidence from U1-01-review chain as archived; support_findings.json 930aaf52",
+ "limitations": [
+  "U1-01 gate only; zero business LLM/SQL/RAG re-issued by reviewer (real runs verified via evidence SHAs + oracle cross-check); no U1-02+ pre-approval",
+  "historical A3 totals remain author self-report; aborted probe-run 2 tasks disclosed, additive counter fix deferred to next revision (NF1)",
+  "reviewer probes are process-local fixtures, explicitly labeled; historical evidence reused only by unchanged SHA",
+  "no HANDOFF/U1_checklist/u1_status fingerprints bound (per dispatch)"
+ ],
+ "review_outcome_note": "U1-01 passes its stage gate. U1-02+ each require root dispatch and independent approval; this verdict pre-approves nothing. Root re-checks CLOSED + true SHAs before next stage.",
+ "written_at_local": "2026-12-07T11:00:45+08:00",
+ "reviewer_closing": "Reviewer C - session-39801f0a-6649-41a9-829c-9761c8871f5c - flash - actual_review_turn=6 - writing stops, actual turn ends"
+}

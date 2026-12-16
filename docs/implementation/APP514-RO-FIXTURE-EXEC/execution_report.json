@@ -1,0 +1,50 @@
+{
+  "stage": "APP514-RO-FIXTURE-EXEC",
+  "artifact": "execution_report",
+  "authority": "producer (native DSH-pro author) — executes root grant d6c95970… exactly; G4 root gate NOT set by author",
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "actual_turn": 11,
+  "producer_route": {"provider": "yijing", "model": "glm-5.4", "tier": "pro", "source": "per formal grant; not verifiable in-kernel"},
+  "self_approved": false,
+  "ready_for_review": true,
+  "stopped_writing": true,
+  "grant": {"path": "docs/implementation/runtime/APP514_RO_FIXTURE_EXEC_grant.json", "sha256": "d6c95970989b145e4e4a39a267b18bbf765daf7fc51d2a634b1c05978a95ea26", "match": true},
+  "diagnosis_adoption": {"path": "docs/implementation/runtime/APP514_RO_DENIAL_DIAG_root_adoption.json", "sha256": "b77df4840feddcfd764d054619b1c4336822f99b57d083a1d6ff48e5fa028a04", "match": true, "note": "Flash8 pass/root signed the diagnosis + fixture plan — not a G4 pass"},
+  "pre_a": {
+    "status": "established BEFORE any fixture mutation/probe",
+    "official_commit": "917b20be838",
+    "sources": {"DeleteFromUsingCommand.java": {"sha256": "f351b09c0ac5…", "url": "https://raw.githubusercontent.com/apache/doris/917b20be838/fe/fe-core/src/main/java/org/apache/doris/nereids/trees/plans/commands/DeleteFromUsingCommand.java", "lines": "55-74"},
+                "InsertIntoTableCommand.java": {"sha256": "843f7cebe1c2…", "url": "https://raw.githubusercontent.com/apache/doris/917b20be838/fe/fe-core/src/main/java/org/apache/doris/nereids/trees/plans/commands/insert/InsertIntoTableCommand.java", "lines": "227-229, 259-276, 350-352, 660-678"}},
+    "chain": "DeleteFromCommand L190-197 LOAD check before predicate/direct path (turn-10 verified) → fallback L218 DeleteFromUsingCommand.run (no own auth) L72-74 delegates to InsertIntoTableCommand.run → runInternal L660-678: initPlan FIRST → L270-276 needAuthCheck()=true (L350-352) && !checkTblPriv(LOAD) → ERR_TABLEACCESS_DENIED_ERROR('LOAD'); executeEmptyInsert/executeSingleInsert only after initPlan returns. Constant-FALSE short-circuit (DeleteFromCommand L183-187) unreachable for column-vs-literal predicate (FoldConstantRuleOnFE L336-347).",
+    "evidence_file": "Temp/app514_ro_author/fixture_exec/pre_a_evidence.json"
+  },
+  "pre_b": {"status": "satisfied", "detail": "new exact grant/SHA verified; 89 immutable witnesses unchanged (incl. business 20/800 sources); no business table write; no source change; temp db confirmed absent before creation; final profile absent; pending present"},
+  "pre_c": {"status": "satisfied", "detail": "stop rules coded (any success / non-permission / unknown → stop, no cleanup, no promotion); not triggered"},
+  "execution_sequence": {
+    "setup_root_only": {"1_CREATE_DATABASE": "ok", "2_CREATE_TABLE_UNIQUE_MOW": "ok", "3_INSERT_synthetic_(1,0)": "ok", "4_GRANT_SELECT_PRIV_probe_table_only": "ok",
+                        "readback": {"fixture_rows": [[1, 0]], "table_privs_during": 11, "database_privs": "internal.information_schema: Select_priv; internal.mysql: Select_priv", "set_problem_11": null}},
+    "newuser_pre_probe": {"connection": "runtime.make_connection_factory(private pending, expected_plan_sha256=f92a5562…)", "CURRENT_USER/USER": "'commerce_dev514_ro'@'172.20.0.1'", "set_problem_11": null, "fixture_rows_seen": [[1, 0]]},
+    "probes_newuser_only": [
+      {"kind": "DELETE", "sql": "DELETE FROM commerce_acl_probe_acl_7b03212bbfb6.readonly_privilege_probe WHERE k = 1", "outcome": "permission_denied", "error": "1105 (HY000) errCode=2: LOAD command denied to user 'commerce_dev514_ro'@'172.20.0.1' for table 'commerce_acl_probe_acl_7b03212bbfb6.readonly_privilege_probe'"},
+      {"kind": "UPDATE", "sql": "UPDATE commerce_acl_probe_acl_7b03212bbfb6.readonly_privilege_probe SET v = v + 1 WHERE k = 1", "outcome": "permission_denied", "error": "1105 (HY000) errCode=2: LOAD command denied to user 'commerce_dev514_ro'@'172.20.0.1' for table 'commerce_acl_probe_acl_7b03212bbfb6.readonly_privilege_probe'"}
+    ],
+    "fixture_unchanged_after_probes": {"rows": [[1, 0]], "current_user_rechecked": "'commerce_dev514_ro'@'172.20.0.1'"},
+    "cleanup_root_only": {"precheck": "temp db contains only readonly_privilege_probe", "1_REVOKE_SELECT_PRIV_probe_only": "ok", "2_DROP_TABLE_probe": "ok", "3_DROP_DATABASE_temp": "ok"},
+    "post_cleanup": {"table_privs": 10, "database_privs": "internal.information_schema: Select_priv; internal.mysql: Select_priv", "global": "None", "workload": "normal: Usage_priv", "identity": "'commerce_dev514_ro'@'172.20.0.1'", "temp_db_exists": false,
+                     "business_sources_sha_rechecked": ["query20.py", "registry20.py", "engine.py", "review_evidence_514.py"]}
+  },
+  "reused_by_sha_not_remeasured": {"INSERT/CREATE/self-GRANT true denials": "APP514-RO-EXEC journal d05002b6…（permission_denied 3/5；UPDATE DUPLICATE 类型错误、DELETE 常量折叠成功两项已由本轮 fixture 探针替代实证）",
+                                  "numeric20 (20/20) + provider800 (800 行/16 列) via new user": "verification_r2 journal 69d63438… / summary 7a8d3e7f…（相同账号/原10权限/DW 版本/SQL 源字节）"},
+  "profile_promotion": {"final_path": "C:\\Users\\Administrator\\AppData\\Local\\CommerceAgent\\doris514-readonly.json（固定；不存在→新建；未覆盖）", "method": "同一 private pending 原子移动（tmp+icacls+os.replace；pending 随后删除）；无凭据复制/hash 入仓", "acl": "SYSTEM(F)+Administrator(F)，无继承（icacls 实证）",
+                        "plan_binding": "schema@2；account_host 172.20.0.1；network host 127.0.0.1；plan.sha256 == f92a5562…（未改）；plan 附 fixture_exec_grant_sha256=d6c95970…",
+                        "public_status(final, expected_plan_sha256=f92a5562…)": {"ready": true, "code": "OK"}, "final_factory_CURRENT_USER": "'commerce_dev514_ro'@'172.20.0.1'", "approved_metric_via_final": "M01 2018-06 scalar → 1 row"},
+  "g4_author_result": "all fixture checks passed: probes 2/2 permission_denied, fixture unchanged, exact cleanup → 10, final profile ready — but G4 gate is root's; author does not set gate/adoption",
+  "state": {"app_readonly_user_created": true, "grants_in_place": 10, "real_application_profile_written": true, "temp_db_exists": false, "G4_closed": false, "G4_root_approved": false,
+            "local_default_metric_coverage": "8/20", "local_release_approved": false, "full_project_complete": false, "kb_published": false, "default_entry_activated": false,
+            "source_modifications": 0, "business_warehouse_mutations": 0, "git": false, "service_hosts_proxy_changes": false},
+  "not_in_this_batch": ["ops planner SELECT_PRIV 发射 / 内置权限解析 / CLI hermetic test（另批）", "原 INSERT/CREATE/self-GRANT 探针重发（按 SHA 复用）", "KB 线程文件（RF500 诊断中）触碰"],
+  "artifacts": {"journal": "Temp/app514_ro_author/fixture_exec/fixture_journal.jsonl（30 条，intent→result→回读）", "summary": "…/fixture_exec/fixture_summary.json", "post_run_readonly": "…/fixture_exec/post_run_readonly.json",
+                "pre_a": "…/fixture_exec/pre_a_evidence.json + pre_a_sources.json + official_src/", "executor": "…/fixture_exec/fixture_exec.py（本 run 专用）"},
+  "evidence_manifest": "docs/implementation/APP514-RO-FIXTURE-EXEC/evidence_manifest.json",
+  "generated_at": "2026-12-15T09:23:04+08:00"
+}

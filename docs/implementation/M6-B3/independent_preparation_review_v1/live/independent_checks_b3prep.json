@@ -1,0 +1,742 @@
+{
+ "reviewer": "session-cc8eb927-dd3c-4f36-b519-df74dcfee266",
+ "stage": "M6-B3",
+ "phase": "preparation",
+ "revision": 1,
+ "actual_turn": 5,
+ "checks": [
+  {
+   "id": "candidate_modules_loaded_by_explicit_path_not_live",
+   "ok": true
+  },
+  {
+   "id": "accepted_set_equal_to_artifact_and_conservation",
+   "ok": true,
+   "n": 42687,
+   "excluded": {
+    "empty_text": 56537
+   },
+   "n_raw": 99224,
+   "conservation": true,
+   "artifact_keys_sha256": "7979c295b5fc0faa4f73dc9238a3a82c41c5bbf9f270e73d8e2f3ec887fb163d",
+   "artifact_n": 42687
+  },
+  {
+   "id": "accepted_keys_sha_equal_manifest",
+   "ok": true
+  },
+  {
+   "id": "counts_follow_from_data_42687_equals_99224_minus_56537_only_because_empty_text_is_the_only_exclusion",
+   "ok": true
+  },
+  {
+   "id": "sanitized_reviews_text_and_sha_recomputed_equal",
+   "ok": true
+  },
+  {
+   "id": "raw_hashes_come_from_raw_csv_and_differ_from_sanitized_hash_sample",
+   "ok": true,
+   "sample": 3000,
+   "mismatches": 0,
+   "raw_ne_san": 1429
+  },
+  {
+   "id": "dup_domains_recomputed_equal_manifest_nothing_merged",
+   "ok": true
+  },
+  {
+   "id": "no_pii_patterns_in_sanitized_artifact",
+   "ok": true,
+   "email": 0,
+   "cpf": 0,
+   "url": 0
+  },
+  {
+   "id": "batches_concat_equals_accepted_set_exactly_once_sorted",
+   "ok": true,
+   "n_files": 22,
+   "sizes": [
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    687
+   ],
+   "n_keys_total": 42687,
+   "sorted_each": true,
+   "globally_sorted_concat": true
+  },
+  {
+   "id": "batch_sha_header_body_content_sha_recomputed_and_ids_pending",
+   "ok": true
+  },
+  {
+   "id": "corpus_version_is_content_addressed_identity_hash",
+   "ok": true
+  },
+  {
+   "id": "same_corpus_two_index_versions_coexist_without_overwrite",
+   "ok": true
+  },
+  {
+   "id": "forged_self_consistent_root_labelled_authority_is_rejected_by_the_candidate",
+   "ok": false,
+   "forged_result": "authority_forged",
+   "self_consistent_forgery": "ACCEPTED",
+   "note": "a tuple forged by a non-root party that simply writes authority='root' (via issue_authority) and re-issues matching files; expires_at is a required field"
+  },
+  {
+   "id": "release_authority_expires_at_is_enforced",
+   "ok": false,
+   "observed": "ACCEPTED",
+   "note": "verify_authority/Grant.require never compare expires_at with the clock; it is a required field only"
+  },
+  {
+   "id": "explicit_old_pin_readable_after_pointer_moves",
+   "ok": true
+  },
+  {
+   "id": "cli_read_uses_read_version_not_read_version_with_authority",
+   "ok": true
+  },
+  {
+   "id": "index_map_paging_has_no_index_version_dimension",
+   "ok": true,
+   "read_version_rows_params": [
+    "reader_factory",
+    "corpus_version",
+    "table",
+    "validate_sql",
+    "max_pages"
+   ],
+   "page_sql_where": "corpus_version = '8da92c5398564fcfc6044ae0f122374c0b9da9ca5e4180cc03acd714f463389e' AND review_key > ''",
+   "note": "for m6_review_index_map_v2 the page SQL filters only corpus_version; two index versions of the same corpus would be merged into one dict keyed by review_key (later page overwrites)"
+  },
+  {
+   "id": "same_corpus_two_index_rows_collide_in_read_version_rows",
+   "ok": true,
+   "synthetic": true,
+   "returned": 1,
+   "winner": "bbbbbbbb"
+  },
+  {
+   "id": "ddl_text_key_columns_are_a_prefix",
+   "ok": true,
+   "columns": [
+    "corpus_version",
+    "review_key",
+    "sanitized_text",
+    "sanitized_version",
+    "text_sha256",
+    "source_data_version",
+    "dw_parent_data_version",
+    "batch_index",
+    "updated_at"
+   ],
+   "key": [
+    "corpus_version",
+    "review_key"
+   ]
+  },
+  {
+   "id": "ddl_map_key_columns_are_not_a_prefix_of_the_column_list_doris_rejects",
+   "ok": true,
+   "ddl_map_columns": [
+    "index_version",
+    "corpus_version",
+    "review_key",
+    "order_id",
+    "doc_id",
+    "chunk_id",
+    "dataset_id",
+    "status",
+    "updated_at"
+   ],
+   "ddl_map_key": [
+    "index_version",
+    "review_key"
+   ],
+   "official": "https://doris.apache.org/docs/4.x/key-features/data-model/ : 'Key columns must come before any value column in the column list'"
+  },
+  {
+   "id": "writer_grant_uses_nonexistent_mysql_privilege_names_and_forbids_the_real_write_privilege",
+   "ok": true,
+   "privilege_tokens": [
+    "DELETE",
+    "INSERT",
+    "SELECT",
+    "UPDATE"
+   ],
+   "forbidden_list": [
+    "Create_priv",
+    "Drop_priv",
+    "Alter_priv",
+    "Grant_priv",
+    "Admin_priv",
+    "Load_priv",
+    "Export_priv",
+    "Node_priv",
+    "Operator"
+   ],
+   "official": "https://doris.apache.org/docs/4.x/admin-manual/auth/authorization/internal/ : Load_priv = 'Write privilege ... Includes Load, Insert, Delete'; GRANT-TO lists only *_PRIV names (+ ALL/READ_WRITE/READ_ONLY aliases)"
+  },
+  {
+   "id": "text_type_is_not_a_finding",
+   "ok": true,
+   "official": "https://doris.apache.org/docs/4.x/sql-manual/basic-element/sql-data-types/string-type/STRING/ : STRING and TEXT define the same Doris type"
+  },
+  {
+   "id": "privilege_verification_show_grants_not_in_plan",
+   "ok": true,
+   "note": "the plan never verifies the applied privileges (SHOW GRANTS / SHOW ALL GRANTS) before loading; a wrong grant would surface only as a runtime failure"
+  },
+  {
+   "id": "if_not_exists_silently_adopts_a_foreign_preexisting_db_or_table_no_preflight_refusal",
+   "ok": true
+  },
+  {
+   "id": "sdk_signatures_match_plan_calls",
+   "ok": true
+  },
+  {
+   "id": "sdk_list_documents_and_list_chunks_discard_totals_so_counts_must_be_batch_subset_counts",
+   "ok": true
+  },
+  {
+   "id": "plan_public_count_step_ambiguous_growing_dataset_total_vs_fixed_2000",
+   "ok": true,
+   "steps": [
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+    "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+    "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys"
+   ]
+  },
+  {
+   "id": "plan_create_dataset_omits_parser_config_so_one_review_per_chunk_is_an_unverified_server_default",
+   "ok": true
+  },
+  {
+   "id": "plan_has_no_plan_sha256_field_report_pins_file_sha_instead",
+   "ok": true
+  },
+  {
+   "id": "plan_flags_preparation_only",
+   "ok": true
+  },
+  {
+   "id": "no_grant_refuses_before_any_connection",
+   "ok": true
+  },
+  {
+   "id": "grant_self_issued_refused_zero_connection",
+   "ok": true,
+   "code": "grant_invalid",
+   "connections": 0
+  },
+  {
+   "id": "grant_wrong_plan_refused_zero_connection",
+   "ok": true,
+   "code": "grant_plan_mismatch",
+   "connections": 0
+  },
+  {
+   "id": "grant_wrong_target_refused_zero_connection",
+   "ok": true,
+   "code": "grant_target_mismatch",
+   "connections": 0
+  },
+  {
+   "id": "grant_broad_action_refused_zero_connection",
+   "ok": true,
+   "code": "grant_action_forbidden",
+   "connections": 0
+  },
+  {
+   "id": "expired_grant_is_refused_before_any_connection",
+   "ok": false,
+   "refusal": "ASSERTION:connection attempted",
+   "connections": 1,
+   "note": "Grant.require never compares expires_at with the clock; an expired grant reaches writer_factory() (the connection point)"
+  },
+  {
+   "id": "legacy_targets_refused",
+   "ok": true
+  },
+  {
+   "id": "guard_select_accepts_only_new_tables_select",
+   "ok": true,
+   "rejected": {
+    "`m6_review_text_v2`": "guard_rejected",
+    "`m4_review_sanitized_text`": "guard_rejected",
+    "`other`": "guard_rejected",
+    "`m6_review_text_v2`; DROP TA": "guard_rejected"
+   }
+  },
+  {
+   "id": "profile_missing_refused_zero_connection_no_fallback",
+   "ok": true
+  },
+  {
+   "id": "legacy_delete_sites_live_only_inside_live_reference_functions_and_stubs_raise",
+   "ok": true
+  },
+  {
+   "id": "candidate_cli_and_new_modules_insert_no_sys_path_but_evolved_copies_retain_live_imports",
+   "ok": true,
+   "m4_release.py": 2,
+   "commerce_knowledge_v2.py": 1,
+   "knowledge_bundle_selector.py": 1,
+   "review_evidence_514.py": 1,
+   "m6_reviews_cli.py": 0,
+   "note": "README/architecture say 'candidate_inserts_sys_path: false'; the evolved copies (live-signature compat sections) still insert REPO/services — only reachable through the legacy assert_*_readable paths (D6 snapshot), not through the m6 section"
+  },
+  {
+   "id": "selector_kb514_reviews_pin_shape_valid",
+   "ok": true
+  }
+ ],
+ "facts": {
+  "modules_loaded_from": {
+   "meta": "docs\\implementation\\M6-B3\\candidate_source\\services\\m6_review_metadata_v2.py",
+   "corpus": "docs\\implementation\\M6-B3\\candidate_source\\services\\m6_corpus_v2.py",
+   "m6": "docs\\implementation\\M6-B3\\candidate_source\\services\\m4_release.py",
+   "ev": "docs\\implementation\\M6-B3\\candidate_source\\services\\review_evidence_514.py",
+   "sel": "docs\\implementation\\M6-B3\\candidate_source\\services\\knowledge_bundle_selector.py"
+  },
+  "ds02_rows": 99224,
+  "source_map_rows": 99224,
+  "dw_rows": 99224,
+  "accepted_recomputed": {
+   "n": 42687,
+   "excluded": {
+    "empty_text": 56537
+   },
+   "n_raw": 99224,
+   "conservation": true,
+   "keys_sha256": "7979c295b5fc0faa4f73dc9238a3a82c41c5bbf9f270e73d8e2f3ec887fb163d",
+   "artifact_keys_sha256": "7979c295b5fc0faa4f73dc9238a3a82c41c5bbf9f270e73d8e2f3ec887fb163d",
+   "artifact_n": 42687
+  },
+  "sanitized_artifact": {
+   "rows": 42687,
+   "sanitized_version_values": [
+    "m4san1_7548f8a6328430b99ff05fe5"
+   ],
+   "text_mismatch": 0,
+   "sha_mismatch": 0,
+   "file_sha256": "bf6177979f927322ddaac9412d327992807826b72a746f069dd716273283598f",
+   "manifest_sanitized_sha256": "bf6177979f927322ddaac9412d327992807826b72a746f069dd716273283598f"
+  },
+  "dup_domains": {
+   "review_id_shared_groups": 307,
+   "review_id_shared_rows": 624,
+   "identical_content_groups": 1170,
+   "identical_content_rows": 6746,
+   "same_key_conflict_keys": 0,
+   "same_key_duplicate_rows_excluded": 0,
+   "legacy_800_in_accepted": 800
+  },
+  "batches": {
+   "n_files": 22,
+   "sizes": [
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    2000,
+    687
+   ],
+   "n_keys_total": 42687,
+   "sorted_each": true,
+   "globally_sorted_concat": true
+  },
+  "authority_forgery": {
+   "expires_in_past": "ACCEPTED"
+  },
+  "map_paging": {
+   "read_version_rows_params": [
+    "reader_factory",
+    "corpus_version",
+    "table",
+    "validate_sql",
+    "max_pages"
+   ],
+   "page_sql_where": "corpus_version = '8da92c5398564fcfc6044ae0f122374c0b9da9ca5e4180cc03acd714f463389e' AND review_key > ''"
+  },
+  "ddl": {
+   "ddl_map_columns": [
+    "index_version",
+    "corpus_version",
+    "review_key",
+    "order_id",
+    "doc_id",
+    "chunk_id",
+    "dataset_id",
+    "status",
+    "updated_at"
+   ],
+   "ddl_map_key": [
+    "index_version",
+    "review_key"
+   ],
+   "ddl_text_columns": [
+    "corpus_version",
+    "review_key",
+    "sanitized_text",
+    "sanitized_version",
+    "text_sha256",
+    "source_data_version",
+    "dw_parent_data_version",
+    "batch_index",
+    "updated_at"
+   ],
+   "ddl_text_key": [
+    "corpus_version",
+    "review_key"
+   ],
+   "map_key_is_prefix_of_columns": false,
+   "text_key_is_prefix": true
+  },
+  "grants": {
+   "privilege_tokens": [
+    "DELETE",
+    "INSERT",
+    "SELECT",
+    "UPDATE"
+   ],
+   "forbidden_list": [
+    "Create_priv",
+    "Drop_priv",
+    "Alter_priv",
+    "Grant_priv",
+    "Admin_priv",
+    "Load_priv",
+    "Export_priv",
+    "Node_priv",
+    "Operator"
+   ]
+  },
+  "collision": {
+   "ddl_uses_if_not_exists": true,
+   "preflight_in_plan": []
+  },
+  "sdk": {
+   "version": "0.26.0",
+   "signatures": {
+    "RAGFlow.__init__": "(self, api_key, base_url, version='v1')",
+    "RAGFlow.list_datasets": "(self, page: int = 1, page_size: int = 30, orderby: str = 'create_time', desc: bool = True, id: str | None = None, name: str | None = None) -> list[ragflow_sdk.modules.dataset.DataSet]",
+    "RAGFlow.create_dataset": "(self, name: str, avatar: Optional[str] = None, description: Optional[str] = None, embedding_model: Optional[str] = None, permission: str = 'me', chunk_method: str = 'naive', parser_config: Optional[ragflow_sdk.modules.dataset.DataSet.ParserConfig] = None, auto_metadata_config: Optional[dict[str, Any]] = None) -> ragflow_sdk.modules.dataset.DataSet",
+    "DataSet.upload_documents": "(self, document_list: list[dict])",
+    "DataSet.list_documents": "(self, id: str | None = None, ids: list[str] | None = None, name: str | None = None, keywords: str | None = None, page: int = 1, page_size: int = 30, orderby: str = 'create_time', desc: bool = True, create_time_from: int = 0, create_time_to: int = 0)",
+    "DataSet.async_parse_documents": "(self, document_ids)",
+    "Document.list_chunks": "(self, page=1, page_size=30, keywords='', id='')"
+   },
+   "list_documents_returns": "list of Document only (response total discarded)",
+   "list_chunks_returns": "list of Chunk only (no total)"
+  },
+  "plan_count_steps": [
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys",
+   "INSERT INTO `commerce_kb514_reviews_m6v1`.`m6_review_index_map_v2` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) for this batch; verify COUNT=",
+   "public count verification: ds.list_documents pagination count == n_keys; sum(chunk_count) == n_keys"
+  ],
+  "grant_variants": {
+   "self_issued": {
+    "refusal": "grant_invalid",
+    "connections": 0
+   },
+   "wrong_plan": {
+    "refusal": "grant_plan_mismatch",
+    "connections": 0
+   },
+   "wrong_target": {
+    "refusal": "grant_target_mismatch",
+    "connections": 0
+   },
+   "broad_action": {
+    "refusal": "grant_action_forbidden",
+    "connections": 0
+   },
+   "expired": {
+    "refusal": "ASSERTION:connection attempted",
+    "connections": 1
+   }
+  },
+  "grant_expiry": {
+   "refusal": "ASSERTION:connection attempted",
+   "connections": 1
+  },
+  "legacy_write_sites": {
+   "load_DELETE_exec_lines_outside_reference": [
+    201,
+    288
+   ],
+   "load_DELETE_comment_lines": [
+    327
+   ],
+   "index_DELETE_lines": [
+    377
+   ],
+   "admin_stub_raises": true,
+   "rf_parts_refuses": true,
+   "env_read_in_candidate": false,
+   "load_DELETE_functions": [
+    "_LIVE_REFERENCE_main_DELETE_REPLACES_LEGACY_TABLE"
+   ],
+   "index_DELETE_functions": [
+    "_LIVE_REFERENCE_load_index_map_DELETE_REPLACES_LEGACY_MAP"
+   ]
+  },
+  "sys_path_inserts_in_candidate": {
+   "m4_release.py": 2,
+   "commerce_knowledge_v2.py": 1,
+   "knowledge_bundle_selector.py": 1,
+   "review_evidence_514.py": 1,
+   "m6_reviews_cli.py": 0
+  }
+ },
+ "reviewer_sql_executed": [
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > '' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "697fc593b3bf81ac113079fae3fe97db2d476ba98d8dcfa3220e4f18c8a3606b",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_004999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "aa18456ae76d811ce36695493fc4d2acebe84bdb24bd9e80758c3fe20da270db",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_009999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "079c7b1b87d2530cb3dd0329a6e959a8ab72e4bf7e88011b2ca3975cd465898d",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_014999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "f74308efbd33b4743ba76fcafd2d0df9fb221b3551de23780d4aad66daeabc97",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_019999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "61dbc07864b699617dfd2a54249c727291157a07f48fa04cb3036d2684dc3639",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_024999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "42781ee02012baf30a972f874a89f3f00d9c2d6c829f7438f6a5680eea16a9a9",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_029999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "6adbed8b8efbc890e84ca336f46d782a2a4810110d555f7420b45f656ec281f5",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_034999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "47a72f6c462eb4505c8e3ef972cd4817f59db0877f22d8cca2cc818553579476",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_039999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "bcecaf28b2c5b99f474923a9c35ea443a52ab901b6f3937e00f8f78d6b4a1985",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_044999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "491bfcf2a25459e295b93304db770ca167e166698c900b5ba580c09390289e26",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_049999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "542d877e52e86d27cfeb27957c7ec5fa409bcc80df80af36bb329cf83f7147f7",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_054999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "d6c27d6fa4504b56e597fcf947f28e0a694184c987bcbe2ca81a1c1a53039ffc",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_059999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "d73be5d150609d27b4ad94edc54b664fe1dcaeb5a1dbe741ccf3d12375a7b3c9",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_064999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "6091f32985f3f38fb337962c35478af66392a9630467a9bb90c3c35cedf7b195",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_069999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "e9e74d0677215d253f7a2d576aa39262916097a7cc66b6383717ee7abba7d7a1",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_074999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "cf334d54a7a271f59f1717c6b413844ddc1f12dbe237384a0841cbe63104f213",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_079999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "1596d3203c9639ca5657c1ad15094c3248d3ed6525db127009f4fe6c7d9a9a07",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_084999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "556b6a0d16704e5a0bb30750c2caa33ad77cafd81f7b894c4f481bd7a2220f72",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_089999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "24c1ac5eac463a5a99f7619f0c6b1fa7ed8ca4af69c80f623e402c23a8b2be94",
+   "rows": 5000
+  },
+  {
+   "label": "dw_reviews",
+   "sql": "SELECT review_key, review_id, order_id, review_score, review_creation_date, review_answer_timestamp, index_ready, text_ready, index_version, index_data_version FROM `commerce_dw_cand_g514423729791`.`m4_v_review_evidence` WHERE review_key > 'rk_012b61c7593e34f5_094999' ORDER BY review_key LIMIT 5000",
+   "sql_sha256": "81d0dcc88eb8eba3d711b570d25c0e3993e4358286f2d6994627d794203633fa",
+   "rows": 4224
+  }
+ ],
+ "n_checks": 42,
+ "n_failed": 3,
+ "failed_ids": [
+  "forged_self_consistent_root_labelled_authority_is_rejected_by_the_candidate",
+  "release_authority_expires_at_is_enforced",
+  "expired_grant_is_refused_before_any_connection"
+ ],
+ "n_synthetic": 1
+}

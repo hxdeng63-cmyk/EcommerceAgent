@@ -1,0 +1,146 @@
+{
+ "record_type": "M4-03 v2 投影迁移实录（root 显式授权的版本化新增；凭据零记录）",
+ "at": "2026-12-04T13:01:15+08:00",
+ "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+ "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+ "steps": [
+  {
+   "step": "pre_state",
+   "old_views_sha256": {
+    "m4_v_order_scope": "7b1a62ddec8bea4f76384c1de58a097da15a4e23d526ab7ae4548f394a1bfac8",
+    "m4_v_category_member": "4fc0c65df96ed8b86a634559656459c89dbb9d2de9c57a9d1033761093dbef96",
+    "m4_v_review_evidence": "2ad1353ef6c017a3e0b7181448a9ab9df6bda37e1ca9707d81af67464d52a26f"
+   },
+   "old_views_match_baseline": true,
+   "v2_already_present": true,
+   "m4_app_grants_before": [
+    "'commerce_m4_app'@'%'"
+   ]
+  },
+  {
+   "step": "d7_pre",
+   "endpoints": [
+    {
+     "view": "dws_sales_monthly",
+     "result": "ok"
+    },
+    {
+     "view": "dws_logistics_monthly",
+     "result": "ok"
+    },
+    {
+     "view": "v_order_logistics",
+     "result": "ok"
+    },
+    {
+     "view": "ads_v_category_ranking",
+     "result": "ok"
+    },
+    {
+     "view": "ads_v_sales_overview",
+     "result": "ok"
+    },
+    {
+     "view": "ads_v_category_monthly_d07",
+     "result": "ok"
+    }
+   ]
+  },
+  {
+   "step": "create_view_v2",
+   "created_now": false,
+   "definition_sha256": "5b11c1d2a238ae7bf9982bd828714d0fb2d6bff6bb77d6f58c5d0723a416c658",
+   "definition_bytes": 2008
+  },
+  {
+   "step": "grant_v2_select_only",
+   "m4_app_grants_after": [
+    "'commerce_m4_app'@'%'"
+   ]
+  },
+  {
+   "step": "old_views_unchanged",
+   "post_sha256": {
+    "m4_v_order_scope": "7b1a62ddec8bea4f76384c1de58a097da15a4e23d526ab7ae4548f394a1bfac8",
+    "m4_v_category_member": "4fc0c65df96ed8b86a634559656459c89dbb9d2de9c57a9d1033761093dbef96",
+    "m4_v_review_evidence": "2ad1353ef6c017a3e0b7181448a9ab9df6bda37e1ca9707d81af67464d52a26f"
+   },
+   "unchanged": true
+  },
+  {
+   "step": "d7_post",
+   "endpoints": [
+    {
+     "view": "dws_sales_monthly",
+     "result": "ok"
+    },
+    {
+     "view": "dws_logistics_monthly",
+     "result": "ok"
+    },
+    {
+     "view": "v_order_logistics",
+     "result": "ok"
+    },
+    {
+     "view": "ads_v_category_ranking",
+     "result": "ok"
+    },
+    {
+     "view": "ads_v_sales_overview",
+     "result": "ok"
+    },
+    {
+     "view": "ads_v_category_monthly_d07",
+     "result": "ok"
+    }
+   ]
+  },
+  {
+   "step": "d7_v2_no_expansion",
+   "result": "denied:DatabaseError"
+  },
+  {
+   "step": "m4_app_select_probes",
+   "results": [
+    {
+     "view": "m4_v_order_scope",
+     "result": "ok"
+    },
+    {
+     "view": "m4_v_category_member",
+     "result": "ok"
+    },
+    {
+     "view": "m4_v_review_evidence",
+     "result": "ok"
+    },
+    {
+     "view": "m4_v_review_evidence_v2",
+     "result": "ok"
+    }
+   ]
+  },
+  {
+   "step": "m4_app_base_deny",
+   "results": [
+    {
+     "object": "dwd_fact_order",
+     "result": "denied",
+     "error_type": "DatabaseError"
+    },
+    {
+     "object": "dwd_fact_review",
+     "result": "denied",
+     "error_type": "DatabaseError"
+    },
+    {
+     "object": "bridge_order_category",
+     "result": "denied",
+     "error_type": "DatabaseError"
+    }
+   ]
+  }
+ ],
+ "all_ok": true
+}

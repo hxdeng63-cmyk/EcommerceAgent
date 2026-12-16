@@ -1,0 +1,59 @@
+{
+ "artifact": "materialized_fact_binding",
+ "stage": "MC-06B/revision3",
+ "status": "READY_AWAITING_INDEPENDENT_REVIEW",
+ "statement": "M19 派生事实已真实建成并经完整只读验证+READY 发布；查询接口未实现、默认入口未接入——不提前宣称 M19 指标可执行",
+ "materialized_target": {
+  "derived_db": "commerce_dw_cand_g514423729791_m19v1",
+  "table": "dwd_rt_rc2_0b5eedc0ffee",
+  "run_id": "0b5eedc0ffee",
+  "label": "m19_rc2_0b5eedc0ffee",
+  "unique_key": ["review_key", "theme", "source"]
+ },
+ "rowset": {
+  "rows": 5391,
+  "distinct_keys": 5079,
+  "themes": {"atraso_entrega": 3279, "produto_defeituoso": 1196, "produto_errado": 344,
+              "embalagem": 149, "atendimento_sac": 114, "frete_envio": 42,
+              "pagamento_cobranca": 199, "anuncio_descricao": 68},
+  "rowset_hash": "17979475d27d314bea305b29cc510afc977ffa397e3cbdb07e73b79b116f222d",
+  "rowset_hash_definition": "sorted(review_key + TAB + theme + TAB + source + NEWLINE) UTF-8 sha256",
+  "june": {"eligible": 1428, "labelled": 139, "pairs": 147},
+  "full_eligible": 40968,
+  "orphans": 0,
+  "measurement_evidence": "Temp/mc_author/MC-06B/revision3/post_build_measurements.json（实际 SELECT 非引用预期）"
+ },
+ "sources_and_inputs": {
+  "source": "rules_v2（规则投诉信号——非人工 gold；未识别≠无投诉；无 precision 主张）",
+  "rules_version": "m19_complaint_rules_v2",
+  "rules_sha256": "2127d8d5a6d0a9893a720a095d1b65bb327496a21e35a7903e510aa2dfee3250",
+  "rules_path": "config/metrics/m19_complaint_rules_v2.json",
+  "parent_db": "commerce_dw_cand_g514423729791",
+  "parent_data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+  "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "parent_access": "readonly",
+  "plan_file": "Temp/mc_author/MC-06B/revision2/m19_execution_plan_0b5eedc0ffee.json",
+  "plan_physical_sha256": "1b18deb8b9d207e98695a7e8bcbe779cafa93ad3171c4a40ea3de3c76b8374ae",
+  "plan_canonical_sha256": "a63e6fd19f2cc3a6854952610a1013ab9064b2cb7a95bdac456474148108b19d",
+  "code_sha256_map": {
+    "services/commerce_metric_expansion/m19_rules.py": "0c7604cf55b1fe407fc30bda0feb30cb278d3187296bf2edf1601808e0ce37eb",
+    "services/commerce_metric_expansion/m19_rules_build.py": "e94465288a50f53a30a97f6af8100043a4d0bdfcc7f9bffdb34ee379a66d7087",
+    "services/commerce_metric_expansion/m19_bootstrap.py": "a1df3ccea3622c5e5515d728945fb1f0fe4aa5ea7512e45168f59de934361bd6"
+  }
+ },
+ "authorization": {
+  "execution_grant": "docs/implementation/runtime/MC-06B_exact_execution_grant_r2.json（683e6513…）",
+  "code_adoption": "docs/implementation/runtime/MC-06B_revision2_code_root_adoption.json（27779fb2…）",
+  "previous_failed_grant_exhausted": "5e0e3808…（attempt1 方言失败在案——旧 0dd 空表保留）"
+ },
+ "ready_and_recovery": {
+  "ready_file": "Temp/mc_author/MC-06A/exec/run_0b5eedc0ffee/ready_0b5eedc0ffee.json",
+  "ready_file_sha256_at_stop": "f2a872cc154e442c…（全文见 recovery/ready_manifest_byte_preserved.json）",
+  "recovery_path": "attempt1 注入（真实 INSERT 后本地观测中断）→ 未改 CLI verify（同 grant/同 canonical 目录）→ 实际 SHOW TRANSACTION VISIBLE+完整数据核验 → READY",
+  "recovery_scope_statement": "本地观测中断恢复已实测；非实际网络中断/服务崩溃/中途提交原子性实测",
+  "post_ready_refusal": "再次 execute → ready_immutable_no_rewrite（rc2，零写；journal 追加 grant_accepted 一条如实记录）",
+  "transaction": "SHOW TRANSACTION label=m19_rc2_0b5eedc0ffee → TransactionStatus=VISIBLE（txnId 23487）"
+ },
+ "not_claimed": ["M19 查询接口（未实现）", "默认入口接入（未做）", "人工 gold/precision", "生产部署"],
+ "next_stage": "root 签收后下一批：M19 查询+默认入口 20/20 组合联调"
+}

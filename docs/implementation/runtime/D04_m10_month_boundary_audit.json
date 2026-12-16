@@ -1,0 +1,32 @@
+{
+  "record_type": "root supporting source audit and conservative gate decision; not an independent approval",
+  "date": "2026-12-03",
+  "auditor": "/root/upstream_smoke_path",
+  "source": "big_data/olist_orders_dataset.csv; immutable D03 canonical input",
+  "month_counts": {
+    "2018-06": {"all_orders": 6167, "delivered": 6099, "all_purchase_day_range": [1, 30], "delivered_purchase_day_range": [1, 30], "observed_days_all": 30, "observed_days_delivered": 30},
+    "2018-07": {"all_orders": 6292, "delivered": 6159, "all_purchase_day_range": [1, 31], "delivered_purchase_day_range": [1, 31], "observed_days_all": 31, "observed_days_delivered": 31},
+    "2018-08": {"all_orders": 6512, "delivered": 6351, "all_purchase_day_range": [1, 31], "delivered_purchase_day_range": [1, 29], "observed_days_all": 31, "observed_days_delivered": 29},
+    "2018-09": {"all_orders": 16, "delivered": 0, "all_purchase_day_range": [3, 29], "delivered_purchase_day_range": null, "observed_days_all": 11, "observed_days_delivered": 0}
+  },
+  "august_last_days": {
+    "2018-08-29": {"delivered": 11, "canceled": 3},
+    "2018-08-30": {"canceled": 4},
+    "2018-08-31": {"canceled": 1}
+  },
+  "facts": [
+    "All-status August purchases reach the last calendar day, but delivered purchase dates end on August 29.",
+    "The M10 reference SQL before this correction classified August as comparable using only adjacency, nonzero denominator and >=30 orders on both sides."
+  ],
+  "uncertainties": [
+    "This does not prove delivered orders were omitted on August 30-31.",
+    "The final-state sample does not verify delivery-cohort maturity or enterprise-wide completeness."
+  ],
+  "root_decision": "Require an explicit coverage/cohort policy in addition to sample size. Mark August tail_coverage_unverified; keep its revenue and return formal M10 NULL/comparable=false when either side is unverified. Use an explicitly approved June-July observational pair for D07 without claiming enterprise-wide completeness.",
+  "baseline_references": [
+    "技术文档/CommerceAgent_技术方案_V1.0.md §7.1 M10 and boundary-month note",
+    "技术文档/CommerceAgent_技术方案_V1.0.md §7.3 coverage check",
+    "data/manifests/monthly_coverage_orders.json"
+  ],
+  "historical_review": "D04-review-3 pass remains valid for its old artifact hash; root had not released G1. Revised artifacts require a fresh independent review."
+}

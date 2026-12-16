@@ -1,0 +1,2891 @@
+{
+ "stage": "M5-02 双业务适配层（fresh-pro 剩余定点修复：B1/B2/B6/B7）",
+ "report_version": 5,
+ "generated_at_utc": "2026-12-05T05:22:35+00:00",
+ "executor": {
+  "role": "原生 DSH pro 执行者（fresh 接替旧主作者 session-da2c37a1…CLOSED20；非审批者；不派 Agent；不撤销他人修改）",
+  "identity_source": "docs/implementation/runtime/M5-02_fresh_pro_dispatch.json",
+  "dispatch": {
+   "job": "hub-13-mx9yc6c2",
+   "session_id": "session-b280f3f9-eb9b-4e60-b32b-7862c486beda",
+   "tier": "pro",
+   "model": "glm-5.3-flash",
+   "provider": "yijing"
+  }
+ },
+ "repair_for": {
+  "review_id": "M5-02-review-3",
+  "reviewer_session": "session-753c6e6c-8d4d-467a-875d-3653d5733228",
+  "reviewer_state": "CLOSED3",
+  "verdict": "changes_requested",
+  "blocking_ids": [
+   "B1",
+   "B2",
+   "B6",
+   "B7"
+  ],
+  "closed_ids_confirmed": [
+   "B3",
+   "B4",
+   "B5"
+  ],
+  "prior_report_v4_sha256": "d3d1ca1f349b6534118ddcfba84724a881246e12122ab13a553e642011c08f10"
+ },
+ "ready_for_review": true,
+ "review_status": "ready 仅表示提交；awaiting 原 flash 审批会话 review-4；NOT self-approved；未开始 M5-03；结构化入口成功 ≠ NL 准确率（NL 规划属 M5-03）",
+ "preconditions": {
+  "m5_00": "M5-00-review-3 pass（报告 sha 见 artifact_index）",
+  "m5_01": "M5-01-review-3 pass（知识接口只读复用；本轮未重跑 01 面）",
+  "case_adoption": {
+   "path": "docs/implementation/runtime/M5_case_adoption.json",
+   "development_sha256": "734546961765a714596030cddf893f72d0ea4f956ec41366bcd12511af889d51",
+   "development_count": 20,
+   "acceptance_not_read": true
+  },
+  "protected_baseline": "00/01 已批源、旧 M4/D07、原 V1/五件 userdirty、KB/指针/数据/权限、冻结 cases、reviews/HANDOFF/根台账零改动；本轮只写自有所有权面（三 commerce 服务、02 CLI/test_facade*、docs/implementation/M5-02/、Temp/m5_02_fresh_repair/）",
+  "repair_archive": "修复前 v4 源码/报告/生成器/测试/扫描/绑定结果 74 件精确归档 superseded/turn20/（manifest 逐件 sha 复核 74/74；root 另有 before_repair_review3 快照）"
+ },
+ "deliverables": {
+  "owned_sources_current": {
+   "services/commerce_contracts.py": {
+    "sha256": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+    "bytes": 17978
+   },
+   "services/commerce_facade.py": {
+    "sha256": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+    "bytes": 28622
+   },
+   "services/commerce_reports.py": {
+    "sha256": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+    "bytes": 8769
+   },
+   "scripts/smoke/commerce_plan_query.py": {
+    "sha256": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0",
+    "bytes": 3920
+   },
+   "tests/commerce/test_facade_contracts.py": {
+    "sha256": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+    "bytes": 24010
+   }
+  },
+  "frozen_rule": "同一源版本全部新跑完成后不再改绑定源码；本轮 15 例 CLI 与 48 例测试均绑定上列 SHA",
+  "facade_step_protocol": [
+   "resolve_capabilities(plan) → ready|clarify|unsupported（入口统一 schema 闸：00 冻结契约 + 00 已批验证器同语义，违例 SCHEMA_CONFORMANCE 结构化拒绝）",
+   "monthly_execute(plan, runtime, ctx)（catalog 键精确路由；states/categories/window 与键固有范围不一致 → CHAIN_PARAM_MISMATCH 显式拒绝；metrics 别名映射经 resolve_monthly_metrics 同一可信映射，元数据只进 analysis step/报告层）",
+   "logistics_stats/candidates/retrieve/analysis/validate（合法半开窗 window 已接线 spec/统计 SQL/候选检索；M4 公共面组合；审计失败 fail-closed）",
+   "build_report/chart（00 report_chart 契约；stats._filters 分列 requested vs applied；窗口未接线即拒绝自检；单位 BRL/count/ratio/percentage_points）",
+   "runtime：CommerceRuntime.create()（analyzer/retriever/corpus/key_map/kb_state）；FacadeContext(observer, cancel_check) 每步边界调用；StepResult/Report 全 JSON 可序列化",
+   "frozen 隔离：facade 全源码 AST 断言无 load_frozen_cases/run_case/run_boundaries/run_report 引用（测试在 tests/commerce/test_facade_contracts.py）"
+  ]
+ },
+ "b6_fix": {
+  "finding": "validate_query_plan 曾在 params 注入 metrics_monthly_resolved（contracts 旧 L208），违反 00 契约 params additionalProperties:false；normalized plan 自回灌被自家 schema 闸拒（B6/new）",
+  "minimal_change": [
+   "移除 params 注入：QueryPlan 本体只保留 00 契约字段",
+   "新增 commerce_contracts.resolve_monthly_metrics(mm_aliases, intent)：validate 子集校验与 facade 报告三列（requested_metrics_aliases / requested_metrics_resolved_ids / actual_metric_ids_produced）共用同一可信映射；解析元数据只进 analysis step payload / 报告 stats 层，不塞回 Plan",
+   "未知 alias/内部 ID → BAD_METRICS_MONTHLY；映射后超出 intent 实际产出 → METRIC_NOT_AVAILABLE（错误码与消息与修复前逐字一致）"
+  ],
+  "invariants_added": [
+   "不变量1：normalize(valid) 经 00 已批验证器全量复核无误（_check + x-if-then + 链-意图 + 跨字段）",
+   "不变量2：normalize(normalize(valid)) 成功且业务字段（contract/plan_id/chain/intent/question_raw/status/params/evidence_policy）等价（回灌自洽）",
+   "覆盖 00 monthly_compare 原样例（含 metrics 字段双次接受）、revenue-only 子集、alias 对、logistics 官方样例；输入零改写断言"
+  ],
+  "invariant_tests": "TestNormalizedPlanInvariants（6 例）加入 tests/commerce/test_facade_contracts.py",
+  "probe_evidence": {
+   "monthly_compare_official": {
+    "normalized_legal": true,
+    "params_has_resolved": false,
+    "reingest_accepted": true,
+    "biz_equal": true,
+    "input_unmutated": true
+   },
+   "monthly_alias_revenue_only": {
+    "normalized_legal": true,
+    "params_has_resolved": false,
+    "reingest_accepted": true,
+    "biz_equal": true,
+    "input_unmutated": true
+   },
+   "logistics_compare_official": {
+    "normalized_legal": true,
+    "params_has_resolved": false,
+    "reingest_accepted": true,
+    "biz_equal": true,
+    "input_unmutated": true
+   }
+  },
+  "end_to_end": "M1a 以 00 官方样例原字节经 CLI 全链执行成功（complete_verified），其落盘 plan.json （normalized 输出）params 仅 [metrics_monthly, months, needs_reviews]，无注入键",
+  "contract_unchanged": {
+   "path": "config/contracts/commerce_m5/query_plan.contract.json",
+   "sha256": "24bd0c91f3a64fb9acbf669d1935340237882d38ba2635714861f11699709041",
+   "note": "00 原件未改（24bd0c91… 须保持；未以改契约方式解决）"
+  }
+ },
+ "b7_fix": {
+  "finding": "test_facade_contracts.py 的 unittest.main 曾位于 TestSchemaGateVariants 之前（旧 L319），脚本方式在唯一可用调用路径上漏跑该类全部 14 例 schema 闸变体；v4 期报告的 commerce 测试声明亦与实况不符（B7/new）",
+  "fix": "入口移至文件末尾（TestSchemaGateVariants 与新增不变量类之后）",
+  "real_commands": [
+   {
+    "command": ".venv/Scripts/python.exe -X utf8 -m unittest discover -s tests/commerce -p \"test_facade*.py\" -v",
+    "cwd": "E:/python/code/MultiAgent",
+    "exit_code": 0,
+    "tests_run": 48,
+    "elapsed_s": 0.041,
+    "final": "OK",
+    "log": "Temp/m5_02_fresh_repair/tests_discover.log"
+   },
+   {
+    "command": ".venv/Scripts/python.exe -X utf8 tests/commerce/test_facade_contracts.py",
+    "cwd": "E:/python/code/MultiAgent",
+    "exit_code": 0,
+    "tests_run": 48,
+    "elapsed_s": 0.036,
+    "final": "OK",
+    "log": "Temp/m5_02_fresh_repair/tests_script.log"
+   }
+  ],
+  "class_composition_discover": {
+   "test_facade_contracts.TestFacadeStepsOffline": 5,
+   "test_facade_contracts.TestFingerprintIdempotency": 2,
+   "test_facade_contracts.TestNoFrozenRouterImports": 1,
+   "test_facade_contracts.TestNormalizedPlanInvariants": 6,
+   "test_facade_contracts.TestSchemaGateVariants": 14,
+   "test_facade_contracts.TestValidateReadyLogistics": 20
+  },
+  "schema_gate_variants": "TestSchemaGateVariants 12 类结构变体 + X1 共 14 例全部在两种方式下真实执行并逐条真拒（SCHEMA_CONFORMANCE 且与 00 validator 判定一致断言）",
+  "count_policy": "计数=真实 runner 输出（Ran 48 tests OK），非手抄；v4 期与实况不符的旧测试声明不再出现于当前面",
+  "m4_147": "本轮未重跑；m4 相关源码 SHA 与 v4 artifact_index 绑定逐一比对一致（见 pinned_byte_identity.m4_sources_unchanged）"
+ },
+ "strict_rejections_implemented": {
+  "entry_schema_gate": "入口统一 schema 闸：00 冻结契约结构（additionalProperties:false 全层）+ 00 已批验证器同语义；违例 SCHEMA_CONFORMANCE 结构化拒绝（NEG_bad_schema_window_extra 实证：window.inclusive → 拒）",
+  "monthly_metrics_subset": "当前真实语义：合法 alias 子集按映射后 ⊆ 该 intent 实际产出放行（M1b revenue-only 实证通过）；已知 alias 超出 intent → 业务层 CommerceRefused.code=METRIC_NOT_AVAILABLE（decision 层 rejected_reason 按现行映射落 PARAM_OUT_OF_WHITELIST，两层如实分列，NEG_alias_beyond_intent 实证）；未知 alias/内部 ID → 入口 schema 闸优先拒绝（SCHEMA_CONFORMANCE → decision PARAM_OUT_OF_WHITELIST，NEG_unknown_alias/NEG_internal_id 实证）。【历史更正】v2 期曾误记为『metrics 子集被拒/固定集不支持子集裁剪』，已于 v3 撤销；旧字面错误码与原文仅存于 history 区与本仓 superseded/turn19 归档",
+  "monthly_user_states_categories_window": "CHAIN_PARAM_MISMATCH（显式拒绝，不静默全量冒充过滤结果；NEG_states_on_monthly 实证 → decision OUT_OF_SCOPE_FIELD）",
+  "monthly_key_intent_mismatch": "KEY_INTENT_MISMATCH（只读 catalog 实映射，非仅 enum；NEG_wrong_intent_key 实证）",
+  "logistics_needs_reviews": "必须 true（00 R2/N9 冻结语义；缺失/false 均拒 → CommerceRefused NEEDS_REVIEWS_REQUIRED）；true 下零候选/短路=事实性 partial（L2/L3 实证）",
+  "logistics_window": "合法半开窗（start<end_exclusive）接线 spec/统计 SQL/候选检索；报告 stats._filters 分列 requested vs applied；L5 实证窗口应用且与 L1 同月等价口径；window 未接线即拒绝（report_filters.rejected 自检恒空）",
+  "logistics_months": "缺省=全期（确定性支持）；>1 月 → COHORT_MONTHS_ARRAY_UNSUPPORTED",
+  "key_and_months_mutex": "CONFLICT_KEY_AND_MONTHS"
+ },
+ "review2_context": {
+  "alias_fix_v3_semantics_current": "ALIAS_TO_METRIC_ID 五项映射（revenue_month→m01/orders_month→m02/aov_month→m04/category_share→m11/late_rate_month→m13）在 D07 registry + METRIC_BY_INTENT 核真；请求集合映射后 ⊆ intent 实际产出 → 放行；D07 固定产出全部实际 ID 作上下文完整输出，不裁剪",
+  "e4_restated_v3": "E4（metrics 子集）两侧均接受：00 monthly_compare 样例别名对与 revenue-only 子集均真实执行通过；唯一 documented_tightening 为 E3（monthly 用户 states 显式拒绝，任务书硬性）。v2 期 consistency_matrix.result 中的陈旧收紧表述已随本报告重建移出当前面（原句见 history 区）",
+  "r2_needs_reviews": "R2 needs_reviews=true 保持：本轮 7 正例物流 plan 全部 true（L1/L2/L3/L4/L5 落盘 plan.json 实证）"
+ },
+ "real_runs": {
+  "isolated_dir": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z",
+  "provenance_rule": "每跑绑定：实际命令/直接 exit_code/UTC 时钟/输入 plan sha/逐件输出 path+sha256+bytes/源版本 SHA",
+  "run_versions": {
+   "current_runs": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z（本轮全新目录；冻结源码 contracts=832f7103…/facade=1257ccba…/reports=6aca80a9…/CLI=c3810878… 实跑 15 例）",
+   "official_20261204T200856Z": "turn17 期（R2 修正前）历史字节——仅历史；原字节归档 superseded/turn19_review2/runs 与 superseded/turn20/runs_bound/official_turn17_NEG",
+   "official2_20261204T202140Z": "turn19 期 alias 修复轮历史（M1a/M1b）——仅历史；原字节归档 superseded/turn20/runs_bound",
+   "official3_20261205T045037Z": "turn20 期（review-3 审阅对象）历史——仅历史；原字节归档 superseded/turn20/runs_bound"
+  },
+  "cases": {
+   "L1_sp_2018_07_compare": {
+    "group": "pos",
+    "command": "python -X utf8 scripts/smoke/commerce_plan_query.py --plan Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/L1_sp_2018_07_compare.plan.json --out Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare",
+    "exit_code": 0,
+    "started_utc": "2026-12-05T05:16:58+00:00",
+    "finished_utc": "2026-12-05T05:17:00+00:00",
+    "source_version": {
+     "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+     "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+     "services/commerce_reports.py": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+     "tests/commerce/test_facade_contracts.py": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+     "scripts/smoke/commerce_plan_query.py": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0"
+    },
+    "input_plan": {
+     "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/L1_sp_2018_07_compare.plan.json",
+     "sha256": "6a3e068ebb0e1523bebcd49a5bd4207f2f2c14780d28c8b8a60ca8c5cbf2b5c8"
+    },
+    "outputs": {
+     "charts.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L1_sp_2018_07_compare\\charts.json",
+      "sha256": "1b14d3a987ccd20b8dce48219c06d4d25469fb7938b643b328306c3ad338efb7",
+      "bytes": 1476,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare/charts.json"
+     },
+     "cli_exit.txt": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L1_sp_2018_07_compare\\cli_exit.txt",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "bytes": 1,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare/cli_exit.txt"
+     },
+     "cli_stdout.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L1_sp_2018_07_compare\\cli_stdout.json",
+      "sha256": "a4e3fb2f9d0f5954785fcb4e7f2c01b3dd2d38ed70bb0b23c8598ccc05e6e317",
+      "bytes": 321,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare/cli_stdout.json"
+     },
+     "events.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L1_sp_2018_07_compare\\events.json",
+      "sha256": "aad18ad1c29bbb6e1db3a87926b452a68bc6dfe147102d901f9cfffb5eb4beb7",
+      "bytes": 2593,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare/events.json"
+     },
+     "input_plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L1_sp_2018_07_compare\\input_plan.json",
+      "sha256": "6a3e068ebb0e1523bebcd49a5bd4207f2f2c14780d28c8b8a60ca8c5cbf2b5c8",
+      "bytes": 1091,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare/input_plan.json"
+     },
+     "plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L1_sp_2018_07_compare\\plan.json",
+      "sha256": "6a3e068ebb0e1523bebcd49a5bd4207f2f2c14780d28c8b8a60ca8c5cbf2b5c8",
+      "bytes": 1091,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare/plan.json"
+     },
+     "report.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L1_sp_2018_07_compare\\report.json",
+      "sha256": "1803255582b646d31ed8574e7608feab7ef9799c1488fd600ac0df5375a875f5",
+      "bytes": 10947,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare/report.json"
+     },
+     "report.md": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L1_sp_2018_07_compare\\report.md",
+      "sha256": "1a4975412b930ffa76997707e227fad7b64a99a0224a14126a4a88ad869597dc",
+      "bytes": 2749,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare/report.md"
+     }
+    },
+    "normalized_params_keys": [
+     "compare",
+     "metrics_logistics",
+     "months",
+     "needs_reviews",
+     "states"
+    ],
+    "normalized_status": "ready",
+    "status": "complete_verified",
+    "task_id": "ct_b72443b758ff3ee7",
+    "elapsed_s": 1.5,
+    "stats_head": {
+     "late": {
+      "value": 0.4742,
+      "numerator": 46,
+      "denominator": 97,
+      "rate_4dp": "0.4742",
+      "unrated": 3,
+      "exploratory": false
+     },
+     "on_time": {
+      "value": 0.0801,
+      "numerator": 208,
+      "denominator": 2597,
+      "rate_4dp": "0.0801",
+      "unrated": 15,
+      "exploratory": false
+     },
+     "pp": 39.4134,
+     "orders_full": {
+      "late_orders_full": {
+       "value": 100,
+       "unit": "count"
+      },
+      "on_time_orders_full": {
+       "value": 2612,
+       "unit": "count"
+      }
+     }
+    },
+    "filters_requested_applied": {
+     "requested": {
+      "months": [
+       "2018-07"
+      ],
+      "states": [
+       "SP"
+      ],
+      "categories": [],
+      "window": {
+       "start": null,
+       "end_exclusive": null
+      },
+      "compare_groups": [
+       "late",
+       "on_time"
+      ]
+     },
+     "applied": {
+      "months": [
+       "2018-07"
+      ],
+      "states": [
+       "SP"
+      ],
+      "categories": [],
+      "logistics_groups": [
+       "late",
+       "on_time"
+      ],
+      "window": {
+       "start": null,
+       "end_exclusive": null
+      }
+     },
+     "rejected": []
+    },
+    "citations_n": 8,
+    "coverage": {
+     "candidates_total_incl_empty_text": 2703,
+     "indexed_candidates": 18,
+     "coverage_ratio_raw": "0.006659267480577136514983351831",
+     "loaded_sanitized_nonempty": 18,
+     "full_source_nonempty_count": null
+    },
+    "limitations_n": 3
+   },
+   "L2_zero_2016_11": {
+    "group": "pos",
+    "command": "python -X utf8 scripts/smoke/commerce_plan_query.py --plan Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/L2_zero_2016_11.plan.json --out Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11",
+    "exit_code": 0,
+    "started_utc": "2026-12-05T05:17:00+00:00",
+    "finished_utc": "2026-12-05T05:17:01+00:00",
+    "source_version": {
+     "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+     "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+     "services/commerce_reports.py": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+     "tests/commerce/test_facade_contracts.py": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+     "scripts/smoke/commerce_plan_query.py": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0"
+    },
+    "input_plan": {
+     "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/L2_zero_2016_11.plan.json",
+     "sha256": "5bfd449d577488db0c598c49c4501fa4155e9dc4f288042b29e7d483e5a04f55"
+    },
+    "outputs": {
+     "charts.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L2_zero_2016_11\\charts.json",
+      "sha256": "83e91c53675c4a8739b70550c59e3ef3d57e981f875e45f2ec99d10318ebcc83",
+      "bytes": 740,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11/charts.json"
+     },
+     "cli_exit.txt": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L2_zero_2016_11\\cli_exit.txt",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "bytes": 1,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11/cli_exit.txt"
+     },
+     "cli_stdout.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L2_zero_2016_11\\cli_stdout.json",
+      "sha256": "1ed8920e11919bbfe5570075332507cc92e8895cfcf4d87b2160e374c4fea881",
+      "bytes": 322,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11/cli_stdout.json"
+     },
+     "events.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L2_zero_2016_11\\events.json",
+      "sha256": "52159c5138b03ec880b42b66dc937bf8a61d517032ab52bede38c1c47947bb6a",
+      "bytes": 2592,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11/events.json"
+     },
+     "input_plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L2_zero_2016_11\\input_plan.json",
+      "sha256": "5bfd449d577488db0c598c49c4501fa4155e9dc4f288042b29e7d483e5a04f55",
+      "bytes": 977,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11/input_plan.json"
+     },
+     "plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L2_zero_2016_11\\plan.json",
+      "sha256": "5bfd449d577488db0c598c49c4501fa4155e9dc4f288042b29e7d483e5a04f55",
+      "bytes": 977,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11/plan.json"
+     },
+     "report.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L2_zero_2016_11\\report.json",
+      "sha256": "83c27095c7be994ee49f67711505fee88cb6f524d295eca657538685ba9d0a66",
+      "bytes": 4165,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11/report.json"
+     },
+     "report.md": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L2_zero_2016_11\\report.md",
+      "sha256": "7d69901bd48cc1a6c9453b864ba43e705898757f19bc4b649c90e05b5a05156f",
+      "bytes": 1450,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11/report.md"
+     }
+    },
+    "normalized_params_keys": [
+     "compare",
+     "metrics_logistics",
+     "months",
+     "needs_reviews"
+    ],
+    "normalized_status": "ready",
+    "status": "partial_with_limitations",
+    "task_id": "ct_e89ca889f2b4f84a",
+    "elapsed_s": 0.3,
+    "stats_head": {
+     "late": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "rate_4dp": null,
+      "unrated": 0,
+      "exploratory": true
+     },
+     "on_time": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "rate_4dp": null,
+      "unrated": 0,
+      "exploratory": true
+     },
+     "pp": null,
+     "orders_full": {
+      "late_orders_full": {
+       "value": 0,
+       "unit": "count"
+      },
+      "on_time_orders_full": {
+       "value": 0,
+       "unit": "count"
+      }
+     }
+    },
+    "filters_requested_applied": {
+     "requested": {
+      "months": [
+       "2016-11"
+      ],
+      "states": [],
+      "categories": [],
+      "window": {
+       "start": null,
+       "end_exclusive": null
+      },
+      "compare_groups": [
+       "late",
+       "on_time"
+      ]
+     },
+     "applied": {
+      "months": [
+       "2016-11"
+      ],
+      "states": [],
+      "categories": [],
+      "logistics_groups": [
+       "late",
+       "on_time"
+      ],
+      "window": {
+       "start": null,
+       "end_exclusive": null
+      }
+     },
+     "rejected": []
+    },
+    "citations_n": 0,
+    "coverage": {
+     "candidates_total_incl_empty_text": 0,
+     "indexed_candidates": 0,
+     "coverage_ratio_raw": null,
+     "loaded_sanitized_nonempty": 0,
+     "full_source_nonempty_count": null
+    },
+    "limitations_n": 4
+   },
+   "L3_lown_2016_09": {
+    "group": "pos",
+    "command": "python -X utf8 scripts/smoke/commerce_plan_query.py --plan Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/L3_lown_2016_09.plan.json --out Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09",
+    "exit_code": 0,
+    "started_utc": "2026-12-05T05:17:01+00:00",
+    "finished_utc": "2026-12-05T05:17:02+00:00",
+    "source_version": {
+     "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+     "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+     "services/commerce_reports.py": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+     "tests/commerce/test_facade_contracts.py": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+     "scripts/smoke/commerce_plan_query.py": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0"
+    },
+    "input_plan": {
+     "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/L3_lown_2016_09.plan.json",
+     "sha256": "a881637d55cc20ceac7bf1c8ab3067d3c09a41a18dbb051429916b12b338aba6"
+    },
+    "outputs": {
+     "charts.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L3_lown_2016_09\\charts.json",
+      "sha256": "0795a43f32a8fba40ba8df6d4d6e40be5383be1dc7a928bb1f13f2fe2c2c5ec1",
+      "bytes": 740,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09/charts.json"
+     },
+     "cli_exit.txt": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L3_lown_2016_09\\cli_exit.txt",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "bytes": 1,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09/cli_exit.txt"
+     },
+     "cli_stdout.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L3_lown_2016_09\\cli_stdout.json",
+      "sha256": "5bee44763292afa77e2467be9717da501b8ebb88893c40de2ea465ed04636a11",
+      "bytes": 322,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09/cli_stdout.json"
+     },
+     "events.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L3_lown_2016_09\\events.json",
+      "sha256": "663104f80c4f1c4faeb73f16841a0d84521752193fcfabf5ea6ddcd9682fadb4",
+      "bytes": 2593,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09/events.json"
+     },
+     "input_plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L3_lown_2016_09\\input_plan.json",
+      "sha256": "a881637d55cc20ceac7bf1c8ab3067d3c09a41a18dbb051429916b12b338aba6",
+      "bytes": 973,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09/input_plan.json"
+     },
+     "plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L3_lown_2016_09\\plan.json",
+      "sha256": "a881637d55cc20ceac7bf1c8ab3067d3c09a41a18dbb051429916b12b338aba6",
+      "bytes": 973,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09/plan.json"
+     },
+     "report.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L3_lown_2016_09\\report.json",
+      "sha256": "64014f478c4dbc6078bd1d6052d798ee618262ea2401389145ecfe3837208e60",
+      "bytes": 4167,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09/report.json"
+     },
+     "report.md": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L3_lown_2016_09\\report.md",
+      "sha256": "490caa3537798006f33c30af259db924dcc878dbf42205ad1b50ac31e2e57b40",
+      "bytes": 1449,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09/report.md"
+     }
+    },
+    "normalized_params_keys": [
+     "compare",
+     "metrics_logistics",
+     "months",
+     "needs_reviews"
+    ],
+    "normalized_status": "ready",
+    "status": "partial_with_limitations",
+    "task_id": "ct_8cafcb928af70ff4",
+    "elapsed_s": 0.3,
+    "stats_head": {
+     "late": {
+      "value": 1.0,
+      "numerator": 1,
+      "denominator": 1,
+      "rate_4dp": "1.0000",
+      "unrated": 0,
+      "exploratory": true
+     },
+     "on_time": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "rate_4dp": null,
+      "unrated": 0,
+      "exploratory": true
+     },
+     "pp": null,
+     "orders_full": {
+      "late_orders_full": {
+       "value": 1,
+       "unit": "count"
+      },
+      "on_time_orders_full": {
+       "value": 0,
+       "unit": "count"
+      }
+     }
+    },
+    "filters_requested_applied": {
+     "requested": {
+      "months": [
+       "2016-09"
+      ],
+      "states": [],
+      "categories": [],
+      "window": {
+       "start": null,
+       "end_exclusive": null
+      },
+      "compare_groups": [
+       "late",
+       "on_time"
+      ]
+     },
+     "applied": {
+      "months": [
+       "2016-09"
+      ],
+      "states": [],
+      "categories": [],
+      "logistics_groups": [
+       "late",
+       "on_time"
+      ],
+      "window": {
+       "start": null,
+       "end_exclusive": null
+      }
+     },
+     "rejected": []
+    },
+    "citations_n": 0,
+    "coverage": {
+     "candidates_total_incl_empty_text": 1,
+     "indexed_candidates": 0,
+     "coverage_ratio_raw": "0",
+     "loaded_sanitized_nonempty": 0,
+     "full_source_nonempty_count": null
+    },
+    "limitations_n": 4
+   },
+   "L4_multicat_full": {
+    "group": "pos",
+    "command": "python -X utf8 scripts/smoke/commerce_plan_query.py --plan Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/L4_multicat_full.plan.json --out Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full",
+    "exit_code": 0,
+    "started_utc": "2026-12-05T05:17:02+00:00",
+    "finished_utc": "2026-12-05T05:17:05+00:00",
+    "source_version": {
+     "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+     "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+     "services/commerce_reports.py": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+     "tests/commerce/test_facade_contracts.py": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+     "scripts/smoke/commerce_plan_query.py": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0"
+    },
+    "input_plan": {
+     "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/L4_multicat_full.plan.json",
+     "sha256": "64a32a3c6e9769fe6ab8000b6a6e2af45db55a6d7d0bc29b7797e301ee2efbbb"
+    },
+    "outputs": {
+     "charts.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L4_multicat_full\\charts.json",
+      "sha256": "4ae4e079ced6ed82e554a0f9ca8e4c7553c11a3b6505980dea5e3dbfa99b7c16",
+      "bytes": 1481,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full/charts.json"
+     },
+     "cli_exit.txt": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L4_multicat_full\\cli_exit.txt",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "bytes": 1,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full/cli_exit.txt"
+     },
+     "cli_stdout.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L4_multicat_full\\cli_stdout.json",
+      "sha256": "fb2a8a2badab2abcb44597e8f7e85e920d7d5dc1614aef0a9bdae1bc0293e292",
+      "bytes": 316,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full/cli_stdout.json"
+     },
+     "events.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L4_multicat_full\\events.json",
+      "sha256": "bdbac216a48bacd10c5ae6ffc4d22cdc4459bd6a3ad776c76eef7e4498f93e9d",
+      "bytes": 2593,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full/events.json"
+     },
+     "input_plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L4_multicat_full\\input_plan.json",
+      "sha256": "64a32a3c6e9769fe6ab8000b6a6e2af45db55a6d7d0bc29b7797e301ee2efbbb",
+      "bytes": 1019,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full/input_plan.json"
+     },
+     "plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L4_multicat_full\\plan.json",
+      "sha256": "64a32a3c6e9769fe6ab8000b6a6e2af45db55a6d7d0bc29b7797e301ee2efbbb",
+      "bytes": 1019,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full/plan.json"
+     },
+     "report.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L4_multicat_full\\report.json",
+      "sha256": "9069d423b280302f934f246a7325f9e5ae7a2ea0b30d4c9c345410ceea6135d7",
+      "bytes": 10977,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full/report.json"
+     },
+     "report.md": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L4_multicat_full\\report.md",
+      "sha256": "030a516fade35294b67ca63b75ccbd6ddc45b07d8b1ab1ed75861c496fa70165",
+      "bytes": 2725,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full/report.md"
+     }
+    },
+    "normalized_params_keys": [
+     "categories",
+     "compare",
+     "metrics_logistics",
+     "needs_reviews"
+    ],
+    "normalized_status": "ready",
+    "status": "complete_verified",
+    "task_id": "ct_fcbd95fb2040c9ec",
+    "elapsed_s": 1.5,
+    "stats_head": {
+     "late": {
+      "value": 0.6148,
+      "numerator": 632,
+      "denominator": 1028,
+      "rate_4dp": "0.6148",
+      "unrated": 27,
+      "exploratory": false
+     },
+     "on_time": {
+      "value": 0.0843,
+      "numerator": 1098,
+      "denominator": 13022,
+      "rate_4dp": "0.0843",
+      "unrated": 60,
+      "exploratory": false
+     },
+     "pp": 53.0467,
+     "orders_full": {
+      "late_orders_full": {
+       "value": 1055,
+       "unit": "count"
+      },
+      "on_time_orders_full": {
+       "value": 13082,
+       "unit": "count"
+      }
+     }
+    },
+    "filters_requested_applied": {
+     "requested": {
+      "months": [],
+      "states": [],
+      "categories": [
+       "watches_gifts",
+       "health_beauty"
+      ],
+      "window": {
+       "start": null,
+       "end_exclusive": null
+      },
+      "compare_groups": [
+       "late",
+       "on_time"
+      ]
+     },
+     "applied": {
+      "months": [],
+      "states": [],
+      "categories": [
+       "health_beauty",
+       "watches_gifts"
+      ],
+      "logistics_groups": [
+       "late",
+       "on_time"
+      ],
+      "window": {
+       "start": null,
+       "end_exclusive": null
+      }
+     },
+     "rejected": []
+    },
+    "citations_n": 8,
+    "coverage": {
+     "candidates_total_incl_empty_text": 14113,
+     "indexed_candidates": 110,
+     "coverage_ratio_raw": "0.007794232268121590023382696804",
+     "loaded_sanitized_nonempty": 110,
+     "full_source_nonempty_count": null
+    },
+    "limitations_n": 3
+   },
+   "L5_window_sp": {
+    "group": "pos",
+    "command": "python -X utf8 scripts/smoke/commerce_plan_query.py --plan Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/L5_window_sp.plan.json --out Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp",
+    "exit_code": 0,
+    "started_utc": "2026-12-05T05:17:05+00:00",
+    "finished_utc": "2026-12-05T05:17:07+00:00",
+    "source_version": {
+     "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+     "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+     "services/commerce_reports.py": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+     "tests/commerce/test_facade_contracts.py": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+     "scripts/smoke/commerce_plan_query.py": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0"
+    },
+    "input_plan": {
+     "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/L5_window_sp.plan.json",
+     "sha256": "5f0bed7f2c7a9b90d3fa7ee31f628e5c8af20f146e7a33503570a0b0195d38a2"
+    },
+    "outputs": {
+     "charts.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L5_window_sp\\charts.json",
+      "sha256": "0556285fcfadcc3ad17bcda92fac930daa5948397f0e21fc9421ee1291c01640",
+      "bytes": 1476,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp/charts.json"
+     },
+     "cli_exit.txt": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L5_window_sp\\cli_exit.txt",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "bytes": 1,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp/cli_exit.txt"
+     },
+     "cli_stdout.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L5_window_sp\\cli_stdout.json",
+      "sha256": "84e6a773628774c6fdd97a86707ae111872d9a7cfc06e486eee06bf449c21388",
+      "bytes": 312,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp/cli_stdout.json"
+     },
+     "events.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L5_window_sp\\events.json",
+      "sha256": "ce82c3ef89d0ec6fd856cccb768d4a05d002d947c39e1accda5feee45de3b8ff",
+      "bytes": 2593,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp/events.json"
+     },
+     "input_plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L5_window_sp\\input_plan.json",
+      "sha256": "5f0bed7f2c7a9b90d3fa7ee31f628e5c8af20f146e7a33503570a0b0195d38a2",
+      "bytes": 1124,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp/input_plan.json"
+     },
+     "plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L5_window_sp\\plan.json",
+      "sha256": "5f0bed7f2c7a9b90d3fa7ee31f628e5c8af20f146e7a33503570a0b0195d38a2",
+      "bytes": 1124,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp/plan.json"
+     },
+     "report.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L5_window_sp\\report.json",
+      "sha256": "87a7e1ee650978a8a494aef7788c5cd9f3a173fb44cf47e0e339794afee2cc67",
+      "bytes": 10832,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp/report.json"
+     },
+     "report.md": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L5_window_sp\\report.md",
+      "sha256": "9349a38fc7d49ed2b9c35370c731ab0163d180d09b27f00ba18f635c8c21a37b",
+      "bytes": 2669,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp/report.md"
+     }
+    },
+    "normalized_params_keys": [
+     "compare",
+     "metrics_logistics",
+     "needs_reviews",
+     "states",
+     "window"
+    ],
+    "normalized_status": "ready",
+    "status": "complete_verified",
+    "task_id": "ct_f7c3095913fcfac0",
+    "elapsed_s": 1.2,
+    "stats_head": {
+     "late": {
+      "value": 0.4742,
+      "numerator": 46,
+      "denominator": 97,
+      "rate_4dp": "0.4742",
+      "unrated": 3,
+      "exploratory": false
+     },
+     "on_time": {
+      "value": 0.0801,
+      "numerator": 208,
+      "denominator": 2597,
+      "rate_4dp": "0.0801",
+      "unrated": 15,
+      "exploratory": false
+     },
+     "pp": 39.4134,
+     "orders_full": {
+      "late_orders_full": {
+       "value": 100,
+       "unit": "count"
+      },
+      "on_time_orders_full": {
+       "value": 2612,
+       "unit": "count"
+      }
+     }
+    },
+    "filters_requested_applied": {
+     "requested": {
+      "months": [],
+      "states": [
+       "SP"
+      ],
+      "categories": [],
+      "window": {
+       "start": "2018-07-01",
+       "end_exclusive": "2018-08-01"
+      },
+      "compare_groups": [
+       "late",
+       "on_time"
+      ]
+     },
+     "applied": {
+      "months": [],
+      "states": [
+       "SP"
+      ],
+      "categories": [],
+      "logistics_groups": [
+       "late",
+       "on_time"
+      ],
+      "window": {
+       "start": "2018-07-01",
+       "end_exclusive": "2018-08-01"
+      }
+     },
+     "rejected": []
+    },
+    "citations_n": 8,
+    "coverage": {
+     "candidates_total_incl_empty_text": 2703,
+     "indexed_candidates": 18,
+     "coverage_ratio_raw": "0.006659267480577136514983351831",
+     "loaded_sanitized_nonempty": 18,
+     "full_source_nonempty_count": null
+    },
+    "limitations_n": 3
+   },
+   "M1a_monthly_compare_00_example": {
+    "group": "pos",
+    "command": "python -X utf8 scripts/smoke/commerce_plan_query.py --plan Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/M1a_monthly_compare_00_example.plan.json --out Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example",
+    "exit_code": 0,
+    "started_utc": "2026-12-05T05:17:07+00:00",
+    "finished_utc": "2026-12-05T05:17:08+00:00",
+    "source_version": {
+     "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+     "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+     "services/commerce_reports.py": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+     "tests/commerce/test_facade_contracts.py": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+     "scripts/smoke/commerce_plan_query.py": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0"
+    },
+    "input_plan": {
+     "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/M1a_monthly_compare_00_example.plan.json",
+     "sha256": "9c8180969b41d0b7dbad941fc020de0c1851972e2eeb211bace85aa5b67f7721"
+    },
+    "outputs": {
+     "charts.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1a_monthly_compare_00_example\\charts.json",
+      "sha256": "3b6b22e0b24007e7c9b6a2b30f46c767139bdfa9d74a92228f8fb4fecc5c3255",
+      "bytes": 6554,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example/charts.json"
+     },
+     "cli_exit.txt": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1a_monthly_compare_00_example\\cli_exit.txt",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "bytes": 1,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example/cli_exit.txt"
+     },
+     "cli_stdout.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1a_monthly_compare_00_example\\cli_stdout.json",
+      "sha256": "c1531b6399ad0f37feb1f5527a3e2d8974f25d5b580f5c8015c86c50e5217e10",
+      "bytes": 330,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example/cli_stdout.json"
+     },
+     "events.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1a_monthly_compare_00_example\\events.json",
+      "sha256": "c4de8c8606e94c7f2ed7b1f4e07a739d9f32f412add4fd1001c46dc7d706cbb4",
+      "bytes": 2097,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example/events.json"
+     },
+     "input_plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1a_monthly_compare_00_example\\input_plan.json",
+      "sha256": "9c8180969b41d0b7dbad941fc020de0c1851972e2eeb211bace85aa5b67f7721",
+      "bytes": 894,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example/input_plan.json"
+     },
+     "plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1a_monthly_compare_00_example\\plan.json",
+      "sha256": "d021215c2c8bddf4df223c99e89847a8d50bec55a139cb445cbfa906dd9f6259",
+      "bytes": 870,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example/plan.json"
+     },
+     "report.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1a_monthly_compare_00_example\\report.json",
+      "sha256": "d04fdad830ecec5fcf4b86697bb5aa127df5df8fabbbb80f0733591f5257b7d2",
+      "bytes": 21472,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example/report.json"
+     },
+     "report.md": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1a_monthly_compare_00_example\\report.md",
+      "sha256": "32b5e6ca29383f681b1175a3a4120f0295b88e01808b00c885ab69663872bb66",
+      "bytes": 3933,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example/report.md"
+     }
+    },
+    "normalized_params_keys": [
+     "metrics_monthly",
+     "months",
+     "needs_reviews"
+    ],
+    "normalized_status": "ready",
+    "status": "complete_verified",
+    "task_id": "ct_2707d6775e12f7b7",
+    "elapsed_s": 0.2,
+    "monthly_triple": {
+     "requested_metrics_aliases": [
+      "revenue_month",
+      "category_share"
+     ],
+     "requested_metrics_resolved_ids": {
+      "revenue_month": "m01_monthly_goods_revenue_delivered_brl",
+      "category_share": "m11_category_sales_contribution"
+     },
+     "actual_metric_ids_produced": [
+      "m01_monthly_goods_revenue_delivered_brl",
+      "m10_sales_mom_pct_goods_revenue",
+      "m11_category_sales_contribution"
+     ],
+     "metrics_note": "D07 键固定产出全部实际 ID（上下文完整输出）；请求别名映射分列，不把未请求/未支持指标偷换含义"
+    },
+    "revenue_rows": [
+     [
+      "2018-06",
+      "856077.86000000",
+      "6099",
+      "full_in_sample",
+      "1",
+      "-0.1242570608",
+      "comparability-policy-v2-conservative-tail"
+     ],
+     [
+      "2018-07",
+      "867953.46000000",
+      "6159",
+      "full_in_sample",
+      "1",
+      "0.0138721027",
+      "comparability-policy-v2-conservative-tail"
+     ]
+    ],
+    "limitations_n": 2
+   },
+   "M1b_revenue_only": {
+    "group": "pos",
+    "command": "python -X utf8 scripts/smoke/commerce_plan_query.py --plan Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/M1b_revenue_only.plan.json --out Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only",
+    "exit_code": 0,
+    "started_utc": "2026-12-05T05:17:08+00:00",
+    "finished_utc": "2026-12-05T05:17:09+00:00",
+    "source_version": {
+     "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+     "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+     "services/commerce_reports.py": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+     "tests/commerce/test_facade_contracts.py": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+     "scripts/smoke/commerce_plan_query.py": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0"
+    },
+    "input_plan": {
+     "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/M1b_revenue_only.plan.json",
+     "sha256": "78de84d54a3402b3308ccb8b1e224cd95de2d3bd42f96d976613fd4b0ece7715"
+    },
+    "outputs": {
+     "charts.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1b_revenue_only\\charts.json",
+      "sha256": "de23217b64c793b472e5b8d82da7111ceb04a5348725df20c73fc33063e39623",
+      "bytes": 6554,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only/charts.json"
+     },
+     "cli_exit.txt": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1b_revenue_only\\cli_exit.txt",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "bytes": 1,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only/cli_exit.txt"
+     },
+     "cli_stdout.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1b_revenue_only\\cli_stdout.json",
+      "sha256": "cd71c8156abd7b0a7d172ff8d765f2ab71ba52343bd9f26bf6ce9693d88777db",
+      "bytes": 316,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only/cli_stdout.json"
+     },
+     "events.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1b_revenue_only\\events.json",
+      "sha256": "a88cdc851f7aaa1ef362940f122c2539f746a5746a11681222cc4ba41a225881",
+      "bytes": 2097,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only/events.json"
+     },
+     "input_plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1b_revenue_only\\input_plan.json",
+      "sha256": "78de84d54a3402b3308ccb8b1e224cd95de2d3bd42f96d976613fd4b0ece7715",
+      "bytes": 789,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only/input_plan.json"
+     },
+     "plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1b_revenue_only\\plan.json",
+      "sha256": "78de84d54a3402b3308ccb8b1e224cd95de2d3bd42f96d976613fd4b0ece7715",
+      "bytes": 789,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only/plan.json"
+     },
+     "report.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1b_revenue_only\\report.json",
+      "sha256": "ffc6bcab155d291f39297f5cc3d52c2dfc5cf4afe1ce5d2a5fb1a1dc4400d254",
+      "bytes": 21363,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only/report.json"
+     },
+     "report.md": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1b_revenue_only\\report.md",
+      "sha256": "4595a8277d35a9fea0aeabb5ac1288bd15c02590062979fc2cdfd5bd9127ceec",
+      "bytes": 3933,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only/report.md"
+     }
+    },
+    "normalized_params_keys": [
+     "d07_question_key",
+     "metrics_monthly"
+    ],
+    "normalized_status": "ready",
+    "status": "complete_verified",
+    "task_id": "ct_c2523729cb0f494c",
+    "elapsed_s": 0.1,
+    "monthly_triple": {
+     "requested_metrics_aliases": [
+      "revenue_month"
+     ],
+     "requested_metrics_resolved_ids": {
+      "revenue_month": "m01_monthly_goods_revenue_delivered_brl"
+     },
+     "actual_metric_ids_produced": [
+      "m01_monthly_goods_revenue_delivered_brl",
+      "m10_sales_mom_pct_goods_revenue",
+      "m11_category_sales_contribution"
+     ],
+     "metrics_note": "D07 键固定产出全部实际 ID（上下文完整输出）；请求别名映射分列，不把未请求/未支持指标偷换含义"
+    },
+    "revenue_rows": [
+     [
+      "2018-06",
+      "856077.86000000",
+      "6099",
+      "full_in_sample",
+      "1",
+      "-0.1242570608",
+      "comparability-policy-v2-conservative-tail"
+     ],
+     [
+      "2018-07",
+      "867953.46000000",
+      "6159",
+      "full_in_sample",
+      "1",
+      "0.0138721027",
+      "comparability-policy-v2-conservative-tail"
+     ]
+    ],
+    "limitations_n": 2
+   },
+   "NEG_false_reviews": {
+    "group": "neg",
+    "command": "python -X utf8 scripts/smoke/commerce_plan_query.py --plan Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_false_reviews.plan.json --out Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_false_reviews",
+    "exit_code": 0,
+    "started_utc": "2026-12-05T05:17:09+00:00",
+    "finished_utc": "2026-12-05T05:17:10+00:00",
+    "source_version": {
+     "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+     "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+     "services/commerce_reports.py": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+     "tests/commerce/test_facade_contracts.py": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+     "scripts/smoke/commerce_plan_query.py": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0"
+    },
+    "input_plan": {
+     "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_false_reviews.plan.json",
+     "sha256": "5c6727ac47f0e7ed43c40a637cbd0c8a242e3d4114c04c9541e24e9330fc5409"
+    },
+    "outputs": {
+     "cli_exit.txt": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_false_reviews\\cli_exit.txt",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "bytes": 1,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_false_reviews/cli_exit.txt"
+     },
+     "cli_stdout.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_false_reviews\\cli_stdout.json",
+      "sha256": "a7aee4aa86124db26d70b4d590f5887d1a04cff9c1a5c248ad1a4e1a6b2b4761",
+      "bytes": 226,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_false_reviews/cli_stdout.json"
+     },
+     "decision.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_false_reviews\\decision.json",
+      "sha256": "1feb2fbdc9702178c13cbbd9cf17a2707e105ae66fc39d42d06a8be36ddc04a4",
+      "bytes": 1978,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_false_reviews/decision.json"
+     },
+     "input_plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_false_reviews\\input_plan.json",
+      "sha256": "5c6727ac47f0e7ed43c40a637cbd0c8a242e3d4114c04c9541e24e9330fc5409",
+      "bytes": 1092,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_false_reviews/input_plan.json"
+     },
+     "plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_false_reviews\\plan.json",
+      "sha256": "fff9a4f8a2369a914c50de85ec617c28f49831943862c94934ae1603abde2360",
+      "bytes": 814,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_false_reviews/plan.json"
+     }
+    },
+    "normalized_params_keys": [],
+    "normalized_status": "unsupported",
+    "status": "unsupported",
+    "error_layers": {
+     "validate_layer_commerce_refused": {
+      "accepted": false,
+      "code": "NEEDS_REVIEWS_REQUIRED",
+      "detail": "ready logistics 必须显式 needs_reviews=true（00 R2/N9 冻结语义；纯统计诉求走 clarify/unsupported，非本批合法 ready 物流链）"
+     },
+     "decision_layer": {
+      "status": "unsupported",
+      "rejected_reason": "PARAM_OUT_OF_WHITELIST"
+     },
+     "note": "两层如实分列：CommerceRefused.code 为契约校验层抛出码；Decision.rejected_reason 为 CLI 决策层实际落盘值（_reject_code_of 现行映射）"
+    },
+    "input_trigger": {
+     "states": [
+      "SP"
+     ],
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders",
+      "coverage_indexed_over_total"
+     ],
+     "needs_reviews": false
+    }
+   },
+   "NEG_missing_reviews": {
+    "group": "neg",
+    "command": "python -X utf8 scripts/smoke/commerce_plan_query.py --plan Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_missing_reviews.plan.json --out Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_missing_reviews",
+    "exit_code": 0,
+    "started_utc": "2026-12-05T05:17:10+00:00",
+    "finished_utc": "2026-12-05T05:17:11+00:00",
+    "source_version": {
+     "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+     "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+     "services/commerce_reports.py": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+     "tests/commerce/test_facade_contracts.py": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+     "scripts/smoke/commerce_plan_query.py": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0"
+    },
+    "input_plan": {
+     "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_missing_reviews.plan.json",
+     "sha256": "3a00ea057ea3b997e5caaa616e3e1fa00d72169901827291b1b6423027aa1b19"
+    },
+    "outputs": {
+     "cli_exit.txt": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_missing_reviews\\cli_exit.txt",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "bytes": 1,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_missing_reviews/cli_exit.txt"
+     },
+     "cli_stdout.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_missing_reviews\\cli_stdout.json",
+      "sha256": "6f14e8f4508c557069dad87b54385c0c1ea85f07c7d838a4d1f7f3db8f4b0f7d",
+      "bytes": 228,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_missing_reviews/cli_stdout.json"
+     },
+     "decision.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_missing_reviews\\decision.json",
+      "sha256": "3eb29039a3b2e8361b224d659c40674dcfdf52a0b8449648feee0d04a190e2cc",
+      "bytes": 1978,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_missing_reviews/decision.json"
+     },
+     "input_plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_missing_reviews\\input_plan.json",
+      "sha256": "3a00ea057ea3b997e5caaa616e3e1fa00d72169901827291b1b6423027aa1b19",
+      "bytes": 1065,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_missing_reviews/input_plan.json"
+     },
+     "plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_missing_reviews\\plan.json",
+      "sha256": "e045acf528065c3f610752ad2f7459b8ea094c737deac8ceefe58a93e6b567bf",
+      "bytes": 814,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_missing_reviews/plan.json"
+     }
+    },
+    "normalized_params_keys": [],
+    "normalized_status": "unsupported",
+    "status": "unsupported",
+    "error_layers": {
+     "validate_layer_commerce_refused": {
+      "accepted": false,
+      "code": "NEEDS_REVIEWS_REQUIRED",
+      "detail": "ready logistics 必须显式 needs_reviews=true（00 R2/N9 冻结语义；纯统计诉求走 clarify/unsupported，非本批合法 ready 物流链）"
+     },
+     "decision_layer": {
+      "status": "unsupported",
+      "rejected_reason": "PARAM_OUT_OF_WHITELIST"
+     },
+     "note": "两层如实分列：CommerceRefused.code 为契约校验层抛出码；Decision.rejected_reason 为 CLI 决策层实际落盘值（_reject_code_of 现行映射）"
+    },
+    "input_trigger": {
+     "states": [
+      "SP"
+     ],
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders",
+      "coverage_indexed_over_total"
+     ]
+    }
+   },
+   "NEG_bad_schema_window_extra": {
+    "group": "neg",
+    "command": "python -X utf8 scripts/smoke/commerce_plan_query.py --plan Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_bad_schema_window_extra.plan.json --out Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_bad_schema_window_extra",
+    "exit_code": 0,
+    "started_utc": "2026-12-05T05:17:11+00:00",
+    "finished_utc": "2026-12-05T05:17:11+00:00",
+    "source_version": {
+     "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+     "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+     "services/commerce_reports.py": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+     "tests/commerce/test_facade_contracts.py": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+     "scripts/smoke/commerce_plan_query.py": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0"
+    },
+    "input_plan": {
+     "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_bad_schema_window_extra.plan.json",
+     "sha256": "8720c5900afcb4460094f780a8d1276d2087ae68ef27fe6056d227de3d07677f"
+    },
+    "outputs": {
+     "cli_exit.txt": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_bad_schema_window_extra\\cli_exit.txt",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "bytes": 1,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_bad_schema_window_extra/cli_exit.txt"
+     },
+     "cli_stdout.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_bad_schema_window_extra\\cli_stdout.json",
+      "sha256": "2165f6ed787b56b180d9c79ca6ae4fa7766003ca22ab1376586cc1225708885a",
+      "bytes": 236,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_bad_schema_window_extra/cli_stdout.json"
+     },
+     "decision.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_bad_schema_window_extra\\decision.json",
+      "sha256": "cfc2fc9c6397cf33c1e5439f1b1091519436bf0be18cd766f536c67af819e0a7",
+      "bytes": 1999,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_bad_schema_window_extra/decision.json"
+     },
+     "input_plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_bad_schema_window_extra\\input_plan.json",
+      "sha256": "8720c5900afcb4460094f780a8d1276d2087ae68ef27fe6056d227de3d07677f",
+      "bytes": 1147,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_bad_schema_window_extra/input_plan.json"
+     },
+     "plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_bad_schema_window_extra\\plan.json",
+      "sha256": "71bc99388b3e4e63c934a869d882fcc970e8b43a48bdaa09389f061080eaabb9",
+      "bytes": 835,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_bad_schema_window_extra/plan.json"
+     }
+    },
+    "normalized_params_keys": [],
+    "normalized_status": "unsupported",
+    "status": "unsupported",
+    "error_layers": {
+     "validate_layer_commerce_refused": {
+      "accepted": false,
+      "code": "SCHEMA_CONFORMANCE",
+      "detail": "plan.params.window.inclusive: additionalProperties violation"
+     },
+     "decision_layer": {
+      "status": "unsupported",
+      "rejected_reason": "PARAM_OUT_OF_WHITELIST"
+     },
+     "note": "两层如实分列：CommerceRefused.code 为契约校验层抛出码；Decision.rejected_reason 为 CLI 决策层实际落盘值（_reject_code_of 现行映射）"
+    },
+    "input_trigger": {
+     "states": [
+      "SP"
+     ],
+     "window": {
+      "start": "2018-07-01",
+      "end_exclusive": "2018-08-01",
+      "inclusive": true
+     },
+     "metrics_logistics": [
+      "bad_review_rate_m16_d04",
+      "rated_orders",
+      "unrated_orders"
+     ],
+     "needs_reviews": true
+    }
+   },
+   "NEG_unknown_alias": {
+    "group": "neg",
+    "command": "python -X utf8 scripts/smoke/commerce_plan_query.py --plan Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_unknown_alias.plan.json --out Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_unknown_alias",
+    "exit_code": 0,
+    "started_utc": "2026-12-05T05:17:11+00:00",
+    "finished_utc": "2026-12-05T05:17:12+00:00",
+    "source_version": {
+     "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+     "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+     "services/commerce_reports.py": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+     "tests/commerce/test_facade_contracts.py": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+     "scripts/smoke/commerce_plan_query.py": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0"
+    },
+    "input_plan": {
+     "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_unknown_alias.plan.json",
+     "sha256": "6c909a4ad4ac7c0736af75c0cf10b633a5b6243bdfbf6f14639da5d08c9be340"
+    },
+    "outputs": {
+     "cli_exit.txt": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_unknown_alias\\cli_exit.txt",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "bytes": 1,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_unknown_alias/cli_exit.txt"
+     },
+     "cli_stdout.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_unknown_alias\\cli_stdout.json",
+      "sha256": "f3a46a492ca21b263158845da7f8d01aaab36ee13e51808079075ef734b00464",
+      "bytes": 226,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_unknown_alias/cli_stdout.json"
+     },
+     "decision.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_unknown_alias\\decision.json",
+      "sha256": "d3eb6717ebade48357efeb88e30e0be4034ff1144214065ee9ae0f5e15a6ed90",
+      "bytes": 1921,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_unknown_alias/decision.json"
+     },
+     "input_plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_unknown_alias\\input_plan.json",
+      "sha256": "6c909a4ad4ac7c0736af75c0cf10b633a5b6243bdfbf6f14639da5d08c9be340",
+      "bytes": 777,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_unknown_alias/input_plan.json"
+     },
+     "plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_unknown_alias\\plan.json",
+      "sha256": "06d580697a7691f2d3989a748a74b8c8d9934abd1fabd704b6d30fe6f591b67e",
+      "bytes": 757,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_unknown_alias/plan.json"
+     }
+    },
+    "normalized_params_keys": [],
+    "normalized_status": "unsupported",
+    "status": "unsupported",
+    "error_layers": {
+     "validate_layer_commerce_refused": {
+      "accepted": false,
+      "code": "SCHEMA_CONFORMANCE",
+      "detail": "plan.params.metrics_monthly[0]: 'profit_margin' not in enum"
+     },
+     "decision_layer": {
+      "status": "unsupported",
+      "rejected_reason": "PARAM_OUT_OF_WHITELIST"
+     },
+     "note": "两层如实分列：CommerceRefused.code 为契约校验层抛出码；Decision.rejected_reason 为 CLI 决策层实际落盘值（_reject_code_of 现行映射）"
+    },
+    "input_trigger": {
+     "d07_question_key": "compare_2018_06_07",
+     "metrics_monthly": [
+      "profit_margin"
+     ]
+    }
+   },
+   "NEG_internal_id": {
+    "group": "neg",
+    "command": "python -X utf8 scripts/smoke/commerce_plan_query.py --plan Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_internal_id.plan.json --out Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_internal_id",
+    "exit_code": 0,
+    "started_utc": "2026-12-05T05:17:12+00:00",
+    "finished_utc": "2026-12-05T05:17:13+00:00",
+    "source_version": {
+     "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+     "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+     "services/commerce_reports.py": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+     "tests/commerce/test_facade_contracts.py": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+     "scripts/smoke/commerce_plan_query.py": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0"
+    },
+    "input_plan": {
+     "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_internal_id.plan.json",
+     "sha256": "7e13c4f0b1275aa9f6e64f7c445cc2743b6e289a2b969a9c7c68ed45fda8bc4d"
+    },
+    "outputs": {
+     "cli_exit.txt": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_internal_id\\cli_exit.txt",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "bytes": 1,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_internal_id/cli_exit.txt"
+     },
+     "cli_stdout.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_internal_id\\cli_stdout.json",
+      "sha256": "43930f099d998beebfefc0b622ea66409734f527b76b9ce274d4b816e02a3af7",
+      "bytes": 224,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_internal_id/cli_stdout.json"
+     },
+     "decision.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_internal_id\\decision.json",
+      "sha256": "e41bcc28bf65b06299cec1dd2e4aa68a710ee6e50a5ec58570882fd5e0b9fcdc",
+      "bytes": 1933,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_internal_id/decision.json"
+     },
+     "input_plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_internal_id\\input_plan.json",
+      "sha256": "7e13c4f0b1275aa9f6e64f7c445cc2743b6e289a2b969a9c7c68ed45fda8bc4d",
+      "bytes": 815,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_internal_id/input_plan.json"
+     },
+     "plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_internal_id\\plan.json",
+      "sha256": "99da6e1448523010a9140af1932b554c8f251adde810611a62d303825a402904",
+      "bytes": 769,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_internal_id/plan.json"
+     }
+    },
+    "normalized_params_keys": [],
+    "normalized_status": "unsupported",
+    "status": "unsupported",
+    "error_layers": {
+     "validate_layer_commerce_refused": {
+      "accepted": false,
+      "code": "SCHEMA_CONFORMANCE",
+      "detail": "plan.params.metrics_monthly[0]: 'm01_monthly_goods_revenue_delivered_brl' not in enum"
+     },
+     "decision_layer": {
+      "status": "unsupported",
+      "rejected_reason": "PARAM_OUT_OF_WHITELIST"
+     },
+     "note": "两层如实分列：CommerceRefused.code 为契约校验层抛出码；Decision.rejected_reason 为 CLI 决策层实际落盘值（_reject_code_of 现行映射）"
+    },
+    "input_trigger": {
+     "d07_question_key": "compare_2018_06_07",
+     "metrics_monthly": [
+      "m01_monthly_goods_revenue_delivered_brl"
+     ]
+    }
+   },
+   "NEG_alias_beyond_intent": {
+    "group": "neg",
+    "command": "python -X utf8 scripts/smoke/commerce_plan_query.py --plan Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_alias_beyond_intent.plan.json --out Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_alias_beyond_intent",
+    "exit_code": 0,
+    "started_utc": "2026-12-05T05:17:13+00:00",
+    "finished_utc": "2026-12-05T05:17:14+00:00",
+    "source_version": {
+     "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+     "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+     "services/commerce_reports.py": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+     "tests/commerce/test_facade_contracts.py": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+     "scripts/smoke/commerce_plan_query.py": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0"
+    },
+    "input_plan": {
+     "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_alias_beyond_intent.plan.json",
+     "sha256": "040714a8e479190086c9f682cfbb596c2ed6a6beb3f24105ebfa26d36513093c"
+    },
+    "outputs": {
+     "cli_exit.txt": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_alias_beyond_intent\\cli_exit.txt",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "bytes": 1,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_alias_beyond_intent/cli_exit.txt"
+     },
+     "cli_stdout.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_alias_beyond_intent\\cli_stdout.json",
+      "sha256": "6f66e0c401bf52c7ec6e4634ebe0a8605b0312e06c11478af0503eec3cc4e02f",
+      "bytes": 232,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_alias_beyond_intent/cli_stdout.json"
+     },
+     "decision.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_alias_beyond_intent\\decision.json",
+      "sha256": "4b4b3ee36935e95f3401e6aa847a8db34b7fb1cf081c0dbf27f4dd25c428f952",
+      "bytes": 1904,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_alias_beyond_intent/decision.json"
+     },
+     "input_plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_alias_beyond_intent\\input_plan.json",
+      "sha256": "040714a8e479190086c9f682cfbb596c2ed6a6beb3f24105ebfa26d36513093c",
+      "bytes": 755,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_alias_beyond_intent/input_plan.json"
+     },
+     "plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_alias_beyond_intent\\plan.json",
+      "sha256": "7d3a666f55488928d55bb8b114c3c9615f7c327798f5d4582d6a5e4ef95de99e",
+      "bytes": 740,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_alias_beyond_intent/plan.json"
+     }
+    },
+    "normalized_params_keys": [],
+    "normalized_status": "unsupported",
+    "status": "unsupported",
+    "error_layers": {
+     "validate_layer_commerce_refused": {
+      "accepted": false,
+      "code": "METRIC_NOT_AVAILABLE",
+      "detail": "请求指标超出该 intent 实际产出：m02_valid_delivered_orders"
+     },
+     "decision_layer": {
+      "status": "unsupported",
+      "rejected_reason": "PARAM_OUT_OF_WHITELIST"
+     },
+     "note": "两层如实分列：CommerceRefused.code 为契约校验层抛出码；Decision.rejected_reason 为 CLI 决策层实际落盘值（_reject_code_of 现行映射）"
+    },
+    "input_trigger": {
+     "d07_question_key": "category_top10",
+     "metrics_monthly": [
+      "orders_month"
+     ]
+    }
+   },
+   "NEG_states_on_monthly": {
+    "group": "neg",
+    "command": "python -X utf8 scripts/smoke/commerce_plan_query.py --plan Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_states_on_monthly.plan.json --out Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_states_on_monthly",
+    "exit_code": 0,
+    "started_utc": "2026-12-05T05:17:14+00:00",
+    "finished_utc": "2026-12-05T05:17:15+00:00",
+    "source_version": {
+     "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+     "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+     "services/commerce_reports.py": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+     "tests/commerce/test_facade_contracts.py": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+     "scripts/smoke/commerce_plan_query.py": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0"
+    },
+    "input_plan": {
+     "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_states_on_monthly.plan.json",
+     "sha256": "6b52304c7ac2d5bcc4050ba83a0e48e98e86b92de3e61142bfc1bd1bf37cff8e"
+    },
+    "outputs": {
+     "cli_exit.txt": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_states_on_monthly\\cli_exit.txt",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "bytes": 1,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_states_on_monthly/cli_exit.txt"
+     },
+     "cli_stdout.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_states_on_monthly\\cli_stdout.json",
+      "sha256": "ec0298ee95e492e5392121916498dde1fd711d415d188e10c52b4dd75fec2996",
+      "bytes": 230,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_states_on_monthly/cli_stdout.json"
+     },
+     "decision.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_states_on_monthly\\decision.json",
+      "sha256": "dd9fc19ee3f36c29bbc5d13f404080fa9b08cf35466ce3504183155979fa27d8",
+      "bytes": 1903,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_states_on_monthly/decision.json"
+     },
+     "input_plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_states_on_monthly\\input_plan.json",
+      "sha256": "6b52304c7ac2d5bcc4050ba83a0e48e98e86b92de3e61142bfc1bd1bf37cff8e",
+      "bytes": 743,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_states_on_monthly/input_plan.json"
+     },
+     "plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_states_on_monthly\\plan.json",
+      "sha256": "bcd992f67b406e1671c2427da9f8fb0ef1fd724437eeb35fca3b6421287b202c",
+      "bytes": 739,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_states_on_monthly/plan.json"
+     }
+    },
+    "normalized_params_keys": [],
+    "normalized_status": "unsupported",
+    "status": "unsupported",
+    "error_layers": {
+     "validate_layer_commerce_refused": {
+      "accepted": false,
+      "code": "CHAIN_PARAM_MISMATCH",
+      "detail": "monthly catalog 键不支持州/品类/window 条件（显式拒绝，不静默忽略）"
+     },
+     "decision_layer": {
+      "status": "unsupported",
+      "rejected_reason": "OUT_OF_SCOPE_FIELD"
+     },
+     "note": "两层如实分列：CommerceRefused.code 为契约校验层抛出码；Decision.rejected_reason 为 CLI 决策层实际落盘值（_reject_code_of 现行映射）"
+    },
+    "input_trigger": {
+     "d07_question_key": "compare_2018_06_07",
+     "states": [
+      "SP"
+     ]
+    }
+   },
+   "NEG_wrong_intent_key": {
+    "group": "neg",
+    "command": "python -X utf8 scripts/smoke/commerce_plan_query.py --plan Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_wrong_intent_key.plan.json --out Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_wrong_intent_key",
+    "exit_code": 0,
+    "started_utc": "2026-12-05T05:17:15+00:00",
+    "finished_utc": "2026-12-05T05:17:15+00:00",
+    "source_version": {
+     "services/commerce_contracts.py": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+     "services/commerce_facade.py": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+     "services/commerce_reports.py": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+     "tests/commerce/test_facade_contracts.py": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+     "scripts/smoke/commerce_plan_query.py": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0"
+    },
+    "input_plan": {
+     "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_wrong_intent_key.plan.json",
+     "sha256": "d3322860bc731bdba9ac2f236eb02ca6ef35fcb6ce1302b6a11f420e8cf658a2"
+    },
+    "outputs": {
+     "cli_exit.txt": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_wrong_intent_key\\cli_exit.txt",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "bytes": 1,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_wrong_intent_key/cli_exit.txt"
+     },
+     "cli_stdout.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_wrong_intent_key\\cli_stdout.json",
+      "sha256": "303d19bc716b899654fd980eb7561d3fd9fb6454a7e7f9c819955a0b1dff9021",
+      "bytes": 229,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_wrong_intent_key/cli_stdout.json"
+     },
+     "decision.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_wrong_intent_key\\decision.json",
+      "sha256": "77e7b70802414e404c3e9d3b7cd48aa259192604dab1cce56bf7e8b903eb52dd",
+      "bytes": 1885,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_wrong_intent_key/decision.json"
+     },
+     "input_plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_wrong_intent_key\\input_plan.json",
+      "sha256": "d3322860bc731bdba9ac2f236eb02ca6ef35fcb6ce1302b6a11f420e8cf658a2",
+      "bytes": 691,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_wrong_intent_key/input_plan.json"
+     },
+     "plan.json": {
+      "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_wrong_intent_key\\plan.json",
+      "sha256": "72df48c741f0949e940557fc8bdaaa6636784965d2b218874a10f8896109410d",
+      "bytes": 721,
+      "path_rel": "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_wrong_intent_key/plan.json"
+     }
+    },
+    "normalized_params_keys": [],
+    "normalized_status": "unsupported",
+    "status": "unsupported",
+    "error_layers": {
+     "validate_layer_commerce_refused": {
+      "accepted": false,
+      "code": "KEY_INTENT_MISMATCH",
+      "detail": "key=compare_2018_06_07 catalog intent=month_pair_compare != month_overview"
+     },
+     "decision_layer": {
+      "status": "unsupported",
+      "rejected_reason": "PARAM_OUT_OF_WHITELIST"
+     },
+     "note": "两层如实分列：CommerceRefused.code 为契约校验层抛出码；Decision.rejected_reason 为 CLI 决策层实际落盘值（_reject_code_of 现行映射）"
+    },
+    "input_trigger": {
+     "d07_question_key": "compare_2018_06_07"
+    }
+   }
+  },
+  "case_counts": {
+   "positive": 7,
+   "negative": 8,
+   "positive_status": {
+    "complete_verified": 5,
+    "partial_with_limitations": 2
+   },
+   "negative_status": "8/8 unsupported 显式拒绝（exit 0；结构化终态，非 fail-closed）"
+  },
+  "notes": {
+   "L1_vs_full_R1": "SP×2018-07 子群（late rated 97/on_time 2597）与全量 R1（6381/89443）分母不同属正确过滤；本轮数值与 v4 期已独立实核值完全一致（0.4742/0.0801/pp 39.4134）",
+   "L2_zero_month": "orders 全零 + rate NULL + 空候选本地短路（合法零，与 C05 oracle 同语义）；limitations 4",
+   "L3_low_n": "late rated=1<30 → exploratory；on_time 0/0 rate NULL；limitations 4",
+   "L4_multicat": "EXISTS 去重 union cohort 14137（=C08 14139−2 例 M13 日期排除）；全候选 14113/已索引 110 覆盖分列",
+   "L5_window": "购买日期半开窗 2018-07 接线后与 L1 同月等价口径（同一 cohort 数字）；requested/applied window 分列一致",
+   "M1a": "00 monthly_compare 官方样例原字节（months 2018-06/07 + alias 对）经 CLI 全链通过；revenue 2018-06=856077.86 BRL / 2018-07=867953.46 BRL（与 v4 期 official2 已核源数字一致）；normalized plan 无注入键；报告三列真实保留",
+   "M1b": "合法 alias 子集 revenue-only 通过（映射 {revenue_month: m01…} ⊆ month_pair_compare 产出）",
+   "negatives_two_layer": "8 例双层错误码逐件分列（validate 层 CommerceRefused.code 与 decision 层 rejected_reason）；schema 闸优先于 metrics 白名单（未知 alias/内部 ID 均在入口拒）",
+   "sql_results": "SQL 结果（executions rows/sql_sha256）完整保留在各 report.json 内，经 artifact_index 逐件 sha 绑定"
+  }
+ },
+ "tests": {
+  "suite_files": {
+   "path": "tests/commerce/test_facade_contracts.py",
+   "sha256": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861"
+  },
+  "runner": "python -X utf8（项目 .venv）；discover -s tests/commerce -p \"test_facade*.py\" 与脚本直跑两种方式均实跑",
+  "result_discover": {
+   "tests_run": 48,
+   "final": "OK",
+   "exit_code": 0
+  },
+  "result_script": {
+   "tests_run": 48,
+   "final": "OK",
+   "exit_code": 0
+  },
+  "composition": {
+   "test_facade_contracts.TestFacadeStepsOffline": 5,
+   "test_facade_contracts.TestFingerprintIdempotency": 2,
+   "test_facade_contracts.TestNoFrozenRouterImports": 1,
+   "test_facade_contracts.TestNormalizedPlanInvariants": 6,
+   "test_facade_contracts.TestSchemaGateVariants": 14,
+   "test_facade_contracts.TestValidateReadyLogistics": 20
+  },
+  "m4_147": "未重跑；m4 源码 SHA 与 v4 期绑定一致（复用前提成立）"
+ },
+ "llm": {
+  "planning_not_invoked": true,
+  "note": "本阶段结构化入口（无 LLM 规划路径）；NL 准确率属 M5-03",
+  "rag_semantic_retrieval": "logistics 链范围内 RAG 真实发送（L1/L4/L5 各返回 8 条引用；request_sent=true）；语义检索可能产生 query embedding 服务端调用——本报告不断言 embedding 调用为 0",
+  "monthly_no_rag": "M1a/M1b 月度链无检索步骤（evidence.review_citations=[]），无 embedding 调用面"
+ },
+ "boundaries_not_executed": [
+  "不做 NL 规划（M5-03）；未开始 03",
+  "未读 evaluation/commerce/cases/acceptance 与 40 题期望（禁令遵守；本轮输入全部来自公开原 plan/00 官方样例）",
+  "不改 00/01 已批源/契约原件（24bd0c91… 保持）/旧 M4/D07/原 V1/五件 userdirty/KB/指针/数据/权限/冻结 cases/reviews/HANDOFF/根台账",
+  "不重跑 ETL/147；不重载索引；旧 KB/评论索引零改动",
+  "Graph/Web 未做（04/05/06）；结构化入口成功 ≠ NL 准确率",
+  "未自行放宽任何约束（schema 闸/R2/白名单/拒绝语义保持）"
+ ],
+ "residual_risks": [
+  "纯统计物流诉求当前=非合法 ready（needs_reviews 必须 true）；如产品需要须走 00 契约升级单列变更（不在 02 自行放宽）",
+  "monthly 链仅覆盖 12 catalog 键（参数月份枚举映射）；目录外月份明确拒绝",
+  "logistics 多月多 cohort 聚合未做（>1 月显式拒绝）；全期=确定性支持",
+  "检索证据面 top_k=8 相似度阈值默认（0.2/0.3）——调参属 07 验收范围",
+  "decision 层 rejected_reason 对 METRIC_NOT_AVAILABLE/NEEDS_REVIEWS_REQUIRED 等业务码现行统一映射为 PARAM_OUT_OF_WHITELIST（_reject_code_of 现行实现）；两层错误码已如实分列，如需决策层细分属 03/05 消费面设计，不在本轮改码"
+ ],
+ "history": {
+  "record_type": "历史区（明确历史字节；不属于本轮当前证据面）",
+  "turn17": {
+   "report": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-02\\superseded\\turn17\\execution_report.v1.json",
+    "sha256": "ef6a9fd145c4b312f9574751bdc880ac8ef236bd85bab6075285e6e35ee06894",
+    "bytes": 19462,
+    "rel": true
+   },
+   "runs_dir_note": "official_20261204T200856Z（sysTemp）=turn17 期（R2 修正前）历史字节；v4 期曾有 NEG 绑定该目录（错误已在本轮纠正）；原字节归档 superseded/turn19_review2/runs 与 superseded/turn20/runs_bound/official_turn17_NEG"
+  },
+  "turn18_v2": {
+   "report": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-02\\superseded\\turn19\\execution_report.v2.json",
+    "sha256": "d594a397e21cbd9980c1d58b791fb99232024dd8bb96b7f394e1d7c1fa171c92",
+    "bytes": 21629,
+    "rel": true
+   },
+   "note": "18 源码期报告；『复用 18 目录』旧说法已废弃，不再出现在当前面"
+  },
+  "turn19_v3": {
+   "report": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-02\\superseded\\turn19_review2\\execution_report.v3.json",
+    "sha256": "ed32aa48588de0b101aecbc3aad4cb58e2869d12c9c02218985146c592095be3",
+    "bytes": 23631,
+    "rel": true
+   },
+   "runs_dir_note": "official2_20261204T202140Z（sysTemp）=turn19 期 alias 修复轮（M1a/M1b）；原字节归档 superseded/turn20/runs_bound/official2_20261204T202140Z"
+  },
+  "turn20_v4": {
+   "report": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-02\\superseded\\turn20\\execution_report.v4.json",
+    "sha256": "d3d1ca1f349b6534118ddcfba84724a881246e12122ab13a553e642011c08f10",
+    "bytes": 23672,
+    "rel": true
+   },
+   "report_sha256": "d3d1ca1f349b6534118ddcfba84724a881246e12122ab13a553e642011c08f10",
+   "runs_dir_note": "official3_20261205T045037Z（sysTemp）=turn20 期（review-3 审阅对象）；原字节归档 superseded/turn20/runs_bound/official3_20261205T045037Z"
+  },
+  "archive_manifest": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-02\\superseded\\turn20\\manifest.json",
+   "sha256": "a042ac03f4a6d0dd76e62c1867515d539f855ceb4121b524bae6786eedc39584",
+   "bytes": 33758,
+   "rel": true
+  },
+  "superseded_index": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-02\\superseded\\superseded_index.json",
+   "sha256": "08985e6c10f19300fea6f75c574f800fffb863bac65b50bf38a5a3d03117553e",
+   "bytes": 70820,
+   "rel": true
+  },
+  "v2_legacy_claims_quoted": {
+   "monthly_metrics_subset_v2": "METRICS_SUBSET_UNSUPPORTED（键产出固定指标集，不支持子集裁剪）",
+   "consistency_matrix_v2": "…在 02 拒绝子集裁剪（E4 同理由，任务书硬性）；… E4 metrics 子集（均附理由）",
+   "turn18_runs_v2": "官方目录 official_20261204T200856Z（18 源码 R2 恢复后产物，原字节保留）",
+   "current_runs_v2_reuse_claim": "…其余物流边界未变按 SHA 复用 18 目录产物（L1/L2/L3/L4 + 负例）",
+   "note": "以上四条为 v2 期陈旧/错误表述原句，仅存本历史区与 superseded/ 归档；当前面一律以本轮实际语义表述"
+  },
+  "note": "本表所有目录/报告均明确历史；当前轮唯一运行面=runs_v5_20261205T051658Z（全新目录、冻结源码实跑）"
+ },
+ "pinned_byte_identity": {
+  "dev_cases_sha256": "734546961765a714596030cddf893f72d0ea4f956ec41366bcd12511af889d51",
+  "query_plan_contract_sha256": "24bd0c91f3a64fb9acbf669d1935340237882d38ba2635714861f11699709041",
+  "preflight_sha256": "8de616010e0c84a1b17d1c309a50f004ddbc4dc1723aee4db3d5abb8272f35d8",
+  "m5_00_report": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-00\\execution_report.json",
+   "sha256": "32e4cd4e54ebba62fa7787303b9e7ec9c732bdbb5caddc4e2ecafbcd4b5c60eb",
+   "bytes": 22488,
+   "rel": true
+  },
+  "m5_01_report": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-01\\execution_report.json",
+   "sha256": "1d4657b8f1142dc0f5e18ba5a929b76cb6627cb7353d65ec850bb3573964aeea",
+   "bytes": 17807,
+   "rel": true
+  },
+  "m4_sources_unchanged": {
+   "services/monthly_analysis.py": {
+    "v4_sha256": "a54b93a6b4dc27228304f46195736be58e291d125b7e8af30e32ce54c2d143a2",
+    "current_sha256": "a54b93a6b4dc27228304f46195736be58e291d125b7e8af30e32ce54c2d143a2",
+    "equal": true
+   },
+   "services/m4_query_filters.py": {
+    "v4_sha256": "a62bf718f409d3c0e72e23cb34eb2a2018250e8dbc05dc9d9cfc26b7c7e8649c",
+    "current_sha256": "a62bf718f409d3c0e72e23cb34eb2a2018250e8dbc05dc9d9cfc26b7c7e8649c",
+    "equal": true
+   },
+   "services/logistics_review_analysis.py": {
+    "v4_sha256": "a66ff1a5c0e19ef67aa8455c3c774d8e9852fdd98dc54f3d4f34bc1d22f890d7",
+    "current_sha256": "a66ff1a5c0e19ef67aa8455c3c774d8e9852fdd98dc54f3d4f34bc1d22f890d7",
+    "equal": true
+   },
+   "services/review_retrieval.py": {
+    "v4_sha256": "b05859fe0cf7db6061f6286bc210e688fd24077be3c24ab09ab42a0d5e151a1a",
+    "current_sha256": "b05859fe0cf7db6061f6286bc210e688fd24077be3c24ab09ab42a0d5e151a1a",
+    "equal": true
+   },
+   "services/review_index.py": {
+    "v4_sha256": "9a160faf2f99faebd5abd0ecf907a87e7e22b3e3ccac39eab0f71bc0add9f1ce",
+    "current_sha256": "9a160faf2f99faebd5abd0ecf907a87e7e22b3e3ccac39eab0f71bc0add9f1ce",
+    "equal": true
+   },
+   "services/m4_doris_client.py": {
+    "v4_sha256": "47a4fb1b3c312e7e360f35ac84d22c9a079023a9e9bfdbd1324df131e0af5bb3",
+    "current_sha256": "47a4fb1b3c312e7e360f35ac84d22c9a079023a9e9bfdbd1324df131e0af5bb3",
+    "equal": true
+   },
+   "services/m4_release.py": {
+    "v4_sha256": "cd675d3600fc8e3dd51f9259ccd7074392e77f3d5fb55761111aa931a4cd9426",
+    "current_sha256": "cd675d3600fc8e3dd51f9259ccd7074392e77f3d5fb55761111aa931a4cd9426",
+    "equal": true
+   },
+   "services/commerce_knowledge.py": {
+    "v4_sha256": "58a8c674bdd289192067f47e9720246258ad9d28ea1300e2ec00dbeae3351143",
+    "current_sha256": "58a8c674bdd289192067f47e9720246258ad9d28ea1300e2ec00dbeae3351143",
+    "equal": true
+   }
+  },
+  "superseded_ledger_sha256": "08985e6c10f19300fea6f75c574f800fffb863bac65b50bf38a5a3d03117553e",
+  "repair_archive_manifest": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-02\\superseded\\turn20\\manifest.json",
+   "sha256": "a042ac03f4a6d0dd76e62c1867515d539f855ceb4121b524bae6786eedc39584",
+   "bytes": 33758,
+   "rel": true
+  },
+  "note": "当前值生成期实算；历史 old→new 指向归档路径"
+ },
+ "artifact_index": {
+  "docs/implementation/runtime/M5_case_adoption.json": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M5_case_adoption.json",
+   "sha256": "22b5c3b63231fba2bf66f11e5b9cd7592c28e57ee931c89dcb55c9d78cc2f740",
+   "bytes": 2742,
+   "rel": true
+  },
+  "evaluation/commerce/cases/development/cases.json": {
+   "path": "E:\\python\\code\\MultiAgent\\evaluation\\commerce\\cases\\development\\cases.json",
+   "sha256": "734546961765a714596030cddf893f72d0ea4f956ec41366bcd12511af889d51",
+   "bytes": 15760,
+   "rel": true
+  },
+  "Temp/m5_facade_preflight/preflight.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_facade_preflight\\preflight.json",
+   "sha256": "8de616010e0c84a1b17d1c309a50f004ddbc4dc1723aee4db3d5abb8272f35d8",
+   "bytes": 14004,
+   "rel": true
+  },
+  "docs/implementation/M5-00/execution_report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-00\\execution_report.json",
+   "sha256": "32e4cd4e54ebba62fa7787303b9e7ec9c732bdbb5caddc4e2ecafbcd4b5c60eb",
+   "bytes": 22488,
+   "rel": true
+  },
+  "docs/implementation/M5-01/execution_report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-01\\execution_report.json",
+   "sha256": "1d4657b8f1142dc0f5e18ba5a929b76cb6627cb7353d65ec850bb3573964aeea",
+   "bytes": 17807,
+   "rel": true
+  },
+  "docs/implementation/runtime/M5-02_fresh_pro_dispatch.json": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\M5-02_fresh_pro_dispatch.json",
+   "sha256": "c6d95b7f3815f298d60835fd7fbab03cfd8c1f0d06b580cbb6b51e3149e42e0b",
+   "bytes": 247,
+   "rel": true
+  },
+  "services/commerce_contracts.py": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\commerce_contracts.py",
+   "sha256": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+   "bytes": 17978,
+   "rel": true
+  },
+  "services/commerce_facade.py": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\commerce_facade.py",
+   "sha256": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+   "bytes": 28622,
+   "rel": true
+  },
+  "services/commerce_reports.py": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\commerce_reports.py",
+   "sha256": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+   "bytes": 8769,
+   "rel": true
+  },
+  "scripts/smoke/commerce_plan_query.py": {
+   "path": "E:\\python\\code\\MultiAgent\\scripts\\smoke\\commerce_plan_query.py",
+   "sha256": "c381087809d598f2c8a3102f20383035cf55dbdd4eeffa1d72a884b6c16f08c0",
+   "bytes": 3920,
+   "rel": true
+  },
+  "services/monthly_analysis.py": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\monthly_analysis.py",
+   "sha256": "a54b93a6b4dc27228304f46195736be58e291d125b7e8af30e32ce54c2d143a2",
+   "bytes": 17649,
+   "rel": true
+  },
+  "services/m4_query_filters.py": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\m4_query_filters.py",
+   "sha256": "a62bf718f409d3c0e72e23cb34eb2a2018250e8dbc05dc9d9cfc26b7c7e8649c",
+   "bytes": 11648,
+   "rel": true
+  },
+  "services/logistics_review_analysis.py": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\logistics_review_analysis.py",
+   "sha256": "a66ff1a5c0e19ef67aa8455c3c774d8e9852fdd98dc54f3d4f34bc1d22f890d7",
+   "bytes": 50185,
+   "rel": true
+  },
+  "services/review_retrieval.py": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\review_retrieval.py",
+   "sha256": "b05859fe0cf7db6061f6286bc210e688fd24077be3c24ab09ab42a0d5e151a1a",
+   "bytes": 14082,
+   "rel": true
+  },
+  "services/review_index.py": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\review_index.py",
+   "sha256": "9a160faf2f99faebd5abd0ecf907a87e7e22b3e3ccac39eab0f71bc0add9f1ce",
+   "bytes": 12567,
+   "rel": true
+  },
+  "services/m4_doris_client.py": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\m4_doris_client.py",
+   "sha256": "47a4fb1b3c312e7e360f35ac84d22c9a079023a9e9bfdbd1324df131e0af5bb3",
+   "bytes": 14470,
+   "rel": true
+  },
+  "services/m4_release.py": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\m4_release.py",
+   "sha256": "cd675d3600fc8e3dd51f9259ccd7074392e77f3d5fb55761111aa931a4cd9426",
+   "bytes": 20227,
+   "rel": true
+  },
+  "services/commerce_knowledge.py": {
+   "path": "E:\\python\\code\\MultiAgent\\services\\commerce_knowledge.py",
+   "sha256": "58a8c674bdd289192067f47e9720246258ad9d28ea1300e2ec00dbeae3351143",
+   "bytes": 8894,
+   "rel": true
+  },
+  "knowledge/generated/m4/release/index_pointer.json": {
+   "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\index_pointer.json",
+   "sha256": "1dd2efcd2bcba47293c0b4ed420a7903ab7cc7f727c7e1235705b13913c284f1",
+   "bytes": 801,
+   "rel": true
+  },
+  "knowledge/generated/m4/release/corpus_pointer.json": {
+   "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\m4\\release\\corpus_pointer.json",
+   "sha256": "041e9616f379593d5a9af231942708b5b5eff84aa75211e06f489fbcf328efd0",
+   "bytes": 645,
+   "rel": true
+  },
+  "data/processed/m4_reviews/corpus_manifest.json": {
+   "path": "E:\\python\\code\\MultiAgent\\data\\processed\\m4_reviews\\corpus_manifest.json",
+   "sha256": "575822ec5910f8496dba510985e3dfd17e4a8d33e83946e67713540f7782f6ad",
+   "bytes": 636961,
+   "rel": true
+  },
+  "data/processed/m4_reviews/review_key_map.jsonl": {
+   "path": "E:\\python\\code\\MultiAgent\\data\\processed\\m4_reviews\\review_key_map.jsonl",
+   "sha256": "4df9807f0f8d9c9f29562363d334052603e2b2bb294c5e907ff2cbadd820989e",
+   "bytes": 1781963,
+   "rel": true
+  },
+  "api/server.py": {
+   "path": "E:\\python\\code\\MultiAgent\\api\\server.py",
+   "sha256": "7e2167aaa6f32f3620b5780750339a1e23472e1712cf05139f6c8bcc79da6a3b",
+   "bytes": 10025,
+   "rel": true
+  },
+  "agent/llm.py": {
+   "path": "E:\\python\\code\\MultiAgent\\agent\\llm.py",
+   "sha256": "6cc9523cb883f7a5abafb10a0dbf12d72ffd77ec27cf727066ae5108187303fa",
+   "bytes": 823,
+   "rel": true
+  },
+  "prompt/prompts.yml": {
+   "path": "E:\\python\\code\\MultiAgent\\prompt\\prompts.yml",
+   "sha256": "bcb312815256ad4381336efd0fc96756ac0edcfd8ab5eb0f35f06a25044d5e97",
+   "bytes": 8208,
+   "rel": true
+  },
+  "tools/db_tools.py": {
+   "path": "E:\\python\\code\\MultiAgent\\tools\\db_tools.py",
+   "sha256": "d43ca746398286c1616a0d8bc945fa4b078c6041f6abcb93758b88a81ebdcf75",
+   "bytes": 14004,
+   "rel": true
+  },
+  "tools/ragflow_tools.py": {
+   "path": "E:\\python\\code\\MultiAgent\\tools\\ragflow_tools.py",
+   "sha256": "b68b113e8657e26d0f2105a12cba40d41a8e5f02b625dd55069604b455b824c4",
+   "bytes": 7276,
+   "rel": true
+  },
+  "config/contracts/commerce_m5/query_plan.contract.json": {
+   "path": "E:\\python\\code\\MultiAgent\\config\\contracts\\commerce_m5\\query_plan.contract.json",
+   "sha256": "24bd0c91f3a64fb9acbf669d1935340237882d38ba2635714861f11699709041",
+   "bytes": 9002,
+   "rel": true
+  },
+  "config/contracts/commerce_m5/examples/query_plan.monthly_compare.example.json": {
+   "path": "E:\\python\\code\\MultiAgent\\config\\contracts\\commerce_m5\\examples\\query_plan.monthly_compare.example.json",
+   "sha256": "9c8180969b41d0b7dbad941fc020de0c1851972e2eeb211bace85aa5b67f7721",
+   "bytes": 894,
+   "rel": true
+  },
+  "config/contracts/commerce_m5/examples/query_plan.logistics_compare.example.json": {
+   "path": "E:\\python\\code\\MultiAgent\\config\\contracts\\commerce_m5\\examples\\query_plan.logistics_compare.example.json",
+   "sha256": "39e286a63d8b682b81e8f874fdb329631c85f320b3fc5897396233accc2aff86",
+   "bytes": 1164,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare/charts.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L1_sp_2018_07_compare\\charts.json",
+   "sha256": "1b14d3a987ccd20b8dce48219c06d4d25469fb7938b643b328306c3ad338efb7",
+   "bytes": 1476,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare/cli_exit.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L1_sp_2018_07_compare\\cli_exit.txt",
+   "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+   "bytes": 1,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare/cli_stdout.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L1_sp_2018_07_compare\\cli_stdout.json",
+   "sha256": "a4e3fb2f9d0f5954785fcb4e7f2c01b3dd2d38ed70bb0b23c8598ccc05e6e317",
+   "bytes": 321,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare/events.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L1_sp_2018_07_compare\\events.json",
+   "sha256": "aad18ad1c29bbb6e1db3a87926b452a68bc6dfe147102d901f9cfffb5eb4beb7",
+   "bytes": 2593,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare/input_plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L1_sp_2018_07_compare\\input_plan.json",
+   "sha256": "6a3e068ebb0e1523bebcd49a5bd4207f2f2c14780d28c8b8a60ca8c5cbf2b5c8",
+   "bytes": 1091,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L1_sp_2018_07_compare\\plan.json",
+   "sha256": "6a3e068ebb0e1523bebcd49a5bd4207f2f2c14780d28c8b8a60ca8c5cbf2b5c8",
+   "bytes": 1091,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare/report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L1_sp_2018_07_compare\\report.json",
+   "sha256": "1803255582b646d31ed8574e7608feab7ef9799c1488fd600ac0df5375a875f5",
+   "bytes": 10947,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L1_sp_2018_07_compare/report.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L1_sp_2018_07_compare\\report.md",
+   "sha256": "1a4975412b930ffa76997707e227fad7b64a99a0224a14126a4a88ad869597dc",
+   "bytes": 2749,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11/charts.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L2_zero_2016_11\\charts.json",
+   "sha256": "83e91c53675c4a8739b70550c59e3ef3d57e981f875e45f2ec99d10318ebcc83",
+   "bytes": 740,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11/cli_exit.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L2_zero_2016_11\\cli_exit.txt",
+   "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+   "bytes": 1,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11/cli_stdout.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L2_zero_2016_11\\cli_stdout.json",
+   "sha256": "1ed8920e11919bbfe5570075332507cc92e8895cfcf4d87b2160e374c4fea881",
+   "bytes": 322,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11/events.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L2_zero_2016_11\\events.json",
+   "sha256": "52159c5138b03ec880b42b66dc937bf8a61d517032ab52bede38c1c47947bb6a",
+   "bytes": 2592,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11/input_plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L2_zero_2016_11\\input_plan.json",
+   "sha256": "5bfd449d577488db0c598c49c4501fa4155e9dc4f288042b29e7d483e5a04f55",
+   "bytes": 977,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L2_zero_2016_11\\plan.json",
+   "sha256": "5bfd449d577488db0c598c49c4501fa4155e9dc4f288042b29e7d483e5a04f55",
+   "bytes": 977,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11/report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L2_zero_2016_11\\report.json",
+   "sha256": "83c27095c7be994ee49f67711505fee88cb6f524d295eca657538685ba9d0a66",
+   "bytes": 4165,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L2_zero_2016_11/report.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L2_zero_2016_11\\report.md",
+   "sha256": "7d69901bd48cc1a6c9453b864ba43e705898757f19bc4b649c90e05b5a05156f",
+   "bytes": 1450,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09/charts.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L3_lown_2016_09\\charts.json",
+   "sha256": "0795a43f32a8fba40ba8df6d4d6e40be5383be1dc7a928bb1f13f2fe2c2c5ec1",
+   "bytes": 740,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09/cli_exit.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L3_lown_2016_09\\cli_exit.txt",
+   "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+   "bytes": 1,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09/cli_stdout.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L3_lown_2016_09\\cli_stdout.json",
+   "sha256": "5bee44763292afa77e2467be9717da501b8ebb88893c40de2ea465ed04636a11",
+   "bytes": 322,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09/events.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L3_lown_2016_09\\events.json",
+   "sha256": "663104f80c4f1c4faeb73f16841a0d84521752193fcfabf5ea6ddcd9682fadb4",
+   "bytes": 2593,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09/input_plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L3_lown_2016_09\\input_plan.json",
+   "sha256": "a881637d55cc20ceac7bf1c8ab3067d3c09a41a18dbb051429916b12b338aba6",
+   "bytes": 973,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L3_lown_2016_09\\plan.json",
+   "sha256": "a881637d55cc20ceac7bf1c8ab3067d3c09a41a18dbb051429916b12b338aba6",
+   "bytes": 973,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09/report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L3_lown_2016_09\\report.json",
+   "sha256": "64014f478c4dbc6078bd1d6052d798ee618262ea2401389145ecfe3837208e60",
+   "bytes": 4167,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L3_lown_2016_09/report.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L3_lown_2016_09\\report.md",
+   "sha256": "490caa3537798006f33c30af259db924dcc878dbf42205ad1b50ac31e2e57b40",
+   "bytes": 1449,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full/charts.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L4_multicat_full\\charts.json",
+   "sha256": "4ae4e079ced6ed82e554a0f9ca8e4c7553c11a3b6505980dea5e3dbfa99b7c16",
+   "bytes": 1481,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full/cli_exit.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L4_multicat_full\\cli_exit.txt",
+   "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+   "bytes": 1,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full/cli_stdout.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L4_multicat_full\\cli_stdout.json",
+   "sha256": "fb2a8a2badab2abcb44597e8f7e85e920d7d5dc1614aef0a9bdae1bc0293e292",
+   "bytes": 316,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full/events.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L4_multicat_full\\events.json",
+   "sha256": "bdbac216a48bacd10c5ae6ffc4d22cdc4459bd6a3ad776c76eef7e4498f93e9d",
+   "bytes": 2593,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full/input_plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L4_multicat_full\\input_plan.json",
+   "sha256": "64a32a3c6e9769fe6ab8000b6a6e2af45db55a6d7d0bc29b7797e301ee2efbbb",
+   "bytes": 1019,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L4_multicat_full\\plan.json",
+   "sha256": "64a32a3c6e9769fe6ab8000b6a6e2af45db55a6d7d0bc29b7797e301ee2efbbb",
+   "bytes": 1019,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full/report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L4_multicat_full\\report.json",
+   "sha256": "9069d423b280302f934f246a7325f9e5ae7a2ea0b30d4c9c345410ceea6135d7",
+   "bytes": 10977,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L4_multicat_full/report.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L4_multicat_full\\report.md",
+   "sha256": "030a516fade35294b67ca63b75ccbd6ddc45b07d8b1ab1ed75861c496fa70165",
+   "bytes": 2725,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp/charts.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L5_window_sp\\charts.json",
+   "sha256": "0556285fcfadcc3ad17bcda92fac930daa5948397f0e21fc9421ee1291c01640",
+   "bytes": 1476,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp/cli_exit.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L5_window_sp\\cli_exit.txt",
+   "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+   "bytes": 1,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp/cli_stdout.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L5_window_sp\\cli_stdout.json",
+   "sha256": "84e6a773628774c6fdd97a86707ae111872d9a7cfc06e486eee06bf449c21388",
+   "bytes": 312,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp/events.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L5_window_sp\\events.json",
+   "sha256": "ce82c3ef89d0ec6fd856cccb768d4a05d002d947c39e1accda5feee45de3b8ff",
+   "bytes": 2593,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp/input_plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L5_window_sp\\input_plan.json",
+   "sha256": "5f0bed7f2c7a9b90d3fa7ee31f628e5c8af20f146e7a33503570a0b0195d38a2",
+   "bytes": 1124,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L5_window_sp\\plan.json",
+   "sha256": "5f0bed7f2c7a9b90d3fa7ee31f628e5c8af20f146e7a33503570a0b0195d38a2",
+   "bytes": 1124,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp/report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L5_window_sp\\report.json",
+   "sha256": "87a7e1ee650978a8a494aef7788c5cd9f3a173fb44cf47e0e339794afee2cc67",
+   "bytes": 10832,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/L5_window_sp/report.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\L5_window_sp\\report.md",
+   "sha256": "9349a38fc7d49ed2b9c35370c731ab0163d180d09b27f00ba18f635c8c21a37b",
+   "bytes": 2669,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example/charts.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1a_monthly_compare_00_example\\charts.json",
+   "sha256": "3b6b22e0b24007e7c9b6a2b30f46c767139bdfa9d74a92228f8fb4fecc5c3255",
+   "bytes": 6554,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example/cli_exit.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1a_monthly_compare_00_example\\cli_exit.txt",
+   "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+   "bytes": 1,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example/cli_stdout.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1a_monthly_compare_00_example\\cli_stdout.json",
+   "sha256": "c1531b6399ad0f37feb1f5527a3e2d8974f25d5b580f5c8015c86c50e5217e10",
+   "bytes": 330,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example/events.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1a_monthly_compare_00_example\\events.json",
+   "sha256": "c4de8c8606e94c7f2ed7b1f4e07a739d9f32f412add4fd1001c46dc7d706cbb4",
+   "bytes": 2097,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example/input_plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1a_monthly_compare_00_example\\input_plan.json",
+   "sha256": "9c8180969b41d0b7dbad941fc020de0c1851972e2eeb211bace85aa5b67f7721",
+   "bytes": 894,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1a_monthly_compare_00_example\\plan.json",
+   "sha256": "d021215c2c8bddf4df223c99e89847a8d50bec55a139cb445cbfa906dd9f6259",
+   "bytes": 870,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example/report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1a_monthly_compare_00_example\\report.json",
+   "sha256": "d04fdad830ecec5fcf4b86697bb5aa127df5df8fabbbb80f0733591f5257b7d2",
+   "bytes": 21472,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1a_monthly_compare_00_example/report.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1a_monthly_compare_00_example\\report.md",
+   "sha256": "32b5e6ca29383f681b1175a3a4120f0295b88e01808b00c885ab69663872bb66",
+   "bytes": 3933,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only/charts.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1b_revenue_only\\charts.json",
+   "sha256": "de23217b64c793b472e5b8d82da7111ceb04a5348725df20c73fc33063e39623",
+   "bytes": 6554,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only/cli_exit.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1b_revenue_only\\cli_exit.txt",
+   "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+   "bytes": 1,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only/cli_stdout.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1b_revenue_only\\cli_stdout.json",
+   "sha256": "cd71c8156abd7b0a7d172ff8d765f2ab71ba52343bd9f26bf6ce9693d88777db",
+   "bytes": 316,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only/events.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1b_revenue_only\\events.json",
+   "sha256": "a88cdc851f7aaa1ef362940f122c2539f746a5746a11681222cc4ba41a225881",
+   "bytes": 2097,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only/input_plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1b_revenue_only\\input_plan.json",
+   "sha256": "78de84d54a3402b3308ccb8b1e224cd95de2d3bd42f96d976613fd4b0ece7715",
+   "bytes": 789,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1b_revenue_only\\plan.json",
+   "sha256": "78de84d54a3402b3308ccb8b1e224cd95de2d3bd42f96d976613fd4b0ece7715",
+   "bytes": 789,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only/report.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1b_revenue_only\\report.json",
+   "sha256": "ffc6bcab155d291f39297f5cc3d52c2dfc5cf4afe1ce5d2a5fb1a1dc4400d254",
+   "bytes": 21363,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/pos/M1b_revenue_only/report.md": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\pos\\M1b_revenue_only\\report.md",
+   "sha256": "4595a8277d35a9fea0aeabb5ac1288bd15c02590062979fc2cdfd5bd9127ceec",
+   "bytes": 3933,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_false_reviews/cli_exit.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_false_reviews\\cli_exit.txt",
+   "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+   "bytes": 1,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_false_reviews/cli_stdout.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_false_reviews\\cli_stdout.json",
+   "sha256": "a7aee4aa86124db26d70b4d590f5887d1a04cff9c1a5c248ad1a4e1a6b2b4761",
+   "bytes": 226,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_false_reviews/decision.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_false_reviews\\decision.json",
+   "sha256": "1feb2fbdc9702178c13cbbd9cf17a2707e105ae66fc39d42d06a8be36ddc04a4",
+   "bytes": 1978,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_false_reviews/input_plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_false_reviews\\input_plan.json",
+   "sha256": "5c6727ac47f0e7ed43c40a637cbd0c8a242e3d4114c04c9541e24e9330fc5409",
+   "bytes": 1092,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_false_reviews/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_false_reviews\\plan.json",
+   "sha256": "fff9a4f8a2369a914c50de85ec617c28f49831943862c94934ae1603abde2360",
+   "bytes": 814,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_missing_reviews/cli_exit.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_missing_reviews\\cli_exit.txt",
+   "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+   "bytes": 1,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_missing_reviews/cli_stdout.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_missing_reviews\\cli_stdout.json",
+   "sha256": "6f14e8f4508c557069dad87b54385c0c1ea85f07c7d838a4d1f7f3db8f4b0f7d",
+   "bytes": 228,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_missing_reviews/decision.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_missing_reviews\\decision.json",
+   "sha256": "3eb29039a3b2e8361b224d659c40674dcfdf52a0b8449648feee0d04a190e2cc",
+   "bytes": 1978,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_missing_reviews/input_plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_missing_reviews\\input_plan.json",
+   "sha256": "3a00ea057ea3b997e5caaa616e3e1fa00d72169901827291b1b6423027aa1b19",
+   "bytes": 1065,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_missing_reviews/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_missing_reviews\\plan.json",
+   "sha256": "e045acf528065c3f610752ad2f7459b8ea094c737deac8ceefe58a93e6b567bf",
+   "bytes": 814,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_bad_schema_window_extra/cli_exit.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_bad_schema_window_extra\\cli_exit.txt",
+   "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+   "bytes": 1,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_bad_schema_window_extra/cli_stdout.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_bad_schema_window_extra\\cli_stdout.json",
+   "sha256": "2165f6ed787b56b180d9c79ca6ae4fa7766003ca22ab1376586cc1225708885a",
+   "bytes": 236,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_bad_schema_window_extra/decision.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_bad_schema_window_extra\\decision.json",
+   "sha256": "cfc2fc9c6397cf33c1e5439f1b1091519436bf0be18cd766f536c67af819e0a7",
+   "bytes": 1999,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_bad_schema_window_extra/input_plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_bad_schema_window_extra\\input_plan.json",
+   "sha256": "8720c5900afcb4460094f780a8d1276d2087ae68ef27fe6056d227de3d07677f",
+   "bytes": 1147,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_bad_schema_window_extra/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_bad_schema_window_extra\\plan.json",
+   "sha256": "71bc99388b3e4e63c934a869d882fcc970e8b43a48bdaa09389f061080eaabb9",
+   "bytes": 835,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_unknown_alias/cli_exit.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_unknown_alias\\cli_exit.txt",
+   "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+   "bytes": 1,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_unknown_alias/cli_stdout.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_unknown_alias\\cli_stdout.json",
+   "sha256": "f3a46a492ca21b263158845da7f8d01aaab36ee13e51808079075ef734b00464",
+   "bytes": 226,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_unknown_alias/decision.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_unknown_alias\\decision.json",
+   "sha256": "d3eb6717ebade48357efeb88e30e0be4034ff1144214065ee9ae0f5e15a6ed90",
+   "bytes": 1921,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_unknown_alias/input_plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_unknown_alias\\input_plan.json",
+   "sha256": "6c909a4ad4ac7c0736af75c0cf10b633a5b6243bdfbf6f14639da5d08c9be340",
+   "bytes": 777,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_unknown_alias/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_unknown_alias\\plan.json",
+   "sha256": "06d580697a7691f2d3989a748a74b8c8d9934abd1fabd704b6d30fe6f591b67e",
+   "bytes": 757,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_internal_id/cli_exit.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_internal_id\\cli_exit.txt",
+   "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+   "bytes": 1,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_internal_id/cli_stdout.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_internal_id\\cli_stdout.json",
+   "sha256": "43930f099d998beebfefc0b622ea66409734f527b76b9ce274d4b816e02a3af7",
+   "bytes": 224,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_internal_id/decision.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_internal_id\\decision.json",
+   "sha256": "e41bcc28bf65b06299cec1dd2e4aa68a710ee6e50a5ec58570882fd5e0b9fcdc",
+   "bytes": 1933,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_internal_id/input_plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_internal_id\\input_plan.json",
+   "sha256": "7e13c4f0b1275aa9f6e64f7c445cc2743b6e289a2b969a9c7c68ed45fda8bc4d",
+   "bytes": 815,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_internal_id/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_internal_id\\plan.json",
+   "sha256": "99da6e1448523010a9140af1932b554c8f251adde810611a62d303825a402904",
+   "bytes": 769,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_alias_beyond_intent/cli_exit.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_alias_beyond_intent\\cli_exit.txt",
+   "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+   "bytes": 1,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_alias_beyond_intent/cli_stdout.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_alias_beyond_intent\\cli_stdout.json",
+   "sha256": "6f66e0c401bf52c7ec6e4634ebe0a8605b0312e06c11478af0503eec3cc4e02f",
+   "bytes": 232,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_alias_beyond_intent/decision.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_alias_beyond_intent\\decision.json",
+   "sha256": "4b4b3ee36935e95f3401e6aa847a8db34b7fb1cf081c0dbf27f4dd25c428f952",
+   "bytes": 1904,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_alias_beyond_intent/input_plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_alias_beyond_intent\\input_plan.json",
+   "sha256": "040714a8e479190086c9f682cfbb596c2ed6a6beb3f24105ebfa26d36513093c",
+   "bytes": 755,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_alias_beyond_intent/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_alias_beyond_intent\\plan.json",
+   "sha256": "7d3a666f55488928d55bb8b114c3c9615f7c327798f5d4582d6a5e4ef95de99e",
+   "bytes": 740,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_states_on_monthly/cli_exit.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_states_on_monthly\\cli_exit.txt",
+   "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+   "bytes": 1,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_states_on_monthly/cli_stdout.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_states_on_monthly\\cli_stdout.json",
+   "sha256": "ec0298ee95e492e5392121916498dde1fd711d415d188e10c52b4dd75fec2996",
+   "bytes": 230,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_states_on_monthly/decision.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_states_on_monthly\\decision.json",
+   "sha256": "dd9fc19ee3f36c29bbc5d13f404080fa9b08cf35466ce3504183155979fa27d8",
+   "bytes": 1903,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_states_on_monthly/input_plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_states_on_monthly\\input_plan.json",
+   "sha256": "6b52304c7ac2d5bcc4050ba83a0e48e98e86b92de3e61142bfc1bd1bf37cff8e",
+   "bytes": 743,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_states_on_monthly/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_states_on_monthly\\plan.json",
+   "sha256": "bcd992f67b406e1671c2427da9f8fb0ef1fd724437eeb35fca3b6421287b202c",
+   "bytes": 739,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_wrong_intent_key/cli_exit.txt": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_wrong_intent_key\\cli_exit.txt",
+   "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+   "bytes": 1,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_wrong_intent_key/cli_stdout.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_wrong_intent_key\\cli_stdout.json",
+   "sha256": "303d19bc716b899654fd980eb7561d3fd9fb6454a7e7f9c819955a0b1dff9021",
+   "bytes": 229,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_wrong_intent_key/decision.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_wrong_intent_key\\decision.json",
+   "sha256": "77e7b70802414e404c3e9d3b7cd48aa259192604dab1cce56bf7e8b903eb52dd",
+   "bytes": 1885,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_wrong_intent_key/input_plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_wrong_intent_key\\input_plan.json",
+   "sha256": "d3322860bc731bdba9ac2f236eb02ca6ef35fcb6ce1302b6a11f420e8cf658a2",
+   "bytes": 691,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/neg/NEG_wrong_intent_key/plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\neg\\NEG_wrong_intent_key\\plan.json",
+   "sha256": "72df48c741f0949e940557fc8bdaaa6636784965d2b218874a10f8896109410d",
+   "bytes": 721,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/ledger.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\ledger.json",
+   "sha256": "b8eb192b4cb8d17b046f012c6d02a35264aafea984e1ad82e419e99e706c47cc",
+   "bytes": 11844,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/L1_sp_2018_07_compare.plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\inputs\\L1_sp_2018_07_compare.plan.json",
+   "sha256": "6a3e068ebb0e1523bebcd49a5bd4207f2f2c14780d28c8b8a60ca8c5cbf2b5c8",
+   "bytes": 1091,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/L2_zero_2016_11.plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\inputs\\L2_zero_2016_11.plan.json",
+   "sha256": "5bfd449d577488db0c598c49c4501fa4155e9dc4f288042b29e7d483e5a04f55",
+   "bytes": 977,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/L3_lown_2016_09.plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\inputs\\L3_lown_2016_09.plan.json",
+   "sha256": "a881637d55cc20ceac7bf1c8ab3067d3c09a41a18dbb051429916b12b338aba6",
+   "bytes": 973,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/L4_multicat_full.plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\inputs\\L4_multicat_full.plan.json",
+   "sha256": "64a32a3c6e9769fe6ab8000b6a6e2af45db55a6d7d0bc29b7797e301ee2efbbb",
+   "bytes": 1019,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/L5_window_sp.plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\inputs\\L5_window_sp.plan.json",
+   "sha256": "5f0bed7f2c7a9b90d3fa7ee31f628e5c8af20f146e7a33503570a0b0195d38a2",
+   "bytes": 1124,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/M1a_monthly_compare_00_example.plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\inputs\\M1a_monthly_compare_00_example.plan.json",
+   "sha256": "9c8180969b41d0b7dbad941fc020de0c1851972e2eeb211bace85aa5b67f7721",
+   "bytes": 894,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/M1b_revenue_only.plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\inputs\\M1b_revenue_only.plan.json",
+   "sha256": "78de84d54a3402b3308ccb8b1e224cd95de2d3bd42f96d976613fd4b0ece7715",
+   "bytes": 789,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_alias_beyond_intent.plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\inputs\\NEG_alias_beyond_intent.plan.json",
+   "sha256": "040714a8e479190086c9f682cfbb596c2ed6a6beb3f24105ebfa26d36513093c",
+   "bytes": 755,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_bad_schema_window_extra.plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\inputs\\NEG_bad_schema_window_extra.plan.json",
+   "sha256": "8720c5900afcb4460094f780a8d1276d2087ae68ef27fe6056d227de3d07677f",
+   "bytes": 1147,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_false_reviews.plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\inputs\\NEG_false_reviews.plan.json",
+   "sha256": "5c6727ac47f0e7ed43c40a637cbd0c8a242e3d4114c04c9541e24e9330fc5409",
+   "bytes": 1092,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_internal_id.plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\inputs\\NEG_internal_id.plan.json",
+   "sha256": "7e13c4f0b1275aa9f6e64f7c445cc2743b6e289a2b969a9c7c68ed45fda8bc4d",
+   "bytes": 815,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_missing_reviews.plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\inputs\\NEG_missing_reviews.plan.json",
+   "sha256": "3a00ea057ea3b997e5caaa616e3e1fa00d72169901827291b1b6423027aa1b19",
+   "bytes": 1065,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_states_on_monthly.plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\inputs\\NEG_states_on_monthly.plan.json",
+   "sha256": "6b52304c7ac2d5bcc4050ba83a0e48e98e86b92de3e61142bfc1bd1bf37cff8e",
+   "bytes": 743,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_unknown_alias.plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\inputs\\NEG_unknown_alias.plan.json",
+   "sha256": "6c909a4ad4ac7c0736af75c0cf10b633a5b6243bdfbf6f14639da5d08c9be340",
+   "bytes": 777,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/runs_v5_20261205T051658Z/inputs/NEG_wrong_intent_key.plan.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\runs_v5_20261205T051658Z\\inputs\\NEG_wrong_intent_key.plan.json",
+   "sha256": "d3322860bc731bdba9ac2f236eb02ca6ef35fcb6ce1302b6a11f420e8cf658a2",
+   "bytes": 691,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/b6_probe.py": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\b6_probe.py",
+   "sha256": "cff68032145bf4e92a18ce1bbfd2610182889b7c9eb5736aa1bac2e8609a8d04",
+   "bytes": 2031,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/b6_probe.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\b6_probe.json",
+   "sha256": "f7e62b0201c36a7d96333e78c868eb84b42bc4ba4a9d10b2053860f4ca21eff3",
+   "bytes": 586,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/neg_layers.py": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\neg_layers.py",
+   "sha256": "d100025ade871409c721e91885b850b0ac8469e9272d4302ca4e3d1d63669f4d",
+   "bytes": 1795,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/neg_error_layers.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\neg_error_layers.json",
+   "sha256": "cc4fa0b27f909acab5d40756a916f5191862e1d4372c9bd9f572d50612e645a2",
+   "bytes": 4731,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/summarize_v5.py": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\summarize_v5.py",
+   "sha256": "86437d1c29adc9c651784f815affd8b86c4c3b489affcaa728d5dee5df7f8833",
+   "bytes": 3935,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/v5_runs_summary.json": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\v5_runs_summary.json",
+   "sha256": "f2741635a7efb00217092fee916efdd81f6c8d790088267de74e1a6515714743",
+   "bytes": 59582,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/run_v5.py": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\run_v5.py",
+   "sha256": "10c524776f8f390cc8279f3879686b7d791223f9a995c84a950977df5069c9e7",
+   "bytes": 8159,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/run_v5.log": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\run_v5.log",
+   "sha256": "2c3df23aaaa57a9d3071ea171316a8dfc05ba1355323da90e8cf35520f0716f8",
+   "bytes": 4787,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/tests_discover.log": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\tests_discover.log",
+   "sha256": "42157428d029cb612404f811bac3eaa813f72f6c45bca9ce2b365daccb79f740",
+   "bytes": 7149,
+   "rel": true
+  },
+  "Temp/m5_02_fresh_repair/tests_script.log": {
+   "path": "E:\\python\\code\\MultiAgent\\Temp\\m5_02_fresh_repair\\tests_script.log",
+   "sha256": "2b0c2f7684bf958fabb81209b126cc20d50fdff0f33de688a89d558e4aa38500",
+   "bytes": 152,
+   "rel": true
+  },
+  "docs/implementation/M5-02/tools/gen_report_v5.py": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-02\\tools\\gen_report_v5.py",
+   "sha256": "8a356b59356a80707d737925b4b5dfa881b9cc2a31ad907e4db022170d6859a2",
+   "bytes": 42428,
+   "rel": true
+  },
+  "docs/implementation/M5-02/security_scan.json@pre": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M5-02\\security_scan.json",
+   "sha256": "cee44a68a23ce82c112f984d3d2a543feac676e20535f94da43d5bb0bd0e62e6",
+   "bytes": 218,
+   "rel": true
+  }
+ },
+ "security_scan_chain": {
+  "step1_pre_scan": {
+   "file": "docs/implementation/M5-02/security_scan.json",
+   "files_scanned": 18,
+   "findings_count": 0
+  },
+  "step2_report": "本报告内嵌 step1 真实值（无自指；报告自身 sha 不入本报告）",
+  "step3_post_scan": {
+   "file_path": "docs/implementation/M5-02/publication_scan.json",
+   "status": "报告生成后独立执行；hash 不回写报告"
+  }
+ },
+ "artifacts": {
+  "report_generator_v5": {
+   "path": "docs\\implementation\\M5-02\\tools\\gen_report_v5.py",
+   "sha256": "8a356b59356a80707d737925b4b5dfa881b9cc2a31ad907e4db022170d6859a2",
+   "bytes": 42428,
+   "rel": true
+  },
+  "output_rule": "公开 artifact 白名单：真实 ID/状态/数值/hash；无凭据/PT 正文仅入受控报告 JSON/raw error 落盘"
+ }
+}

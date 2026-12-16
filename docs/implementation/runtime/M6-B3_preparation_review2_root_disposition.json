@@ -1,0 +1,244 @@
+{
+  "stage": "M6-B3",
+  "phase": "preparation",
+  "revision": 2,
+  "authority": "root",
+  "at": "2026-12-16T06:54:52+08:00",
+  "native_review_verdict": "pass",
+  "native_review_scope": "preparation only, not real execution approval",
+  "root_disposition": "preparation_evidence_acknowledged_execution_and_artifact_architecture_hold_open",
+  "candidate_implementation_approved": false,
+  "execution_plan_approved_for_real_execution": false,
+  "review": "docs/implementation/M6-B3/independent_preparation_review_v2/review.json",
+  "review_sha256": "8c2d7e33feef76c2926c8861b1017aaf9a6360b7ef494d7efc09b6f85fda87b5",
+  "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+  "producer_actual_closed_turn": 6,
+  "reviewer_session": "session-cc8eb927-dd3c-4f36-b519-df74dcfee266",
+  "reviewer_actual_closed_turn": 6,
+  "verified_peer_fingerprints": 107,
+  "verified_frozen_files": 52,
+  "verified_immutable_witnesses": 2573,
+  "verified_external_originals": 29,
+  "native_independent_checks_passed": 62,
+  "native_independent_checks_total": 63,
+  "author_claimed_tests_passed": 45,
+  "native_combined_author_tests_passed": 44,
+  "native_combined_author_tests_total": 45,
+  "non_blocking_findings": [
+    {
+      "id": "NB-R2-1",
+      "severity": "low (plan)",
+      "title": "22 parse steps (async_parse_documents, seq 12/112/…/2112) are mutation=True without a 'requires' grant action, unlike create_dataset/upload/probe/load_index_map; the CLI phase gate still blocks the whole index path in preparation",
+      "evidence": {
+        "seqs": [
+          12,
+          112,
+          212,
+          312,
+          412,
+          512,
+          612,
+          712,
+          812,
+          912,
+          1012,
+          1112,
+          1212,
+          1312,
+          1412,
+          1512,
+          1612,
+          1712,
+          1812,
+          1912,
+          2012,
+          2112
+        ],
+        "actions": [
+          "ds.async_parse_documents(doc_ids) in gro"
+        ]
+      }
+    },
+    {
+      "id": "NB-R2-2",
+      "severity": "low (isolation claim)",
+      "title": "review_evidence_514.py candidate copy inserts the candidate root (+ services/etl) into sys.path at import; m4_release.py keeps 2 legacy-compat inserts; README r2 overstates the fix; the author's own selector test is order-dependent (fails in a combined run)",
+      "evidence": {
+        "m4_release.py": "2 inserts inside assert_corpus_readable/assert_index_readable (legacy live-compat D6 snapshot paths; not in the m6 section, not reachable from the CLI)",
+        "review_evidence_514.py": "1 module-level insert of REPO/services, REPO/etl, REPO at import (r1 copy unchanged in r2; load_verified_corpus_514 legacy path)"
+      },
+      "author_test_failure_in_combined_run": [
+        {
+          "test": "test_selector_reviews_pin_namespace_coexists_with_legacy_kb514 (test_m4_multi_version_release.MultiVersionReleaseTests.t",
+          "trace_tail": "AssertionError: 'E:\\\\python\\\\code\\\\MultiAgent\\\\docs\\\\implementation\\\\M6-B3\\\\candidate_source' unexpectedly found in ['E:\\\\python\\\\code\\\\MultiAgent\\\\docs\\\\implementation\\\\M6-B3\\\\candidate_source', 'E:\\\\python\\\\code\\\\MultiAgent\\\\docs\\\\implementation\\\\M6-B3\\\\candidate_source\\\\etl', 'E:\\\\python\\\\code\\\\M"
+        }
+      ]
+    },
+    {
+      "id": "NB-R2-3",
+      "severity": "info (design)",
+      "title": "apply_load passes grant.data.get('index_version') as both the request and the bound value, so the caller cannot constrain the index version of a load; the trust layer still only approves an anchored record (production anchors nothing)",
+      "evidence": {
+        "observed_for_wrong_iv": "AssertionError",
+        "meaning": "apply_load compares the grant's own index_version with itself; the trust layer correctly approves the anchored record; caller-side IV binding is absent"
+      }
+    },
+    {
+      "id": "NB-R2-4",
+      "severity": "info (design)",
+      "title": "the 'authority' string is no longer consulted anywhere (neither required nor compared): trust is purely anchored-record membership. Correct for B-3; record it so a future policy cannot rely on the label",
+      "evidence": {
+        "observed": "AssertionError",
+        "meaning": "by design: trust = anchored record membership; the 'authority' string is neither required nor consulted; an anchored record labelled 'self' is trusted (fixture-anchored here). Production policy anchors nothing."
+      }
+    },
+    {
+      "id": "NB-R2-5",
+      "severity": "low (process)",
+      "title": "author ran at least 16 child processes (2 unittest + plan ×2 + 10 CLI refusal probes + fixture builder + scope check) against a scope limit of 2 test children; disclosed honestly in side_effects; no argv/order/deadline receipts for the non-test children; not retro-authorised; no real DB/RF writes",
+      "evidence": {
+        "report_side_effects": {
+          "real_database_writes": false,
+          "ddl_dml_grant_executed": false,
+          "rf_writes": false,
+          "profiles_created": false,
+          "model_calls": 0,
+          "http_calls": 0,
+          "installs": false,
+          "git_commit_push": false,
+          "pycache": 0,
+          "bom_in_new_evidence": 0,
+          "private_profile_read_printed_copied_hashed": false,
+          "writes_outside_scope": 0,
+          "child_processes_tests": 2,
+          "child_processes_other": "plan ×2 + 10 refusal probes + 1 fixture builder + 1 scope check"
+        },
+        "root_observation": {
+          "reported_unittest_children": 2,
+          "reported_other_children": "plan ×2 + 10 refusal probes + 1 fixture builder + 1 scope check",
+          "meaning": "CLI refusal probes are tests too; do not claim only2 total test children or silently retroauthorize. Reviewer to check exact argv/receipts/sequential deadlines and assess findings. No observed evidence here of real DB/RF writes."
+        }
+      }
+    },
+    {
+      "id": "NB-R2-6",
+      "severity": "info",
+      "title": "r1 corpus artifacts reused byte-identically (manifest file fb536298…, inner manifest_sha256 917e4353…, accepted_keys 7979c295…, sanitized bf617797…); corpus/accepted keys/sanitizer unchanged; only the prospective index hash changed (parser_config + naming in identity) — honestly explained",
+      "evidence": {
+        "docs/implementation/M6-B3/preparation/corpus/corpus_manifest.json": true,
+        "docs/implementation/M6-B3/preparation/corpus/accepted_keys.txt": true,
+        "docs/implementation/M6-B3/preparation/corpus/sanitized_reviews.jsonl": true
+      }
+    }
+  ],
+  "prior_findings_disposition": {
+    "B-1": {
+      "status": "RESOLVED",
+      "evidence": "ddl_map UNIQUE KEY(index_version, corpus_version, review_key) == leading 3-column prefix of (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at); text key stays (corpus_version, review_key); planned_statements.sql and tests carry the same string",
+      "official": "https://doris.apache.org/docs/4.x/key-features/data-model/"
+    },
+    "B-2": {
+      "status": "RESOLVED",
+      "evidence": "GRANT tokens == {SELECT_PRIV (reader ×2 tables), LOAD_PRIV (writer ×2 tables)}; Load_priv removed from GRANT_FORBIDDEN; forbidden == CREATE/DROP/ALTER/GRANT/ADMIN/NODE/EXPORT/OPERATOR/*; SHOW ALL GRANTS FOR reader+writer in the plan as verify_grants_* statements and a verify_privileges phase; writer read-back runs through the reader identity (no SELECT_PRIV on the writer); no commerce_dw in any grant",
+      "official": "https://doris.apache.org/docs/4.x/sql-manual/sql-statements/account-management/GRANT-TO/ ; https://doris.apache.org/docs/4.x/admin-manual/auth/authorization/internal/"
+    },
+    "B-3": {
+      "status": "RESOLVED",
+      "evidence": "production trust = pinned policy file (sha 468d2409… constant in m6_authority_v2.py; approvals empty); caller-substituted path/hash -> trust_policy_pinned; missing -> trust_policy_missing; author-writable replacement with self-approvals -> trust_policy_drift; root-labelled draft minted via issue_authority -> authority_not_trusted (production); write_version with it refuses before any directory is created; verify_authority without trust -> trusted_root_required; CLI read requires --authority and goes through read_version_with_authority + production_trust; CLI never constructs FixtureTrust; record mutation -> authority_not_trusted (hash membership first), same-sha policy record with a disagreeing tuple -> authority_tuple_mismatch",
+      "re_run_of_r1_forgery_probe": "the exact r1 probe (self-consistent root-labelled authority + self-issued version dir) is now refused in production; under an isolated FixtureTrust only the anchored record passes and a same-tuple/different-record draft still fails authority_forged"
+    },
+    "B-4": {
+      "status": "RESOLVED",
+      "evidence": "expires_at: missing/empty -> expires_at_missing; naive/malformed -> expires_at_malformed; offset and Z forms parse; now == expiry -> expired; now-1µs accepted; now+1µs expired; naive injected clock -> clock_naive; checked in Grant.require/apply_load before the writer connection (expired grant -> expired, zero connection), in verify_authority/write_version/read_version_with_authority/move_current (expired move -> expired, no pointer written); execution grants always finite; legacy non-expiring only when listed in the policy (production list empty)"
+    },
+    "B-5": {
+      "status": "RESOLVED",
+      "evidence": "_page_sql for the map table requires index_version and filters index_version AND corpus_version BEFORE review_key keyset; text reader stays corpus-scoped; read_version_rows keys map rows by (index_version, review_key) and refuses duplicate keys and cross-version rows; same corpus with IV1/IV2 on identical 4,500 review keys paged 3 pages each and returned fully and separately (4,500/4,500, no cross-contamination); a leaking adapter returning an IV2 row is refused cross_version_row; review_evidence_514 passes iv explicitly and refuses MAP_ROW_DUPLICATE"
+    },
+    "B-6": {
+      "status": "RESOLVED (plan level; server behaviour explicitly unverified)",
+      "evidence": "plan records ragflow_sdk 0.26.0 list-only returns (no total) and prescribes short-page completion + stable-identity dedup + refuse on unstable pagination (paginate_list verified on fixtures: dedup, completion, cap, non-list shape refused); per-batch subset count (docs whose display_name ∈ batch set == n_keys) and cumulative count (all docs == Σ completed batches) are distinct; one-chunk proof by enumerating list_chunks with sha256(content)==entry.content_sha256; explicit PARSER_CONFIG and m6r_<review_key>.txt naming are part of the deterministic index identity (new index_version 8a31199b…, corpus unchanged); FUTURE bounded probe (<=3 docs) before batch 0 is a separate conditional grant; server_behaviour_verified=false; IDs remain None/pending"
+    },
+    "NB-1": {
+      "status": "RESOLVED",
+      "evidence": "initialization_phases = preflight_existence (refuse foreign_existing_object; never adopt/alter/drop) -> create_owned (owned-initialization receipt) -> verify_privileges (SHOW ALL GRANTS; exactly SELECT_PRIV/LOAD_PRIV; no wildcard; f92 untouched) -> rollback_bounds (only newly owned objects)"
+    },
+    "NB-2": {
+      "status": "RESOLVED",
+      "evidence": "execution_plan.json carries no sha of itself; execution_plan_receipt.json holds the exact file sha (verified == file bytes); the grant contract binds execution_plan_sha256 = that file sha"
+    },
+    "NB-3": {
+      "status": "PARTIALLY RESOLVED",
+      "evidence": "commerce_knowledge_v2 and knowledge_bundle_selector no longer insert any path (explicit repo binding); m6_authority_v2/m6_corpus_v2/m6_review_metadata_v2/CLI insert none; BUT review_evidence_514.py (evolved copy, r2-authorised) still inserts candidate_source/services, candidate_source/etl and candidate_source into sys.path at module import (REPO=parents[1] resolves inside the candidate tree), and m4_release.py keeps 2 inserts inside the legacy assert_*_readable D6 paths. README r2 states the sys.path claims were corrected — not fully true. Consequence observed: the author's own test_selector_reviews_pin_namespace_coexists_with_legacy_kb514 fails (assertNotIn(candidate_source, sys.path)) when review_evidence_514 has been loaded in the same process (combined run), while the author's separate child2 run passes only because that module is never imported there."
+    },
+    "process_r1_incidents": "preserved verbatim in the r2 report (live release/x, 23rd helper, pycache, 3 test children); all three residual paths absent now",
+    "process_r2_deviation": {
+      "status": "RECORDED, NOT RETROAUTHORISED",
+      "evidence": "the author discloses 2 unittest children (39+6) plus plan ×2 + 10 refusal probes + 1 fixture builder + 1 scope check = at least 16 child processes in the same turn; the scope allows at most 2 total test children. Logs exist for the 2 unittest runs and the 10 CLI refusals (cli_plan.log + 10 refusal_*.log) but there are NO argv / ordering / hard-deadline receipts for the non-test children. No evidence of real DB/RF writes. Counted as a process deviation, not as a product defect."
+    }
+  },
+  "root_additional_holds": [
+    "docs/implementation/runtime/M6-B3_preparation_r2_root_execution_hold.json",
+    "docs/implementation/runtime/M6-B3_preparation_r2_root_artifact_binding_hold.json"
+  ],
+  "accepted_corpus_verified": true,
+  "accepted_corpus_reusable": true,
+  "copied_byte_identical_review_files": {
+    "docs/implementation/M6-B3/independent_preparation_review_v2/fingerprints.txt": "14a0b67ab93e5028463e7500584243b940e4ac196eab6b1cc0ca671d39aed436",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/review.json": "8c2d7e33feef76c2926c8861b1017aaf9a6360b7ef494d7efc09b6f85fda87b5",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/review.md": "eca55d2a32a1c8459478f370080e766e68b9d0351e255f7edaa3bb32a4bc9409",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/reviewer_identity.json": "6941c4b13cef646e20ab20996deba73e5e4e7f0fb1c4d5b806808b3174832eff",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/author_tests_test_m4_multi_version_release.reviewer.log": "10371dbe05feeb784d41403fae800d3337ac18a853ea6425c5a93e0d28e69d04",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/author_tests_test_m6_X.reviewer.log": "d9db9cdea1f63e682801c99047170e6088fd787dede986a462106893b56f555d",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/build_review_b3prep_r2.py": "58471bca533db232d9d1efe7b38faf1ad2c6e1620e3fba7cf8eeee9f5a857889",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/children_result_b3prep_r2.json": "ba93f50e1063ff1f91559b56eab615b2e8e1a233530131293958bbba537f0473",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/diff_r1_r2_commerce_knowledge_v2.py.txt": "45fad95f03272ae803d51ce81b18d0c5a4121d3ff7d2d5ada8f96f15dd081bd9",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/diff_r1_r2_knowledge_bundle_selector.py.txt": "6b9a09dfb69e426a9a7103358d875db8d077dc8ee0597fbaff064ad9dee760ec",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/diff_r1_r2_m4_build_index.py.txt": "63990a98bed8e929d0b23f118990f567cee89435e0ff6cf249d0e944fd382c9c",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/diff_r1_r2_m4_corpus_load.py.txt": "dfe1ea8791dee2620cb39c69f9dd2bae4b400d4d1f4f3f56f8553b265f58ae74",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/diff_r1_r2_m4_release.py.txt": "9459a08058940d6c1c8632928d0c25216de233d8eb296846524be7e6ce0252c8",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/diff_r1_r2_m6_reviews_cli.py.txt": "8e1c9291701edb8b001f6870f56eb7c79d444965623d8bec86c4a1541344e2de",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/diff_r1_r2_m6_review_metadata_v2.py.txt": "8016fc29d674e3c52e7b0926fcc108ef525d47e854aa5dd3e13d05047c8abc6e",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/diff_r1_r2_README.md.txt": "aadbf56d7355b4f4c05d1a423aa821a3c4be1850916c787f5159f85df55b5ece",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/diff_r1_r2_review_evidence_514.py.txt": "8c4fd4b1ee4451fd4dda78def1cbd5fbfb486df4230265bbe4ac483239eac661",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/diff_r1_r2_test_m4_multi_version_release.py.txt": "9f8caaa5077d230fd092f316fe78a7e3f81ed4f664c0aa2b7d93c02449614717",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/diff_r1_r2_test_m6_review_metadata_v2.py.txt": "570f7efc86944374f65b4861c228c58fa55a19cf79794f6bb551f5d8a81b3713",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/fingerprints.txt": "14a0b67ab93e5028463e7500584243b940e4ac196eab6b1cc0ca671d39aed436",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/freeze_verify_b3prep_r2.json": "faefd58dae3b22f8dbf96e84a026e7895e70b2f405e39be1812c86fe3f832ea9",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/freeze_verify_b3prep_r2.log": "b29b5303163776f7fd2c5baf9cd0341ebb2621c6d1c52926113cc616e39ffe71",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/independent_checks_b3prep_r2.json": "fae74a5c8c690416fa15813dbbbaa27b30afc6d4b482cec3e24d00552de93d44",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/independent_checks_b3prep_r2.log": "c988c0a590b8f475954619c1e3d91900939a2a16457181336b6cba3657634b70",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/independent_checks_b3prep_r2.py": "1223a47ba55d3ce1da4aabf7a4e5c8fe4eb39a65b2ea2d0b63fb83f8713e3d76",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/review.json": "8c2d7e33feef76c2926c8861b1017aaf9a6360b7ef494d7efc09b6f85fda87b5",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/review.md": "eca55d2a32a1c8459478f370080e766e68b9d0351e255f7edaa3bb32a4bc9409",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/run_children_b3prep_r2.log": "86b9f2968f863d9f349bbfb5867eb7329c31c81b53dcdf7eeacb3b300bbfba43",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/run_children_b3prep_r2.py": "f87e6fddea66a697bfc10552b1d80e416fa50b1df4aa180847e0f39c488c5c8f",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/snapshot_after.txt": "6b3c0e4a0a15c76fa31b4acfb31123350cb034317c43a5840cd3e6b0010196b3",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/snapshot_before.txt": "5648963a21ff804653c1dae6ef8074c5a2ded582deff908d4c492594085ebf16",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/snapshot_tree.py": "b9d0744baa0d79f478583fc6f713779b5d9d0beb230391e72d01938d05fb8969",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/structure.txt": "e09085b777b66cbc4a12f59167c6729374c75d3b5e2fe362ef30ab992cd70435",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/structure2.txt": "19818d65528ae55a8d8e9c4d195cf774ba1d6e66cd2230653e1fbb75c8026ee7",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/tree_after.json": "252927e22cb89ecb8a8759ffb1bfd2940d68018863134399322c32f6adc7008b",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/tree_before.json": "252927e22cb89ecb8a8759ffb1bfd2940d68018863134399322c32f6adc7008b",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/tree_diff.json": "a766576509eeb15eeb577331f6782dc41108920ff583618a059d6d4650f3bdc0",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/tree_diff.txt": "11fe6a94ab769ff82a200855041427f32d20641cd8e4c105dd9805ad7c05b02b",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/verify_freeze_b3prep_r2.py": "b1ca02def6754bc3fa6c1851d34753e79eca20d05dfc9e6e815cded682228b57",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/tmp6d29acr_/forged_authority.json": "96f4a22af0be41a4499f2f1a7ecac83037d063dae9a3eb34b190f81d137d0df7",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/tmp6d29acr_/forged_grant.json": "fe176712f11332b59281d6d815a258d20bfe74be04fb4b87aef9375a20ca2824",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/tmp6d29acr_/fx_release/versions/index__aaaaaaaa/manifest.json": "19b680a10107dcb7b721486c4866028b7590b1de82222abaac236546510ad4d3",
+    "docs/implementation/M6-B3/independent_preparation_review_v2/live/tmp6d29acr_/fx_release/versions/index__aaaaaaaa/pointer.json": "a1e9cb4cba46c1096d74b88bfce4c0ea466798ec8e61448f8183ca34195d6f49"
+  },
+  "process_incidents_preserved_not_retroauthorized": true,
+  "u3_default_source_bindings_changed": false,
+  "metadata_execution_approved": false,
+  "ragflow_execution_approved": false,
+  "execution_approved": false,
+  "metadata_applied": false,
+  "ragflow_published": false,
+  "full_b3_complete": false,
+  "default_integration": false,
+  "default_activation": false,
+  "local_release_approved": false,
+  "full_project_complete": false,
+  "next": "Same author actual7 fixes supplemental gaps and implements bounded actual executor WITHOUT executing; same reviewer actual7 reviews code and concrete plans before any real grant."
+}

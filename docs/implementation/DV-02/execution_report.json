@@ -1,0 +1,366 @@
+{
+ "stage": "DV-02",
+ "title": "Doris 隔离构建：订单事实表代表评分改为 D04 最新有效评分（保留 MAX 诊断列）+ 候选对账",
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer": {
+  "name": "lead",
+  "tier": "pro",
+  "model": "glm-5.4",
+  "provider": "yijing"
+ },
+ "actual_turn": {
+  "value": 18,
+  "basis": "会话公开采样「Time sampled while preparing turn 18」；本任务预期实际回合 18。以 root 公开 CLOSED 回合核验为准。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "full_project_complete": false,
+ "blocking_findings": [],
+ "authorization_chain": {
+  "design_pass": "docs/implementation/reviews/DV-01-review-3.json（69d49adc…，verdict pass）",
+  "design_inputs": [
+   "docs/implementation/DV-01/revision3/design_proposal.json",
+   "docs/implementation/DV-01/revision4/design_addendum.json"
+  ]
+ },
+ "scope_statement": {
+  "done": [
+   "新建版本化实现：etl/dwd_rep_d04/**（8 文件）、services/m4_doris_client_cand.py、services/sql/cand/*（12 候选模板）、tests/etl/test_dv02_isolated_build.py",
+   "装载前统一身份与边界检查：17 键 dv_ext（11 继承 + 5 扩展实算字节 + raw_snapshot_hash）；dv[:12] + primary/rehearsal_b 枚举命名；loader/transform/DDL/渲染输入实算 SHA 纳入 dv_ext；verify/dq10_ext/candidate_client 纳入 implementation_inputs 逐项实算校验",
+   "真实隔离构建：候选库 commerce_dw_cand_g4548a3268c9f（dv_ext 4548a326…），9 源 1,550,922 行装载；候选 M4 三视图建在候选库内；14 对象 transform（13 冻结 INSERT 逐字节复用 + dwd_fact_order D04 替换）+ M10 policy-v2 填充",
+   "DQ10_ext 真实运行 PASS（幂等重跑 11/11 label 跳过；两遍 transform 23 对象快照零差异；ODS 不变）",
+   "八项指标候选↔active 权威 SQL 对账全部相等；DWD 代表评分 vs D04 差异 0；MAX 诊断列 vs 旧 active DWD 差异 0（99,441 逐单）",
+   "受控测试 41 项 + 冻结 etl 回归 86 项通过；历史完整性门禁 PASS"
+  ],
+  "not_done": [
+   "不全量切换、不激活、不发布（gate/pointer/journal 零改动）",
+   "不安装生产 M4/KB（主库 commerce_dw.m4_v_* 原样指向 active）",
+   "不扩大指标覆盖（8/20）",
+   "不提交 git",
+   "不清理任何库（3 个失败/中间候选库全部保留）",
+   "corpus/index/KB 依赖重绑定未做（后续阶段）"
+  ]
+ },
+ "final_candidate": {
+  "candidate_db": "commerce_dw_cand_g4548a3268c9f",
+  "dv_ext": "4548a3268c9f5cd70db27a11947671a267f308b94f6144430f9aeaf1ca3ff8cf",
+  "manifest": "docs/implementation/DV-02/warehouse_runs/b_8f61fb4d2d721259_b39ec501/run_9993177b47f0/manifest.json",
+  "manifest_sha256": "26f29405b5cca878faa71a34fbd52ebe838e3514fc6343943a459e066b31bcfb",
+  "batch_id": "b_8f61fb4d2d721259_b39ec501",
+  "run_id": "run_9993177b47f0"
+ },
+ "identity": {
+  "dv_ext": "4548a3268c9f5cd70db27a11947671a267f308b94f6144430f9aeaf1ca3ff8cf",
+  "candidate_db": "commerce_dw_cand_g4548a3268c9f",
+  "generation": "primary",
+  "identity_keys": 17,
+  "inherited_keys": 11,
+  "ext_keys": [
+   "dwd_rep_d04_transform_sha256",
+   "dwd_rep_d04_ddl_sha256",
+   "dwd_rep_d04_load_ext_sha256",
+   "dwd_rep_d04_rendered_ddl_sha256",
+   "dwd_rep_d04_identity_ext_sha256"
+  ],
+  "active_dv": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+  "dv_ext_ne_active": true,
+  "identity_inputs": {
+   "raw_snapshot_hash": "8f61fb4d2d7212599edb019d6760365b2559e74211c9519835fba8c3e6816106",
+   "metrics_contract_sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4",
+   "coverage_status_sha256": "29a27a5f5fd2e308960917bfceb2b239e7305015fcf0ecdce2337f019127e7fe",
+   "oracle_map_sha256": "7aaaa750f8b7c6ff1d077008ab4d2eb0bc9c9b540ffa12ffb9d2e219c070c34c",
+   "m13_guidance_sha256": "7726267caec19c2950e44116a2b8bc3bd847bc8079eff55331d62a91328cd06f",
+   "ddl_template_sha256": "c450a8906f4992d3675bb93b319b223bfc23ce1abd2b5eaaea0cd147e9277074",
+   "loader_semantic_sha256": "ebecf682509083e43678a5aeacc837297dcf190e7f6420d2d018bcc119af9d79",
+   "transform_semantic_sha256": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+   "transport_security_sha256": "0d1e082c2166eb02cd3bf11e7660568e58ecb075a102c3a10b61ef592d80a447",
+   "identity_module_sha256": "36dd3cfd12b7e65790172f2be376db33aeff1d42776b6f352f79ebc07bbff9b8",
+   "release_semantic_sha256": "a2d41b65b9e7efaf373fc4e9f19bbbed7b4f8cb6f52fe028178d1978d7e73add",
+   "dq10_semantic_sha256": "fedcca046219a3ea6f77e8bb244d3e83248000f0c22123970647110da0f9affb",
+   "dwd_rep_d04_transform_sha256": "1f55c0814b488551ddcab76ea094ff5b659f9a11b5fd74674c0d883c0f308b66",
+   "dwd_rep_d04_ddl_sha256": "74f4c38b58d493a39fafef3bc70df2d46f485e8f3cbc46e4bbc3d6035b726005",
+   "dwd_rep_d04_load_ext_sha256": "b39ec50145e7047f08758ef62cdad66ffdd77247f3872066347712bdbda308b2",
+   "dwd_rep_d04_rendered_ddl_sha256": "507c61e27d0e90c8e498724c43398dc3c75420f2ddc42bdf22da2835daedeb91",
+   "dwd_rep_d04_identity_ext_sha256": "b7251684d57962184b5c181316424e4e228b174571a84cc683d846f9d8a517b1"
+  }
+ },
+ "uniform_verification": "verify_manifest_ext（loader/transform/dq10_ext/cand client/installer 同一入口）：代次枚举；db==derive(dv_ext,gen)；data_version==dv_ext；17 键逐键实算；九源表名精确集合 + 每表源 SHA==文件实算==precheck；implementation_inputs 整套键逐项实算；events 全 ok + 每表 loaded==source；目标非主库/PROTECTED/active；assert_target_writable；（连接后）PHYSICAL_23 真实落表。不调用 resolve_loaded_target/candidate_target/bind_manifest/旧 main；不猴补。",
+ "real_build_results": {
+  "load": {
+   "rows": 1550922,
+   "tables": 9,
+   "batch": "b_8f61fb4d2d721259_b39ec501",
+   "run_id": "run_9993177b47f0",
+   "log": "docs/implementation/DV-02/orchestrator_load.log"
+  },
+  "transform": {
+   "objects": 14,
+   "frozen_inserts_reused": 13,
+   "dwd_fact_order": "D04 替换（rep_review_score=D04 代表评分；新增 rep_review_score_max=MAX 诊断）",
+   "log": "docs/implementation/DV-02/orchestrator_transform.log"
+  },
+  "dq10_ext": {
+   "status": "pass",
+   "problems": [],
+   "loader_rerun": "11/11 chunk skip_reload（幂等）",
+   "transform_two_pass_diff": [],
+   "dwd_rep": {
+    "rep_vs_d04_diff_count": 0,
+    "dwd_rows": 99441,
+    "rep_not_null": 98673,
+    "rep_max_not_null": 98673,
+    "bad_1_2_d04": 14494,
+    "bad_1_2_max": 14437,
+    "rep_lower_than_max": 113,
+    "rep_higher_than_max": 0,
+    "max_vs_active_dwd_diff_count": 0,
+    "active_dwd_rows": 99441,
+    "ok": true
+   },
+   "result": "docs/implementation/DV-02/dq10_ext_result.json"
+  },
+  "reconciliation": {
+   "all_equal": true,
+   "equal_by_metric": {
+    "M16_global": true,
+    "M15_global": true,
+    "M13_split": true,
+    "M16_by_month": true,
+    "M16_delivered_valid": true,
+    "M01_M02_M10_dws_sales_monthly": true,
+    "M13_dws_logistics_monthly": true
+   },
+   "dwd_rep_vs_d04_diff": 0,
+   "dwd_counts": {
+    "rated": 98673,
+    "max_not_null": 98673,
+    "bad_d04": 14494,
+    "bad_max": 14437,
+    "rep_lower_than_max": 113
+   },
+   "max_vs_active_dwd_diff": 0,
+   "result": "docs/implementation/DV-02/reconciliation.json"
+  }
+ },
+ "metric_authority": {
+  "M01": {
+   "authority": "dws_sales_monthly_v1.revenue（候选）↔ commerce_dw.dws_sales_monthly（active 稳定视图）",
+   "grain": "ym",
+   "value": "23 个月逐行相等",
+   "equal": true
+  },
+  "M02": {
+   "authority": "dws_sales_monthly_v1.orders",
+   "grain": "ym",
+   "value": "23 个月逐行相等",
+   "equal": true
+  },
+  "M04": {
+   "authority": "ads_v_sales_overview.avg_order_value = M01/M02（经 dws；M01/M02 相等 ⇒ 相等）",
+   "grain": "ym",
+   "equal": true
+  },
+  "M10": {
+   "authority": "dws_sales_monthly_v1：coverage_status/comparable/mom_pct（policy-v2；冻结 transform L652–673 同逻辑、同 policy 文件 29a27a5f…）",
+   "grain": "ym 对",
+   "value": "coverage 23/23；comparable 18；mom_pct 18 可比月 + 5 NULL",
+   "equal": true
+  },
+  "M11": {
+   "authority": "bridge_order_category（候选 transform 逐字节复用冻结 INSERT；两遍 transform 零差异）；ads_v_category_monthly_d07 端点未在候选库安装",
+   "grain": "ym×category",
+   "equal": null,
+   "note": "间接证明（bridge 快照零差异 + SQL 同源），非 d07 视图级直接对账——见 limitations"
+  },
+  "M13": {
+   "authority": "m4_v_order_scope WHERE m13_eligible=1（M4 订单资格）；dws_logistics_monthly 对照",
+   "grain": "order→late/on_time",
+   "value": "96,470 / 6,534 / 89,936；dws 23 个月逐行相等",
+   "equal": true
+  },
+  "M15": {
+   "authority": "m4_v_order_scope WHERE score_rated=1 → AVG(rep_review_score_d04)",
+   "grain": "order",
+   "value": "98,673 / 4.0864",
+   "equal": true
+  },
+  "M16": {
+   "authority": "m4_v_order_scope（global / by_month / delivered_valid 三模板）",
+   "grain": "order",
+   "value": "rated 98,673 / unrated 768 / bad 14,494",
+   "equal": true
+  }
+ },
+ "environment_vs_controlled": {
+  "real_new_warehouse_run": [
+   "候选库创建 + 23 对象 DDL（22 取主库 live SHOW CREATE；dwd_fact_order 候选渲染）",
+   "9 源 stream load 1,550,922 行",
+   "候选 M4 三视图安装",
+   "14 对象 transform + M10 policy",
+   "DQ10_ext（含幂等重跑）",
+   "八项指标候选↔active 对账",
+   "post-state 实时核对（9 视图/active pointer/D06 文件/冻结源/生产 M4 SQL）"
+  ],
+  "controlled_tests": "tests/etl/test_dv02_isolated_build.py 41 项（无 Doris 写入）：受保护目标拒绝、缺键/假目标/输入漂移、dv12 前缀碰撞、同 dv 重入、失败重入前拒绝、NULL-last 与稳定 tie-break SQL 契约、17⊃12 键集、九源精确集合、实现 SHA 实算、候选视图落候选库且保留主库元数据表引用、冻结源字节==D06 identity_inputs、参数绑定契约、M10 policy 同输入",
+  "baseline_reuse": "DV-01 首版基线（67a875cf…）与独立复算（22/22）作为期望值来源；本回合全部结果数字来自新候选真实查询，非复用"
+ },
+ "preservation_proof": {
+  "checks": {
+   "d06_state_files_unchanged": true,
+   "frozen_sources_unchanged": true,
+   "production_m4_sql_unchanged": true,
+   "active_pointer_unchanged": true,
+   "all_live_views_point_to_active": true,
+   "no_live_view_points_to_dv02_cand": true
+  },
+  "active_dv_before_after": [
+   "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+   "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37"
+  ],
+  "live_views": {
+   "dws_sales_monthly": {
+    "points_to_active": true,
+    "points_to_dv02_cand": false
+   },
+   "dws_logistics_monthly": {
+    "points_to_active": true,
+    "points_to_dv02_cand": false
+   },
+   "v_order_logistics": {
+    "points_to_active": true,
+    "points_to_dv02_cand": false
+   },
+   "ads_v_category_ranking": {
+    "points_to_active": true,
+    "points_to_dv02_cand": false
+   },
+   "ads_v_sales_overview": {
+    "points_to_active": false,
+    "points_to_dv02_cand": false
+   },
+   "m4_v_order_scope": {
+    "points_to_active": true,
+    "points_to_dv02_cand": false
+   },
+   "m4_v_category_member": {
+    "points_to_active": true,
+    "points_to_dv02_cand": false
+   },
+   "m4_v_review_evidence": {
+    "points_to_active": true,
+    "points_to_dv02_cand": false
+   },
+   "ads_v_category_monthly_d07": {
+    "points_to_active": true,
+    "points_to_dv02_cand": false
+   }
+  },
+  "kept_candidate_dbs": [
+   "commerce_dw_cand_g4548a3268c9f",
+   "commerce_dw_cand_g8cd8b29d22f9",
+   "commerce_dw_cand_g9825edd701e5",
+   "commerce_dw_cand_g9d6a68025e27"
+  ],
+  "historical_integrity_gate": {
+   "pass": true,
+   "protected_files": 645,
+   "strict_legacy_bindings": 11342,
+   "managed_source_paths": 12,
+   "approved_stages": [
+    "U3-01",
+    "U3-02",
+    "U3-03",
+    "U3-04"
+   ],
+   "current_stage": "U3-04",
+   "review_fingerprints_current": 207,
+   "review_fingerprints_preserved_in_authorized_archives": 13
+  }
+ },
+ "failed_and_intermediate_runs_kept": [
+  {
+   "run_dir": "docs/implementation/DV-02/warehouse_runs/b_8f61fb4d2d721259_52a397bf/run_574cc4a630e1",
+   "db": "commerce_dw_cand_g9825edd701e5",
+   "data_version": "9825edd701e50ce2d4fbfc3ebb93518af068a874fd61971c184ebd37805ddabb",
+   "interrupted": {
+    "at_table": "ods_order_items",
+    "at_chunk": 0,
+    "status": "Fail"
+   },
+   "manifest_sha256": "bff3220c5154ec2b94ceccbff3c0e5db75087c93c216f6983cfa215ae5cb016f",
+   "disposition": "failed_load (stale frozen DDL file → DATA_QUALITY_ERROR)"
+  },
+  {
+   "run_dir": "docs/implementation/DV-02/warehouse_runs/b_8f61fb4d2d721259_b39ec501/run_2cd69bdc9ff2",
+   "db": "commerce_dw_cand_g9d6a68025e27",
+   "data_version": "9d6a68025e274f8af90dcab9e816a96ec3108f84dbb495525824b9bab9ffca07",
+   "interrupted": null,
+   "manifest_sha256": "2a19621016e2651e7d47a17e3da0d375bd053444d914451a3c3a961f861dd401",
+   "disposition": "intermediate (identity superseded by later implementation fix; data loaded, not reconciled)"
+  },
+  {
+   "run_dir": "docs/implementation/DV-02/warehouse_runs/b_8f61fb4d2d721259_b39ec501/run_7975b3b3ba3b",
+   "db": "commerce_dw_cand_g9d6a68025e27",
+   "data_version": "9d6a68025e274f8af90dcab9e816a96ec3108f84dbb495525824b9bab9ffca07",
+   "interrupted": null,
+   "manifest_sha256": "5a5a52e17437a9ebc4ec88a65f265db1558d834ccc00753d69723b1a37cb85b4",
+   "disposition": "intermediate (identity superseded by later implementation fix; data loaded, not reconciled)"
+  },
+  {
+   "run_dir": "docs/implementation/DV-02/warehouse_runs/b_8f61fb4d2d721259_b39ec501/run_9993177b47f0",
+   "db": "commerce_dw_cand_g4548a3268c9f",
+   "data_version": "4548a3268c9f5cd70db27a11947671a267f308b94f6144430f9aeaf1ca3ff8cf",
+   "interrupted": null,
+   "manifest_sha256": "26f29405b5cca878faa71a34fbd52ebe838e3514fc6343943a459e066b31bcfb",
+   "disposition": "FINAL"
+  },
+  {
+   "run_dir": "docs/implementation/DV-02/warehouse_runs/b_8f61fb4d2d721259_b39ec501/run_a37b35775a48",
+   "db": "commerce_dw_cand_g8cd8b29d22f9",
+   "data_version": "8cd8b29d22f9e1b235082166c01c4be186f40e3196d7e0bdb514c0e4d294f2a8",
+   "interrupted": null,
+   "manifest_sha256": "3993bc32913941e10bcc085e48920bbdb5edc18b9791de48c10d2b5fbc9dd6e4",
+   "disposition": "intermediate (identity superseded by later implementation fix; data loaded, not reconciled)"
+  },
+  {
+   "run_dir": "docs/implementation/DV-02/warehouse_runs/b_8f61fb4d2d721259_b39ec501/run_b0c371b5cbc8",
+   "db": "commerce_dw_cand_g9d6a68025e27",
+   "data_version": "9d6a68025e274f8af90dcab9e816a96ec3108f84dbb495525824b9bab9ffca07",
+   "interrupted": null,
+   "manifest_sha256": "07c403878842759d91c318cacbdd042a82935ed31335de14c8124f41cd6f1251",
+   "disposition": "intermediate (identity superseded by later implementation fix; data loaded, not reconciled)"
+  },
+  {
+   "run_dir": "docs/implementation/DV-02/warehouse_runs/b_8f61fb4d2d721259_b39ec501/run_c2b9ed33bfa6",
+   "db": "commerce_dw_cand_g4548a3268c9f",
+   "data_version": "4548a3268c9f5cd70db27a11947671a267f308b94f6144430f9aeaf1ca3ff8cf",
+   "interrupted": null,
+   "manifest_sha256": "0a906a37aa825864dda83518bb961bc84e1d74b5996a4cf7c0a80ab4a6e5c12f",
+   "disposition": "intermediate (identity superseded by later implementation fix; data loaded, not reconciled)"
+  }
+ ],
+ "disclosed_mistakes_and_fixes": [
+  "run1（g9825edd701e5）：用冻结 ddl_commerce_dw.sql 文件建候选表 → ods_order_items stream load DATA_QUALITY_ERROR。根因：该文件是 D05 导出、早于 D06（缺 ods_*.source_row_no 等；22 对象全部与主库 live 不同）。修复：22 对象改取主库 live SHOW CREATE TABLE（冻结 loader 同策略），只版本化 dwd_fact_order；加测试锁定。",
+  "transform 首跑失败（g8cd8b29d22f9）：三条冻结 INSERT 绑定 (BATCH_ID,)，AST 提取只取 SQL 漏了实参 → Doris 语法错。修复：提取 params 契约并逐条同绑定；加测试锁定。",
+  "M10 三列全 NULL/0（g9d6a68025e27 对账不等）：冻结 transform 在 INSERT 后还有 coverage_status/comparable/mom_pct 的 policy-v2 填充（L652–673），首版只复用了 INSERT。修复：apply_m10_policy 逐字同逻辑、同 policy 文件；加测试锁定。",
+  "dq10_ext 游标连接被 GC（Cursor is not connected）：保持连接强引用（与冻结 _connect_real 同法）。",
+  "installer 视图名映射错（m4_order_scope vs m4_v_order_scope）与缺 import json：修复。",
+  "reconcile 脚本 repo 根路径深度与 SQL NULL 字串化（'None' vs None 伪差异）：修复为 NULL 规范化。",
+  "三次修复都改了 identity 追踪文件 → dv_ext 三次变化 → 新候选库；旧候选库按『禁止清理』全部保留（共 4 个）。每次修改后 verify 都正确拒绝旧 manifest（implementation_sha_mismatch）——实算字节校验有效的真实证据。"
+ ],
+ "limitations": [
+  "M11（ads_v_category_monthly_d07）未做候选视图级直接对账：候选 bridge_order_category 逐字节复用冻结 INSERT 且两遍 transform 零差异，但 d07 视图未在候选库安装；『八项一致』对 M11 是间接证明。",
+  "候选 m4_v_review_evidence 的主库元数据表（m4_review_index_map/sanitized_text）在候选库不存在 → index_ready/text_ready=0；仅用于 D04 对账，不代表 KB/索引状态。",
+  "commerce_etl 对候选库的 GRANT 在 SHOW GRANTS 中不可见（0 条）；装载由 root 账户完成，不影响构建；未进一步核查。",
+  "候选 dws_sales_monthly_v1 的 M10 依赖 docs/implementation/D04/monthly_coverage_status.json（与 active 同一文件；其 SHA 已在 identity）。",
+  "NULL-answer-last 分支在当前数据未触发（答复时间为空评论 0）；正确性由 SQL 契约测试保证。",
+  "单次真实构建；DV-02 不含切换、激活、生产 M4/KB 安装、corpus/index 重绑定。"
+ ],
+ "open_questions_for_root": [
+  "M11 是否需在 DV-02 内补 d07 候选视图级直接对账（本回合为间接证明）",
+  "commerce_etl 对候选库 GRANT 的可见性是否需运维核查"
+ ],
+ "evidence_manifest": "docs/implementation/DV-02/evidence_manifest.json（evidence_files / read_only_inputs_fingerprinted / new_implementation_files / warehouse_runs：path、bytes、sha256；不含本报告与清单自身）",
+ "handoff": "写完即停；交同一独立 Flash。未切换、未激活、未安装生产 M4/KB、未提交 git。"
+}

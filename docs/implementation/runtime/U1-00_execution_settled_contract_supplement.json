@@ -1,0 +1,37 @@
+{
+  "record_type": "root required contract clarification from real lifecycle counterexample, not independent approval",
+  "finding_id": "ROOT-U1-00-CLARIFY-PERMIT",
+  "status": "must_fix_before_U1-00_approval",
+  "observed_at_utc": "2026-12-06T14:19:57.310924+00:00",
+  "source_contract": "agent/unified/contract.py",
+  "source_contract_sha256": "6678f19c310c8e0777279d70b148471a623cb06420b7bc285e39d7255cd06f80",
+  "evidence": "Temp/u1_root_findings/clarification_repro/result.json",
+  "evidence_sha256": "c77445a291c6e05bfb86c4984893c09702bec5691295091aae3d04dcee5a0bfc",
+  "repro_script": "Temp/u1_root_findings/repro_clarification_permit.py",
+  "actual_result": {
+    "classification": "real frozen Worker+TaskStore+AtomicStore with fixture runner; no business LLM/SQL/RAG/network",
+    "task_id": "ct_efcf0b2223014dec",
+    "actual_task_state": "awaiting_clarification",
+    "actual_worker_future_completed": true,
+    "contract_terminal_states": [
+      "succeeded",
+      "failed",
+      "cancelled",
+      "interrupted"
+    ],
+    "current_contract_may_release": false,
+    "needed_for_global_capacity_not_to_leak": true,
+    "bug_reproduced": true,
+    "contract_sha256": "6678f19c310c8e0777279d70b148471a623cb06420b7bc285e39d7255cd06f80"
+  },
+  "issue": "Frozen Worker persists awaiting_clarification (suspended, not logical terminal) after runner exit. Current PermitReleaseRule only accepts four logical terminal states, so the actual execution slot cannot release.",
+  "required_contract_refinement": [
+    "Do not change old TaskStore/Worker or pretend awaiting_clarification is a logical terminal. Add explicit execution-settled predicate: runner genuinely exited AND durable task state is terminal OR awaiting_clarification. Parenthesize conjunction correctly.",
+    "awaiting_clarification before runner actually exits must not release. queued/running cannot release even if a misleading event says done. Preserve real source state transitions and all-state dedup.",
+    "Likewise define per-conversation turn FIFO over active execution; clarification_pending must not hold an execution/admission lock forever and block the next user reply. Logical pending can remain persisted while subsequent reply enters.",
+    "Add genuine frozen Worker+TaskStore+AtomicStore lifecycle regression with fixture runner in A-owned probe evidence: actual awaiting_clarification + completed future, no business LLM/SQL/network. Demonstrate old counterexample then fixed permit predicate, and pending-parent next-turn eligibility without fake success.",
+    "U1-01 must test that two completed clarification-producing executions do not permanently occupy global capacity2; U1-03 must test real clarification reply continuation."
+  ],
+  "plan_precedence": "Approved plan wording durable terminal is refined as durable execution-settled for this suspended upstream state. Original plan bytes and old terminal state machine remain unchanged. This compatibility correction stays within no-leaked-capacity + clarification goals; independent stage review must verify it.",
+  "next_action": "Wait for C technical pre-review actual CLOSED, then dispatch A repair/binding; B source hashes must be refreshed against final contract before formal case freeze."
+}

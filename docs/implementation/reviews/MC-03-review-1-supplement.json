@@ -1,0 +1,92 @@
+{
+ "stage": "MC-03",
+ "review_id": "MC-03-review-1-supplement",
+ "verdict": "pass",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 22,
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_actual_turn": 12,
+ "report_sha256": "1467f3527365185efb67b504a5924e039fdadcf545c1d79ff62ce77bf9352ce6",
+ "stopped_manifest_sha256": "c2919fa8c8fe06ee5c0554c5f7e27b6cac51926ab4e6f2cd4c7f4e97d2ddaaf2",
+ "original_review": "docs/implementation/reviews/MC-03-review-1.json",
+ "original_review_sha256": "d5f717ef5e9e62d2b38692dca76422d48f10ed3465b7d15f869f5e1eba3474b4",
+ "root_scope_hold": "docs/implementation/runtime/MC-03_root_adoption_scope_hold.json",
+ "root_scope_hold_sha256": "40fcff13406fc805dccdc3631d901d44348cd9424020c6c6e682949df8d3e611",
+ "production_metric_coverage": "8/20",
+ "integration_pending": true,
+ "activation_approved": false,
+ "candidate_metrics_implemented": [
+  "m07_order_cancel_rate",
+  "m08_observed_distinct_customers",
+  "m09_observed_repeat_purchase_rate"
+ ],
+ "supersedes_evidence_narrative_only": true,
+ "supplement_scope": "actual22 仅补 root E1–E5 受影响证据/更正文书；原首审 pass 原件与全部已过检查按 SHA 引用保留，不重放 21 项检查/A28 单测/既有数值；不改任何作者源/catalog/测试/报告与旧审批/脚本/结果；零写库零网络变更。verdict=pass 限定为**当前已批准固定 DV（514423…63f0，实测 0 空/NULL 客户键）范围**——M09 NULL 组语义的未来数据版本依赖如实记录（见 E4），不声称 SQL 天然忽略 NULL。",
+ "checks": [
+  {
+   "id": "S1_E1_june_full_real_returns",
+   "action": "如实更正：actual21 独立脚本 local calls 从未赋给 out.calls（结果 calls=[]，缺原始返回）——不编造找回；本轮新写脚本经真实 API 补 3 项 June 完整返回 + M07 full 一次真实查询，即时落盘",
+   "result": "pass——4 份完整返回（M07 June/M08 June/M09 June/M07 full）含 rows、窗口绑定 start/end、unit、完整 provenance（physical_db=commerce_dw_cand_g514423729791、data_version=514423…63f0 全量、catalog/manifest/upstream SHA）；provenance_complete_match 全 true；M07 full 值在档（此前缺项）",
+   "evidence": "Temp/mc_review/MC-03/supplement1/supplement_evidence.py (bb99c946…) + supplement_evidence.json (ba8ef205…) E1_june_full_returns"
+  },
+  {
+   "id": "S2_E3_month_within_window_attribution",
+   "action": "M09 月内语义真实对照：跨月窗口 2017-06-15~2017-07-20，实际 month 结果与自有独立 SQL 同 window∩每月独立聚合逐月比较；并提取恰 2 单跨 2017-06/2017-07 两月的真实客户反例（仅匿名 MD5 hash+聚合计数，无个人信息）",
+   "result": "pass——engine month 行（June 25/1493、July 33/2363）与同语义独立 SQL 逐月分子/分母完全一致；**6 个恰 2 单跨月客户**（匿名 hash 在档）每月各仅 1 单 → 不进任何单月分子——实证『跨月多单≠每月复购』；首版对照 SQL 曾误用窗内累计语义，已修正为合同语义（月内独立 ≥2）后逐月相符",
+   "evidence": "Temp/mc_review/MC-03/supplement1/E3_month_attribution.py (b1fd59e2…) + E3_month_attribution.json (b53bdc65…)"
+  },
+  {
+   "id": "S3_E5_a14_compilation_persisted",
+   "action": "A14 签收 SQL 在 v1/v2 引擎重编译（无 DB），逐条持久化 SQL 原文/sql_v1_sha256/sql_v2_sha256/params/窗口/full data_version/physical_db",
+   "result": "pass——14/14 byte_identical_v1_v2=true，每条含完整字段与 full DV（514423…63f0）；不再重查 A 真实 smoke（沿用 actual21 已核 3489）",
+   "evidence": "supplement_evidence.json E5_a14_persistence（14 条目）"
+  },
+  {
+   "id": "S4_E2_count_correction",
+   "action": "更正计数：actual21 结果 JSON 实有 21 个 boolean checks、negative 实为 5 个请求 + factory_calls_during_negatives=0（非第 6 个负向请求）",
+   "result": "pass——按实更正；扩展负向逐项真实列数：未知 metric/非法月/非法日/未实现维度 category/非法参数 5 项各自独立拒绝码在档；本轮不新增负向请求",
+   "evidence": "Temp/mc_review/MC-03/review1/independent_mc03_verify.json (c289025f…，未动) 实读核数"
+  },
+  {
+   "id": "S5_E4_null_semantics_scoped",
+   "action": "NULL 语义更正与内存 fixture 论证：现合同 M09 SQL GROUP BY cuid 的 NULL 组会被 COUNT(*) 计 1（且 ≥2 单 NULL 组可泄入分子），与 M08 COUNT(DISTINCT) 忽略 NULL 并非任意数据等价；纯内存 fixture 论证不写 DB",
+   "result": "pass（限定范围）——内存 fixture（u-1 1单/u-2 2单/NULL 3单）：M09 式分母=3 含 NULL 组、M08 式=2 忽略 NULL、且 NULL 组 3≥2 泄入分子（E4_leak=true 实证非等价）；call_99 实测当前固定 DV 空/NULL 键=0 → 当前实测值不受影响；**本 pass 限定当前已批准固定 DV**；未来数据版本出现空/NULL 键时须先隔离空键或修改 M09 SQL（WHERE c.customer_unique_id IS NOT NULL / 口径决策）——列为激活前数据前提，不隐去",
+   "evidence": "supplement_evidence.json E4_null_fixture 段"
+  },
+  {
+   "id": "S6_root_findings_coverage",
+   "action": "逐条核 root hold findings E1–E5 覆盖",
+   "result": "pass——E1=S1；E2=S4；E3=S2；E4=S5；E5=A14 持久化（S3）+M07 full 补齐（S1）；全部闭合，无『后续再做』替代",
+   "evidence": "docs/implementation/runtime/MC-03_root_adoption_scope_hold.json (40fcff13…)"
+  }
+ ],
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  "首审 E1 缺陷根因：independent_mc03_verify.py 的 calls 列表未赋给 out.calls（本补证脚本已即时落盘修正）——首审 boolean 检查真实存在但缺原始返回，已按 root 要求如实说明，未编造找回。",
+  "M09 NULL 组泄露分子语义是真实潜在缺陷：当前固定 DV（0 空键）下值不受影响；未来数据版本进入激活/数据建设流程前必须先闭合（隔离空键或改口径），否则 M09 分子/分母将与 M08 语义漂移。",
+  "首审 m03_category 注入负向在我方脚本中曾误标（m03 month 为合法能力）——actual21 最终版已更正为 category 且拒绝在档；本补充不涉及。"
+ ],
+ "limitations": [
+  "本补充 verdict=pass 限定为当前已批准固定 DV（514423…63f0）范围；未来数据版本 M09 NULL 键前提是激活/数据建设的强制闭合项。",
+  "不重放 actual21 已过 21 检查/A28 单测/全部既有数值（SHA 引用：首审结果 c289025f…、MC-01 复算 f3885c35… 等）。",
+  "只读限定候选库；跨月反例仅输出匿名 MD5 hash 与聚合计数；无凭据/原评论输出；未写库、未改任何作者源/catalog/测试/报告/旧审批。",
+  "写入仅 docs/implementation/reviews/MC-03-review-1-supplement.{json,md} 与 Temp/mc_review/MC-03/supplement1/**；旧 review1 目录原字节保持。"
+ ],
+ "fingerprints": {
+  "docs/implementation/MC-03/execution_report.json": "1467f3527365185efb67b504a5924e039fdadcf545c1d79ff62ce77bf9352ce6",
+  "docs/implementation/runtime/MC-03_stopped_manifest.json": "c2919fa8c8fe06ee5c0554c5f7e27b6cac51926ab4e6f2cd4c7f4e97d2ddaaf2",
+  "docs/implementation/runtime/MC-03_pre_dispatch_source/manifest.json": "1bdbeedacc63a4e7f10f101b12dd0d04d6e550e06d8cc62c6e7b737e3a1cd210",
+  "docs/implementation/runtime/MC-03_root_adoption_scope_hold.json": "40fcff13406fc805dccdc3631d901d44348cd9424020c6c6e682949df8d3e611",
+  "docs/implementation/runtime/MC-03_root_adoption.json": "2f395ac916e104ec6a819310fd4729b2096d282a8e675278ff598bf875c05473",
+  "docs/implementation/reviews/MC-03-review-1.json": "d5f717ef5e9e62d2b38692dca76422d48f10ed3465b7d15f869f5e1eba3474b4",
+  "config/metrics/commerce_metric_expansion_v2.json": "cbca73348b28c060e2a7a11dc1522db0cff6eac3696ea434ffee9c1d217e3274",
+  "services/commerce_metric_expansion/engine.py": "0127d384831392589d6947856037070a8d2e6b970ff3284ed11e38e8dce9c8ce",
+  "Temp/mc_review/MC-01/review1/independent_mc01_recompute.json": "f3885c35d5b83d1767c1f6f43b614a3aa67f2b8b3ef89e9bd745195206a6f08a",
+  "Temp/mc_review/MC-03/review1/independent_mc03_verify.json": "c289025fd8f85ad12247ed640e2649cad8ee000af7d749b8b448ef994fec95d4",
+  "Temp/mc_review/MC-03/review1/unittest_mc03.log": "c472092ff23da326e5b89f6ae002f6f073efbad42eb37283eff36f0da0aff312",
+  "Temp/mc_review/MC-03/supplement1/supplement_evidence.py": "bb99c946047decc60e529db7942d13830c27486db63757afea82176495cb3611",
+  "Temp/mc_review/MC-03/supplement1/supplement_evidence.json": "ba8ef205c8fd38d4f94897f225f8ded1153982c133c624c70b0ccc06350647e9",
+  "Temp/mc_review/MC-03/supplement1/E3_month_attribution.py": "b1fd59e2c1210d6b4c04c4ea038ff9b304b090e1585cf1d6be4bc2dd53ac4da7",
+  "Temp/mc_review/MC-03/supplement1/E3_month_attribution.json": "b53bdc6531f2807607043446cc7562b53faf87fec6f6babf375459cf43691a70"
+ }
+}

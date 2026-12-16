@@ -1,0 +1,94 @@
+--- r1_archived/services/m4_release.py
++++ r2/services/m4_release.py
+@@ -470,6 +470,9 @@
+ 
+ 
++
++
+ def issue_authority(*, kind: str, corpus_version: str, index_version: str | None, dataset_name: str | None, target: dict, expires_at: str) -> dict:
+-    """**仅 root 在执行阶段调用**；候选代码只提供形态。本阶段不签发任何 authority（测试用 fixture 并标注 SYNTHETIC）。"""
++    """**形态函数**（不签发信任）：产出的对象只是记录草案；是否被信任由 root 锚定策略决定（见 verify_authority）。
++    候选代码/作者/CLI caller 都不能让它成为 authority；本阶段 root 策略批准列表为空 → 任何草案都不被信任。"""
+     a = {"record_type": "m6-release-authority", "authority": "root", "stage": "M6-B3", "kind": kind, "corpus_version": corpus_version,
+          "index_version": index_version, "dataset_name": dataset_name, "target": target, "expires_at": expires_at}
+@@ -481,12 +484,20 @@
+ 
+ 
+-def verify_authority(authority: dict, *, kind: str, corpus_version: str, index_version: str | None = None, dataset_name: str | None = None, target: dict | None = None) -> None:
++def verify_authority(authority: dict, *, kind: str, corpus_version: str, index_version: str | None = None, dataset_name: str | None = None,
++                     target: dict | None = None, trust=None, now=None) -> str:
++    """RC3/RC4（B-3/B-4）：authority 被接受 iff
++       ① 形状完整（AUTHORITY_FIELDS）且 record_type/stage 正确；
++       ② 其记录字节 SHA256 出现在 **trust**（root 锚定策略视图）的 approved_release_authorities，tuple 与请求一致；
++       ③ expires_at 带时区可解析且 now < expiry（UTC instants；now >= expiry 拒绝；legacy 非过期读仅当策略显式列出——当前为空）。
++       'authority == "root"' 只是形状，不是信任。trust 缺失 → trusted_root_required（生产 CLI 必须传 production_trust()）。"""
+     missing = [k for k in AUTHORITY_FIELDS if k not in (authority or {})]
+     if missing:
+         raise ReleaseRefused("authority_invalid", "missing=" + ",".join(missing))
+-    if authority.get("authority") != "root" or authority.get("stage") != "M6-B3" or authority.get("record_type") != "m6-release-authority":
+-        raise ReleaseRefused("authority_not_root", f"authority={authority.get('authority')}")
+-    if authority.get("kind") != kind or authority.get("corpus_version") != corpus_version:
++    if authority.get("record_type") != "m6-release-authority" or authority.get("stage") != "M6-B3":
++        raise ReleaseRefused("authority_invalid", "record_type/stage")
++    if kind is not None and authority.get("kind") != kind:
+         raise ReleaseRefused("authority_version_mismatch", f"kind={authority.get('kind')}")
++    if corpus_version is not None and authority.get("corpus_version") != corpus_version:
++        raise ReleaseRefused("authority_version_mismatch", "corpus_version")
+     if index_version is not None and authority.get("index_version") != index_version:
+         raise ReleaseRefused("authority_version_mismatch", "index_version")
+@@ -495,4 +506,12 @@
+     if target is not None and (authority.get("target") or {}) != target:
+         raise ReleaseRefused("authority_target_mismatch", "target")
++    if trust is None:
++        raise ReleaseRefused("trusted_root_required", "verify_authority needs the anchored root trust policy view (production_trust()); 'root' label is not trust")
++    try:
++        return trust.approve_authority(authority, now=now)
++    except Exception as e:  # noqa: BLE001 — TrustRefused（任何模块实例）→ 受控拒绝码
++        if type(e).__name__ == "TrustRefused":
++            raise ReleaseRefused(e.code, e.detail) from None
++        raise
+ 
+ 
+@@ -500,9 +519,10 @@
+ # manifest / pointer / binding（版本目录内）
+ # --------------------------------------------------------------------------------------
+-def write_version(release_dir: Path, *, kind: str, version: str, manifest: dict, authority: dict, binding: dict | None = None) -> dict:
+-    """写 <release_dir>/versions/<kind>__<v8>/{manifest.json,pointer.json,binding.json}（候选/fixture 目录；原子写）。"""
++def write_version(release_dir: Path, *, kind: str, version: str, manifest: dict, authority: dict, binding: dict | None = None, trust=None, now=None) -> dict:
++    """写 <release_dir>/versions/<kind>__<v8>/{manifest.json,pointer.json,binding.json}（候选/fixture 目录；原子写）。
++    RC3：authority 必须先经 verify_authority（锚定策略记录 + tuple + expiry）；未信任的 root-labelled 草案在写前即拒绝。"""
++    verify_authority(authority, kind=kind, corpus_version=manifest.get("corpus_version"), index_version=manifest.get("index_version"),
++                     dataset_name=manifest.get("dataset_name"), target=manifest.get("target"), trust=trust, now=now)
+     d = _safe_version_dir(release_dir, kind, version)
+-    verify_authority(authority, kind=kind, corpus_version=manifest.get("corpus_version"), index_version=manifest.get("index_version"),
+-                     dataset_name=manifest.get("dataset_name"), target=manifest.get("target"))
+     if manifest.get("kind") != kind or manifest.get("version") != version:
+         raise ReleaseRefused("manifest_mismatch", f"kind={manifest.get('kind')}")
+@@ -548,11 +568,12 @@
+ 
+ 
+-def read_version_with_authority(release_dir: Path, authority: dict, **kw) -> dict:
+-    """显式 authority 对象 + 版本目录：auth_sha256 必须匹配且字段绑定（独立于任何可变 pointer）。"""
++def read_version_with_authority(release_dir: Path, authority: dict, *, trust=None, now=None, **kw) -> dict:
++    """RC3：显式 authority 对象 + 锚定 trust 视图 + 版本目录：authority 先经 verify_authority（策略记录 + tuple + expiry），
++    再核 manifest.auth_sha256 == authority_sha256（独立于任何可变 pointer）。无 trust → trusted_root_required。"""
+     v = read_version(release_dir, **kw)
+     if authority_sha256(authority) != v["manifest"].get("auth_sha256"):
+         raise ReleaseRefused("authority_forged", "provided authority != manifest.auth_sha256")
+     verify_authority(authority, kind=kw.get("kind"), corpus_version=v["manifest"].get("corpus_version"), index_version=v["manifest"].get("index_version"),
+-                     dataset_name=v["manifest"].get("dataset_name"), target=v["manifest"].get("target"))
++                     dataset_name=v["manifest"].get("dataset_name"), target=v["manifest"].get("target"), trust=trust, now=now)
+     return v
+ 
+@@ -567,8 +588,8 @@
+ 
+ 
+-def move_current(release_dir: Path, *, kind: str, version: str, authority: dict) -> dict:
+-    """仅受批准发布步骤调用：先完整校验目标版本（含 authority），再原子替换 current_<kind>.json（fixture/候选目录）。"""
++def move_current(release_dir: Path, *, kind: str, version: str, authority: dict, trust=None, now=None) -> dict:
++    """仅受批准发布步骤调用：先完整校验目标版本（含锚定 trust 的 authority + expiry），再原子替换 current_<kind>.json（fixture/候选目录）。"""
+     rd = _refuse_live_dir(release_dir)
+-    v = read_version_with_authority(rd, authority, kind=kind, version=version)
++    v = read_version_with_authority(rd, authority, kind=kind, version=version, trust=trust, now=now)
+     tmp = rd / f".current_{kind}.json.tmp"
+     tmp.write_text(json.dumps({"pointer_version": M6_POINTER_VERSION, "kind": kind, "version": version, "manifest_sha256": v["pointer"]["manifest_sha256"],

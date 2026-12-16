@@ -1,0 +1,43 @@
+{
+  "record_type": "M4-05 历史字节取证报告（只读；恢复/未恢复；非审批）",
+  "recovery_id": "M4-05-historical-bytes-recovery-1",
+  "status_summary": {"execution_report_v2_md": "recovered_exact", "execution_report_v2_json": "not_recovered", "logistics_review_analysis.py_old": "not_recovered"},
+  "created_at_utc": "2026-12-04T14:51:23Z",
+  "clock_note": "系统 UTC 时钟实读",
+  "author_role": "辅助只读取证；仅写 docs/implementation/runtime/M4_05_historical_bytes_recovery/ 与自有 Temp；不改当前生产物/报告/global/reviews；零 SQL/RAG/API；未读 assistant analysis",
+  "targets": {
+    "execution_report_v2_json": {"sha256": "b5dd9f5ce9bcaa8779b060c5634ba824b05bd4b604421e449ddfe52aa3555472", "bytes": 25515, "binding": "M4-05-review-1 fingerprints.reviewed_execution_report", "result": "not_recovered"},
+    "execution_report_v2_md": {"sha256": "8435fc0be10c4da8427fe1825d31c7011ee87e922e4f33a8dcf8464dca30816b", "bytes": 8798, "binding": "M4-05-review-1 fingerprints.reviewed_execution_report_md（本轮实读指纹确认）", "result": "recovered_exact"},
+    "service_old": {"path": "services/logistics_review_analysis.py", "sha256": "2e86a4ef28aef1391d74ca6d8542020cef0904a52da572b54bc59f6c5f9a2093", "bytes": 49302, "result": "not_recovered", "current_state": {"sha256": "a66ff1a5c0e19ef67aa8455c3c774d8e9852fdd98dc54f3d4f34bc1d22f890d7", "bytes": 50185}}
+  },
+  "recovered_files": [
+    {"archive_path": "docs/implementation/runtime/M4_05_historical_bytes_recovery/recovered__execution_report.v2.md_8798B_", "sha256": "8435fc0be10c4da8427fe1825d31c7011ee87e922e4f33a8dcf8464dca30816b", "bytes": 8798,
+     "source_session": "session-11d8140e-f9f0-4ac2-b833-0bb23e652a7a（05 独立审批 turn1）", "source_seq": 39, "source_type": "tool/result（公开返回）",
+     "raw_public_return": {"chars": 7019, "sha256": "0ae70760cea32804542e20a6bdcc09191e19cc85bbe0a5023261fbaefb19b668", "form": "pwsh stdout（转义换行）"},
+     "transformation": "公开返回字符串的 \\r\\n/\\n/\\\"/\\t 转义还原 + 尾换行复原组合中首个 SHA 全等变体；未改一字内容",
+     "content_self_identification": "head 显示 '# M4-05 执行报告…报告版本 2…generated_at_utc=2026-12-04T14:27:53+00:00'——与 v2 身份自洽"},
+    {"archive_path_alias_for_root": "建议归档 alias：M4-05/superseded/review1/execution_report.v2.recovered.md（由 root 落位；本辅助不回填旧当前路径、不倒写 review1）"}
+  ],
+  "sources_checked": {
+    "session_archives": [
+      {"file": "session-da2c37a1-8b36-4e57-91d3-f82b45f0edfc/session.v4.jsonl.zstd", "label": "main（05 作者所在会话，全档 tool/call+tool/result 公开记录）", "note": "t8/t9 相关引用含于全档扫描；M4-05/execution_report 仅 generator 本地写盘，未见全文进出公开消息"},
+      {"file": "session-11d8140e-f9f0-4ac2-b833-0bb23e652a7a/session.v4.jsonl.zstd", "label": "reviewer（05 review1 turn1）", "note": "对 execution_report.json 只做 pwsh 哈希/片段（seq36,267,274,328,343,358,368…），md 全文读取（seq38→39 结果）被本扫描捕获"}
+    ],
+    "project_backups_checked": ["docs/implementation/M4-05/superseded/b01fix/（仅业务报告 v2 两件，root 已归档 e707/8369，未重复）", "docs/implementation/M4-05/superseded/turn7/（v1 三件，非目标）", "docs/implementation/M4-05/tools/gen_report_v1/v2/v3.py（生成器）"],
+    "temp_checked": "Temp 与 C:/Users/Administrator/AppData/Local/Temp 递归查 logistics_review_analysis* 副本：0 命中"
+  },
+  "not_recovered_reasons": {
+    "execution_report_v2_json": [
+      "pass1：两档案全部公开 tool/result 字符串（≥2000 字符 134 条）× 允许变换（read <content> 包装剥离/行号剥离/LF-CRLF/转义还原/尾换行）无一 SHA 全等",
+      "pass2：公开 tool/call 参数字符串（≥8000 字符 33 条，含 \\n\\\" 转义还原）无命中——v2 json 由作者本地运行 tools/gen_report_v2.py 写盘，全文从未经过公开工具消息",
+      "reviewer 对该 json 只做 pwsh 哈希与片段，无全文读取返回",
+      "gen_report_v2.py 依赖 now_utc()（:24-25,:70,:130）且内联执行扫描（输出随当时树状态变化）→ 精确重放需历史全树字节，属 root 预先排除的复杂模拟，未尝试"
+    ],
+    "service_old": [
+      "会话公开消息无 49302B 全文（pass1/pass2 均无命中；作者若经 edit 分段修改则全文从未单点出现）",
+      "逆向移除 _verified_artifact_index 已知补丁：drop_lines 与 drop_lines+邻注释两变体均得 49240B/4c8145c5… ≠ 目标（62B 差；补丁含调用点替换/文档变更，非纯增行）——按规则不以近似候选冒称恢复"
+    ]
+  },
+  "integrity": {"original_evidence_untouched": "原始 session 档案只读；当前 M4-05 产物/review/global 零改动", "no_private_reads": "assistant/message、analysis、compaction、auth 全程跳过；tool/call 仅取名称与目标路径元信息", "exact_match_rule": "仅字节级 SHA 全等称 recovered/reconstructed；扫描脚本与中间结果存 Temp/m4_05_historical_bytes_recovery/（scan_sessions.py/scan2_calls_and_reverse.py/scan_result.json/scan2_result.json）"},
+  "state": "forensic_partial_recovery（取证状态；root 决定 archive alias 落位与 review1 注释，不由本辅助回写）"
+}

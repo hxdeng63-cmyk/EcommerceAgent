@@ -1,0 +1,71 @@
+{
+ "artifact": "m19_construction_plan",
+ "status": "PLAN_REVIEW_PENDING_NOT_EXECUTED",
+ "statement": "本轮仅建设方案+可审 DDL+只读试算——未执行任何 DDL/DML/分类入库；M19 保持未实现；方案独立过审且 root 绑定精确 DDL/命名空间后方可另批建设",
+ "basis": {
+  "upstream_contract": "MC-01 revision3 metric_contracts_v2 M19（分母 COUNT(DISTINCT review_key)；(review_key,theme) 去重；多标签和可>100%；覆盖率=已分类/全部文本资格评价，另报）",
+  "warehouse_binding": {"physical_db": "commerce_dw_cand_g514423729791",
+                          "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+                          "manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2"},
+  "readonly_trial": "Temp/mc_author/MC-05/m19_readonly_trial.json（盘点+8 主题命中+预计覆盖——全部 COUNT 聚合零写入零文本输出）"
+ },
+ "readonly_inventory_findings": {
+  "review_grain": "dwd_fact_review 99224 行；score_valid=1 全 99224；唯一键=review_key（review_id 有重复 98410——禁用）",
+  "eligibility_m20_primary": "score_valid=1 AND 正文非空且 TRIM 非空 → 40968（与 M20 primary 全窗一致）",
+  "eligible_date_range": "试算文件 inventory 行（提交日语义）",
+  "projected_rules_v1": {"eligible": 40968, "labelled_distinct_keys": 8783,
+                          "projected_coverage": 0.214387,
+                          "theme_counts": {"atraso_entrega": 3896, "produto_defeituoso": 892,
+                                            "produto_errado": 326, "embalagem": 1346,
+                                            "atendimento_sac": 729, "frete_envio": 1466,
+                                            "pagamento_cobranca": 334, "anuncio_descricao": 663}}
+ },
+ "classification_source": {
+  "chosen_for_plan": "rules_v1（版本化受控关键词规则——可追溯可复算；不称人工金标/客观投诉真值）",
+  "human_gold": "另列来源——须真实人员标注流程（未启动；与本方案严格分列，禁止混用）",
+  "rules_v1_definition": "见 Temp/mc_author/MC-05/m19_readonly_trial.json.rules_v1（版本 m19_theme_rules_v1；rules_sha256 在档）——8 主题葡语关键词；LOWER(message) LIKE 子串匹配；多标签并存；未命中不产生行；无否定/词形处理（局限如实）；无准确率主张（不以模型自评伪造）"
+ },
+ "target_namespace_and_ddl": {
+  "principle": "独立派生候选命名空间——不向已冻结 warehouse 候选库写新表（避免谎称原 manifest 覆盖新增事实）；原候选全程只读",
+  "derived_database": "commerce_dw_cand_g514423729791_m19v1（新建派生库；版本与原 warehouse DV 分列，派生物 manifest 单独绑定）",
+  "table": "dwd_fact_review_theme_rules_v1",
+  "ddl_not_executed": [
+    "CREATE DATABASE IF NOT EXISTS `commerce_dw_cand_g514423729791_m19v1`;",
+    "CREATE TABLE IF NOT EXISTS `commerce_dw_cand_g514423729791_m19v1`.`dwd_fact_review_theme_rules_v1` (\n  `review_key` varchar(64) NOT NULL COMMENT '评价唯一键（dwd_fact_review.review_key）',\n  `theme` varchar(64) NOT NULL COMMENT '主题（rules_v1 词典键）',\n  `source` varchar(16) NOT NULL DEFAULT 'rules_v1' COMMENT '分类来源：rules_v1|human_gold（严格分列）',\n  `matched_patterns` varchar(512) NULL COMMENT '命中的关键词列表（可审计复现）',\n  `build_run_id` varchar(64) NOT NULL COMMENT '构建运行标识（journal 绑定）',\n  `built_at` datetime NOT NULL COMMENT '构建时间',\n  `valid` tinyint NOT NULL DEFAULT '1' COMMENT '行有效性（构建期=1；人工复核可置 0）'\n) ENGINE=OLAP\nUNIQUE KEY(`review_key`, `theme`, `source`)\nDISTRIBUTED BY HASH(`review_key`) BUCKETS 4\nPROPERTIES ('replication_num' = '1');"
+  ],
+  "unique_key_semantics": "(review_key, theme, source) 唯一——多标签多行；同主题同 key 单行（去重）；不同 source 并存分列",
+  "join_contract": "运行时受控联接：FROM 原候选 dwd_fact_review r（只读）JOIN 派生库表 t ON t.review_key=r.review_key AND t.source='rules_v1' AND t.valid=1——分母=有效已分类 DISTINCT review_key（t 侧），资格总体的分母（覆盖率）回 r 侧 M20 primary"
+ },
+ "build_plan": {
+  "module_planned": "services/commerce_metric_expansion/m19_rules_build.py（新增——建设批授权后创建）",
+  "rules_file_planned": "config/metrics/m19_theme_rules_v1.json（词典版本化落盘；sha256 绑定 journal）",
+  "command_planned": [
+    "预检（零写入）：.venv\\Scripts\\python.exe services\\commerce_metric_expansion\\m19_rules_build.py --rules config/metrics/m19_theme_rules_v1.json --dry-run",
+    "执行（仅写派生库）：…m19_rules_build.py --rules … --execute --build-run-id <uuid>"
+  ],
+  "inputs": ["原候选 dwd_fact_review（只读：review_key/score_valid/message）", "rules_v1 词典（sha256）"],
+  "outputs": ["派生库表 dwd_fact_review_theme_rules_v1（仅此一表）",
+               "journal：Temp/mc_author/MC-05/m19_builds/<run_id>/journal.json（输入 DV/manifest sha/rules sha/主题计数/行数/时间——零敏感文本）"],
+  "write_boundary": "只写派生库该表；原候选/主库/KB/active 零写入；不 UPDATE 任何既有行",
+  "idempotency_recovery": "Doris UNIQUE KEY 语义：同 (review_key,theme,source) 重复导入即覆盖（幂等）；失败重跑=以新 build_run_id 全量重导（旧 run 行被同键覆盖或以 valid=0 停用——journal 记录）；无部分提交窗口（表级原子导入）",
+  "rollback_precise": "回退本批派生物=DROP TABLE IF EXISTS `commerce_dw_cand_g514423729791_m19v1`.`dwd_fact_review_theme_rules_v1`（如无其它表可一并 DROP DATABASE 该派生库）——不触及原候选任何对象（精确可逆）"
+ },
+ "m19_metric_future_semantics": {
+  "share": "SELECT theme, COUNT(DISTINCT review_key) AS n, CAST(COUNT(DISTINCT review_key) AS DOUBLE)/(SELECT COUNT(DISTINCT review_key) FROM t WHERE valid=1 AND source='rules_v1') AS share FROM t WHERE valid=1 AND source='rules_v1' GROUP BY theme——多标签和可>100%",
+  "coverage": "已分类有效文本（t DISTINCT review_key）/ 全部文本资格评价（r 侧 M20 primary 40968）——另报不混",
+  "time_attribution": "r.review_creation_date（提交日——经联接取得）"
+ },
+ "limitations_and_evidence_bound": [
+  "关键词子串匹配：无词形还原/否定/语境处理——误报漏报未知；不主张准确率",
+  "rules_v1 输出不是人工金标，不是客观投诉真值；human_gold 待真实人员流程另启",
+  "预计 coverage 21.44% 基于 2026-12-14 只读试算（规则 sha 在档）——建设批将用同规则重算并 journal 化",
+  "示例文本：本方案不输出任何真实评论文本（试算仅聚合计数）；合成 fixture 与真实数据严格分列",
+  "800 索引条/any_text 口径与本分类覆盖率互不代替"
+ ],
+ "approval_gates": [
+  "①独立 Flash 审批本方案（结构/规则/DDL/回退）",
+  "②root 绑定精确 DDL/命名空间并另批建设授权",
+  "③建设批执行后再走 M19 指标实现（复用本方案 join 契约）"
+ ],
+ "resource_estimate": "40968 资格行 × 8 主题关键词扫描（单机 Doris LIKE 聚合，试算实测秒级）；派生表行数≈主题命中合计（试算 9652 行量级=各主题 DISTINCT key 之和；多标签致其≥labelled 8783）"
+}

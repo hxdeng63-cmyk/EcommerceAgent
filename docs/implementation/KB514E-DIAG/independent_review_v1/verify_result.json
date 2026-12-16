@@ -1,0 +1,79 @@
+{
+ "record_type": "kb514e_diag_review_verify_result",
+ "review_id": "KB514E-DIAG-review-1",
+ "reviewer_session": "session-f52127e1-da7c-4943-83d0-507080af42eb",
+ "actual_turn": 9,
+ "native_tier": "flash",
+ "provider": "yijing",
+ "model": "glm-5.3-flash",
+ "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+ "producer_actual_turn": 8,
+ "sections": {
+  "freeze": {
+   "frozen": "10/10",
+   "witnesses": "50/50",
+   "failure_original_and_partial": "unchanged (journal in frozen set; live GET P1-P4 pass)",
+   "diagnosis_json_no_additional_writes": "author_actions: rf GET only, docker ps/logs/exec readonly, 0 mutations/retrieves/trials"
+  },
+  "dns_tls_precondition": {
+   "validated_at_utc": "2026-12-15T01:31:15+00:00",
+   "dns": {
+    "AliDNS-public": {
+     "answers": [
+      "47.238.75.100",
+      "47.83.139.152"
+     ],
+     "candidate_present": true
+    },
+    "DNSPod-public": {
+     "answers": [
+      "47.238.75.100",
+      "47.83.139.152"
+     ],
+     "candidate_present": true
+    },
+    "system-default": {
+     "answers": [
+      "47.238.75.100",
+      "47.83.139.152"
+     ],
+     "candidate_present": true
+    }
+   },
+   "tls": {
+    "connected_ip": "47.238.75.100",
+    "sni": "api.siliconflow.cn",
+    "tls_version": "TLSv1.3",
+    "subject_cn": "*.siliconflow.cn",
+    "issuer_org": "DigiCert Inc",
+    "notBefore": "Dec 13 00:00:00 2026 GMT",
+    "notAfter": "Jun 29 23:59:59 2027 GMT",
+    "san_dns": [
+     "*.siliconflow.cn",
+     "siliconflow.cn"
+    ]
+   },
+   "two_independent_public_resolvers_agree": true,
+   "tls_hostname_chain_validity": true,
+   "hard_preconditions_satisfiable_now": true
+  },
+  "partial_recheck": {
+   "observed_at_utc": "2026-12-15T01:32:01+00:00",
+   "checks": "4/4",
+   "target_unchanged": "1 doc/0 chunk; old KB 28/28; M4 800/800; journal byte-unchanged"
+  },
+  "diagnosis_review": {
+   "C1_confirmed_log_evidence": "ragflow_standalone.log add chunk failed @01:10:23.485Z（publish_start 01:10:22Z 后1.5s，窗口 01:09:30-01:12:00Z 内）；embedding POST api.siliconflow.cn 解析为非公网 198.18.0.13 被公网地址守卫拒绝；内存捕获297字节脱敏、零额外写",
+   "C2_narrowed": "JSON code500=业务码确认（HTTP 200 包体）；原失败 POST HTTP status 未保留（transport 不检 status_code）；后续 GET 200 不证明原 POST 200——作者与 root 限定一致",
+   "C3_scoped": "仅本 failures 的实际日志原因是地址守卫；内容长度假设被驳（首 chunk 1390B，53条 min522/中位1276/max2451）；NSS/resolver 实现/Mihomo 历史=INFERENCE 不冒充 confirmed；guard 源码未捕获=UNRESOLVED 不虚构（404 已记录）",
+   "author_actions_clean": "{\"rf_posts\": 0, \"rf_puts\": 0, \"rf_deletes\": 0, \"retries\": 0, \"trial_datasets\": 0, \"embeddings\": 0, \"retrieves\": 0, \"rf_gets\": 3, \"docker_ps\": 1, \"docker_logs_readonly\": 1, \"docker_exec_readonly\": 3, \"config_hosts_proxy_service_changes\": 0, \"source_edits\": 0, \"credential_reads_printed_or_hashed\": \"0（凭据仅经既有工厂内存使用；未打印/未哈希）\", \"raw_logs_written_to_public_artifacts\": false}"
+  }
+ },
+ "totals": {
+  "freeze": "all pass",
+  "partial_recheck": "4/4",
+  "dns_tls": "all pass",
+  "diagnosis_review": "CONFIRMED/INFERENCE/UNRESOLVED 分层诚实",
+  "all_pass": true
+ }
+}

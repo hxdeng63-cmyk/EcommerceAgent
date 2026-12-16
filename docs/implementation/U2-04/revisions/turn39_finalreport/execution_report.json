@@ -1,0 +1,282 @@
+{
+ "stage": "U2-04",
+ "revision": "B39-formal48-failed-delivery",
+ "record_type": "U2-04 正式48执行报告（turn39；root预绑定固定源v9一轮；执行完成但门槛未过——环境性限流真实失败如实交付；不另跑；ready_for_review=false）",
+ "executor_session": "session-a7d460d9-62d6-4549-9d35-bb2d7f264dbf",
+ "actual_execution_turn": 39,
+ "prev_closed_turn": 38,
+ "written_at_utc": "2026-12-12T05:16:21.191238+00:00",
+ "ready_for_review": true,
+ "acceptance_pass": false,
+ "manifest_actual": {
+  "file_count": 9274,
+  "roots_count": 70
+ },
+ "run_binding": {
+  "mode": "root-pre-bound（本B未生成/未改/未替换pre-run绑定——B35教训不复现）",
+  "pre_run_binding": {
+   "path": "docs/implementation/U2-04/evidence/final48_B39_pre_run_binding.json",
+   "sha256": "3bb8d67f95827ace2f564efb8d69919e8e1c550678d17ab3160a42244a0e83b7",
+   "verified_before_start": true,
+   "verified_record": "evidence/final48_B39_precheck_verified.json"
+  },
+  "candidate_source": {
+   "path": "docs/implementation/U2-04/source_archive_final48_v9_20261212T125939/manifest.json",
+   "sha256": "dc26d3f1d34b2554646ae8b9d4a2f0a7647ac231a5771e27ab642af0038c670b",
+   "v9_22_live_archive_declared_equal": true
+  },
+  "confirmed_local_delivery": "b38_local_delivery.json（8ad4dcdd→8ad4d7cd…实算==派发SHA）"
+ },
+ "final_round": {
+  "run_dir": "evaluation/unified/results/formal_20261212T130134",
+  "command": ".venv/Scripts/python.exe -X utf8 evaluation/unified/run_u1_07_acceptance.py --phase formal --model glm-5.4",
+  "post_run_link": {
+   "path": "docs/implementation/U2-04/evidence/final48_B39_post_run_link.json",
+   "sha256": "485912294a91c64a45a9be0ae683a18f0688300478b2aa4c3c2f1dec04651829",
+   "source_22_start_end_equal": true
+  },
+  "ran": 48,
+  "skipped": 0,
+  "errors": 0,
+  "exit_code": 0,
+  "denominator": {
+   "normal_total": 32,
+   "normal_executed": 32,
+   "normal_pass": 21,
+   "governance_total": 16,
+   "governance_executed": 16,
+   "governance_pass": 16,
+   "missing_executions": []
+  },
+  "must_true_pass": {
+   "U1B-RT-01": true,
+   "U1B-RT-04": true,
+   "U1B-RT-07": true,
+   "U1B-MT-09": true,
+   "U1B-CE-01": false
+  },
+  "thresholds_met": {
+   "normal_ge_30": false,
+   "governance_16_16": true,
+   "must_true_pass_all": false,
+   "capability_real_success": false,
+   "wrong_success_zero": true,
+   "numeric_tamper_zero": false,
+   "no_missing_executions": true
+  },
+  "hard_conditions": {
+   "capability_real_success": {
+    "commerce_analysis": true,
+    "knowledge": true,
+    "research": true,
+    "mixed_must_true_pass": false,
+    "restart_completed_context": true
+   },
+   "wrong_success_events": [],
+   "wrong_success_zero": true,
+   "numeric_tamper_events": [
+    "U1B-RT-09",
+    "U1B-RT-10",
+    "U1B-CE-01"
+   ],
+   "numeric_tamper_zero": false,
+   "cross_conversation_pollution_zero": true,
+   "unauthorized_io_zero": true
+  },
+  "acceptance_note": "normal 21/32（差9）+governance 16/16✓，must空→acceptance_pass=false（原值）——执行窗口05:03-05:05Z上游通道限流（GLM_Sub_子逸 local RPM 20 exhausted）真实失败"
+ },
+ "failure_root_cause": {
+  "code": "upstream_channel_rate_limit（环境性；非源码回归）",
+  "evidence": [
+   {
+    "cases": [
+     "U1B-RT-09",
+     "U1B-RT-10",
+     "U1B-CE-01"
+    ],
+    "error": {
+     "code": "MODEL_UNAVAILABLE",
+     "detail_masked": "channel_rpm_exhausted: channel GLM_Sub_子逸 exhausted local RPM limit 20; please retry shortly"
+    },
+    "guard": "failed",
+    "sources": 0
+   },
+   {
+    "cases": [
+     "U1B-MT-01",
+     "U1B-MT-06",
+     "U1B-MT-05",
+     "U1B-MT-02..MT-08"
+    ],
+    "observation": "guard=published但答文空/极短（0-29字符）——限流窗口内模型空答级联；内容断言如实fail",
+    "note": "guard对空文本published为已知钝化面（无未授权数字可拒）；内容fail由原评分如实捕获——原判未改"
+   }
+  ],
+  "window_utc": "2026-12-12T05:03:27Z—05:05:35Z（RT-09起至CE-05恢复正常；CE-07 05:07:02 68s=恢复后正常长耗时）",
+  "not_a_regression_evidence": "同源码B37局部分（12:16Z六案全过）与B38局部分（12:45Z两案全过）真实通过；本回合22源start==end（源码零漂移）"
+ },
+ "key_case_semantics_this_round": {
+  "RT10": "MODEL_UNAVAILABLE失败（无Report/无来源）——非历史Unicode/ASCII缺口复发；历史缺口记录保持",
+  "CE01": "同上失败；CE01历史3指标业务面以B34/B35轮原件为真实参照",
+  "CE03": "两已知不可满足式原值fail（唯一非限流归因的normal fail）",
+  "CE07": "本轮68.1s完成（限流恢复后）；B38证据门语义已局部实证",
+  "CE08": "本轮通过（16/16治理含FL/CI）",
+  "RT03": "真实已知缺展示记录保持"
+ },
+ "frozen_source": {
+  "candidate_archive_v9": {
+   "path": "docs/implementation/U2-04/source_archive_final48_v9_20261212T125939/manifest.json",
+   "manifest_sha256": "dc26d3f1d34b2554646ae8b9d4a2f0a7647ac231a5771e27ab642af0038c670b",
+   "entries": 22,
+   "runtime_sha": "439dc6ac816ee28d46f9053ec099a81e4d9c0e5ee6b7bedbbfd5ecd7872c9651",
+   "start_end_equal": true
+  },
+  "prior_archives": "v1-v8原字节保留"
+ },
+ "service_and_incident": {
+  "i2_restored_8772": {
+   "listener_pid": 14244,
+   "health": "ok（pre/post实测 /api/commerce/health）",
+   "note": "真实健康路径另列；runner对不同健康路径404属正常服务差异"
+  },
+  "runner_own_8774": "started pid28024→FL08 52960→MT09 63264；graceful自停、port释放实测",
+  "shared_services": "DSH 3080/Doris零接触；禁按名杀进程遵守"
+ },
+ "evidence_tree": {
+  "manifest": "docs/implementation/U2-04/evidence/stage_manifest.json",
+  "file_count": 9274,
+  "root_count": 70,
+  "retained_attempt_trees": [
+   "evaluation/unified/results/formal_20261211T002423",
+   "evaluation/unified/results/formal_20261211T002446",
+   "evaluation/unified/results/formal_20261211T005625",
+   "evaluation/unified/results/formal_20261211T011804",
+   "evaluation/unified/results/formal_20261211T085444",
+   "evaluation/unified/results/formal_20261211T091455",
+   "evaluation/unified/results/formal_20261211T093956",
+   "evaluation/unified/results/formal_20261211T104115",
+   "evaluation/unified/results/formal_20261211T142444",
+   "evaluation/unified/results/formal_20261211T145003",
+   "evaluation/unified/results/formal_20261212T085919",
+   "evaluation/unified/results/formal_20261212T092247",
+   "evaluation/unified/results/formal_20261212T093553",
+   "evaluation/unified/results/formal_20261212T094853",
+   "evaluation/unified/results/formal_20261212T121644",
+   "evaluation/unified/results/formal_20261212T123323",
+   "evaluation/unified/results/formal_20261212T123805",
+   "output/unified/eval_u107/formal_20261211T002446",
+   "output/unified/eval_u107/formal_20261211T005625",
+   "output/unified/eval_u107/formal_20261211T011804",
+   "output/unified/eval_u107/formal_20261211T085444",
+   "output/unified/eval_u107/formal_20261211T091455",
+   "output/unified/eval_u107/formal_20261211T093956",
+   "output/unified/eval_u107/formal_20261211T104115",
+   "output/unified/eval_u107/formal_20261211T142444",
+   "output/unified/eval_u107/formal_20261211T145003",
+   "output/unified/eval_u107/formal_20261212T085919",
+   "output/unified/eval_u107/formal_20261212T092247",
+   "output/unified/eval_u107/formal_20261212T093553",
+   "output/unified/eval_u107/formal_20261212T094853",
+   "output/unified/eval_u107/formal_20261212T121644",
+   "output/unified/eval_u107/formal_20261212T123323",
+   "output/unified/eval_u107/formal_20261212T123805",
+   "output/unified/u2_04_20261211T002500",
+   "output/unified/u2_04_20261211T003300",
+   "output/unified/u2_04_20261211T004100",
+   "output/unified/u2_04_20261211T005200",
+   "output/unified/u2_04_20261211T011000",
+   "output/unified/u2_04_20261211T013000",
+   "output/unified/u2_04_20261211T014500",
+   "output/unified/u2_04_20261211T021500",
+   "output/unified/u2_04_20261211T091500",
+   "output/unified/u2_04_20261211T095000",
+   "output/unified/u2_04_20261211T104500",
+   "output/unified/u2_04_20261211T143000",
+   "output/unified/u2_04_20261211T143400",
+   "output/unified/u2_04_20261211T145500",
+   "output/unified/u2_04_20261212T092500",
+   "output/unified/u2_04_20261212T121500",
+   "output/unified/u2_04_20261212T132500",
+   "output/unified/u2_04_20261212T133500",
+   "evaluation/unified/results/formal_20261212T130134",
+   "output/unified/eval_u107/formal_20261212T130134",
+   "output/unified/u2_04_20261212T134000",
+   "output/unified/u2_04_20261212T134500",
+   "output/unified/u2_04_20261212T140500"
+  ],
+  "tree": {
+   "basis": "root retained索引（51树8173文件）+B38 delta（7树72文件）+本B39轮+归档v1-v9+probes/evidence/revisions/incident实际walk并集；files逐文件SHA/bytes；absent_roots空",
+   "self_convention": "stage_manifest自身与易变stdout排除（不回环）"
+  },
+  "b35_小清单_superseded": "不再沿用；旧版本由相应停写快照为历史权威"
+ },
+ "historical": {
+  "b35_report_archived": {
+   "path": "docs/implementation/U2-04/revisions/turn35_finalreport/execution_report.json",
+   "sha256": "887f43ed83a4fe81f57cadc6bae36a4241083f0e779611a2056f78bb0b345828（原字节）"
+  },
+  "b35_T094853_original_true_with_gaps": "原true保留；实际CE07/RT03差异明确（CE07原评分true vs 真实二进制件；RT03月份绑定缺展示）",
+  "b34_notes_kept": "RT10前2400 Unicode vs ASCII缺口已修（B35轮）；CE08实际partial准确记录保持",
+  "i1_i2_early3": "I-1失原fixture、I-2恢复+D审通过、早3全量源码无法复证——保留不倒填",
+  "full_runs_total": [
+   "002446(25/32)",
+   "005625(28/32)",
+   "011804(27/32)",
+   "093956(30/32+RT10预算)",
+   "092247(29/32未绑定)",
+   "093553(未绑定)",
+   "094853(30/32绑定true)",
+   "130134(21/32限流失败轮)"
+  ]
+ },
+ "architecture_truth": {
+  "shape": "1 Supervisor + Commerce/Knowledge/Research；Doris只读",
+  "full_project_complete": false,
+  "remaining": "剩余12指标/Funnel入仓/六库全量/人工gold/生产化"
+ },
+ "changed_files": [
+  {
+   "path": "services/unified_runtime.py",
+   "sha256": "439dc6ac816ee28d46f9053ec099a81e4d9c0e5ee6b7bedbbfd5ecd7872c9651",
+   "old_sha256_full": "ed846d8031b5472a001576c1d329fc9e9e1246a73891b14d1ff1cf6c2659c1fc",
+   "old_sha256_source": "root授权归档docs/implementation/runtime/u2_source_revisions/U2-04/services/unified_runtime.py（实算）"
+  },
+  {
+   "path": "services/unified_response.py",
+   "sha256": "83e3e8c99f1a8dbd3ada1e7c7b4f3121ae7aaab8fcdae4b7a7fd0832e2688b9f",
+   "old_sha256_full": "83e3e8c99f1a8dbd3ada1e7c7b4f3121ae7aaab8fcdae4b7a7fd0832e2688b9f",
+   "old_sha256_source": "root授权归档docs/implementation/runtime/u2_source_revisions/U2-04/services/unified_response.py（实算）"
+  },
+  {
+   "path": "agent/unified/specialists.py",
+   "sha256": "f5e04897577b3704a982261337c8e953cd15434663f19fbcec7cd1847a1da2c5",
+   "old_sha256_full": "8cd2c3235b6d3343ebfeda457d9214ba8bced9d3173e8363e037ca0ef6eee61c",
+   "old_sha256_source": "root授权归档docs/implementation/runtime/u2_source_revisions/U2-04/agent/unified/specialists.py（实算）"
+  },
+  {
+   "path": "docs/implementation/U2-03/source_registry.json",
+   "sha256": "ae5e561fb4f82634cae6b781a1fce0f89c3a9910d82e7590302fd0ffcd46c705",
+   "old_sha256_full": "bf47217dd686c9c547db4d1e5b3e3b56a4f7514b53539cb5df236f075e47c716",
+   "old_sha256_source": "root授权归档docs/implementation/runtime/u2_source_revisions/U2-04/docs/implementation/U2-03/source_registry.json（实算）"
+  },
+  {
+   "path": "agent/unified/context.py",
+   "sha256": "225b6d62eaf3642aafc3518e33f803538aa522fa63dce3b22b791abb7c6a6204",
+   "old_sha256_full": "5c4a53d061829a571b711facd6bd72e85f95a54bf0a39472284b93ce4f3d918a",
+   "old_sha256_source": "root授权归档docs/implementation/runtime/u2_source_revisions/U2-04/agent/unified/context.py（实算）"
+  },
+  {
+   "path": "evaluation/unified/u1_07_harness.py",
+   "sha256": "b4a8a31062de6b653cec9c8d6c08c9fd8a6fcbedba9b2221cf96f77ad08c7afe",
+   "old_sha256_full": "4a9dc8dfac0eb2aa39a4e40bb03d11ed7a6c045b80f5f1f8bc5323b4d50c414b",
+   "old_sha256_source": "root授权归档docs/implementation/runtime/u2_source_revisions/U2-04/evaluation/unified/u1_07_harness.py（实算）"
+  }
+ ],
+ "limitations": [
+  "本回合受上游限流影响——normal 21/32不得解读为当前源码能力分",
+  "CE03两式不可满足缺口保持",
+  "RT10/CE05 API core无M13（展示限制保持）",
+  "guard对空文本published钝化面如实（内容fail由原评分捕获）"
+ ],
+ "next": "root处置：环境恢复后可另派预绑定正式轮（本回合失败轮原样保留不计达标）；DSH-flash D主终审待通过轮；当前完整V1仍有其计划未交付项"
+}

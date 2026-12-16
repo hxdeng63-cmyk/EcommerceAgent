@@ -1,0 +1,169 @@
+{
+ "stage": "DV-04",
+ "revision": 3,
+ "title": "DV-04 revision3：embedding 阻断根因定位（fake-ip DNS × RAGFlow SSRF 守卫）+ 最小可逆修复 + 真实检索复通",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "deepseek-account",
+ "model": "deepseek-v4-pro",
+ "actual_turn": {
+  "value": 1,
+  "basis": "本会话（session-5cb03aa6…）首个实际回合。旧作者 session-ae02baa3-0ea2-4dac-a43c-0837ffd42357 的 actual3 因账户 402 余额不足中断、revision3 报告未写；本报告不沿用旧 actual 号，以本会话真实 sessionId 与 actual_turn=1 记账。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "full_project_complete": false,
+ "production_switch_executed": false,
+ "resumption_inventory": {
+  "old_actual3_leftovers": {
+   "docs/implementation/DV-04/revision3/": "回合开始时为空目录（无报告、无诊断产出）——与『revision3 报告未写』一致",
+   "Temp/dv_author/DV-04/revision3/diag1_network.py": "唯一遗留物：未交付诊断脚本（69 行）。原字节保留、未修改；其输出 diag1_network.json 此前不存在（脚本从未成功执行：PATH python 无 ragflow_sdk）。本轮改用 .venv\\Scripts\\python.exe（3.12.2，含 ragflow_sdk）原样执行成功，产出 diag1_network.json",
+   "source_files": "旧 actual3 未留下任何源文件改动（dv04_*/release_ext.py/test 文件均无本轮遗留变更）；无需复用源码补写，不重派不重做 DV-02"
+  },
+  "shared_repo_others_changes_untouched": [
+   "agent/llm.py",
+   "api/server.py",
+   "prompt/prompts.yml",
+   "tools/db_tools.py",
+   "tools/ragflow_tools.py"
+  ],
+  "shared_repo_note": "以上 5 件为回合开始前既有的他人未提交修改，本轮零触碰、零回滚、零覆盖。本轮未改任何已签收源码。"
+ },
+ "diagnosis": {
+  "raw_error_captured": {
+   "http_status": 200,
+   "body_code": 102,
+   "elapsed_ms": 93,
+   "message_full": "retrieval search failed: search failed: GetVector failed: embedding model call failed: query embedding failed: failed to send request: Post \"https://api.siliconflow.cn/v1/embeddings\": URL resolves to a non-public address (198.18.0.22), which is not allowed",
+   "sources": [
+    "rf.retrieve（SDK 原协议直调，M4 dataset）→ 同链异常（diag1_network.json）",
+    "原始 POST /retrieval（M4 dataset）→ HTTP 200 + code=102 + 全文（prefix_retrieval_raw.json，93ms 快速失败=守卫拒绝特征而非网络超时）",
+    "CommerceKnowledge.query（KB 口径原函数直调）→ 同链异常（prefix_retrieval_raw.json.kb_query）"
+   ],
+   "revision2_comparison": "revision2 记录被截断至 200 字符（…URL resolves to ），本轮补齐尾部『a non-public address (198.18.0.22), which is not allowed』——错误定性从『URL 解析失败/端点不可达』修正为『RAGFlow 服务端 SSRF 守卫拒绝非公网解析地址』。"
+  },
+  "error_taxonomy": {
+   "url_parse": "排除：URL 语法合法（https://api.siliconflow.cn/v1/embeddings），错误非解析期抛出",
+   "dns": "命中（环境侧）：host 与容器均把域名解析为 Mihomo fake-ip（198.18.0.22/.23）；host 指定公共 DNS 223.5.5.5/119.29.29.29 的查询也被 TUN 截胡（返回 api.siliconflow.cn.lan → 198.18.0.139）",
+   "tls": "排除：host 与容器 TLS 握手均成功（401 响应在 0.8–1.4s 内返回）",
+   "proxy_egress": "排除（连通性维度）：容器经 fake-ip 与经真实 IP 两条路径 TCP+TLS+HTTP 全通；host 用户级代理=127.0.0.1:7897（Mihomo），WinHTTP=direct，进程代理 env 未设置",
+   "auth": "排除：占位 token 得到规范的 401 {code:30014, message:'Token is invalid.'}——认证层工作正常；真实凭据未在诊断中使用、未输出",
+   "quota_model_service": "排除：未出现额度/限流/模型不存在类返回；embedding 模型元数据 GET 正常（800 docs/800 chunks）"
+  },
+  "root_cause": "组合根因：host Mihomo TUN fake-ip DNS 使 Docker 内嵌 DNS（127.0.0.11→ExtServers host 192.168.65.7）也返回 fake-ip；RAGFlow（nightly，PID1=bin/ragflow_server）内置 SSRF 守卫将 198.18.0.22（RFC2544 基准网段）判为非公网地址并在发送前拒绝 → query embedding 在服务端被拒 → /retrieval 整链失败。网络路径本身双侧全通。",
+  "actual_embedding_route": {
+   "url": "https://api.siliconflow.cn/v1/embeddings",
+   "dataset_embedding_model": "BAAI/bge-m3@yijd@SILICONFLOW（GET /datasets/162c16d3… 实测：m4_review_corpus_v1，document_count=800，chunk_count=800）",
+   "real_public_ips_via_doh": [
+    "47.83.139.152",
+    "47.238.75.100"
+   ],
+   "doh_chain": "api.siliconflow.cn → CNAME api-0x0x3c.siliconflow.cn → aliyuncsslbintl cn-hongkong ALB → A 47.83.139.152/47.238.75.100（DoH 223.5.5.5 经系统代理查询）"
+  },
+  "env_observations": {
+   "host": {
+    "Resolve-DnsName_api.siliconflow.cn": "198.18.0.22",
+    "Resolve-DnsName_api.siliconflow.com": "198.18.0.23",
+    "nslookup_223.5.5.5": "api.siliconflow.cn.lan → 198.18.0.139（被截胡）",
+    "nslookup_119.29.29.29": "同上",
+    "user_proxy": "ProxyEnable=1 ProxyServer=127.0.0.1:7897（Mihomo 系混合端口）",
+    "winhttp": "direct",
+    "adapter_dns": "Mihomo 适配器 DNS=198.18.0.2；以太网/WLAN=192.168.5.1",
+    "https_probe": "POST /v1/embeddings（占位 Bearer）→ 401 code=30014（.cn 1280ms / .com 797ms）",
+    "proxy_env_vars": "HTTP(S)_PROXY/ALL_PROXY/NO_PROXY 全 unset"
+   },
+   "ragflow_container": {
+   "container": "docker-ragflow-cpu-1（infiniflow/ragflow:nightly，Up 9 days，PID1=bin/ragflow_server）",
+   "resolv_conf": "nameserver 127.0.0.11（Docker 内嵌，ExtServers=host 192.168.65.7）",
+   "getent": "api.siliconflow.cn → 198.18.0.22（与 host 同源 fake-ip）",
+   "curl_path_a_default_dns": "401 code=30014，connect=4.9ms，total=1.23s，remote_ip=198.18.0.22",
+   "curl_path_b_real_ip_47.83.139.152": "401 code=30014，connect=1.2ms，total=1.25s",
+   "curl_path_c_real_ip_47.238.75.100": "401 code=30014，connect=5.5ms，total=1.35s"
+   }
+  }
+ },
+ "fix_record": {
+  "authorization_basis": "任务条款：『若证实URL格式或代理/环境配置错误，允许在备份原始字节和记录非敏感差异后作最小可逆修正，失败立即回退』——本案为代理/环境配置错误（fake-ip DNS）。",
+  "what": "容器 docker-ragflow-cpu-1 的 /etc/hosts 追加一行：『47.83.139.152 api.siliconflow.cn』（使 ragflow_server 解析到真实公网 IP，通过其 SSRF 守卫）",
+  "backup": {
+   "path": "Temp/dv_author/DV-04/revision3/ragflow_etc_hosts.backup（并复制到 docs/implementation/DV-04/revision3/）",
+   "bytes": 249,
+   "sha256_original": "83365360e2eda89f92d54694c09a29c88309242eddb808b8ab7c0fe7c0e79945",
+   "sha256_fixed": "35441afd0e6a98cb0cb2209210b9e68a8027e3a802db5fe508bdabc78d2c3f67",
+   "non_sensitive_diff": "仅追加 1 行主机映射；无凭据、无配置语义变化"
+  },
+  "apply_command": "cmd /c \"docker exec -i docker-ragflow-cpu-1 bash -s < Temp\\dv_author\\DV-04\\revision3\\fix_apply_hosts.sh\"",
+  "restore_command": "cmd /c 'docker exec -i docker-ragflow-cpu-1 sh -c \"cat > /etc/hosts\" < Temp\\dv_author\\DV-04\\revision3\\ragflow_etc_hosts.backup'（已实测：恢复后 sha=原值，阻断复现）",
+  "current_state": "修复在位（ON）：getent→47.83.139.152；/etc/hosts sha=35441afd…；检索 code=0",
+  "untouched": [
+   "未停止/重启任何服务（old8772、Doris、RAGFlow、DSH、全部容器）",
+   "未改生产 Doris/active 文件/GRANT/任何 dv04_* 或已签收源码",
+   "未换 embedding 模型/维度，未重嵌 800+28，未动 dataset/语料/索引",
+   "未新增/修改任何凭据字段（真实 key 仅由既有客户端在内存使用，报告只记字段名与形态）"
+  ]
+ },
+ "verification": {
+  "postfix_all_real_calls": {
+   "m4_dataset_meta": "GET /datasets/162c16d3… → 200/code=0：m4_review_corpus_v1，800 docs/800 chunks，embedding_model=BAAI/bge-m3@yijd@SILICONFLOW",
+   "m4_raw_post_retrieval": "POST /retrieval（question='delivery late review complaint'，top_k=3）→ 200/code=0，3 chunks，1937ms；命中 document_keyword=m4r_rk_012b61c7593e34f5_072258.md / _053975.md / _021716.md，similarity=0.2796/0.2795/0.2790（document_id 与 chunk_id 全记录于 postfix_verification.json）",
+   "m4_sdk_retrieve": "原协议 rf.retrieve 直调 → 同 3 chunks（843ms），document_id 与相似度一致",
+   "kb_query": "CommerceKnowledge.query('metric','差评率 bad review rate 如何计算',top_k=3) 原函数直调 → status=ok，3 entries：metric:m4:m16_order_bad_review_rate（sim=0.4908，逻辑源 m4_metrics_registry_v2）、metric:d07:m13_delivery_late_rate_naturaldays（0.2474）、metric:d07:m11_category_sales_contribution（0.2458）；provenance=commerce-m5-kb-v1/seq=4/data_version=b1bc516f…/manifest_sha=6fc93719…"
+  },
+  "assertions": {
+   "m4_source_id_check": "全部命中 chunk 的 document_keyword 以 m4r_rk_ 前缀命名且 document_id 属 M4 dataset → assert_pass=true（真实来源 ID，非 COUNT/GET datasets 替代）",
+   "kb_provenance_consistency": "命中 entry_id ∈ manifest；provenance.kb_version/release_seq/data_version 与 load_state 指针逐字段相等 → assert_pass=true",
+   "kb_isolation_basis": "本轮 KB 口径为原函数直调（commerce_knowledge.load_state + CommerceKnowledge.query，生产路径，读门三方一致判据即原函数本体）——非 path-parameterized 复刻；检索面仅本 KB dataset（b0c849f1…），无回查旧库"
+  },
+  "ab_causality": {
+   "off": "恢复原始 /etc/hosts（sha 复原 83365360…）→ getent 回 fake-ip → 原始 POST 复现代码 102 同错误（93ms）→ ab_state_off.json",
+   "on": "重应用修复（sha 35441afd…）→ getent 47.83.139.152 → code=0，1 chunk（m4r_rk_012b61c7593e34f5_072258.md，827ms）→ ab_state_on_final.json",
+   "conclusion": "单一变量（hosts 条目）决定成败，因果闭环；修复后按原协议真实查询双向验证"
+  },
+  "binding_states_note": "生产旧态（KB seq=4/b1bc516f…）经原函数真实检索验证；演练新绑定（seq=5）与旧态共享同一远端 dataset 与同一 content_binding_sha256=00068f18…（revision2 已核 doc 集一致），检索路径相同，未重复跑（避免无谓重跑，符合精简执行约定）。",
+  "not_run_by_design": [
+   "完整 48 例（按约定集中到发布候选节点）",
+   "embedding 重嵌/索引重建（无必要：dataset 800/800 未动，仅查询期 embedding 被修复）",
+   "DV-02 及其它阶段重跑（无变更）"
+  ]
+ },
+ "blocking_findings": [
+  {
+   "id": "DV-04-R3-BLOCK-1",
+   "finding": "环境级根因（host Mihomo fake-ip DNS × RAGFlow SSRF 守卫）缺乏持久治理；本轮修复为容器运行时 /etc/hosts 条目",
+   "detail": "运行时修复已实证有效且可逆（A/B 因果验证），R2-BLOCK-1 的『真实检索被阻断』在当前运行态已解除。但修复不跨容器重启持久（重启后 Docker 重生成 /etc/hosts，阻断将原样复现），且 47.83.139.152 为 ALB 公网 IP（DNS TTL 30–60s，可能轮换，失效表现为连接超时）。持久治理（RAGFlow 守卫白名单配置、compose 挂载 hosts、或 host DNS 策略调整）需服务重启或超出本任务授权面，本轮未做。",
+   "resolved_this_round": false,
+   "scope": "不阻塞 DV-04 本轮验收（真实检索已可复跑、证据齐全）；Flash 复核若遇容器重启/IP 轮换，按本报告 fix_record 的 apply/restore 命令与 sha 重应用或复核即可。"
+  }
+ ],
+ "root_findings_addressed": {
+  "R2_BLOCK1_embedding": {
+   "status": "resolved_with_runtime_fix_and_residual",
+   "what_changed": "补齐被截断的原始错误（code=102 守卫拒绝全文）→ 双侧 DNS/TLS/代理/认证分类定位 → 最小可逆修复（容器 hosts 一行）→ 三腿真实检索（原始 POST/SDK 原协议/KB 原函数）+ A/B 因果验证全部通过。不再以『外网不可达』笼统收口。"
+  }
+ },
+ "reused_vs_executed": {
+  "reused_by_sha_reference": [
+   "docs/implementation/DV-04/revision2/execution_report.json（只读，含 R2-BLOCK-1 与三前提状态）",
+   "Temp/dv_author/DV-04/revision2/retrieval_r2.json（revision2 原始错误证据，只读）",
+   "Temp/dv_author/DV-04/revision3/diag1_network.py（旧 actual3 脚本原件，原样执行）",
+   "revision2 全部工件（evidence_manifest 48 项、rehearsal 状态、switch_objects.md）原字节未改",
+   "M4 corpus/index 与 KB 28 docs 远端内容（零重嵌零重写）",
+   "docs/implementation/runtime/DV-04_revision2_stopped/manifest.json 归档（CLOSED2，SHA256=0aa0d4f3…，未改）"
+  ],
+  "executed_this_round": [
+   "旧诊断脚本执行（host DNS/HTTPS/代理 env + SDK retrieve 复现）→ diag1_network.json",
+   "容器内侧探针：resolv.conf/getent/curl 三路径实测 → diag2_container_curl.out（diag2_container_probe.py 因容器无 PATH python 未用，保留为历史）",
+   "修复前原始返回捕获（raw POST + KB 口径错误）→ prefix_retrieval_raw.json",
+   "DoH 真实 IP 解析 + host/容器双侧连通性矩阵",
+   "最小可逆修复（备份→追加→A/B 回退→复现→重应用）",
+   "修复后端到端验证（dataset 元数据/原始 POST/SDK 原协议/KB 原函数 + 断言）→ postfix_verification.json"
+  ]
+ },
+ "source_freeze": {
+  "note": "本轮零源码改动：dv04_binding.py/dv04_cli.py/dv04_read_adapter.py/release_ext.py/test_* 均未触碰（沿用 revision2 冻结字节）；仅新增诊断脚本（Temp）与报告/证据（docs/implementation/DV-04/revision3/）。无需修复源码——根因在运行环境而非实现。"
+ },
+ "evidence_manifest": "docs/implementation/DV-04/revision3/evidence_manifest.json（最后生成并逐项校验，见 evidence_manifest_post_check.json）",
+ "handoff": "写完即停（stopped_writing=true）；交原 Flash session-a736fbed-11fa-490d-840c-f36d37b3afa3 独立审批。修复保留在位以供独立复跑；恢复/重应用命令与备份字节均在 fix_record。DV-04 三前提至此全部闭合（P1 真实检索维度运行态已通，残留环境治理见 DV-04-R3-BLOCK-1）。"
+}

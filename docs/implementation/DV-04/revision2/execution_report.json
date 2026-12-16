@@ -1,0 +1,108 @@
+{
+ "stage": "DV-04",
+ "revision": 2,
+ "title": "DV-04 revision2 定点修订：真实读门/检索、expected_active/plan_hash、旧已发布态迁移回退、行级版本契约",
+ "producer_session": "session-ae02baa3-0ea2-4dac-a43c-0837ffd42357",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "deepseek-account",
+ "model": "deepseek-v4-pro",
+ "actual_turn": {
+  "value": 2,
+  "basis": "本会话续接 DV-04（首轮 actual1 已结束并归档）；本轮为定点修订，以本会话实际回合为准。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "full_project_complete": false,
+ "production_switch_executed": false,
+ "blocking_findings": [
+  {
+   "id": "DV-04-R2-BLOCK-1",
+   "finding": "真实向量检索（知识问答 / 评论检索）被 embedding 模型端点阻断",
+   "detail": "原 CommerceKnowledge.query 与 m4_release 依赖的 RAGFlow /retrieval 需对 question 做 query embedding（SiliconFlow BAAI/bge-m3），端点 https://api.siliconflow.cn/v1/embeddings 从本环境不可达（Post 请求 URL 解析失败）。因此『实际检索』（相似度排序返回条目）本轮无法完成；『SQL 读取』『受控测试』『版本/可读性（读门 + 内容读取）』已实做。",
+   "resolved_this_round": false,
+   "scope": "仅影响原任务第 1 条的『真实知识查询/评论检索』维度；M4/KB 发布器绑定（身份公式/重派生/读门）不受影响。"
+  }
+ ],
+ "root_findings_addressed": {
+  "F1_kb_retrieval_not_real": {
+   "status": "partially_closed_with_blocker",
+   "what_changed": "首轮 KB『读门』仅 json.load、『检索』仅 GET /datasets（数据集统计）、评论检索仅 COUNT/LIMIT3——均不代表原函数/真实检索。本轮改用原函数直调 + path-parameterized 复刻判据 + 真实 RAGFlow 内容读取，并如实记录向量检索阻断。",
+   "real_read_gates": {
+    "m4_corpus": "m4_release.assert_corpus_readable（原函数直调，release_dir=演练 files_mirror）→ corpus_version=9b660bc6…/seq=1（旧态）与 8c3f3c83…/seq=2（新态派生）",
+    "m4_index": "m4_release.assert_index_readable（原函数直调）→ index_version=b80e9cc0…/seq=2（旧）与 132d8670…/seq=3（新）",
+    "kb": "commerce_knowledge.load_state 三方一致判据（path-parameterized 复刻，逐条对应原函数 L32-52）→ state=released/seq=4/data_version=b1bc516f…（旧）与 seq=5/514423729791…（新）"
+   },
+   "real_retrieval": {
+    "kb_vector_query": "CommerceKnowledge.query（原函数直调）→ BLOCKED：embedding 端点不可达（见 BLOCK-1）",
+    "m4_vector_retrieve": "rf.retrieve（原函数直调）→ BLOCKED：同 embedding 端点",
+    "ragflow_content_read": "RAGFlow GET /documents（真实内容，非检索）→ KB 28 docs（doc_id 与 current.bindings 一致）、M4 800 docs（doc name 形如 m4r_rk_<review_key>.md，第一页 100 条）",
+    "sql_read": "m4_v_review_evidence（演练视图）index_ready=1→800 行；行级 index_version=b80e9cc0…/index_data_version=9b660bc6… 稳定"
+   },
+   "boundary_statement": "M4 读门原函数可注入 release_dir；KB 读门原函数硬编码生产路径无注入参数，故用 path-parameterized 复刻其三方一致判据（非自写状态字段检查，判据与原函数逐条对应）；向量检索原函数可直调但受 embedding 端点阻断。"
+  },
+  "F2_publish_no_expected_check": {
+   "status": "closed",
+   "what_changed": "dv04_cli.cmd_publish 现强制要求 --expected-active 与 --expected-plan-hash，并在写库前实查比对；缺失/错误/漂移即拒（GuardError）。plan_hash 改为确定性（不含时间戳：target_db/dv_ext/视图定义 sha/派生 identity corpus_version+index_version+manifest_sha），preflight 与 publish 同源。",
+   "verified": {
+    "expected_active_guard": "fault 演练实测：第二次 publish（active 已漂移到 514423729791）带 expected=b1bc516f → GUARD_REFUSED『active 漂移』（exit 2）",
+    "plan_hash_deterministic": "preflight 与 publish 同一次运行产出同一 plan_hash；生产 preflight plan_hash=9edc73b6…",
+    "production_preflight": "dv04_cli preflight --mode production（只读）：view_db=commerce_dw/state_dir=docs/implementation/D06/files_root=REPO，输出 target=514423729791/expected_active=b1bc516f/plan_hash，writes=none",
+    "production_write_forbidden": "publish --mode production → GUARD_REFUSED（本回合禁止生产写入；后续经 root 已审计划/执行许可门控）"
+   }
+  },
+  "F3_empty_rollback_not_migration": {
+   "status": "closed",
+   "what_changed": "用真实生产旧绑定完整字节（d6 active_data_version/gate/journal + knowledge/generated 全部 6 注册表 + M4 corpus/index pointer/gate/journal + KB manifest/current/gate）复制进隔离 files_mirror/state 作为『旧已发布态』；再 old→candidate→rollback→old 全链验证。首轮『rollback 到空态』证据保留（drill_evidence_clean.json 归档），不覆盖、不改称。",
+   "verified": {
+    "old_state_read": "read_release_state blocked=false/gate=open/active_db=commerce_dw_cand_gb1bc516f5a49_r01；m4 corpus/index readable（9b660bc6/b80e9cc0）；kb load_state seq=4 data_version=b1bc516f；business read M16=99441/98673/14494、M01_M02=96478、M13=96470、评论 800",
+    "publish_to_candidate": "released epoch=1（expected_active=b1bc516f + expected_plan_hash 校验通过）",
+    "new_state_read": "d06 active=commerce_dw_cand_g514423729791；m4 index=132d8670/seq=3；kb seq=5 data_version=514423729791；business read 等价",
+    "fault_recover": "fault-publish（从旧态注入 switch:m4_v_category_member）→ fail_closed → gate=closed/journal=switching（半切换）→ recover → released_via_recover",
+    "rollback_to_old": "rollback → rolled_back → d06 active=gb1bc516f5a49_r01、m4 index=b80e9cc0、kb seq=4 data_version=b1bc516f（旧已发布态，非空态）→ business read 等价"
+   }
+  },
+  "F4_index_version_layering": {
+   "status": "closed_with_empirical_contract",
+   "what_changed": "不再以『内容/发布身份分层』口头断言，改为实证行级版本契约 + 真实返回。",
+   "empirical_contract": {
+    "row_level": "m4_v_review_evidence 行级暴露 index_version（=m4_review_index_map.index_version 内容身份 b80e9cc0）与 index_data_version（=map.data_version=corpus_version 9b660bc6）；旧态与新态一致（内容复用）",
+    "ragflow_content": "M4 dataset doc 名 m4r_rk_<review_key>.md，doc_id→review_key 映射稳定（doc_id_map_sha256=a530e2b3… 复用）",
+    "reader_cross_check": "m4_release.assert_index_readable 只核 pointer.index_version 对归档 manifest 自证（132d8670=sha(identity 内嵌新 d6)），不核 map 表 index_version 列；无读者跨检二者",
+    "new_binding": "index__132d8670.binding.json 为派生新绑定（index_version=132d8670 + 复用 doc_id_map_sha256=a530e2b3 + 复用 ragflow_dataset_id=162c16d3…），P1 的 manifest/hash/identity/bound_* 按真实公式闭合"
+   },
+   "note": "生产切换阶段决策：是否把共享 m4_review_index_map.index_version 列同步为派生 132d8670（内容身份 vs 发布身份）；本轮按『内容复用』保持 b80e9cc0，且读门不依赖该列。"
+  },
+  "F5_precise_objects": {
+   "status": "documented",
+   "see": "docs/implementation/DV-04/revision2/switch_objects.md"
+  }
+ },
+ "reused_vs_executed": {
+  "reused_by_sha_reference": [
+   "DV-03 revision2 已核：分类器 AST、诊断别名、DDL 守卫、80 项回归",
+   "M4 corpus/index 内容 + doc_id_map_sha256=a530e2b3 + RAGFlow dataset 162c16d3…（无重嵌入）",
+   "KB 28 文档内容（content_binding_sha256=00068f18… 不变）",
+   "首轮证据：drill_evidence_clean.json（rollback 到空态 + 首轮 fault/recover）——归档保留，不覆盖",
+   "完整 48 例未跑（集中到最终集成发布候选节点）"
+  ],
+  "executed_this_round": [
+   "原函数直调 m4_release.assert_corpus_readable/assert_index_readable（旧态 + 新态）",
+   "KB load_state 三方一致判据复刻（path-parameterized）+ 原 CommerceKnowledge.query 直调（阻断如实记录）",
+   "真实 RAGFlow GET /documents 内容读取（KB 28 docs + M4 800 docs 第一页）",
+   "行级版本契约实证：m4_v_review_evidence index_version/index_data_version 稳定",
+   "旧已发布态隔离（生产旧绑定完整字节复制）+ old→candidate→fault/recover→rollback→old 全链演练",
+   "dv04_cli 增加 expected_active/expected_plan_hash（确定性）+ 生产只读 preflight（实现并验证）",
+   "dv04_read_adapter.py 新增（真实读门边界声明）"
+  ]
+ },
+ "source_freeze": {
+  "note": "本轮仅新增 dv04_read_adapter.py 与演进 dv04_cli.py；dv04_binding.py/release_ext.py/test 文件未再改（沿用首轮字节，见首轮归档 manifest）。",
+  "see": "docs/implementation/DV-04/revision2/evidence_manifest.json"
+ },
+ "evidence_manifest": "docs/implementation/DV-04/revision2/evidence_manifest.json（最后生成并逐项核验，排除 root 协调文件）",
+ "first_delivery_snapshot": "docs/implementation/runtime/DV-04_first_delivery_snapshot/manifest.json（6c2ccba8…）",
+ "root_pre_review": "docs/implementation/runtime/DV-04_pre_review_findings.json（12fdcf38…）",
+ "handoff": "写完即停；交同一 Flash 独立审批。三个前提中 P2/P3 已闭合；P1 绑定已闭合，但『真实知识问答/评论检索』维度受 embedding 端点阻断（DV-04-R2-BLOCK-1），如实报告。"
+}

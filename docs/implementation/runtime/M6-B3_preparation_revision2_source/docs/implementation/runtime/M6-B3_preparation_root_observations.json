@@ -1,0 +1,51 @@
+{
+  "stage": "M6-B3",
+  "phase": "preparation",
+  "authority": "root",
+  "at": "2026-12-16T05:24:10+08:00",
+  "record_type": "pre_review_dialect_and_scope_observation",
+  "execution_approved": false,
+  "hold": "No metadata/RF execution grant until independent disposition and all blockers repaired.",
+  "confirmed_plan_issues": [
+    {
+      "id": "ROOT-P1",
+      "issue": "ddl_map columns index_version,corpus_version,review_key but UNIQUE KEY(index_version,review_key) skips corpus_version: key columns are not the first K columns of the schema.",
+      "source": "docs/implementation/M6-B3/preparation/execution_plan.json planned_statements.ddl_map",
+      "official_reference": "https://doris.apache.org/docs/4.x/sql-manual/sql-statements/table-and-view/table/CREATE-TABLE/"
+    },
+    {
+      "id": "ROOT-P2",
+      "issue": "Writer policy requests INSERT/UPDATE/DELETE and explicitly forbids Load_priv, while Doris write authorization uses LOAD_PRIV. Require actual Doris privilege mapping and verification; do not grant a MySQL-only policy blindly. Reader SELECT alias should also be checked against canonical syntax, not assumed wrong.",
+      "source": "docs/implementation/M6-B3/candidate_source/services/m6_review_metadata_v2.py GRANT_WRITER/GRANT_FORBIDDEN",
+      "official_references": [
+        "https://doris.apache.org/docs/4.x/admin-manual/auth/authorization/internal/",
+        "https://doris.apache.org/docs/4.x/sql-manual/sql-statements/account-management/GRANT-TO/"
+      ]
+    }
+  ],
+  "not_a_finding": {
+    "TEXT": "Official4.x STRING documentation says TEXT and STRING are aliases; do not reject TEXT merely because it is MySQL spelling.",
+    "source": "https://doris.apache.org/docs/4.x/sql-manual/basic-element/sql-data-types/string-type/STRING/"
+  },
+  "additional_review_checks": [
+    "read_version_rows currently lacks index_version argument; independently test same-corpus/different-index mapping pagination, no mix/skip/overwrite.",
+    "Per-batch public document counts must be batch-specific or cumulative expected counts, not compare growing dataset global count to fixed2000.",
+    "Validate account privileges include actual verification-read operations under reader or writer as specified."
+  ],
+  "author_reported_incidents": [
+    "py_compile created candidate __pycache__, removed in-step",
+    "CLI build incorrectly wrote a new live release/x directory before path guard correction, removed in-step",
+    "23rd candidate helper file outside exact22 paths was created, merged and deleted",
+    "31 tests ran in3 sequential child processes; preserve actual count, do not describe it as2"
+  ],
+  "root_observed_after_stop": {
+    "live_release_x_exists": false,
+    "extra_helper_exists": false,
+    "candidate_pycache_exists": false,
+    "all22sources_exist": true,
+    "immutable_source_matches": 2383,
+    "external_original_matches": 25
+  },
+  "past_incident_retroactively_authorized": false,
+  "source_mutations_by_root": false
+}

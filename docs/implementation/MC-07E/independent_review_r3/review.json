@@ -1,0 +1,416 @@
+{
+  "stage": "MC-07E/revision3",
+  "review_id": "MC-07E-review-3",
+  "verdict": "pass",
+  "reviewer_session": "session-c81703e8-ce92-46f6-961c-5dc4e3c10b33",
+  "actual_turn": 4,
+  "native_tier": "pro",
+  "provider": "yijing",
+  "model": "glm-5.4",
+  "separate_from_both_authors": true,
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "producer_actual_turn": 15,
+  "report_sha256": "314e9260aea480a64c8a44937e0825cc94b079966daeb19189b5ab71ac68e3cf",
+  "stopped_manifest_sha256": "e27bc63c63dc3b5f7fba8e8210edf6b0eb74f9225e4652f177ae40786d8af02c",
+  "scope_sha256": "3d964eec6a887e18c680f82f5bef7fcfdf502f9ae28d32b3c0163f6982842d34",
+  "verdict_basis": "R2-B1 and R2-B2 closed on the real consumer path in independent cold processes (kb514 V2 turn success with state-derived histogram and pin provenance; legacy full-identity turn with real CommerceKnowledge.query>0 and the real 28-entry manifest histogram); shared tool verified through real bounded-model tool-calling for single-shot/mixed/supervisor; pin tuple, per-namespace cache, not-ready/RF-error/empty honesty, in-flight owner and restart verified; numeric chain intact; freeze/immutability clean; no blocking finding",
+  "checks": [
+    {
+      "id": "C01",
+      "name": "reviewer identity turn4 SHA256 + fields",
+      "status": "pass",
+      "evidence": "841536f5… match; session-c81703e8-ce92-46f6-961c-5dc4e3c10b33, actual_turn=4, native_tier=pro, yijing/glm-5.4, separate_from_both_authors=true"
+    },
+    {
+      "id": "C02",
+      "name": "independence / write domain",
+      "status": "pass",
+      "evidence": "not either author; no dispatch/management tools; only mc07e_pro_review_r3 written (v1 review.json 91241427… and r2 review.json 2aa400b2… unchanged); nothing written to E (47 recent E files all timestamped 15:18–15:39:46 = author actual15 window; reviewer turn started 15:43)"
+    },
+    {
+      "id": "C03",
+      "name": "r3 anchors SHA256 (manifest/report/scope)",
+      "status": "pass",
+      "evidence": "e27bc63c… 314e9260… 3d964eec… match"
+    },
+    {
+      "id": "C04",
+      "name": "frozen batch r3 52 files",
+      "status": "pass",
+      "evidence": "52/52 pre and post review"
+    },
+    {
+      "id": "C05",
+      "name": "in-repo immutable witnesses 877",
+      "status": "pass",
+      "evidence": "877/877"
+    },
+    {
+      "id": "C06",
+      "name": "external witnesses 16",
+      "status": "pass",
+      "evidence": "16/16"
+    },
+    {
+      "id": "C07",
+      "name": "source_before (4 archives) + historical substitutions",
+      "status": "pass",
+      "evidence": "4/4 archives == old SHA; old SHAs present in r2 freeze (36fa4ffb…); current live == r3 frozen; exactly 4 changed (specialists.py, unified_runtime.py, test_bundle_entry_isolation.py, test_metric_entry_assembly.py); r2 freeze and root rejection (0a708f46…) preserved"
+    },
+    {
+      "id": "C08",
+      "name": "reuse by SHA of r2-verified logic",
+      "status": "pass",
+      "evidence": "byte-identical to r2: unified_commerce_adapter.py, commerce_metric_entry.py, commerce_bundle_runtime.py, unified_fact_guard.py, unified_metric_fact_guard.py, conversation.py, unified_router.py, test_metric_fact_guard.py → B2 DW guard / 20-Doris / N1 coverage / N4 hints / narrow dispatch reused; unified_runtime.py diff limited to _knowledge_factory preload for both namespaces (out/source_diff_r2_r3.patch) — _run_bounded/ask/_with_guard unchanged"
+    },
+    {
+      "id": "C09",
+      "name": "numeric chain intact through modified runtime (real Doris, TestClient)",
+      "status": "pass",
+      "evidence": "M18 4 rows/12 facts and M19 coverage 3 facts succeeded+published under kb514 pin, report DV==owner DW, report_sha256==file; legacy pin + M02 refused (failed, no report, 0 rows); model transports 0 calls (numeric_entry counts 0/0)"
+    },
+    {
+      "id": "C10",
+      "name": "R2-B1 closed: kb514 knowledge turn real path (cold process)",
+      "status": "pass",
+      "evidence": "action=knowledge error=null; tool 1×: kb_version commerce-kb-514-v1 == pin, entry_count_total 2 == V2 state entries, histogram {'metric': 1, 'schema': 1} == state entries ktype counts, entries 2, evidence kb514 from pin; v2_query=1 rf_retrieve=1 bounded_post_chat=1 unexpected=[] httpx_send=0; V2 has no manifest attribute (no fake manifest added)"
+    },
+    {
+      "id": "C11",
+      "name": "R2-B2 closed: legacy knowledge turn real path (cold process)",
+      "status": "pass",
+      "evidence": "action=knowledge error=null; tool 1×: kb_version commerce-m5-kb-v1, entry_count_total 28 == real legacy manifest, histogram {'schema': 12, 'metric': 11, 'method': 5} == real manifest ktype counts, entries 10 retrieved; legacy_query=1 (services.commerce_knowledge.CommerceKnowledge — the class the runtime actually uses) rf_retrieve=1 bounded_post_chat=1 unexpected=[]; answer is a summary, not a receipt"
+    },
+    {
+      "id": "C12",
+      "name": "two sessions concurrent (cold process)",
+      "status": "pass",
+      "evidence": "kb514 and legacy turns both action=knowledge error=null; tool versions ['commerce-kb-514-v1', 'commerce-m5-kb-v1']; distinct identities; legacy_query=1 v2_query=1 rf_retrieve=2 unexpected=[]"
+    },
+    {
+      "id": "C13",
+      "name": "shared tool via real local bounded-model tool-calling (cold processes)",
+      "status": "pass",
+      "evidence": "single_shot: tool 1× kb514 version, bpc=1; mixed (action=mixed, cap=business_knowledge_agent): tool 1× kb514 only, identity resolved from contextvar (bundle_identity=None passed), bpc=3; supervisor (mode=supervisor, cap=business_knowledge_agent): tool 1× kb514 only, bpc=3; no degraded/error; unexpected=[] (routing stub emits task(business_knowledge_agent) on first bounded call)"
+    },
+    {
+      "id": "C14",
+      "name": "negatives/edges honest",
+      "status": "pass",
+      "evidence": "unexpected transport detected (bounded_post_chat counted as unexpected when not allowed); not-ready namespace → BUNDLE_NOT_READY/PIN_VERIFY_FAILED before any tool/model/query; RF transport error → tool degraded KNOWLEDGE_SEMANTIC_UNAVAILABLE, 0 entries, answer is an honest receipt; empty RF result → 0 entries, no fake entries, non-receipt summary"
+    },
+    {
+      "id": "C15",
+      "name": "pin tuple / cache / identity / in-flight / restart",
+      "status": "pass",
+      "evidence": "requested=legacy under kb514 pin ignored (requested_ignored=true, full pin tuple equal); cache keyed per namespace with distinct objects (legacy CommerceKnowledge vs kb514 CommerceKnowledgeV2); identity guard: foreign identity on cache miss → KNOWLEDGE_BUNDLE_NOT_LOADED, on cache hit returns that identity's own object (observed, see N-r3-2); in-flight kb514 turn kept owner across mid-flight switch to legacy, next turn legacy; restart restored same conversation/identity"
+    },
+    {
+      "id": "C16",
+      "name": "author r3 tests re-run from path-redirected copies (outputs to r3)",
+      "status": "pass",
+      "evidence": "14/14: test_bundle_entry_isolation 8 (4 cold cases), SharedToolPaths 3 (cold), ContextPropagation 1, tamper 2; author originals untouched (freeze 52/52 post-review)"
+    },
+    {
+      "id": "C17",
+      "name": "test coverage change vs r2",
+      "status": "note",
+      "evidence": "test_bundle_entry_isolation: 9 r2 tests removed (unpinned/pinned isolation, every-turn re-verify, CAS switch/rollback, requested-via-API 400, legacy-pin refusal, kb evidence provenance, 2 identity tests replaced) → 8; assembly: 4 removed (20-metric → zero-transport variant, legacy refusal → bounded-planner-stub variant, verify_fact routing, cancel) → 11 incl. 3 shared-tool; logic of removed tests lives in unchanged files (reused by SHA) but the regression net shrank (N-r3-1)"
+    },
+    {
+      "id": "C18",
+      "name": "live kb514 namespace observed read-only",
+      "status": "pass",
+      "evidence": "commerce-kb-514-v1, release_seq 1, state released, gate open, entry_count 53, manifest 83ec4d1f… (published by other thread, root-signed elsewhere); reviewer did not pin/retrieve against it"
+    },
+    {
+      "id": "C19",
+      "name": "producer stopped writing / no drift; reviewer no pyc under E",
+      "status": "pass",
+      "evidence": "52+877+16 match post-review; reviewer runs all -B with PYTHONDONTWRITEBYTECODE=1"
+    }
+  ],
+  "blocking_findings": [],
+  "non_blocking_findings": [
+    {
+      "id": "N-r3-1",
+      "title": "Test coverage regression: 9 r2 isolation tests removed and only partially re-homed (isolation, every-turn re-verify, CAS switch/rollback, requested-via-API 400, kb evidence provenance); product logic unchanged (reused by SHA) — recommend restoring them",
+      "severity": "medium"
+    },
+    {
+      "id": "N-r3-2",
+      "title": "specialists._knowledge() enforces the turn-identity guard only on cache miss; on cache hit a foreign identity already loaded in-process returns its own bundle's object. Not reachable via runtime paths (identity always from the owner snapshot/contextvar) — hardening note",
+      "severity": "low"
+    },
+    {
+      "id": "N-r3-3",
+      "title": "Dual module instances of commerce_knowledge / commerce_knowledge_release (top-level vs services.* package path): two legacy CommerceKnowledge classes per process; registry_summary() still constructs a second legacy object inside kb514 turns (N-r2-7 persists); hygiene only",
+      "severity": "info"
+    },
+    {
+      "id": "N-r3-4",
+      "title": "Author's r3 tests write temp roots and cold_*.json into BATCH = Temp/mc_author/MC-07E/revision3 (E:), including overwriting frozen cold evidence if re-run as-is; reviewer ran path-redirected copies",
+      "severity": "info"
+    },
+    {
+      "id": "N-r3-5",
+      "title": "test_requested_enum_and_notready pins kb514 against the live real namespace (read-only verify_pin_strong) — acceptable but couples the test to live state",
+      "severity": "info"
+    },
+    {
+      "id": "N-r3-6",
+      "title": "Carried from r2 (unchanged sources): N-r2-1 coverage int→float accepted; N-r2-2 dispatch start/end removal skips witness, group/measure unwitnessed; N-r2-3 joint conserving coverage fake undetectable file-internally; N-r2-4 DW_OWNER_MISMATCH reason only via task_status; N-r2-5 dedup reuses failed row after switch; N-r2-6 metric report kb_version=null under kb514; N-r2-10 DW guard only when owner snapshot bound; N3 published wrapper for non-succeeded with 0 numbers",
+      "severity": "info"
+    }
+  ],
+  "limitations": [
+    "Model transports replaced at transport level by counted local stubs (bounded_post_chat / BoundedChargedCommerceModel._call_once); answers are stub summaries, not real model text; mixed/supervisor were driven by a routing stub emitting task(business_knowledge_agent) on the first bounded call — the real agent loop, real tool, real query and real RF parsing executed",
+    "kb514 pinned paths used the Temp strictly-released fixture (2 entries) + faithful RF transport stub (legacy table built from the real legacy manifest entries); the real namespace (53 entries) was only observed read-only — not pinned/retrieved (other independent Pro / root-signed)",
+    "Per instruction, the 20-metric Doris run, legacy 81, kb selector 39 and full 48 were not re-run (reused by SHA from r2); numeric chain spot-checked via M18/coverage + legacy refusal through the modified unified_runtime.py",
+    "httpx.Client.send was guarded in cold knowledge cases (0 attempts); the TestClient numeric entry ran without that guard because Starlette's in-process transport is httpx-based — model transports were stubbed and counted (0 calls) there",
+    "Author's two r3 test files were executed from path-redirected copies (BATCH → r3); their original BATCH outputs were not regenerated"
+  ],
+  "code_assembly_approved": true,
+  "default_activation": false,
+  "default_chat20_implemented": false,
+  "local_default_metric_coverage": "8/20",
+  "local_release_approved": false,
+  "full_project_complete": false,
+  "kb_published_by_this_batch": false,
+  "kb_published_observed_live_by_other_thread": true,
+  "kb_publication_approval": "not judged by this reviewer (root-signed elsewhere / KB current pointer)",
+  "generated_at": "2026-12-15T15:56:46+08:00",
+  "generated_at_tz": "Asia/Shanghai",
+  "write_domain": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3",
+  "stopped_writing": true,
+  "fingerprints": [
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_stopped_manifest_r3.json",
+      "sha256": "e27bc63c63dc3b5f7fba8e8210edf6b0eb74f9225e4652f177ae40786d8af02c"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision3_scope_and_ownership.json",
+      "sha256": "3d964eec6a887e18c680f82f5bef7fcfdf502f9ae28d32b3c0163f6982842d34"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\MC-07E\\revision3\\execution_report.json",
+      "sha256": "314e9260aea480a64c8a44937e0825cc94b079966daeb19189b5ab71ac68e3cf"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision3_source\\manifest.json",
+      "sha256": "f1e5717329e7407bcff6a038394352575af0f006bc010fe1921bf7f7ed3571fb"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_stopped_manifest_r2.json",
+      "sha256": "36fa4ffb6beadc5cdb0f87ae13d78493015b4c7afbf534b7aae1c431c570e1b0"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_review2_root_rejection.json",
+      "sha256": "0a708f46076429b5b90d60b178489c92a397ef45cb03aa64f9a95922b6e7b172"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\commerce_kb_514\\release\\current.json",
+      "sha256": "4dfe24e10b2c6a88afd58099d5a989aeda6fbdb4a3741ff7fbdf40645043c8bf"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\reviewer_identity_turn4.json",
+      "sha256": "841536f560c7d45ddc49c2d9f0362c1d71d0a73eff199a74940634e2fd2d878b"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\agent\\unified\\specialists.py",
+      "sha256": "5220eaf61e4a8bc410ed07cd8b176be0f3c6dfa0ff781a2ab0aa303eb39232bf"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision3_source\\agent\\unified\\specialists.py",
+      "sha256": "87043e4980ed094259bb8f11f63cd539171127f383f54822b8aa8eaf81beaf45"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\unified_runtime.py",
+      "sha256": "f831379984341d1752e7f92cc84c3aa68de69a69d0488688405c2dca64688020"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision3_source\\services\\unified_runtime.py",
+      "sha256": "58fff5e928c3fa6b7c0c328f55bc0e9c14429f3495d4dbaf1f4a97f3291de613"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\test_bundle_entry_isolation.py",
+      "sha256": "15eba1e1929d454b27be976d5af286b8dc11f5094f430db9929758333fb10a39"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision3_source\\tests\\test_bundle_entry_isolation.py",
+      "sha256": "2c52a942e55494b25083533ee28d537874bb65d9c4dfc7d2c447d11694f9908e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\test_metric_entry_assembly.py",
+      "sha256": "60adbc202172c68e4260f323cd7693b1711929400538bede53d16adb6156077d"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision3_source\\tests\\test_metric_entry_assembly.py",
+      "sha256": "eb925f769b60934a112257a7fdce66b5d2d6fdd1f2aa0d63ec4887d404a5e99d"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\unified_commerce_adapter.py",
+      "sha256": "ee4ea5f363fe57cb661acd870d3c364ff486f95778d1a9fece3891737908448d"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\commerce_metric_entry.py",
+      "sha256": "9d90f323784de71ee8c71a20f8ac16cb4cdf4a24687f35d4d719d28d6ccbd9ee"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\commerce_bundle_runtime.py",
+      "sha256": "168d6dc6ba5fb2f1ba3c54845c7399a6041711eaa8baf030b1fb32d0c143820a"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\unified_fact_guard.py",
+      "sha256": "f8560ac7e80314f446f26e29ae8d44be021988876ee478fca8e85bc59de80e54"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\unified_metric_fact_guard.py",
+      "sha256": "de7f3a1ea7be754de644091c5f003b79f8dcdcb7257263b1e78d078a5ae159ce"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\unified_metric_projection.py",
+      "sha256": "0227321c1bf6c2cf521da5516b32b7348ef4bb4d29d328f22480cf4df83b8f2a"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\agent\\unified\\conversation.py",
+      "sha256": "f96ff520f9c78ed6f517f3290f50ef1a1354623ba3d89fd3b50152714b022b30"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\api\\unified_router.py",
+      "sha256": "25ce1aa5467b4c381af7050cd330cc94b85956f132d8a34e75314c8d70c39659"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\commerce_knowledge_v2.py",
+      "sha256": "72375a1349b66f24c8b262528a4dedad6b8ce56ca2f238cb7157b4b51be5a782"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\commerce_knowledge.py",
+      "sha256": "58a8c674bdd289192067f47e9720246258ad9d28ea1300e2ec00dbeae3351143"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\commerce_knowledge_release.py",
+      "sha256": "5b2a5379e2f422846cd468812aa4a3a3eafa1c16e6f91dd92ba2697f2e4eca4c"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\test_metric_fact_guard.py",
+      "sha256": "dd2ccd0ded40481f6d164680f510977b9d8864a15f4c31e099547f98e62193aa"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\test_commerce_knowledge_v2.py",
+      "sha256": "b5b1b407f939ccee26a4b86f01b9e6c6ad759f225950ec4cc9c09595a9754725"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\scripts\\rv_r3.py",
+      "sha256": "ee8a1b1150ab696050fde1c766c6688ed0dd6264c10326db4f8f2a9d445bdbf0"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\scripts\\verify_freeze_r3.py",
+      "sha256": "a7c273ab5a21243dfb862010edae90be64f3365b80f02b4595a1120f34127888"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\scripts\\fingerprints_r3.py",
+      "sha256": "c069981dc30d03e1942593868becb54c7a59f316c185c848029df357219190c7"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\scripts\\write_review_r3.py",
+      "sha256": "bdb6da13fedcfce85a66bf6c045f9bcd71fd67ff2182281cdbff62d72d27e7a0"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\scripts\\author_copy\\r3_testkit.py",
+      "sha256": "e3efa69b6094f11d1153dd9c824ee2a69b4f9f646e28f0b1439c68829aa528fe"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\scripts\\author_copy\\test_bundle_entry_isolation.py",
+      "sha256": "8d06394fb1b7adc53dcd53595f30637a648a53dce79a924d1a36f2a7723387c6"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\scripts\\author_copy\\test_metric_entry_assembly.py",
+      "sha256": "d8263bf75ac2e2180096c451000de43255bd761c6c0d470dbcf7e3a47aa74902"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\verify_freeze_r3.json",
+      "sha256": "ffa3273488b8b2b81c67467da87ff4015be8ba5326af385655efac31de0a61eb"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\post_freeze\\verify_freeze_r3.json",
+      "sha256": "ffa3273488b8b2b81c67467da87ff4015be8ba5326af385655efac31de0a61eb"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\source_diff_r2_r3.patch",
+      "sha256": "27a011fa2d29e436457da578d29a82c3dd8730fb85a694867d55533069818c0d"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\author\\author_r3_copies.log",
+      "sha256": "c9ea83a897c45601308e41c23a8c6053680190d32de3f93e665cc21dc5d6c600"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\author\\cold_concurrent.json",
+      "sha256": "42dd3d2c87a6085627a4cde96ecbde920ec48a1b298def38c8f309b570c318d1"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\author\\cold_kb514_real_turn.json",
+      "sha256": "01522816331d5ca6e556ce731b139e00483eeaaeed3a3cad0ae46f712b3b77c8"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\author\\cold_legacy_real_turn.json",
+      "sha256": "f56d7d442a966460967d96d4e201045f4af659194029ebf72b597e5c7bf3dbda"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\author\\cold_tool_mixed.json",
+      "sha256": "d1e5203a4067f5ec60ad83d6b568247bff32327942b6b05af305a18c79e49dcc"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\author\\cold_tool_single_shot.json",
+      "sha256": "cd13fb02fe859d5ba2e4f5e2df37c3aa71f3f426b7dc46db14395d3b62a3dea7"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\author\\cold_tool_supervisor.json",
+      "sha256": "b96d08c769982d43fbc7cb06bb94c7ecb63c3ca8438a74a2d19ba56bd777b035"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\author\\cold_unexpected_transport.json",
+      "sha256": "1bc75fd52d206cf2e2c8af68cff6e3a4194fa098e82ea3c7253e64a50b2887d7"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\runs\\legacy.json",
+      "sha256": "436cb3333023f012f2687de482dda1eefaaa28a0a713b9f16b37d2aaf5df539a"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\runs\\kb514.json",
+      "sha256": "87c07d376b35aa835e24fc0e51aace041194f81b3fd00e72128183a652bd2bd9"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\runs\\concurrent.json",
+      "sha256": "36a1036eb6901d3b296832c78ae3c8153d03e7e7296bb9f05e180d340b353879"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\runs\\single_shot.json",
+      "sha256": "ab5bfcfecd4105daa4beee2a8cf5108c06792fe8854d2442a1bb5185115d0d7c"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\runs\\mixed.json",
+      "sha256": "804ff067123d39a6cba0497b4ddf8942a283ec543cf1c43805704dc75e3e8a0a"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\runs\\supervisor.json",
+      "sha256": "5917e09f253175a31e6276f8a65682ca6de7915b808ff9dd129bcf6f6a81bf79"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\runs\\unexpected.json",
+      "sha256": "eedeae54c30048b1bd962bb4b0ff111f407229667d0e28bbeb75f6e3e5f4f6f4"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\runs\\combined.json",
+      "sha256": "538354ba5f4cbd73791babbe0d51c4000a74947c067b9a64e126a8da0bba00ae"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\out\\runs\\numeric_entry.json",
+      "sha256": "b4032171bf576fbf423ea388dc0e7fba688aa930cf81c5430c14f52d48a80743"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r3\\review.md",
+      "sha256": "465b8eb2d79710c8184c54b26fec21d1cd7f8f09a20dcd6f8d3d0bfbe294f8b8"
+    }
+  ]
+}

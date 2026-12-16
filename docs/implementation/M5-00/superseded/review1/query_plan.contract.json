@@ -1,0 +1,53 @@
+{
+  "$id": "commerce_m5/query_plan@1",
+  "contract_version": "1.0.0",
+  "record_type": "M5-00 受控 QueryPlan 契约（严格白名单；缺参澄清/超范围拒绝/cohort 与 raw 证据分离）",
+  "description": "用户自然语言经 Planner 产出的唯一可执行计划形态。D07 catalog 12 键走 monthly_ops 快捷路由；frozen cases/relevant labels 仅评测回归，绝不作为用户路由或路由期望。metrics/月份/州/品类全部白名单；不在白名单=unsupported 明确拒绝，不编造。",
+  "type": "object",
+  "required": ["contract", "plan_id", "chain", "intent", "question_raw", "status", "params", "evidence_policy"],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {"const": "commerce_m5/query_plan@1"},
+    "plan_id": {"type": "string", "pattern": "^qp_[0-9a-f]{12}$"},
+    "chain": {"enum": ["monthly_ops", "logistics_bad_review"]},
+    "intent": {"description": "chain=monthly_ops → D07 intent 白名单；chain=logistics_bad_review → logistics_late_vs_on_time_bad_review；clarify/unsupported 为非执行终态", "enum": ["month_pair_compare", "month_overview", "late_rate_month", "category_top", "category_share_sum", "category_named", "category_diagnostic_allstatus", "grain_discipline", "logistics_late_vs_on_time_bad_review", "clarify", "unsupported"]},
+    "question_raw": {"type": "string", "maxLength": 500},
+    "status": {"enum": ["ok", "clarify", "unsupported"]},
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "d07_question_key": {"description": "monthly_ops 快捷路由键（D07 catalog 实际 12 键）", "enum": ["compare_2018_06_07", "why_2018_08_not_comparable", "month_overview_2018_06", "late_rate_2017_11", "category_top10", "grain_orders_vs_logistics_view", "sparse_month_2016_09", "missing_month_2016_11_mom", "untranslated_and_unknown", "category_totals_m11", "category_ranking_diagnostic", "compare_2018_05_06"]},
+        "months": {"type": "array", "items": {"type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"}, "minItems": 1, "maxItems": 2},
+        "states": {"type": "array", "items": {"type": "string", "pattern": "^[A-Z]{2}$"}, "minItems": 1, "maxItems": 10},
+        "categories": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9_]{1,64}$"}, "minItems": 1, "maxItems": 8},
+        "metrics_monthly": {"description": "月度链指标白名单（D07 受控口径，非任意指标）", "items": {"enum": ["revenue_month", "orders_month", "aov_month", "category_share", "late_rate_month"]}, "type": "array", "maxItems": 8},
+        "metrics_logistics": {"description": "物流差评链指标白名单（订单级 D04 口径 + 覆盖分列）", "items": {"enum": ["bad_review_rate_m16_d04", "rated_orders", "unrated_orders", "late_orders_full", "on_time_orders_full", "coverage_indexed_over_total"]}, "type": "array", "maxItems": 8},
+        "compare": {"type": "object", "required": ["group_a", "group_b"], "additionalProperties": false, "properties": {"group_a": {"type": "object", "additionalProperties": false, "properties": {"logistics": {"const": "late"}}}, "group_b": {"type": "object", "additionalProperties": false, "properties": {"logistics": {"const": "on_time"}}}}},
+        "needs_reviews": {"type": "boolean"},
+        "window": {"type": "object", "additionalProperties": false, "properties": {"start": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}, "end_exclusive": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}}}
+      }
+    },
+    "clarifications": {"type": "array", "items": {"type": "object", "required": ["code", "message"], "additionalProperties": false, "properties": {"code": {"enum": ["MISSING_MONTH", "AMBIGUOUS_METRIC", "AMBIGUOUS_GROUP", "MISSING_COMPARE_GROUP"]}, "message": {"type": "string", "maxLength": 300}}}},
+    "rejected_reason": {"enum": [null, "UNSUPPORTED_INTENT", "METRIC_NOT_AVAILABLE", "OUT_OF_SCOPE_FIELD", "PARAM_OUT_OF_WHITELIST", "FROZEN_LABEL_ROUTE_REFUSED"]},
+    "evidence_policy": {
+      "type": "object",
+      "required": ["statistics_cohort", "raw_evidence"],
+      "additionalProperties": false,
+      "properties": {
+        "statistics_cohort": {"const": "全量当前 Doris delivered_valid cohort（is_delivered=1，含 M13 日期排除并分列）；订单级 D04 代表评分 rep_review_score_d04；raw score_band/other 不参与订单统计口径"},
+        "raw_evidence": {"const": "评论证据仅取已核 800 评论索引（NB01 六重校验；raw review_score 仅过滤证据面）；覆盖率=已索引候选/全量候选（含空正文）分列"}
+      }
+    }
+  },
+  "x-if-then": [
+    {"if": {"status": "ok"}, "then_intent_not_in": ["clarify", "unsupported"], "then_required_absent": ["rejected_reason"]},
+    {"if": {"status": "clarify"}, "then_required": ["clarifications"], "then_intent_may_be": ["clarify"]},
+    {"if": {"status": "unsupported"}, "then_required": ["rejected_reason"], "then_intent_may_be": ["unsupported"]}
+  ],
+  "x-chain-rules": [
+    "chain=monthly_ops → intent ∈ D07 白名单 8 intent；params.d07_question_key 或 months 必备",
+    "chain=logistics_bad_review → intent=logistics_late_vs_on_time_bad_review；params.compare 必备（late vs on_time 成对）；needs_reviews=true",
+    "metrics_logistics 只允许订单级 D04 口径指标 + 覆盖；raw 评分带过滤证据面分离在 evidence_policy"
+  ]
+}

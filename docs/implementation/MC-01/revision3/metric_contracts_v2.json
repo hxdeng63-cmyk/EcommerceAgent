@@ -1,0 +1,1223 @@
+{
+ "artifact": "metric_contracts",
+ "schema_version": "mc01-contract-v2",
+ "generated_from": {
+  "schema_probe": "Temp/mc_author/MC-01/schema_probe.json",
+  "candidate_db": "commerce_dw_cand_g514423729791",
+  "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0"
+ },
+ "defaults": {
+  "unit_money": "BRL",
+  "storage": "不预舍入；展示层 2 位",
+  "zero_denominator": "NULL(NULLIF)",
+  "empty_set_sum": "returns_0",
+  "window_convention": "[start,end)",
+  "month_attribution_default": "order_purchase_timestamp 自然月",
+  "nonadditivity_default": "比率/占比/COUNT(DISTINCT) 跨分组一律不可加",
+  "null_rule": "业务语义缺失不删除不虚构（grain_conventions）"
+ },
+ "relations": {
+  "rel_order": {
+   "table": "commerce_dw_cand_g514423729791.dwd_fact_order",
+   "availability": "REAL",
+   "columns": {
+    "order_id": "varchar(64)",
+    "customer_id": "varchar(64)",
+    "order_status": "varchar(32)",
+    "order_purchase_timestamp": "datetime",
+    "order_delivered_customer_date": "datetime",
+    "order_estimated_delivery_date": "date",
+    "item_amount_sum": "decimal(38,8)",
+    "freight_amount_sum": "decimal(38,8)",
+    "payment_amount_sum": "decimal(38,8)",
+    "item_rows": "int",
+    "payment_rows": "int",
+    "review_rows": "int",
+    "rep_review_score": "double",
+    "rep_review_score_max": "double",
+    "has_items": "tinyint",
+    "has_payments": "tinyint",
+    "has_reviews": "tinyint",
+    "quality_flags": "varchar(128)",
+    "late_flag": "tinyint",
+    "delivery_duration_days": "int",
+    "m13_excluded_reason": "varchar(32)"
+   }
+  },
+  "rel_item": {
+   "table": "commerce_dw_cand_g514423729791.dwd_fact_order_item",
+   "availability": "REAL",
+   "columns": {
+    "order_id": "varchar(64)",
+    "order_item_id": "int",
+    "product_id": "varchar(64)",
+    "seller_id": "varchar(64)",
+    "shipping_limit_date": "datetime",
+    "price": "decimal(10,2)",
+    "freight_value": "decimal(10,2)",
+    "price_valid": "tinyint",
+    "source_file": "varchar(128)",
+    "source_row_no": "int",
+    "batch_id": "varchar(32)"
+   }
+  },
+  "rel_payment": {
+   "table": "commerce_dw_cand_g514423729791.dwd_fact_payment",
+   "availability": "REAL",
+   "columns": {
+    "order_id": "varchar(64)",
+    "payment_sequential": "int",
+    "payment_type": "varchar(32)",
+    "payment_installments": "int",
+    "payment_value": "decimal(10,2)",
+    "payment_value_valid": "tinyint",
+    "source_file": "varchar(64)",
+    "source_row_no": "int",
+    "batch_id": "varchar(32)"
+   }
+  },
+  "rel_review": {
+   "table": "commerce_dw_cand_g514423729791.dwd_fact_review",
+   "availability": "REAL",
+   "columns": {
+    "review_key": "varchar(64)",
+    "review_id": "varchar(64)",
+    "order_id": "varchar(64)",
+    "review_score": "int",
+    "review_comment_title": "varchar(255)",
+    "review_comment_message": "text",
+    "review_creation_date": "datetime",
+    "review_answer_timestamp": "datetime",
+    "score_valid": "tinyint",
+    "source_file": "varchar(64)",
+    "source_row_no": "int",
+    "batch_id": "varchar(32)"
+   }
+  },
+  "rel_customer": {
+   "table": "commerce_dw_cand_g514423729791.dim_customer",
+   "availability": "REAL",
+   "columns": {
+    "customer_id": "varchar(64)",
+    "customer_unique_id": "varchar(64)",
+    "customer_zip_code_prefix": "varchar(16)",
+    "customer_city": "varchar(128)",
+    "customer_state": "varchar(8)"
+   }
+  },
+  "rel_product": {
+   "table": "commerce_dw_cand_g514423729791.dim_product",
+   "availability": "REAL",
+   "columns": {
+    "product_id": "varchar(64)",
+    "product_category_name": "varchar(64)",
+    "dim_missing_flag": "tinyint"
+   }
+  },
+  "rel_bridge_cat": {
+   "table": "commerce_dw_cand_g514423729791.bridge_order_category",
+   "availability": "REAL",
+   "columns": {
+    "order_id": "varchar(64)",
+    "category": "varchar(64)",
+    "translated_flag": "tinyint",
+    "item_amount": "decimal(38,8)",
+    "item_rows": "int"
+   }
+  },
+  "rel_review_theme": {
+   "table": "commerce_dw_cand_g514423729791.dwd_fact_review_theme",
+   "availability": "FUTURE_SCHEMA",
+   "proposed_columns": {
+    "review_key": "varchar(64)",
+    "theme": "varchar(64)",
+    "source": "varchar(32)",
+    "confidence": "tinyint",
+    "valid": "tinyint"
+   },
+   "proposed_primary_key": [
+    "review_key",
+    "theme"
+   ],
+   "note": "拟建事实表——列型为设计值非现有 schema；建设须 root 另批"
+  }
+ },
+ "contracts": {
+  "M03": {
+   "spec_code": "M03",
+   "metric_id_draft": "m03_goods_unit_sales_delivered",
+   "name_zh": "商品销量",
+   "source_relations": [
+    {
+     "relation_id": "rel_item",
+     "alias": "i",
+     "role": "grain"
+    },
+    {
+     "relation_id": "rel_order",
+     "alias": "o",
+     "role": "population"
+    }
+   ],
+   "joins": [
+    {
+     "left": "i.order_id",
+     "right": "o.order_id",
+     "cardinality": "N:1",
+     "purpose": "population_filter"
+    }
+   ],
+   "aggregation": {
+    "function": "COUNT",
+    "grain": "item_row",
+    "distinct_key": null
+   },
+   "population": {
+    "predicates": [
+     "o.order_status = 'delivered'",
+     "o.has_items = 1"
+    ]
+   },
+   "date_attribution": {
+    "field": "o.order_purchase_timestamp",
+    "convention": "[start,end)",
+    "default": "full_range",
+    "param": "window"
+   },
+   "validity": {
+    "row": "i.price_valid = 1"
+   },
+   "unit": "units",
+   "zero_denominator": "not_applicable",
+   "empty_set": "returns_0",
+   "parameters": [],
+   "supported_dimensions": {
+    "month": {
+     "via": "o.order_purchase_timestamp",
+     "join_cardinality": "none(order 自有列)",
+     "additive": true
+    },
+    "category": {
+     "via": "i.product_id -> rel_product.product_id",
+     "join_cardinality": "1:1(明细→品类)",
+     "additive": true,
+     "note": "明细粒归属；每明细行恰一品类"
+    },
+    "seller": {
+     "via": "i.seller_id",
+     "join_cardinality": "none(明细自有列)",
+     "additive": true
+    },
+    "customer_state": {
+     "via": "o.customer_id -> rel_customer.customer_id",
+     "join_cardinality": "N:1(订单→客户)",
+     "additive": true,
+     "note": "订单粒归属订单客户州"
+    }
+   },
+   "unsupported_dimensions": [],
+   "non_additive_dimensions": [],
+   "canonical_sql": {
+    "map": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+    "keys": [
+     "M03_main",
+     "M03_fanout_guard_v2"
+    ],
+    "main_value_revision2": "全窗 110197；2017-06 3489"
+   },
+   "notes": "item_count≡每有效明细行 1 件（Olist 无数量列，§7.1 明细行数语义）"
+  },
+  "M05": {
+   "spec_code": "M05",
+   "metric_id_draft": "m05_payment_value_sum",
+   "name_zh": "支付记录金额",
+   "source_relations": [
+    {
+     "relation_id": "rel_payment",
+     "alias": "p",
+     "role": "grain"
+    },
+    {
+     "relation_id": "rel_order",
+     "alias": "o",
+     "role": "population"
+    }
+   ],
+   "joins": [
+    {
+     "left": "p.order_id",
+     "right": "o.order_id",
+     "cardinality": "N:1",
+     "purpose": "status_scope_filter"
+    }
+   ],
+   "aggregation": {
+    "function": "SUM",
+    "argument": "p.payment_value",
+    "grain": "payment_row",
+    "distinct_key": null
+   },
+   "population": {
+    "predicates": [
+     "p.payment_value_valid = 1",
+     "status_scope=delivered → o.order_status = 'delivered'"
+    ]
+   },
+   "date_attribution": {
+    "field": "o.order_purchase_timestamp",
+    "convention": "[start,end)",
+    "default": "full_range",
+    "param": "window"
+   },
+   "validity": {
+    "row": "p.payment_value_valid = 1"
+   },
+   "unit": "BRL",
+   "zero_denominator": "not_applicable",
+   "empty_set": "returns_0",
+   "parameters": [
+    {
+     "name": "status_scope",
+     "enum": [
+      "delivered",
+      "all_status"
+     ],
+     "default": "delivered",
+     "semantics": {
+      "delivered": "JOIN rel_order 且 order_status='delivered'",
+      "all_status": "不 JOIN 状态过滤（全支付行）"
+     }
+    }
+   ],
+   "supported_dimensions": {
+    "month": {
+     "via": "p.order_id -> rel_order.order_id 后取 o.order_purchase_timestamp",
+     "join_cardinality": "N:1(支付→订单)",
+     "additive": true,
+     "dedup": "支付行粒保持（每支付行恰一订单，无重复计金额）"
+    },
+    "customer_state": {
+     "via": "p.order_id -> rel_order -> o.customer_id -> rel_customer",
+     "join_cardinality": "N:1(支付→订单→客户)",
+     "additive": true
+    }
+   },
+   "unsupported_dimensions": [
+    {
+     "dimension": "category",
+     "reason": "支付行无明细/品类归属——join 订单→明细/桥将按行扇出重复金额，且无已批分摊规则；未重新定义为『关联品类支付额』"
+    },
+    {
+     "dimension": "seller",
+     "reason": "同 category：无支付→商家归属与分摊口径"
+    }
+   ],
+   "non_additive_dimensions": [],
+   "canonical_sql": {
+    "map": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+    "keys": [
+     "M05_main",
+     "M05_neg_fanout",
+     "guards_delivered_scope"
+    ],
+    "main_value_revision2": "delivered=15422461.77；all_status=16008872.12"
+   },
+   "notes": "护栏逐数字标总体：voucher delivered 5493/3679、all_status 5775/3866；pay_rows==Σpayment_rows"
+  },
+  "M06": {
+   "spec_code": "M06",
+   "metric_id_draft": "m06_freight_amount_delivered",
+   "name_zh": "运费金额",
+   "source_relations": [
+    {
+     "relation_id": "rel_order",
+     "alias": "o",
+     "role": "grain_primary"
+    },
+    {
+     "relation_id": "rel_item",
+     "alias": "i",
+     "role": "grain_item_caliber"
+    },
+    {
+     "relation_id": "rel_product",
+     "alias": "pr",
+     "role": "item_dimension"
+    }
+   ],
+   "joins": [
+    {
+     "left": "i.order_id",
+     "right": "o.order_id",
+     "cardinality": "N:1",
+     "purpose": "population_filter(item口径)"
+    },
+    {
+     "left": "i.product_id",
+     "right": "pr.product_id",
+     "cardinality": "N:1",
+     "purpose": "category维度(明细粒)"
+    }
+   ],
+   "aggregation": {
+    "function": "SUM",
+    "calibers": {
+     "order_freight": {
+      "argument": "o.freight_amount_sum",
+      "grain": "order_row"
+     },
+     "item_freight": {
+      "argument": "i.freight_value",
+      "grain": "item_row"
+     }
+    },
+    "distinct_key": null,
+    "caliber_invariant": "两口径总量实测相等 2198275.64"
+   },
+   "population": {
+    "predicates": [
+     "o.order_status = 'delivered'",
+     "o.has_items = 1"
+    ]
+   },
+   "date_attribution": {
+    "field": "o.order_purchase_timestamp",
+    "convention": "[start,end)",
+    "default": "full_range",
+    "param": "window"
+   },
+   "validity": {
+    "row": "item口径沿用 price_valid 行集；order口径 has_items=1"
+   },
+   "unit": "BRL",
+   "zero_denominator": "not_applicable",
+   "empty_set": "returns_0",
+   "parameters": [
+    {
+     "name": "freight_caliber",
+     "enum": [
+      "order_freight",
+      "item_freight"
+     ],
+     "default": "order_freight"
+    }
+   ],
+   "supported_dimensions": {
+    "month": {
+     "via": "o.order_purchase_timestamp",
+     "join_cardinality": "none(order 自有列)",
+     "additive": true
+    },
+    "customer_state": {
+     "via": "o.customer_id -> rel_customer.customer_id",
+     "join_cardinality": "N:1(订单→客户)",
+     "additive": true,
+     "note": "订单粒归属订单客户州"
+    },
+    "category": {
+     "via": "i.product_id -> rel_product.product_id",
+     "join_cardinality": "1:1(明细→品类)",
+     "additive": true,
+     "note": "明细粒运费归属（i.freight_value）——禁止 order 口径接品类桥（N:M 复制）",
+     "requires_caliber": "item_freight"
+    },
+    "seller": {
+     "via": "i.seller_id",
+     "join_cardinality": "none(明细自有列)",
+     "additive": true,
+     "requires_caliber": "item_freight"
+    }
+   },
+   "unsupported_dimensions": [],
+   "non_additive_dimensions": [],
+   "canonical_sql": {
+    "map": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+    "keys": [
+     "M06_main",
+     "M06_neg_empty_window"
+    ],
+    "main_value_revision2": "2198275.64（双口径相等）"
+   },
+   "notes": "维度按口径切换：category/seller 仅 item_freight 口径支持"
+  },
+  "M07": {
+   "spec_code": "M07",
+   "metric_id_draft": "m07_order_cancel_rate",
+   "name_zh": "取消率",
+   "source_relations": [
+    {
+     "relation_id": "rel_order",
+     "alias": "o",
+     "role": "grain"
+    }
+   ],
+   "joins": [],
+   "aggregation": {
+    "function": "RATIO",
+    "numerator": "order_status='canceled'",
+    "denominator": "COUNT(*)",
+    "grain": "order_row",
+    "distinct_key": "order_id"
+   },
+   "population": {
+    "predicates": [
+     "无状态过滤（全部下单订单）"
+    ]
+   },
+   "date_attribution": {
+    "field": "o.order_purchase_timestamp",
+    "convention": "[start,end)",
+    "default": "full_range",
+    "param": "window"
+   },
+   "validity": {
+    "row": "无（全行有效）"
+   },
+   "unit": "ratio",
+   "zero_denominator": "NULL(NULLIF)",
+   "empty_set": "returns_0_0",
+   "parameters": [],
+   "supported_dimensions": {
+    "month": {
+     "via": "o.order_purchase_timestamp",
+     "join_cardinality": "none(order 自有列)",
+     "additive": true
+    },
+    "customer_state": {
+     "via": "o.customer_id -> rel_customer.customer_id",
+     "join_cardinality": "N:1(订单→客户)",
+     "additive": true,
+     "note": "订单粒归属订单客户州"
+    }
+   },
+   "unsupported_dimensions": [
+    {
+     "dimension": "category",
+     "reason": "订单↔品类 N:M（bridge）——订单粒指标接桥将复制订单行（分子分母同膨胀的比率亦失真）；无归属设计"
+    },
+    {
+     "dimension": "seller",
+     "reason": "订单跨多商家（明细多 seller）——订单粒无单一归属"
+    }
+   ],
+   "non_additive_dimensions": [
+    "month(比率不可跨月平均)",
+    "customer_state"
+   ],
+   "canonical_sql": {
+    "map": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+    "keys": [
+     "M07_main",
+     "M07_neg_zero_denominator"
+    ],
+    "main_value_revision2": "2017-06 16/3245=0.004930662557781202"
+   },
+   "notes": "canceled-only 分子（unavailable 不入，原文明示）；状态值域白名单见 notes_v1"
+  },
+  "M08": {
+   "spec_code": "M08",
+   "metric_id_draft": "m08_observed_distinct_customers",
+   "name_zh": "观察期独立客户数",
+   "source_relations": [
+    {
+     "relation_id": "rel_order",
+     "alias": "o",
+     "role": "population"
+    },
+    {
+     "relation_id": "rel_customer",
+     "alias": "c",
+     "role": "identity_bridge"
+    }
+   ],
+   "joins": [
+    {
+     "left": "o.customer_id",
+     "right": "c.customer_id",
+     "cardinality": "N:1",
+     "purpose": "identity_dedup"
+    }
+   ],
+   "aggregation": {
+    "function": "COUNT_DISTINCT",
+    "argument": "c.customer_unique_id",
+    "grain": "customer_unique_id",
+    "distinct_key": "customer_unique_id"
+   },
+   "population": {
+    "predicates": [
+     "o.order_status = 'delivered'",
+     "o.has_items = 1"
+    ]
+   },
+   "date_attribution": {
+    "field": "o.order_purchase_timestamp",
+    "convention": "[start,end)",
+    "default": "full_range",
+    "param": "window"
+   },
+   "validity": {
+    "row": "has_items=1（订单侧）"
+   },
+   "unit": "customers",
+   "zero_denominator": "not_applicable",
+   "empty_set": "returns_0",
+   "parameters": [],
+   "supported_dimensions": {
+    "month": {
+     "via": "o.order_purchase_timestamp",
+     "join_cardinality": "none(order 自有列)",
+     "additive": true
+    },
+    "category": {
+     "via": "o -> bridge(rel_bridge_cat) 按组 COUNT(DISTINCT customer_unique_id)",
+     "join_cardinality": "N:M(订单↔品类)",
+     "additive": false,
+     "dedup_key": "customer_unique_id(组内)",
+     "note": "跨组重叠实证 Σ95789>93358；仅分组展示禁止求和"
+    },
+    "seller": {
+     "via": "o -> i.seller_id（明细粒入组）",
+     "join_cardinality": "N:M(订单↔品类)",
+     "additive": false,
+     "dedup_key": "customer_unique_id(组内)",
+     "note": "跨组重叠实证 Σ95789>93358；仅分组展示禁止求和"
+    }
+   },
+   "unsupported_dimensions": [
+    {
+     "dimension": "customer_state",
+     "reason": "customer_unique_id 跨多个 customer_id 可能多州——去重归属规则（首单/最近单州）未设计，deferred"
+    }
+   ],
+   "non_additive_dimensions": [
+    "category",
+    "seller",
+    "month(去重数不可跨组求和)"
+   ],
+   "canonical_sql": {
+    "map": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+    "keys": [
+     "M08_main",
+     "M08_nonadditive_final"
+    ],
+    "main_value_revision2": "全窗 93358；2017-06 3076"
+   },
+   "notes": "去重键必须 customer_unique_id（customer_id 每订单唯一不跨单归并）"
+  },
+  "M09": {
+   "spec_code": "M09",
+   "metric_id_draft": "m09_observed_repeat_purchase_rate",
+   "name_zh": "观察期复购率",
+   "source_relations": [
+    {
+     "relation_id": "rel_order",
+     "alias": "o",
+     "role": "population"
+    },
+    {
+     "relation_id": "rel_customer",
+     "alias": "c",
+     "role": "identity_bridge"
+    }
+   ],
+   "joins": [
+    {
+     "left": "o.customer_id",
+     "right": "c.customer_id",
+     "cardinality": "N:1",
+     "purpose": "identity_dedup"
+    }
+   ],
+   "aggregation": {
+    "function": "RATIO",
+    "numerator": "窗口内 COUNT(有效订单)>=2 的 customer_unique_id 数",
+    "denominator": "窗口内 COUNT(DISTINCT customer_unique_id)",
+    "grain": "customer_unique_id",
+    "distinct_key": "customer_unique_id"
+   },
+   "population": {
+    "predicates": [
+     "o.order_status = 'delivered'",
+     "o.has_items = 1"
+    ]
+   },
+   "date_attribution": {
+    "field": "o.order_purchase_timestamp",
+    "convention": "[start,end)",
+    "default": "full_range",
+    "param": "window"
+   },
+   "validity": {
+    "row": "has_items=1"
+   },
+   "unit": "ratio",
+   "zero_denominator": "NULL(NULLIF)",
+   "empty_set": "returns_0_0",
+   "parameters": [
+    {
+     "name": "window",
+     "required": true,
+     "type": "[start,end) 日期对",
+     "default": null
+    }
+   ],
+   "supported_dimensions": {
+    "month": {
+     "via": "o.order_purchase_timestamp",
+     "join_cardinality": "none(order 自有列)",
+     "additive": true
+    }
+   },
+   "unsupported_dimensions": [
+    {
+     "dimension": "customer_state",
+     "reason": "customer_unique_id 跨多个 customer_id 可能多州——去重归属规则（首单/最近单州）未设计，deferred"
+    }
+   ],
+   "non_additive_dimensions": [
+    "month(比率不可跨月平均)"
+   ],
+   "canonical_sql": {
+    "map": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+    "keys": [
+     "M09_main",
+     "M09_neg_empty_window"
+    ],
+    "main_value_revision2": "2017-06 58/3076=0.0188556566970091"
+   },
+   "notes": "窗口内口径（非生命周期留存）；window 必填参数"
+  },
+  "M12": {
+   "spec_code": "M12",
+   "metric_id_draft": "m12_avg_delivery_duration",
+   "name_zh": "平均配送时长",
+   "source_relations": [
+    {
+     "relation_id": "rel_order",
+     "alias": "o",
+     "role": "grain"
+    }
+   ],
+   "joins": [],
+   "aggregation": {
+    "function": "AVG",
+    "calibers": {
+     "ts_precise": {
+      "argument": "TIMESTAMPDIFF(SECOND, o.order_purchase_timestamp, o.order_delivered_customer_date)/86400.0"
+     },
+     "natural_day": {
+      "argument": "DATEDIFF(o.order_delivered_customer_date, o.order_purchase_timestamp)"
+     }
+    },
+    "grain": "order_row",
+    "distinct_key": "order_id",
+    "diagnostic_variant_excluded": "全状态宽总体预计算列 12.497336125046644(n=96476)——仅诊断非口径值"
+   },
+   "population": {
+    "predicates": [
+     "o.order_status = 'delivered'",
+     "o.order_delivered_customer_date IS NOT NULL",
+     "o.order_delivered_customer_date >= o.order_purchase_timestamp"
+    ],
+    "population_n": 96470
+   },
+   "date_attribution": {
+    "field": "o.order_purchase_timestamp",
+    "convention": "[start,end)",
+    "default": "full_range",
+    "param": "window"
+   },
+   "validity": {
+    "row": "两时间有效+非负时长"
+   },
+   "unit": "days(或 hours=days*24)",
+   "zero_denominator": "not_applicable",
+   "empty_set": "not_applicable",
+   "parameters": [
+    {
+     "name": "duration_caliber",
+     "enum": [
+      "ts_precise",
+      "natural_day"
+     ],
+     "default": "ts_precise"
+    }
+   ],
+   "supported_dimensions": {
+    "month": {
+     "via": "o.order_purchase_timestamp",
+     "join_cardinality": "none(order 自有列)",
+     "additive": true
+    },
+    "customer_state": {
+     "via": "o.customer_id -> rel_customer.customer_id",
+     "join_cardinality": "N:1(订单→客户)",
+     "additive": true,
+     "note": "订单粒归属订单客户州"
+    }
+   },
+   "unsupported_dimensions": [
+    {
+     "dimension": "category",
+     "reason": "订单↔品类 N:M（bridge）——订单粒指标接桥将复制订单行（分子分母同膨胀的比率亦失真）；无归属设计"
+    },
+    {
+     "dimension": "seller",
+     "reason": "订单跨多商家（明细多 seller）——订单粒无单一归属"
+    }
+   ],
+   "non_additive_dimensions": [
+    "month(均值不可跨组平均，需重聚合)"
+   ],
+   "canonical_sql": {
+    "map": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+    "keys": [
+     "M12_main",
+     "M12_three_populations"
+    ],
+    "main_value_revision2": "ts=12.558217098051976；natural_day=12.496848761272934；截断效应 0.061368336779042；总体效应 0.000487363773710"
+   },
+   "notes": "排除：null 日期 8、负时长 0；Decimal 完整精度分解在 targeted_verify.json"
+  },
+  "M14": {
+   "spec_code": "M14",
+   "metric_id_draft": "m14_ontime_delivery_rate",
+   "name_zh": "准时送达率（1−M13）",
+   "source_relations": [
+    {
+     "relation_id": "rel_order",
+     "alias": "o",
+     "role": "grain"
+    }
+   ],
+   "joins": [],
+   "aggregation": {
+    "function": "RATIO",
+    "numerator": "late_flag=0",
+    "denominator": "COUNT(*)",
+    "grain": "order_row",
+    "distinct_key": "order_id",
+    "computation": "复用 late_flag/m13_excluded_reason（与 M13 同分母同源）"
+   },
+   "population": {
+    "predicates": [
+     "o.order_status = 'delivered'",
+     "o.m13_excluded_reason IS NULL"
+    ],
+    "population_n": 96470
+   },
+   "date_attribution": {
+    "field": "o.order_purchase_timestamp",
+    "convention": "[start,end)",
+    "default": "full_range",
+    "param": "window"
+   },
+   "validity": {
+    "row": "两日期有效（m13 排除集外）"
+   },
+   "unit": "ratio",
+   "zero_denominator": "NULL(NULLIF)",
+   "empty_set": "returns_0_0",
+   "parameters": [],
+   "supported_dimensions": {
+    "month": {
+     "via": "o.order_purchase_timestamp",
+     "join_cardinality": "none(order 自有列)",
+     "additive": true
+    },
+    "customer_state": {
+     "via": "o.customer_id -> rel_customer.customer_id",
+     "join_cardinality": "N:1(订单→客户)",
+     "additive": true,
+     "note": "订单粒归属订单客户州"
+    }
+   },
+   "unsupported_dimensions": [
+    {
+     "dimension": "category",
+     "reason": "订单↔品类 N:M（bridge）——订单粒指标接桥将复制订单行（分子分母同膨胀的比率亦失真）；无归属设计"
+    },
+    {
+     "dimension": "seller",
+     "reason": "订单跨多商家（明细多 seller）——订单粒无单一归属"
+    }
+   ],
+   "non_additive_dimensions": [
+    "month",
+    "customer_state"
+   ],
+   "canonical_sql": {
+    "map": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+    "keys": [
+     "M14_main",
+     "M14_neg_complementarity"
+    ],
+    "main_value_revision2": "89936/96470=0.9322690992018244"
+   },
+   "notes": "互补恒等在任何单一分母基上成立；分母基（含/不含 8 排除）选择是口径关键"
+  },
+  "M17": {
+   "spec_code": "M17",
+   "metric_id_draft": "m17_review_record_bad_rate",
+   "name_zh": "评价记录差评率",
+   "source_relations": [
+    {
+     "relation_id": "rel_review",
+     "alias": "r",
+     "role": "grain"
+    }
+   ],
+   "joins": [],
+   "aggregation": {
+    "function": "RATIO",
+    "numerator": "r.review_score <= 2",
+    "denominator": "COUNT(*)",
+    "grain": "review_row",
+    "distinct_key": "review_key"
+   },
+   "population": {
+    "predicates": [
+     "r.score_valid = 1"
+    ]
+   },
+   "date_attribution": {
+    "field": "r.review_creation_date",
+    "convention": "[start,end)",
+    "default": "full_range",
+    "param": "window"
+   },
+   "validity": {
+    "row": "score_valid=1"
+   },
+   "unit": "ratio",
+   "zero_denominator": "NULL(NULLIF)",
+   "empty_set": "returns_0_0",
+   "parameters": [],
+   "supported_dimensions": {
+    "month": {
+     "via": "r.review_creation_date",
+     "join_cardinality": "none(评价自有列)",
+     "additive": true
+    },
+    "customer_state": {
+     "via": "r.order_id -> rel_order.customer_id -> rel_customer",
+     "join_cardinality": "N:1(评价→订单→客户)",
+     "additive": true
+    }
+   },
+   "unsupported_dimensions": [
+    {
+     "dimension": "category",
+     "reason": "评价→订单→品类 N:1→N:M——评价行被复制，无归属设计"
+    },
+    {
+     "dimension": "seller",
+     "reason": "同 category"
+    }
+   ],
+   "non_additive_dimensions": [
+    "month",
+    "customer_state"
+   ],
+   "canonical_sql": {
+    "map": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+    "keys": [
+     "M17_main",
+     "M17_neg_attribution"
+    ],
+    "main_value_revision2": "2017-06 452/3440=0.1313953488372093"
+   },
+   "notes": "提交日归属（与 M16 下单日差 190 行实证）；review_id 有重复禁作去重键"
+  },
+  "M18": {
+   "spec_code": "M18",
+   "metric_id_draft": "m18_payment_type_value_share",
+   "name_zh": "支付方式金额占比",
+   "source_relations": [
+    {
+     "relation_id": "rel_payment",
+     "alias": "p",
+     "role": "grain"
+    },
+    {
+     "relation_id": "rel_order",
+     "alias": "o",
+     "role": "population"
+    }
+   ],
+   "joins": [
+    {
+     "left": "p.order_id",
+     "right": "o.order_id",
+     "cardinality": "N:1",
+     "purpose": "status_scope_filter"
+    }
+   ],
+   "aggregation": {
+    "function": "SHARE",
+    "numerator": "SUM(p.payment_value) GROUP BY p.payment_type",
+    "denominator": "同口径总支付金额（分母不随 payment_type 分组/partition——展示筛选只作用于展示行）",
+    "grain": "payment_row",
+    "distinct_key": null,
+    "partition": "窗口+status_scope（非 payment_type）"
+   },
+   "population": {
+    "predicates": [
+     "p.payment_value_valid = 1",
+     "o.order_status = 'delivered'"
+    ]
+   },
+   "date_attribution": {
+    "field": "o.order_purchase_timestamp",
+    "convention": "[start,end)",
+    "default": "full_range",
+    "param": "window"
+   },
+   "validity": {
+    "row": "payment_value_valid=1"
+   },
+   "unit": "ratio",
+   "zero_denominator": "NULL(NULLIF)",
+   "empty_set": "returns_0_share",
+   "parameters": [
+    {
+     "name": "status_scope",
+     "enum": [
+      "delivered",
+      "all_status"
+     ],
+     "default": "delivered"
+    }
+   ],
+   "supported_dimensions": {
+    "month": {
+     "via": "p.order_id -> rel_order.order_id 后取 o.order_purchase_timestamp",
+     "join_cardinality": "N:1(支付→订单)",
+     "additive": true,
+     "dedup": "支付行粒保持（每支付行恰一订单，无重复计金额）"
+    },
+    "customer_state": {
+     "via": "p.order_id -> rel_order -> o.customer_id -> rel_customer",
+     "join_cardinality": "N:1(支付→订单→客户)",
+     "additive": true
+    },
+    "payment_type": {
+     "via": "p.payment_type（自有列，分组维）",
+     "join_cardinality": "none",
+     "additive": true,
+     "note": "支付粒度和=100%；订单级方式占比可重叠>100%（delivered 2182 单≥2 方式/all_status 2246）——两语义分列"
+    }
+   },
+   "unsupported_dimensions": [
+    {
+     "dimension": "category",
+     "reason": "支付行无明细/品类归属——join 订单→明细/桥将按行扇出重复金额，且无已批分摊规则；未重新定义为『关联品类支付额』"
+    },
+    {
+     "dimension": "seller",
+     "reason": "同 category：无支付→商家归属与分摊口径"
+    }
+   ],
+   "non_additive_dimensions": [
+    "month",
+    "customer_state",
+    "payment_type(比率)"
+   ],
+   "canonical_sql": {
+    "map": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+    "keys": [
+     "M18_main",
+     "M18_neg_overlap",
+     "guards_delivered_scope"
+    ],
+    "main_value_revision2": "cc 0.78464/boleto 0.17960/voucher 0.02224/debit 0.01351（delivered）"
+   },
+   "notes": "not_defined 3 行 0.00 BRL；重叠数字逐总体标注"
+  },
+  "M19": {
+   "spec_code": "M19",
+   "metric_id_draft": "m19_complaint_theme_share",
+   "name_zh": "投诉主题占比",
+   "source_relations": [
+    {
+     "relation_id": "rel_review_theme",
+     "alias": "t",
+     "role": "grain_future"
+    },
+    {
+     "relation_id": "rel_review",
+     "alias": "r",
+     "role": "text_eligibility"
+    }
+   ],
+   "joins": [
+    {
+     "left": "t.review_key",
+     "right": "r.review_key",
+     "cardinality": "N:1",
+     "purpose": "text_eligibility_join(拟建)"
+    }
+   ],
+   "aggregation": {
+    "function": "SHARE",
+    "numerator": "COUNT(DISTINCT t.review_key WHERE t.theme=<theme>)",
+    "denominator": "COUNT(DISTINCT t.review_key)（有效已分类文本；valid=1）",
+    "coverage_def": "已分类有效文本数 / 全部符合文本资格评价记录（r.score_valid=1 AND message 非空且 TRIM 非空白=M20 primary）——与占比分列",
+    "grain": "review_key×theme（多标签去重键 (review_key,theme)）",
+    "distinct_key": "review_key",
+    "sum_note": "多标签占比之和可>100%"
+   },
+   "population": {
+    "predicates": [
+     "t.valid = 1（拟建）"
+    ],
+    "availability": "FUTURE_UNAVAILABLE"
+   },
+   "date_attribution": {
+    "field": "r.review_creation_date",
+    "convention": "[start,end)",
+    "default": "full_range",
+    "param": "window"
+   },
+   "validity": {
+    "row": "t.valid=1（拟建）"
+   },
+   "unit": "ratio",
+   "zero_denominator": "NULL(NULLIF)",
+   "empty_set": "not_applicable_until_built",
+   "parameters": [
+    {
+     "name": "classification_source",
+     "enum": [
+      "rules_v1",
+      "human_gold"
+     ],
+     "default": null,
+     "semantics": {
+      "rules_v1": "受控规则集（versioned）",
+      "human_gold": "人工金标（与规则严格分列）"
+     }
+    }
+   ],
+   "supported_dimensions": {
+    "month": {
+     "via": "r.review_creation_date",
+     "join_cardinality": "none(评价自有列)",
+     "additive": true
+    }
+   },
+   "unsupported_dimensions": [
+    {
+     "dimension": "category",
+     "reason": "同 M17"
+    },
+    {
+     "dimension": "seller",
+     "reason": "同 M17"
+    }
+   ],
+   "non_additive_dimensions": [
+    "month"
+   ],
+   "canonical_sql": {
+    "map": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+    "keys": [],
+    "main_value_revision2": "NOT_EXECUTED_FUTURE_SCHEMA"
+   },
+   "notes": "受控 fixture 反例：R1{a,b}+R2{a}→a=100%、b=50%、和=150%>100%；d02 probe label=合成验收标签非分类；数据建设前置（另批）"
+  },
+  "M20": {
+   "spec_code": "M20",
+   "metric_id_draft": "m20_review_comment_coverage",
+   "name_zh": "评论覆盖率",
+   "source_relations": [
+    {
+     "relation_id": "rel_review",
+     "alias": "r",
+     "role": "grain"
+    }
+   ],
+   "joins": [],
+   "aggregation": {
+    "function": "RATIO",
+    "calibers": {
+     "body_text": {
+      "numerator": "r.review_comment_message IS NOT NULL AND TRIM(...)<>''",
+      "denominator": "COUNT(*)（score_valid=1）"
+     },
+     "any_text": {
+      "numerator": "body OR (title 非空且 TRIM 非空白)",
+      "denominator": "同上"
+     }
+    },
+    "grain": "review_row",
+    "distinct_key": "review_key"
+   },
+   "population": {
+    "predicates": [
+     "r.score_valid = 1"
+    ]
+   },
+   "date_attribution": {
+    "field": "r.review_creation_date",
+    "convention": "[start,end)",
+    "default": "full_range",
+    "param": "window"
+   },
+   "validity": {
+    "row": "score_valid=1"
+   },
+   "unit": "ratio",
+   "zero_denominator": "NULL(NULLIF)",
+   "empty_set": "returns_0_0",
+   "parameters": [
+    {
+     "name": "text_caliber",
+     "enum": [
+      "body_text",
+      "any_text"
+     ],
+     "default": "body_text"
+    }
+   ],
+   "supported_dimensions": {
+    "month": {
+     "via": "r.review_creation_date",
+     "join_cardinality": "none(评价自有列)",
+     "additive": true
+    },
+    "customer_state": {
+     "via": "r.order_id -> rel_order.customer_id -> rel_customer",
+     "join_cardinality": "N:1(评价→订单→客户)",
+     "additive": true
+    }
+   },
+   "unsupported_dimensions": [
+    {
+     "dimension": "category",
+     "reason": "同 M17"
+    },
+    {
+     "dimension": "seller",
+     "reason": "同 M17"
+    }
+   ],
+   "non_additive_dimensions": [
+    "month",
+    "customer_state"
+   ],
+   "canonical_sql": {
+    "map": "docs/implementation/MC-01/revision2/canonical_sql_map.json",
+    "keys": [
+     "M20_main",
+     "M20_neg_text_forms",
+     "M20_any_text_caliber"
+    ],
+    "main_value_revision2": "body_text 40968/99224；any_text 42697/99224"
+   },
+   "notes": "文本存在性判据≠DS02 语料资格≠索引覆盖率（800 不混入）；空白 9 TRIM 防御、仅标题 1729 仅入 any_text"
+  }
+ },
+ "notes": "说明文字仅在 notes/semantics 字段；机器标识符与枚举值满足 ^[a-z0-9_]+$。"
+}

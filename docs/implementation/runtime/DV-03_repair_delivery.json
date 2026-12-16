@@ -1,0 +1,8 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\n  \"ok\": true,\n  \"sessionId\": \"session-417bdda1-37df-4c0c-a0fb-7da141c99185\",\n  \"delivered\": true,\n  \"waitedSeconds\": 120,\n  \"done\": false,\n  \"mode\": \"attached\",\n  \"result\": \"诊断别名的具体格式：`` `internal`.<db>.`o`.`rep_review_score` AS `rep_review_score_dwd_max` ``。精确转换：当目标为候选对象且该候选对象的 `dwd_fact_order` 包含 `rep_review_score_max` 时，仅重写此别名表达式中的列引用 → `` `o`.`rep_review_score_max` AS `rep_review_score_dwd_max` ``。其他所有 `rep_review_score` 的出现均保持不变。我将实现一个 schema 检查转换（`DESCRIBE <target>.dwd_fact_order`）并添加一个定义文本断言。\\n\\n现在处理修复二（分类器）：使用 sqlglot（`sql_guard` 中已固定）实现 AST 规范化——将实时/计划/备份定义解析为 AST，剔除纯回显伪影（显式 `AS col` 自别名、表别名 presence... 实际上别名属于语义层面），并进行比较。Doris 的回显差异包括：显式自别名、表别名（`o`/`c`/`r` 在计划和回显中相同，因为计划文本源自回显）、`` `internal`.`db`. `` 限定符与纯限定符。我将规范化为：解析；移除冗余的 `AS same_name`；解析标识符限定符（剥离 `` `internal`. `` 和数据库名称→但数据库名称是语义上的目标！所以保留 db）并进行比较。我先检查一下 `sqlglot` 的可用性以及它在 Doris 方言下对这些定义的处理情况。\"\n}"
+    }
+  ]
+}

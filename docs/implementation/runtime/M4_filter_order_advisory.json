@@ -1,0 +1,93 @@
+{
+  "record_type": "M4-04 pre-research advisory: document_ids filter -> semantic ranking source-code evidence（建议；非审批、非实施、不预放行 M4-04）",
+  "advisory_id": "M4-filter-order-advisory-1",
+  "created_at": "2026-12-04T12:55+08:00",
+  "author_role": "辅助只读调研者（同附着会话续）；无检索调用、无凭据读取、无 Token 消耗 API；未动 M4-01 probe KB（2doc/3chunk）与老电商 13doc/217068chunk",
+  "non_claims": "不宣称索引已建、Recall 实测、G4 已过、M4-04 放行；真实验证由 04 主 pro 执行、不同 flash 审批",
+  "deployment_binding": {
+    "m4_01_report": "docs/implementation/M4-01/execution_report.json:274-279",
+    "image": "infiniflow/ragflow:nightly",
+    "repo_digest": "infiniflow/ragflow@sha256:7b19d2fa2327bd4e5d9a313b48ae3023fac8703d67592a4031d3979cda9551d5",
+    "container_version_file": "v1.0.0-484-g70ed4c95d",
+    "container": "docker-ragflow-cpu-1（本轮 docker image inspect + cat /ragflow/VERSION 实读一致）",
+    "full_commit": "70ed4c95d7eb4af7d893da7d340a4a02550a3b50",
+    "commit_parent": "b1b1c5bd7fd7d773672fb7a9e863b6d79b68c42e",
+    "commit_api": "https://api.github.com/repos/infiniflow/ragflow/commits/70ed4c95d7eb4af7d893da7d340a4a02550a3b50",
+    "server_form": "Go 服务端（/ragflow/bin/ragflow_server 二进制；容器无 Python api/ 源码树）——源码证据取官方仓库该 commit；docker exec 二进制 grep 仅诊断性观察（01 报告 NB-07 定位，execution_report.json:280-308）",
+    "es_backend": "elasticsearch:8.11.3（docker-es01-1）",
+    "honest_limit": "源码↔容器二进制等价性以 VERSION 短 hash + RepoDigest + 01 live 探针行为一致为绑定；未做可复现构建级证明"
+  },
+  "chain": [
+    {"step": "route", "file": "internal/router/router.go", "lines": "332,372", "fact": "POST /api/v1/retrieval → datasetsHandler.SearchDatasets；/datasets/search 同 handler"},
+    {"step": "handler", "file": "internal/handler/dataset.go", "lines": "1126,1155,1158-1159,1177,1325-1335", "fact": "默认 knn_top_k=1024、knn_num_candidates=2048；校验 knn_top_k∈[1,2048]、num_candidates∈[1,10000] 且≥knn_top_k；dataset_ids 必填非空"},
+    {"step": "service", "file": "internal/service/dataset/search.go", "lines": "28,110-112,243,247,248,265,308,312,330", "fact": "document_ids（nil 退 doc_ids）→ ListReadableDocumentIDs → includeDatasetProducts 默认 true → 空 docIDs 短路仅在 !includeDatasetProducts → retrievalReq.DocIDs=docIDs（include 时 =docIDs+datasetIDs，dataset 编译产物以 dataset_id 充 doc_id）；similarity_threshold 默认 0.2"},
+    {"step": "doc_resolution", "file": "internal/service/document_permission.go", "lines": "26-28", "fact": "ListReadableDocumentIDs：nil 候选列表=全部可读文档；非 nil 空列表=零匹配"},
+    {"step": "orchestration", "file": "internal/service/nlp/retrieval.go", "lines": "160-162,174,233,245", "fact": "maxRerankCandidates=1024 / maxKNNTopK=2048 / maxKNNNumCandidates=10000；page*page_size>rerank_candidates_count→报错；rerank 配置时仅 page=1"},
+    {"step": "filter_assembly", "file": "internal/service/nlp/retrieval.go", "lines": "1136-1143", "fact": "GetFilters：filters[kb_id]=KbIDs（terms）；len(DocIDs)>0 → filters[doc_id]=DocIDs（terms）"},
+    {"step": "engine_bool", "file": "internal/engine/elasticsearch/chunk.go", "lines": "1077,1104,1843-1861,1876", "fact": "buildBoolQueryFromCondition：kb_id terms + Filter map（含 doc_id）terms/term filter 子句"},
+    {"step": "engine_knn_prefilter", "file": "internal/engine/elasticsearch/chunk.go", "lines": "1185-1193,1207-1216", "fact": "kNN filter = cloneFilterSnapshot(boolQuery)（:1213）——ES8 近似 kNN 在 kb/doc 过滤范围内 ANN 取 k=knn_top_k；text 腿入同一 bool 的 must（:1151-1160）"},
+    {"step": "engine_pagination", "file": "internal/engine/elasticsearch/chunk.go", "lines": "1260-1282", "fact": "size=limit,from=offset（search_after 仅无 knn 深翻页路径）"},
+    {"step": "scoring_threshold_paging", "file": "internal/service/nlp/retrieval.go", "lines": "321-333,336-340,348-358", "fact": "postThreshold=similarity_threshold（vtw≤0 或 VectorOnly→0）；validIdx=score≥threshold；排序后在候选窗上切片 begin=(page-1)*page_size"},
+    {"step": "no_fallback", "file": "internal/service/nlp/retrieval.go", "lines": "949-986", "fact": "空结果重试为放宽 min_match=0.1/knn similarity=0.17（同一过滤内）；显式注释 'No filter-only fallback, deliberately'——无无过滤兜底"},
+    {"step": "rerank_not_configured", "file": "docs/implementation/M4-01/execution_report.json", "lines": "343-349,397-400", "fact": "本租户 rerank 未配置未执行——排序走 ES KNNScores + RerankWithKNN 本地融合"}
+  ],
+  "verdict": {
+    "server_side_prefilter": "proven_in_source",
+    "statement": "document_ids 以 terms filter 进入 ES 查询并直接挂进 knn.filter（chunk.go:1213）：候选在 kb/doc 过滤范围内生成，非全库 topK 后应用相交；M4-01 live 正反探针（execution_report.json:352-378）行为与源码语义一致",
+    "windows": "knn_top_k（kNN 范围内近邻数 1..2048）→ 引擎窗口 rerank_candidates_count（1..1024，须≥page*page_size）→ 最终 page_size（阈值过滤后切片）；语义排序在候选窗内完成"
+  },
+  "unproven": [
+    "引擎 kNN similarity 下限的精确默认推导（retrieval.go 中段未逐行核）",
+    "超大 doc_id 列表的 ES terms 子句上限（代码未见钳制；ES 默认 65536 terms，500-1000 doc 量级安全）",
+    "SearchDatasetsRequest json tag 逐一核对（document_ids/doc_ids 绑定由 01 live 行为作证）",
+    "metadata_condition：仅静态读码（search.go:114-126→ApplyMetaDataFilter 在 doc 解析阶段过滤 docIDs）；01 实测 inconclusive（execution_report.json:363-376）——review 级硬过滤仍不可依赖，04 用前须正反探针"
+  ],
+  "boundary_matrix": [
+    {"input": "document_ids 缺省", "static": "全部可读文档（全 dataset 语义检索）", "probe": "无需"},
+    {"input": "document_ids=[] 空列表", "static": "与缺省等价=全库范围（len==0→docIDs nil→nil=全部可读），不是空结果", "probe": "N3 实测确认；04 代码层禁止发送空列表"},
+    {"input": "含不存在/不可读 ID", "static": "过滤后仅剩可读子集", "probe": "N2"},
+    {"input": "全部无效 ID（默认 includeCompiledChunks）", "static": "DocIDs=[dataset_id…] → doc_id terms 仅匹配 dataset 编译产物 → 普通块零匹配（无 compile 产物的 KB=空）", "probe": "N2：断言绝非全库返回"},
+    {"input": "少候选/单 chunk", "static": "kNN 范围内全返回", "probe": "P2"},
+    {"input": "page*page_size>rerank_candidates_count", "static": "4xx（retrieval.go:233）", "probe": "B1"},
+    {"input": "knn_top_k>2048 或 num_candidates>10000", "static": "4xx", "probe": "B1"},
+    {"input": "rerank+page≠1", "static": "4xx（:245）；本租户未配置不触发", "probe": "不触发"}
+  ],
+  "request_skeleton_for_04": {
+    "endpoint": "POST /api/v1/retrieval",
+    "headers": "Content-Type: application/json；鉴权由 04 实测时以私有配置注入（不进 artifact）",
+    "body": {"question": "<探针查询>", "dataset_ids": ["<dataset_id>"], "document_ids": ["<doc_id>", "..."], "top_k": 8, "page": 1, "page_size": 8, "similarity_threshold": 0.2, "vector_similarity_weight": 0.3},
+    "omit": ["metadata_condition（未证明）", "rerank_id（未配置）"],
+    "notes": "top_k 为 knn_top_k 别名（1..2048）；返回后仍按 route A 复核 chunk 内容 review_key 归属 + Doris 映射；API200/返回子集不作'全局最相关'证明"
+  },
+  "sdk_026_pitfalls_from_01": [
+    "create_dataset 最小 payload {name,parse_type:1,parser_id:'naive',permission:'me',embedding_model}；avatar/description/chunk_method 被拒（101 extra inputs / 拒绝）",
+    "list_documents(name=…) 服务端误报 you don't own the document → 整表拉取本地过滤绕行",
+    "chunk.update meta_fields → ChunkUpdateError（白名单无该字段）",
+    "来源：docs/implementation/M4-01/execution_report.json:310-317"
+  ],
+  "required_tests_for_04": {
+    "scope": "在 04 自有业务小样索引上做；不动 M4-01 probe KB（2doc/3chunk）",
+    "cases": ["P1 正向：document_ids=[doc1] 仅 doc1（复验 01）", "N1 负向：[doc2] 排除 doc1（复验 01）", "N2 全无效 ID：断言空/仅 compile 产物、绝非全库", "N3 空列表：实测全库语义并禁用", "P2 少候选：单 chunk 候选返回 1、覆盖按候选范围报", "B1 窗口超限 4xx", "G4 反例：候选外高相似干扰（04 业务索引隔离小集构造，不扩 01 probe KB）"]
+  },
+  "container_reads": {
+    "commands": ["docker ps --format names/images/status", "docker image inspect infiniflow/ragflow:nightly --format RepoDigests/created", "docker exec docker-ragflow-cpu-1 cat /ragflow/VERSION", "docker exec ls /ragflow 及子目录（VERSION/bin/conf/deps/internal/web）"],
+    "excluded": "env/auth/业务文本/配置一律未读；二进制 grep 未重跑（沿用 01 报告诊断定位）"
+  },
+  "artifacts": {
+    "temp_dir": "Temp/m4_filter_order_research/official/",
+    "commit": "70ed4c95d7eb4af7d893da7d340a4a02550a3b50",
+    "files": [
+      {"path": "internal/router/router.go", "sha256": "BDE74385D80C8986D3D576AA3FF84E5CA6A140EEBB2AF98EAEE766E3D1500C36", "bytes": 35632},
+      {"path": "internal/handler/dataset.go", "sha256": "8E17E7E60D469296EDDA46EAA429F2C58BF937DE2F816FE0B3063EE1906E32DB", "bytes": 43570},
+      {"path": "internal/service/dataset/search.go", "sha256": "487AC0BAF1B1A7F0CEA396F64389E2A624AD0F1438109DC42DCA33D93E65A97A", "bytes": 16760},
+      {"path": "internal/service/document_permission.go", "sha256": "532B6BB84ACEB14474AA9A96F577E51178BE3B89AAEC94C5ED4569662843B614", "bytes": 1042},
+      {"path": "internal/service/nlp/retrieval.go", "sha256": "6EC3D327AC5143702D2E6A02B1205B978606CC6BC562CC54EA15DED776D34C2E", "bytes": 56690},
+      {"path": "internal/service/nlp/query_builder.go", "sha256": "2A48D1E18B7DA6E2417055C35D228B55ED3F70FF902080A52CBFB433EBB4139E", "bytes": 22039},
+      {"path": "internal/engine/elasticsearch/chunk.go", "sha256": "B828F5E75ABF146EC4BDD7E4852111D175973132F58CF1CE04F0C721E3638BAF", "bytes": 93016}
+    ],
+    "acquisition": "Invoke-WebRequest ← raw.githubusercontent.com/infiniflow/ragflow@70ed4c95d7eb4af7d893da7d340a4a02550a3b50（官方一手）；行号在本机副本 Select-String 实测"
+  },
+  "source_reports_cited": [
+    {"path": "docs/implementation/M4-01/execution_report.json", "lines": "274-317,343-378,380-428,430-434", "use": "版本/RepoDigest/SDK坑/filter粒度/routes/probe KB 边界"}
+  ]
+}

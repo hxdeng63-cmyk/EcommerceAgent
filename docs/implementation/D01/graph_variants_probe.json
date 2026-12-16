@@ -1,0 +1,29 @@
+{
+ "recorded_at": "2026-12-03T11:18:24+08:00",
+ "finding": "AsyncSqliteSaver(临时 db) + deepagents 中间件图组合挂起：20 分钟零 CPU、无 TCP、checkpoint WAL 无增长；同环境 MemorySaver 变体 53.7s 全图完成并产出 md；无 checkpointer 变体 50.4s 全图完成。",
+ "variants": [
+  {
+   "v": "V1 无 checkpointer",
+   "result": "OK 50.4s",
+   "nodes": [
+    "PatchToolCallsMiddleware.before_agent",
+    "model",
+    "TodoListMiddleware.after_model",
+    "tools",
+    "model",
+    "TodoListMiddleware.after_model"
+   ]
+  },
+  {
+   "v": "V2 MemorySaver",
+   "result": "OK 53.7s",
+   "nodes": "同上；probe.md 生成"
+  },
+  {
+   "v": "V0 AsyncSqliteSaver（初版 smoke）",
+   "result": "HANG 20min（进程终止）"
+  }
+ ],
+ "resolution_in_smoke": "按 root 授权以 MemorySaver 临时 checkpoint 受控替换；业务代码未改；该运行时互锁作为最小差异证据登记，由 root 排期",
+ "env": "%TEMP%/d01_venv_up（上游执行链锁安装环境）"
+}

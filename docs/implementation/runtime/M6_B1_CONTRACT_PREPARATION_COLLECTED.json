@@ -1,0 +1,49 @@
+{
+  "stage": "M6-B1/contract-preparation",
+  "authority": "root",
+  "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+  "producer_actual_closed_turn": 12,
+  "collection_only": true,
+  "planning_only": true,
+  "product_implemented": false,
+  "contract_approved": false,
+  "files": {
+    "docs/implementation/M6-B1/contract-draft/acceptance_cases.json": "ae64cb8574d53281e8122e8836b225de4bbb77b103cdad53ed700684c5b7caf8",
+    "docs/implementation/M6-B1/contract-draft/contracts.json": "8429b959e12b3a96ca4aa37a48b958729c48b18003220f7a5fb38d50808bde1d",
+    "docs/implementation/M6-B1/contract-draft/contracts.md": "20595a4d07c81a39fc8ea35f908c580516b94a6d0d82ca712a95fab616e02d2e",
+    "docs/implementation/M6-B1/contract-draft/evidence_manifest.json": "861f753c8e4f179e1117204c77dc25bc8ad25d4f919c6f432aea07649b5befc2",
+    "docs/implementation/M6-B1/contract-draft/sql_templates.sql": "88403907ab27b2ac251da81ce32a23ee34822aa5e8a10b1a6100fa62a6f22926"
+  },
+  "verified_property_cases": {
+    "rfm_segment": 15,
+    "customer_cohort_retention": 12,
+    "abc_product": 12,
+    "cross_tool": 4
+  },
+  "implementation_review": "Combine this draft, resolved rules, real SQL and code in the future B1 independent review; no separate document-only approval.",
+  "root_before_implementation_requirements": [
+    {
+      "id": "B1-ASOF-TIMESTAMP",
+      "issue": "Draft calls a DATE-level delivered_date <= as_of equivalent to the actual delivery timestamp cutoff; it can include deliveries later on the cutoff day.",
+      "required": "Choose one precise timestamp cutoff, use actual dwd_fact_order.order_delivered_customer_date at that precision and explicit < / <= convention consistent with observation cutoff; boundary tests midnight and later same day. Do not silently replace timestamp with DATE."
+    },
+    {
+      "id": "B1-LOOKBACK-WINDOW",
+      "issue": "Draft defines both start and lookback but describes the latter as [as_of-N, as_of), possibly preceding start.",
+      "required": "Define the effective start as an explicit intersection or reject inconsistent inputs; prove no order outside the declared requested window."
+    },
+    {
+      "id": "B1-EXACT-TIERS",
+      "issue": "Tertiles with same-value same-tier need an exact reproducible cut-point algorithm, ordering direction and tiny-population behavior.",
+      "required": "Bind an exact estimator/ranking rule and endpoint examples; preserve same values in same tier, lower R better and higher F/M better; no undefined model-selected thresholds."
+    },
+    {
+      "id": "B1-CONSERVATION-BASELINE",
+      "issue": "The signed global M01/M02 anchors do not by themselves prove as-of/customer-excluded analysis populations.",
+      "required": "Use independent control SQL with identical observation/purchase/customer/item predicates and explicit exclusion counts. Reuse global anchors only if those predicates really match; retain zero-amount orders via non-multiplying joins."
+    }
+  ],
+  "default_activation": false,
+  "local_release_approved": false,
+  "full_project_complete": false
+}

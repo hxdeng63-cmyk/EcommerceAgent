@@ -1,0 +1,295 @@
+{
+ "stage": "U2-02",
+ "stage_title": "CE-03品类贡献、用户月份范围与完整数字回复",
+ "record_type": "U2-02 execution report（非自审批；交原nativeFlash C独立复审）",
+ "executor_session": "session-a7d460d9-62d6-4549-9d35-bb2d7f264dbf",
+ "actual_execution_turn": 13,
+ "executor": {
+  "role": "支持B转U2-02记录实施者（原生DSH-pro）",
+  "session": "session-a7d460d9-62d6-4549-9d35-bb2d7f264dbf",
+  "actual_execution_turn": 13,
+  "prev_closed_turn": 12,
+  "self_approval": false,
+  "binding": "root派发精确授权五路径+新增只读投影helper+docs/implementation/U2-02/"
+ },
+ "authorization": "用户2026-12-10授权顺序U2-00→01→02→03；U2-01已C19 review2正式pass+root finish（五路径原字节归档u2_status）；本轮仅U2-02，不进U2-03",
+ "scope_compliance": {
+  "writes": [
+   "services/unified_runtime.py",
+   "services/unified_response.py",
+   "services/unified_fact_guard.py",
+   "agent/unified/catalog_ext.py",
+   "services/unified_report_projection.py(新增)",
+   "docs/implementation/U2-02/"
+  ],
+  "unauthorized_or_frozen_untouched": "monthly_analysis/Worker/Graph/Planner源/原SQL模板/645/contract/冻结cases/oracle/评分器/旧报告审批/已批U2-01报告零改动；api/unified_router.py未改（见root_request）",
+  "business_calls": "仅真实CE03×3+MT05/RT01回归轮（glm-5.4进程内透传+真实Doris，经自有8774实例）",
+  "services": "仅自有8774（先验空闲；三次启停均healthz+监听pid双实核；收尾stop确认pid gone/8774 free/8772 pid 6624不变）",
+  "env_dependency_git": 0
+ },
+ "implementation": {
+  "root_cause": "①用户单月品类问句在冻结目录无单月品类键→planner被迫选compare_2018_06_07双月执行；②_with_guard仅认executions[0]三总览列且元组急切求值avg_order_value→品类报告KeyError吞掉全部核心行→published+numbers_rows=0空数字",
+  "fix_summary": "目录受控扩展（同月参数收敛执行范围）+逐列FactRef构建修bug+品类投影helper（period/filter绑定/Decimal全量守恒/scope核对）+numeric_expected（数值面零核心行=verification_failed）+guard.core_numbers HTTP可见+FactRef.category身份字段",
+  "plan_scope": "category_month_2018_06经planner实际选择（3/3轮decision/plan实证），报告月份集={2018-06}——无7月执行、无事后删行；若planner仍选双月，投影scope_expanded=true如实标注且仅绑定请求月字段（不隐藏）",
+  "factref_binding": "m01总额=overview revenue行locator；m11品类amount/share=逐行locator；period/filters=请求月（fact_guard PERIOD/FILTER拒绝语义零放宽）；category为身份字段（非筛选键）",
+  "conservation": "Decimal全量65行求和==856077.86==month_total==overview revenue（exact_match=true，无TopN截断；如展示子集须补other分部）",
+  "budget_preserved": "TurnBudget/12总HTTP/角色配额/180s/预扣失败/许可/FIFO/去重/隔离——本轮仅改响应装配面，零预算/调度变更"
+ },
+ "checks": [
+  {
+   "check": "projection_mechanism_probe",
+   "result": "pass",
+   "detail": "20/20：P1真实双月报告请求月绑定+scope_expanded如实+Decimal守恒exact+June行Σ=856077.86；pair报告June refs被PERIOD_TAMPERED正确拒（绑定纪律实证）；P2单月报告refs全过验真(131)；N1请求月缺失/N2改数VALUE_TAMPERED/N3错SHA/N4错child/N5错期/N6多报filter键拒/N7截断守恒fail/N8缺列部分投影；P3 numeric_expected语义（数值面零行=verification_failed；knowledge面不误伤）",
+   "evidence": "probes/evidence/projection_result.json"
+  },
+  {
+   "check": "real_ce03_x3",
+   "result": "pass",
+   "detail": "原题经POST /api/unified/ask 3个独立conversation（glm-5.4+真实Doris）：plan d07_question_key=category_month_2018_06 3/3；报告月份={2018-06}无7月行；guard published numbers_rows=133；HTTP guard.core_numbers含m01=856077.86/health_beauty=106745.72/share dp4=0.1247且全部verification_ok；HTTP m11 BRL行65条Decimal全量和==856077.86；原冻结可满足判据status_succeeded/total_856077_86过",
+   "denominator": {
+    "attempted": 3,
+    "passed": 3,
+    "failed": 0
+   },
+   "evidence": "probes/evidence/real/ce03_run{1,2,3}.json"
+  },
+  {
+   "check": "mt05_clarify_regression",
+   "result": "pass",
+   "detail": "缺月T1 awaiting_clarification/task None；T2 clarify_followup合并真实succeeded；guard published（数值面收窄修正后不误伤）",
+   "evidence": "probes/evidence/real/mt05_regression.json"
+  },
+  {
+   "check": "rt01_overview_regression",
+   "result": "pass",
+   "detail": "三总览列路径在逐列重构后保持published+rows>=3+succeeded",
+   "evidence": "probes/evidence/real/rt01_regression.json"
+  },
+  {
+   "check": "u2_gate_baseline",
+   "result": "pass",
+   "detail": "python -X utf8 ops/dsh/u2_gate.py baseline → exit 0：{baseline: pass, protected_original_files: 645, u2_archived_files: 9}（stdout存probes/evidence/u2_gate_baseline_stdout.txt）"
+  },
+  {
+   "check": "persistence_tree",
+   "result": "pass",
+   "detail": "完整运行树持久保留output/unified/u2_ce03_20261210T165200/（77文件：plan/decision/report/SQLite/未来树逐件SHA入real_tree_manifest.json）；两次中间尝试树（T162806/T163300）原样保留为失败/修正历史，不删不择优"
+  }
+ ],
+ "known_scorer_gaps_reported_to_root": [
+  {
+   "frozen_check": "U1B-CE-03 parts_equal_total（money_sum_categories）",
+   "arithmetic": "walker对报告内所有含amount/total/revenue键的dict行求和：品类行携带month_total列（69行×856077.86）与pair delta表（amount_a/amount_b/month_total_a/b），任何含month_total的报告该口径Σ≠856077.86（原失败值120705943.60=69×(856077.86+867953.46)+2月amount和）——数学不可满足，非实现缺陷",
+   "disposition": "不改评分器；本阶段以Decimal全量守恒（投影conservation exact）+HTTP真实核心行验收；评分口径修订由root裁决"
+  },
+  {
+   "frozen_check": "U1B-CE-03 top_health_beauty（rate4=12.4692）",
+   "arithmetic": "报告share字段为小数形态0.1246916022；rate4比较无×100分支→报告不含12.4692叶子",
+   "disposition": "同源值已在HTTP核心行share dp4=0.1247（HALF_EVEN同源量化）；评分口径修订由root裁决"
+  }
+ ],
+ "root_request_additional_path": {
+  "path": "api/unified_router.py",
+  "line": "L96",
+  "reason": "现接口剥除guard_response键（U1-05载荷裁剪遗留），完整core_numbers结构化行（含category与逐行verification）已改由guard.core_numbers在本轮授权面内先行HTTP可见；若审查要求完整guard_response面（含sections/unavailable结构），需root追加该单行白名单授权",
+  "status": "未获授权前不改；本轮验收以guard.core_numbers+盘上报告双面证据"
+ },
+ "failures_and_repairs": [
+  {
+   "id": "R1",
+   "what": "首轮真实套件（T162806树，14行输出）：CE03 http_core_rows/conserved/top三项失败+MT05 t2_guard_rows失败——①guard_response被router剥除致HTTP无核心行；②数值面判定过宽（cohort/logistics面IndexError误标verification_failed）",
+   "fix": "数值面收窄+guard.core_numbers授权面内HTTP可见；MT05/RT01复跑转绿",
+   "result": "resolved（T162806树原样保留）"
+  },
+  {
+   "id": "R2",
+   "what": "二轮套件（T163300树）：HTTP行缺category身份（FactRef无该字段）",
+   "fix": "FactRef.category字段（fact_guard/response/projection三处授权面内）+runtime行携带",
+   "result": "resolved（T163300树原样保留）"
+  },
+  {
+   "id": "R3",
+   "what": "三轮套件（T165200树）：全部通过",
+   "result": "final"
+  }
+ ],
+ "denominator": {
+  "real_http_turns_attempted": 11,
+  "real_http_turns_succeeded": 11,
+  "ce03_conversations": 3,
+  "ce03_passed": 3,
+  "regressions": {
+   "mt05": "pass",
+   "rt01": "pass"
+  },
+  "suite_iterations": [
+   "T162806(部分失败如实保留)",
+   "T163300(部分失败如实保留)",
+   "T165200(final全过)"
+  ],
+  "retries_to_green_within_suite": 0
+ },
+ "score_semantics": {
+  "frozen_scorer_untouched": "score_u1_07.py=69c58d1b…零改动；CE-03四条原判据：两条可满足项已在HTTP+报告双面过，两条不可满足式以known_scorer_gaps算术证明交root",
+  "history_unchanged": "既有25/32+16/16=41/48、acceptance_pass=false历史不改；本阶段非正式48成绩，不进入score_summary",
+  "no_weakening": "fact_guard单位表增补为授权演进（BRL=品类贡献金额真实单位），period/filter/SHA/child拒绝语义零放宽；compose numeric_expected仅新增失败语义"
+ },
+ "changed_files": [
+  {
+   "path": "services/unified_runtime.py",
+   "sha256": "09a4888dc05fe5b6da68156498a1ca13f5d6209ea219d6c4fb117a00c4403dfd",
+   "kind": "production_source",
+   "evolution": {
+    "old_sha256": "b3ccb81d00286b551cfc6a74dd8e3c1165e390ea6cb6b0d55ec0be999b958a22",
+    "new_sha256": "09a4888dc05fe5b6da68156498a1ca13f5d6209ea219d6c4fb117a00c4403dfd",
+    "change": "_with_guard：①修复概览元组急切求值KeyError（缺avg_order_value列吞全部核心行）；②品类贡献投影接入（unified_report_projection，请求月绑定）；③数值面判定收窄（仅monthly概览revenue列/品类category+amount列；cohort/logistics面不误标verification_failed——MT05-T2回归暴露后修正）；④guard.core_numbers直接携带已验证核心行（HTTP真实值可见）；⑤解析失败仅数值面按提取失败处理"
+   }
+  },
+  {
+   "path": "services/unified_response.py",
+   "sha256": "83e3e8c99f1a8dbd3ada1e7c7b4f3121ae7aaab8fcdae4b7a7fd0832e2688b9f",
+   "kind": "production_source",
+   "evolution": {
+    "old_sha256": "3910c4d042cbc3af8e52848ddd4097f4b5489e926f966f2b19f3952bdd03eaa4",
+    "new_sha256": "83e3e8c99f1a8dbd3ada1e7c7b4f3121ae7aaab8fcdae4b7a7fd0832e2688b9f",
+    "change": "compose_response新增numeric_expected参数：数值型commerce报告面零已验证核心行→verification_failed（绝不空数字published）；verified_rows携带category；纯knowledge/research/澄清面（numeric_expected=False）不误伤"
+   }
+  },
+  {
+   "path": "services/unified_fact_guard.py",
+   "sha256": "8a5b6608e35b758dc123be250a8c68ae37f368d97365550ff0d2fbf34cf8e5bb",
+   "kind": "production_source",
+   "evolution": {
+    "old_sha256": "2b5488271135f7b642336eb399de59eb55e8b184fc47713b99215e876c8a8628",
+    "new_sha256": "8a5b6608e35b758dc123be250a8c68ae37f368d97365550ff0d2fbf34cf8e5bb",
+    "change": "①CANONICAL_UNITS[m11]增补BRL（品类贡献金额列单位；D07 ads_v_category_monthly_d07 amount列=M11贡献金额；share/ratio语义不变；改数/改期/改筛/错引用拒绝语义零放宽）；②FactRef新增category身份字段（报告行category列原值，非筛选键，不参与filters白名单校验）"
+   }
+  },
+  {
+   "path": "agent/unified/catalog_ext.py",
+   "sha256": "5ea0c8e1de13c5782c320ead7c6a92f9981a9ebb1233f05638aa3d2614595995",
+   "kind": "production_source",
+   "evolution": {
+    "old_sha256": "a50e6274dca9f38ca3ff74d460799c88f42a61861db0f77ee05a4e21519049e2",
+    "new_sha256": "5ea0c8e1de13c5782c320ead7c6a92f9981a9ebb1233f05638aa3d2614595995",
+    "change": "新增受控键category_month_2018_06（intent=month_pair_compare既有handler，params a=b=2018-06同月参数收敛执行范围——零新SQL、零7月执行、无事后删行；复用冻结SQL_MONTH_OVERVIEW/SQL_CATEGORY_MONTH经sql_guard/execute_approved）"
+   }
+  },
+  {
+   "path": "services/unified_report_projection.py",
+   "sha256": "36ae73c21aa29d1e74ac03b70a42f3cc84bf200e885d2bdd05904135575c4f5e",
+   "kind": "new_readonly_helper",
+   "change": "报告投影：品类行amount/share逐行FactRef（m11；period/filters=请求月；locator=真实execution/row/field路径；child/reportSHA绑定）+月总额m01+Decimal全量守恒（Σamount==month_total==overview revenue）+scope_expanded如实标注+请求月缺失提取失败"
+  },
+  {
+   "path": "services/unified_commerce_adapter.py",
+   "sha256": "e8ffd8922cb9b290bc05c725b4852e1588d6371ffd2c83251073f60e11127a5e",
+   "kind": "unchanged_authorized",
+   "note": "本轮零改动（e8ffd892…保持；C指纹覆盖）"
+  },
+  {
+   "path": "agent/unified/conversation.py",
+   "sha256": "f49213dd5ac8c639c259762df671ddaee0203d174f6bc44359d679abcb9d46f3",
+   "kind": "unchanged_prior_stage",
+   "note": "U2-01产物f49213dd…保持；本轮澄清门零触碰"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/probe_u2_02_projection.py",
+   "sha256": "7a0f9d64deec0e90811eb72895dccf6d59b2c5b5d11003ddb9b386d55f338cc1",
+   "kind": "new_probe"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/probe_u2_02_real_ce03.py",
+   "sha256": "26947564457f50e3db3b15b2e2b5532a1422db615bcee50d88acb9b0709eadf3",
+   "kind": "new_probe"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/evidence/projection_result.json",
+   "sha256": "631d1cc16996ee3bdf180d01a93e63c487c61eb385e81662d4c2838088f3e660",
+   "kind": "evidence"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/evidence/real/ce03_run1.json",
+   "sha256": "df1f6edf50c2db1d934271b74a12e3c335fb14bd609a49fe59457aeff2820b2c",
+   "kind": "evidence_real"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/evidence/real/ce03_run2.json",
+   "sha256": "73dbeac86274e656948c952e55e7be063688e52930a784d17f8fdb262ec80fdf",
+   "kind": "evidence_real"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/evidence/real/ce03_run3.json",
+   "sha256": "e8a4f9bc56e31a9a501fa005a64015fb8178091b2fa0a27da06746baad01e908",
+   "kind": "evidence_real"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/evidence/real/mt05_regression.json",
+   "sha256": "0d5f9b337f01a6f42821e64e75d14fb19c9f9c0fa72f3054ee24c31f6ecb3b4d",
+   "kind": "evidence_real"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/evidence/real/rt01_regression.json",
+   "sha256": "8324fac83bd20a87ce48cb7e8f6befe5e5180b509b375f7e67f916639a580ba2",
+   "kind": "evidence_real"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/evidence/real/summary.json",
+   "sha256": "260268d70b85ac13a4ebeeeb5503a6542387d6016375702433a98f3447729613",
+   "kind": "evidence_real"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/evidence/real_tree_manifest.json",
+   "sha256": "576860deb08d8a8dff661864a93fba9e69860cbaf8c488dba7a5a982f3d71e17",
+   "kind": "evidence_tree_index"
+  },
+  {
+   "path": "docs/implementation/U2-02/probes/evidence/u2_gate_baseline_stdout.txt",
+   "sha256": "589266c78850fa0f72f4c8b3b48469934c106dc754869694e8b7b9281db1b43f",
+   "kind": "evidence"
+  },
+  {
+   "path": "docs/implementation/U2-02/gen_report.py",
+   "sha256": "bf31e6c291d917e83dcdc5e3597022f79688f5989f3256f9b6c4b5cd57123c76",
+   "kind": "report_generator"
+  },
+  {
+   "path": "docs/implementation/U2-02/execution_report.json",
+   "sha256": null,
+   "self": true,
+   "kind": "current_report"
+  },
+  {
+   "path": "docs/implementation/U2-02/execution_report.md",
+   "sha256": null,
+   "self": true,
+   "kind": "current_report_pair"
+  }
+ ],
+ "fingerprints": {
+  "services/unified_runtime.py": "09a4888dc05fe5b6da68156498a1ca13f5d6209ea219d6c4fb117a00c4403dfd",
+  "services/unified_response.py": "83e3e8c99f1a8dbd3ada1e7c7b4f3121ae7aaab8fcdae4b7a7fd0832e2688b9f",
+  "services/unified_fact_guard.py": "8a5b6608e35b758dc123be250a8c68ae37f368d97365550ff0d2fbf34cf8e5bb",
+  "services/unified_report_projection.py": "36ae73c21aa29d1e74ac03b70a42f3cc84bf200e885d2bdd05904135575c4f5e",
+  "agent/unified/catalog_ext.py": "5ea0c8e1de13c5782c320ead7c6a92f9981a9ebb1233f05638aa3d2614595995",
+  "services/unified_commerce_adapter.py": "e8ffd8922cb9b290bc05c725b4852e1588d6371ffd2c83251073f60e11127a5e",
+  "agent/unified/conversation.py": "f49213dd5ac8c639c259762df671ddaee0203d174f6bc44359d679abcb9d46f3",
+  "agent/unified/context.py": "370d970719eb08a6f77a34b8ab7f4a4f523c879f50163e68f45f18b01b33a683",
+  "evaluation/unified/score_u1_07.py": "69c58d1b33fff90623218682e35fe343654b661fdc19927d45055467a2dd193a",
+  "evaluation/unified/cases/cases.json": "8fa0cedea3a71e642a630877172c9ff81d43622469d0fcc47fb5d6b76f5c3add",
+  "docs/implementation/runtime/u2_status.json": "6382e0941315789d612b54027ee65de74cbb05cb6b68b163b6597736e44c4ba5"
+ },
+ "evidence_tree": {
+  "persistent_root": "output/unified/u2_ce03_20261210T165200",
+  "retained_attempt_trees": [
+   "output/unified/u2_ce03_20261210T162806",
+   "output/unified/u2_ce03_20261210T163300"
+  ],
+  "manifest": "docs/implementation/U2-02/probes/evidence/real_tree_manifest.json",
+  "file_count": 77
+ },
+ "ready_for_review": true,
+ "ready_note": "全部changed_files实SHA绑定（self为路径字符串）；仅代表可送独立审查",
+ "next": "原nativeFlash C独立复审U2-02；通过后root方派U2-03",
+ "written_at_utc": "2026-12-10T08:40:39Z"
+}

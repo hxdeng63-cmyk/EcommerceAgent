@@ -1,0 +1,26 @@
+{
+ "artifact": "mc07a_plan",
+ "stage": "MC-07A",
+ "planning_only": true,
+ "implementation_started": false,
+ "companion_files": ["docs/implementation/MC-07A/plan.md", "docs/implementation/MC-07A/metric_wiring_matrix.json", "docs/implementation/MC-07A/source_ownership_proposal.json", "Temp/mc_author/MC-07A/readonly_probes.json"],
+ "entry_map": {
+  "legacy_8772": {"entry": "scripts/smoke/commerce_api_serve_cohort_v3.py", "impl": "services/commerce_production_v3.py", "role": "回退基线（不改不重启）", "probe": "listener pid=33352 alive（通用路径 404——路由面实施批枚举）"},
+  "unified_8774": {"entry": "api/unified_app.py", "router": "api/unified_router.py", "runtime": "services/unified_runtime.py（CommerceAnalysisCapability+GlobalExecutionDispatcher spaces）", "role": "本批 20/20 接线目标"},
+  "deepagents": {"entry": "api/server.py（POST /api/task→run_deep_agent）", "role": "保留不动"},
+  "spec_registry": {"entry": "services/metrics_registry.py + config/metrics/commerce_metrics_v1.json", "role": "20 指标权威（只读）"},
+  "candidate_cli": {"entry": "services/commerce_metric_expansion/cli.py（--help 实测）", "role": "候选 11 独立只读查询——未接默认面"}
+ },
+ "root_cause_8_of_20": "8772 cohort v3 仅内置 core8；候选 11 只在独立 CLI；统一面未接 engine；M19 缺运行查询层",
+ "m19_binding": {"file": "docs/implementation/runtime/M19_ADOPTED_FACT_BINDING_V1.json", "sha256": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32", "tuple": {"derived_db": "commerce_dw_cand_g514423729791_m19v1", "table": "dwd_rt_rc2_0b5eedc0ffee", "run_id": "0b5eedc0ffee", "source": "rules_v2", "rules_sha256": "2127d8d5a6d0a9893a720a095d1b65bb327496a21e35a7903e510aa2dfee3250", "parent_dv": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0", "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2"}, "verified_fact_values_reuse": {"rows": 5391, "distinct_keys": 5079, "june": [1428, 139, 147], "rowset_hash": "17979475d27d314bea305b29cc510afc977ffa397e3cbdb07e73b79b116f222d"}},
+ "task_pack": [
+  {"id": "T1", "task": "m19_query+绑定校验+负向单测", "exit": "错 source/rules/run/父身份连接前具体拒绝码"},
+  {"id": "T2", "task": "core8 新 DW 等价复用（engine 重写对 514 库）", "exit": "与 8772 cohort 旧值逐指标等价"},
+  {"id": "T3", "task": "M19 scalar/month/full/June/空集/多标签/绑定负向验收", "exit": "已签值锚全中"},
+  {"id": "T4", "task": "v5 catalog（20 项）+统一面路由+指标卡/SQL 溯源", "exit": "20 项真实路由出结果；CLI v5 回归 11 项一致"},
+  {"id": "T5", "task": "新 bundle 独立进程/端口联调+受控默认切换+回退演练+知识联合问答冒烟", "exit": "8772 pid 前后不变；切换可回退"},
+  {"id": "T6", "task": "局部回归+完整 48 发布候选一次+报告/清单停写", "exit": "交同 Flash35"}
+ ],
+ "rollback_discipline": "任一步 fail 保留证据停写报 root；每步前字节见证；独立新增文件可直接移除",
+ "scope_exclusions": ["Marketing Funnel", "持续外部补采", "生产 DNS/HA/复杂前端", "人工金标（须真实人员）"]
+}

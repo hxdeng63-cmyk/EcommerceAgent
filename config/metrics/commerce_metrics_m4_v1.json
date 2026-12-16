@@ -1,0 +1,94 @@
+{
+  "contract_version": "m4-metrics-contract-v1",
+  "captured_at": "2026-12-04T10:15:00+08:00",
+  "record_type": "M4-02 独立口径契约（冻结；引用 base，不改 base）",
+  "base_contract": {
+    "path": "config/metrics/commerce_metrics_v1.json",
+    "sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4",
+    "inheritance_rule": "M13/M15 口径原样继承（定义/排除/精度不改写）；本契约只新增 M4 语义层与端点映射；base 文件任何漂移使本契约 fail-closed"
+  },
+  "data_version_policy": {
+    "binding": "registry.data_version == D06 active pointer.active_data_version；数据版本变化 → fail-closed 直至 M4 映射重新生成",
+    "m4_index_version": "独立字段（m4-index-not-loaded / 后续 m4-index-v1）；不假装纳入 D6 核心 DV，不参与 release pointer/gate"
+  },
+  "metrics": [
+    {
+      "metric_id": "m16_order_bad_review_rate",
+      "spec_code": "M16",
+      "name_zh": "订单差评率（代表评分口径，M4 冻结契约）",
+      "unit": "ratio",
+      "precision": {"rate": "client-side Decimal 原始计数高精度除法（rated>0 才计算）；4dp 仅便利列", "counts": "int"},
+      "additive": false,
+      "definition": "在指定合格订单群（eligible cohort）内：bad = 代表评分落在 1-2 的订单数；分母 = 该订单群内有有效代表评分（rep_review_score 非空，1-5）的订单数（rated）",
+      "display_fields_required": ["eligible_orders", "rated_orders", "unrated_orders", "bad_1_2_orders"],
+      "forbidden": ["不得用 MAX(score) 代替 D04 代表评分排序", "不得把 M15 平均分当作差评率", "不得把全评价行差评率混入订单差评率"],
+      "representative_rule": "代表评论排序沿 D04 批准规则：(answer IS NULL) ASC → answer DESC → review_key DESC（等价 0 基序号 DESC）；订单级 rep_review_score 已由 D6 冻结 transform 落列，本契约不改写",
+      "cohort_rules": {
+        "eligible_base_m13": "delivered 且三日期有效（delivered/estimated/purchase 非空）且 delivered>=purchase 且无 m13 排除原因（继承 M13 合格定义）",
+        "delivered_valid": "delivered 口径（C02 族），与 m13_eligible 分列（两者相差 missing_delivered 边界）",
+        "all_orders": "不限状态的对照口径（C01）",
+        "single_category": "桥内 (order,category) 唯一，单类无 fanout",
+        "multi_category": "必须 EXISTS 集合去重（先去重），禁止 join 计数放大",
+        "window": "半开区间 [start, end)",
+        "low_n_rule": "任一比较组 rated<30 → exploratory 标记（项目规则），不得作为正式结论",
+        "causality": "late/on_time 比较是观察关联，非因果"
+      },
+      "late_on_time_display_rule": "取证范围内 late/on_time 两组必须各自显示全组订单数与 rated/unrated，不得把 rated 子群当全组混分母",
+      "empty_cohort_rule": "无成员 cohort → 全零 + rate=None（真实零月如实，不虚构样本）",
+      "endpoint": "commerce_dw.m4_v_order_scope（m4 应用只读账户；多类别经 commerce_dw.m4_v_category_member EXISTS）"
+    },
+    {
+      "metric_id": "m13_delivery_late_rate_naturaldays",
+      "spec_code": "M13",
+      "name_zh": "送达自然日超时率（继承已批口径）",
+      "unit": "ratio",
+      "precision": "继承 base 契约",
+      "additive": false,
+      "inheritance": "定义/排除原样继承 base（自然日超时；缺失/异常日期边界按当前批准定义：missing_actual/missing_estimated/时间异常排除并显示排除数）",
+      "endpoint": "commerce_dw.m4_v_order_scope（M4 只读包装）",
+      "note": "late/on_time 为观察关联非因果"
+    },
+    {
+      "metric_id": "m15_avg_representative_review_score",
+      "spec_code": "M15",
+      "name_zh": "代表评分均值（继承；交叉校验用，不是差评率）",
+      "unit": "score",
+      "precision": "4dp 便利列；原始计数优先",
+      "inheritance": "原样继承 base；分母=有有效代表评分订单数",
+      "endpoint": "commerce_dw.m4_v_order_scope"
+    },
+    {
+      "metric_id": "m4_review_evidence_readiness",
+      "spec_code": "M4-EV",
+      "name_zh": "评论证据索引就绪状态（M4 独立元数据空间）",
+      "unit": "flag",
+      "definition": "m4_review_index_map/m4_review_sanitized_text 由 operator 写入；本阶段为空表 → index_ready=false、text_ready=false，如实标注 NOT READY；G4 未放行，不得输出带评论证据的综合结论",
+      "endpoint": "commerce_dw.m4_v_review_evidence",
+      "index_version_policy": "m4 index_version 独立列（本阶段 NULL），不冒称索引完成、不假装纳入 D6 DV"
+    }
+  ],
+  "schema_whitelist": {
+    "app_db": "commerce_dw",
+    "views": ["m4_v_order_scope", "m4_v_category_member", "m4_v_review_evidence"],
+    "operator_write_tables": ["m4_review_index_map", "m4_review_sanitized_text"],
+    "denied_for_app": {
+      "application_layer": "应用层 sql_guard 对全部 DML/DDL/多语句/非白名单对象静态拒绝（离线+在线实证）",
+      "db_grants_layer": "DB 仅授 3 个 m4 视图 SELECT_PRIV；基表/候选库/原 D7 端点 SELECT 被引擎拒绝",
+      "engine_layer_exception": "NB-01：Doris 引擎对 M4 自有 operator 写表的 DELETE 语句未拦截（账户无 LOAD_priv 仍被接受；空表为 no-op；INSERT/UPDATE 以表模型/权限拒绝）——不得表述为物理不可写；M4-03 装载样本前后须各跑一次 DELETE 回归探针（限自有表、零业务数据）并评估将 operator 写表移出应用可达 schema",
+      "admin": "管理权拒绝",
+      "unchanged": "原 commerce_app 六端点权限零改动"
+    }
+  },
+  "account_policy": {
+    "app_account": "commerce_m4_app",
+    "grants": "仅批准 m4 投影 SELECT_PRIV",
+    "secret_location": "repo 外本机私有 ACL 配置（路径见安装证据；值零打印零落盘于 repo）",
+    "admin_connection": "仅安装/捕获脚本使用，不作为应用 fallback",
+    "default_metadata_face": "NB-04：Doris 建号默认授予 internal.mysql.user（账号名+权限标志清单）与 mysql.procs_priv 可读，SHOW GRANTS 对新账户可用而对既有 commerce_app 被拒（不对称）；authentication_string 与 password_policy.history_passwords 实测全空（无口令哈希外泄）——本阶段记录该默认面，不盲撤默认权、不改已批 grants，最小化回收留后续评估"
+  },
+  "source_of_truth": {
+    "physical_snapshot": "D06 active pointer（当前 B 发布）",
+    "review_text_source": "DS02 已规则脱敏文本（reviews_context.jsonl）为未来加载源；D6 dwd_fact_review 原文列不得直接暴露/上传",
+    "known_exception": "NB-06：D6 事实列 rep_review_score=MAX(review_score)（d06_transform L630）为真实口径缺陷（多评订单 57 单与 D04 规则归类不同），单列治理跟踪由 root 统筹新数仓版本修正；M4 全部模板/视图用 rep_review_score_d04 重算正确，但不得表述为『仓内已修复』"
+  }
+}

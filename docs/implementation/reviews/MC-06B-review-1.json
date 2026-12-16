@@ -1,0 +1,124 @@
+{
+ "stage": "MC-06B",
+ "review_id": "MC-06B-review-1",
+ "verdict": "fail",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 31,
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_actual_turn": 21,
+ "report_sha256": "8da08ea2052f39683d3801a2db5ccc5b9a3da50b7e038c7b849effa36e375b37",
+ "stopped_manifest_sha256": "cd3b46b3e9be8c80b88e6ab607eb881c4ed14bce08d708caaee54c914809c429",
+ "database_write_grant_issued": true,
+ "m19_ddl_executed": true,
+ "m19_facts_materialized": false,
+ "recovery_tested": false,
+ "m19_implemented": false,
+ "local_default_metric_coverage": "8/20",
+ "local_release_approved": false,
+ "production_deployment_required": false,
+ "attempt_summary": {
+  "attempt1": true,
+  "succeeded": 0,
+  "rows_loaded": 0,
+  "injection_fired": false,
+  "ddl_succeeded": 2,
+  "insert_attempted": 1,
+  "insert_succeeded": 0
+ },
+ "scope_note": "审 MC-06B 首次真实建设失败（FAIL_HONEST_STOPPED）。仅差异审：失败真实性/授权边界/受影响只读路径。不验不存在的 5391 事实、不重扫正文/旧业务；零写库零 DDL/DML（仅 SELECT/SHOW/EXPLAIN 目标派生库新表与父候选）。M19 规则信号非人工 gold/投诉真值；M19 查询尚未实现；候选 11/default 8/20 不变。",
+ "checks": [
+  {
+   "id": "V1_bindings_and_27_manifest",
+   "action": "重算报告/清单/grant/scope SHA；逐项实算 27 项清单",
+   "result": "pass——27/27 相符 0 缺漏；grant（5e0e3808…）/scope（a1fc4693…）/MC-06A adoption（0f8b5eac…）/pollution incident（a9ae550e…）在档；producer CLOSED21、reviewer CLOSED30→actual_turn=31",
+   "evidence": "本轮 pwsh 哈希输出"
+  },
+  {
+   "id": "V2_grant_and_authorization_boundary",
+   "action": "核精确 grant：max_insert_invocations=1、三语句各一次、本地观测中断唯一允许注入、plan/canonical 分列 SHA、三模块代码 SHA、父 manifest 绑定、derived db/table/run/label",
+   "result": "pass——授权边界成立：作者未自签 grant/未改源/SQL/未重导（journal 尾=execute_error 后无新写事件，我方独立读 journal tail 相符）；INSERT 恰 1 次尝试（max_insert_invocations_respected=1）",
+   "evidence": "docs/implementation/runtime/MC-06B_exact_execution_grant.json (5e0e3808…) + independent_readonly_verify.py journal_events_tail"
+  },
+  {
+   "id": "V3_failure_reality_independent_verified",
+   "action": "独立只读核目标派生库：SHOW DATABASES/SHOW TABLES/COUNT(*)/无 READY 文件/journal 尾事件",
+   "result": "pass——派生库 commerce_dw_cand_g514423729791_m19v1 存在、表 dwd_rt_rc2_0dd06a6c0f0f 存在且 **COUNT(*)=0**、无 ready_0dd06a6c0f0f.json、journal 尾=derived_db_confirmed_absent→txn_precheck→execute_start→statement_executed×2→**execute_error**（与作者申报的 journal 事件链逐项一致）——真实失败与空表保留成立，非成功构建",
+   "evidence": "Temp/mc_review/MC-06B/review1/independent_readonly_verify.py + independent_readonly_verify.json"
+  },
+  {
+   "id": "V4_root_cause_corroboration",
+   "action": "核已批计划 insert_select 是否含派生表列别名构造 `) x(rk, theme)`；以我方两步只读验证交叉印证作者诊断链",
+   "result": "pass（诊断成立）——计划 SQL 实测含 `) x(rk, theme)` 别名构造；①Doris 1105 'Do not implemented'（作者 attempt1 记录在案）；②我方朴素去别名变体 EXPLAIN → **Unknown column 'rk'**（与作者所述第二错误逐字一致——名字不绑定）；③作者完整工作变体（外层 SELECT 承自 UNION 首支列名）只读实跑 5391 行（作者证据）。诊断链自洽：别名构造不被 Doris 4.1.5 支持且简单去别名不绑定——须外层引用形态",
+   "evidence": "Temp/mc_author/MC-06B/insert_failure_diagnosis.json (034d73d5…) + attempt1_record.json (1aff6fd0…) + 我方 working_variant_count.py（朴素变体 EXPLAIN 复现 Unknown column 'rk'）"
+  },
+  {
+   "id": "V5_injection_honesty",
+   "action": "核注入真实性声明：injection_fired=false、observation_calls=1（仅 precheck）",
+   "result": "pass——作者如实声明注入未触发（失败先于注入点）；无任何注入结果可宣称——非伪造恢复/成功",
+   "evidence": "attempt1_record.json + execution_report attempt1.injection_note"
+  },
+  {
+   "id": "V6_pollution_and_boundaries",
+   "action": "核模拟污染 incident（19 份隔离，a9ae550e…）与边界：本轮写面=canonical 目录 journal（grant 绑定）+两 DDL 对象存留；不触他人 exec/run_0c0ffee06a06；不写回 MC-06A 已冻 dry-run/两 mock 旧字节事件保留",
+   "result": "pass——边界成立；我方 actual27 模拟污染已 root 隔离且本轮不从旧模拟取可用性",
+   "evidence": "Temp/mc_root/MC-06A_review3_simulation_pollution/incident.json (a9ae550e…) + MC-06B scope (a1fc4693…)"
+  }
+ ],
+ "blocking_findings": [
+  {
+   "id": "MC06B-BLOCK-1",
+   "component": "plan/insert_select",
+   "title": "已批计划 insert_select 使用 Doris 4.1.5 不支持的派生表列别名构造 `) x(rk, theme)`——首轮真实执行失败（1105 Do not implemented）",
+   "required_fix": "①root 按作者只读已验证的工作变体修订计划 insert_select（派生表别名改 x.列 引用形态，外层 SELECT 承自 UNION 首支列名）并重算该语句 SHA；②重签 grant（新语句 SHA/新 run/新表/新 label——旧 grant 本轮已用完不可再用）；③空表/派生库处置（保留或 DROP）由 root 决定；④另批执行；作者不自改 SQL/不自签/不重试"
+  }
+ ],
+ "non_blocking_findings": [
+  "两 DDL 真实成功且对象存留（空表）——本轮禁 DROP，处置待 root（非缺陷）。",
+  "作者探针切片事故（误含 INSERT 列清单残行→假错误）已修并如实保留过程——不影响诊断结论（我方朴素变体独立复现 Unknown column 'rk'）。",
+  "当前态（表空+label 无事务）下 verify 事务观测将命中 label-not-found 异常路径——产品对该组合的处理留 root 随 BLOCK 修订一并考量（非本批缺陷）。",
+  "M19 规则信号=rules_v2 受控规则输出，非人工 gold/客观投诉真值/准确率——语义边界沿 MC-05-review-2 保持。"
+ ],
+ "limitations": [
+  "本审批仅覆盖首次真实建设失败的失败真实性与授权边界；不验不存在的 5391 事实、不重扫正文/旧业务/53/48；实库仅目标派生库新表与父候选的 SELECT/SHOW/EXPLAIN。",
+  "作者完整工作变体只读 5391 行为作者证据；我方朴素去别名变体仅复现第二错误（Unknown column 'rk'），未独立重建完整外层引用形态（边界如实）。",
+  "本轮实际执行了 CREATE DB/TABLE 各一次+INSERT 一次失败（作者 attempt1），我方零写；空表/库处置待 root。",
+  "恢复（recovery）/READY 后拒绝/事实度量均未执行——如实（无数据/无 READY 可核）。",
+  "写入仅 docs/implementation/reviews/MC-06B-review-1.{json,md} 与 Temp/mc_review/MC-06B/review1/**；JSON 程序生成、严格无重复键、指纹键为真实相对路径、值全实算纯 64 hex。"
+ ],
+ "fingerprints": {
+  "docs/implementation/MC-06B/execution_report.json": "8da08ea2052f39683d3801a2db5ccc5b9a3da50b7e038c7b849effa36e375b37",
+  "docs/implementation/MC-06B/execution_report.md": "4e6181f1f5db1bc4bd6c048771b499c22e5403dbc42435dc68081ebc494521eb",
+  "docs/implementation/MC-06B/evidence_manifest.json": "eab0d8c3245f25a0c63c29b2f36a88094e96e87c57449f3024bb8676b41dcbab",
+  "docs/implementation/MC-06B/evidence_manifest_post_check.json": "e26925532c9f04465e03f8576b7803180bdf40af5de5f5116357109aadd02ff7",
+  "docs/implementation/runtime/MC-06B_stopped_manifest.json": "cd3b46b3e9be8c80b88e6ab607eb881c4ed14bce08d708caaee54c914809c429",
+  "docs/implementation/runtime/MC-06B_exact_execution_grant.json": "5e0e38086e5b6a2d4ebe298832c2689db7b4d831babb68818489b1b337da9b53",
+  "docs/implementation/runtime/MC-06B_scope_and_ownership.json": "a1fc46930b83dc8cf65c27ef55173f86237c94892ae43bf44aed35204e5bf427",
+  "docs/implementation/runtime/MC-06A_root_adoption.json": "0f8b5eac33db182e9374e6fe383e087d006d3bd35adabb7985a1c030e6453e8b",
+  "docs/implementation/runtime/MC-06A_stopped_manifest_r4.json": "2b894c6d493088a271d7737b1ca4dfe22c8abc0ca33f77f8155fe6e3a7cbacca",
+  "docs/implementation/reviews/MC-06A-review-3.json": "2df375e26c71c847f234db5badc28c771951933ea21de8b8944f68e847191253",
+  "docs/implementation/runtime/MC-06A_revision4_source/manifest.json": "f0f97ddee7b15953ccf3dc397258b79123c41651724521e5ac50479101404dd6",
+  "Temp/mc_root/MC-06A_review3_simulation_pollution/incident.json": "a9ae550e6674695769338add7290fe5294762dc5c8bab5a79c1fb39f51c1e54f",
+  "Temp/mc_author/MC-06A/revision4/m19_execution_plan_0dd06a6c0f0f.json": "5e79cc3cf052fcbf113ffba7ea0dae743d5b2036cc0c8c75644dfc4d383b8493",
+  "config/metrics/m19_complaint_rules_v2.json": "2127d8d5a6d0a9893a720a095d1b65bb327496a21e35a7903e510aa2dfee3250",
+  "config/metrics/m19_implementation_contract_v1.json": "2729b705bdfc06688c856ee5e0941604bf6515a7ce6cfb842e72bcdc8aaf8972",
+  "services/commerce_metric_expansion/m19_rules.py": "0c7604cf55b1fe407fc30bda0feb30cb278d3187296bf2edf1601808e0ce37eb",
+  "services/commerce_metric_expansion/m19_rules_build.py": "7ccc4e687fc3ecc222c517211ab0c5a7f2b4631153c7b7de349eff5e023c58f1",
+  "services/commerce_metric_expansion/m19_bootstrap.py": "a1df3ccea3622c5e5515d728945fb1f0fe4aa5ea7512e45168f59de934361bd6",
+  "Temp/mc_author/MC-06B/preflight.py": "555fcebe627769340bffa624e2617139ecdfb47aa9a73580110f6280b3911ceb",
+  "Temp/mc_author/MC-06B/preflight.json": "b43ea3946daa8a53d7bac16800b61d0e5c2eb2fda669f067c0b6cdc25743fb6f",
+  "Temp/mc_author/MC-06B/attempt1_execute.py": "0fc6f1c380ac56f03b4c874ac6fedc23482ac1cd87018f6bd862f4365385cdad",
+  "Temp/mc_author/MC-06B/attempt1/attempt1_record.json": "1aff6fd06d924950b7fd628f202e1862888322aef722efa162c2f13d18bbaefe",
+  "Temp/mc_author/MC-06B/attempt1/journal_attempt1_copy.jsonl": "df32a067aa51ef85115cae72344ad55fcf7955f7f9d7e1e1197b56c91277ecac",
+  "Temp/mc_author/MC-06B/attempt1/journal_at_stop_freeze.jsonl": "df32a067aa51ef85115cae72344ad55fcf7955f7f9d7e1e1197b56c91277ecac",
+  "Temp/mc_author/MC-06B/attempt1/actual_statement_log.json": "f39055c21a48c1eb61d1977965c9d2a767a682d148bf58e2914742cc6f9a6e56",
+  "Temp/mc_author/MC-06B/insert_failure_probe.py": "cb21b62908b6c67b50deb08cbce0bc9ad3799d689df4890c5556affc0a538fa6",
+  "Temp/mc_author/MC-06B/insert_failure_diagnosis.json": "034d73d593b2f84b16a8b4d0b2b6c30799504bad71fd394530236d15fae92fda",
+  "Temp/mc_author/MC-06A/exec/run_0dd06a6c0f0f/journal.jsonl": "df32a067aa51ef85115cae72344ad55fcf7955f7f9d7e1e1197b56c91277ecac",
+  "Temp/mc_review/MC-05/review2/independent_semantics_recount.json": "84e3f37fc42def1a588342f754feca622fe2e442f0bbec1f1ac5da2ef7cc30b9",
+  "Temp/mc_review/MC-06A/review3/probe_matrix.json": "4863132c9f6f566f2cfcaea7f971bb18016002f00c9ef080a30515f8f998d68d",
+  "Temp/mc_review/MC-06B/review1/independent_readonly_verify.py": "9dd43715ac66a36fb2fa830596d90338026250049d75e9aa4d7bb19d740a660d",
+  "Temp/mc_review/MC-06B/review1/independent_readonly_verify.json": "e85d9c54322bd5eefaa1eb3efe029ffe1e563dd646bae291c50e35c186aacfe0",
+  "Temp/mc_review/MC-06B/review1/working_variant_count.py": "55d5f3718268360e074a5b2cc1792ba7f46316fda64e46d9216eba7a6eff3ad8",
+  "Temp/mc_review/MC-06B/review1/working_variant_count.json": "8b2aaf08dc221da737db07d3a491fb55f233e940deffba51dd27a5c5dc40409c"
+ }
+}

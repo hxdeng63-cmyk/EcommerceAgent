@@ -1,0 +1,346 @@
+{
+  "baseline_note": "本轮为 MySQL 临时验证基线文档化；Doris ODS/DWD/DIM/DWS/ADS 设计目标尚未实施；Agent 未接入执行——本注册表仅文档化当前实库可验证口径",
+  "generated_at": "2026-12-03T00:03:36+08:00",
+  "source_tables_snapshot": {
+    "olist_customers": {
+      "rows_exact": 99441,
+      "ddl_sha256": "a16c2a29ce379ac9e86666106e98a057e46e62ed6a10d624d1a07d090e745ef6"
+    },
+    "olist_order_items": {
+      "rows_exact": 112650,
+      "ddl_sha256": "63574eb76efe2ffadb811d1aabb64256eee8a53bf4fdc70be42cda6b6bfec188"
+    },
+    "olist_order_payments": {
+      "rows_exact": 103886,
+      "ddl_sha256": "c8dcf68517226b66a9cd95e89e3d9260e8082fc33fc0a8c7db8c6819db82fc48"
+    },
+    "olist_order_reviews": {
+      "rows_exact": 99224,
+      "ddl_sha256": "41db1d1e701b734f5470f1f4e3ac94f7597d403428af6885758cab7f4d19727e"
+    },
+    "olist_orders": {
+      "rows_exact": 99441,
+      "ddl_sha256": "70c41aeca80b616357a831652dbe8a58273b7be6af3a9dcbd2999bafc822bc7a"
+    },
+    "olist_category_translation": {
+      "rows_exact": 71,
+      "ddl_sha256": "3b480dfa36a3bec8ad5f9013cd8d7d51e23ab6d6a3c05e5aae6d1d62079228fb"
+    },
+    "olist_products": {
+      "rows_exact": 32951,
+      "ddl_sha256": "8ff8634fc373640b07cf220d5c85d34a4e2081b2832313a0196beda087e9c468"
+    },
+    "olist_sellers": {
+      "rows_exact": 3095,
+      "ddl_sha256": "a9ad8f59f83399a4cd650fd32bcbd8548aef5f380dc4a5e369f76ba5dc73cb07"
+    }
+  },
+  "metrics": [
+    {
+      "metric_id": "M01_delivered_orders",
+      "name_zh": "交付订单数",
+      "grain": "订单",
+      "filters": "order_status='delivered'",
+      "date_field": "order_status（状态字段）",
+      "numerator": "COUNT(*)",
+      "denominator": "—",
+      "unit": "orders",
+      "sql": "SELECT COUNT(*) AS delivered_orders FROM `olist_orders` WHERE order_status = 'delivered'",
+      "executed_at": "2026-12-03T00:03:33+08:00",
+      "result": [
+        {
+          "delivered_orders": 96478
+        }
+      ],
+      "cross_check": {
+        "sql": "SELECT COUNT(order_id) AS delivered_orders FROM `olist_orders` WHERE order_status IN ('delivered')",
+        "match": true
+      },
+      "result_sha256": "b879b4413c34b836c1a06a635c76f1cfa95346b2824ad284302320a86aa6d97c",
+      "source_tables": null,
+      "note": "默认口径 delivered；不含 canceled/shipped 等",
+      "limitations": "无日期缺失问题；状态枚举以实库为准"
+    },
+    {
+      "metric_id": "M02_revenue_items_delivered_brl",
+      "name_zh": "商品金额（BRL 不含运费）",
+      "grain": "订单明细聚合→订单",
+      "filters": "order_status='delivered'；金额取 items.price（不含 freight_value）",
+      "date_field": "order_purchase_timestamp（未用于过滤，仅口径说明）",
+      "numerator": "SUM(oi.price)",
+      "denominator": "—",
+      "unit": "BRL",
+      "sql": "SELECT SUM(oi.price) AS revenue_brl_ex_freight FROM `olist_order_items` oi JOIN `olist_orders` o ON o.order_id = oi.order_id WHERE o.order_status = 'delivered'",
+      "executed_at": "2026-12-03T00:03:34+08:00",
+      "result": [
+        {
+          "revenue_brl_ex_freight": "13221498.11"
+        }
+      ],
+      "cross_check": {
+        "sql": "SELECT SUM(t.rev) AS revenue_brl_ex_freight FROM (SELECT o.order_id, SUM(oi.price) AS rev FROM `olist_order_items` oi JOIN `olist_orders` o ON o.order_id = oi.order_id WHERE o.order_status = 'delivered' GROUP BY o.order_id) t",
+        "match": true
+      },
+      "result_sha256": "95c1f117c064483e2391bd95a72a7e3f2e2a6d5fc03d8c1585bab87cd29081f2",
+      "source_tables": null,
+      "note": "金额先聚合 items 再 join（防扇出）；cross_sql 为逐单聚合后求和对账",
+      "limitations": "无 items 的 delivered 订单不计入金额（无明细行）"
+    },
+    {
+      "metric_id": "M03_avg_ticket_delivered",
+      "name_zh": "客单价（BRL 不含运费）",
+      "grain": "订单",
+      "filters": "同 M02",
+      "date_field": "同 M02",
+      "numerator": "SUM(oi.price)/COUNT(DISTINCT order_id)",
+      "denominator": "—",
+      "unit": "BRL",
+      "sql": "SELECT SUM(oi.price) / COUNT(DISTINCT o.order_id) AS avg_ticket_brl_ex_freight FROM `olist_order_items` oi JOIN `olist_orders` o ON o.order_id = oi.order_id WHERE o.order_status = 'delivered'",
+      "executed_at": "2026-12-03T00:03:34+08:00",
+      "result": [
+        {
+          "avg_ticket_brl_ex_freight": "137.041586"
+        }
+      ],
+      "cross_check": null,
+      "result_sha256": "5acd9afdded866664a54b31c54e58c0688723d5f31f260e329d1aba53188b7f5",
+      "source_tables": null,
+      "note": "分母=有明细行的 delivered 订单数",
+      "limitations": "无 items 订单不在分母"
+    },
+    {
+      "metric_id": "M04_monthly_revenue_delivered",
+      "name_zh": "月度销售（BRL 不含运费）",
+      "grain": "订单×月",
+      "filters": "order_status='delivered'",
+      "date_field": "order_purchase_timestamp（DATE_FORMAT %Y-%m）",
+      "numerator": "SUM(oi.price) 按月",
+      "denominator": "—",
+      "unit": "BRL/月",
+      "sql": "SELECT DATE_FORMAT(o.order_purchase_timestamp, '%Y-%m') AS ym, SUM(oi.price) AS revenue_brl_ex_freight, COUNT(DISTINCT o.order_id) AS delivered_orders, SUM(oi.order_item_id IS NOT NULL) AS item_rows FROM `olist_order_items` oi JOIN `olist_orders` o ON o.order_id = oi.order_id WHERE o.order_status = 'delivered' GROUP BY ym ORDER BY ym",
+      "executed_at": "2026-12-03T00:03:34+08:00",
+      "result": [
+        {
+          "ym": "2016-09",
+          "revenue_brl_ex_freight": "134.97",
+          "delivered_orders": 1,
+          "item_rows": "3"
+        },
+        {
+          "ym": "2016-10",
+          "revenue_brl_ex_freight": "40325.11",
+          "delivered_orders": 265,
+          "item_rows": "313"
+        },
+        {
+          "ym": "2016-12",
+          "revenue_brl_ex_freight": "10.90",
+          "delivered_orders": 1,
+          "item_rows": "1"
+        },
+        {
+          "ym": "2017-01",
+          "revenue_brl_ex_freight": "111798.36",
+          "delivered_orders": 750,
+          "item_rows": "913"
+        },
+        {
+          "ym": "2017-02",
+          "revenue_brl_ex_freight": "234223.40",
+          "delivered_orders": 1653,
+          "item_rows": "1858"
+        },
+        {
+          "ym": "2017-03",
+          "revenue_brl_ex_freight": "359198.85",
+          "delivered_orders": 2546,
+          "item_rows": "2897"
+        },
+        {
+          "ym": "2017-04",
+          "revenue_brl_ex_freight": "340669.68",
+          "delivered_orders": 2303,
+          "item_rows": "2569"
+        },
+        {
+          "ym": "2017-05",
+          "revenue_brl_ex_freight": "489338.25",
+          "delivered_orders": 3546,
+          "item_rows": "4004"
+        },
+        {
+          "ym": "2017-06",
+          "revenue_brl_ex_freight": "421923.37",
+          "delivered_orders": 3135,
+          "item_rows": "3489"
+        },
+        {
+          "ym": "2017-07",
+          "revenue_brl_ex_freight": "481604.52",
+          "delivered_orders": 3872,
+          "item_rows": "4416"
+        },
+        {
+          "ym": "2017-08",
+          "revenue_brl_ex_freight": "554699.70",
+          "delivered_orders": 4193,
+          "item_rows": "4797"
+        },
+        {
+          "ym": "2017-09",
+          "revenue_brl_ex_freight": "607399.67",
+          "delivered_orders": 4150,
+          "item_rows": "4737"
+        },
+        {
+          "ym": "2017-10",
+          "revenue_brl_ex_freight": "648247.65",
+          "delivered_orders": 4478,
+          "item_rows": "5214"
+        },
+        {
+          "ym": "2017-11",
+          "revenue_brl_ex_freight": "987765.37",
+          "delivered_orders": 7289,
+          "item_rows": "8475"
+        },
+        {
+          "ym": "2017-12",
+          "revenue_brl_ex_freight": "726033.19",
+          "delivered_orders": 5513,
+          "item_rows": "6187"
+        },
+        {
+          "ym": "2018-01",
+          "revenue_brl_ex_freight": "924645.00",
+          "delivered_orders": 7069,
+          "item_rows": "8037"
+        },
+        {
+          "ym": "2018-02",
+          "revenue_brl_ex_freight": "826437.13",
+          "delivered_orders": 6555,
+          "item_rows": "7518"
+        },
+        {
+          "ym": "2018-03",
+          "revenue_brl_ex_freight": "953356.25",
+          "delivered_orders": 7003,
+          "item_rows": "8017"
+        },
+        {
+          "ym": "2018-04",
+          "revenue_brl_ex_freight": "973534.09",
+          "delivered_orders": 6798,
+          "item_rows": "7827"
+        },
+        {
+          "ym": "2018-05",
+          "revenue_brl_ex_freight": "977544.69",
+          "delivered_orders": 6749,
+          "item_rows": "7810"
+        },
+        {
+          "ym": "2018-06",
+          "revenue_brl_ex_freight": "856077.86",
+          "delivered_orders": 6099,
+          "item_rows": "7010"
+        },
+        {
+          "ym": "2018-07",
+          "revenue_brl_ex_freight": "867953.46",
+          "delivered_orders": 6159,
+          "item_rows": "6963"
+        },
+        {
+          "ym": "2018-08",
+          "revenue_brl_ex_freight": "838576.64",
+          "delivered_orders": 6351,
+          "item_rows": "7142"
+        }
+      ],
+      "cross_check": null,
+      "result_sha256": "1b8d8f5c8cdab5d8ff16c7b3c0eda7e443d06074eeff9788a83d7e37a175570e",
+      "source_tables": null,
+      "note": "行数=有 delivered 明细的月份；另含 delivered_orders 与 item_rows 列",
+      "limitations": "空月份（无销售）不产出行，属排除并已声明"
+    },
+    {
+      "metric_id": "M05_delivery_late_rate_naturaldays",
+      "name_zh": "配送超时率（自然日）",
+      "grain": "订单",
+      "filters": "order_status='delivered' AND 两日期均非空",
+      "date_field": "order_delivered_customer_date / order_estimated_delivery_date",
+      "numerator": "DATE(实际送达)>DATE(预计送达) 的订单数",
+      "denominator": "两日期均非空的 delivered 订单数",
+      "unit": "ratio",
+      "sql": "SELECT SUM(DATE(o.order_delivered_customer_date) > DATE(o.order_estimated_delivery_date)) AS late_orders, SUM(o.order_delivered_customer_date IS NOT NULL AND o.order_estimated_delivery_date IS NOT NULL) AS base_orders, ROUND(SUM(DATE(o.order_delivered_customer_date) > DATE(o.order_estimated_delivery_date)) / SUM(o.order_delivered_customer_date IS NOT NULL AND o.order_estimated_delivery_date IS NOT NULL), 4) AS late_rate FROM `olist_orders` o WHERE o.order_status = 'delivered'",
+      "executed_at": "2026-12-03T00:03:35+08:00",
+      "result": [
+        {
+          "late_orders": "6534",
+          "base_orders": "96470",
+          "late_rate": "0.0677"
+        }
+      ],
+      "cross_check": {
+        "sql": "SELECT SUM(DATE(o.order_delivered_customer_date) > DATE(o.order_estimated_delivery_date)) AS late_orders, COUNT(*) AS base_orders FROM `olist_orders` o WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_estimated_delivery_date IS NOT NULL",
+        "match": true
+      },
+      "result_sha256": "8945f62c64a45ae2e1d2279ecc9a055a7f5ff58fe79cc01cc0899cd9e858dd32",
+      "source_tables": null,
+      "note": "自然日比较（DATE() 截断时分秒）；缺失日期订单不计入分母并已单列 base_orders",
+      "limitations": "时分秒差异被 DATE() 忽略，属口径定义"
+    },
+    {
+      "metric_id": "M06a_reviews_full_record",
+      "name_zh": "全记录评分（评价行粒度）",
+      "grain": "评价行",
+      "filters": "review_score BETWEEN 1 AND 5",
+      "date_field": "review_creation_date（未用于过滤）",
+      "numerator": "AVG(review_score)",
+      "denominator": "—",
+      "unit": "score 1..5",
+      "sql": "SELECT AVG(review_score) AS avg_score_all_records, COUNT(*) AS review_rows, COUNT(DISTINCT order_id) AS distinct_orders_with_reviews FROM `olist_order_reviews` WHERE review_score BETWEEN 1 AND 5",
+      "executed_at": "2026-12-03T00:03:35+08:00",
+      "result": [
+        {
+          "avg_score_all_records": "4.0864",
+          "review_rows": 99224,
+          "distinct_orders_with_reviews": 98673
+        }
+      ],
+      "cross_check": null,
+      "result_sha256": "6a9ea08d3247c10e215dc4f13e883d30bc26c30f4229cefd5f5acc33352069b7",
+      "source_tables": null,
+      "note": "全记录口径：一单多条评价全部计入",
+      "limitations": "与代表口径数值不同，二者不可混用"
+    },
+    {
+      "metric_id": "M06b_reviews_representative_per_order",
+      "name_zh": "代表订单评分（订单粒度）",
+      "grain": "订单",
+      "filters": "review_score BETWEEN 1 AND 5",
+      "date_field": "review_answer_timestamp",
+      "numerator": "AVG(代表评分)；代表=每 order_id 取 review_answer_timestamp 最新，并列取 review_id 最大（确定性规则）",
+      "denominator": "—",
+      "unit": "score 1..5",
+      "sql": "SELECT AVG(review_score) AS avg_score_representative, COUNT(*) AS orders_with_representative_review FROM (SELECT order_id, review_score, ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY review_answer_timestamp DESC, review_id DESC) AS rn FROM `olist_order_reviews` WHERE review_score BETWEEN 1 AND 5) t WHERE rn = 1",
+      "executed_at": "2026-12-03T00:03:36+08:00",
+      "result": [
+        {
+          "avg_score_representative": "4.0864",
+          "orders_with_representative_review": 98673
+        }
+      ],
+      "cross_check": {
+        "sql": "SELECT COUNT(DISTINCT order_id) AS distinct_orders_with_reviews FROM `olist_order_reviews` WHERE review_score BETWEEN 1 AND 5",
+        "match": true
+      },
+      "result_sha256": "c9ac6844cd3b07d8790d43fe175da838f95c49e4e32fe8c8218292f0a731eb90",
+      "source_tables": null,
+      "note": "代表口径：一单一代表评分；cross 核对 distinct orders",
+      "limitations": "并列规则确定性已声明；不代表全记录口径"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "record_type": "M4-04 transport advisory v2（只读诊断+最小适配建议；非实施、非审批）",
+  "advisory_id": "M4-transport-advisory-2",
+  "revision": 2,
+  "supersedes": "M4-transport-advisory-1（v1 原文与 SHA 存自有 Temp/m4_transport_diag/history/sdk_timeout_verdict_v1/：json 6742b84c442b620370e2387b672a6e471c2d3210ec101d86b3b0c1b3265731ac、md ad4b3277cb436bb88d02b530b07f754da035e28f3063ad003c337d308e15f7f6）",
+  "created_at_utc": "2026-12-04T07:01:15Z",
+  "clock_note": "created_at/时间字段为本回合系统 UTC 时钟实读；v1 手填时刻问题不在本文件（时间元数据修正属 M4_semantic_label_support 面）",
+  "author_role": "辅助只读诊断；不改主源码/索引/服务/标签/expected；不调模型/embedding；transport-only 跟进由 root 排给主 pro（min executor turn 3），不由本辅助集成",
+  "correction_of_v1": {
+    "v1_claim_revoked": "『当前 M4 进程内 30s 有界在 socket 操作意义上为真（true_but_fragile）』——被 root 实测反证，撤销",
+    "counterexample_root": {"path": "runtime/M4_sdk_timeout_counterexample.json", "at_utc": "2026-12-04T06:57:55+00:00", "fact": "setdefaulttimeout(0.05) 下真实 ragflow_sdk.RAGFlow.get 对延迟 0.25s fakeHTTP 仍 HTTP200/0.25s；显式 requests timeout=(0.05,0.05) 才 Timeout/0.062s"},
+    "independent_repro": {"script": "Temp/m4_transport_diag/repro_sdk_global_default.py", "env": "requests 2.32.5 / urllib3 2.6.3（项目 venv）", "result": {"A_sdk_global_default": {"status": 200, "elapsed_s": 0.25, "bounded_by_global_default": false}, "B_explicit_requests": {"exception": "ReadTimeout", "elapsed_s": 0.063}, "C_adapter_instance": {"exception": "TransportError", "code": "HTTP_TIMEOUT", "elapsed_s": 0.062}, "reproduced": true}},
+    "source_cause": [
+      {"path": ".venv/Lib/site-packages/requests/adapters.py", "lines": "632,641", "fact": "SDK 未传 timeout → requests 归一为 TimeoutSauce(connect=None, read=None)——具体值 None，非 socket._GLOBAL_DEFAULT_TIMEOUT 哨兵"},
+      {"path": ".venv/Lib/site-packages/urllib3/util/connection.py", "lines": "69-70", "fact": "if timeout is not _DEFAULT_TIMEOUT: sock.settimeout(timeout) → 对 None 值显式 sock.settimeout(None)=阻塞模式，socket 全局默认被覆盖（docstring 38-39 的默认回落仅对哨兵成立，requests 路径永不触发）"},
+      {"path": ".venv/Lib/site-packages/urllib3/connection.py", "lines": "439,560,198-215", "fact": "self.sock.settimeout(self.timeout)（含复用连接）同样以 None 覆盖；_new_conn 经 create_connection 传 self.timeout"}
+    ],
+    "corrected_verdict": "原 SDK 路径（含 m4_build_index.py:69 / review_retrieval.py:69 的 socket.setdefaulttimeout(30)）对 requests/urllib3 请求无约束力——无可靠显式请求超时；EOF/挂死均无时间上界。只有显式 per-request timeout（实例适配）才有界（适配器 5/5 回环测试 + 本回合复现 C 实证）"
+  },
+  "facts": {
+    "business_800_succeeded": {"path": "docs/implementation/M4-04/m4_index_build.json", "current_record": {"docs_existing": 800, "to_upload": 0, "chunks_reconciled": {"kept": 800, "added": 0, "stray_deleted": 0}, "ragflow_counts": {"document_count": 800, "chunk_count": 800}}, "note": "本回合实读；仍待 04 flash 审批"},
+    "conditional_expectation_correction": {
+      "v1_claim": "续传预期 kept=799/added=1",
+      "correction": "仅为条件预期（当且仅当 799 文档均已存在 good 逻辑 chunk 映射）。root 读到的中途实录 kept=57/added=743/stray_deleted=742 证明『文档有 chunk』≠『good 映射』——parser 残留块按四重校验判 stray 删除",
+      "current_action": "业务 800 已成功；transport-only 单一跟进由 root 排给主 pro；不再建议现在反复 --build/重嵌 800"
+    },
+    "zero_chunk_doc_v1_finding_still_valid": {"review_key": "rk_012b61c7593e34f5_082800", "local_text_stats": {"chars": 76, "utf8_bytes": 80, "ctrl_chars": 0, "unicode_special": 0}, "conclusion": "输入正常，故障在 add_chunk 嵌入传输层 EOF", "dataset": {"name": "m4_review_corpus_v1", "id": "162c16d3d4de4b49b5b2ac6491170773"}}
+  },
+  "diagnosis_vs_hypotheses": {
+    "diagnosis_confirmed": ["原 SDK 路径无显式请求超时（root 反例+独立复现+requests/urllib3 源码行号）", "适配器显式 timeout 即有界（T1-T5 与复现 C）", "POST 不自动重试正确（幂等由 reconcile 承担）"],
+    "hypotheses_unproven": ["082800 三连败为 provider/服务端瞬态断流", "客户端 30s 放弃后服务端可能继续嵌入并迟到落库（reconcile 逻辑覆盖但时序未实测）", "服务端 provider 嵌入超时实现未定位（internal/service/model_call.go:123-168 证实 Embed(ctx) 走入站 ctx、链上未见显式服务侧超时；models 包 HTTP 嵌入器未定位，GitHub API 403 限流）"]
+  },
+  "minimal_adapter_plan": {
+    "draft_file": "Temp/m4_transport_diag/timeout_ragflow_draft.py",
+    "tests_file": "Temp/m4_transport_diag/test_fake_http_timeout.py",
+    "tests_result": "5/5（T1 超时界/T2 透传/T3 EOF→HTTP_TRANSPORT/T4 GET 重试预算/AUTH 零泄露）",
+    "repro_file": "Temp/m4_transport_diag/repro_sdk_global_default.py",
+    "timeout": "connect=5, read=30（≤30；显式 per-request，覆盖 requests timeout=None 路径）",
+    "retry_budget": "POST 不自动重试（正确，幂等由 reconcile 承担）；GET retries≤2",
+    "integration_points": [{"path": "scripts/indexing/m4_build_index.py", "lines": "71", "owner": "主 pro 集成"}, {"path": "services/review_retrieval.py", "lines": "70", "owner": "05 面，另行批准"}],
+    "socket_setdefaulttimeout_note": "对 requests/urllib3 路径无约束力（本轮已证）；删除或留作非 requests 层兜底由 root/主 pro 定"
+  },
+  "identity_no_reembed": "identity 冻结在建库前（--freeze 冲突检查 m4_build_index.py:92-99）；当前 800/800 已建成，无重嵌动作；后续任何重跑的重复防护仍由 reconcile 四重校验",
+  "non_claims": "本报告不是实施/审批；不改标签/expected（M4_semantic_label_support 未触碰）；不冒称冻结/Recall/G4/adoption；业务 800 成功仍待 04 flash 审批",
+  "artifacts_temp": [
+    "Temp/m4_transport_diag/timeout_ragflow_draft.py",
+    "Temp/m4_transport_diag/test_fake_http_timeout.py",
+    "Temp/m4_transport_diag/repro_sdk_global_default.py",
+    "Temp/m4_transport_diag/read_zero_chunk_meta.py",
+    "Temp/m4_transport_diag/history/sdk_timeout_verdict_v1/（v1 原文+SHA）",
+    "Temp/m4_transport_diag/official/model_call.go (sha256 3562caea74e108c18550dc046d86bdb889eccb3bb114c23cc9eb8c7cf9375995)",
+    "Temp/m4_transport_diag/official/models_embedding.go (model.go, sha256 9e4898a91acd866f96af1731878bbbf77574955693b1bb806d8313ef888f191b)"
+  ]
+}

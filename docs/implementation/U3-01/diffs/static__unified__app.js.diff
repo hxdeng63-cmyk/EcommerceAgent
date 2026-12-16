@@ -1,0 +1,19 @@
+--- snapshot/static/unified/app.js
++++ static/unified/app.js
+@@ -350,4 +350,6 @@
+ function effectiveCapability(t) {
+   if (t.capability_effective) return t.capability_effective;
++  // U3-01：默认入口解析轮的可读能力名
++  if (t.capability === "mixed") return "mixed（Supervisor 组合路由）";
+   return t.capability || "待路由";
+ }
+@@ -373,4 +375,9 @@
+     }
+     if (st === "failed") return { text: "失败（真实终态）", cls: "bad" };
++    // U3-01：缺统计月份的澄清轮（未提交任务）——如实显示等待澄清，不标「已完成」
++    if (st === "awaiting_clarification" || t.clarify_pending) {
++      return { text: "等待澄清（缺少统计月份，本轮未提交任务；请按「YYYY年M月。」补充）",
++               cls: "warn" };
++    }
+     if (t.capability === "knowledge" || (t.capability_effective || "").includes("knowledge")) {
+       return { text: "知识解答完成（无 task_id 轮次）", cls: "ok" };

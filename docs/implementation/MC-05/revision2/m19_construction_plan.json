@@ -1,0 +1,75 @@
+{
+ "artifact": "m19_construction_plan",
+ "revision": 2,
+ "status": "PLAN_REVIEW_PENDING_NOT_EXECUTED",
+ "statement": "本轮仅方案修订+只读试算+受控模拟——零 DDL/DML/建库/建表/导入；M19 保持未实现；整体过审且 root 绑定精确 DDL/命名空间后另批建设",
+ "first_round_preserved": "首轮 plan（6511d55…）与 mention 试算（e16f88f3…）原字节保留为历史层；本轮为修订非改写",
+ "block1_complaint_semantics": {
+  "resolution": "M19 有效事实=有投诉信号的规则标签（不更名、不缩资格）——mention 诊断层分列保留",
+  "rules": "Temp/mc_author/MC-05/revision2/m19_complaint_rules_v2.json（rules_version=m19_complaint_rules_v2；物理字节 SHA 见 evidence_manifest——不自引用 hash）",
+  "structure": "每主题 require（负向投诉信号短语）+ require_groups（组间 AND/组内 OR 共现——包装损坏=包装词∧损坏词；退款投诉=退款词∧负面标记）+ exclude（仅本主题信号域的正向/中性/否定排除）",
+  "negation_scope": "排除 per-theme——'sem atraso/sem defeito/bem embalado/ótimo atendimento/frete grátis' 等排除；'não recebi/não funciona' 本身是 require 投诉信号（否定例外显式）；不用全局正向词/全局 'não'——同句其它主题真实投诉不被抹（fixture mixed_sentiment_same_theme_excluded 验证）",
+  "score_policy": "评分不作资格过滤（资格=M20 primary：score_valid=1+正文非空 TRIM 非空——不缩为低评分）；review_score 仅未来可选特征，不启用",
+  "fixtures": "16 条受控 fixture（root 五反例全含：bem embalado/ótimo atendimento/sem atraso/sem defeito/frete grátis 不生成投诉；embalagem rasgada/veio quebrado 命中）+多主题/混合褒贬分域/否定例外/仅标题/空白（后两者为资格边界）——合成 fixture 不称真实金标/precision",
+  "fixture_check": "试算脚本内置语义自检 14/14 通过（仅标题/空白为资格边界声明）",
+  "readonly_trial_v2": {
+    "file": "Temp/mc_author/MC-05/revision2/m19_readonly_trial_v2.json",
+    "full": {"eligible": 40968, "complaint_labelled_distinct": 5079, "coverage": 0.123975,
+              "unlabelled": 35889,
+              "themes": {"atraso_entrega": 3279, "produto_defeituoso": 1196, "produto_errado": 344,
+                          "embalagem": 149, "atendimento_sac": 114, "frete_envio": 42,
+                          "pagamento_cobranca": 199, "anuncio_descricao": 68},
+              "pairs_total_rows": 5481},
+    "jun": {"eligible": 1428, "complaint_labelled_distinct": 139, "coverage": 0.097339},
+    "eligibility_basis": "全窗 40968=M20 primary；June=正文 1428（非全部有效评价 3440）——两窗资格均实测复核",
+    "mention_diagnostic_preserved": "旧 rules_v1 mention 层（8783/21.44%/9652 行）按原 SHA 保留为诊断——不冒充投诉版；新版全部重算",
+    "sanitized_samples": "每主题 ≤1 条真实样例：片段≤90 字符、email/号码掩码、review_key 以 sha12 代——标明『机器规则分析，非人工 gold』"
+  },
+  "no_gold_no_accuracy": "rules_v2 输出不称人工金标/客观投诉真值；无 precision/recall 主张；human_gold 待真实人员流程另列"
+ },
+ "block2_build_protocol": {
+  "import_method": "单条同步 INSERT INTO <new_run_table> SELECT …（谓词由 rules JSON 机械展开——展开器与只读试算 theme_pred 同款在案，示例展开见 SQL 计划 B3）",
+  "atomicity_basis": "DOC-CLAIMED（官方文档口径：同步 INSERT 语句级原子）——本地未测；不以 UNIQUE KEY 推断原子性；故障恢复/部分提交行为列 UNTESTED 留建设批真实演练",
+  "immutability": "每 build 不可变新表（公式见下）——不做同名表 upsert：新规则 run 新表，旧规则不再命中的 valid 行物理不存在于新表（root unique_key_retry_counterexample 消解，协议模拟 stale_key_not_in_new_run=true）",
+  "naming_formula": {
+    "derived_db": "commerce_dw_cand_g514423729791_m19v1（38 字符，合法字符集）",
+    "table": "dwd_rt_<ver>_<run12>（如 dwd_rt_rc2_a1b2c3d4e5f6=21 字符；ver=规则短版，run12=12 位 hex build_run_id）",
+    "constraints": "标识符 ≤64 字符、[0-9a-z_]；build_run_id 由构建器生成（不接受请求传入）"
+  },
+  "row_level_binding": "表列含 source/rules_version/rules_sha256/build_run_id/upstream_data_version/upstream_manifest_sha256/matched_patterns/built_at/valid（DDL 见 SQL 计划 B2）——行级来源可判定，严格不可混版；派生 manifest（journal 化：输入 DV/manifest sha/rules sha/行数/状态/时间）与 warehouse manifest 分列",
+  "state_machine": {
+    "states": "BUILDING → IMPORTED → VERIFIED → READY（manifest/journal flip）；UNKNOWN（客户端超时后不知是否提交）；FAILED（验证失败）",
+    "same_run_retry": "同 run 同 rules 重导→UNIQUE KEY 同键覆盖（幂等；协议模拟 same_run_retry_idempotent）",
+    "interrupted_or_timeout": "加载中断/超时→UNKNOWN：不可查询（queryable=READY only）；恢复=重跑 verify（表行数/抽样不变式 vs journal 期望）→VERIFIED→READY 或 FAILED（表+失败证据保留）",
+    "verify_fail": "FAILED 表不得被查询；下一版本用新 run 新表——旧 READY 数据与失败证据并存不混查（协议模拟 verify_fail_not_queryable_evidence_kept）",
+    "ready_gate": "先构建/核查再声明 READY——表可见（DB 层存在）≠ manifest 生效（查询面允许）；事务 label/commit 观测：建设批用 SHOW TRANSACTION/导入作业状态查询（计划内，UNTESTED）"
+  },
+  "planned_cli": {
+    "module": "services/commerce_metric_expansion/m19_rules_build.py（PLANNED——本批未实现）",
+    "args": "--rules <path>(须等于 rules 文件白名单 sha) --mode dry_run|execute|verify --run-id <12hex>(生成或显式) --journal-dir <path>；derived-db 不接收任意值（由公式+固定 DV 计算）；默认 dry_run；不接收任意 SQL/原库名/目录/来源字符串执行写入",
+    "no_ellipsis": "完整参数面如上——无省略号命令"
+  },
+  "rollback": "仅删本批可证明拥有权的派生物：DROP TABLE <derived_db>.<table_run>（须 journal 匹配 run+rules+行数核验）；journal/失败证据保留；不碰原候选/其它版本/未来人工标签；如库内无其它对象且 root 确认可 DROP DATABASE"
+ },
+ "block3_canonical_sql": {
+  "file": "Temp/mc_author/MC-05/revision2/m19_canonical_sql_plan.sql（完整可审 SQL——非伪代码；PLANNED/NOT_EXECUTED 头标）",
+  "shapes": ["S1 share·scalar（r_elig CTE：score_valid+正文非空 TRIM+creation∈[start,end)；t_fact=source/rules/sha/run/upstream_dv/manifest/valid 七重过滤+join r_elig 施窗；分母=同窗已分类 DISTINCT；多标签和可>100%）",
+              "S2 share·month（月分母=该月独立已分类 DISTINCT——窗口∩该月，不用全窗分母）",
+              "S3 coverage·scalar（分母=r 侧同窗资格 DISTINCT——不被 join 缩成分类子集；资格 0→NULL；分类 0→0.0）",
+              "S4 coverage·month（逐月 labelled/eligible/coverage，同 S3 约定）"],
+  "hard_coded_check": "无 40968 硬编码——全窗/June 分母均由 r_elig 窗口计算（试算实测 40968/1428 双窗复核）",
+  "semantic_fixture_verification": "sqlite SQL-92 同构模拟（Temp/.../m19_sim.py→m19_sim_evidence.json）：R1{a,b}+R2{a}+R3 无标签 eligible→a=100%/b=50%/和=150%；coverage=2/3——受控合成非真实数据，与真实数据库严格分列",
+  "protocol_fixture_verification": "纯内存状态机模拟 6/6（verify→ready/stale-key 消解/UNKNOWN 不可查/复核恢复/失败证据保留/同 run 幂等）"
+ },
+ "build_plan_unchanged_aspects": "上游合同/资格/多标签/覆盖率另报/独立派生命名空间/审批三门（Flash 方案过审→root 绑定 DDL→另批建设）沿首轮框架；资源估计：40968×8 主题扫描秒级，投诉版行量≈5481",
+ "limitations_and_evidence_bound": [
+  "子串规则无词形还原/分句；同句褒贬混合在本主题域被排除（fixture 固化的已知局限）",
+  "预计 coverage 12.40%（full）/9.73%（June）基于 2026-12-14 只读试算（rules_v2 sha 在档）——非 precision；建设批用同规则重算并 journal 化",
+  "rules_v2 不是人工金标/客观真值；human_gold 未启动",
+  "Doris INSERT 原子性为文档口径（DOC-CLAIMED）；故障恢复 UNTESTED 留建设批",
+  "不输出原个人信息/凭据；样例已脱敏（机器规则分析标注）"
+ ],
+ "approval_gates": ["①独立 Flash 审批本修订方案（actual26——仅 M19 差异）",
+                      "②root 绑定精确派生命名空间/DDL/构建脚本并另批建设授权",
+                      "③建设批执行后再走 M19 指标实现"]
+}

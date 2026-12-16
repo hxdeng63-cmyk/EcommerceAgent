@@ -1,0 +1,308 @@
+{
+ "contract": "commerce_m5/report_chart@1",
+ "task_id": "ct_e0ffed518ffa423f",
+ "chain": "logistics_bad_review",
+ "generated_at_utc": "2026-12-12T16:09:30+00:00",
+ "status": "complete_verified",
+ "data_versions": {
+  "kb_version": "commerce-m5-kb-v1",
+  "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+  "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+  "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+  "kb_release_seq": 4,
+  "kb_manifest_sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7"
+ },
+ "sql_refs": [
+  {
+   "ref": "SELECT COUNT(*) AS eligible_orders,\n       SUM(o.score_rated) AS rated_orders,\n       SUM(1 - o.score_rated) AS unrated_orders,\n       SUM(CASE WHEN o.rep_review_score_d04 BETWEEN 1 AND 2 THEN 1 ELSE 0 END) AS bad_1_2_orders,\n       AVG(o.rep_review_score_d04) AS avg_rep_score_raw,\n       SUM(o.m13_eligible) AS m13_eligible_orders,\n       SUM(CASE WHEN o.late_group = 'late' THEN 1 ELSE 0 END) AS late_orders_full,\n       SUM(CASE WHEN o.late_group = 'on_time' THEN 1 ELSE 0 END) AS on_time_orders_full,\n       SUM(CASE WHEN o.late_group = 'late' THEN 1 ELSE 0 END)\n         - SUM(CASE WHEN o.late_group = 'late' AND o.score_rated = 1 THEN 1 ELSE 0 END) AS late_unrated,\n       SUM(CASE WHEN o.late_group = 'on_time' THEN 1 ELSE 0 END)\n         - SUM(CASE WHEN o.late_group = 'on_time' AND o.score_rated = 1 THEN 1 ELSE 0 END) AS on_time_unrated,\n       SUM(CASE WHEN o.late_group = 'late' AND o.score_rated = 1 THEN 1 ELSE 0 END) AS late_rated,\n       SUM(CASE WHEN o.late_group = 'on_time' AND o.score_rated = 1 THEN 1 ELSE 0 END) AS on_time_rated,\n       SUM(CASE WHEN o.late_group = 'late' AND o.rep_review_score_d04 BETWEEN 1 AND 2 THEN 1 ELSE 0 END) AS late_bad,\n       SUM(CASE WHEN o.late_group = 'on_time' AND o.rep_review_score_d04 BETWEEN 1 AND 2 THEN 1 ELSE 0 END) AS on_time_bad\nFROM commerce_dw.m4_v_order_scope o\nWHERE o.is_delivered = 1\n  AND EXISTS (SELECT 1 FROM commerce_dw.m4_v_category_member m WHERE m.order_id = o.order_id AND m.category IN ('health_beauty'))\n;",
+   "sha256": "8a5430c53d83799671c50f77de9211435255ae96bd9c247e88cd448dea0458f0",
+   "template": "m4_stats_cohort.sql"
+  },
+  {
+   "ref": "a762db4b707a924ae0c2685bee366d80255a60d739d1619be9d8a2e1ecb04616",
+   "sha256": "a762db4b707a924ae0c2685bee366d80255a60d739d1619be9d8a2e1ecb04616",
+   "template": "m4_stats_global_all.sql"
+  },
+  {
+   "ref": "b6d78d0fbcbe2507a66d9f90f59a6d7b78e49aa0d67495b13b9fbd7c36c52229",
+   "sha256": "b6d78d0fbcbe2507a66d9f90f59a6d7b78e49aa0d67495b13b9fbd7c36c52229",
+   "template": "m4_m13_global.sql"
+  }
+ ],
+ "stats": {
+  "_filters": {
+   "requested": {
+    "months": [],
+    "states": [],
+    "categories": [
+     "health_beauty"
+    ],
+    "window": {
+     "start": null,
+     "end_exclusive": null
+    },
+    "compare_groups": [
+     "late",
+     "on_time"
+    ]
+   },
+   "applied": {
+    "months": [],
+    "states": [],
+    "categories": [
+     "health_beauty"
+    ],
+    "logistics_groups": [
+     "late",
+     "on_time"
+    ],
+    "window": {
+     "start": null,
+     "end_exclusive": null
+    }
+   },
+   "rejected": []
+  },
+  "late": {
+   "bad_review_rate_m16_d04": {
+    "value": 0.6082,
+    "numerator": 385,
+    "denominator": 633,
+    "rate_4dp": "0.6082",
+    "unrated": 16,
+    "exploratory": false,
+    "unit": "ratio"
+   }
+  },
+  "on_time": {
+   "bad_review_rate_m16_d04": {
+    "value": 0.0753,
+    "numerator": 600,
+    "denominator": 7968,
+    "rate_4dp": "0.0753",
+    "unrated": 30,
+    "exploratory": false,
+    "unit": "ratio"
+   }
+  },
+  "delta": {
+   "percentage_points_late_minus_on_time": {
+    "value": 53.2914,
+    "unit": "percentage_points"
+   }
+  },
+  "orders": {
+   "late_orders_full": {
+    "value": 649,
+    "unit": "count"
+   },
+   "on_time_orders_full": {
+    "value": 7998,
+    "unit": "count"
+   }
+  },
+  "cohort": {
+   "delivered_valid_orders": 8647,
+   "m13_eligible_orders": 8647,
+   "m13_excluded_in_delivered": 0,
+   "rated_orders": 8601,
+   "unrated_orders": 46,
+   "bad_1_2_orders": 985,
+   "m16_overall": {
+    "rated": 8601,
+    "bad": 985,
+    "unrated": 46,
+    "rate_raw": "0.1145215672596209743053133356586443436810",
+    "rate_4dp": "0.1145",
+    "exploratory_low_n": false
+   }
+  },
+  "all_orders_global": {
+   "row": {
+    "eligible_orders": 99441,
+    "rated_orders": 98673,
+    "unrated_orders": 768,
+    "bad_1_2_orders": 14494,
+    "avg_rep_score_raw": 4.086386346822333
+   },
+   "template": "m4_stats_global_all.sql",
+   "sql_sha256": "a762db4b707a924ae0c2685bee366d80255a60d739d1619be9d8a2e1ecb04616",
+   "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+   "m16_overall": {
+    "rate_high_precision": "0.1468892199487195078694273002746445329523",
+    "rate_4dp": "0.1469",
+    "value": 0.1469,
+    "numerator": 14494,
+    "denominator": 98673,
+    "unit": "ratio",
+    "formula": "high_precision_rate(bad_1_2_orders, rated_orders)（已批 m4_doris_client.high_precision_rate prec=40）；4dp=ROUND_HALF_UP；全部状态订单总体（不限 delivered）",
+    "scope": "全平台参照（未应用本次筛选；全部状态订单，与本次筛选 delivered_valid 子集不同总体）",
+    "source_sql_sha256": "a762db4b707a924ae0c2685bee366d80255a60d739d1619be9d8a2e1ecb04616",
+    "warnings": []
+   },
+   "scope": "全平台参照（未应用本次筛选的订单总体，不限 delivered；含全部状态订单总体 D04 差评率 m16_overall）"
+  },
+  "m13_global": {
+   "row": {
+    "base_orders": 96470,
+    "delivered_total": 96478,
+    "missing_delivered": 8,
+    "missing_estimated": 0,
+    "time_anomaly": 0,
+    "late_orders": 6534
+   },
+   "template": "m4_m13_global.sql",
+   "sql_sha256": "b6d78d0fbcbe2507a66d9f90f59a6d7b78e49aa0d67495b13b9fbd7c36c52229",
+   "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+   "scope": "全平台参照（未应用本次筛选的 M13 范围与排除原因）"
+  }
+ },
+ "evidence": {
+  "review_citations": [
+   {
+    "review_key": "rk_012b61c7593e34f5_064381",
+    "order_id": "9aeff482efab96799fcef240b00a589e",
+    "raw_review_score": 5,
+    "doc_id": "96ceb582544b4d15b0460e00cc2133da",
+    "chunk_id": "41e5bfaffceec9db",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "source_data_version": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+    "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+    "content_sha256": "8648aebf33ab8d0cab2e9a30fba5f43e2350b45535662692d6df4a5e817e3a3f",
+    "text_pt": "Já usei o produto e estou satisfeita com o atendimento",
+    "similarity": 0.22898229068919304,
+    "vector_similarity": 0.7632743,
+    "term_similarity": 9.845615259534752e-10
+   },
+   {
+    "review_key": "rk_012b61c7593e34f5_044870",
+    "order_id": "135118d8d6f93cb3d6839435e5b6658a",
+    "raw_review_score": 5,
+    "doc_id": "9d2c199f83274ddbbacb8b6fdcb02eeb",
+    "chunk_id": "45a13279e81ca68a",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "source_data_version": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+    "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+    "content_sha256": "f0855391ed7fa6c214dcde71a1aa4578813abc7783f864fee0436208b6849ddc",
+    "text_pt": "Amei super indico mas fiz uma compra junto chapinha que não chegou ainda",
+    "similarity": 0.22862724068919305,
+    "vector_similarity": 0.7620908,
+    "term_similarity": 9.845615259534752e-10
+   },
+   {
+    "review_key": "rk_012b61c7593e34f5_019767",
+    "order_id": "2140193e2b0829d9e294a5b08560a497",
+    "raw_review_score": 5,
+    "doc_id": "ec99c07c0b574ba4bf04ef8eca39fb71",
+    "chunk_id": "a94ae1c8599560c6",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "source_data_version": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+    "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+    "content_sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7",
+    "text_pt": "9",
+    "similarity": 0.22775106068919307,
+    "vector_similarity": 0.7591702,
+    "term_similarity": 9.845615259534752e-10
+   },
+   {
+    "review_key": "rk_012b61c7593e34f5_030403",
+    "order_id": "b65210a8511143d6d2357dbeaee25e74",
+    "raw_review_score": 5,
+    "doc_id": "88ca86eca00d4b4db2babbd661adfa5a",
+    "chunk_id": "e702cb9f7141c8a7",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "source_data_version": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+    "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+    "content_sha256": "03b3a6a210dca63b5c09ecd75c4a44b33ab7886b24dd75c5a4d55ff453b0670e",
+    "text_pt": "ótimo",
+    "similarity": 0.22767123068919304,
+    "vector_similarity": 0.7589041,
+    "term_similarity": 9.845615259534752e-10
+   },
+   {
+    "review_key": "rk_012b61c7593e34f5_059858",
+    "order_id": "a7c661b33cd26dc2d0fb5dd1fd34982e",
+    "raw_review_score": 5,
+    "doc_id": "f3b75138d1474d5cb038e3a17a9fc1aa",
+    "chunk_id": "29eb453f2f153b58",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "source_data_version": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+    "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+    "content_sha256": "b2f33e365eb99a4d51f9d7eab0a066db989e5bf5662093fbf69d5a5f946cbaf5",
+    "text_pt": "Ótimo",
+    "similarity": 0.22699305968919303,
+    "vector_similarity": 0.75664353,
+    "term_similarity": 9.845615259534752e-10
+   },
+   {
+    "review_key": "rk_012b61c7593e34f5_015549",
+    "order_id": "cf18c0b77059499a99818871229ab994",
+    "raw_review_score": 5,
+    "doc_id": "97e02fc30303420a8964597922f68d21",
+    "chunk_id": "b9575b76dc9a1574",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "source_data_version": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+    "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+    "content_sha256": "c9f3a4721875d6786837cdcc75ae2e2aecea171fbc0f3945f2be434c671100e7",
+    "text_pt": "otimo",
+    "similarity": 0.22622644868919306,
+    "vector_similarity": 0.75408816,
+    "term_similarity": 9.845615259534752e-10
+   },
+   {
+    "review_key": "rk_012b61c7593e34f5_042183",
+    "order_id": "754e0ef304d14ac589b026c5442c12bd",
+    "raw_review_score": 1,
+    "doc_id": "71bac2db1e5147e3982252ff61b4feb2",
+    "chunk_id": "e82f8606868fcb04",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "source_data_version": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+    "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+    "content_sha256": "25d6603af6835fb6fa57088bc5c184ab3aaef3caa0ce0a726cb52748e1e92846",
+    "text_pt": "Não recomendo a ninguém a empresa pois até agora não receber meu produto .",
+    "similarity": 0.22582275068919305,
+    "vector_similarity": 0.7527425,
+    "term_similarity": 9.845615259534752e-10
+   },
+   {
+    "review_key": "rk_012b61c7593e34f5_064996",
+    "order_id": "9f8d175d959554b7edef8908797f42bc",
+    "raw_review_score": 1,
+    "doc_id": "a94d17cd16224679b978c4558ce0eb59",
+    "chunk_id": "c232ef2901e58259",
+    "dataset_id": "162c16d3d4de4b49b5b2ac6491170773",
+    "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+    "source_data_version": "97765bc5ea24dc7abd960ae6109c006983e2a32cc24b7ae4a176732555cb7e50",
+    "sanitized_version": "m4san1_7548f8a6328430b99ff05fe5",
+    "content_sha256": "31bfca9ff6c377a6ac2730da583f54e626cbeef5f0926f59a77835cc77cbff77",
+    "text_pt": "Meu produto foi entregue incompleto. eu comprei dois shampoos e só recebi um.",
+    "similarity": 0.22564873868919305,
+    "vector_similarity": 0.75216246,
+    "term_similarity": 9.845615259534752e-10
+   }
+  ],
+  "coverage": {
+   "candidates_total_incl_empty_text": 8654,
+   "indexed_candidates": 65,
+   "coverage_ratio_raw": "0.007510977582620753408828287497",
+   "loaded_sanitized_nonempty": 65,
+   "full_source_nonempty_count": null
+  }
+ },
+ "limitations": [
+  "M16 为订单级 D04 代表评分口径；观察关联非因果",
+  "评论证据仅 ≤800 已索引候选；覆盖率分列",
+  "全量原文非空 flag 未投影（full_source_nonempty_count=null）"
+ ],
+ "markdown_ref": "output\\u3_02\\conversations\\conv_e25cfa27e91644bfafed982d662df875\\tasks\\ct_e0ffed518ffa423f\\report.md",
+ "chart_dataset_refs": [
+  "output\\u3_02\\conversations\\conv_e25cfa27e91644bfafed982d662df875\\tasks\\ct_e0ffed518ffa423f\\charts.json"
+ ]
+}

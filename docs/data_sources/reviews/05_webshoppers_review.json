@@ -1,0 +1,337 @@
+{
+  "item_id": "DS-05",
+  "verdict": "pass",
+  "verdict_detail": "通过（DS-05-review-2 增量复审）：F1–F8 修正经逐项独立核验全部成立且与声称一致。采集层零改动（2 PDF/2 收据/2 抽取/locator 七文件 hash 与 DS-05-review-1 指纹逐一相同，按本轮指示未重下载）；加工层经 --validate-only 离线重建后：F1 指标 #9 已改为 ws38_mobile_orders_1s2018/metric=mobile_orders/value_normalized_orders=17400000，scope 注明约占总订单 32%（54,4M×32%≈17,4M 自洽；同页图表列名 PEDIDOS），persons 字段清除；F2 指标 #10 已改名 ws38_pickup_share_survey，period=调查期 2018-05-30..2018-07-04（横跨 1S18 结束与 2S18 初），denominator=调查样本口径（n=7,197，p28 方法页）非全期订单；F3 指标 #1 scope_note 已改 B2C e Marketplace（somente produtos novos，仅新品）/二手主要计于 C2C 段，与 p25 图表原文一致；F4 源 PDF 瑕疵注记（WS38 p9 三处 milhões 应为 bilhões 算术互证；WS36 #5 por entrega）已入 validation_report limitations；F5 出版方按册区分（WS36=Ebit 无 Nielsen；WS38 起=Ebit a Nielsen Company 含 p8 引文）已同步 source 卡/条目文档/catalog；F6 引文台账已自洽（两 indicators 卡 verbatim_quotes_total=0、verbatim_quotes_included=[]，verify_substrings_words_internal_locator=45/37 如实分列并注明内部定位证据非对外引文——0≤25 词上限声明成立；45/37 与 review-1 审者独立逐词计数一致）；F7 verify_substring 依赖 pypdf 列序抽取已入 validation_report limitations 与 catalog fields/limitations_summary；F8 catalog.json 已追加 DS-05 完整条目且与 manifest/indicators 一致（覆盖 10 指标含修正后 id、期间、页码；出版年与数据期分列），并经 DS-04 条目规范化 sha256 复算=review-3 锁定值 1bb8079c… 逐位相同，证明 catalog 变更纯属追加、未触碰已审条目。validation_report 清单 13 文件 hash 与盘上实测逐一相符；manifest editions 6/4、total 10、PDF hash 不变。两处外观残留（非数据失真，见 cosmetic_residual_not_an_error）不阻断。真实阻断项：无。本项放行，root 可开始第 06 项。本通过仅在 fingerprints 所列 hash 范围内有效；文件变化后原结论不得自动沿用。",
+  "current_review_id": "DS-05-review-2",
+  "review_id": "DS-05-review-2",
+  "reviewer": "原生 hub 派发的独立 pro 子代理（job hub-7-mx66qpli；session session-0c0ad0ef-91de-472a-80ab-38739e4d48c4；tier=pro / provider=yijing / model=glm-5.3-flash，身份以亲自读取的原生收据 docs/data_sources/runtime/05_pro_review_dispatch.json 为准）——与 DS-05-review-1 同一独立审查会话，非采集者/root/producer",
+  "reviewer_role": "独立真实性审批者（增量复审）；未参与第 05 项采集/加工/检索/退修",
+  "reviewer_channel": "native pro",
+  "reviewer_session_id": "session-0c0ad0ef-91de-472a-80ab-38739e4d48c4",
+  "reviewer_job_id": "hub-7-mx66qpli",
+  "review_date": "2026-12-02T22:19:30+08:00",
+  "policy": "docs/data_sources/review_policy.md",
+  "scope": "仅 DS-05-review-1（fail）后 F1–F8 最小修正的增量核验：knowledge/staging/reports/webshoppers_2017_2018/indicators.json、cards/*.card.json（4 张）、manifest.json、data/external/webshoppers_2017_2018/validation_report.json、docs/data_sources/items/05_webshoppers.md、docs/data_sources/catalog.json DS-05 条目；采集层（2 PDF/2 收据/抽取/locator）hash 未变性核对。不重审原始数据内容（review-1 已独立实测且 hash 未变→结论沿用）、不做新工程功能、不启动第 06 项、不改任何 producer 产物（本轮仅写本 JSON）。",
+  "method": "独立重算（临时目录 %TEMP%\\ds05_review，未改被审文件）：①Get-FileHash 复算 17 个相关文件（7 个采集层文件对照 review-1 指纹逐一确认未变——含 2 PDF/2 收据/2 抽取/locator，故按指示未重下载；10 个重建文件记录新指纹）；②indicators.json 逐字段核对 #9/#10/#1 当前值与修正声称及 review-1 阻断项的对应（id/metric/normalized/period/denominator/scope）；③4 卡逐字段核对（引文台账 0/[]/45/37/注记；source 卡 publisher 按册）；④validation_report 清单 13 文件 hash 对照盘上实测逐一相符；⑤items 行 9/10/§1 定向核对；⑥catalog DS-05 条目全文核对与 manifest/indicators 一致性，并复算 DS-04 条目规范化 sha256（json.dumps sort_keys/separators 配方，同 DS-04-review-3 锁）验证追加未改既有条目；⑦manifest editions/total/生成时刻核对。未联网、未运行 producer 脚本。",
+  "checks": {
+    "unchanged_collection_layer": "pass（7/7 与 review-1 指纹逐一相同：ws36.pdf 1,959,518B/a87327d1…、ws38.pdf 1,948,954B/9872e7d3…、2 收据 fda9f243…/286dea04…、2 抽取 befefd9b…/79e8778b…、locator 67c6a30e…——原始采集层零改动，未重下载）",
+    "F1_mobile_indicator_fixed": "pass（indicators.json id=ws38_mobile_orders_1s2018、name_zh『移动端订单量（1S2018）』、metric=mobile_orders、value_original『17,4 milhões de pedidos』、value_normalized_orders=17400000（persons 字段已清除）、scope_note 含『约占总订单 32%（54,4M×32%≈17,4M 自洽；同页图表列名 PEDIDOS）』、page 12；items §2 行9 同步『移动端订单量（智能手机/平板 pedidos；约占总订单 32%…）』；catalog coverage 同 id 同值——与 review-1 F1 阻断项的修复要求逐点对应，与我 review-1 实测的源文证据一致）",
+    "F2_pickup_period_fixed": "pass（indicators.json id=ws38_pickup_share_survey、period『调查期 2018-05-30..2018-07-04（横跨 1S18 结束与 2S18 初）』、value_original 改引 p28 原文『10% de participação no volume de pedidos do comércio online』、denominator『调查样本口径（n=7,197，p28 方法页），非全期订单』、scope_note 含脚注 Período de 30/maio a 4/julho de 2018、page 9；items §2 行10 同步；catalog coverage 同步——与 review-1 F2 阻断项及 p28 方法页实测一致）",
+    "F3_scope_qualifier_fixed": "pass（ws36_rev_1s2017 scope_note=『全国电商行业口径：B2C e Marketplace（somente produtos novos，仅新品）；二手主要计于 C2C 段；行业整体，非 Olist 平台数字』——与我 review-1 对 ws36 p25 图表/正文的实测（'B2C e Marketplace (somente produtos novos)'）一致）",
+    "F4_source_pdf_typo_notes": "pass（validation_report limitations 新增：『WS38 p9 高亮三处 milhões 应为 bilhões（47,7×1,12=53,4 等算术互证）；WS36 #5 运费均值口径为 por entrega（按次交付）』——与 review-1 F4 实测一致，标注为源 PDF 自身瑕疵非本项错误）",
+    "F5_publisher_per_edition": "pass（ws36 source 卡 publisher_expected=『Ebit（…册内无 Nielsen 标注——38 册起为 Ebit a Nielsen Company）』；ws38 source 卡=『Ebit a Nielsen Company（…p8 引文）』；items §1 按册区分段落；catalog provider/license.name 同步——与 review-1 F5 一致）",
+    "F6_quote_ledger_coherent": "pass（两 indicators 卡：verbatim_quotes_total=0、verbatim_quotes_included=[]、verify_substrings_words_internal_locator=45/37、verify_substrings_note 明示内部页级定位证据非对外引文；validation_report limitation 5『对外直接原文引文 0 条，上限 25 词/报告』；catalog license.scope_statement 同口径——0≤25 成立，台账不再自相矛盾；45/37 与 review-1 审者独立逐词计数一致）",
+    "F7_extractor_dependency_noted": "pass（validation_report limitations：『verify_substring 页级校验依赖 pypdf 列序抽取，跨抽取器可能不连续（F7 备注）』；catalog fields.verify_substring 与 limitations_summary 同注——与 review-1 F7 一致）",
+    "F8_catalog_ds05_entry": "pass（catalog.json id=DS-05 完整条目 22 键：provider 按册、fetched_urls=收据 URL、verified_scale 2 PDF/45+39 页/10 指标、time_range 出版年与数据期分列、coverage.indicators 10 条 id/period/value/page 与 indicators.json 当前值逐一一致（含 ws38_mobile_orders_1s2018 与 ws38_pickup_share_survey 修正后形态）、pdfs hash=实测、unreachable 三条如实、license/scope_statement/limitations 与 manifest 一致；entry ids=DS-01..DS-05）",
+    "ds04_catalog_entry_untouched": "pass（DS-04 条目规范化 sha256 复算=1bb8079ceb6d0250fb6b0e4a814ca91c304b25620b172bc9c524f0b522031681，与 DS-04-review-3 锁定值逐位相同——catalog 变更纯属 DS-05 追加，未触碰已审条目）",
+    "validation_report_inventory_vs_disk": "pass（13/13 清单条目 hash/bytes 与盘上实测逐一相符：2 PDF/2 收据/2 抽取/locator 未变，indicators 6,581B/8e8cf187…、manifest 1,372B/16c4d372…、4 卡 e2cd5afb…/4bda16b3…/e6d5f921…/b42bafe1… 全为新值且与实测一致；自引用注记保持）",
+    "manifest_consistency": "pass（editions ws36=6/ws38=4 指标、total=10、pdf_sha256=收据值不变、generated_at=2026-12-02T22:15:25+08:00（重建时刻，与收据 retrieved_at 21:41 分列）；license_status 之『引文合计≤25 词』在外引文=0 口径下成立）",
+    "items_doc_sync": "pass（§1 出版方按册区分、§2 行9/行10 修正后表述、§3 引文口径与卡片一致；状态 ready_for_review 与本轮送审时点相符）",
+    "rebuild_scope_only": "pass（变化的恰为声称的 8 类加工/登记文件：indicators/4 卡/manifest/validation_report/items/catalog/脚本；脚本 25,613B→26,823B（INDICATORS 表修正+注记装配），采集层零变化）",
+    "reviewer_writes_only": "pass（本轮仅重写 docs/data_sources/reviews/05_webshoppers_review.json：review_history[0] 逐字保留 DS-05-review-1 原对象（含其 fail 结论、全部 checks/sources/fingerprints/findings 与 gate）；未改 .md 之外任何文件——按本轮指示 .md 未动）"
+  },
+  "fingerprints": {
+    "unchanged_vs_review1": {
+      "data/external/webshoppers_2017_2018/pdfs/ws36_2017h1.pdf": "1,959,518B/a87327d1701945fcc8b997207a3f592b9b897a86e2fdcf3d8ce30b70fa9b40fb",
+      "data/external/webshoppers_2017_2018/pdfs/ws38_2018h1.pdf": "1,948,954B/9872e7d36584f880d65791f8459a94a0d7f2248e946c12b36e22cb303a497f80",
+      "data/external/webshoppers_2017_2018/receipts/ws36_2017h1.receipt.json": "1,141B/fda9f24366ba9f041cf472951a075936a0a25fa2717cf029eae912dbb16ae005",
+      "data/external/webshoppers_2017_2018/receipts/ws38_2018h1.receipt.json": "1,212B/286dea046cfe7c7e463a399445b173e30945f3b81955700c2f24cd4fa52a9171",
+      "data/external/webshoppers_2017_2018/extraction/ws36_2017h1_pages.json": "56,720B/befefd9bc0af9f7f39b5d75f787d2dcbdf856643507a4cf224a064c2af2dcd13",
+      "data/external/webshoppers_2017_2018/extraction/ws38_2018h1_pages.json": "52,650B/79e8778becc455892179d5d1e1f479e58b6b8019e36ac39f8ecaf1f5ccc7d1fe",
+      "data/external/webshoppers_2017_2018/locator_candidates.json": "28,267B/67c6a30e6e967934b3b38a79ff4442b62a9f764835567d50a216f3a703b6a5e7"
+    },
+    "changed_this_round_recomputed": {
+      "knowledge/staging/reports/webshoppers_2017_2018/indicators.json": "6,581B/8e8cf187eb2fb2270720c4592053860bbbcc0dcbbb1b5b80332e5d68401d2da8（=validation_report 清单）",
+      "knowledge/staging/reports/webshoppers_2017_2018/manifest.json": "1,372B/16c4d372feb3b655c13b1c361de7b88b52fbf5e41bf3225d0dc82aae8e09dfe3（=清单）",
+      "knowledge/staging/reports/webshoppers_2017_2018/cards/webshoppers_ws36_2017h1_indicators.card.json": "1,017B/e2cd5afbd26880a025b0c1461116dc981ab1f5c43ac62beff3647e7df1f1e695（=清单）",
+      "knowledge/staging/reports/webshoppers_2017_2018/cards/webshoppers_ws36_2017h1_source.card.json": "1,550B/4bda16b32a792009f38d75ef9e422e688a22cc62105f5b5d1856d9e62d6d5178（=清单）",
+      "knowledge/staging/reports/webshoppers_2017_2018/cards/webshoppers_ws38_2018h1_indicators.card.json": "1,017B/e6d5f921b9190004684b74cedcc1c4b3ad3e00de5aa3b91e19af1943fcfd9671（=清单）",
+      "knowledge/staging/reports/webshoppers_2017_2018/cards/webshoppers_ws38_2018h1_source.card.json": "1,639B/b42bafe19ab46c83042d0beb501330fe17395ea5626ed4bf2761d94526a3b1f5（=清单）",
+      "data/external/webshoppers_2017_2018/validation_report.json": "6,844B/dee1b52e442fd817abfb26c135531025fdb7cae26075f872de7271cc2cb4b14e",
+      "docs/data_sources/items/05_webshoppers.md": "5,771B/08fe4c70d44a4fe6d3314e9acbadc812297f0a39dc251081a5317eede51a3cb7",
+      "docs/data_sources/catalog.json": "49,180B/d166f9e006230a0f6df7d5294f16c401b95d681263781777a70a2191f4bd2d27（DS-05 条目追加；DS-04 条目规范化 hash 不变=1bb8079c…）",
+      "scripts/data_collection/05_webshoppers.py": "26,823B/f8f04fdcc6c796889756754a191988be4df2e6bfe124750183abddcd3b482c30"
+    },
+    "ds04_catalog_entry_canonical_sha256": "1bb8079ceb6d0250fb6b0e4a814ca91c304b25620b172bc9c524f0b522031681（复算=DS-04-review-3 锁定值，追加未触碰）"
+  },
+  "recomputed": {
+    "collection_layer_unchanged": "7/7",
+    "f1_f8_claims_verified": "8/8",
+    "indicators_fixed_forms": "#9=mobile_orders/17,400,000 单/32% 自洽；#10=调查期 2018-05-30..2018-07-04/n=7,197 分母；#1=somente produtos novos scope",
+    "inventory_hash_match": "13/13",
+    "ds04_entry_canonical_hash_match": true,
+    "quote_ledger": "外引文 0/0 卡；内部定位词数 45/37 如实分列",
+    "network_requests_this_round": 0,
+    "producer_script_runs_this_round": 0,
+    "blocking_findings": 0,
+    "cosmetic_residuals": 2
+  },
+  "cosmetic_residual_not_an_error": "两处外观残留（非数据失真、不要求处理）：①items §2『与印刷页差异说明见报告』为悬空指引——validation_report 未含印刷页映射注记（事实为印刷页=物理页零偏移，已由 review-1 目视核明并记录在案）；②items §6 审批段叙述停在『等待独立 pro 审批（收据将写入）』，未反映收据已存在与两轮审批进程（权威状态以 reviews 记录与 validation_report.status=ready_for_review 为准）。producer 可随后续触碰顺手同步，不构成本次放行条件。",
+  "boundary": {
+    "checked": "F1–F8 修正逐项对照声称与文件现状、采集层 7 文件未变性、清单 13 文件 hash、manifest/卡/条目/catalog 一致性、DS-04 登记面未触碰",
+    "not_checked": "未重审原始 PDF 内容与指标正文证据（review-1 已独立实测且采集层 hash 未变→结论直接沿用）；未联网/未重下载（按本轮指示）；未运行 producer 脚本；未审 DS-01–04 数据本体与 catalog 其他条目细节；未启动 06",
+    "impact_of_not_checked": "无影响：本轮全部判断建立在 hash 未变的 review-1 独立实测与本轮文件现状核对之上"
+  },
+  "reviewer_writes_only": [
+    "docs/data_sources/reviews/05_webshoppers_review.json"
+  ],
+  "temp_verification_scripts_location": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\ds05_review（沿用 review-1 目录；本轮新增内联核验命令，无新增持久脚本）",
+  "gate": "本项终局 verdict=pass（DS-05-review-2）：真实阻断项无，F1–F8 闭环。root 可派发第 06 项。本通过仅在 review_history[0]（review-1）与本轮 fingerprints 所列 hash 范围内有效；采集层任何 hash 变化或指标实体内容再变时，原结论不得自动沿用，须针对影响范围重审。",
+  "history_dedup_note": "review_history[0]=DS-05-review-1 完整原对象（verdict=fail 及全部字段逐字保留，其内部 review_history=[] 为原样）；本顶层对象为 DS-05-review-2，不再向更深层嵌套复制。",
+  "review_history": [
+    {
+      "item_id": "DS-05",
+      "verdict": "fail",
+      "verdict_detail": "退回修正（DS-05-review-1 首轮独立审批）：来源真实性、文件完整性与 8/10 指标（数值/页码/期间/换算）经独立实测全部成立——两份 PDF bytes+SHA256 独立重算与收据/manifest 一致，且本会话从记录的承载 URL 独立重下载逐字节相同（ws36 镜像 live 200、ws38 Wayback 快照 200）；官方 38 直链实测 403 Cloudflare；封面/正文/机构页目视与文本双重确认出版关系（Ebit；38 册起 a Nielsen Company；IAB Brasil 官网存档页明示 'Realizado pela Ebit desde 2001'）。但机器可读指标表存在 2 处真实统计标注错误，须退回修正后重审：F1（阻断）ws38_mobile_shoppers_1s2018 把原文明示的 17,4 milhões de PEDIDOS（移动端订单，12 页图表列名 PEDIDOS，且 54,4M×32%=17,4M 自洽）错标为『移动端网购人数/mobile_eshoppers/persons』；F2（阻断）ws38_pickup_share_1s2018 的 10% 取货份额被标期间 1S2018/分母『同期全国电商订单』，而原页 OMNICHANNEL 格无期间词（'no 1S18' 经坐标抽取确认属 ESTREANTES 格 27,4M 购物者），星号脚注与方法页（p28，n=7.197，30/05–04/07/2018）锚定调查窗——期间归属失准。另有 F3 口径限定词（#1『新品/二手』与 p25 图表 'somente produtos novos' 不符）等非阻断备注。2017/2018 全年基准缺位（WS37 未收、WS39 损坏排除）已由 producer 如实记载，按本轮验收范围不构成阻断。",
+      "review_id": "DS-05-review-1",
+      "reviewer": "原生 hub 派发的独立 pro 子代理（job hub-7-mx66qpli；session session-0c0ad0ef-91de-472a-80ab-38739e4d48c4；tier=pro / provider=yijing / model=glm-5.3-flash 为收据实测值如实记录；flash 通道 quota_exhausted 的用户授权替代通道）——未参与第 05 项采集/加工/检索；与执行会话（ds-pro/pro worker，items §6）不同会话；身份以亲自读取的原生派发收据 docs/data_sources/runtime/05_pro_review_dispatch.json 为准，未做环境推断",
+      "reviewer_role": "独立真实性审批者（仅审 05；不审已通过项，不启动 06）",
+      "reviewer_channel": "native pro",
+      "reviewer_session_id": "session-0c0ad0ef-91de-472a-80ab-38739e4d48c4",
+      "reviewer_job_id": "hub-7-mx66qpli",
+      "date": "2026-12-02T22:09:18+08:00",
+      "review_date": "2026-12-02T22:09:18+08:00",
+      "policy": "docs/data_sources/review_policy.md",
+      "scope": "仅第 05 项：docs/data_sources/items/05_webshoppers.md、data/external/webshoppers_2017_2018/（2 PDF+2 收据+2 抽取+locator+validation_report）、knowledge/staging/reports/webshoppers_2017_2018/（manifest+indicators.json+4 卡）、scripts/data_collection/05_webshoppers.py、runtime/05_pro_review_dispatch.json 与 runtime/05_leader_visual_qa.json（后者仅为 root 目视记录，未作为证据使用，其两处提请裁决项已由本轮独立重验）。不重审 DS-01–04，不做全软件安全审计，不启动 06。",
+      "method": "独立重算（全部脚本在系统临时目录 %TEMP%\\ds05_review，未改任何被审文件，未运行 producer 脚本任何模式——validate-only 会再生产物）：①Get-FileHash 独立重算 2 PDF bytes+SHA256+magic；②用 Codex bundle python 3.12.14（pdfplumber，与 producer 的 pypdf 不同库；fitz 缺失与任务书所述一致）独立逐页抽取并核对 10 条指标的页码/数值/期间；③pdfplumber extract_words 坐标级分栏抽取 ws38 p9 裁决 'no 1S18' 归属与脚注锚定；④pdftoppm 渲染并目视 9 页（ws36 p1/8/9/25，ws38 p1/8/9/11/12/28）；⑤curl 独立重下载两份承载 URL 至临时目录并比对 SHA256；官方直链状态实测；⑥单次 web_fetch IAB Brasil 存档公告页做机构关系核验（web_search 后端 401 不可用，改用存档直取）；⑦独立算术重算跨册一致性 6 组；⑧受审产物全量指纹入档。",
+      "checks": {
+        "dispatch_receipt_identity": "pass（hub-7-mx66qpli / session-0c0ad0ef… / tier=pro / provider=yijing / model=glm-5.3-flash / status=running，亲自读取收据）",
+        "pdf_bytes_sha256_recompute": "pass（2/2 独立重算=收据=manifest=validation_report：ws36 1,959,518B/a87327d1701945fcc8b997207a3f592b9b897a86e2fdcf3d8ce30b70fa9b40fb；ws38 1,948,954B/9872e7d36584f880d65791f8459a94a0d7f2248e946c12b36e22cb303a497f80；magic %PDF-）",
+        "pdf_structure_and_pages": "pass（pdfplumber 实测 ws36=45 页/54,705 字符、ws38=39 页/50,912 字符，与收据 45/39 页一致；字符量差异属抽取器差异，量级一致）",
+        "provenance_independent_redownload": "pass（本会话 curl 重下载：ws36 镜像 live HTTP 200 → sha256 a87327d1… 与本地逐字节相同；ws38 Wayback 快照 20240416002957 HTTP 200 → sha256 9872e7d3… 逐字节相同。承载→本地证据链闭合）",
+        "official_url_status": "pass with limitation（官方 38 直链 iabbrasil.com.br/wp-content/uploads/2018/09/Webshoppers_38_pt.pdf 实测 HTTP 403 且响应含 Cloudflare 拦截页标记，与 producer 记载一致；官方 36 直链本会话因本地 curl schannel TLS 握手失败（exit 35）未获状态码——如实记录，不推翻 producer 的 403 记载，因 ws36 真实来源为镜像 live 200 且字节同一）",
+        "cover_visual_identity": "pass（ws36 封面 'WEBSHOPPERS 36ª EDIÇÃO 2017'+ebit 徽标+www.ebit.com.br；ws38 封面 'WEBSHOPPERS 38ª EDIÇÃO 2018'+elo 赞助标+'ebit a Nielsen Company'；目视确认）",
+        "publisher_evidence_in_body": "pass（ws38 p8 正文 'Desde 1º de agosto a Ebit agora é a unidade de e-commerce da Nielsen Brasil'、p12 引言署名 'head de inteligência Ebit/Nielsen'、页脚 'ebit a Nielsen Company'；ws36 全册文本零 'Nielsen' 命中——见 F5 备注按册区分）",
+        "institutional_hosting_check": "pass（本会话 web_fetch 200：IAB Brasil 官网（web.archive.org 存档 20190717031031）Pesquisas 页 'ESTUDO E-BIT – WEBSHOPPERS 38ª EDIÇÃO 2018'，明示 'Realizado pela Ebit desde 2001'，描述的章节结构（360º 评估/Digital Commerce/物流章）与本地 PDF 实测结构一致；本地 DS-04 快照 iab_webshoppers38_page.html hash c3ecb55d… 与 DS-04-review-1 记录一致，作旁证）",
+        "printed_vs_physical_pages": "pass（两册页脚印刷页码与物理页序号在全部核验页一致：ws36 p3='3'/p8='8'/p9='9'/p25='25'，ws38 p3/p8/p9/p11/p12/p28 同；封面不编页码，ws36 p2 页脚为 www.ebit.com.br 无页码。即指标页印刷页=物理页，无偏移——items §2 所述『差异说明见报告』实际为零偏移，已如实核明）",
+        "indicator_verification_8plus": "8/10 完全成立，2/10 标注错误（数值/页码本身全部命中）：#1 ws36_rev R$21bi+7,5% p8✓（p9 再现且期间 'primeiro semestre de 2017' 明示）；#2 ticket R$418+3,5% p8✓；#3 pedidos>50M p9✓（p8 补充 +3,9%、1S2016 −1,8%）；#4 frete R$1,03bi p9✓；#5 frete médio R$29,93 p9✓（原文 'por entrega' 见 F4 备注）；#6 DC2016 R$93,5bi p9✓（p8/p25 三处互证）；#7 ws38_rev R$23,6bi+12,1% p11✓（章节题 'AVALIAÇÃO 360º DO PRIMEIRO SEMESTRE DE 2018'）；#8 2018 全年预期 120M/R$445 p8✓（'mantemos a previsão' 语境，estimation=true 正确）；#9 ws38_mobile 17,4M p12——数值/页/期间✓ 但语义错标（F1）；#10 ws38_pickup 10% p9——数值/页✓ 但期间/分母错标（F2）",
+        "F1_mobile_orders_mislabeled_as_persons": "FAIL（阻断）：ws38 唯一 '17,4' 出现于 p12 '17,4 milhões de pedidos foram realizados por meio de smartphones ou tablets'，同页图表列名 PEDIDOS（1s17: 12,4MI → 1s18: 17,4MI，+41%），且 54,4M 总订单×32% mobile 份额=17,4M 精确自洽；producer 标注 name_zh『移动端网购人数』/metric=mobile_eshoppers/value_normalized_persons/scope『移动端参与网购的消费者数』——源文无任何 17,4M 购物者表述（全册购物者为 27,4M，p9/p13/p14）。属单位/语义错标，构成错误统计",
+        "F2_pickup_period_misattributed": "FAIL（阻断）：ws38 p9 OMNICHANNEL 格经坐标级分栏抽取确认原文为 'Na busca por maior comodidade e velocidade, 10% dos pedidos foram retirados na loja ou em um ponto de acesso.*'（无期间词；'no 1S18' 属左栏 ESTREANTES 格 27,4M 购物者）；星号脚注 '*Período de 30/maio a 4/julho de 2018.'；p28 方法页 'amostra de 7.197 respondentes, entre 30 de maio e 4 de julho de 2018…retirada em loja (pick-up stores), com 10% de participação no volume de pedidos do comércio online'；p29/p31 图表 Fonte 同窗。producer 标注 period=1S2018、denominator=『同期全国电商订单』——期间归属失准（应为调查窗 2018-05-30..2018-07-04、调查样本口径），恰为『1S2018 与其他期不能混』纪律所禁",
+        "F3_headline_scope_qualifier": "fail→非阻断修正项：#1/#7 的口径。ws36 p25 图表原文 'B2C e Marketplace (somente produtos novos) R$44,4 BI'、正文 '(B2C e marketplaces – produtos novos)…R$44,4 bilhões'，二手主要在 'B2C e C2C — Marketplace de produtos novos/usados e artesanato R$15,83 BI' 段；producer 给 #1 标 scope『B2C 新品/二手』与 p25 精确标签不符（p8 概述性措辞 'produtos novos e usados…(B2C)' 为松散表述，producer 沿用了它）。数值/页码/期间不受影响，建议同批修正",
+        "estimation_vs_measured_separation": "pass（#8 明确 estimation=true 非实测；#12 增速与水平分列；无把预期当实测）",
+        "conversions_exact": "pass（bi→百万 ×1000：21,000/1,030/23,600/93,500 精确；418/29.93/445 原单位保留；17,400,000 数值正确仅单位名错（F1））",
+        "cross_edition_arithmetic_recomputed": "pass（6 组独立重算全部自洽：23,6bi/1,121=21,05≈ws36 的 21bi；54,4M/1,08=50,37M>50M 与 ws36 '首次突破 50M、+3,9%' 相容；418×1,038=433,9≈23,6bi/54,4M=433,8；93,5×1,20=112,2=ws38 p9 高亮；15,83×1,624=25,71=p9/p23；p12 移动表 12,4→17,4MI(+41%)/R$5,2→6,7bi(+30%)/R$417→386(−7%) 内部一致）",
+        "scope_separation_ecommerce_vs_dc": "pass（root QA 提请裁决项：#1（e-commerce 21bi）与 #6（Digital Commerce 93,5bi 含 C2C+服务）保持分立且口径注各列，页面上两者确实分开叙述（p8/p9/p24/p25）；仅限定词精度见 F3）",
+        "olist_boundary": "pass（全部产物无 Olist 市场份额推定；行业全国口径 ≠ Olist 平台口径处处维持）",
+        "period_coverage_and_gaps_honesty": "pass（验收范围裁定：ws36 覆盖 1S2017、ws38 覆盖 1S2018 均为目标数据期的真实报告；WS37 未收/WS39 存档损坏如实记载于 unreachable，2017/2018 全年基准缺位已明示——按本轮范围不阻断；出版年（2017/2018 册）与数据期（1S2017/1S2018/2016 全年/2018 预期）在各指标分列未混）",
+        "title_page_not_substituting_body": "pass（全部指标页均为正文/亮点内容页（SUMÁRIO EXECUTIVO/CAPÍTULO 1/3），非目录或导航页）",
+        "license_and_usage_conditions": "pass with remark F6（两 PDF 与 IAB 承载页均未见任何再分发许可声明；卡片保守记录『未声明公开再分发许可/仅本地核查/不声称 RAG 授权』与实测相符；但两 indicators 卡 verbatim_quotes_total=45/37 与自述『引文合计≤25 词/报告』表面矛盾——见 F6）",
+        "cards_self_written": "pass（zh_summary 为自写中文摘要，无整段葡语复制；验证子串为最小定位片段且仅存 indicators.json/本地）",
+        "credentials_not_exposed": "pass（收据/manifest/卡/报告无 key/token 模式；.env Tavily key 未见于任何交付件）",
+        "script_key_logic_reviewable": "pass（05_webshoppers.py 采集/校验/定位/校验逻辑与交付一致：verify_substring 页级校验、validate-only 不联网、inventory hash 与实测一致；extract 列目录与收到产物吻合）",
+        "runtime_visual_qa_reverified": "pass（root 05_leader_visual_qa.json 两处提请项已由本轮独立裁决：ws36-p8 口径分离成立（见 scope_separation）；ws38-p9 期间/分母问题成立（F2 阻断）。该文件本身未被用作证据）",
+        "catalog_ds05_entry_absent": "remark（docs/data_sources/catalog.json 现无 DS-05 条目（527/600 行 webshoppers 引用属 DS-04 来源）；审批者不改 catalog，登记面由 producer/root 补齐，不构成数据真实性问题）",
+        "reviewer_writes_only": "pass（本轮仅新建 docs/data_sources/reviews/05_webshoppers_review.md 与 .json；未改原件/脚本/catalog/checklist/HANDOFF/任何 staging 或 data 文件；未启动 06）"
+      },
+      "sources": [
+        {
+          "url": "https://oscarcasagrande.files.wordpress.com/2017/08/webshoppers_36.pdf",
+          "slug": "ws36_2017h1",
+          "live_status": 200,
+          "verification": "本会话独立重下载 1,959,518B，sha256=a87327d1701945f…b40fb 与本地 PDF/收据逐字节相同（第三方 WordPress 镜像承载，非官方，与收据记载一致）",
+          "content_confirmed": "封面 36ª EDIÇÃO 2017 + ebit；p8 R$21bi/R$418 正文；p9 亮点页（50M/1,03bi/29,93 por entrega/93,5bi 2016/25,5M e-consumidores）；p25 Digital Commerce 分解图"
+        },
+        {
+          "url": "http://web.archive.org/web/20240416002957/https://www.fecomercio.com.br/upload/editor/ws38_vfinal.pdf",
+          "slug": "ws38_2018h1",
+          "live_status": 200,
+          "verification": "本会话独立重下载 1,948,954B，sha256=9872e7d365849a…97f80 与本地 PDF/收据逐字节相同（feCOMERCIO 镜像经 Wayback 承载，与收据记载一致）",
+          "content_confirmed": "封面 38ª EDIÇÃO 2018 + elo + ebit a Nielsen Company；p8 previsão 120M/R$445 与 Nielsen 归属；p9 亮点页+脚注；p11 23,6bi；p12 移动表；p28 物流方法页"
+        },
+        {
+          "url": "https://iabbrasil.com.br/wp-content/uploads/2018/09/Webshoppers_38_pt.pdf",
+          "slug": "official38_direct",
+          "live_status": 403,
+          "verification": "本会话实测 HTTP 403，响应体含 Cloudflare 拦截页标记，与 producer『官方 403 未绕过』记载一致"
+        },
+        {
+          "url": "https://iabbrasil.com.br/wp-content/uploads/2017/09/Webshoppers-36.pdf",
+          "slug": "official36_direct",
+          "live_status": null,
+          "verification": "本会话 curl schannel TLS 握手失败（exit 35）未获状态码；本地网络限制如实记录，producer 的 403 记载未被推翻亦未被本会话复现"
+        },
+        {
+          "url": "http://web.archive.org/web/20190717031031/https://iabbrasil.com.br/estudo-e-bit-webshoppers-38-edicao-2018-2/",
+          "slug": "iab_webshoppers38_page",
+          "live_status": 200,
+          "verification": "本会话 web_fetch 200：IAB Brasil 官网 Pesquisas 页，'ESTUDO E-BIT – WEBSHOPPERS 38ª EDIÇÃO 2018'、'Realizado pela Ebit desde 2001'，描述章节与本地 PDF 结构一致——出版（Ebit）与机构承载（IAB Brasil）关系独立确认"
+        },
+        {
+          "url": "data/external/br_truck_strike_2018/snapshots/iab_webshoppers38_page.html（本地旁证）",
+          "slug": "ds04_snapshot_corroboration",
+          "live_status": null,
+          "verification": "107,694B/c3ecb55dbb8278150153dfff45f19e78661051cec0d13ce7bfd40ead0204f227，与 DS-04-review-1 指纹记录一致；只读旁证，不替代本轮独立请求"
+        }
+      ],
+      "fingerprints": {
+        "pdfs_independently_recomputed": {
+          "data/external/webshoppers_2017_2018/pdfs/ws36_2017h1.pdf": "1,959,518B/a87327d1701945fcc8b997207a3f592b9b897a86e2fdcf3d8ce30b70fa9b40fb（=收据=manifest=validation_report；重下载副本同值）",
+          "data/external/webshoppers_2017_2018/pdfs/ws38_2018h1.pdf": "1,948,954B/9872e7d36584f880d65791f8459a94a0d7f2248e946c12b36e22cb303a497f80（=收据=manifest=validation_report；Wayback 重下载副本同值）"
+        },
+        "controlled_artifacts_independently_hashed_this_review": {
+          "knowledge/staging/reports/webshoppers_2017_2018/indicators.json": "6,255B/3bbb8430714eb153a268b4556deb6ce231b8d84a2a14023a481ca039d484f4f5（=validation_report 清单）",
+          "knowledge/staging/reports/webshoppers_2017_2018/manifest.json": "1,372B/570484b3535661ab72a5e576e2f5817275e71fe29b4116bd256aea8b9beaf922（=清单）",
+          "knowledge/staging/reports/webshoppers_2017_2018/cards/webshoppers_ws36_2017h1_source.card.json": "1,490B/bce33ca1ee9c90d95a4adb157af0ea989d0625e35d39efcc02553aeb88730926（=清单）",
+          "knowledge/staging/reports/webshoppers_2017_2018/cards/webshoppers_ws36_2017h1_indicators.card.json": "751B/b454dad02392ae50061d12eb927bc684551489905958665e6cbb1b21ce7143aa（=清单）",
+          "knowledge/staging/reports/webshoppers_2017_2018/cards/webshoppers_ws38_2018h1_source.card.json": "1,558B/bc0836925a4402b93820cdd4d65bf0f8623b33b84c396d95bc9594cc35440cda（=清单）",
+          "knowledge/staging/reports/webshoppers_2017_2018/cards/webshoppers_ws38_2018h1_indicators.card.json": "751B/9b7f9b8520c00994a11c36a479c013679fa698b0aceef60db0ee6520a8e3cb95（=清单）",
+          "data/external/webshoppers_2017_2018/receipts/ws36_2017h1.receipt.json": "1,141B/fda9f24366ba9f041cf472951a075936a0a25fa2717cf029eae912dbb16ae005（=清单）",
+          "data/external/webshoppers_2017_2018/receipts/ws38_2018h1.receipt.json": "1,212B/286dea046cfe7c7e463a399445b173e30945f3b81955700c2f24cd4fa52a9171（=清单）",
+          "data/external/webshoppers_2017_2018/extraction/ws36_2017h1_pages.json": "56,720B/befefd9bc0af9f7f39b5d75f787d2dcbdf856643507a4cf224a064c2af2dcd13（=清单）",
+          "data/external/webshoppers_2017_2018/extraction/ws38_2018h1_pages.json": "52,650B/79e8778becc455892179d5d1e1f479e58b6b8019e36ac39f8ecaf1f5ccc7d1fe（=清单）",
+          "data/external/webshoppers_2017_2018/locator_candidates.json": "28,267B/67c6a30e6e967934b3b38a79ff4442b62a9f764835567d50a216f3a703b6a5e7（=清单）",
+          "data/external/webshoppers_2017_2018/validation_report.json": "6,490B/7fcb54365f7b99829422059c35602f2d74d5289436560c2ab02c78cc4bd977be",
+          "docs/data_sources/items/05_webshoppers.md": "5,403B/4728f410410bbc7e762454623638dd4c2c345572464e1862e6f5993b37c98a9e",
+          "scripts/data_collection/05_webshoppers.py": "25,613B/e6fcad00ce3dee5ff6284193538a0bf5ae3550b4084310329dbfcb995b183d42",
+          "docs/data_sources/catalog.json": "39,198B/4a6f0db61d1e1e5e8676c73a26f4834827439871b798accfe1b6234b36df8a77（无 DS-05 条目，见 remark）"
+        },
+        "redownloaded_copies_temp": {
+          "dl/ws36_mirror.pdf": "1,959,518B/a87327d1…（live 200，与本地位相同）",
+          "dl/ws38_archive.pdf": "1,948,954B/9872e7d3…（Wayback 200，与本地位相同）",
+          "dl/official38.txt": "5,540B（403 Cloudflare 拦截页）"
+        }
+      },
+      "recomputed": {
+        "pdfs_hash_match": "2/2",
+        "redownload_byte_identical": "2/2（ws36 镜像 live、ws38 Wayback 快照）",
+        "pages_pdfplumber": "ws36=45、ws38=39（=收据）",
+        "indicators_verified_value_page_period": "10/10 数值与页码命中；8/10 标注完全准确；2 处标注错误（F1/F2）",
+        "cross_edition_consistency_checks": "6/6（21,05≈21bi；50,37M>50M；433,9≈433,8；112,2=93,5×1,2；25,71=15,83×1,624；p12 移动表内部一致）",
+        "dc2016_decomposition": "44,4+15,83+29,8+3,5=93,53bi（p25 图+正文互证）",
+        "printed_vs_physical_page_offset": "0（全部核验页页脚号=物理序号）",
+        "visual_pages_viewed": 9,
+        "network_requests_this_review": "镜像/存档重下载 2 + 官方直链状态 2（1 成功 403、1 本地 TLS 失败）+ IAB 存档页 web_fetch 1",
+        "producer_script_runs_this_review": 0,
+        "blocking_findings": 2,
+        "non_blocking_findings": 6
+      },
+      "findings": [
+        {
+          "id": "F1",
+          "severity": "blocking",
+          "title": "指标 #9 语义错标：17,4M 是移动端订单（pedidos），不是网购人数（persons）",
+          "observed_claims": [
+            "indicators.json ws38_mobile_shoppers_1s2018：name_zh『移动端网购人数』、metric=mobile_eshoppers、value_normalized_persons=17400000、scope『移动端参与网购的消费者数（mobile commerce）』",
+            "items §2 第 9 行『移动端网购人数 17,4 milhões』"
+          ],
+          "independent_facts": [
+            "ws38 p12 正文：'No primeiro semestre de 2018, 17,4 milhões de pedidos foram realizados por meio de smartphones ou tablets, movimentando cerca de R$ 6,7 bilhões'",
+            "p12 图表列名 PEDIDOS：1s17 12,4MI → 1s18 17,4MI（+41%）；全册 '17,4' 仅此一处；全册购物者总数为 27,4M（p9/p13/p14）",
+            "自洽：54,4M 总订单（p11–12）×32% mobile 份额（p9/p12）=17,4M，精确吻合"
+          ],
+          "impact": "知识库会把『1S2018 有 1740 万移动端购物者』当作来源事实——源文不支持（源文是订单数）。数值/页码/期间正确，但统计语义错误。最小修复：metric 改 mobile_orders、value_normalized_orders=17400000（删 persons 字段）、scope_note 改『移动端渠道订单数（pedidos via smartphones/tablets；占同期总订单 54,4M 的 32%）』，items §2 行 9 名称同步。"
+        },
+        {
+          "id": "F2",
+          "severity": "blocking",
+          "title": "指标 #10 期间错标：10% 取货份额为调查窗（30/05–04/07/2018）数据，非 1S2018",
+          "observed_claims": [
+            "indicators.json ws38_pickup_share_1s2018：period=1S2018、denominator=『同期全国电商订单（share 口径）』",
+            "items §2 第 10 行期间列『1S2018』"
+          ],
+          "independent_facts": [
+            "坐标级分栏抽取：p9 右栏 OMNICHANNEL 格 'Na busca por maior comodidade e velocidade, 10% dos pedidos foram retirados na loja ou em um ponto de acesso.*'——格内无期间词；'no 1S18' 属左栏 ESTREANTES 格（27,4M 购物者/4,5M 首购）",
+            "p9 页脚星号脚注 '*Período de 30/maio a 4/julho de 2018.'（全页唯一星号，锚定 OMNICHANNEL 格）",
+            "p28 方法页：'a Ebit selecionou uma amostra de 7.197 respondentes, entre 30 de maio e 4 de julho de 2018…retirada em loja (pick-up stores), com 10% de participação no volume de pedidos do comércio online'（Correios 37%、transportadoras 53%）",
+            "p29/p31 图表 Fonte 同窗；p31 'já representa 10% dos pedidos registrados no varejo online'"
+          ],
+          "impact": "10% 数值与『comércio online 订单量份额』分母方向正确，但期间归属失准：该数字来自 2018-05-30..2018-07-04 的 Ebit 调查（横跨 1S18 末与 2S18 初，n=7,197），不是 1S2018 实测交易口径。最小修复：period 改『调查期 2018-05-30..2018-07-04（横跨 1S18 结束与 2S18 初）』、denominator 改『调查样本口径的 comércio online 订单量份额（n=7,197，p28）』，items §2 行 10 同步。"
+        },
+        {
+          "id": "F3",
+          "severity": "non_blocking_correction",
+          "title": "指标 #1 口径限定词『新品/二手』与报告精确标签不符",
+          "observed_claims": ["indicators.json ws36_rev_1s2017 scope_note『全国电商（B2C 新品/二手）口径』"],
+          "independent_facts": [
+            "ws36 p25 图表：'B2C e Marketplace (somente produtos novos) R$44,4 BI'；正文 '(B2C e marketplaces – produtos novos)…apresentou R$44,4 bilhões'",
+            "二手主要在 'B2C e C2C — Marketplace de produtos novos/usados e artesanato R$15,83 BI' 段；p8 的 'produtos novos e usados…(B2C)' 为概述性松散措辞"
+          ],
+          "impact": "数值/页码/期间不受影响；建议 scope_note 改为『全国电商（Ebit 'e-commerce' 系列=B2C 及 marketplace，报告 p25 标注 somente produtos novos；二手主要在 C2C 段）』或简化为『B2C 及 marketplace』。"
+        },
+        {
+          "id": "F4",
+          "severity": "remark",
+          "title": "源 PDF 自身的两处已知瑕疵（非 producer 错误，供下游使用者防坑）",
+          "independent_facts": [
+            "ws38 p9 高亮页原版印刷三处 'milhões'（R$53,4/R$112,2/R$25,7）按算术与 p18/p23 正文图表应为 'bilhões'（47,7×1,12=53,4；93,5×1,2=112,2；15,83×1,624=25,71），目视确认系源文件排印笔误",
+            "ws36 p9 'valor médio foi de R$29,93 por entrega'——运费均值分母为按次交付（entrega）而非按订单"
+          ],
+          "impact": "producer 的 10 条指标恰好避开了这些瑕疵页数据；#5 的 scope_note 未指明 per-delivery，建议补一句『原文按 por entrega（次交付）』。下游引用 p9 高亮三数时不得照抄 'milhões'。"
+        },
+        {
+          "id": "F5",
+          "severity": "remark",
+          "title": "出版方标注按册区分：WS36 为 Ebit（册内无 Nielsen），WS38 起为 Ebit a Nielsen Company",
+          "independent_facts": [
+            "ws36 全册文本零 'Nielsen' 命中；封面仅 ebit 徽标",
+            "ws38 封面 'ebit a Nielsen Company'；p8 正文 'Desde 1º de agosto a Ebit agora é a unidade de e-commerce da Nielsen Brasil'；p12 署名 Ebit/Nielsen",
+            "IAB 存档页 'Realizado pela Ebit desde 2001'"
+          ],
+          "impact": "manifest/cards 的 publisher_expected『Ebit|Nielsen』对 ws36 属超前标注（版权实体归属仍可保守写 Ebit|Nielsen 品牌，但实测证据应按册分列）。不阻断。"
+        },
+        {
+          "id": "F6",
+          "severity": "remark",
+          "title": "引文台账不自洽：卡片记录 verbatim_quotes_total=45/37 超过自述『引文合计≤25 词/报告』",
+          "independent_facts": [
+            "两张 indicators 卡分别记录 verbatim_quotes_total=45（ws36）/37（ws38），而 usage_conditions 与 manifest license_status 声明『引文合计≤25 词/报告』",
+            "实际存储的葡语原文为 indicators.json 的 verify_substring 定位片段（审者逐词计数约 47/37，量级一致）"
+          ],
+          "impact": "若把 verify_substring 计为引文，则 45/37>25，声明失真；若不计（卡面自写摘要为零引文），则该字段命名误导。建议统一口径：或改声明为『定位子串合计 N 词、卡面引文 0 词』，或收紧子串。本地存储、不上传，风险不放大，不阻断。"
+        },
+        {
+          "id": "F7",
+          "severity": "remark",
+          "title": "verify_substring 命中依赖 pypdf 列序抽取；跨抽取器不连续",
+          "independent_facts": [
+            "producer 的 6 条 ws36 子串在 pypdf 逐页文本中连续（已命中），但在 pdfplumber 行优先抽取中因分栏交错不连续；审者改以数值上下文+坐标抽取+目视三重独立确认",
+            "两抽取器字符量差 59/47（54,705 vs 54,646；50,912 vs 50,865），量级一致"
+          ],
+          "impact": "工程备注：validate-only 的页级校验是抽取器相关的；建议在 extract_note 注明抽取器与列序假设，或改用值+页锚定。不影响本轮结论。"
+        },
+        {
+          "id": "F8",
+          "severity": "remark",
+          "title": "catalog.json 尚无 DS-05 条目",
+          "independent_facts": ["grep 'DS-05|webshoppers' 仅命中 DS-04 的两处 IAB webshoppers 页引用（527/600 行）"],
+          "impact": "登记面缺口，非数据真实性问题；审批者不改 catalog，由 producer/root 在登记面补齐后再入库。"
+        }
+      ],
+      "blocking_findings": ["F1", "F2"],
+      "minimal_fixes_named_not_applied": [
+        {
+          "id": "M1",
+          "file": "knowledge/staging/reports/webshoppers_2017_2018/indicators.json + docs/data_sources/items/05_webshoppers.md §2 行9",
+          "fix": "F1：ws38_mobile_shoppers_1s2018 改为移动端订单（metric=mobile_orders，value_normalized_orders=17400000，scope_note 注明 32%×54,4M 自洽），items 行9 名称同步"
+        },
+        {
+          "id": "M2",
+          "file": "knowledge/staging/reports/webshoppers_2017_2018/indicators.json + docs/data_sources/items/05_webshoppers.md §2 行10",
+          "fix": "F2：ws38_pickup_share_1s2018 period 改『调查期 2018-05-30..2018-07-04（横跨 1S18 结束与 2S18 初）』、denominator 改『调查样本口径（n=7,197，p28）的 comércio online 订单量份额』，items 行10 同步"
+        },
+        {
+          "id": "M3",
+          "file": "knowledge/staging/reports/webshoppers_2017_2018/indicators.json（ws36_rev_1s2017 scope_note）",
+          "fix": "F3：『B2C 新品/二手』改为『B2C 及 marketplace（报告 p25 标注 somente produtos novos）』"
+        },
+        {
+          "id": "M4",
+          "file": "manifest/cards/indicators.json（可选）",
+          "fix": "F5/F6：publisher 按册分列（ws36=Ebit）；引文台账口径统一（定位子串词数如实标注）"
+        }
+      ],
+      "boundary": {
+        "checked": "2 PDF 指纹/页数/结构、承载 URL 独立重下载逐字节比对、官方直链状态实测、封面/正文/机构页目视与文本双重核验、10 条指标逐条（页/值/期间/分母/换算）+2 处标注错误定位、坐标级分栏裁决、跨册算术 6 组、DC 分解加总、印刷页=物理页核明、许可/凭据/卡片自写性、root 目视 QA 两处提请项独立裁决",
+        "not_checked": "未运行 producer 脚本（全量会联网重下载并再生产物，validate-only 会重写 indicators/cards/manifest/report——审批保持只读）；未逐项审 WS37/WS39 各候选 URL 的可达性（producer 已如实记载未收/损坏，本轮范围以 36/38 为验收对象）；未对 ws36 官方直链取得状态码（本地 TLS 限制）；未做全站枚举/全软件安全审计；不审 DS-01–04、不启动 06",
+        "impact_of_not_checked": "来源真实性已由字节级重下载+机构页独立闭合，未运行脚本不影响判定；WS37/WS39 缺位已如实记载且按本轮验收范围不阻断"
+      },
+      "reviewer_writes_only": [
+        "docs/data_sources/reviews/05_webshoppers_review.md",
+        "docs/data_sources/reviews/05_webshoppers_review.json"
+      ],
+      "temp_verification_scripts_location": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\ds05_review（extract_check.py、pages_flat.json、indicator_results.json、r\\*.png 渲染 9 页、dl\\ 重下载副本）",
+      "gate": "本项 verdict=fail（DS-05-review-1）：真实阻断项 2（F1 移动端订单被标为人数；F2 调查窗被标为 1S2018）。来源/文件/其余 8 条指标真实成立。请 producer 按 M1–M3 修正后重新送审（M4 可选）；审批者未代改任何产物。修正重审通过前，本项不得放行进入第 06 项。本记录所有结论仅适用于 fingerprints 所列 hash 范围；文件变化后原结论不得自动沿用。",
+      "review_history": []
+    }
+  ]
+}

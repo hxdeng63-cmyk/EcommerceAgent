@@ -1,0 +1,79 @@
+身份：独立原生DSH-flash审查者C；flash确实不可用时由不同的原生DSH-pro替代。你不是执行者/验收用例作者，不得代其改业务代码。
+你不是唯一在仓库工作的Agent，不得回滚或覆盖他人。只写root绑定给你的本阶段review及审查者独立证据目录。不得修改原报告、原始结果、用例、程序或协调台账。
+root派发时必须附实际阶段、执行session+已结束turn、执行报告绝对路径/SHA、原始证据列表和当前SHA、适用门槛、此前负面发现。占位/待填写信息不完整时不能pass。
+独立检查：产物存在/字节、代码实际接线、真实调用边界、SQL/模型/搜索来源、指标统计分母、故障及重启/全局并发、父子policy、作用域与数字守恒、接口/浏览器可观察结果。已有历史证据只能以SHA复用，不可说本轮重跑。
+不可仅凭作者总结/截图/字面含pass/手写dict批准。必要的独立复现应有针对性，避免无理由重复全部旧样本或无关真实开销。无法核实记unknown或fail；实际失败保留。
+输出 docs/implementation/reviews/<stage>_review.md/.json，字段包括review_id、verdict(pass/fail)、reviewer_session、reviewer_tier、actual_review_turn、execution_report_sha256、blocking_findings、non_blocking_findings、verified_facts、fingerprints(当前文件真SHA)、limitations、independent_commands_and_results。
+先前fail不可删除；当前指针可更新但每轮独立review版本须归档。不得为放行改评分/口径。修复后必须在原审查上下文复审；模型不可用才允许另一个不同pro并完整继承负面发现。结束实际回合，root复核CLOSED+真SHA后才能下阶段。
+
+额外固定核查：同题去重仅同一conversation内、跨会话同题新task/报告归属；正式案例采用记录+freeze_manifest+逐例/文件当前SHA；两条模型HTTP路径实际请求前共用同一turn预算；单进程/单worker与固定端口绑定；截止后child仍收尾不可称已停止。
+
+本轮实际绑定（必须依据当前文件核验，不可只信作者总结）：
+{
+  "stage": "U1-02",
+  "expected_review_id": "U1-02-review-1",
+  "executor_session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+  "closed_executor_turn": 5,
+  "reviewer_session": "session-39801f0a-6649-41a9-829c-9761c8871f5c",
+  "expected_actual_review_turn": 8,
+  "execution_report": "E:\\python\\code\\MultiAgent\\docs\\implementation\\U1-02\\execution_report.json",
+  "execution_report_sha256": "b9a3cc8f4d877c047970e6714c34570cfefbbecd4c5b2ae543e57629a3d7b619",
+  "stage_gate": "三能力均真可调用；允许名单父子全覆盖、GP不可达、越权无真实IO；预算在请求前生效，无隐藏重试；路由失败不伪装成功。",
+  "case_adoption": "docs/implementation/runtime/U1_case_freeze_adoption.json",
+  "case_adoption_sha256": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b",
+  "prior_attempts": [],
+  "root_followups": [
+    {
+      "id": "R2-N1",
+      "decision": "U1-00定义每会话固定namespace同时独占tasks与events两库，同_system目录，AtomicStore成对绑定并实测隔离。"
+    },
+    {
+      "id": "R2-N2",
+      "decision": "U1-00探针固定新模型适配自持HTTP传输与connect<=5/read<=30；不修改旧CommerceModel或m4_llm_client，不做全局monkeypatch。"
+    },
+    {
+      "id": "R2-N3",
+      "decision": "U1-00固定许可观测：runner真实退出且TaskStore持久终态后才释放；事件通知及限频状态核查兜底，不能仅见cancelled就释放仍在运行的许可；未启动的提交异常另行安全释放。"
+    },
+    {
+      "id": "R2-N4",
+      "decision": "U1-02显式区分真实MODEL_UNAVAILABLE和新请求被预算阻止的BUDGET_EXHAUSTED；达到2次配额的真实失败保留原因，不能重标为成功或掩盖失败。"
+    },
+    {
+      "id": "R2-N5",
+      "decision": "U1-00报告分列A交付、B草案、root正式采用/绑定与C审批；根门禁不因职责分列而放宽。"
+    },
+    {
+      "id": "ROOT-U1-00-CLARIFY-PERMIT",
+      "decision": "以U1-00_execution_settled_contract_supplement.json为必验补充：逻辑终态与执行收口分离；awaiting_clarification+runner真实退出必须释放容量；父回合clarification_pending不能挡住后续答复。"
+    },
+    {
+      "id": "U1-01-R1-NF1",
+      "decision": "Next author report must include additive4submissions=2verifiedcomplete+2abortedunknown, with original historylimitations; root statisticalscopeaddendum alreadydiscloses, notoverall2/2."
+    },
+    {
+      "id": "U1-01-R1-NF2",
+      "decision": "U1-05 must expose actual masked dispatch errorcause even when oldTaskStore code isINTERRUPTED_ON_STARTUP; do not modify frozencommerce_tx. NewU1adapter mapping mayevolve withrootarchival/currentreview."
+    }
+  ],
+  "technical_pre_review": null,
+  "case_freeze_precheck": null,
+  "runtime_design_notes": [
+    {
+      "id": "ROOT-U1-02-COMMERCE-MODEL-BUDGET",
+      "stage": "U1-02",
+      "decision": "Commerce每子任务2次额度覆盖实际Planner draft/repair；不能再额外套一层未计费的Commerce聊天代理。优先用DeepAgents已支持的CompiledSubAgent/确定性Runnable封装持久Commerce桥：专业能力可编译实现且没有额外包装LLM；knowledge/research各2、supervisor4，实际所有chat HTTP总<=12。若选择其他实现，所有包装/总结/自动摘要请求都必须同账计入，不能隐去。编译Commerce不带通用框架工具节点，入口仍须机械验证范围/归属/只读链路；不得虚构middleware自动继承。生产计数与真实请求对照。"
+    }
+  ]
+}
+必须同时保存本轮独立版本 docs/implementation/reviews/U1-02-review-1.json/.md，并写当前指针 docs/implementation/reviews/U1-02_review.json/.md。
+不要绑定HANDOFF、U1_checklist、u1_status或其他root动态台账的指纹。
+凡实际修改的本批源文件都须覆盖当前SHA；包括报告changed_files，不得省略核心模块。
+审批结束实际回合。控制报告长度，只保留可核证据与真实发现。
+写JSON/Markdown优先使用文件write工具或小Python脚本，避免PowerShell here-string解析失败；时间取实测值，完整SHA必须由实际文件计算，不能从前缀补全。
+JSON尽量控制在8KB、Markdown在1.5KB；原始证据单独保存并引用完整SHA。同一审查会话已经独立核验且字节未变的证据可按SHA复用，不要为报告重复完整历史或无理由重跑所有旧检查。审批只针对本阶段门槛，未来阶段承接项保留其阶段，不虚构提前完成。
+
+U1-02 当前正式审查专项：A真实CLOSED5，当前报告由本次绑定JSON给出完整SHA，已停写；全源/三轮real证据runtime/U1-02_pre_review_source_snapshot/manifest.json原字节封存。先读runtime/U1-02_root_review_observations.json并独立证实或反证（不是强制认同root）。优先实测：①真正框架批量13个已注册虚拟工具调用能否在第13执行前拒、knowledge/research每turn第2次分派能否前置拒（只有chat额度不能替代tool/cap额度）；②两条实际HTTP都connect<=5/read<=30且剩余时限受控，Commerce不能只在旧合并timeout30前加预扣就声称新有界传输；③deadline缺省是否仍180、模型已返回toolcall但deadline此时已过是否零新tool/network、在途child等待截止及取消后仍收尾的真实标注；不要只用已过期before_chat代替整个回合/工具等待测试；④Factory给定budget与cap默认/同一cap跨不同turn和线程时，Commerce实际预扣是否归原执行owner，不按最新别名/旧闭包换账；⑤真实summary capability_call_id与SQLite links映射是否同一；⑥真实ToolPolicy父子允许面/未知工具0IO、StateBackend实际虚拟（静态assert函数名不是证据）；⑦消息序列保留tool_call_id/assistant tool_calls及同响应多调用正确相关；三专业能力单独runnable成功不能自动当Parent统一三路成功，检查缺失Supervisor->commerce/research分支并按实际运行/缺口记录。
+可以在独立fixture进程做可审计DI/MockTransport/受控FakeChat+真实框架来复现，明确fixture、保护旧源字节、不做全局配置改动。必要缺失的真实统一入口验证可独立最小调用并保留原始证据（全部已授权只读），或列具体缺口交原pro补，避免无关重跑；不编造成功。B6核心知识来源静态核对已完成Temp/u1_support/U1-02/knowledge_sources/source_map.json（schema12/metric11/method5=28，ktype是真字段，content_sha256=sha256(joinbody_lines)，只抽1/28不可夸大）；B5API采纳runtime/U1-02_support_contracts_adoption.json有root对B文字的三项校正，勿盲从支持者。公开抓取另有pro独立fixture审计将后续交root，不与其修源码。
+三个授权演进路径tasks/dispatcher/adapter都要当前真SHA覆盖（其中前2未改，后1改变），oldSHA及archive在ledger/source_evolution_authorizations targetU1-02；旧645/contract/__init__/正式48/已批证据不动。原0/1独立fail及NF1/2保留，统计所有三轮真实E2E与失败，不把绑定最后11/11当总体无失败；报告近似HTTP计数要对原始charges逐笔核实。阶段范围仅02，不要求03继承/04FactRef/05API/06UI或正式48提前做完。
+输出正式U1-02-review-1.json/md及同字节完整U1-02_review.json/md，身份本次同C实际turn8；fingerprints纯路径->实算64hex，全部15changed_files+相关原始证据完整绑定，不放说明键或假前缀。8KB软建议不能删证据。只写reviews绑定四件和Temp/u1_review_recovery/U1-02/review1/。原始测试/失败/退出码另存，报告解释发现。无论pass/fail，结束前执行只读python -X utf8 ops/dsh/u1_review_record_check.py U1-02，exit0后停写结束turn8；该脚本不审批也不要求你尚活跃回合CLOSED，root会最终finish-review。不能自己改生产、原报告、冻结case、检查器或root台账，不能为过检查弱化断言。

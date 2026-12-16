@@ -1,0 +1,16 @@
+你是原生 DSH-flash 独立审批者，与本项作者不同。仅审核 DV-01 真实 Doris 只读对账及新 DataVersion 方案。工作目录 E:/python/code/MultiAgent。本任务末尾绑定的报告、停写工件与实际作者回合为唯一对象。直接使用 pwsh/文件工具，不探测 MCP 资源。作者保持停写。
+
+1. 核对身份、实际回合、所有停写工件 SHA、U3 门禁和旧版本绑定。查看报告和原始 SQL、合计及读前读后快照。独立编写并实际运行 Doris 只读查询，用与作者不同的实现验证订单分母、有效评分/无评分、MAX 与 D04 最新有效评分差异、分数迁移、差评分子和至少一组业务子集。用有效分 1–5、答复时间 NULL 排序与稳定 review_key 平局规则核对，并检查差异分组守恒、唯一性、关联不膨胀与 M4 正确视图一致。注意作者初步 tie-break 查询的 multi_orders 别名统计全部有有效评分的订单，真正的多评论订单须按分组计数。区分仓库 SQL 文件与 live DDL 查询，应用守卫拒绝 SHOW 时可用既有运维只读连接验证，权限不够则如实记录。记录独立 SQL 和合计原件，勿输出凭据、评论原文或客户标识。真实基线不足、结果矛盾或版本漂移则 fail。
+2. 校核方案的具体发布前提。要求同源 CSV、不同转换的 DataVersion 能独立区分，物理库不覆盖 active，构建态不切生产视图，分层和八个现有指标对账说明清楚，M4/M5/KB 版本校验与回退路径闭合。验证所引路径和现有函数。特别核对 identity_d06.semantic_inputs 已包含转换源码的 SHA，以及 D07/M4 client 与 M4 corpus/index 对 active DataVersion 的实际绑定。旧版 DDL/转换文件处于历史完整性门禁下，隔离构建须落在版本化新增实现。设计建议与已完成动作明确区分。
+
+root 对草案发现四处需要你独立判定是否阻断：现有候选库派生是 dv[:12] 且代次枚举，草案却称 dv16/任意 _rNN；原 D06 模块按固定路径哈希，候选新增实现若无显式适配无法直接沿用原 publish 验证；D06 仅切五视图，D07、M4 及 corpus/index 等依赖在全套对账完成前不应重新打开读门；候选阶段 M4 视图只能落隔离命名空间，请检查草案的 schema、注册表与 allowlist 方案能否实现。M13 的分母/分子对账应走订单资格和实际 M4 统计口径，不能用不对应的分母替代。核对 bad_d04_good_max=57 与 bad_max_good_d04=0 的方向及报告括号表述。请以停写版内容作结论。
+3. 仅写 docs/implementation/reviews/DV-01-review-2.json、同名 .md 和 Temp/dv_review/DV-01/review2/**。JSON 必含 stage=DV-01、review_id=DV-01-review-2、verdict=pass 或 fail、reviewer_session、actual_turn、producer_session、producer_actual_turn、report_sha256、stopped_manifest_sha256、blocking_findings、checks、fingerprints。fingerprints 用仓库相对路径映射至实算的 64 位小写 SHA256，至少绑定作者全部停写工件、停写清单与独立 SQL/原始结果。完工停写并正常结束。
+
+不编辑作者报告、脚本、旧证据或门禁，不执行写 SQL、不起停服务、不提交 git、不使用可能覆盖旧输出的命令。此审核仅覆盖数据版本方案和已实测的基线，不批准候选切换。
+
+
+这是修订复审。核对原负面结论和真实独立复算仍保持此前 SHA。逐项验证三项阻断已经关闭，并检查复审任务修订要求和整体切换读门。重点读 DV-01_identity_correction_task.txt 和 revision2 root preflight。新 loader 必须在写入前锁定扩展身份，新 resolver 和 DQ10 不能直接运行绑定旧身份的入口。核对参与物理构建的 loader/渲染 SQL 实际 SHA、精确九源集合及真表对象是否被强校验，不能把键存在视为字节匹配。release_ext 只能引用实有的可复用函数，旧代码中没有 ReleaseExecutor 类。候选构建与未来发布可分别给结论，但有未闭合的发布前提就必须明确禁止激活。核对真实 corpus/index 与 KB release 状态，避免把早期静态注册表当成当前发布状态。同一活动版本与同一 SQL 集的前轮复算可引用并校验 SHA，仅有实跑才列为本回合新增查询。若复用前轮复算，复审证据应明确绑定其 .py 与 .json。revision2 的 live DDL 和 M13 是作者的只读补证，要核实后再引用。
+
+作者 session-417bdda1-37df-4c0c-a0fb-7da141c99185 CLOSED16，审批者 session-a736fbed-11fa-490d-840c-f36d37b3afa3。实际回合须核对公共边界。
+报告 docs/implementation/DV-01/revision3/execution_report.json SHA256=8da13c998d0ace22120fc458e0b38835dae8c15778c350a41b7a6cf9b224511a
+停写清单 docs/implementation/runtime/DV-01_stopped_manifest_r2.json SHA256=af3d28f1d448a2dec63416f33db996ef3314f024fa0d8b0972c7e37bafb18ef3，共 7 项。

@@ -1,0 +1,60 @@
+{
+ "metadata": {
+  "purpose": "D06 transform A1-A11 修复替换稿——可集成实现（隔离 Temp 交付，未触碰 workspace/shared venv/DB）",
+  "status": "code+isolated-tests delivered; NOT executed against real Doris; NOT an approval; 不宣称 D06/G2 任何通过",
+  "author_channel": "独立 pro 支持（非审批者；不审批自己的代码；G2 由 root 另交 flash）",
+  "ownership_dir": "C:/Users/Administrator/AppData/Local/Temp/codex-collection-workflow/D06_transform_patch/",
+  "files": {
+   "d06_transform_dq.py": "完整替换稿（etl/d06_transform_dq.py 的 drop-in；CLI/依赖/连接方式不变；模块级零副作用以便测试）",
+   "test_d06_transform_patch.py": "隔离纯函数测试（fake docs/fetcher/fake repo；针对真实函数，不复制实现、不恒真）",
+   "integration_notes.json/md": "本说明"
+  },
+  "test_result": {
+   "command": "python -X utf8 test_d06_transform_patch.py（在 patch 目录内）",
+   "result": "35 PASS / 0 FAIL, exit=0",
+   "interpreter_note": "测试用系统 python（纯函数无驱动依赖）；真实 ETL 必须项目 venv 解释器（main() 对 mysql.connector 缺失强制拒绝）"
+  }
+ },
+ "fix_to_audit_mapping": {
+  "A1": "移除伪 json_path 解释器：oracle 按 canonical metric_id 从批准 JSON 显式取字段（get_oracle）；oracle_map 仅 sha 证据，文字路径永不执行（T11 垃圾路径免疫验证）",
+  "A2": "M10 oracle=policy-v2 四件套（v1_source_m10 全 23 行 + m10_policy_v2_results.key_rows + monthly_coverage_status），不读 superseded m10 行",
+  "A3": "M10 真比较：月键集合/逐月 revenue(分)+comparable+mom(4dp)+coverage/18 月链/2018-08 NULL+金额保留/key_rows 三点（T3a/T3b）",
+  "A4": "M15=ROW_NUMBER 代表评（NULL-last→answer DESC→review_key DESC）；x01=全 99,224 行均值+计数；98,673/99,224 互换必 False（T5a）",
+  "A6": "M11 ym×category 逐行 cat_rev(分)/share(6dp) + 每月 parts==total；吞月/缺行/错 share 必 False（T4a-c）",
+  "A7": "M13 late/base/rate 4dp + 排除 8(missing_delivered)/0(time_anomaly) 严格相等；unparsable=0 结构恒（typed DATE 列）注明依据（T6 系）",
+  "A8": "evaluate_gate：9 项全 match 逐项参与；缺项/None/未知=拒绝（T7c/d）",
+  "A9": "publish_allowed=all_dq_ok and all9 and not dq10_pending——pending 恒 False（T7a）",
+  "A10": "DQ01-07+DQ11 全真断言：DQ03 全量+delivered 双粒度对称（T8b/c）；DQ04 DWS vs fact 逐月逐字段；DQ05 c==k（T8a）；DQ06 守恒（T8d/e）；DQ07 桶守恒（T8f）；DQ11 接入 geo_multiset_exact",
+  "A11": "batch_id=manifest 真实字段，缺失即拒（T10）"
+ },
+ "interfaces_for_other_pros": {
+  "release_module_contract": {
+   "state_file": "docs/implementation/runtime/D06_release_state.json（可选；不存在时仅结构性规则生效）",
+   "schema": {"state": "IDLE|WINDOW_OPEN|CANDIDATE_BUILD|PUBLISHING|ACTIVE|ROLLING_BACK",
+     "active_db": "str（当前活跃库）", "published_candidate_dbs": ["历史活跃快照候选库"],
+     "window_id": "str"},
+   "transform_refusal_rules": ["db=='commerce_dw'（主库）", "db!=identity_d06 派生候选", "state in WINDOW_OPEN/PUBLISHING（窗口互锁）", "db==active_db", "db in published_candidate_dbs"],
+   "note": "release 侧推进状态机时必须同步维护该文件；字段名变更需回改 check_active_protection（单点，L~代码内常量 RELEASE_STATE）"
+  },
+  "dq10_handoff_fields": {"db": "候选库", "data_version": "DV", "batch_id": "loader manifest batch_id",
+   "manifest": "显式 manifest 路径",
+   "expectation": "dq10 模块以同 (db,dv,batch) 快照两遍实测；transform 恒置 pending 不自判"},
+  "results_schema": {
+   "authoritative": "res['reconciliation']['metric_checks'][canonical_metric_id] = {actual, expected, match(bool), evidence}，9 项完整",
+   "legacy_mirrors": "res['reconciliation']['m01'/'m02'/'m04'/'monthly_vs_oracle'/'m10_2018_08'] 保留兼容旧消费者——仅供读，不得作为门禁依据",
+   "gate": "res['gate']['publish_allowed'] 唯一发布依据；exit 0=DQ+9 全过（dq10 可 pending）；exit 2=任一失败/缺项；exit 1=身份/manifest/active 拒绝"
+  }
+ },
+ "identity_and_reload": {
+  "invariant": "identity_d06.resolve_loaded_target 未改：显式 manifest、db/DV/九源 SHA/语义盐全等；mtime/旧库拒绝语义保持",
+  "consequence": "本替换稿改变 transform_semantic_sha256 → dv 变 → 新候选代次；原 pro 以冻结代码真实重载（符合 resolve_loaded_target 拒绝语义，无绕过）",
+  "salt_note": "oracle_map_sha256 已在 identity_d06.semantic_inputs 盐内——若 runtime oracle_map 内容更新也会新代次（预期）"
+ },
+ "mock_limits_and_real_db_requirements": [
+  "隔离测试为 fake docs/fake fetcher：比较逻辑/门禁/拒绝语义已验证；但全部 SQL 语义（尤其 M15 ROW_NUMBER 的 CASE 排序在 Doris 的行为、DATE_FORMAT 分组、percentile_approx、桥与 items 层分厘守恒、geo DECIMAL(20,15) cast 边界）未经实库证明",
+  "集成后必须：冻结代码→loader 新代次重载→transform 实跑→DQ10 两遍→独立 Doris 对账（9 metric vs D04 批准值）→原 pro/审批判定",
+  "DQ11 若 2 组 DECIMAL 边界失败：按归档审计要求显式定精度口径（norm9 等价），不得静默忽略——本稿不做硬忽略"
+ ],
+ "t12_proposal_not_executed_here": "identity 语义 fixture（不改 shared）：以 fake repo 树（temp）驱动 identity_d06.candidate_db/precheck_sources/resolve_loaded_target：缺 manifest 拒、db 不匹配拒、dv 不匹配拒、九源 drift 拒、identity_inputs 错位拒、语义盐清单变化→新代次名；归 shared tests 所有权方落地",
+ "not_claimed": ["实库通过", "D06 完成", "G2 通过", "任何 reviews/全局文档变更"]
+}

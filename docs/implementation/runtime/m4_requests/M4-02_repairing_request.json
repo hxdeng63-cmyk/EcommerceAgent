@@ -1,0 +1,16 @@
+{
+  "name": "dsh_session_prompt",
+  "arguments": {
+    "session": "session-c84bced9-ff45-408c-9e1b-6e0cfebc419c",
+    "task": "你仍为原执行者，不是审批者。只修当前独立审批阻断，不写reviews/global，不开始下一阶段，保留原任务所有安全/所有权约束。当前review_id=M4-02-review-1\n按 M4-02-review-1 的唯一阻断B-01定点返修，不改变已批D6核心、basecontract、三M4视图和现有权限来掩盖排除数错误。\n1. 修m4_m13_global.sql：在is_delivered=1总体中按excluded_reason计missing_delivered/missing_estimated/time_anomaly，不能要求m13_eligible=1同时有excluded_reason。显示delivered_total，并用base+排除分解=delivered_total断言。m4_oracle_crosscheck C11必须比C03的三排除列，不能只比base/late/rate。实际预期96478=96470+8，missing_est0/anomaly0；source核心数据/视图/数据版本不改。重跑受影响18oracle与verify-only（不是重装或改password/grants）。\n2. NB01/NB03 引擎DELETE空表stateOK必须在加载03前用**专用非空非业务fixture**查清。root明确授权operator在自有命名空间建立1-2个唯一nonce测试表（可分别DUP与UNIQUE，每表一行非业务sentinel，说明不计业务数据），不对M4实际text/map表、D6/D7表做写入尝试；M4 app权限不新增。用真实M4 app直连分别测DELETE WHERE1=0、DELETE WHEREprobe_id=1、INSERT/UPDATE，记录attempt/current_user/errno/事务状态，operator前后实际行数/内容复核（有界等可见），不要仅凭OK/错误文本判断。若非空行保持且非noop实际写请求因权限被拒，准确分列“SQLGuard全部拒DML；DB grantsSELECTonly；引擎部分no-op可能OK但无数据变化”，不要再称引擎DML全拒。若实际非空行可被应用删除/更新，**M4-03数据装载继续hold**，报告真实证据与最小可行缓解，不自动接受/不碰业务数据来试。测试表operator可恢复sentinel并留给同一独立flash复验，不把它们纳入应用白名单，不隐藏已成功的写尝试。\n3. 可机械收口NB02删除/纠正MD末尾“生成器hash见JSON”的无依据说法（不虚构丢失生成器）；NB05区分64条目/62唯一路径；NB04 mysql.user清单默认可见但authentication_string空是已实测元数据面边界，不声称彻底元数据隔离，本轮不盲撤默认权/改已批grants；NB06原D6 MAX存储字段列knownexception，M4重算正确但不假称仓内已修复。\n4. 新报告版本JSON/MD/SQLhash和当前真实结果一致，旧版明确superseded；安全扫描采用先固定scan→report→独立publication扫描无hash自指，包含本轮新Temp工具和私有新M4配置secret（只内存读取，输出count/path不泄漏值/hash）。不要跑模型/RAG/重建KB；只必要SQL统计/专用fixture/离线测试，原64保护源/旧D7app6grants/三M4view及两实际meta空表保持，新增仅明确测试fixture。完成ready结束由root原独立flash复审；真实写权限若不能确认安全则明确阻断不开始03。\n只重跑受影响必要验证；JSON/MD/当前结果/命令与hash统一生成，旧版superseded。ready后结束，root交原独立审查者复审。",
+    "wait_seconds": 120,
+    "handoff": false
+  },
+  "timeout_ms": 150000,
+  "output_fields": [
+    "sessionId",
+    "delivered",
+    "done",
+    "waitedSeconds"
+  ]
+}

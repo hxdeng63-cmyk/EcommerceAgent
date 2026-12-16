@@ -1,0 +1,63 @@
+--- u3_02_snapshot/services/unified_commerce_adapter.py
++++ services/unified_commerce_adapter.py
+@@ -130,5 +130,5 @@
+         def _build_planner():
+             if self.planner_factory is not None:
+-                return self.planner_factory()
++                return _with_set_capability_note(self.planner_factory())
+             with self._binding_lock:
+                 binding = self._owner_bindings.get(task_id)
+@@ -142,10 +142,10 @@
+                 except Exception:  # noqa: BLE001 — KB 未就绪同已批语义
+                     knowledge = None
+-                return build_v3_planner(
++                return _with_set_capability_note(build_v3_planner(
+                     model=BoundedChargedCommerceModel(
+                         budget=binding["budget"], child_task_id=task_id,
+                         deadline=binding.get("deadline"),
+                         model_override=self.model_override),
+-                    knowledge=knowledge)
++                    knowledge=knowledge))
+             if self.require_turn_budget:
+                 raise ValueError(
+@@ -290,4 +290,40 @@
+ 
+ 
++# ---------------------------------------------------------------------------
++# U3-02（MT-04）：有界 Planner 的集合能力说明（经既有 planner=/capability_context
++# 公开接缝；原 Planner/prompt v3/schema/SQL 零改动）
++# ---------------------------------------------------------------------------
++SET_CAPABILITY_NOTE = (
++    "【品类集合能力（U3-02，后端事实；仅更正一处误解，不扩大能力边界）】对既有"
++    " M16 订单差评率/物流 cohort 统计，categories 是集合语义：用户要求多个品类"
++    "『一起算/合并/并集/加上』时，ready 计划把全部品类代码（1–8 个，去重）写入"
++    "同一个计划的 categories；后端在 delivered_valid 订单上按订单去重统计并集"
++    "（一个订单属于多个品类只计一次），M16 分子=差评订单、分母=有评分订单。"
++    "『多品类必须分列/不支持多品类』不是有效拒绝理由。除此之外的原有规则全部"
++    "不变：不支持的指标（如利润、ROI）、不支持的筛选条件或比较轴、品类不合法、"
++    "超过 8 个等，仍按原规则如实 clarify 或 unsupported，不得改为 ready。")
++
++SET_CAPABILITY_NOTE_ID = "u3_02_category_set_capability_v2_narrowed"
++
++
++def _with_set_capability_note(planner):
++    """给有界 Planner 的能力上下文追加准确的集合能力描述（不改其 prompt 文件、
++    schema、模型、预算或重试；模型调用次数与修复机制不变）。planner=None
++    （U1-01 旧入口兼容边界）或无 capability_context 时原样返回。"""
++    if planner is None or not callable(getattr(planner, "capability_context", None)):
++        return planner
++    if getattr(planner, "_u3_02_set_note_installed", False):
++        return planner
++    orig = planner.capability_context
++
++    def capability_context_with_set(kb_block: str, _orig=orig):
++        return _orig(kb_block) + "\n" + SET_CAPABILITY_NOTE
++
++    planner.capability_context = capability_context_with_set
++    planner._u3_02_set_note_installed = True
++    planner._u3_02_set_note_id = SET_CAPABILITY_NOTE_ID
++    return planner
++
++
+ __all__ = ["CommerceAnalysisCapability", "TaskNotInConversation", "default_dispatcher",
+            "UnifiedTaskSpace", "canonical_request_hash"]

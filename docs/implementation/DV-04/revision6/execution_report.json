@@ -1,0 +1,84 @@
+{
+ "stage": "DV-04",
+ "revision": 6,
+ "title": "DV-04 revision6：DNS 修复收口——容器原生化清理 + 一次授权内核受控重启实证 + ALB 回落定稿",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 4,
+  "basis": "本会话第 4 个实际回合（rev3=1、rev4=2、rev5=3）。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "full_project_complete": false,
+ "production_switch_executed": false,
+ "scope_compliance": {
+  "changed": ["容器 resolv.conf/hosts 运行时文件（恢复原初 + 授权回落条目）", "一次 mihomo 代理内核受控重启（授权内）", "Temp/dv_author/DV-04/revision6/**", "docs/implementation/DV-04/revision6/**"],
+  "unchanged": ["任何应用/数仓源码（dv04_*/release_ext/tests——零触碰）", "未跑 53/48/双绑定（无变化按约定复用）", "commerce_dw/active/GRANT/KB 零写入；候选未激活", "rev5 归档（67b93c6e… 复验一致）、199 冻结、既有审批、首审 fail 与更正 addendum 全部保留", "他人 5 件未提交变更零触碰"]
+ },
+ "incident_record": {
+  "see": "Temp/dv_author/DV-04/revision6/incident_resolv_conf_2026-12-14.json",
+  "summary": "revision5 切 resolv.conf→198.18.0.2 致 Docker 内部名解析失效（~90 秒窗口），4 次只读 /retrieval ES EOF；窗口内其它请求影响无法确证（如实列出）；无数据变异证据；根因=作者操作；终局已原生化恢复"
+ },
+ "cleanup_done": {
+  "resolv_conf": "恢复原生（nameserver 127.0.0.11 + options ndots:0，原备份 f6aaa043… 逐字节）",
+  "hosts": "恢复原字节（83365360…）——172.24.* 内部静态表已移除；随后按授权重应用本域 ALB 回落条目（终态 sha=35441afd…=原字节+47.83.139.152 一行）",
+  "native_internal_verified": "es01→172.24.0.2、mysql→172.24.0.3（经 127.0.0.11 原生路径）",
+  "no_image_no_reindex_no_reembed": true
+ },
+ "config_verification": {
+  "runtime_yaml": "sha=5ecbe3f25386f34d317644fc99577d22487f4d36daaf41d620f2c482c9bdf379（=原始 166cd818… + 仅按域块；本轮未再改）",
+  "merge_yaml": "sha=58105cd3b1bbc99b4771431345837928f372b4be080bceb7988d80ad392eb360（全局合并链 items[0] uid=Merge——持久源，可复核）",
+  "content": "仅 dns.fake-ip-filter[api.siliconflow.cn, api.siliconflow.cn.lan] + dns.nameserver-policy[同两域→223.5.5.5/223.6.6.6]；全局 nameserver/default-nameserver 缺席（与原始一致）",
+  "control_domains": "www.baidu.com→198.18.0.17、www.google.com→fake（host 监听器路径）——原语义保持；mode=global、TUN enable、端口未动",
+  "backups_private": "clash-verge.yaml.dv04bak(166cd818…) / Merge.yaml.dv04bak(f0120e3a…) / container_resolv.conf.backup(f6aaa043…) / ragflow_etc_hosts.backup(83365360…)——仅本机私有位置，报告只记字段与 SHA"
+ },
+ "controlled_core_restart": {
+  "authorized": "本轮任务书：必要时一次 Mihomo 代理内核受控重启（仅内核；应用/整机/其它服务禁止）",
+  "prechecks": "运行配置自 04:07 生效+yaml 校验；PID 4456/父进程 clash-verge.exe(5484)；无 clash-verge-service（33211 不通）→ 进程级拉起无实证，排除杀进程路径；核对原生入口=mihomo 自身 REST",
+  "execution": {
+   "probe": "GET /restart → 405（无效果，仅证明路由存在）",
+   "restart": "POST \\\\./pipe/verge-mihomo/restart（命名管道 REST，Bearer 取自本机配置未输出）→ HTTP 200",
+   "at": "2026-12-14T04:19:53+08:00",
+   "pid_before": 4456,
+   "pid_after": 53580,
+   "recovery": "2 秒 /version 200；TUN enable=true；mode=global；代理探针 204（mixed-port 7897）",
+   "scope": "仅代理内核重启（进程级 re-exec）；clash-verge.exe(5484) 未动、DSH/Doris/RAGFlow/ES/old8772/整机零触碰"
+  },
+  "outcome": "**无效于劫持路径**：重启后容器原生路径仍分配新 fake（198.18.0.16；对照域亦新轮换 .17——池已重建证明重启真实生效），api.siliconflow.cn 经劫持仍 fake。",
+  "conclusion_empirical": "实测版本 v1.19.15（GET /version）：TUN 劫持应答器对 hijack 查询**不消费 fake-ip-filter**（监听器消费；reload/TUN 重建 PATCH/内核重启三者均不改变该行为）——版本级行为，非状态过期。",
+  "no_disguise": "内核已重启（4456→53580，04:19:53+08）如实记录，不称从未重启；应用未重启。"
+ },
+ "fallback_final_state": {
+  "per_authorization": "『若一次重启无效，回到原生容器DNS+已验证ALB回落，不循环重启』——已执行：原生 resolv.conf + 原 hosts + ALB 本域条目（47.83.139.152，sha=35441afd…）",
+  "container": "api.siliconflow.cn→47.83.139.152（hosts 回落）；es01→172.24.0.2（原生）；内部全通",
+  "real_retrieval": "verify_final_retrieval.json：M4 3 chunks（m4r_rk_* document_id+similarity，1827ms）assert_pass=true；KB 3 entries（entry_id/similarity/source_path；provenance=commerce-m5-kb-v1/seq4/data_version=b1bc516f…/manifest 6fc93719…）assert_pass=true；dataset 800/800、embedding_model=BAAI/bge-m3@yijd@SILICONFLOW"
+ },
+ "success_criteria_status": {
+  "native_dns_no_alb_entry_real_ip": "**未达成**（已证不可达于授权手段内：劫持路径版本级忽略 filter，重启无效）",
+  "internal_services_healthy": "达成（原生路径 es01/mysql 解析+ES healthy）",
+  "real_m4_kb_with_ids_scores_versions": "达成（回落态）",
+  "original_global_semantics_control_domains": "达成",
+  "persistence_source_verifiable": "达成（Merge.yaml 全局合并链；运行时 sha 与 Merge sha 在案，重启后内核即读该配置）",
+  "pid_commands_times_backup_recovery_recorded": "达成（controlled_core_restart 段）"
+ },
+ "blocking_findings": [
+  {
+   "id": "DV-04-R6-BLOCK-1",
+   "finding": "容器侧 embedding DNS 依赖回到已验证 ALB hosts 回落（可轮换 IP、不跨容器重建）；『无条目原生真实解析』在本轮授权手段内已证不可达",
+   "detail": "实证链：fake-ip-filter 在监听器路径生效（host 三路径真实）；TUN 劫持路径对精确 qname 一律 fake——PUT /configs 热加载、PATCH tun 重建（204×2 实证支持）、内核受控重启（PID 4456→53580）均不改变。剩余可审路径（均超本轮授权，未执行）：①mihomo 升级到修复版本；②Clash Verge 启用 DNS 覆盖（dns_config.yaml listen :53 全局监听）或等价全局 DNS 行为变更；③Docker Desktop 宿主 DNS 配置变更（涉服务面）；④重启后经 root 重划前提边界接受 ALB 回落。",
+   "acceptance_vs_activation": "验收证据链（53/53、双绑定、CLI、回落态真实检索）不受影响；激活（正式切换）前须按上述路径之一闭合或 root 显式接受回落态。",
+   "resolved_this_round": false
+  }
+ ],
+ "review_disposition_map": {
+  "首审 BLOCK-1": "整改至可实证边界：一次授权内核重启执行并记录（无效于劫持路径）；回落态真实检索全绿；剩余阻断如实保留并给出精确可审选项——是否构成 required_fix 达成由 Flash/root 裁定",
+  "rev5 R5-BLOCK-1": "细化为 R6-BLOCK-1（新增：重启无效实证、版本号、四条可审路径）"
+ },
+ "evidence_manifest": "docs/implementation/DV-04/revision6/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停；交原 Flash actual15（只审 DNS 变化与原整改，复用首审 53 测试与应用证据）。"
+}

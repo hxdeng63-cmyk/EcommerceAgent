@@ -1,0 +1,31 @@
+--- conversation.py@old(438d8db0)
++++ conversation.py@new(f49213dd)
+@@ -171,6 +171,28 @@
+         if self.capability is None:
+             self._persist(ctx)
+             out.update({"action": "commerce", "error": "CAPABILITY_MISSING"})
++            return out
++        # ---- U2-01：缺必需月份且无合法继承上下文 → 提交前先澄清（零child/零SQL） ----
++        # ctx.clarify_pending 仅由 context.resolve_turn 规则4（近况/最近情况且无月
++        # 份，rule=clarify_needed_no_month）置位；该规则先于规则5..9（品类并集/覆盖/
++        # 换月/coref/新基线——均携合法继承或完整月份，从不置 clarify_pending）返回，
++        # 故本门不会拦截可继承路径。澄清轮持久化 pending 并直接返回
++        # awaiting_clarification（task_id=None，零 submit/零 worker/零 SQL）；下轮
++        # 规则3（clarify_followup）以纯月补齐合并。旧 worker 真实 awaiting 通路
++        # （下方 state==awaiting_clarification 分支）保持不变。
++        if ctx.clarify_pending:
++            self._persist(ctx, state="awaiting_clarification")
++            out.update({"action": "commerce",
++                         "state": "awaiting_clarification",
++                         "clarified": True,
++                         "clarification": ctx.pending_clarification,
++                         "clarification_message":
++                             "缺少统计月份，请补充要查看的年月（例如：2018年6月）。",
++                         "answer": "缺少统计月份，请补充要查看的年月（例如：2018年6月）。",
++                         "task_id": None, "outcome": None, "result_ref": None,
++                         "report_sha256": None, "owner_turn_id": None,
++                         "capability_call_id": None, "cutoff": None,
++                         "in_flight": None})
+             return out
+         sub = self.capability.submit(conversation_id=self.conversation_id,
+                                       turn_id=budget.turn_id,

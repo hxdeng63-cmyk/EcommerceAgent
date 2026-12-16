@@ -1,0 +1,12 @@
+
+root 的解析器只读调研已归档 docs/implementation/runtime/D07_parser_readonly_research.json，native pro turn2 closed；候选 sqlglot==30.37.0 仅静态官方源码调研，尚未安装/实跑，不是审批。G2后执行者自行固定依赖并跑当前API/方言与安全边界：parse多语句长度检查，scope选源区分真实Table与CTE/派生Scope，限定物理表标识符，考虑table_argument_sources，未知节点/Command/INTO/表函数/系统对象fail-closed。不能照抄旧版内部API或把静态结论冒称本地测试。无需继续调研版本，优先落地受控D07。
+
+root只读权限前置调研已归档 runtime/D07_view_permissions_readonly.json/.md（pro turn7 closed，非G2/D07审批）。pinned4.1.5实测在当前历史commerce_dw.*授权下，app读跨库稳定view成功、直读其候选基表被拒；但这不是最小授权已完成，D07收窄到批准ADS/DWS逐对象SELECT后必须真实复验。SHOW CREATE VIEW另需Show_view_priv且app已被拒，不为方便授这个权限；DDL/hash生成/核验在管理侧做，app runtime可用SHOW FULL COLUMNS（已在宽授权实测允许）或白名单SELECT LIMIT0 metadata按实际能力校验字段/类型。控制客户端必须实际读release_gate/active pointer与版本映射，维护/不一致拒绝，查询前后检测gate/pointer变化防混版本结果。不能因SHOW CREATE不允许而给app候选物理表/全库或管理权。官方出处与观察/推断分列在报告，正式授权收窄后再实测，不把前置调研当D07通过。
+
+D06独立通过的下游证据约束：必须读取 runtime/D06_downstream_evidence_policy.json。当前loader --rounds2 的第二轮是本地模拟，不能把其FE来源字段当真实验证；D07只消费已批data identity/source hashes、真实DQ10/独立审批与active/gate/schema版本，不读取这些合成响应为数据就绪依据。实际幂等证据由独立flash的真实FE run_99850d6c5a8a/txn20364/VISIBLE确认。DataVersion范围是数据语义，环境profile单列；旧d06_progress/infra错误afterhash不是currentauthority。不能声称这些后续工程项已修复。
+
+D07 independent oracle辅助产物已由另一pro纯源计算完成，实际闭合turn8，16cases、source9 hashes与D04交叉核对0diff；provenance见runtime/D07_oracle_ready.json。该辅助pro不是审批者，root仅核验文件SHA与实际回合，不把其自述当独立pass。请在正式D07审批时检查持久化的source oracle/script与实际CLI结果键集合、Decimal/NULL、coverage/exclusions、独立生成路径；必要复算具体边界，不引用主模板自己生成expected。也核对原D01-D06被冻结的工件/5用户已有文件是否被本阶段改写，基线runtime/D07_pre_dispatch_protected_hashes.json（若有授权的最小集成改动须清楚归因）；本批选择独立CLI预期无需这些改动。D06的非阻断6项及downstream_evidence_policy属于已接受且明确限制的依赖边界，不冒称已修复。
+
+最新root范围澄清（优先于前文仅5端点限制）：为完成原例同口径月度品类贡献，已授权D07唯一新增只读应用投影commerce_dw.ads_v_category_monthly_d07，源为当前D06已批physicalDB，原5view/23物理表/D06源码/发布证据不改。相应D07应用Schema与真实view-only GRANT允许6个端点，禁止基表/历史库访问。请重点验M11仅映新delivered正价投影，month_compare实际消费June/July品类贡献完整oracle键/金额；旧ranking全期×全状态不能标M11或只改负向测试掩盖。具体修复要求见runtime/dispatch_supplements/D07_semantic_alignment_task.txt，本次只读投影单列D07，不冒称D06原模型已含它。
+
+审批执行隔离：运行source oracle脚本或金标/CLI时使用系统Temp副本或可配置输出目录，先确认默认写路径；不得因核验而覆写已冻结oracles/results/report/生成时间再沿用旧hash。原oracle首次收据见D07_oracle_ready.json，主pro随后重算仅时间戳变动的历史说明见D07_oracle_recompute_note.json；当前权威以D07报告实际绑定的持久快照hash与语义比较为准，请独立核实，不能把历史交付hash误作后来重算文件的当前hash。

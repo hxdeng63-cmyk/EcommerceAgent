@@ -1,0 +1,10 @@
+继续同一原生Pro，预期actual4（yijing/glm-5.3）。revision5已停写，原件归档见末尾；原199冻结文件和既有审批全部保留。本次只完成DNS修复收口和清理临时绕行，不改任何应用/数仓源码，不重跑未变53测试/双绑定演练。你与他人共享仓库，不回滚他人工作。新报告docs/implementation/DV-04/revision6/**，新脚本Temp/dv_author/DV-04/revision6/**。
+
+指挥范围调整：前轮『不重启任何服务』是本阶段的保守实施边界。当前诊断与回退手段已经具体化，本轮允许且仅允许【必要时一次Mihomo代理内核受控重启】，这是项目依赖的可逆环境修复；old8772、Doris、RAGFlow、DSH、其它容器和机器一律不得重启/停止。不得重启整个Clash Verge应用或整机，不修改其它代理mode/TUN/全局上游，不擅自终止其它连接/服务。只用实际支持且经过接口/文档核对的原生控制入口，先确认可恢复的启动/恢复方法，再操作。禁止猜命令、强杀进程、Stop-Process后赌能启动。若现有控制入口无法安全执行并恢复，保持可用态报告精确阻断。所有后台helper须隐藏启动、单次退出并回收，不留守护轮询。
+
+1. 先盘点并如实记录revision5临时更换容器resolv.conf导致内部服务DNS失效/ES EOF的过程、持续时段、修复与无法确证的请求影响。它是本轮实际事故，不得只称环境问题或声称完全无影响。
+2. 恢复容器原始resolv.conf（Docker内嵌DNS127.0.0.11，使用原备份f6aaa043…）与原始hosts（不要保留172.24.*的es01/mysql/minio/nats/kvrocks手工静态IP）。在确认原生内部服务解析/连接恢复后，按需要保留此前已验证本域ALB临时hosts回落，直到无该条目真实检索成功再移除。不得改容器镜像、重建索引或重嵌入。
+3. 核对按域持久Merge.yaml及实际运行配置仅包含本域filter+nameserver-policy，确认全局nameserver/default-nameserver语义已还原。敏感原配置仅本机私有备份；报告只记录字段、非敏感diff与SHA。先做格式/核心配置有效性预检并确认当前Mihomo PID、启动参数、恢复途径与DSH模型通道空闲边界；需要时只进行一次代理内核原生受控重启，等待本地代理/DSH及内部服务健康恢复后再继续。若已经由外部变化自然恢复则无需重启；若一次重启无效，回到原生容器DNS+已验证ALB回落，不循环重启。
+4. 成功须：原生DockerDNS与原hosts（无ALB域名条目、无内部服务静态IP表）下，容器es01等正常解析/健康，api.siliconflow.cn→合法公网而非198.18；真实M4+KB查询返回来源ID/得分/版本；原Mihomo全局语义与对照域保持；配置持久源可核。记录前后PID、精确控制命令与时间、备份恢复方式，明确仅代理内核是否重启，不能改称从未重启。
+5. 复验本次环境变化即可；重启Mihomo不是数仓生产激活，本轮仍禁止commerce_dw/active/GRANT/KB写入，候选保持未激活。保留首审fail与更正addendum。若成功明确解除剩余blocker，若失败保留准确信息，不自行风险豁免。最后生成evidence_manifest实算核对后停写，交原Flash actual15复审（只审DNS变化与原整改，复用首审53测试和应用证据）。
+docs/implementation/runtime/DV-04_revision5_stopped/manifest.json SHA256=67b93c6ed6794db50b11bfd681c6903a4bd8e3a1039fb01d39a52c8c949fa838

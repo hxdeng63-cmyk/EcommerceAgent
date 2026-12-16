@@ -1,0 +1,133 @@
+{
+ "review_id": "U1-03-review-2",
+ "verdict": "pass",
+ "stage": "U1-03",
+ "review_scope": "U1-03 stage gate re-review after user option-A adjudication (controlled catalog extension) + full 12-case rerun. U1-04/05/07 not judged.",
+ "reviewer_session": "session-39801f0a-6649-41a9-829c-9761c8871f5c",
+ "reviewer_tier": "flash",
+ "actual_review_turn": 12,
+ "turn_boundary_evidence": "turnBoundary={openTurnStartSeq=1821, lastTurn=12} (measured)",
+ "execution_session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+ "execution_closed_turn": 13,
+ "execution_report": "docs/implementation/U1-03/execution_report.json",
+ "execution_report_sha256": "e8cc73dc013e54609727317e6929a8f16bd55d38b68827f132b2557c4b03a55c",
+ "execution_report_bytes": 13035,
+ "prior_review_1": {
+  "sha256": "1d982000a3b215fd58b227a0ccf4bf4a283f15bd2bef18069ad78ecf6c6a4d04",
+  "verdict": "fail",
+  "preserved_byte_identical": true,
+  "blocking_U1-03-R1-B1": "RESOLVED by user option A + controlled implementation (verified below)"
+ },
+ "option_a_implementation_verification": {
+  "catalog_ext.py": "reviewed in full: registers ONLY month_overview_2018_07 into in-memory QUESTION_CATALOG + contract in-memory d07_question_key enum copy; reuses frozen SQL_MONTH_OVERVIEW template via the same sql_guard/execute_approved read-only path (zero new SQL, zero arbitrary SQL); shape guards (intent must be existing controlled intent, params subset {a,b,n}, month format) with reject-on-violation; idempotent; authorization metadata audit trail",
+  "conversation_wiring": "register_authorized_extensions() called once at session-face initialization (conversation.py); 645 baseline re-run THIS turn proves services/monthly_analysis.py and all protected files byte-unchanged on disk",
+  "runtime_reverified": "fresh registration: applied=[month_overview_2018_07], contract enum extended in-memory, shape checks pass, catalog count 13; frozen disk bytes unchanged (baseline)",
+  "old_entry_points": "registration occurs only on U1 conversation path init; the registered key is a read-only template identical in kind to existing month_overview keys - no privilege expansion; no effect on frozen M5 disk sources"
+ },
+ "twelve_case_final_evidence": {
+  "multiturn_result": {
+   "path": "docs/implementation/U1-03/probes/evidence/multiturn/20261209T160050/multiturn_result.json",
+   "ok": true,
+   "checks": "91/91 ALL PASS, failures=0"
+  },
+  "MT_12_T2_real_report": {
+   "task": "ct_cd3efd7baca0435d",
+   "report_sha256": "1ff41269... (prefix verified on disk)",
+   "values": "867953.46 / 6159 / 140.92 all present in report.json (real Doris)",
+   "d07_question_key": "plan.json params.d07_question_key = month_overview_2018_07 (verified); trace contains it",
+   "source_turn_audit": "unified_turns (read-only): turn1 explicit {period:[2018-06]}, turn2 raw=change-to-July resolved_question=July-2018-overview explicit={period:[2018-07]} inherited={period:[2018-06], source_turn:1} - condition source fully auditable"
+  },
+  "other_11_cases": "no degradation - MT-01..MT-11 remain green (run content verified; regression reruns 27+11 green from U1-02 chain by SHA)"
+ },
+ "stage_gate": {
+  "multi_turn_12_per_frozen_rules": "pass - 91/91 checks all pass incl. MT-12 T2 succeeded with frozen-oracle-bound values",
+  "condition_sources_auditable": "pass - unified_turns persistent per-turn explicit/inherited/source_turn records (read-only inspected)",
+  "completed_session_restart_continuation": "pass - MT-09 restart continuation green in prior binding + rerun preserved (no regression)",
+  "no_silent_guessing_cross_talk_replay": "pass - clarify/no-guessing verified; per-conversation stores isolated; crash recovery no auto-replay (prior evidence unchanged)"
+ },
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  {
+   "id": "U1-03-R2-NF1",
+   "severity": "non_blocking",
+   "title": "registered key is process-global after U1 session init (frozen M5 API in same process could also see it)",
+   "assessment": "benign: the key resolves to the same read-only frozen month_overview template - no privilege or data-surface change; noted for awareness"
+  }
+ ],
+ "verified_facts": [
+  "rev3 report 13035B sha=e8cc73dc matches dispatch; catalog_ext a50e6274 / conversation 10be625f / context ac7c4a17 match dispatch prefixes",
+  "645 baseline via .venv-commerce exit 0 pass THIS turn - zero protected-file disk drift incl. services/monthly_analysis.py and contract JSONs",
+  "multiturn 160050: 91/91 ALL PASS; MT-12 T2 real report on disk: sha 1ff41269 prefix, three values present, plan params.d07_question_key=month_overview_2018_07, source_turn=1 audit in unified_turns (read-only)",
+  "reviewer runtime re-registration fresh-run: applied/enum/shape all verified in-memory; frozen disk unchanged",
+  "review-1 preserved byte-identical (1d982000); its single blocking item resolved via user-adjudicated option A"
+ ],
+ "fingerprints": {
+  "agent/unified/catalog_ext.py": "a50e6274dca9f38ca3ff74d460799c88f42a61861db0f77ee05a4e21519049e2",
+  "agent/unified/conversation.py": "10be625f45587e19911a484fbfaf26622a5733df40ab3b8a1adb965de6f16b8d",
+  "agent/unified/context.py": "ac7c4a17e2c012a133cb7dacf7e370f2bb65e560b86abcce1d11bef7a2f88605",
+  "agent/unified/model.py": "a89da4b0886367efbf105292f6d54316a74fc44a7234be4c73e37217baa35049",
+  "agent/unified/tool_policy.py": "108bfa0b559324c1a3a63c0372175d9a595ba808628a795308a117a5aff78581",
+  "agent/unified/specialists.py": "1a62866832217f51c6db79380dba7ccccd06c60607c8abd9fcb5bf9b47773d93",
+  "agent/unified/supervisor.py": "adf25db1fded729fe96676e8619f61b8557ad00e9a3d44dd9ae8e4280e2bc1d9",
+  "agent/unified/budget.py": "50fac867aa023e55825ad5a4512446f3077af596eb85a0bdcc9414920da4179e",
+  "services/unified_tasks.py": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a",
+  "services/unified_dispatcher.py": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73",
+  "services/unified_commerce_adapter.py": "7630e371e48ec1f3d6703f0354b6a8868ef9b98ab35e5152aea4255845ce7aa6",
+  "services/monthly_analysis.py": "a54b93a6b4dc27228304f46195736be58e291d125b7e8af30e32ce54c2d143a2",
+  "docs/implementation/U1-03/execution_report.json": "e8cc73dc013e54609727317e6929a8f16bd55d38b68827f132b2557c4b03a55c",
+  "docs/implementation/reviews/U1-03-review-1.json": "1d982000a3b215fd58b227a0ccf4bf4a283f15bd2bef18069ad78ecf6c6a4d04",
+  "docs/implementation/U1-03/probes/probe_u1_03_mechanism.py": "90c433e3e85698a9afc0eec65699fd65480b3d2d178001cd723642455e34fb85",
+  "docs/implementation/U1-03/probes/probe_u1_03_multiturn_cases.py": "67751f26da0e8ea362d503351cce1f566389a85c8b4e45d66a1e0ddc28b57f36",
+  "docs/implementation/U1-03/probes/evidence/multiturn/20261209T160050/multiturn_result.json": "90b5d6919b9f2734e7b7e14fa379f7c58c2404408a9a440b8bc0ae9ff8be3860",
+  "docs/implementation/U1-03/probes/evidence/multiturn/20261209T160050/conversations/conv_a2bed584a2ad8ea91246c85861b73968/tasks/ct_cd3efd7baca0435d/report.json": "1ff412691cec6746138c958e7d461929b0c28dc6f3a35bf7c53a36bcbae1f1e8",
+  "docs/implementation/U1-03/probes/evidence/multiturn/20261209T160050/conversations/conv_a2bed584a2ad8ea91246c85861b73968/tasks/ct_cd3efd7baca0435d/plan.json": "1e59325a0c8e317088eb76df6e8e165432f66da9fa2dba64797b32b7cbc814a5",
+  "docs/implementation/U1-03/probes/evidence/multiturn/20261209T160050/conversations/conv_a2bed584a2ad8ea91246c85861b73968/_system/unified_turns.sqlite": "1e61826b07d035be6cfd5f9809e36d7da1d87252555d604a1cb85c520bd769d5",
+  "evaluation/unified/cases/cases.json": "8fa0cedea3a71e642a630877172c9ff81d43622469d0fcc47fb5d6b76f5c3add",
+  "evaluation/unified/cases/freeze_manifest.json": "55def0f67d34be1d596fc33af032d860885cd0892e215cf2e446eea4861b22d3",
+  "docs/implementation/runtime/U1_case_freeze_adoption.json": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b",
+  "evaluation/commerce/cases/oracle/results/m5_source_oracles.json": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+  "agent/unified/contract.py": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+  "Temp/u1_review_recovery/U1-03/review2/evidence/baseline_turn12.txt": "1b2bb5ff09138a64b39fff5454f1381272539978f10974eafe4212ee38e08de7",
+  "Temp/u1_review_recovery/U1-03/review2/evidence/probe_turn12_verify_result.json": "762d80b29aeb0a73aafeaf21b0d8c81dc6dae16cb734401a325061eea0ada647",
+  "docs/implementation/U1-03/probes/probe_u1_03_worker.py": "8a95708cbdaa7139c1352eaf0a7b4873c703eaba16bd58cb40489360d65b0580",
+  "docs/implementation/U1-03/probes/evidence/mechanism_result.json": "74e1f38587dfd76c765f55acdf6cf19c8ff898e8f9a27db791598584eace030b",
+  "docs/implementation/U1-03/probes/evidence/scratch_mt12/probe_ext_key2.json": "d07c25127b9a5a28879925243725143ca825cd6cb21a0092aeb9be1c56898f67",
+  "docs/implementation/U1-03/execution_report.rev1.json": "e0e0f40a94656a487562df23a191e1476e5aad3fb3611cd489b155a1976d922c",
+  "docs/implementation/U1-03/execution_report.rev1.md": "fa2071fb7d37f15d77ff82f73025016166517e6435bce111f713f5cacb0902e5",
+  "docs/implementation/U1-03/execution_report.rev2.json": "f19f31986eb36d08e9b4795bce16759215f62d7ab6eadbca2b8f9abee1a3b261",
+  "docs/implementation/U1-03/execution_report.rev2.md": "cfcab50219d28780c08dc47992f56912196c3dc5178bee3709366d2c1232aef7"
+ },
+ "independent_commands_and_results": [
+  {
+   "cmd": ".venv-commerce/Scripts/python.exe -X utf8 ops/dsh/u1_gate.py baseline",
+   "exit": 0,
+   "result": "pass 645 (this turn)"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-03/review2/probe_turn12_verify.py",
+   "exit": 0,
+   "result": "run JSON + MT-12 report disk verification (sha/values/d07 key/source_turn)"
+  },
+  {
+   "cmd": "python -X utf8 (catalog_ext runtime register/verify + unified_turns read-only audit)",
+   "exit": 0,
+   "result": "applied=[month_overview_2018_07]; enum extended; catalog 13 keys; turn1/turn2 explicit+inherited+source_turn records verified"
+  }
+ ],
+ "evidence_reused_by_sha_no_rerun": "multiturn 160050 real glm-5.4+Doris run (91/91); mechanism 17/17; U1-01/U1-02 regression chain as archived",
+ "limitations": [
+  "U1-03 gate only; U1-04 FactRef full guard / U1-05 API / U1-07 formal 48-case acceptance remain future stages",
+  "registered catalog key is process-memory only; persistence across processes is by re-registration at U1 session init (by design; frozen sources untouched)",
+  "review-1 disk copy carries reviewer end-of-turn-11 fingerprints (superset of CLOSED11 snapshot); disclosed in review-1 turn records"
+ ],
+ "review_outcome_note": "U1-03 stage gate PASSES: 12/12 frozen multi-turn cases green per frozen rules with auditable condition sources, restart continuation, no silent guessing/cross-talk/replay. U1-04+ require root dispatch and independent approval each.",
+ "written_at_local": "2026-12-09T17:24:03+08:00",
+ "reviewer_closing": "Reviewer C - session-39801f0a-6649-41a9-829c-9761c8871f5c - flash - actual_review_turn=12 - writing stops, actual turn ends",
+ "pending_root_record_action": {
+  "checker_command": "python -X utf8 ops/dsh/u1_review_record_check.py U1-03",
+  "checker_exit_code": 1,
+  "checker_failure": "KeyError: expected_review_id - root ledger u1_status.json U1-03 entry has no expected_review_id field yet (root-side record setup pending)",
+  "reviewer_action_taken": "review-2 record written per THIS dispatch binding (review_id=U1-03-review-2, actual_review_turn=12, execution_report_sha256=e8cc73dc...); root ledger NOT touched (forbidden); checker failure preserved in reviewer evidence",
+  "required_root_step": "root populates ledger U1-03 entry (expected_review_id=U1-03-review-2, review_session, minimum_review_turn=12, execution_report_sha256=e8cc73dc...) then the same read-only checker passes with exit 0"
+ }
+}

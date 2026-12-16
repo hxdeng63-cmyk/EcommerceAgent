@@ -1,0 +1,524 @@
+{
+  "stage": "MC-07E/revision2",
+  "review_id": "MC-07E-review-2",
+  "verdict": "fail",
+  "reviewer_session": "session-c81703e8-ce92-46f6-961c-5dc4e3c10b33",
+  "actual_turn": 3,
+  "native_tier": "pro",
+  "provider": "yijing",
+  "model": "glm-5.4",
+  "separate_from_both_authors": true,
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "producer_actual_turn": 14,
+  "report_sha256": "d416f8760ac9385df312eb8d623e3e612e599de020cd5dd558ae3c263bfc14eb",
+  "stopped_manifest_sha256": "36fa4ffb6beadc5cdb0f87ae13d78493015b4c7afbf534b7aae1c431c570e1b0",
+  "scope_sha256": "e0ebb52689286e7ebdf38252c2001fc86f4e0b40306344bf53c999fa98ebeb47",
+  "verdict_basis": "B2 (DW owner consistency) closed and verified; B1 propagation mechanism fixed, but the knowledge sub-path — the snapshot's main consumer — crashes under kb514 (R2-B1) and is regressed to no-retrieval under legacy (R2-B2); N1/N2/N4 closed with minor gaps",
+  "checks": [
+    {
+      "id": "C01",
+      "name": "reviewer identity turn3 SHA256 + fields",
+      "status": "pass",
+      "evidence": "32b59a63… match; session-c81703e8-ce92-46f6-961c-5dc4e3c10b33, actual_turn=3, native_tier=pro, yijing/glm-5.4, separate_from_both_authors=true"
+    },
+    {
+      "id": "C02",
+      "name": "independence / write domain",
+      "status": "pass",
+      "evidence": "not either author; no dispatch, no management tools; all outputs under mc07e_pro_review_r2 (v1 review.json sha 91241427… unchanged)"
+    },
+    {
+      "id": "C03",
+      "name": "r2 anchors SHA256 (manifest/scope/report/source-manifest)",
+      "status": "pass",
+      "evidence": "36fa4ffb… e0ebb526… d416f876… 7660a647… all match"
+    },
+    {
+      "id": "C04",
+      "name": "frozen batch r2 143 files",
+      "status": "pass",
+      "evidence": "143/143 pre and post review"
+    },
+    {
+      "id": "C05",
+      "name": "in-repo immutable witnesses 730",
+      "status": "pass",
+      "evidence": "730/730 (scope map == manifest map)"
+    },
+    {
+      "id": "C06",
+      "name": "external witnesses 16",
+      "status": "pass",
+      "evidence": "16/16"
+    },
+    {
+      "id": "C07",
+      "name": "revision2_source: 12 old-byte archives + current==frozen",
+      "status": "pass",
+      "evidence": "12/12 archives == old SHA; old SHAs present in prior failed freeze (aca92b46…) files/immutable maps; current live == r2 frozen; 7 changed (adapter, runtime, metric_entry, unified_metric_fact_guard, 3 tests) / 5 unchanged; prior freeze and root rejection (90ac6cb2…) preserved"
+    },
+    {
+      "id": "C08",
+      "name": "B1 context propagation across _run_bounded (copy_context().run)",
+      "status": "pass",
+      "evidence": "raw threading.Thread propagates=false (expected); real _run_bounded propagates=true; simulated turn → _knowledge_factory identity == kb514 pin; real commerce turn → guard thread identity == pin; two concurrent sessions → {kb514 identity, legacy identity} each with own bundle; restart → same conv/identity; in-flight metric task kept owner DW 514 across mid-flight switch to legacy, next turn legacy (probe_b1.json)"
+    },
+    {
+      "id": "C09",
+      "name": "B1 real knowledge path under kb514 pin (real V2 + RF stub, LLM stub)",
+      "status": "fail_blocking",
+      "evidence": "rt.ask(capability=knowledge) → error {code: AttributeError, detail: 'CommerceKnowledgeV2' object has no attribute 'manifest'} (specialists.py L371); direct tool.invoke same; real V2 has no manifest attr (v2api.json); isolated run of author's own test_pinned_kb514_thread_routes_knowledge_to_same_bundle errors identically (toolrepro)"
+    },
+    {
+      "id": "C10",
+      "name": "B1 real knowledge path under legacy pin",
+      "status": "fail_blocking",
+      "evidence": "propagated identity 'legacy:<pin_sha>' not accepted by specialists._knowledge (only None/'legacy'/'legacy:') → KNOWLEDGE_BUNDLE_NOT_LOADED → CommerceKnowledge.query calls=0; answer = KNOWLEDGE_SEMANTIC_UNAVAILABLE receipt while evidence still labels commerce-m5-kb-v1 (legacykn.json); regression vs r1 where identity was None"
+    },
+    {
+      "id": "C11",
+      "name": "B2 legacy pin (DW b1bc) + metric → refused before SQL",
+      "status": "pass",
+      "evidence": "M01/M02/M05/M18/M19: state=failed, readonly factory built=0, no result_ref, 0 core rows; task row error_code=BundleNotReady msg 'DW_OWNER_MISMATCH: metric 链执行 DW 514423729791… != owner snapshot DW b1bc516f5a49…'; reason retrievable via task_status (probe_b2.json, probe_n.json)"
+    },
+    {
+      "id": "C12",
+      "name": "B2 kb514 pin + 20 metrics via TestClient real chain",
+      "status": "pass",
+      "evidence": "20/20 succeeded+published, bundle kb514, report parent DV == owner DW 514423729791… for all 20, versions.d6 == owner, report_sha256 == file SHA, 20 unique tasks, facts>0 all"
+    },
+    {
+      "id": "C13",
+      "name": "B2 kb514 pin + legacy question; legacy pin + M99; requested=legacy under pin",
+      "status": "pass",
+      "evidence": "kb514+legacy question → failed (DW mismatch), bundle stays kb514, no result_ref; legacy+M99 → legacy chain (planner model blocked in reviewer run), bundle legacy; requested=legacy ignored (requested_ignored=true, succeeded under kb514)"
+    },
+    {
+      "id": "C14",
+      "name": "idempotent reuse / cancel / non-succeeded wrapper",
+      "status": "pass",
+      "evidence": "dedup_existing same task, tasks delta 0; cancel terminal_noop; cancelled wrapper 0 numbers (N3 boundary preserved)"
+    },
+    {
+      "id": "C15",
+      "name": "N1 coverage conservation",
+      "status": "pass_with_gaps",
+      "evidence": "rejected: coverage/labelled/eligible tamper, bool, negative, string, missing key, extra fake field, relabel, labelled>eligible, joint non-conserving (0.7 vs 100/200), joint zero+ratio, backend-only tamper (11+); published: joint conserving fake (100/200/0.5 both sides — file-internal limit), eligible 0 + coverage NULL (contract positive), labelled 278.0 float (Python 278.0==278) — see non-blocking; M19 default 8 theme rows (sum>1) still published"
+    },
+    {
+      "id": "C16",
+      "name": "N2 dispatch/window/metric_code witnesses",
+      "status": "pass_with_gaps",
+      "evidence": "rejected: dispatch end, dispatch metric, plan metric_code, envelope metric_code; published: dispatch start/end key removed (witness skipped when key absent), dispatch group/measure not witnessed (info)"
+    },
+    {
+      "id": "C17",
+      "name": "N4 planner hints same owner bundle",
+      "status": "pass",
+      "evidence": "kb514 snapshot → router.model is owner, legacy planner knowledge is CommerceKnowledgeV2 (services.commerce_knowledge_v2), hint source kb514; cold cache + invalid namespace → knowledge None + hint available=false error_code KB514_NAMESPACE_DIR_INVALID (not silent legacy); no snapshot → legacy CommerceKnowledge (probe_n4.json)"
+    },
+    {
+      "id": "C18",
+      "name": "verify_fact narrow dispatch unchanged",
+      "status": "pass",
+      "evidence": "unified_fact_guard.py byte-identical to r1 (f8560ac7…); metric_surface_v1. prefix → signed verify_metric_fact"
+    },
+    {
+      "id": "C19",
+      "name": "author r2 tests re-run (model HTTP blocked)",
+      "status": "pass",
+      "evidence": "test_metric_entry_assembly 10 + test_bundle_entry_isolation 12 + test_metric_fact_guard 14 = 36/36; legacy 5 modules 81/81 (0 model calls); kb selector 38/39 (1 error = MAX_PATH WinError 206 in reviewer deep TEMP; author log 39/39); 4 model transport calls blocked in author suite"
+    },
+    {
+      "id": "C20",
+      "name": "M10/M11 group contract (no test masking)",
+      "status": "pass",
+      "evidence": "'M11 2018-06 group=category' → signed router decision unsupported (UNSUPPORTED_INTENT, 81 ms, zero model HTTP, no crash); legal 'M11 2018-06'/'M10 2018-06' succeed (in 20/20 set)"
+    },
+    {
+      "id": "C21",
+      "name": "metrics endpoint honesty + live namespace observation",
+      "status": "pass",
+      "evidence": "registered 20, default_activated false, default_chat20_implemented false, coverage 8/20, kb514_bundle_ready=true (live); real metadata observed read-only: commerce-kb-514-v1, release_seq 1, state released, gate open, entry_count 53, manifest 83ec4d1f… (published by other thread, not this batch)"
+    },
+    {
+      "id": "C22",
+      "name": "producer stopped writing / no drift; reviewer wrote nothing to E",
+      "status": "pass",
+      "evidence": "143+730+16 match post-review; only 2 .pyc under E services/__pycache__ timestamped 14:31:08 (author window, before reviewer turn3 14:44); reviewer runs all -B"
+    },
+    {
+      "id": "C23",
+      "name": "legacy8 positive path end-to-end",
+      "status": "not_verified",
+      "evidence": "reviewer blocked model HTTP (legacy planner needs model); author legacy 81/81 pass is the evidence; B2 refusal/mismatch logic verified before planner"
+    }
+  ],
+  "blocking_findings": [
+    {
+      "id": "R2-B1",
+      "title": "kb514 knowledge path crashes in the real turn: knowledge_explain reads k.manifest but CommerceKnowledgeV2 has no manifest",
+      "where": "agent/unified/specialists.py L368-373 (make_knowledge_explain_tool normal path) — unchanged in r2; services/commerce_knowledge_v2.CommerceKnowledgeV2 exposes capabilities/pointer/query/rf/state only",
+      "observed": "real rt.ask(capability=knowledge) under kb514 pin (Temp released + RF stub + LLM stub) → error {code: AttributeError, detail_masked: \"'CommerceKnowledgeV2' object has no attribute 'manifest'\"}; direct tool.invoke identical; the author's own test method run in isolation errors identically — it passes inside the suite only when retrieval takes the degraded early-return path (probe_b1c.json, toolrepro.json)",
+      "violates": "knowledge/supervisor/mixed/guard 每条真实路径都收到 owner 完整不可变 snapshot 并真实工作; 不能直接调用 _knowledge(snap.identity) 代替真实边界",
+      "why_author_missed": "probe_b1_b2 and tests only record the identity passed to knowledge_single_shot_subagent; none assert the turn/tool outcome; supervisor/mixed share the same tool (static; not executed by reviewer to avoid research/LLM HTTP)"
+    },
+    {
+      "id": "R2-B2",
+      "title": "Regression: legacy knowledge turns no longer retrieve — propagated identity 'legacy:<pin_sha>' is rejected by _knowledge() as KNOWLEDGE_BUNDLE_NOT_LOADED",
+      "where": "services/unified_runtime.py _knowledge_factory (ident = snap.identity for legacy snapshots; knowledge_for_snapshot pre-load skipped for namespace legacy) + agent/unified/specialists.py _knowledge (accepts only None/'legacy'/'legacy:' as legacy)",
+      "observed": "real legacy rt.ask(capability=knowledge) → knowledge runnable bundle_identity='legacy:4350b2c8…' → tool: KNOWLEDGE_SEMANTIC_UNAVAILABLE, detail 'KB construct failed: BundleNotReady: KNOWLEDGE_BUNDLE_NOT_LOADED: legacy:4350b2…'; CommerceKnowledge.query calls = 0; answer is the degraded receipt; evidence still labels kb_version commerce-m5-kb-v1 (legacykn.json)",
+      "violates": "B1 closure must not break the existing legacy knowledge path; old thread/legacy behaviour preserved; evidence must reflect actual retrieval",
+      "why_author_missed": "test_knowledge_identity_propagates… asserts ids[-1].startswith('legacy:') (codifies the unmapped identity) and never checks the turn outcome"
+    }
+  ],
+  "non_blocking_findings": [
+    {
+      "id": "N-r2-1",
+      "title": "Coverage witness accepts int→float type change (labelled 278.0) because Python 278.0==278; surface type not validated",
+      "severity": "low"
+    },
+    {
+      "id": "N-r2-2",
+      "title": "Dispatch witness skipped when dispatch kwargs start/end key removed; dispatch group/measure/theme args not witnessed (numbers still bound by three window witnesses)",
+      "severity": "low"
+    },
+    {
+      "id": "N-r2-3",
+      "title": "Joint conserving coverage fake (surface+backend both 100/200/0.5) publishes — file-internal consistency cannot detect; needs independent witness (e.g., labelled == M19 rows denominator in default report, or SQL re-run)",
+      "severity": "medium"
+    },
+    {
+      "id": "N-r2-4",
+      "title": "DW_OWNER_MISMATCH surfaces in ask body as state=failed with error=null; reason only via task_status (NF2 masked) — pre-existing failed-task contract; consider structured pre-task rejection like BUNDLE_NOT_READY",
+      "severity": "low"
+    },
+    {
+      "id": "N-r2-5",
+      "title": "Same-conversation dedup reuses the failed DW_OWNER_MISMATCH row after an explicit bundle switch (frozen TaskStore '同会话全状态复用') — usability wart, pre-existing",
+      "severity": "low"
+    },
+    {
+      "id": "N-r2-6",
+      "title": "Metric report versions.kb_version=None under kb514 pin (metric chain knowledge=None; honest unknown, not legacy); response bundle carries the pin",
+      "severity": "info"
+    },
+    {
+      "id": "N-r2-7",
+      "title": "registry_summary() constructs a legacy CommerceKnowledge twice per kb514 knowledge turn for static registry fields (kb_version not surfaced in tool return) — hygiene",
+      "severity": "info"
+    },
+    {
+      "id": "N-r2-8",
+      "title": "kb selector test 1 error is environment (MAX_PATH 260 under reviewer deep TEMP); author log 39/39",
+      "severity": "info"
+    },
+    {
+      "id": "N-r2-9",
+      "title": "Author's r2 suite attempts model HTTP (4 transport calls blocked in reviewer run) — '零外部模型' holds for the metric chain, not for the legacy-question test",
+      "severity": "info"
+    },
+    {
+      "id": "N-r2-10",
+      "title": "Adapter DW guard applies only when an owner snapshot is bound (unified runtime always binds; U1-01 independent entry without snapshot runs unguarded — documented compat boundary)",
+      "severity": "info"
+    },
+    {
+      "id": "N-r2-11",
+      "title": "Two .pyc under E services/__pycache__ at 14:31:08 (author window); not frozen files, no drift",
+      "severity": "info"
+    },
+    {
+      "id": "N3",
+      "title": "Non-succeeded published wrapper with 0 numbers retained as honest boundary (allowed)",
+      "severity": "info"
+    }
+  ],
+  "limitations": [
+    "Zero model HTTP enforced by blocking agent.unified.model.bounded_post_chat and BoundedChargedCommerceModel._call_once in all reviewer r2 runs; legacy-planner outcomes under reviewer runs are 'blocked', not product verdicts; legacy8 positive path not end-to-end verified by reviewer (author legacy 81/81)",
+    "kb514-pinned paths used the Temp strictly-released fixture (signed KB514B _NS) + faithful RF stub; the real namespace was only observed read-only (metadata) — not pinned/retrieved (the other independent Pro reviews real publication/retrieval)",
+    "Supervisor/mixed path not executed (research/LLM HTTP risk); its failure is inferred from the shared make_knowledge_explain_tool",
+    "Disclosure: in turn2 (r1) the reviewer re-ran the author's r1 suites without a model-HTTP block; a model key is configured in env files, so the author's legacy-question test may have issued model HTTP then. Reviewer's own r1 probes stubbed the LLM",
+    "Full 48 matrix / 9 CSV / M19 rebuild not run (reused by SHA per instruction); author's 105 (r1) = 88+17 and r2 117 = 81+7+29 are reported as author counts, not re-summed",
+    "Joint conserving coverage fake is undetectable by file-internal verification (see N-r2-3)"
+  ],
+  "code_assembly_approved": false,
+  "default_activation": false,
+  "default_chat20_implemented": false,
+  "local_default_metric_coverage": "8/20",
+  "local_release_approved": false,
+  "full_project_complete": false,
+  "kb_published_by_this_batch": false,
+  "kb_published_observed_live_by_other_thread": true,
+  "kb_publication_approval": "not judged by this reviewer (see KB current pointer / KB Pro)",
+  "generated_at": "2026-12-15T15:06:33+08:00",
+  "generated_at_tz": "Asia/Shanghai",
+  "write_domain": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2",
+  "stopped_writing": true,
+  "fingerprints": [
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_stopped_manifest_r2.json",
+      "sha256": "36fa4ffb6beadc5cdb0f87ae13d78493015b4c7afbf534b7aae1c431c570e1b0"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision2_scope_and_ownership.json",
+      "sha256": "e0ebb52689286e7ebdf38252c2001fc86f4e0b40306344bf53c999fa98ebeb47"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\MC-07E\\revision2\\execution_report.json",
+      "sha256": "d416f8760ac9385df312eb8d623e3e612e599de020cd5dd558ae3c263bfc14eb"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision2_source\\manifest.json",
+      "sha256": "7660a64744658d9f37e2279a09d00bbacee6c8cf34a19a135815e8461599aeff"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_stopped_manifest.json",
+      "sha256": "aca92b46a4450e54ecb6da5b35b2680d00b46f863571aa722ff7653ba1355787"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_review1_root_rejection.json",
+      "sha256": "90ac6cb2b739461ad535e797d296330cebbb53318095e2267ce8dd4eadadcb26"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\commerce_kb_514\\release\\current.json",
+      "sha256": "4dfe24e10b2c6a88afd58099d5a989aeda6fbdb4a3741ff7fbdf40645043c8bf"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\commerce_kb_514\\release\\gate.json",
+      "sha256": "73de94d9d5b49a4b13d4a6dbb7607968187ad86710ba77892566849076f2ef0a"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\reviewer_identity_turn3.json",
+      "sha256": "32b59a63c6c22691a3de25357cc5eb4c0d5bfd153d0b9010b3baf990ad8a05c5"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\unified_commerce_adapter.py",
+      "sha256": "ee4ea5f363fe57cb661acd870d3c364ff486f95778d1a9fece3891737908448d"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision2_source\\services\\unified_commerce_adapter.py",
+      "sha256": "cb68cdbe7dc1b68ad75d2e5e21a7eae4093f67351946f9bad1905c19c36baf01"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\unified_runtime.py",
+      "sha256": "58fff5e928c3fa6b7c0c328f55bc0e9c14429f3495d4dbaf1f4a97f3291de613"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision2_source\\services\\unified_runtime.py",
+      "sha256": "bb4b913477661bd5e803792590aaf280794ac17b30e7f024c34cb04d1b3abbb2"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\unified_fact_guard.py",
+      "sha256": "f8560ac7e80314f446f26e29ae8d44be021988876ee478fca8e85bc59de80e54"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision2_source\\services\\unified_fact_guard.py",
+      "sha256": "f8560ac7e80314f446f26e29ae8d44be021988876ee478fca8e85bc59de80e54"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\agent\\unified\\conversation.py",
+      "sha256": "f96ff520f9c78ed6f517f3290f50ef1a1354623ba3d89fd3b50152714b022b30"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision2_source\\agent\\unified\\conversation.py",
+      "sha256": "f96ff520f9c78ed6f517f3290f50ef1a1354623ba3d89fd3b50152714b022b30"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\agent\\unified\\specialists.py",
+      "sha256": "87043e4980ed094259bb8f11f63cd539171127f383f54822b8aa8eaf81beaf45"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision2_source\\agent\\unified\\specialists.py",
+      "sha256": "87043e4980ed094259bb8f11f63cd539171127f383f54822b8aa8eaf81beaf45"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\api\\unified_router.py",
+      "sha256": "25ce1aa5467b4c381af7050cd330cc94b85956f132d8a34e75314c8d70c39659"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision2_source\\api\\unified_router.py",
+      "sha256": "25ce1aa5467b4c381af7050cd330cc94b85956f132d8a34e75314c8d70c39659"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\commerce_metric_entry.py",
+      "sha256": "9d90f323784de71ee8c71a20f8ac16cb4cdf4a24687f35d4d719d28d6ccbd9ee"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision2_source\\services\\commerce_metric_entry.py",
+      "sha256": "b92e99d30fdc09b163b2ade4370dca937cda57c729203bc2968c1c8be46506da"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\commerce_bundle_runtime.py",
+      "sha256": "168d6dc6ba5fb2f1ba3c54845c7399a6041711eaa8baf030b1fb32d0c143820a"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision2_source\\services\\commerce_bundle_runtime.py",
+      "sha256": "168d6dc6ba5fb2f1ba3c54845c7399a6041711eaa8baf030b1fb32d0c143820a"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\test_metric_entry_assembly.py",
+      "sha256": "eb925f769b60934a112257a7fdce66b5d2d6fdd1f2aa0d63ec4887d404a5e99d"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision2_source\\tests\\test_metric_entry_assembly.py",
+      "sha256": "22bc4a52be9b05c92b33e8dc73821f09cb11bf8e9e93b7243fd0751c2c3e8c77"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\test_bundle_entry_isolation.py",
+      "sha256": "2c52a942e55494b25083533ee28d537874bb65d9c4dfc7d2c447d11694f9908e"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision2_source\\tests\\test_bundle_entry_isolation.py",
+      "sha256": "9cd63b45631ada0d6ab354a3cab1789da19df8d90b512f47070fd4564a085c5c"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\unified_metric_fact_guard.py",
+      "sha256": "de7f3a1ea7be754de644091c5f003b79f8dcdcb7257263b1e78d078a5ae159ce"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision2_source\\services\\unified_metric_fact_guard.py",
+      "sha256": "bdc7d9291acab4bd42da3edc1bb89e34c4487f0044d309d9b00dfcee3e2f2feb"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\tests\\test_metric_fact_guard.py",
+      "sha256": "dd2ccd0ded40481f6d164680f510977b9d8864a15f4c31e099547f98e62193aa"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\MC-07E_revision2_source\\tests\\test_metric_fact_guard.py",
+      "sha256": "1564023a989c9431d4cba9c9b0aa086432fb1f836bc385de04c227e97667a2b6"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\unified_metric_projection.py",
+      "sha256": "0227321c1bf6c2cf521da5516b32b7348ef4bb4d29d328f22480cf4df83b8f2a"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\unified_tasks.py",
+      "sha256": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\commerce_knowledge_v2.py",
+      "sha256": "72375a1349b66f24c8b262528a4dedad6b8ce56ca2f238cb7157b4b51be5a782"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\services\\commerce_knowledge.py",
+      "sha256": "58a8c674bdd289192067f47e9720246258ad9d28ea1300e2ec00dbeae3351143"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\agent\\commerce\\metric_planner.py",
+      "sha256": "44d151a74752c318cd6dea7624d1901266c8ea97d994cdfbaed40ba2fef3d12f"
+    },
+    {
+      "path": "E:\\python\\code\\MultiAgent\\agent\\commerce\\planner.py",
+      "sha256": "795e39612738c06f401c1b4c782534f9d8bb24f43771d61ae8533519764227fe"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\scripts\\rv_common.py",
+      "sha256": "c83e82dc63942b55a64a6ee41f18cc858cff648b6a0e5f94dad277a06e83fb03"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\scripts\\verify_freeze_r2.py",
+      "sha256": "f7c0b1e177052a9e7c3026a240e4172fac6dabf4f0a27efd94e6a3c1e51e5ef4"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\scripts\\probe_b1.py",
+      "sha256": "7c2c9c97370b248e1a17b84224c825f40673a88298d17b709f66a8d86c39cfae"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\scripts\\probe_b1b.py",
+      "sha256": "4886b2e07f5b0e92ad14912aef41a4bbf42085726c93761db1421aa18d54898a"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\scripts\\probe_b1c.py",
+      "sha256": "b1ec66fd39260b6d133a53845e5c9345022489647cce2badb4fb10400d2e0c86"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\scripts\\probe_b2.py",
+      "sha256": "532a4867235b432cc6cdbe85b73bd1e4795e7faa1d579509d764579191965939"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\scripts\\probe_n.py",
+      "sha256": "d81a24c6c79647dfdd6a14a53fdb9d60c1a7f9fcdddcfca7a37b15324f897295"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\scripts\\run_tests_r2.py",
+      "sha256": "f819347d445747571807220bc53c75c90376f59574e1ee8c46306bc069ab8bb0"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\scripts\\dump_tasks.py",
+      "sha256": "78d767d97459fd6d808650a4722a42a508afd9913f467b0d7bc13a5187d077b3"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\scripts\\fingerprints_r2.py",
+      "sha256": "4d2f7f2594d56e51d063529906a20c157884eb8a465cdd4180ee6381afabb3c1"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\scripts\\write_review_r2.py",
+      "sha256": "51fc06b1a1832c42e00fd23ffc35bc1b9dca1681921f4b81827aadc23da6ff04"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\out\\verify_freeze_r2.json",
+      "sha256": "7487a08a01ad15bace5357aec5ef6325640b55ef50dce1afc562ff68505865cb"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\out\\post_freeze\\verify_freeze_r2.json",
+      "sha256": "7487a08a01ad15bace5357aec5ef6325640b55ef50dce1afc562ff68505865cb"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\out\\b1\\probe_b1.json",
+      "sha256": "b93022dc94dd40dd7210370c7bf1a82ee98171c3d79919b31669a8fea08be224"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\out\\b1\\probe_b1.stdout.log",
+      "sha256": "3e6748f69bdcde790bdf3e05154cb6c98bcf7241c472399c40e9762e3437eb95"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\out\\b1b\\probe_b1b.stdout.log",
+      "sha256": "8c7760ffb13ee53529182ad22bd3ab642900b0138190101f856a74db687a9b62"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\out\\b1c\\probe_b1c.json",
+      "sha256": "b4db8bebcce04aa73742fd7bcebb74c6ba0fa995c4850826e01b46199b6a791b"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\out\\b1c\\v2api.json",
+      "sha256": "ab41eb1fe48de46b6a3f61bda6c6ea7e05999568cd4b82cc1b1a137c5767baff"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\out\\b2\\probe_b2.json",
+      "sha256": "9e884fd03282139819df28c02b2f42852917ef967f1cbb199e2837190c8f8d59"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\out\\n\\probe_n.json",
+      "sha256": "a78d7cd00ec695cd309c90cb73aa3c8e0fe651a8624ee1c704b45ff4455bf2da"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\out\\n4\\probe_n4.json",
+      "sha256": "8af811aa984bada816a6ae8ba3a82ff1069fe85609c24e40e1158c5ddffdc1e1"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\out\\toolrepro\\toolrepro.json",
+      "sha256": "f4b98bc3905d3a02a8a0d9dc800d7a6c0015bc202edce9001261cb632908a450"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\out\\legacykn\\legacykn.json",
+      "sha256": "0bcabbb95b4f543f4e4cdad2c30a78d7bb04329acd390f0854d56d82bdef9e39"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\out\\author_tests\\author_r2_new.log",
+      "sha256": "406edea66796375feac9104bfad2aff3dfbca07a59fc9ca8fe655527a94b01df"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\out\\author_tests\\author_r2_legacy.log",
+      "sha256": "eae7e1f49e1f28d9aac920fb0b5aa2491571de7776eb16075825d37b6afd3bff"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\out\\author_tests\\author_r2_kb.log",
+      "sha256": "67dd98ee401ad68e65b3dadbade8a65228680d71d0d6b0483034ce935e3e854a"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\mc07e_pro_review_r2\\review.md",
+      "sha256": "6f42d5e3341b4f08b4f27af90e7354895cd6476f13497ca916b3ef472441ca81"
+    }
+  ]
+}

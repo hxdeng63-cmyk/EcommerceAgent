@@ -1,0 +1,1682 @@
+﻿{
+ "contract": "analysis_surface_v1",
+ "surface_version": "analysis_surface@1",
+ "rule_version": "analysis_rules_v1",
+ "tool": "sales_decomp",
+ "stage": "M6-B2",
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "status": "ok",
+ "refusal": null,
+ "default_integration": false,
+ "default_activation": false,
+ "sql_executed": [
+  {
+   "stmt": "sd_period_a",
+   "sql": "SELECT b.category AS category, b.translated_flag AS translated_flag, SUM(b.item_rows) AS qty, SUM(b.item_amount) AS amount, COUNT(DISTINCT o.order_id) AS orders FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.bridge_order_category b ON b.order_id = o.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2017-11-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-01 00:00:00' GROUP BY b.category, b.translated_flag",
+   "sql_sha256": "5bfe8c9a60bd1e574bfc09377c80ef24cefe3a7d3e27ddf66e01df45ebe89c22",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.bridge_order_category",
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "cte_names": []
+   },
+   "rows": 67,
+   "rows_sha256": "408d06fe94f5187c2c8c1b6440ed99e8d048c0151895993fb18550623e2282db"
+  },
+  {
+   "stmt": "sd_period_b",
+   "sql": "SELECT b.category AS category, b.translated_flag AS translated_flag, SUM(b.item_rows) AS qty, SUM(b.item_amount) AS amount, COUNT(DISTINCT o.order_id) AS orders FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.bridge_order_category b ON b.order_id = o.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-03-01 00:00:00' GROUP BY b.category, b.translated_flag",
+   "sql_sha256": "c21133b768dd1c7add0e48b6276a253b43a2665e40f488397e4b4c328f47002b",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.bridge_order_category",
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "cte_names": []
+   },
+   "rows": 69,
+   "rows_sha256": "aeb1f32bc4218cf87a12abbe240e3a5e908536ae8eb6797801450a72ab1f568b"
+  },
+  {
+   "stmt": "sd_control_a",
+   "sql": "SELECT COALESCE(SUM(i.price), 0) AS amount, COUNT(i.order_item_id) AS item_rows, COUNT(DISTINCT o.order_id) AS orders FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2017-11-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-01 00:00:00'",
+   "sql_sha256": "eb6c95d0b6718359b2e5fd2aadde150768b50fd80251a07f7f7a0664bfee25f7",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "c775c7ea459b289b1d4cfde30a89d871c9c51ad4f690e46dcc3be645e0f7bd7c"
+  },
+  {
+   "stmt": "sd_control_b",
+   "sql": "SELECT COALESCE(SUM(i.price), 0) AS amount, COUNT(i.order_item_id) AS item_rows, COUNT(DISTINCT o.order_id) AS orders FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-03-01 00:00:00'",
+   "sql_sha256": "d51e6ce57ab94be2fa832160a4878f5672800409873aa63f38edcb4cbbbcfeeb",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order",
+     "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "6f2f79c6c57cfcaa131422bc73b4d469260f82966be88f8613a375ee5022a2ca"
+  },
+  {
+   "stmt": "sd_time_travel",
+   "sql": "SELECT CASE WHEN o.order_purchase_timestamp < '2018-01-01 00:00:00' THEN 'A' ELSE 'B' END AS period, COUNT(DISTINCT o.order_id) AS n_not_observable, COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date IS NULL THEN o.order_id END) AS n_missing_delivery_ts, COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date >= '2018-12-01 00:00:00' THEN o.order_id END) AS n_delivered_on_or_after_asof FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2017-11-01 00:00:00' AND o.order_purchase_timestamp < '2018-03-01 00:00:00' AND (o.order_delivered_customer_date IS NULL OR o.order_delivered_customer_date >= '2018-12-01 00:00:00') GROUP BY CASE WHEN o.order_purchase_timestamp < '2018-01-01 00:00:00' THEN 'A' ELSE 'B' END",
+   "sql_sha256": "204e850c1830e60e9683e1eec3c9482d065e88db611babfc65ff88cd5b45590a",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "210cffc667d9539ab68f6c5fd0a67adc3a1efb58a394848441126f136699fd2f"
+  },
+  {
+   "stmt": "sd_grain",
+   "sql": "SELECT COUNT(*) AS n_bridge_rows, COUNT(DISTINCT CONCAT(b.order_id, '|', b.category)) AS n_bridge_order_category FROM `commerce_dw_cand_g514423729791`.bridge_order_category b JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = b.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2017-11-01 00:00:00' AND o.order_purchase_timestamp < '2018-03-01 00:00:00' AND (o.order_purchase_timestamp < '2018-01-01 00:00:00' OR o.order_purchase_timestamp >= '2018-01-01 00:00:00')",
+   "sql_sha256": "b6012a2382df4de8643c4beb1992bd68e2090b5e04a74957f6626ce9cc7f2105",
+   "guard": {
+    "statement_type": "Select",
+    "referenced_views": [
+     "commerce_dw_cand_g514423729791.bridge_order_category",
+     "commerce_dw_cand_g514423729791.dwd_fact_order"
+    ],
+    "cte_names": []
+   },
+   "rows": 1,
+   "rows_sha256": "ae93e9bd52a53911e2d8a1b0f225bc14eaa28786af02f7e63fbfea6e397c5310"
+  }
+ ],
+ "connection_opened": true,
+ "params": {
+  "start_a": "2017-11-01",
+  "end_a": "2018-01-01",
+  "start_b": "2018-01-01",
+  "end_b": "2018-03-01",
+  "as_of": "2018-12-01"
+ },
+ "provenance": {
+  "parent_db": "commerce_dw_cand_g514423729791",
+  "parent_data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+  "parent_manifest_path": "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json",
+  "parent_manifest_sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "fact_binding_sha256": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32",
+  "parent_access": "readonly",
+  "dependency_sha256": {
+   "services/commerce_metric_entry.py": {
+    "sha256": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4",
+    "expected": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4",
+    "match": true
+   },
+   "services/commerce_runtime_readonly.py": {
+    "sha256": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "expected": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "match": true
+   },
+   "services/sql_guard.py": {
+    "sha256": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799",
+    "expected": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799",
+    "match": true
+   },
+   "services/commerce_metric_expansion/registry20.py": {
+    "sha256": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
+    "expected": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
+    "match": true
+   },
+   "ops/doris/prepare_readonly_514.py": {
+    "sha256": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "expected": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "match": true
+   },
+   "etl/d06_transform_dq.py": {
+    "sha256": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+    "expected": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+    "match": true
+   },
+   "services/sql/cand/m4_order_scope.sql": {
+    "sha256": "d53174eebb7924dd9524357fcbe8cdb18cb5a2fa23e24004e86d57690d8a40b8",
+    "expected": "d53174eebb7924dd9524357fcbe8cdb18cb5a2fa23e24004e86d57690d8a40b8",
+    "match": true
+   }
+  },
+  "template": {
+   "path": "services/sql/analysis_sales_decomp.sql",
+   "sha256": "3123ca4ad1ee15c4ea520f34f6bb98ed0f56b511a59c7b37a2672e8fbbd12eee"
+  },
+  "readonly_factory": "services.commerce_metric_entry.readonly_factory()",
+  "sql_guard": "services.sql_guard.validate_sql",
+  "allowed_objects": [
+   "bridge_order_category",
+   "dim_customer",
+   "dwd_fact_order",
+   "dwd_fact_order_item",
+   "dwd_fact_payment",
+   "dwd_fact_review",
+   "m4_v_order_scope"
+  ],
+  "sql_execution_policy": "guard before execute (every statement)",
+  "plan_sha256": "f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33",
+  "factory_public_status": {
+   "ready": true,
+   "code": "OK",
+   "user": "commerce_dev514_ro",
+   "network_host": "127.0.0.1",
+   "port": 9030,
+   "plan_sha256": "f92a556224572d7b9e685c35faeceb706ec8596bba3a8ff894431359bc35ab33",
+   "target": {
+    "db": "commerce_dw_cand_g514423729791",
+    "m19_db": "commerce_dw_cand_g514423729791_m19v1",
+    "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0"
+   },
+   "available": true
+  },
+  "sql": [
+   {
+    "stmt": "sd_period_a",
+    "sql": "SELECT b.category AS category, b.translated_flag AS translated_flag, SUM(b.item_rows) AS qty, SUM(b.item_amount) AS amount, COUNT(DISTINCT o.order_id) AS orders FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.bridge_order_category b ON b.order_id = o.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2017-11-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-01 00:00:00' GROUP BY b.category, b.translated_flag",
+    "sql_sha256": "5bfe8c9a60bd1e574bfc09377c80ef24cefe3a7d3e27ddf66e01df45ebe89c22",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.bridge_order_category",
+      "commerce_dw_cand_g514423729791.dwd_fact_order"
+     ],
+     "cte_names": []
+    },
+    "rows": 67,
+    "rows_sha256": "408d06fe94f5187c2c8c1b6440ed99e8d048c0151895993fb18550623e2282db"
+   },
+   {
+    "stmt": "sd_period_b",
+    "sql": "SELECT b.category AS category, b.translated_flag AS translated_flag, SUM(b.item_rows) AS qty, SUM(b.item_amount) AS amount, COUNT(DISTINCT o.order_id) AS orders FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.bridge_order_category b ON b.order_id = o.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-03-01 00:00:00' GROUP BY b.category, b.translated_flag",
+    "sql_sha256": "c21133b768dd1c7add0e48b6276a253b43a2665e40f488397e4b4c328f47002b",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.bridge_order_category",
+      "commerce_dw_cand_g514423729791.dwd_fact_order"
+     ],
+     "cte_names": []
+    },
+    "rows": 69,
+    "rows_sha256": "aeb1f32bc4218cf87a12abbe240e3a5e908536ae8eb6797801450a72ab1f568b"
+   },
+   {
+    "stmt": "sd_control_a",
+    "sql": "SELECT COALESCE(SUM(i.price), 0) AS amount, COUNT(i.order_item_id) AS item_rows, COUNT(DISTINCT o.order_id) AS orders FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2017-11-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-01 00:00:00'",
+    "sql_sha256": "eb6c95d0b6718359b2e5fd2aadde150768b50fd80251a07f7f7a0664bfee25f7",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order",
+      "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "c775c7ea459b289b1d4cfde30a89d871c9c51ad4f690e46dcc3be645e0f7bd7c"
+   },
+   {
+    "stmt": "sd_control_b",
+    "sql": "SELECT COALESCE(SUM(i.price), 0) AS amount, COUNT(i.order_item_id) AS item_rows, COUNT(DISTINCT o.order_id) AS orders FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-03-01 00:00:00'",
+    "sql_sha256": "d51e6ce57ab94be2fa832160a4878f5672800409873aa63f38edcb4cbbbcfeeb",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order",
+      "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "6f2f79c6c57cfcaa131422bc73b4d469260f82966be88f8613a375ee5022a2ca"
+   },
+   {
+    "stmt": "sd_time_travel",
+    "sql": "SELECT CASE WHEN o.order_purchase_timestamp < '2018-01-01 00:00:00' THEN 'A' ELSE 'B' END AS period, COUNT(DISTINCT o.order_id) AS n_not_observable, COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date IS NULL THEN o.order_id END) AS n_missing_delivery_ts, COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date >= '2018-12-01 00:00:00' THEN o.order_id END) AS n_delivered_on_or_after_asof FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2017-11-01 00:00:00' AND o.order_purchase_timestamp < '2018-03-01 00:00:00' AND (o.order_delivered_customer_date IS NULL OR o.order_delivered_customer_date >= '2018-12-01 00:00:00') GROUP BY CASE WHEN o.order_purchase_timestamp < '2018-01-01 00:00:00' THEN 'A' ELSE 'B' END",
+    "sql_sha256": "204e850c1830e60e9683e1eec3c9482d065e88db611babfc65ff88cd5b45590a",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.dwd_fact_order"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "210cffc667d9539ab68f6c5fd0a67adc3a1efb58a394848441126f136699fd2f"
+   },
+   {
+    "stmt": "sd_grain",
+    "sql": "SELECT COUNT(*) AS n_bridge_rows, COUNT(DISTINCT CONCAT(b.order_id, '|', b.category)) AS n_bridge_order_category FROM `commerce_dw_cand_g514423729791`.bridge_order_category b JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = b.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2017-11-01 00:00:00' AND o.order_purchase_timestamp < '2018-03-01 00:00:00' AND (o.order_purchase_timestamp < '2018-01-01 00:00:00' OR o.order_purchase_timestamp >= '2018-01-01 00:00:00')",
+    "sql_sha256": "b6012a2382df4de8643c4beb1992bd68e2090b5e04a74957f6626ce9cc7f2105",
+    "guard": {
+     "statement_type": "Select",
+     "referenced_views": [
+      "commerce_dw_cand_g514423729791.bridge_order_category",
+      "commerce_dw_cand_g514423729791.dwd_fact_order"
+     ],
+     "cte_names": []
+    },
+    "rows": 1,
+    "rows_sha256": "ae93e9bd52a53911e2d8a1b0f225bc14eaa28786af02f7e63fbfea6e397c5310"
+   }
+  ]
+ },
+ "as_of": "2018-12-01",
+ "as_of_ts": "2018-12-01 00:00:00",
+ "window": {
+  "end_exclusive": "2018-12-01",
+  "right_open": true,
+  "cutoff_convention": "order_delivered_customer_date < as_of 00:00:00 (actual TIMESTAMP, half-open)",
+  "period_a": {
+   "start": "2017-11-01",
+   "end_exclusive": "2018-01-01"
+  },
+  "period_b": {
+   "start": "2018-01-01",
+   "end_exclusive": "2018-03-01"
+  },
+  "decomp_rule": {
+   "method": "sequential_volume_price_v1",
+   "order": "volume first at base-period average price, then price at current-period quantity",
+   "volume_effect": "(Qb - Qa) * Pa",
+   "price_effect": "Qb * (Pb - Pa)",
+   "Pa": "Aa / Qa (Decimal, local precision 50, unrounded)",
+   "new_lost": "new (absent in A): new_category_effect = delta; lost (absent in B): lost_category_effect = delta; no price/quantity split",
+   "residual": "delta_c - (volume_c + price_c) for present_both (division-precision remainder only); 0 for new/lost",
+   "identity": "volume + price + new + lost + residual == delta",
+   "tolerance_abs": "1e-9"
+  },
+  "category_key": "bridge_order_category.category AS STORED + translated_flag (no fabricated English label)",
+  "translated_flag_semantics": {
+   "1": "english_translation (bridge stores the translated English name)",
+   "0": "portuguese_original (bridge stores the untranslated PT original)",
+   "-1": "unknown_sentinel (builder maps missing product category to 'UNKNOWN')"
+  },
+  "unknown_sentinel": "UNKNOWN"
+ },
+ "populations": {
+  "n_categories_a": 67,
+  "n_categories_b": 69,
+  "n_keys_union": 70,
+  "orders_a": 12801,
+  "orders_b": 13624,
+  "item_rows_a": 14661,
+  "item_rows_b": 15555,
+  "orders_note": "control orders = DISTINCT orders with >=1 valid item; per-category order counts overlap across categories (non-additive) and are reported per row only"
+ },
+ "amounts": {
+  "amount_a": "1713681.26",
+  "amount_b": "1751082.13",
+  "delta": "37400.87000000"
+ },
+ "decomposition": {
+  "volume_effect_total": "112342.29647952385211912351201945138168917433621731",
+  "price_effect_total": "-78476.246479523852119123512019451381689174336217307",
+  "residual_total": "-8.32E-45",
+  "new_category_effect_total": "3794.82000000",
+  "lost_category_effect_total": "-260.00000000",
+  "identity": "volume + price + new_category + lost_category + residual == delta (unrounded Decimal; residual = division-precision remainder only)",
+  "rule": {
+   "method": "sequential_volume_price_v1",
+   "order": "volume first at base-period average price, then price at current-period quantity",
+   "volume_effect": "(Qb - Qa) * Pa",
+   "price_effect": "Qb * (Pb - Pa)",
+   "Pa": "Aa / Qa (Decimal, local precision 50, unrounded)",
+   "new_lost": "new (absent in A): new_category_effect = delta; lost (absent in B): lost_category_effect = delta; no price/quantity split",
+   "residual": "delta_c - (volume_c + price_c) for present_both (division-precision remainder only); 0 for new/lost",
+   "identity": "volume + price + new + lost + residual == delta",
+   "tolerance_abs": "1e-9"
+  }
+ },
+ "category_classes": {
+  "present_both": 66,
+  "unknown_category": 1,
+  "new_category": 3,
+  "zero_amount_period": 4,
+  "lost_category": 1
+ },
+ "translated_flag_counts": {
+  "1": 68,
+  "-1": 1,
+  "0": 1
+ },
+ "translated_flag_semantics": {
+  "1": "english_translation (bridge stores the translated English name)",
+  "0": "portuguese_original (bridge stores the untranslated PT original)",
+  "-1": "unknown_sentinel (builder maps missing product category to 'UNKNOWN')"
+ },
+ "category_key_note": "category_key is the bridge value AS STORED (English translation when flag=1, PT original when flag=0, 'UNKNOWN' sentinel when flag=-1); it is never presented as an English name",
+ "exclusions": {
+  "time_travel": [
+   {
+    "period": "A",
+    "n_not_observable": 1,
+    "n_missing_delivery_ts": 1,
+    "n_delivered_on_or_after_asof": 0
+   }
+  ],
+  "note": "delivered-status orders in either period not observable at as_of are excluded and counted"
+ },
+ "conservation": {
+  "ok": true,
+  "identity": "volume + price + residual == delta == amount_b - amount_a (both totals independently reconciled)"
+ },
+ "verification": [
+  {
+   "check": "bridge_grain_no_fanout",
+   "ok": true,
+   "rows": 26600,
+   "order_category": 26600
+  },
+  {
+   "check": "period_a_amount_equals_independent_control",
+   "ok": true,
+   "categories": "1713681.26000000",
+   "control": "1713681.26"
+  },
+  {
+   "check": "period_a_qty_equals_independent_control",
+   "ok": true,
+   "categories": 14661,
+   "control": 14661
+  },
+  {
+   "check": "period_a_orders_non_additive_lower_bound",
+   "ok": true,
+   "categories_sum_non_additive": 12904,
+   "control_distinct": 12801
+  },
+  {
+   "check": "period_b_amount_equals_independent_control",
+   "ok": true,
+   "categories": "1751082.13000000",
+   "control": "1751082.13"
+  },
+  {
+   "check": "period_b_qty_equals_independent_control",
+   "ok": true,
+   "categories": 15555,
+   "control": 15555
+  },
+  {
+   "check": "period_b_orders_non_additive_lower_bound",
+   "ok": true,
+   "categories_sum_non_additive": 13696,
+   "control_distinct": 13624
+  },
+  {
+   "check": "residual_within_tolerance_and_conserves",
+   "ok": true
+  },
+  {
+   "check": "delta_equals_control_difference",
+   "ok": true,
+   "delta": "37400.87000000"
+  }
+ ],
+ "source_facts": {
+  "sd_control_a": {
+   "amount": "1713681.26",
+   "item_rows": 14661,
+   "orders": 12801
+  },
+  "sd_control_b": {
+   "amount": "1751082.13",
+   "item_rows": 15555,
+   "orders": 13624
+  },
+  "sd_grain": {
+   "n_bridge_rows": 26600,
+   "n_bridge_order_category": 26600
+  },
+  "sd_time_travel": [
+   {
+    "period": "A",
+    "n_not_observable": 1,
+    "n_missing_delivery_ts": 1,
+    "n_delivered_on_or_after_asof": 0
+   }
+  ]
+ },
+ "rows": [
+  {
+   "category_key": "toys",
+   "translated_flag": 1,
+   "qty_a": "921",
+   "qty_b": "300",
+   "amount_a": "117675.82000000",
+   "amount_b": "35586.20000000",
+   "delta": "-82089.62000000",
+   "volume_effect": "-79344.934006514657980456026058631921824104234527690",
+   "price_effect": "-2744.6859934853420195439739413680781758957654723130",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "3E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "computers_accessories",
+   "translated_flag": 1,
+   "qty_a": "796",
+   "qty_b": "1659",
+   "amount_a": "107104.99000000",
+   "amount_b": "180635.86000000",
+   "delta": "73530.87000000",
+   "volume_effect": "116120.10850502512562814070351758793969849246231155",
+   "price_effect": "-42589.238505025125628140703517587939698492462311553",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "3E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "sports_leisure",
+   "translated_flag": 1,
+   "qty_a": "1081",
+   "qty_b": "1279",
+   "amount_a": "121408.72000000",
+   "amount_b": "160713.78000000",
+   "delta": "39305.06000000",
+   "volume_effect": "22237.674893617021276595744680851063829787234042553",
+   "price_effect": "17067.385106382978723404255319148936170212765957452",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-5E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "watches_gifts",
+   "translated_flag": 1,
+   "qty_a": "816",
+   "qty_b": "679",
+   "amount_a": "164849.26000000",
+   "amount_b": "134246.55000000",
+   "delta": "-30602.71000000",
+   "volume_effect": "-27676.897818627450980392156862745098039215686274510",
+   "price_effect": "-2925.8121813725490196078431372549019607843137254913",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "1E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "cool_stuff",
+   "translated_flag": 1,
+   "qty_a": "545",
+   "qty_b": "476",
+   "amount_a": "93212.23000000",
+   "amount_b": "68714.66000000",
+   "delta": "-24497.57000000",
+   "volume_effect": "-11801.181412844036697247706422018348623853211009174",
+   "price_effect": "-12696.388587155963302752293577981651376146788990824",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-2E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "computers",
+   "translated_flag": 1,
+   "qty_a": "30",
+   "qty_b": "11",
+   "amount_a": "26509.00000000",
+   "amount_b": "6851.00000000",
+   "delta": "-19658.00000000",
+   "volume_effect": "-16789.033333333333333333333333333333333333333333333",
+   "price_effect": "-2868.9666666666666666666666666666666666666666666666",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "perfumery",
+   "translated_flag": 1,
+   "qty_a": "537",
+   "qty_b": "434",
+   "amount_a": "58061.07000000",
+   "amount_b": "39927.37000000",
+   "delta": "-18133.70000000",
+   "volume_effect": "-11136.480837988826815642458100558659217877094972067",
+   "price_effect": "-6997.2191620111731843575418994413407821229050279307",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-2E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "garden_tools",
+   "translated_flag": 1,
+   "qty_a": "870",
+   "qty_b": "529",
+   "amount_a": "71070.87000000",
+   "amount_b": "53282.19000000",
+   "delta": "-17788.68000000",
+   "volume_effect": "-27856.513413793103448275862068965517241379310344828",
+   "price_effect": "10067.833413793103448275862068965517241379310344829",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-1E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "health_beauty",
+   "translated_flag": 1,
+   "qty_a": "1033",
+   "qty_b": "1269",
+   "amount_a": "138963.15000000",
+   "amount_b": "155982.15000000",
+   "delta": "17019.00000000",
+   "volume_effect": "31747.631558567279767666989351403678606001936108421",
+   "price_effect": "-14728.631558567279767666989351403678606001936108414",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-7E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "baby",
+   "translated_flag": 1,
+   "qty_a": "336",
+   "qty_b": "391",
+   "amount_a": "40706.67000000",
+   "amount_b": "55691.16000000",
+   "delta": "14984.49000000",
+   "volume_effect": "6663.2941964285714285714285714285714285714285714286",
+   "price_effect": "8321.1958035714285714285714285714285714285714285716",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "housewares",
+   "translated_flag": 1,
+   "qty_a": "700",
+   "qty_b": "742",
+   "amount_a": "59158.38000000",
+   "amount_b": "72324.21000000",
+   "delta": "13165.83000000",
+   "volume_effect": "3549.5028000000000000000000000000000000000000000000",
+   "price_effect": "9616.3272000000000000000000000000000000000000000003",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "office_furniture",
+   "translated_flag": 1,
+   "qty_a": "149",
+   "qty_b": "249",
+   "amount_a": "24603.57000000",
+   "amount_b": "36773.31000000",
+   "delta": "12169.74000000",
+   "volume_effect": "16512.463087248322147651006711409395973154362416107",
+   "price_effect": "-4342.7230872483221476510067114093959731543624161062",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-1E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "electronics",
+   "translated_flag": 1,
+   "qty_a": "391",
+   "qty_b": "679",
+   "amount_a": "18511.60000000",
+   "amount_b": "30648.98000000",
+   "delta": "12137.38000000",
+   "volume_effect": "13635.142710997442455242966751918158567774936061381",
+   "price_effect": "-1497.7627109974424552429667519181585677749360613807",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "home_appliances_2",
+   "translated_flag": 1,
+   "qty_a": "21",
+   "qty_b": "34",
+   "amount_a": "6845.09000000",
+   "amount_b": "17628.93000000",
+   "delta": "10783.84000000",
+   "volume_effect": "4237.4366666666666666666666666666666666666666666667",
+   "price_effect": "6546.4033333333333333333333333333333333333333333331",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "luggage_accessories",
+   "translated_flag": 1,
+   "qty_a": "116",
+   "qty_b": "171",
+   "amount_a": "14270.36000000",
+   "amount_b": "24969.87000000",
+   "delta": "10699.51000000",
+   "volume_effect": "6766.1189655172413793103448275862068965517241379313",
+   "price_effect": "3933.3910344827586206896551724137931034482758620686",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "telephony",
+   "translated_flag": 1,
+   "qty_a": "631",
+   "qty_b": "722",
+   "amount_a": "38898.07000000",
+   "amount_b": "28372.46000000",
+   "delta": "-10525.61000000",
+   "volume_effect": "5609.7058161648177496038034865293185419968304278922",
+   "price_effect": "-16135.315816164817749603803486529318541996830427892",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "stationery",
+   "translated_flag": 1,
+   "qty_a": "411",
+   "qty_b": "530",
+   "amount_a": "41199.29000000",
+   "amount_b": "49613.25000000",
+   "delta": "8413.96000000",
+   "volume_effect": "11928.748199513381995133819951338199513381995133820",
+   "price_effect": "-3514.7881995133819951338199513381995133819951338197",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-3E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "agro_industry_and_commerce",
+   "translated_flag": 1,
+   "qty_a": "30",
+   "qty_b": "44",
+   "amount_a": "19224.19000000",
+   "amount_b": "13238.74000000",
+   "delta": "-5985.45000000",
+   "volume_effect": "8971.2886666666666666666666666666666666666666666666",
+   "price_effect": "-14956.738666666666666666666666666666666666666666667",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "4E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "construction_tools_construction",
+   "translated_flag": 1,
+   "qty_a": "74",
+   "qty_b": "116",
+   "amount_a": "12823.91000000",
+   "amount_b": "18655.25000000",
+   "delta": "5831.34000000",
+   "volume_effect": "7278.4354054054054054054054054054054054054054054054",
+   "price_effect": "-1447.0954054054054054054054054054054054054054054052",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-2E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "fixed_telephony",
+   "translated_flag": 1,
+   "qty_a": "10",
+   "qty_b": "21",
+   "amount_a": "1942.75000000",
+   "amount_b": "7182.78000000",
+   "delta": "5240.03000000",
+   "volume_effect": "2137.02500000",
+   "price_effect": "3103.0049999999999999999999999999999999999999999999",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "1E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "small_appliances",
+   "translated_flag": 1,
+   "qty_a": "55",
+   "qty_b": "85",
+   "amount_a": "14322.69000000",
+   "amount_b": "19506.97000000",
+   "delta": "5184.28000000",
+   "volume_effect": "7812.3763636363636363636363636363636363636363636365",
+   "price_effect": "-2628.0963636363636363636363636363636363636363636367",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "2E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "fashion_bags_accessories",
+   "translated_flag": 1,
+   "qty_a": "327",
+   "qty_b": "232",
+   "amount_a": "22849.09000000",
+   "amount_b": "17718.35000000",
+   "delta": "-5130.74000000",
+   "volume_effect": "-6638.1148318042813455657492354740061162079510703364",
+   "price_effect": "1507.3748318042813455657492354740061162079510703365",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-1E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "UNKNOWN",
+   "translated_flag": -1,
+   "qty_a": "255",
+   "qty_b": "310",
+   "amount_a": "29284.22000000",
+   "amount_b": "33685.60000000",
+   "delta": "4401.38000000",
+   "volume_effect": "6316.2043137254901960784313725490196078431372549020",
+   "price_effect": "-1914.8243137254901960784313725490196078431372549029",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "9E-46",
+   "classes": [
+    "present_both",
+    "unknown_category"
+   ]
+  },
+  {
+   "category_key": "industry_commerce_and_business",
+   "translated_flag": 1,
+   "qty_a": "15",
+   "qty_b": "55",
+   "amount_a": "3823.37000000",
+   "amount_b": "7416.69000000",
+   "delta": "3593.32000000",
+   "volume_effect": "10195.653333333333333333333333333333333333333333333",
+   "price_effect": "-6602.3333333333333333333333333333333333333333333331",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "1E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "art",
+   "translated_flag": 1,
+   "qty_a": "4",
+   "qty_b": "31",
+   "amount_a": "190.25000000",
+   "amount_b": "3757.48000000",
+   "delta": "3567.23000000",
+   "volume_effect": "1284.18750000",
+   "price_effect": "2283.0425000000000000000000000000000000000000000000",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "construction_tools_safety",
+   "translated_flag": 1,
+   "qty_a": "21",
+   "qty_b": "19",
+   "amount_a": "4665.61000000",
+   "amount_b": "8194.64000000",
+   "delta": "3529.03000000",
+   "volume_effect": "-444.34380952380952380952380952380952380952380952380",
+   "price_effect": "3973.3738095238095238095238095238095238095238095238",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "small_appliances_home_oven_and_coffee",
+   "translated_flag": 1,
+   "qty_a": "0",
+   "qty_b": "6",
+   "amount_a": "0",
+   "amount_b": "3394.89000000",
+   "delta": "3394.89000000",
+   "volume_effect": "0",
+   "price_effect": "0",
+   "new_category_effect": "3394.89000000",
+   "lost_category_effect": "0",
+   "residual": "0",
+   "classes": [
+    "new_category",
+    "zero_amount_period"
+   ]
+  },
+  {
+   "category_key": "costruction_tools_garden",
+   "translated_flag": 1,
+   "qty_a": "23",
+   "qty_b": "44",
+   "amount_a": "2147.40000000",
+   "amount_b": "5466.23000000",
+   "delta": "3318.83000000",
+   "volume_effect": "1960.6695652173913043478260869565217391304347826087",
+   "price_effect": "1358.1604347826086956521739130434782608695652173913",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "auto",
+   "translated_flag": 1,
+   "qty_a": "522",
+   "qty_b": "582",
+   "amount_a": "73639.15000000",
+   "amount_b": "76903.53000000",
+   "delta": "3264.38000000",
+   "volume_effect": "8464.2701149425287356321839080459770114942528735632",
+   "price_effect": "-5199.8901149425287356321839080459770114942528735626",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-6E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "air_conditioning",
+   "translated_flag": 1,
+   "qty_a": "22",
+   "qty_b": "41",
+   "amount_a": "4745.42000000",
+   "amount_b": "7301.63000000",
+   "delta": "2556.21000000",
+   "volume_effect": "4098.3172727272727272727272727272727272727272727273",
+   "price_effect": "-1542.1072727272727272727272727272727272727272727272",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-1E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "musical_instruments",
+   "translated_flag": 1,
+   "qty_a": "84",
+   "qty_b": "95",
+   "amount_a": "26600.39000000",
+   "amount_b": "24194.31000000",
+   "delta": "-2406.08000000",
+   "volume_effect": "3483.3844047619047619047619047619047619047619047619",
+   "price_effect": "-5889.4644047619047619047619047619047619047619047620",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "1E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "bed_bath_table",
+   "translated_flag": 1,
+   "qty_a": "1507",
+   "qty_b": "1521",
+   "amount_a": "138038.79000000",
+   "amount_b": "135774.42000000",
+   "delta": "-2264.37000000",
+   "volume_effect": "1282.3776111479761114797611147976111479761114797611",
+   "price_effect": "-3546.7476111479761114797611147976111479761114797615",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "4E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "food_drink",
+   "translated_flag": 1,
+   "qty_a": "54",
+   "qty_b": "34",
+   "amount_a": "3479.25000000",
+   "amount_b": "1359.47000000",
+   "delta": "-2119.78000000",
+   "volume_effect": "-1288.6111111111111111111111111111111111111111111111",
+   "price_effect": "-831.16888888888888888888888888888888888888888888889",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "furniture_living_room",
+   "translated_flag": 1,
+   "qty_a": "59",
+   "qty_b": "48",
+   "amount_a": "8528.96000000",
+   "amount_b": "6710.88000000",
+   "delta": "-1818.08000000",
+   "volume_effect": "-1590.1450847457627118644067796610169491525423728814",
+   "price_effect": "-227.93491525423728813559322033898305084745762711888",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "3E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "pet_shop",
+   "translated_flag": 1,
+   "qty_a": "169",
+   "qty_b": "188",
+   "amount_a": "18294.53000000",
+   "amount_b": "20014.30000000",
+   "delta": "1719.77000000",
+   "volume_effect": "2056.7814792899408284023668639053254437869822485208",
+   "price_effect": "-337.01147928994082840236686390532544378698224852224",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "1.4E-45",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "construction_tools_lights",
+   "translated_flag": 1,
+   "qty_a": "12",
+   "qty_b": "24",
+   "amount_a": "2375.48000000",
+   "amount_b": "4003.79000000",
+   "delta": "1628.31000000",
+   "volume_effect": "2375.4800000000000000000000000000000000000000000000",
+   "price_effect": "-747.17000000000000000000000000000000000000000000016",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "2E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "home_confort",
+   "translated_flag": 1,
+   "qty_a": "59",
+   "qty_b": "39",
+   "amount_a": "7613.19000000",
+   "amount_b": "6032.92000000",
+   "delta": "-1580.27000000",
+   "volume_effect": "-2580.7423728813559322033898305084745762711864406780",
+   "price_effect": "1000.4723728813559322033898305084745762711864406780",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "consoles_games",
+   "translated_flag": 1,
+   "qty_a": "220",
+   "qty_b": "102",
+   "amount_a": "20657.29000000",
+   "amount_b": "19077.11000000",
+   "delta": "-1580.18000000",
+   "volume_effect": "-11079.819181818181818181818181818181818181818181818",
+   "price_effect": "9499.6391818181818181818181818181818181818181818178",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "2E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "home_appliances",
+   "translated_flag": 1,
+   "qty_a": "41",
+   "qty_b": "75",
+   "amount_a": "5846.94000000",
+   "amount_b": "7267.60000000",
+   "delta": "1420.66000000",
+   "volume_effect": "4848.6819512195121951219512195121951219512195121952",
+   "price_effect": "-3428.0219512195121951219512195121951219512195121953",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "1E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "furniture_decor",
+   "translated_flag": 1,
+   "qty_a": "1145",
+   "qty_b": "1017",
+   "amount_a": "93164.36000000",
+   "amount_b": "91801.17000000",
+   "delta": "-1363.19000000",
+   "volume_effect": "-10414.880419213973799126637554585152838427947598253",
+   "price_effect": "9051.6904192139737991266375545851528384279475982530",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "drinks",
+   "translated_flag": 1,
+   "qty_a": "52",
+   "qty_b": "81",
+   "amount_a": "2806.96000000",
+   "amount_b": "4147.56000000",
+   "delta": "1340.60000000",
+   "volume_effect": "1565.42000000",
+   "price_effect": "-224.82000000000000000000000000000000000000000000004",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "fashion_underwear_beach",
+   "translated_flag": 1,
+   "qty_a": "23",
+   "qty_b": "15",
+   "amount_a": "2394.70000000",
+   "amount_b": "1153.80000000",
+   "delta": "-1240.90000000",
+   "volume_effect": "-832.93913043478260869565217391304347826086956521736",
+   "price_effect": "-407.96086956521739130434782608695652173913043478255",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-1E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "costruction_tools_tools",
+   "translated_flag": 1,
+   "qty_a": "11",
+   "qty_b": "20",
+   "amount_a": "618.90000000",
+   "amount_b": "1850.50000000",
+   "delta": "1231.60000000",
+   "volume_effect": "506.37272727272727272727272727272727272727272727272",
+   "price_effect": "725.22727272727272727272727272727272727272727272728",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "party_supplies",
+   "translated_flag": 1,
+   "qty_a": "5",
+   "qty_b": "2",
+   "amount_a": "1365.90000000",
+   "amount_b": "135.80000000",
+   "delta": "-1230.10000000",
+   "volume_effect": "-819.54000000",
+   "price_effect": "-410.56000000",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-8",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "food",
+   "translated_flag": 1,
+   "qty_a": "27",
+   "qty_b": "57",
+   "amount_a": "1437.43000000",
+   "amount_b": "2613.08000000",
+   "delta": "1175.65000000",
+   "volume_effect": "1597.1444444444444444444444444444444444444444444444",
+   "price_effect": "-421.49444444444444444444444444444444444444444444443",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "books_technical",
+   "translated_flag": 1,
+   "qty_a": "10",
+   "qty_b": "43",
+   "amount_a": "1439.59000000",
+   "amount_b": "2587.76000000",
+   "delta": "1148.17000000",
+   "volume_effect": "4750.64700000",
+   "price_effect": "-3602.4770000000000000000000000000000000000000000000",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "fashion_shoes",
+   "translated_flag": 1,
+   "qty_a": "32",
+   "qty_b": "20",
+   "amount_a": "2806.80000000",
+   "amount_b": "1700.40000000",
+   "delta": "-1106.40000000",
+   "volume_effect": "-1052.55000000",
+   "price_effect": "-53.85000000",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-8",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "christmas_supplies",
+   "translated_flag": 1,
+   "qty_a": "38",
+   "qty_b": "34",
+   "amount_a": "1806.50000000",
+   "amount_b": "2911.15000000",
+   "delta": "1104.65000000",
+   "volume_effect": "-190.15789473684210526315789473684210526315789473684",
+   "price_effect": "1294.8078947368421052631578947368421052631578947368",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "books_general_interest",
+   "translated_flag": 1,
+   "qty_a": "78",
+   "qty_b": "72",
+   "amount_a": "4983.17000000",
+   "amount_b": "4046.85000000",
+   "delta": "-936.32000000",
+   "volume_effect": "-383.32076923076923076923076923076923076923076923077",
+   "price_effect": "-552.99923076923076923076923076923076923076923076924",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "1E-47",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "furniture_bedroom",
+   "translated_flag": 1,
+   "qty_a": "4",
+   "qty_b": "12",
+   "amount_a": "1058.00000000",
+   "amount_b": "1810.60000000",
+   "delta": "752.60000000",
+   "volume_effect": "2116.00000000",
+   "price_effect": "-1363.4000000000000000000000000000000000000000000000",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "market_place",
+   "translated_flag": 1,
+   "qty_a": "30",
+   "qty_b": "42",
+   "amount_a": "2059.23000000",
+   "amount_b": "2739.64000000",
+   "delta": "680.41000000",
+   "volume_effect": "823.69200000",
+   "price_effect": "-143.28199999999999999999999999999999999999999999999",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-1E-47",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "home_construction",
+   "translated_flag": 1,
+   "qty_a": "76",
+   "qty_b": "78",
+   "amount_a": "11462.02000000",
+   "amount_b": "10973.68000000",
+   "delta": "-488.34000000",
+   "volume_effect": "301.63210526315789473684210526315789473684210526316",
+   "price_effect": "-789.97210526315789473684210526315789473684210526286",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-3.0E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "books_imported",
+   "translated_flag": 1,
+   "qty_a": "6",
+   "qty_b": "9",
+   "amount_a": "478.00000000",
+   "amount_b": "908.00000000",
+   "delta": "430.00000000",
+   "volume_effect": "239.00000000000000000000000000000000000000000000000",
+   "price_effect": "191.00000000000000000000000000000000000000000000001",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-1E-47",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "signaling_and_security",
+   "translated_flag": 1,
+   "qty_a": "7",
+   "qty_b": "23",
+   "amount_a": "1366.79000000",
+   "amount_b": "1764.58000000",
+   "delta": "397.79000000",
+   "volume_effect": "3124.0914285714285714285714285714285714285714285714",
+   "price_effect": "-2726.3014285714285714285714285714285714285714285713",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-1E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "fashion_male_clothing",
+   "translated_flag": 1,
+   "qty_a": "15",
+   "qty_b": "9",
+   "amount_a": "1331.88000000",
+   "amount_b": "938.69000000",
+   "delta": "-393.19000000",
+   "volume_effect": "-532.75200000",
+   "price_effect": "139.56200000000000000000000000000000000000000000001",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "-1E-47",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "audio",
+   "translated_flag": 1,
+   "qty_a": "53",
+   "qty_b": "41",
+   "amount_a": "6364.16000000",
+   "amount_b": "6648.77000000",
+   "delta": "284.61000000",
+   "volume_effect": "-1440.9418867924528301886792452830188679245283018868",
+   "price_effect": "1725.5518867924528301886792452830188679245283018868",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "music",
+   "translated_flag": 1,
+   "qty_a": "0",
+   "qty_b": "3",
+   "amount_a": "0",
+   "amount_b": "269.94000000",
+   "delta": "269.94000000",
+   "volume_effect": "0",
+   "price_effect": "0",
+   "new_category_effect": "269.94000000",
+   "lost_category_effect": "0",
+   "residual": "0",
+   "classes": [
+    "new_category",
+    "zero_amount_period"
+   ]
+  },
+  {
+   "category_key": "cds_dvds_musicals",
+   "translated_flag": 1,
+   "qty_a": "4",
+   "qty_b": "0",
+   "amount_a": "260.00000000",
+   "amount_b": "0",
+   "delta": "-260.00000000",
+   "volume_effect": "0",
+   "price_effect": "0",
+   "new_category_effect": "0",
+   "lost_category_effect": "-260.00000000",
+   "residual": "0",
+   "classes": [
+    "lost_category",
+    "zero_amount_period"
+   ]
+  },
+  {
+   "category_key": "cine_photo",
+   "translated_flag": 1,
+   "qty_a": "1",
+   "qty_b": "4",
+   "amount_a": "242.00000000",
+   "amount_b": "427.97000000",
+   "delta": "185.97000000",
+   "volume_effect": "726.00000000",
+   "price_effect": "-540.03000000",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-8",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "kitchen_dining_laundry_garden_furniture",
+   "translated_flag": 1,
+   "qty_a": "53",
+   "qty_b": "40",
+   "amount_a": "9284.69000000",
+   "amount_b": "9459.66000000",
+   "delta": "174.97000000",
+   "volume_effect": "-2277.3767924528301886792452830188679245283018867925",
+   "price_effect": "2452.3467924528301886792452830188679245283018867924",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "1E-46",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "diapers_and_hygiene",
+   "translated_flag": 1,
+   "qty_a": "2",
+   "qty_b": "9",
+   "amount_a": "76.00000000",
+   "amount_b": "225.00000000",
+   "delta": "149.00000000",
+   "volume_effect": "266.00000000",
+   "price_effect": "-117.00000000",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-8",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "flowers",
+   "translated_flag": 1,
+   "qty_a": "8",
+   "qty_b": "14",
+   "amount_a": "270.50000000",
+   "amount_b": "419.08000000",
+   "delta": "148.58000000",
+   "volume_effect": "202.87500000",
+   "price_effect": "-54.294999999999999999999999999999999999999999999996",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-47",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "fashio_female_clothing",
+   "translated_flag": 1,
+   "qty_a": "2",
+   "qty_b": "4",
+   "amount_a": "59.98000000",
+   "amount_b": "191.78000000",
+   "delta": "131.80000000",
+   "volume_effect": "59.98000000",
+   "price_effect": "71.82000000",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-8",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "pc_gamer",
+   "translated_flag": 0,
+   "qty_a": "0",
+   "qty_b": "1",
+   "amount_a": "0",
+   "amount_b": "129.99000000",
+   "delta": "129.99000000",
+   "volume_effect": "0",
+   "price_effect": "0",
+   "new_category_effect": "129.99000000",
+   "lost_category_effect": "0",
+   "residual": "0",
+   "classes": [
+    "new_category",
+    "zero_amount_period"
+   ]
+  },
+  {
+   "category_key": "dvds_blu_ray",
+   "translated_flag": 1,
+   "qty_a": "4",
+   "qty_b": "3",
+   "amount_a": "199.69000000",
+   "amount_b": "74.70000000",
+   "delta": "-124.99000000",
+   "volume_effect": "-49.92250000",
+   "price_effect": "-75.06750000",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-8",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "tablets_printing_image",
+   "translated_flag": 1,
+   "qty_a": "12",
+   "qty_b": "16",
+   "amount_a": "769.80000000",
+   "amount_b": "856.77000000",
+   "delta": "86.97000000",
+   "volume_effect": "256.60000000",
+   "price_effect": "-169.63000000",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-8",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "furniture_mattress_and_upholstery",
+   "translated_flag": 1,
+   "qty_a": "10",
+   "qty_b": "14",
+   "amount_a": "1137.70000000",
+   "amount_b": "1205.20000000",
+   "delta": "67.50000000",
+   "volume_effect": "455.08000000",
+   "price_effect": "-387.58000000000000000000000000000000000000000000000",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-47",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "la_cuisine",
+   "translated_flag": 1,
+   "qty_a": "1",
+   "qty_b": "1",
+   "amount_a": "137.00000000",
+   "amount_b": "112.00000000",
+   "delta": "-25.00000000",
+   "volume_effect": "0E-8",
+   "price_effect": "-25.00000000",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-8",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "fashion_sport",
+   "translated_flag": 1,
+   "qty_a": "2",
+   "qty_b": "2",
+   "amount_a": "119.80000000",
+   "amount_b": "119.80000000",
+   "delta": "0E-8",
+   "volume_effect": "0E-8",
+   "price_effect": "0E-8",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-8",
+   "classes": [
+    "present_both"
+   ]
+  },
+  {
+   "category_key": "home_comfort_2",
+   "translated_flag": 1,
+   "qty_a": "3",
+   "qty_b": "3",
+   "amount_a": "38.70000000",
+   "amount_b": "38.70000000",
+   "delta": "0E-8",
+   "volume_effect": "0E-8",
+   "price_effect": "0E-8",
+   "new_category_effect": "0",
+   "lost_category_effect": "0",
+   "residual": "0E-8",
+   "classes": [
+    "present_both"
+   ]
+  }
+ ],
+ "_cli": {
+  "argv": [
+   "--tool",
+   "sales_decomp",
+   "--start-a",
+   "2017-11-01",
+   "--end-a",
+   "2018-01-01",
+   "--start-b",
+   "2018-01-01",
+   "--end-b",
+   "2018-03-01",
+   "--as-of",
+   "2018-12-01"
+  ],
+  "tool": "sales_decomp",
+  "params": {
+   "as_of": "2018-12-01",
+   "start_a": "2017-11-01",
+   "end_a": "2018-01-01",
+   "start_b": "2018-01-01",
+   "end_b": "2018-03-01"
+  },
+  "exit_code": 0,
+  "mode": "stdout",
+  "rows_in_result": 70,
+  "rows_written": null,
+  "rows_truncated": false,
+  "out_file": null
+ }
+}

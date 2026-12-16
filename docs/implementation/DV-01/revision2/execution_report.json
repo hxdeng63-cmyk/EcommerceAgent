@@ -1,0 +1,39 @@
+{
+ "stage": "DV-01",
+ "revision": 2,
+ "title": "Doris 代表评分基线实测与数据版本方案（修订 2：闭合 review-1 三项阻断）",
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer": {"name": "lead", "tier": "pro", "model": "glm-5.4", "provider": "yijing"},
+ "actual_turn": {"value": 15, "basis": "原作者 CLOSED14；本回合为修订交付，会话公开采样「Time sampled while preparing turn 15」。以 root 公开 CLOSED 回合核验为准。"},
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "full_project_complete": false,
+ "independent_review_addressed": {"review": "docs/implementation/reviews/DV-01-review-1.json", "review_sha256": "0c6f4689fe3002c6907bbb4755aed832f7dbd8051dacce0f0f080d1e6a2fd73d", "verdict": "fail", "root_rejection": "docs/implementation/runtime/DV-01_review1_root_rejection.json", "root_rejection_sha256": "0faf4b119944aaafc3d8a55b914b7f76e1fd153a979ec7fbda7d01489fefee8c", "stopped_manifest": "docs/implementation/runtime/DV-01_stopped_manifest.json", "reviewer_note": "真实基线实测与独立复算 22/22 全通过；fail 仅由设计三处阻断导致"},
+ "blocking_findings": [],
+ "original_artifacts_preserved": "首版 docs/implementation/DV-01/*.json/.md、doris_observation/、Temp/dv_author/DV-01/observe_doris.py 字节未动；独立复算 Temp/dv_review/DV-01/review1/* 未动；本修订只新增 revision2/ 与 Temp/dv_author/DV-01/revision2/",
+ "reuse_not_rerun": "首版 13 条真实只读 SQL 基线与独立复算（22/22）结论原样复用，未重跑；本修订仅做两类只读补证（M13 分列核对、live DDL SHOW 核对），读前后 active pointer/gate 零漂移",
+ "environment_vs_design": {"real_readonly_this_turn": ["M4 资格 M13：96,470 / late 6,534 / on_time 89,936 / null 0；2017-11 = 7,288 / 904（M4 app 只读）", "DWS dws_logistics_monthly：23 个月合计 96,470 / 6,534，与 M4 逐月 0 差异；2017-11 = 904 / 7,288 / 0.1240395170（D07 app 只读）", "live DDL（operator root 只读 SHOW）：9 视图全部可取；5 稳定视图 + 3 M4 视图 + d07 视图指 active 候选库；ads_v_sales_overview 经主库视图传递；m4_v_review_evidence 同时引用主库 M4 元数据表；active dwd_fact_order.rep_review_score double NULL 与仓库 DDL 一致；现存 18 个候选库"], "design_not_executed": "候选库未建、未发布、未切换、未写库、未改任何既有源/SQL/视图/GRANT/pointer；不起停服务；不提交 git"},
+ "closes_blocking_findings": {
+  "DV-01-BLOCK-1_candidate_naming": "订正为 identity_d06 实际规则：dv[:12]；GENERATIONS=('primary','rehearsal_b') → base / base+'_r01'（derive_generation_db）；release CAND_DB_RE 同形。新代次（如 _r02）须 root 先扩展 GENERATIONS，不自行放宽。短前缀碰撞给出可测试处理（已有库 manifest dv 不符即拒绝）。",
+  "DV-01-BLOCK-2_identity_fixed_paths": "明确：新增版本化实现文件 etl/dwd_rep_d04/*（transform / DDL 片段 / identity_ext / load_manifest_ext / verify_manifest_ext / dq10_ext / release_ext）；identity_ext 调用 identity_d06.semantic_inputs（11 继承键）+ 追加 3 新键（新 transform/DDL/identity_ext 自身字节 SHA）→ dv_ext 键集 ⊃ 旧键集，同源同继承语义下必 != 旧 dv；verify_manifest_ext 为 loader/transform/DQ10/release 的统一校验入口（继承键按原强度 + 新键逐键 + 九源 + db==derive(dv_ext,gen)）。明示：现存 compute_data_version/resolve_loaded_target/bind_manifest 固定路径函数不能无改造识别新实现，不猴补、不改标签；旧 D06 实现与 D04 契约零改动。",
+  "DV-01-BLOCK-3_isolated_m4_namespace": "补客户端侧隔离：候选专用安装器（仅连候选库、仅 CREATE VIEW、不复用直接写 commerce_dw 的 d06_release M4 路径）+ 新建 services/m4_doris_client_cand.py（显式候选 APP_DB，须匹配 CAND_DB_RE 与 derive 结果；allowlist 限定候选库；候选注册表副本 --registry-dir；active pointer 与候选 manifest sha 双快照）+ 13 个查询模板候选副本 services/sql/cand/*（commerce_dw.→{CAND_DB}.，其余逐字不变；生产模板零改动）。生产客户端 APP_DB/allowlist/active 校验不变；候选不冒充 active。"
+ },
+ "task_items_closed": {
+  "1_versioned_adaptation": "见 design_proposal §1：真实 identity 规则、候选库规则、同九源/继承语义/新增实现字节 SHA 绑定、8 个新文件及职责、单一候选认可链、禁止猴补/改标签",
+  "2_isolated_build": "见 §2：只建候选物理库 + 候选验证命名空间；主库/旧物理库/GRANT/gate/pointer/journal 不变；运维只读 SHOW 核对；生产 client 硬编码与 active 校验的处理；同版本重跑/短前缀碰撞/半成品停机各自可测试处理",
+  "3_activation_switch": "见 §3（独立段）：预生成 D07/M4 v1/v2 视图、注册表、corpus/index/KB 版本兼容或阻断条件；保持 gate 关闭的 S0–S8 切换步骤（含 D06 五视图之外的 9 对象、跨进程读前后版本、安装器对 open gate 的依赖绕法、journal 全对象）；回退 R1–R6 与『整套可读状态还原』的可测试检查；数据内容指纹/查询版本/历史证据分开存档；一切绑定与真查询通过前不开 gate",
+  "4_numbers_and_metrics": "确认 99,441 / 98,673 / 768；113 差异（全部 rep<MAX）；差评 14,494 vs 14,437；bad_d04_good_max=57 表示 MAX 把这 57 笔 D04 差评划为非差评，反方向 0；diagnostics 保留旧最大值（新列 rep_review_score_max）；候选 DDL 明示；547 笔多评论订单，98,673 = 所有有评分订单；八项指标逐项权威查询/分子分母/粒度/误差边界；M13 用 M4 订单资格（96,470/6,534）并以只读实证 DWS 23 个月合计一致（仍不以 DWS 替代）；仓库定义 vs live DDL 已只读核对；未覆盖分支逐项记录"
+ },
+ "m13_dws_finding": "任务提示『DWS 分母不同』在本数据上未观测到：DWS dws_logistics_monthly 23 个月合计 96,470 / 6,534，与 M4 资格逐月 0 差异。如实记录：二者一致；权威口径仍为 M4 订单资格。",
+ "open_questions_for_root": ["GENERATIONS 是否扩展（_r02 等）——本设计不自行放宽", "services/m4_doris_client_cand.py 与 services/sql/cand/* 是否可接受为新增生产旁路文件", "d07/KB 注册表重生成是否属 DV-02"],
+ "limitations": [
+  "设计为提案；所有切换/回退/碰撞/停机处理均为可测试设计，未演练",
+  "NULL-answer-last 分支与 score_valid 语义未被实际数据覆盖（见 design §5）",
+  "M4 corpus/index 为 not-loaded；切换对其的兼容性未实测",
+  "live DDL 核对用 operator root 账户只做 SHOW（配置与授权不变）；未执行任何 DDL/DML"
+ ],
+ "evidence_manifest": "docs/implementation/DV-01/revision2/evidence_manifest.json（evidence_files + read_only_inputs_fingerprinted：相对 path / bytes / sha256；不含本报告与清单自身）",
+ "recompute_sql_locations": "基线 13 条：docs/implementation/DV-01/doris_observation/doris_observation.json（复用）；独立复算：Temp/dv_review/DV-01/review1/independent_dv01_recompute.json（复用）；本回合 M13 补证 SQL 与原始行：docs/implementation/DV-01/revision2/m13_supplement.json；live DDL：docs/implementation/DV-01/revision2/live_ddl.json；脚本：Temp/dv_author/DV-01/revision2/{m13_supplement.py,live_ddl.py}",
+ "handoff": "写完即停。设计修订不执行写 SQL 或候选构建，不切换、不起停服务、不提交 git。独立审批通过后才进入 DV-02。"
+}

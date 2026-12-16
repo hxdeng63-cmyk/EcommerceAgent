@@ -1,0 +1,25 @@
+{
+ "artifact": "mc07a_rev3_plan",
+ "stage": "MC-07A/revision3",
+ "planning_only": true,
+ "block_closure": {
+  "BLOCK-1_chat_unreachable": {
+    "root_cause": "rev2 误设 commerce_knowledge 注册 metric_query 即入链——实际 knowledge 仅 _kb_block RAG 参考（.query('method',question)）；schemas/图/gate 双链硬绑定",
+    "fix": "五新模块版本化链：metric_contracts（metric_query_v1 契约+validate）→MetricPlannerRouter（同一 owner 计费模型包装 _build_planner 产物；旧意图委托）→metric_graph（经 run_commerce_graph(app,planner,fns,checkpointer,observer,cancel_check,out_dir)——graph.py:167 实签名）→commerce_metric_bridge（snapshot 绑候选 manifest+M19 fact binding）→adapter 装配点（_build_planner 包装+_run 改调桥；不使用不传 planner 的 self.runner 分支）；M01/M05/M19 全 payload/结果路径在 actual_interface_map.example_payloads",
+    "budget_model_chain": "BoundedChargedCommerceModel(budget,child_task_id,deadline,model_override) 原位构造后包装——零无界模型调用"},
+  "BLOCK-2_dw_kb_pairing": {
+    "kb_actual": "current.json 实测：release_seq 4/kb commerce-m5-kb-v1/data_version b1bc516f…（非 514）/28 条目（schema 12+metric 11+method 5 类分布）+m4_index 800 文档 b80e9cc0…；gate open+manifest 三方校验过",
+    "pairing_rule": "数值层全绑 514（FactRef DV=514+manifest bba39105…）；KB=方法论/schema 参考层（显式映射呈 root 批）；KB 514 重发布+真实检索/embedding（hosts 条件方案）留知识扩容批——未测不写已修；核心 28 与评论 800 分母独立",
+    "cand_surface": "cand_views_probe.json：514 库 26 对象=3 M4 视图+bridge/dim/dwd 基表（无 D07 视图）——core8 映射据此设计"}
+ },
+ "task_pack": [
+  {"id": "T1", "files": ["agent/commerce/metric_contracts.py", "agent/commerce/metric_planner.py", "tests/test_metric_chain_integration.py（契约段）"], "accept": "metric_query_v1 校验：错 metric/window/params→具体拒绝码；旧意图委托路径行为不变（对拍）", "rollback": "新文件移除"},
+  {"id": "T2", "files": ["services/commerce_metric_expansion/m19_query.py", "tests/commerce_metric_expansion/test_m19_query.py"], "accept": "绑定 67078697… 连接前校验（错 source/run/父身份→拒绝）；S1-S4/空集/多标签>100%/月分母/溯源；full/June=已签锚", "rollback": "同上"},
+  {"id": "T3", "files": ["services/commerce_metric_expansion/core8_cand_adapter.py", "tests/commerce_metric_expansion/test_core8_cand_equivalence.py"], "accept": "M13/M15/M16 cand 模板直用；M01/M02/M04/M10/M11 D07 基准映射→对 8772 旧值逐指标等价（含六月）；失败→DDL 提案另批不擅写", "rollback": "同上"},
+  {"id": "T4", "files": ["agent/commerce/metric_graph.py", "services/commerce_metric_bridge.py", "catalog.py/engine.py/cli.py（演进）", "config/metrics/commerce_metric_expansion_v5.json"], "accept": "graph fns 注入+持久任务/取消/checkpoint/observer 透传；v5=20 枚举；CLI v5 11 项=v4 同值+M19/core8 新 id", "rollback": "字节见证恢复三 MC-owned 文件"},
+  {"id": "T5", "files": ["services/unified_commerce_adapter.py（演进）", "services/unified_runtime.py（演进）", "services/unified_fact_guard.py（演进）", "services/unified_metric_projection.py（新）", "api/unified_router.py（演进：GET /api/unified/metrics）"], "accept": "默认 chat 20 项（M01/M05/M19 全 payload 实走）；FactRef 入 _with_guard+verify_fact（数值校验不绕过）；卡片/SQL 溯源/来源域；取消/恢复/数值失败路径", "rollback": "四受管源字节见证恢复+新模块移除"},
+  {"id": "T6", "files": ["docs/implementation/MC-07B/**", "Temp/mc_author/MC-07B/**"], "accept": "8774 自有实例联调（先验空闲）；新旧会话版本钉住；KB 联合问答冒烟（方法论层如实声明）；8772 pid 前后一致；局部回归绿（完整 48 留发布候选）；报告/清单停写", "rollback": "停自有实例"}
+ ],
+ "reuse_policy": "已过数据/SHA 全复用（5391/5079/June/rowset/8772 旧值/32 例）；完整 48 与知识扩容留发布候选；旧失败/404/错误方案（rev1/rev2）原文保留",
+ "corrections_vs_rev2": ["knowledge 工具注册方案作废→五模块版本化链", "15 cand 模板覆盖 core8 不成立→三分后端（cand 模板 3+D07 映射 5+engine 11+M19）", "未列 KB data_version=b1bc 事实→实测配对规则+root 批映射", "fact/guard 未接→unified_metric_projection+两受管源最小扩展"]
+}

@@ -1,0 +1,105 @@
+{
+ "record_type": "M5-07 预冻结 cohort 报告面最小补齐方案（root 指令交付；对象序列化+实算来源 SHA；无动态自指；非成绩非审批；本回合不实施生产改动，交 root 决定实施范围）",
+ "authored_at_utc": "2026-12-06T00:55:00+08:00",
+ "author_session": "session-4316ebee-7e21-4fd3-91b5-275620556914",
+ "author_origin_job": "hub-24-mxalr9xv",
+ "responds_to": "root 预冻结纠偏续办指令（turn2）：从实际模块/函数接口提出最小补齐方案，解决报告面缺失的原件必验统计（all_orders D04 对照总体、delivered_valid 总量/排除分列、M13 合格 split、同过滤下 n_total/rated/bad 等）",
+ "independent_audit_basis": {
+  "job": "hub25",
+  "session": "session-2b05fb85-612a-4f68-9450-1dc61ed416d7",
+  "evidence": ["Temp/m5_oracle_cohort_audit/audit.json", "Temp/m5_oracle_cohort_audit/audit.md"],
+  "facts_taken": "原始CSV复算三层零差异；C01..C12 与原件逐字段一致；99441/96478/96470/98673/96476 各有不同集合含义，差2971与差1有可定位订单；原 numeric_refs 全部 exact 必验"
+ },
+
+ "root_questions_answered": {
+  "projection_loss_vs_invocation_gap": {
+   "q": "现有 cohort_stats/approved SQL 输出是否已含但投影丢失？",
+   "a_cohort_level": "是——纯投影丢失：已批 services/logistics_review_analysis.cohort_stats（L118-170）经已批 m4_stats_cohort.sql 已算出 delivered_valid_orders/m13_eligible_orders/m13_excluded_in_delivered/rated_orders/unrated_orders/bad_1_2_orders/m16_overall（客户端 high_precision_rate 高精度率），但已批 services/commerce_facade.build_logistics_report（L369-411）仅把 _filters/late/on_time/delta/orders(m13 split) 投进 report.stats，其余全部丢弃（只存在于 graph state steps 载荷，非任何可下载 artifact）",
+   "a_global_level": "非投影丢失而是调用缺口：all_orders 总体（C01）与排除原因分列（C03）由已批模板 m4_stats_global_all.sql / m4_m13_global.sql 直接可算（services/sql/ 已批库存），但商务链从未调用——run_template(name)（services/m4_doris_client.py L286-287）可经已批读路径 execute_m4 直接执行，零新 SQL、零新权限",
+   "conclusion": "全部缺失位都可用已批模板+已批读路径产出真实数字；不需要任何新 SQL、不需要改任何已批源码、不存在 oracle 注入（数字全部来自实时受控 Doris）"
+  }
+ },
+
+ "interface_facts": {
+  "seam_04_fns": {
+   "where": "agent/commerce/graph.py run_commerce_graph L186-188：merged_fns=default_fns(); merged_fns.update(fns)",
+   "keys_available": ["logistics_stats", "logistics_candidates", "logistics_retrieve", "logistics_analysis", "logistics_validate", "build_monthly_report", "build_logistics_report", "build_charts", "render_markdown", "snapshot", "require_same", "kb_load_state", "monthly_answer"],
+   "default_source": "agent/commerce/nodes.py default_fns L39-54（未覆盖键保持已批原函数）"
+  },
+  "seam_05_runner": {
+   "where": "api/commerce_app.py create_app(runner=...) L37-39 → CommerceWorker L161-163 以 runner(question_raw, task_id, checkpointer=..., thread_id=..., observer=..., cancel_check=..., out_dir=...) 调用",
+   "compat": "run_commerce_graph 接受同一签名（agent/commerce/graph.py L167-171）"
+  },
+  "approved_payload_already_has": {
+   "where": "services/logistics_review_analysis.py cohort_stats L118-170",
+   "fields": ["delivered_valid_orders", "m13_eligible_orders", "m13_excluded_in_delivered", "rated_orders", "unrated_orders", "bad_1_2_orders", "m16_overall{rated,bad,unrated,rate_raw,rate_4dp,exploratory_low_n}", "m16_late/m16_on_time", "exploratory_groups", "empty_cohort"],
+   "rate_precision": "rate_raw=high_precision_rate(bad,rated,prec=40)（m4_doris_client L290-297；客户端原始计数 Decimal，rated<=0→None）——与冻结 oracle 高精度口径同纪律"
+  },
+  "approved_templates_inventory": {
+   "m4_stats_global_all.sql": "全部源订单总体（C01 口径）：eligible_orders/rated_orders/unrated_orders/bad_1_2_orders/avg_rep_score_raw FROM m4_v_order_scope（无 is_delivered 过滤）",
+   "m4_m13_global.sql": "M13 全局：base_orders/delivered_total/missing_delivered/missing_estimated/time_anomaly/late_orders（排除按 m13_excluded_reason 直接计数，与 m13_eligible=1 互斥；客户端自洽断言 base+三排除=delivered_total）",
+   "m4_stats_m13_split.sql": "M13 合格 late/on_time 两行拆分（C03 split；全组+rated/unrated/bad）",
+   "m4_stats_cohort.sql": "delivered_valid cohort+受验证过滤器槽（月/州/类别 EXISTS/窗口）全列——cohort_stats 即用它",
+   "execution_path": "services/m4_doris_client.py render_template L152-219（槽位白名单）→ execute_m4 L222+（sql_guard.validate_sql(allowed_views=M4_VIEWS)+app 账户）→ run_template L286-287"
+  },
+  "projection_gap_site": "services/commerce_facade.py build_logistics_report L369-411：stats 仅含 _filters/late/on_time/delta/orders",
+  "ui_rendering": "api/static/commerce/commerce.js 由 M5-06 BF-1 修复后从权威 chart_datasets 数组直取渲染（新 table 图无需改 JS 即可显示；MD 下载走 render_markdown 同源）；版本抽屉/事件流不受影响",
+  "sha_grounding": "以上模块文件均已在 freeze manifest draft2 source_bindings_readonly 层登记实算 SHA；本方案不修改它们任何字节"
+ },
+
+ "minimal_plan": {
+  "principle": "纯扩展点投影补齐（04 fns + 05 runner=）：真实生产逻辑、真实 LLM/SQL/RAG 全链不变；只在 SQL 步额外执行两个已批全局模板并把已算出的 cohort 载荷投影进报告面；新增文件全部为明确生产版本 namespace（非测试假 runner）；oracle 只由 grader 用于对账，绝不注入 DUT",
+  "new_files": [
+   {
+    "path": "services/commerce_report_surface_v1.py",
+    "role": "生产 helper（唯一新增业务模块；不动任何已批文件）",
+    "exports": [
+     {"fn": "cohort_fns() -> dict", "spec": "返回 fns 覆盖表 {logistics_stats, build_logistics_report, build_charts, render_markdown}；其余键由 run_commerce_graph 从 default_fns() 取已批原值"},
+     {"fn": "enriched_logistics_stats(plan, runtime, ctx) -> StepResult", "spec": "签名同已批 cf.logistics_stats；先调已批原函数（m4_stats_cohort.sql 同过滤全列+observer 事件不变），再经 m4_doris_client.render_template+execute_m4 增跑两个已批全局模板（m4_stats_global_all.sql、m4_m13_global.sql，row_cap≤5/timeout 60s 有界），结果（columns/rows/sql原文/sha）存 step.payload['extras']；SQL 文本 sha256 入载荷供溯源"},
+     {"fn": "build_logistics_report_enriched(task_id, plan, steps, runtime, versions, citations) -> Report", "spec": "签名同已批 cf.build_logistics_report；先调已批原函数产出原面，再从 steps 载荷投影：rep.stats['cohort']=载荷 cohort 七字段（含 m16_overall）；rep.stats['all_orders_global']=extras 单行 dict；rep.stats['m13_global']=extras 单行 dict；rep.sql_refs 追加两条 {sha256, template}；原字段零改动"},
+     {"fn": "build_charts_enriched(rep) -> list[ChartDataset]", "spec": "签名同已批 crpt.build_charts；先调已批原函数，追加一张 table 型 chart_dataset（title=原件必验统计，points=cohort/all_orders_global/m13_global 数值，source.dataset_ref='report.json#stats.cohort'）——UI 走 BF-1 权威数组渲染，无需改 JS"},
+     {"fn": "render_markdown_enriched(rep, charts) -> str", "spec": "签名同已批 crpt.render_markdown；先调已批原函数（新 chart 自动入文），末尾追加『原件必验统计分列』节（cohort/all_orders_global/m13_global 同源数字+口径说明+自洽恒等式），不假译不新增口径"}
+    ],
+    "all_numbers_source": "实时受控 Doris（execute_m4 已批读路径）+ 已批 cohort_stats 输出；oracle 文件零参与 DUT 侧"
+   },
+   {
+    "path": "scripts/smoke/commerce_api_serve_cohort_v1.py",
+    "role": "生产启动入口 v1（cohort 完整报告面；与 05 已批入口并存的明确版本化 namespace）",
+    "spec": "结构同 scripts/smoke/commerce_api_serve.py：argparse(host/port/data-dir/output-dir/max-workers) → create_app(..., runner=cohort_runner) → uvicorn；cohort_runner(question_raw, task_id, **kw)=run_commerce_graph(question_raw, task_id, fns=cohort_fns(), **kw)。启动即打印 {serve:'commerce_api_cohort_v1',host,port,pid,started_at_utc,stop}。默认端口建议 8770；仍仅 loopback"
+   },
+   {
+    "path": "tests/commerce/test_report_surface_v1.py",
+    "role": "helper 单测（stub steps 载荷，零 DB）：投影字段逐一断言；原面字段零改动断言；sql_refs 追加断言；MD 节与 chart 追加断言"
+   }
+  ],
+  "no_change_files": ["04/05/06/02 全部已批文件零字节改动；扩展全经 fns 与 runner= 两个已批公开接缝"],
+  "consistency_preserved": {
+   "state_checkpoint": "graph state 形状不变（steps 载荷多 extras/cohort 投影；SqliteSaver JSON 序列化兼容；reopen 语义不变）",
+   "events": "零新事件类型（enriched stats 在已批 sql 节点内执行，sql_ok 经已批 observer 投影）",
+   "decision": "decision 字段不变",
+   "sql_provenance": "新增两条 sql_refs 带 template 名+sha256；数据版本治理（execute_m4→validate_sql→版本快照）与已批路径完全相同",
+   "validate": "logistics_validate/oracle 全局对照链不动",
+   "versions": "data_versions 不变"
+  },
+  "permissions": "零新增：两个全局模板只 SELECT 已批视图 commerce_dw.m4_v_order_scope（在 M4 视图白名单内，sql_guard validate_sql(allowed_views=M4_VIEWS) 已覆盖）；app 账户凭据经已批 deploy 环境进程内读取",
+  "ui_display": "新 table 图自动渲染（BF-1 权威数组）；MD 下载含新节；报告源码抽屉展示完整 report.json；无 JS/CSS 改动需求（如有版面微调属 06 所有权，本方案不含）",
+  "compatibility_verification_plan": [
+   "parity：同一问句经 05 已批入口与 cohort_v1 入口各跑一次（独立命名空间）→ 原面字段（stats.late/on_time/delta/orders/_filters、data_versions、limitations）数值逐一相等；新块为纯增量",
+   "unit：helper 投影单测（stub）+ 全量 tests/commerce 回归（helper 不被已批路径导入→零影响）",
+   "grader：binding v2 判据不变——补齐面落地后 pinned 位开始存在，逐例自动变为可核（判据零改动，仅位出现）"
+  ],
+  "fault_injection_separation": "harness 保持 harness（副本注入/自有进程重启），与生产 cohort_v1 入口完全分列；故障注入绝不使用生产入口，生产入口绝不做注入"
+ },
+
+ "scope_after_root_approval": {
+  "step1": "root 批准本方案实施范围（新增三文件；零已批源改动）",
+  "step2": "实现+parity 证据+全量回归+新 freeze draft3（root 机械核验）",
+  "step3": "runner 增加 --serve-entry {approved05|cohort_v1} 选择（runner 所有权属 07；主/边界实例用 cohort_v1，harness 实例编排不变）",
+  "step4": "正式 40（root 明令解除禁止后）——24 业务全真实 LLM+SQL/RAG；binding v2 判据零改动",
+  "estimate": "helper ~150 行 + 入口 ~40 行 + 测试 ~120 行；风险低（纯增量包装，回滚=删文件）"
+ },
+
+ "explicitly_not_done_this_round": ["未创建上述任何生产文件（交 root 决定范围）", "未执行正式 40", "未宣称 ready_for_review", "未宣称 freeze 获准"],
+ "harness_note": "既有 harness（fault/lifecycle/边界问句 pin）保留不推倒；其判据引用 binding v2 后自动按严格规则判定",
+ "not_binding": ["m5_status.json", "HANDOFF.md", "checklist", "动态台账", "本文件自身（无自指）"]
+}

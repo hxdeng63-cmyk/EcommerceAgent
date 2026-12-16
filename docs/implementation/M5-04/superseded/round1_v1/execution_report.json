@@ -1,0 +1,1023 @@
+{
+ "stage": "M5-04 LangGraph 显式业务图（真实六节点/条件路由/取消边界/checkpoint/KB版本接缝）",
+ "report_version": 1,
+ "generated_at_utc": "2026-12-05T07:56:41+00:00",
+ "executor": {
+  "role": "原生 DSH pro 执行者（本阶段新 pro；非审批者；不派 Agent；同会话续办无新 job）",
+  "identity_source": "docs/implementation/runtime/M5-04_fresh_pro_dispatch.json（原生不可变 spawn origin receipt）",
+  "dispatch": {
+   "job": "hub-16-mxa37hmp",
+   "session_id": "session-4d012324-f0c5-4126-98b6-3012a710b8dd",
+   "tier": "pro",
+   "model": "glm-5.3-flash",
+   "provider": "yijing",
+   "started_at": "2026-12-05T07:24:37.249Z"
+  }
+ },
+ "ready_for_review": true,
+ "review_status": "ready 仅表示提交；awaiting root 独立审批（不同会话）；NOT self-approved；未开始 M5-05；不宣称完整 G5/API/UI/人工准确率",
+ "preconditions": {
+  "m5_00": "M5-00-review-3 pass",
+  "m5_01": "M5-01-review-3 pass",
+  "m5_02": "M5-02-review-4 PASS",
+  "m5_03": "M5-03-review-4 pass",
+  "m5_03_report_sha256": "1d23fc831f55c59e09f7de9c02faacc3dc23a07f6f78cfe805ab3e2bc553bb57",
+  "protected_baseline": "docs/implementation/runtime/M5_pre_dispatch_snapshot/manifest.json",
+  "interface_reuse": "02 分步函数/报告 builder、03 CommercePlanner/PlanDraft、01 知识 reader、00 契约均按已批接口复用；零改动（SHA 见 artifact_index，与已批值一致）"
+ },
+ "ownership_check": {
+  "agent/commerce/graph.py": "本批创建前不存在（新建）",
+  "agent/commerce/nodes.py": "本批创建前不存在（新建）",
+  "agent/commerce/graph_state.py": "本批创建前不存在（新建）",
+  "tests/commerce/test_graph_*": "本批创建前不存在（新建 3 件）",
+  "scripts/smoke/commerce_graph.py": "本批创建前不存在（新建独立图 CLI）",
+  "docs/implementation/M5-04/": "本批创建前不存在（新建）",
+  "production_code_untouched": "00/01/02/03 已批源码与保护基线 93 项零改动（机械回归见下）"
+ },
+ "protected_baseline_regression": {
+  "manifest": "docs/implementation/runtime/M5_pre_dispatch_snapshot/manifest.json",
+  "total": 93,
+  "ok": 93,
+  "drift_or_missing_count": 0,
+  "drift_or_missing": [],
+  "method": "每项实算 sha256/bytes 与 manifest 机械比对（生成器内 Fresh 复算）",
+  "at_utc": "2026-12-05T07:56:37+00:00"
+ },
+ "environment": {
+  "versions_fresh_at_report": {
+   "langgraph": "1.0.9",
+   "langgraph-checkpoint": "4.0.0",
+   "langgraph-checkpoint-sqlite": "3.0.3",
+   "langchain-core": "1.2.14",
+   "aiosqlite": "0.22.1",
+   "pydantic": "2.12.5"
+  },
+  "venv": ".venv（项目虚拟环境；无任何安装/升级）"
+ },
+ "implementation": {
+  "graph_nodes": [
+   "planner",
+   "sql",
+   "retrieve",
+   "analysis",
+   "validate",
+   "report"
+  ],
+  "node_evidence": "实际编译图节点/边见 runs/monthly/graph_structure.json 与 runs/logistics/graph_structure.json（get_graph() 实取，非手写）",
+  "conditional_edges": {
+   "planner": {
+    "ready": "sql",
+    "clarify": "END",
+    "unsupported": "END",
+    "failed": "END"
+   },
+   "sql": {
+    "monthly": "analysis",
+    "logistics": "retrieve",
+    "failed": "END"
+   },
+   "retrieve": {
+    "ok": "analysis",
+    "failed": "END"
+   },
+   "analysis": {
+    "ok": "validate",
+    "failed": "END"
+   },
+   "validate": {
+    "ok": "report",
+    "failed": "END"
+   }
+  },
+  "route_functions_module_level": "全部模块级（00 探针：闭包路径函数 NameError；preflight H1 同形实证）",
+  "state": {
+   "fields": 17,
+   "schema": "agent/commerce/graph_state.py CommerceGraphState(TypedDict, total=False)",
+   "resources_in_state": 0,
+   "state_contains": "业务数据/引用/版本/安全错误；无连接/密钥/SDK对象/私有模型思考"
+  },
+  "resource_seam": {
+   "via": "config.configurable（preflight D1/D2 实证；本机另证：config 参数必须标注 RunnableConfig，字符串化标注注入失效——见 implementation_notes）",
+   "keys": [
+    "facade_ctx",
+    "runtime",
+    "planner",
+    "knowledge",
+    "start_snapshot",
+    "fns",
+    "run_record",
+    "thread_id(checkpointer 时)"
+   ],
+   "fn_factory": [
+    "logistics_stats",
+    "logistics_candidates",
+    "logistics_retrieve",
+    "logistics_analysis",
+    "logistics_validate",
+    "build_monthly_report",
+    "build_logistics_report",
+    "build_charts",
+    "render_markdown",
+    "snapshot",
+    "require_same",
+    "kb_load_state",
+    "monthly_answer"
+   ]
+  },
+  "task_id_seam": "入口 run_commerce_graph(question, task_id) 接受调用方已有 ID；事件/FacadeContext/报告/所有 ChartDataset/decision 全链沿用同一 ID；00 QueryPlan 契约无 task_id 字段（params additionalProperties:false，不注入），plan 与 task 的绑定由 runs/<slug>/decision.json task_id↔plan_id 承载",
+  "checkpointer_seam": "调用方可传 checkpointer/thread_id/runtime/observer/cancel_check；CLI 独立 SQLite 文件实测（不接旧聊天 checkpoint）；get_state 属编译图（checkpoint 4.0.0 saver 实例无此方法）",
+  "event_protocol": "commerce_m5/task_event@1（FacadeContext.emit）；node_start/工具/结束从实际执行路径发射；无虚假进度、无重复查询充事件",
+  "cancellation": "节点边界 ctx.checkpoint + 有界远端调用后生效；不强停远端服务（事件 task_cancelled）",
+  "fail_closed": "SQL/RAG/引用审计/快照漂移/KB 版本错配或漂移/报告链校验任一失败 → 无成功报告"
+ },
+ "implementation_notes": [
+  "LangGraph 1.0.9 本机实测：节点 config 参数必须标注为 RunnableConfig（或 RunnableConfig | None）；『from __future__ import annotations』把标注字符串化会导致注入失效（node 收到 None）——nodes.py 因此不用 future annotations（原始标注比对，警告信息实据）",
+  "sql 节点 monthly 键路由与 monthly_execute 同语义（catalog 固有月份集映射，复用 facade.intent_of/QUESTION_CATALOG）；analysis 节点消费 sql 节点产出的可序列化分析源（_monthly_analysis_payload 复用），不重查",
+  "report 节点双保险：报告链机械校验（task_id/契约/状态/SQL sha/引用 sha/图表 source）+ validate 步 ok 强制",
+  "runner 层 post 快照兜底：steps 非空时二次 _require_same；漂移即撤销成功报告面"
+ ],
+ "version_seam": {
+  "issue": "02 CommerceRuntime.versions() 仅查 kb_state 直接 kb_version/current.kb_version，01 load_state 返回 {pointer,gate,manifest} → 结构化 CLI 报告 kb_version 曾为 null",
+  "resolution": "04 图适配层 nodes.kb_provenance_from：kb_version/release_seq/manifest_sha256/dataset_id 取自已验证 runtime.kb_state.pointer + Planner 知识 provenance；双源并存不一致 → KB_VERSION_MISMATCH fail-closed；单源可用 → 单源取值+局限记录；双源皆缺 → kb_version 保持 null + 局限明确记录（不伪装已知版本）；validator 节点重读 load_state 核前后一致（漂移 → KB_VERSION_DRIFT fail-closed）；不改 02 已批源码、不硬编码 v1",
+  "d6_data_version": "versions 由 snapshot 层补 d6 active_data_version（02 facade 注释预留接缝；run_plan 未填，图适配层填）",
+  "evidence_runs": {
+   "monthly": "commerce-m5-kb-v1",
+   "logistics": "commerce-m5-kb-v1",
+   "kboff_limitations": [
+    "kb_version 仅 runtime.pointer 单源可核（另一源不可用；已如实记录）",
+    "Planner KB 未接入：知识引用无语义参考（注册表权威面不受影响）"
+   ],
+   "kboff_provenance_source": "runtime.pointer"
+  }
+ },
+ "real_runs": {
+  "policy": "源码稳定后真实运行；真实/注入分列；所有 bound 产物由最终源码生成；CLI --kb-off 接线修复前的首跑（Temp/m5_04_runs/m504_*）已 superseded——留存 Temp 不绑定、不归档、不以旧源产出冒充最终源产出",
+  "cli": "scripts/smoke/commerce_graph.py（独立图 CLI；.venv python -X utf8）",
+  "runs": {
+   "monthly": {
+    "task_id": "ct_m504finalmo0001",
+    "status": "complete_verified",
+    "plan_id": "qp_50b4e6d5e2fa",
+    "chain": "monthly_ops",
+    "intent": "month_overview",
+    "report_status": "complete_verified",
+    "kb_version": "commerce-m5-kb-v1",
+    "kb_limitations": [],
+    "error": null,
+    "planner_error": null,
+    "cancelled_at_node": null,
+    "node_sequence": [
+     "planner",
+     "sql",
+     "analysis",
+     "validate",
+     "report"
+    ],
+    "event_count": 10,
+    "versions": {
+     "kb_version": "commerce-m5-kb-v1",
+     "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+     "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+     "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "kb_release_seq": 4,
+     "kb_manifest_sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7"
+    },
+    "planner_counters": {
+     "model_attempts": 2,
+     "llm_responses": 2,
+     "drafts_parsed": 1,
+     "drafts_schema_valid": 1,
+     "anchoring_enforced": 0,
+     "plans_assembled": 1,
+     "plans_contract_valid": 1,
+     "kb_retrievals": 1,
+     "kb_failures": 0,
+     "rule_shortcut_used": 0
+    },
+    "kb_provenance": {
+     "kb_version": "commerce-m5-kb-v1",
+     "release_seq": 4,
+     "manifest_sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7",
+     "dataset_id": "b0c849f1b3994bc891ecf71fc469b5be",
+     "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "source": "runtime.pointer+planner.knowledge"
+    },
+    "events_ref": "docs/implementation/M5-04/runs/monthly/events.json",
+    "chain_numbers": {
+     "question_key": {
+      "a": "2018-06"
+     },
+     "first_execution_columns": [
+      "ym",
+      "revenue",
+      "orders",
+      "coverage_status",
+      "comparable",
+      "m10_mom_pct",
+      "avg_order_value",
+      "policy_version"
+     ],
+     "first_execution_rows": [
+      [
+       "2018-06",
+       "856077.86000000",
+       "6099",
+       "full_in_sample",
+       "1",
+       "-0.1242570608",
+       "140.3636432202",
+       "comparability-policy-v2-conservative-tail"
+      ]
+     ],
+     "sql_sha256_16": "5114eb39b40b40ac"
+    },
+    "charts_task_ids": [
+     "ct_m504finalmo0001"
+    ],
+    "charts_n": 1,
+    "event_types": [
+     "planner:node_start",
+     "planner:plan_planned",
+     "sql:node_start",
+     "sql:sql_ok",
+     "analysis:node_start",
+     "analysis:analysis_ok",
+     "validate:node_start",
+     "validate:validate_ok",
+     "report:node_start",
+     "report:report_ok"
+    ],
+    "events_task_ids": [
+     "ct_m504finalmo0001"
+    ]
+   },
+   "logistics": {
+    "task_id": "ct_m504finallo0001",
+    "status": "complete_verified",
+    "plan_id": "qp_5bcd1ebf53ee",
+    "chain": "logistics_bad_review",
+    "intent": "logistics_late_vs_on_time_bad_review",
+    "report_status": "complete_verified",
+    "kb_version": "commerce-m5-kb-v1",
+    "kb_limitations": [],
+    "error": null,
+    "planner_error": null,
+    "cancelled_at_node": null,
+    "node_sequence": [
+     "planner",
+     "sql",
+     "retrieve",
+     "analysis",
+     "validate",
+     "report"
+    ],
+    "event_count": 14,
+    "versions": {
+     "kb_version": "commerce-m5-kb-v1",
+     "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+     "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+     "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "kb_release_seq": 4,
+     "kb_manifest_sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7"
+    },
+    "planner_counters": {
+     "model_attempts": 1,
+     "llm_responses": 1,
+     "drafts_parsed": 1,
+     "drafts_schema_valid": 1,
+     "anchoring_enforced": 0,
+     "plans_assembled": 1,
+     "plans_contract_valid": 1,
+     "kb_retrievals": 1,
+     "kb_failures": 0,
+     "rule_shortcut_used": 0
+    },
+    "kb_provenance": {
+     "kb_version": "commerce-m5-kb-v1",
+     "release_seq": 4,
+     "manifest_sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7",
+     "dataset_id": "b0c849f1b3994bc891ecf71fc469b5be",
+     "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "source": "runtime.pointer+planner.knowledge"
+    },
+    "events_ref": "docs/implementation/M5-04/runs/logistics/events.json",
+    "chain_numbers": {
+     "late_rate_4dp": "0.4742",
+     "late_num_den": "46/97",
+     "on_time_rate_4dp": "0.0801",
+     "on_time_num_den": "208/2597",
+     "delta_pp": 39.4134,
+     "citations_n": 8,
+     "coverage": {
+      "candidates_total_incl_empty_text": 2703,
+      "indexed_candidates": 18,
+      "coverage_ratio_raw": "0.006659267480577136514983351831",
+      "loaded_sanitized_nonempty": 18,
+      "full_source_nonempty_count": null
+     }
+    },
+    "charts_task_ids": [
+     "ct_m504finallo0001"
+    ],
+    "charts_n": 2,
+    "event_types": [
+     "planner:node_start",
+     "planner:plan_planned",
+     "sql:node_start",
+     "sql:sql_ok",
+     "retrieve:node_start",
+     "retrieve:candidates_ok",
+     "retrieve:retrieve_ok",
+     "retrieve:node_ok",
+     "analysis:node_start",
+     "analysis:analysis_ok",
+     "validate:node_start",
+     "validate:validate_ok",
+     "report:node_start",
+     "report:report_ok"
+    ],
+    "events_task_ids": [
+     "ct_m504finallo0001"
+    ]
+   },
+   "clarify": {
+    "task_id": "ct_m504finalcl0001",
+    "status": "clarify",
+    "plan_id": "qp_1a2cbdc2953f",
+    "chain": "logistics_bad_review",
+    "intent": "logistics_late_vs_on_time_bad_review",
+    "report_status": null,
+    "kb_version": "commerce-m5-kb-v1",
+    "kb_limitations": [],
+    "error": null,
+    "planner_error": null,
+    "cancelled_at_node": null,
+    "node_sequence": [
+     "planner"
+    ],
+    "event_count": 2,
+    "versions": {
+     "kb_version": "commerce-m5-kb-v1",
+     "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+     "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+     "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "kb_release_seq": 4,
+     "kb_manifest_sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7"
+    },
+    "planner_counters": {
+     "model_attempts": 1,
+     "llm_responses": 1,
+     "drafts_parsed": 1,
+     "drafts_schema_valid": 1,
+     "anchoring_enforced": 0,
+     "plans_assembled": 1,
+     "plans_contract_valid": 1,
+     "kb_retrievals": 1,
+     "kb_failures": 0,
+     "rule_shortcut_used": 0
+    },
+    "kb_provenance": {
+     "kb_version": "commerce-m5-kb-v1",
+     "release_seq": 4,
+     "manifest_sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7",
+     "dataset_id": "b0c849f1b3994bc891ecf71fc469b5be",
+     "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "source": "runtime.pointer+planner.knowledge"
+    },
+    "events_ref": "docs/implementation/M5-04/runs/clarify/events.json",
+    "event_types": [
+     "planner:node_start",
+     "planner:plan_clarify"
+    ],
+    "events_task_ids": [
+     "ct_m504finalcl0001"
+    ]
+   },
+   "cancel": {
+    "task_id": "ct_m504finalcx0001",
+    "status": "cancelled",
+    "plan_id": "qp_6340e184ee27",
+    "chain": "monthly_ops",
+    "intent": "month_pair_compare",
+    "report_status": null,
+    "kb_version": "commerce-m5-kb-v1",
+    "kb_limitations": [],
+    "error": null,
+    "planner_error": null,
+    "cancelled_at_node": "sql",
+    "node_sequence": [
+     "planner"
+    ],
+    "event_count": 3,
+    "versions": {
+     "kb_version": "commerce-m5-kb-v1",
+     "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+     "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+     "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "kb_release_seq": 4,
+     "kb_manifest_sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7"
+    },
+    "planner_counters": {
+     "model_attempts": 2,
+     "llm_responses": 2,
+     "drafts_parsed": 1,
+     "drafts_schema_valid": 1,
+     "anchoring_enforced": 0,
+     "plans_assembled": 1,
+     "plans_contract_valid": 1,
+     "kb_retrievals": 1,
+     "kb_failures": 0,
+     "rule_shortcut_used": 0
+    },
+    "kb_provenance": {
+     "kb_version": "commerce-m5-kb-v1",
+     "release_seq": 4,
+     "manifest_sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7",
+     "dataset_id": "b0c849f1b3994bc891ecf71fc469b5be",
+     "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "source": "runtime.pointer+planner.knowledge"
+    },
+    "events_ref": "docs/implementation/M5-04/runs/cancel/events.json",
+    "event_types": [
+     "planner:node_start",
+     "planner:plan_planned",
+     "sql:task_cancelled"
+    ],
+    "events_task_ids": [
+     "ct_m504finalcx0001"
+    ]
+   },
+   "kboff": {
+    "task_id": "ct_m504finalkb0001",
+    "status": "complete_verified",
+    "plan_id": "qp_4533e8019429",
+    "chain": "monthly_ops",
+    "intent": "month_pair_compare",
+    "report_status": "complete_verified",
+    "kb_version": "commerce-m5-kb-v1",
+    "kb_limitations": [
+     "kb_version 仅 runtime.pointer 单源可核（另一源不可用；已如实记录）",
+     "Planner KB 未接入：知识引用无语义参考（注册表权威面不受影响）"
+    ],
+    "error": null,
+    "planner_error": null,
+    "cancelled_at_node": null,
+    "node_sequence": [
+     "planner",
+     "sql",
+     "analysis",
+     "validate",
+     "report"
+    ],
+    "event_count": 10,
+    "versions": {
+     "kb_version": "commerce-m5-kb-v1",
+     "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+     "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+     "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "kb_release_seq": 4,
+     "kb_manifest_sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7"
+    },
+    "planner_counters": {
+     "model_attempts": 2,
+     "llm_responses": 2,
+     "drafts_parsed": 1,
+     "drafts_schema_valid": 1,
+     "anchoring_enforced": 0,
+     "plans_assembled": 1,
+     "plans_contract_valid": 1,
+     "kb_retrievals": 0,
+     "kb_failures": 0,
+     "rule_shortcut_used": 0
+    },
+    "kb_provenance": {
+     "kb_version": "commerce-m5-kb-v1",
+     "release_seq": 4,
+     "manifest_sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7",
+     "dataset_id": "b0c849f1b3994bc891ecf71fc469b5be",
+     "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "source": "runtime.pointer"
+    },
+    "events_ref": "docs/implementation/M5-04/runs/kboff/events.json",
+    "chain_numbers": {
+     "question_key": {
+      "a": "2018-05",
+      "b": "2018-06"
+     },
+     "first_execution_columns": [
+      "ym",
+      "revenue",
+      "orders",
+      "coverage_status",
+      "comparable",
+      "mom_pct",
+      "policy_version"
+     ],
+     "first_execution_rows": [
+      [
+       "2018-05",
+       "977544.69000000",
+       "6749",
+       "full_in_sample",
+       "1",
+       "0.0041196298",
+       "comparability-policy-v2-conservative-tail"
+      ],
+      [
+       "2018-06",
+       "856077.86000000",
+       "6099",
+       "full_in_sample",
+       "1",
+       "-0.1242570608",
+       "comparability-policy-v2-conservative-tail"
+      ]
+     ],
+     "sql_sha256_16": "f5d5d222acc7c8ac"
+    },
+    "charts_task_ids": [
+     "ct_m504finalkb0001"
+    ],
+    "charts_n": 3,
+    "event_types": [
+     "planner:node_start",
+     "planner:plan_planned",
+     "sql:node_start",
+     "sql:sql_ok",
+     "analysis:node_start",
+     "analysis:analysis_ok",
+     "validate:node_start",
+     "validate:validate_ok",
+     "report:node_start",
+     "report:report_ok"
+    ],
+    "events_task_ids": [
+     "ct_m504finalkb0001"
+    ]
+   }
+  },
+  "commands": {
+   "monthly": ".venv\\Scripts\\python.exe -X utf8 scripts/smoke/commerce_graph.py --dev-case DEV-M-01 --task-id ct_m504finalmo0001 --checkpoint .../ckpt.sqlite --out Temp/m5_04_runs/final_monthly",
+   "logistics": ".venv\\Scripts\\python.exe -X utf8 scripts/smoke/commerce_graph.py --question \"分析SP州2018年7月配送超时订单与准时订单的差评率对比（2018-07-01至2018-08-01，截止日期不含，半开区间），并给出评论证据\" --task-id ct_m504finallo0001 --checkpoint .../ckpt.sqlite --out Temp/m5_04_runs/final_logistics",
+   "clarify": ".venv\\Scripts\\python.exe -X utf8 scripts/smoke/commerce_graph.py --question \"上个月差评情况怎么样\" --task-id ct_m504finalcl0001 --out Temp/m5_04_runs/final_clarify",
+   "cancel": ".venv\\Scripts\\python.exe -X utf8 scripts/smoke/commerce_graph.py --question \"比较2018年6月与7月的销售额\" --task-id ct_m504finalcx0001 --cancel-after-node planner --out Temp/m5_04_runs/final_cancel",
+   "kboff": ".venv\\Scripts\\python.exe -X utf8 scripts/smoke/commerce_graph.py --question \"比较2018年5月与6月的商品金额\" --task-id ct_m504finalkb0001 --out Temp/m5_04_runs/final_kboff --kb-off"
+  },
+  "real_services": "真实 LLM（planner draft+repair，30s 有界）+ 真实 Doris（受控 SQL）+ 真实 RAGFlow（候选约束检索+六重审计）；共享栈未停未改",
+  "checkpoint_reopen": {
+   "monthly": {
+    "thread_id": "ct_m504finalmo0001",
+    "state_keys": [
+     "charts",
+     "citations",
+     "decision",
+     "error",
+     "kb_limitations",
+     "kb_provenance",
+     "markdown",
+     "monthly_result",
+     "plan",
+     "plan_status",
+     "planner_counters",
+     "planner_error",
+     "question_raw",
+     "report",
+     "steps",
+     "task_id",
+     "versions"
+    ],
+    "task_id": "ct_m504finalmo0001",
+    "plan_status": "ready",
+    "report_status": "complete_verified",
+    "has_report": true,
+    "steps": [
+     "analysis",
+     "sql",
+     "validate"
+    ],
+    "created_at": "2026-12-05T07:50:53.566092+00:00"
+   },
+   "logistics": {
+    "thread_id": "ct_m504finallo0001",
+    "state_keys": [
+     "charts",
+     "citations",
+     "decision",
+     "error",
+     "kb_limitations",
+     "kb_provenance",
+     "markdown",
+     "monthly_result",
+     "plan",
+     "plan_status",
+     "planner_counters",
+     "planner_error",
+     "question_raw",
+     "report",
+     "steps",
+     "task_id",
+     "versions"
+    ],
+    "task_id": "ct_m504finallo0001",
+    "plan_status": "ready",
+    "report_status": "complete_verified",
+    "has_report": true,
+    "steps": [
+     "analysis",
+     "candidates",
+     "retrieve",
+     "stats",
+     "validate"
+    ],
+    "created_at": "2026-12-05T07:51:17.742776+00:00"
+   }
+  }
+ },
+ "injected_vs_real": {
+  "real_chain_runs": [
+   "monthly",
+   "logistics",
+   "clarify",
+   "cancel",
+   "kboff（--kb-off 为注入 KB 未接入，其余服务真实）"
+  ],
+  "injected_offline_tests": "23 项 test_graph_*（stub planner/analyzer/KB/快照/注入 fn 工厂；零网络零 DB）——覆盖条件路由/澄清不发SQL/SQL异常/坏引用/快照漂移/KB错配漂移/oracle失败/报告链校验/取消边界/checkpoint生命周期",
+  "reuse_of_prior_evidence": "无旧产出复用冒充新跑；前阶段证据仅作基线引用"
+ },
+ "tests": {
+  "new_graph_tests": {
+   "cmd": ".venv\\Scripts\\python.exe -X utf8 -m unittest discover -s tests/commerce -p test_graph_*.py",
+   "exit_code": 0,
+   "ran_line": "Ran 23 tests in 0.536s",
+   "result_line": "OK"
+  },
+  "all_commerce_regression": {
+   "cmd": ".venv\\Scripts\\python.exe -X utf8 -m unittest discover -s tests/commerce -p test_*.py",
+   "exit_code": 0,
+   "ran_line": "Ran 130 tests in 0.572s",
+   "result_line": "OK"
+  },
+  "scope_note": "test_*.py 全 commerce（含已批 01/02/03 套件）回归通过；未改已批测试文件"
+ },
+ "limits": [
+  "不宣称完整 G5/API/UI（本阶段仅业务图+CLI）",
+  "不宣称人工准确率/正式成绩（无人工金标；未读冻结 acceptance/expected）",
+  "同一 SQLite 文件多线程并发写 checkpoint 未验证（saver 限制；preflight 同此边界）——05 需并发时另行验证",
+  "interrupt_before/after、retry_policy、cache_policy、stream_mode 其他值未使用未验证",
+  "取消为节点边界/有界调用后生效语义，不宣称强停远端服务",
+  "monthly 图路径跳过 retrieve 节点（monthly 不走不需要的评论；00 R2 语义）"
+ ],
+ "security_scan": {
+  "pre_binding": {
+   "file": "docs/implementation/M5-04/security_scan.json",
+   "findings_count": 0
+  }
+ },
+ "artifact_index": {
+  "agent/commerce/graph_state.py": {
+   "path": "E:/python/code/MultiAgent/agent/commerce/graph_state.py",
+   "sha256": "da5fd383f1a7e68f6730366798f98a1c956f3e3191bc43e10dc67fac5fc161a0",
+   "bytes": 3441
+  },
+  "agent/commerce/nodes.py": {
+   "path": "E:/python/code/MultiAgent/agent/commerce/nodes.py",
+   "sha256": "d475354569ebe054e1d812902987bae9199b0d628f5d73fd96097fa38046aa16",
+   "bytes": 27732
+  },
+  "agent/commerce/graph.py": {
+   "path": "E:/python/code/MultiAgent/agent/commerce/graph.py",
+   "sha256": "edbff00b9905ee1df19b3a80373aaa6c6eeff7031076b6351c45cbac4fc57810",
+   "bytes": 15661
+  },
+  "scripts/smoke/commerce_graph.py": {
+   "path": "E:/python/code/MultiAgent/scripts/smoke/commerce_graph.py",
+   "sha256": "7110ab46ba60a73263b1ab9f26b28c044a55ae2c5a1d0803b6b000f5a2f7b554",
+   "bytes": 6740
+  },
+  "tests/commerce/test_graph_flow.py": {
+   "path": "E:/python/code/MultiAgent/tests/commerce/test_graph_flow.py",
+   "sha256": "875757f44904c577b2ec9e27aee43e1545499c6ff9063a2b6cf956fd3e393526",
+   "bytes": 11120
+  },
+  "tests/commerce/test_graph_failclosed.py": {
+   "path": "E:/python/code/MultiAgent/tests/commerce/test_graph_failclosed.py",
+   "sha256": "118f8189eaf623265671360c5ba146866c23085077eea9ebf17b67fbad4ed05d",
+   "bytes": 15550
+  },
+  "tests/commerce/test_graph_checkpoint.py": {
+   "path": "E:/python/code/MultiAgent/tests/commerce/test_graph_checkpoint.py",
+   "sha256": "435b07260c7b0d56c255527ef9f7ae4d86da2f2295f35c16f1c2cd91af34fa40",
+   "bytes": 7639
+  },
+  "docs/implementation/M5-04/tools/gen_report.py": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/tools/gen_report.py",
+   "sha256": "7e0be9e4ca59cb8152b25392271f8a7c56ac3caa7352b80d3c55475ad47610c0",
+   "bytes": 33945
+  },
+  "docs/implementation/M5-04/runs/monthly/decision.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/monthly/decision.json",
+   "sha256": "a7c7de27dc9eacfc4348892538f68cd2c2d4940fcdf2b481efc9ee7ea6746cf3",
+   "bytes": 1007
+  },
+  "docs/implementation/M5-04/runs/monthly/events.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/monthly/events.json",
+   "sha256": "f84ea2911392036fb8d7061eb12b3ffcbcbcb66c785f72676910debeca532347",
+   "bytes": 7217
+  },
+  "docs/implementation/M5-04/runs/monthly/report.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/monthly/report.json",
+   "sha256": "44f7550b75d60209f8d91556b0c53702e636c7e11214043aaeeac8a7a534c531",
+   "bytes": 2829
+  },
+  "docs/implementation/M5-04/runs/monthly/report.md": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/monthly/report.md",
+   "sha256": "cb1ed36ff6ad967d81d5148621cd20b6befdd24a36e8e47b234478cb8dfdc47c",
+   "bytes": 1658
+  },
+  "docs/implementation/M5-04/runs/monthly/charts.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/monthly/charts.json",
+   "sha256": "84f6427a07c6fd77c90e876f3d7c10e6fd47205272d3d18c3570f8192d6924b0",
+   "bytes": 707
+  },
+  "docs/implementation/M5-04/runs/monthly/graph_structure.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/monthly/graph_structure.json",
+   "sha256": "cd6f6c099c56b1d0afb8f317874ad8653a5e6f0ab44176c6a5f565c1db5b3406",
+   "bytes": 2493
+  },
+  "docs/implementation/M5-04/runs/monthly/trace.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/monthly/trace.json",
+   "sha256": "702941fe038c485ab465dc61f7ab82de90792b17cf469f8aa4f253f3a6ca037e",
+   "bytes": 8472
+  },
+  "docs/implementation/M5-04/runs/monthly/plan.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/monthly/plan.json",
+   "sha256": "733ff0722c19c96ed2e9954cbee3872bba9395868015f7466802226c96e3fe77",
+   "bytes": 867
+  },
+  "docs/implementation/M5-04/runs/logistics/decision.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/logistics/decision.json",
+   "sha256": "8f847dd89e7865313d72625793932e54a40571756978953c4ac6b8b330655c6a",
+   "bytes": 1053
+  },
+  "docs/implementation/M5-04/runs/logistics/events.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/logistics/events.json",
+   "sha256": "6adc55f075a614d379992183d41ff4db4176d584a0e8862aef8cca611a701dbd",
+   "bytes": 10190
+  },
+  "docs/implementation/M5-04/runs/logistics/report.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/logistics/report.json",
+   "sha256": "8a3967e65fb5c534e96be673c47cec77a226f2d8e2a50e6b5ebf3a1c33c0cdf1",
+   "bytes": 11078
+  },
+  "docs/implementation/M5-04/runs/logistics/report.md": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/logistics/report.md",
+   "sha256": "c5773887af1e587d3b213f265f542152569fff46a3de63e2bdc3fe0630cbdfd9",
+   "bytes": 2883
+  },
+  "docs/implementation/M5-04/runs/logistics/charts.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/logistics/charts.json",
+   "sha256": "111e247877f11cc31f5957e226228e3cb1268147c2208956127fe1751fcccaad",
+   "bytes": 1474
+  },
+  "docs/implementation/M5-04/runs/logistics/graph_structure.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/logistics/graph_structure.json",
+   "sha256": "cd6f6c099c56b1d0afb8f317874ad8653a5e6f0ab44176c6a5f565c1db5b3406",
+   "bytes": 2493
+  },
+  "docs/implementation/M5-04/runs/logistics/trace.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/logistics/trace.json",
+   "sha256": "d244892c2f47b2faa527f9ac3a7f853e49f6daae6efbacf5ce709af2c0d5c2ed",
+   "bytes": 7147
+  },
+  "docs/implementation/M5-04/runs/logistics/plan.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/logistics/plan.json",
+   "sha256": "de087ff875c062c659262f45462b4cf7cebd5721442f05294b7d32007a947826",
+   "bytes": 1338
+  },
+  "docs/implementation/M5-04/runs/clarify/decision.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/clarify/decision.json",
+   "sha256": "2bf23a7f02794ebb2f0e64b53fc9c633af81a24dbb843bfab516a0c80aedf9b8",
+   "bytes": 959
+  },
+  "docs/implementation/M5-04/runs/clarify/events.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/clarify/events.json",
+   "sha256": "a5d10af22b838581b88309b2dd336bb5d183ef79fdd647f4dcb3b4afa9494a2a",
+   "bytes": 1335
+  },
+  "docs/implementation/M5-04/runs/clarify/graph_structure.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/clarify/graph_structure.json",
+   "sha256": "cd6f6c099c56b1d0afb8f317874ad8653a5e6f0ab44176c6a5f565c1db5b3406",
+   "bytes": 2493
+  },
+  "docs/implementation/M5-04/runs/clarify/trace.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/clarify/trace.json",
+   "sha256": "ddda0d677bb84703732d3e94b49452633f058edfcae75150b8662a9aed563565",
+   "bytes": 5590
+  },
+  "docs/implementation/M5-04/runs/clarify/plan.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/clarify/plan.json",
+   "sha256": "99b41149d1438cbaba95d77666a6a616887cc16a4277806231ebd6f0ab74d40e",
+   "bytes": 1200
+  },
+  "docs/implementation/M5-04/runs/cancel/decision.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/cancel/decision.json",
+   "sha256": "c0934a89d987e07fbd65307d5e7d443da39487959c88086a5e8fce33d12cce1f",
+   "bytes": 935
+  },
+  "docs/implementation/M5-04/runs/cancel/events.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/cancel/events.json",
+   "sha256": "692ba4555bb8ca6a1ac9f080ccee27518130334ac43ff33ef5be9e622bf23d02",
+   "bytes": 2009
+  },
+  "docs/implementation/M5-04/runs/cancel/graph_structure.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/cancel/graph_structure.json",
+   "sha256": "cd6f6c099c56b1d0afb8f317874ad8653a5e6f0ab44176c6a5f565c1db5b3406",
+   "bytes": 2493
+  },
+  "docs/implementation/M5-04/runs/cancel/trace.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/cancel/trace.json",
+   "sha256": "2bb806e4aaea206e92ca4f355431d21cfab756eef67cb165702d2626bd84052e",
+   "bytes": 7273
+  },
+  "docs/implementation/M5-04/runs/cancel/plan.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/cancel/plan.json",
+   "sha256": "09343c2f99fc973fce3bee25f04c7079c7161adb0773adecd1ca8ca2a2e26578",
+   "bytes": 795
+  },
+  "docs/implementation/M5-04/runs/kboff/decision.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/kboff/decision.json",
+   "sha256": "0c447d05cce6d78c186683a972264b80381ab24cb6e344f4cbf2c639da4ee717",
+   "bytes": 1197
+  },
+  "docs/implementation/M5-04/runs/kboff/events.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/kboff/events.json",
+   "sha256": "413f6935e256f676610d73515555407daa47afce41ce699babe0bcbc929d9dd7",
+   "bytes": 7217
+  },
+  "docs/implementation/M5-04/runs/kboff/report.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/kboff/report.json",
+   "sha256": "e676123b4775764a0aadd47835d5eb208be3b22022d1e6cc173c92938ce06b68",
+   "bytes": 21146
+  },
+  "docs/implementation/M5-04/runs/kboff/report.md": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/kboff/report.md",
+   "sha256": "0c37504de8116d743873bdf8a95401a6744a1c063b6a3103e3ec540455f32963",
+   "bytes": 4121
+  },
+  "docs/implementation/M5-04/runs/kboff/charts.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/kboff/charts.json",
+   "sha256": "fcf666330eda9e821889fec06fcb4d7966b806aaa7e4a05722a3fe4fbc25c3e5",
+   "bytes": 6547
+  },
+  "docs/implementation/M5-04/runs/kboff/graph_structure.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/kboff/graph_structure.json",
+   "sha256": "cd6f6c099c56b1d0afb8f317874ad8653a5e6f0ab44176c6a5f565c1db5b3406",
+   "bytes": 2493
+  },
+  "docs/implementation/M5-04/runs/kboff/trace.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/kboff/trace.json",
+   "sha256": "c02fdcaa156f3acb1cf36b5766e80b82784e08712f47acc5377fe24014609ceb",
+   "bytes": 8270
+  },
+  "docs/implementation/M5-04/runs/kboff/plan.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/kboff/plan.json",
+   "sha256": "d0bae8650e4c45350150039f1b2a3bd4bd2675fd8cd213a8488adce16be9852f",
+   "bytes": 798
+  },
+  "docs/implementation/M5-04/runs/monthly/checkpoint_reopen.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/monthly/checkpoint_reopen.json",
+   "sha256": "df97830c33c00d3800f4687f2ecb78324ebdba48dd15ca9ccc9cd79a021f0270",
+   "bytes": 572
+  },
+  "docs/implementation/M5-04/runs/logistics/checkpoint_reopen.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/runs/logistics/checkpoint_reopen.json",
+   "sha256": "e2b63f45643cc8f5acf86c23b38898481ceb4069b12fbd47dd19b20c9b5c2b5b",
+   "bytes": 606
+  },
+  "docs/implementation/M5-04/security_scan.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/security_scan.json",
+   "sha256": "1ab292097c22817d68061e0d76aae24fccc784996bec0dc65c459a6fa091d1ab",
+   "bytes": 200
+  },
+  "docs/implementation/runtime/M5_pre_dispatch_snapshot/manifest.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/runtime/M5_pre_dispatch_snapshot/manifest.json",
+   "sha256": "406b1559a2bbc1c4ab915f91a32ce1f122e2dc5c88c97f4498050f89a21d8ce7",
+   "bytes": 34591
+  },
+  "Temp/m5_graph_preflight/preflight.json": {
+   "path": "E:/python/code/MultiAgent/Temp/m5_graph_preflight/preflight.json",
+   "sha256": "f2860849329b131f647b77d58fee878840656b471ec5e39bb2bab3a0e7a4b0da",
+   "bytes": 8655
+  },
+  "Temp/m5_graph_preflight/preflight.md": {
+   "path": "E:/python/code/MultiAgent/Temp/m5_graph_preflight/preflight.md",
+   "sha256": "5de551011d32311fc6ba56af2184de6356279e31021a872c79774d3fc6bdc323",
+   "bytes": 5257
+  },
+  "Temp/m5_graph_preflight/probe.py": {
+   "path": "E:/python/code/MultiAgent/Temp/m5_graph_preflight/probe.py",
+   "sha256": "53944d449b0a916c8b691c0911a242b6caa27f70c63c592198d53e9a70da2eaf",
+   "bytes": 12706
+  },
+  "Temp/m5_graph_preflight/results.json": {
+   "path": "E:/python/code/MultiAgent/Temp/m5_graph_preflight/results.json",
+   "sha256": "c7b6a4069bceea5f9b188cdc84df4c624bd1b78558d841d1c6ebe2ae02ec4b78",
+   "bytes": 5696
+  },
+  "docs/implementation/runtime/M5-04_fresh_pro_dispatch.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/runtime/M5-04_fresh_pro_dispatch.json",
+   "sha256": "994fb5921d1bfeb59898c9a8a8e6f37d7f991060b487b32291381b950730f46f",
+   "bytes": 247
+  },
+  "docs/implementation/M5-03/execution_report.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-03/execution_report.json",
+   "sha256": "1d23fc831f55c59e09f7de9c02faacc3dc23a07f6f78cfe805ab3e2bc553bb57",
+   "bytes": 112035
+  },
+  "services/commerce_facade.py": {
+   "path": "E:/python/code/MultiAgent/services/commerce_facade.py",
+   "sha256": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+   "bytes": 28622
+  },
+  "services/commerce_contracts.py": {
+   "path": "E:/python/code/MultiAgent/services/commerce_contracts.py",
+   "sha256": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+   "bytes": 17978
+  },
+  "services/commerce_reports.py": {
+   "path": "E:/python/code/MultiAgent/services/commerce_reports.py",
+   "sha256": "6aca80a9753351615c33c25ef83edf1372df53ed986aff1cbcf6013bc1b7c607",
+   "bytes": 8769
+  },
+  "services/commerce_knowledge.py": {
+   "path": "E:/python/code/MultiAgent/services/commerce_knowledge.py",
+   "sha256": "58a8c674bdd289192067f47e9720246258ad9d28ea1300e2ec00dbeae3351143",
+   "bytes": 8894
+  },
+  "services/commerce_model.py": {
+   "path": "E:/python/code/MultiAgent/services/commerce_model.py",
+   "sha256": "24b5dd73d57b3cd2d033cb0adf3db0681607510dc122228e8dab180be92dd43e",
+   "bytes": 8872
+  },
+  "agent/commerce/__init__.py": {
+   "path": "E:/python/code/MultiAgent/agent/commerce/__init__.py",
+   "sha256": "d33bf8e1777a76dd379bdb4fc98304a2f10521f951ba419c489e0e682fe6499f",
+   "bytes": 349
+  },
+  "agent/commerce/schemas.py": {
+   "path": "E:/python/code/MultiAgent/agent/commerce/schemas.py",
+   "sha256": "883c44ef5586ef4c2438849350d7b8b4aa76e92fc17f25479a890fa592768022",
+   "bytes": 4959
+  },
+  "agent/commerce/planner.py": {
+   "path": "E:/python/code/MultiAgent/agent/commerce/planner.py",
+   "sha256": "795e39612738c06f401c1b4c782534f9d8bb24f43771d61ae8533519764227fe",
+   "bytes": 30199
+  },
+  "scripts/smoke/commerce_question.py": {
+   "path": "E:/python/code/MultiAgent/scripts/smoke/commerce_question.py",
+   "sha256": "be380cb17956cdea1772eb4033c5a4afb69f3fa7ae659a07a7504fce2e39183b",
+   "bytes": 4634
+  },
+  "tests/commerce/test_facade_contracts.py": {
+   "path": "E:/python/code/MultiAgent/tests/commerce/test_facade_contracts.py",
+   "sha256": "a637203294edb554fb3e1d6d18e516ea434df4fd3775761dda8060a8a64df861",
+   "bytes": 24010
+  },
+  "tests/commerce/test_planner_flow.py": {
+   "path": "E:/python/code/MultiAgent/tests/commerce/test_planner_flow.py",
+   "sha256": "193c1a9291e982619f26796898a236d4eacd59718b8d6a5c73ab12cbbeb72140",
+   "bytes": 28956
+  },
+  "config/contracts/commerce_m5/query_plan.contract.json": {
+   "path": "E:/python/code/MultiAgent/config/contracts/commerce_m5/query_plan.contract.json",
+   "sha256": "24bd0c91f3a64fb9acbf669d1935340237882d38ba2635714861f11699709041",
+   "bytes": 9002
+  },
+  "config/contracts/commerce_m5/report_chart.contract.json": {
+   "path": "E:/python/code/MultiAgent/config/contracts/commerce_m5/report_chart.contract.json",
+   "sha256": "f69ca7fc0635b34a8ebf7c27ef7bf015b492092ee3be04a4dc879b5b6066c382",
+   "bytes": 4003
+  },
+  "config/contracts/commerce_m5/task_event.contract.json": {
+   "path": "E:/python/code/MultiAgent/config/contracts/commerce_m5/task_event.contract.json",
+   "sha256": "bd82a0663d4c8417021ebfb673711633a8c827763eb1aa717496f55420609173",
+   "bytes": 5216
+  }
+ },
+ "binding_policy": {
+  "forbidden_categories": [
+   "root_dynamic_ledger",
+   "handoff",
+   "checklist",
+   "leader_continuation",
+   "current_stage_review",
+   "completion_or_live_pointer",
+   "技术方案同步记录"
+  ],
+  "forbidden_hits": [],
+  "identity_evidence": "原生 spawn origin receipt（M5-04_fresh_pro_dispatch.json，静态历史派发记录）",
+  "dynamic_current_bindings": 0,
+  "self_reference": "execution_report.json/fingerprint.json/md 不入自身 artifact_index（无自指）"
+ }
+}

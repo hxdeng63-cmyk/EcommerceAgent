@@ -1,0 +1,128 @@
+{
+ "rules_version": "m19_complaint_rules_v2",
+ "derived_from": "m19_theme_rules_v1（mention 诊断层——旧试算按原 SHA 保留为诊断，不冒充投诉版）",
+ "semantic": "M19 有效事实=有投诉信号的规则标签；主题 mention（裸提及）仅作诊断分列，不计入 M19",
+ "match_field": "review_comment_message（正文——资格沿 M20 primary：score_valid=1 且正文非空 TRIM 非空；title 不参与）",
+ "match_mode": "LOWER(message) 子串匹配；命中=（任一 require 信号 OR require_groups 组间 AND/组内 OR 全命中）AND NOT（任一本主题 exclusion 信号）",
+ "groups_semantics": "require_groups=[[A…],[B…]]：每组任一命中且组组同时命中（主题域内共现）——用于包装损坏（包装词 AND 损坏词）与退款投诉（退款词 AND 负面标记）等组合语义；不用全局正向词/全局 'não'（排除仅在本主题信号域内）",
+ "negation_scope": "排除仅作用于本主题信号域（per-theme exclusion 列表）——不用全局正向词、不用全局 'não'，避免抹掉同句其它主题的真实投诉",
+ "negation_exceptions": "'não recebi'/'não funciona' 等否定短语本身即投诉 require 信号（显式列入 require，不受任何排除影响）",
+ "score_policy": "评分不作资格过滤（资格=M20 primary 不变）；review_score 仅作为未来可选特征记录，不启用（高评分含投诉信号不因分数被排除）",
+ "limitations": [
+  "子串匹配无词形还原/分句；同句褒贬混合时本主题被排除（已知局限，fixture 固化）",
+  "不称人工金标/客观投诉真值；无 precision/recall 主张（合成 fixture 不当真实金标）"
+ ],
+ "themes": {
+  "atraso_entrega": {
+   "require": ["atraso", "atrasad", "demor", "ainda não recebi", "ainda nao recebi",
+                "não recebi o", "nao recebi o", "não recebi a", "nao recebi a",
+                "não chegou", "nao chegou", "fora do prazo", "fora do prazo previsto"],
+   "exclude": ["sem atraso", "sem atrasos", "sem demora", "não demorou", "nao demorou",
+                "não teve atraso", "chegou no prazo", "chegou adiantado", "adiantou",
+                "entrega rápida", "entrega rapida", "super rápido", "super rapido"]
+  },
+  "produto_defeituoso": {
+   "require": ["defeit", "quebrad", "danificad", "rasgad", "amassad", "veio com problema",
+                "com problemas", "não funciona", "nao funciona", "parou de funcionar",
+                "veio faltando", "faltou peça", "faltou peca", "não serve", "nao serve"],
+   "exclude": ["sem defeito", "nenhum defeito", "sem problema", "sem problemas",
+                "nenhum problema", "perfeito estado", "perfeito, funciona",
+                "funciona perfeitamente", "impecável", "impecavel"]
+  },
+  "produto_errado": {
+   "require": ["produto errado", "veio errado", "recebi outro", "veio outro produto",
+                "produto diferente", "diferente do anúncio", "diferente do anuncio",
+                "diferente do anunciado", "troca errada", "enviaram errado"],
+   "exclude": ["exatamente como o anúncio", "exatamente como o anuncio", "igual ao anúncio",
+                "igual ao anuncio", "idêntico ao anúncio", "idêntico ao anuncio",
+                "veio certo", "produto certo"]
+  },
+  "embalagem": {
+   "require": ["embalagem insuficiente", "embalagem péssima", "embalagem pessima",
+                "mal embalado", "mal acondicionado"],
+   "require_groups": [["embalag", "embalad"],
+                       ["rasgad", "danificad", "amassad", "rompid", "abert",
+                        "destruída", "destruida", "destruíd", "insuficiente",
+                        "péssima", "pessima", "quebrad", "quebrou"]],
+   "exclude": ["bem embalado", "boa embalagem", "ótima embalagem", "otima embalagem",
+                "embalagem perfeita", "embalagem intacta", "embalagem excelente",
+                "super embalado", "muito bem embalado"],
+   "note": "裸 'veio quebrado' 类归 produto_defeituoso（root 反例原判）；embalagem 需包装词与损坏词共现"
+  },
+  "atendimento_sac": {
+   "require": ["péssimo atendimento", "pessimo atendimento", "atendimento ruim",
+                "atendimento horrível", "atendimento horrivel", "atendimento péssimo",
+                "atendimento pessimo", "pior atendimento", "nenhum atendimento",
+                "não responde", "nao responde", "nunca respondeu", "não deu resposta",
+                "sem resposta", "não há resposta", "sac não", "sac nao",
+                "atendimento demora", "dificuldade de contato", "não me responderam",
+                "nao me responderam"],
+   "exclude": ["ótimo atendimento", "otimo atendimento", "bom atendimento",
+                "excelente atendimento", "atendimento ótimo", "atendimento rapido",
+                "atendimento rápido", "super atendimento", "atendimento nota 10"]
+  },
+  "frete_envio": {
+   "require": ["frete caro", "frete alto", "frete absurdo", "frete caríssimo",
+                "frete demor", "frete atrasad", "envio atrasad", "envio demor",
+                "envio rápido mas caro", "postagem demor", "correios perdeu",
+                "perdeu o pedido", "rastreamento parado", "não foi postado",
+                "nao foi postado", "postagem atrasad"],
+   "exclude": ["frete grátis", "frete gratis", "frete rápido", "frete rapido",
+                "frete barato", "chegou rapido", "chegou rápido", "chegou antes",
+                "envio rápido", "envio rapido", "entrega expressa rápida"]
+  },
+  "pagamento_cobranca": {
+   "require": ["cobrança indevida", "cobranca indevida", "cobrado errado",
+                "cobrança duplicada", "cobranca duplicada", "cobrado duas vezes",
+                "dupla cobrança", "dupla cobranca", "pagamento não aprovado",
+                "pagamento nao aprovado", "cartão recusado", "cartao recusado",
+                "estorno não", "estorno nao", "reembolso não", "reembolso nao",
+                "não consigo pagar", "nao consigo pagar", "boleto venceu e não",
+                "sem estorno", "sem reembolso"],
+   "require_groups": [["estorno", "reembolso", "cobrança", "cobranca", "cobrado",
+                        "boleto"],
+                       ["não", "nao", "nunca", "pendente", "aguardando",
+                        "esperando", "ainda"]],
+   "exclude": ["pagamento aprovado", "pagamento rápido", "boleto pago",
+                "reembolso rápido", "reembolso rapido", "estorno rápido", "estorno rapido",
+                "reembolso recebido", "estorno recebido", "já recebi o reembolso",
+                "ja recebi o reembolso"]
+  },
+  "anuncio_descricao": {
+   "require": ["anúncio enganoso", "anuncio enganoso", "propaganda enganosa",
+                "diferente do anunciado", "diferente do anúncio", "diferente do anuncio",
+                "não é o que foi prometido", "nao é o que foi prometido",
+                "nao e o que foi prometido", "não é o prometido", "nao é o prometido",
+                "descrição mentirosa", "descricao mentirosa", "descrição enganosa",
+                "descricao enganosa", "fotos não correspondem", "fotos nao correspondem"],
+   "exclude": ["como prometido", "como anunciado", "conforme o anúncio",
+                "conforme o anuncio", "exatamente como descrito", "igualzinho ao anúncio",
+                "igualzinho ao anuncio"]
+  }
+ },
+ "fixtures": [
+  {"id": "root_positive_packaging", "text": "produto muito bem embalado", "expect_themes": []},
+  {"id": "root_positive_service", "text": "ótimo atendimento", "expect_themes": []},
+  {"id": "root_negated_delay", "text": "entrega sem atraso", "expect_themes": []},
+  {"id": "root_negated_defect", "text": "produto sem defeito, funciona perfeitamente", "expect_themes": []},
+  {"id": "root_neutral_free_shipping", "text": "frete grátis, tudo ótimo", "expect_themes": []},
+  {"id": "root_complaint_packaging", "text": "a embalagem veio rasgada", "expect_themes": ["embalagem", "produto_defeituoso"]},
+  {"id": "root_complaint_defect", "text": "o produto veio quebrado", "expect_themes": ["produto_defeituoso"], "note": "root 反例原判仅 produto 侧（'veio quebrado' 无包装词——embalagem 组共现不成立）"},
+  {"id": "complaint_delay_negation_exception", "text": "ainda não recebi meu pedido, está atrasado", "expect_themes": ["atraso_entrega"]},
+  {"id": "complaint_not_working", "text": "o produto não funciona", "expect_themes": ["produto_defeituoso"]},
+  {"id": "multi_theme_mixed", "text": "produto veio com defeito e o atendimento não responde", "expect_themes": ["produto_defeituoso", "atendimento_sac"]},
+  {"id": "mixed_sentiment_same_theme_excluded", "text": "embalagem perfeita mas produto com defeito", "expect_themes": ["produto_defeituoso"], "note": "embalagem 主题被本域排除（褒义）——produto_defeituoso 不受影响（分域排除验证）"},
+  {"id": "wrong_product", "text": "recebi outro produto, diferente do anúncio", "expect_themes": ["produto_errado", "anuncio_descricao"]},
+  {"id": "overcharge", "text": "cobrança duplicada no cartão", "expect_themes": ["pagamento_cobranca"]},
+  {"id": "shipping_cost_complaint", "text": "frete caro e demorou muito", "expect_themes": ["frete_envio", "atraso_entrega"]},
+  {"id": "title_only_not_eligible", "text": "", "expect_themes": [], "note": "仅标题无正文——资格层已排除（M20 primary），规则层不评估"},
+  {"id": "blank_not_eligible", "text": "   ", "expect_themes": [], "note": "空白正文——资格层排除（TRIM 防御）"}
+ ],
+ "fixture_statement": "全部为合成受控 fixture（非真实金标、非 precision 估计）——仅验证规则语义方向",
+ "multi_label": "同一 review_key 可命中多主题（多行 (review_key,theme)——M19 占比和可>100%）",
+ "unmatched_policy": "未命中不产生有效事实行——coverage 据实另报（mention 诊断层单列）",
+ "diagnostic_mention_layer": {
+  "preserved": "旧 rules_v1 mention 试算（eligible 40968/命中 8783/主题行 9652）按原 SHA 保留为诊断层",
+  "not_reused": "本轮投诉版 labelled/coverage 全部重算——不复用 mention 数字冒充"
+ }
+}

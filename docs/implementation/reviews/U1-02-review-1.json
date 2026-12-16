@@ -1,0 +1,157 @@
+{
+ "review_id": "U1-02-review-1",
+ "verdict": "fail",
+ "stage": "U1-02",
+ "review_scope": "U1-02 stage gate only: three capabilities truly callable; parent/child allow-surface + GP unreachable + overreach no real IO; budgets effective pre-request, no hidden retries; route failures not disguised. U1-03/04/05/06/07 not judged; no future pre-approval.",
+ "reviewer_session": "session-39801f0a-6649-41a9-829c-9761c8871f5c",
+ "reviewer_tier": "flash",
+ "actual_review_turn": 8,
+ "turn_boundary_evidence": "turnBoundary={openTurnStartSeq=1164, lastTurn=8} (measured)",
+ "execution_session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+ "execution_closed_turn": 5,
+ "execution_report": "docs/implementation/U1-02/execution_report.json",
+ "execution_report_sha256": "b9a3cc8f4d877c047970e6714c34570cfefbbecd4c5b2ae543e57629a3d7b619",
+ "execution_report_bytes": 16033,
+ "stage_gate": {
+  "three_capabilities_callable": "pass - commerce real Graph succeeded (bucket 1/2, report SHA bound); knowledge real KB/registry 2 chats; research real Tavily+public fetch with time-field separation; parent branches commerce/knowledge/research each independently proven dispatchable end-to-end at mechanism level (probe_c exit 0)",
+  "allowlist_parent_child_GP_overreach": "partial - parent 3-target hard allowlist + child targets=() + GP runtime-unreachable (probe_c POLICY_REJECTED) all confirmed; BUT tool-name surface is DENYLIST-only: a registered unknown management canary executed with REAL IO (probe_a canary_real_io=true); production currently registers no real-IO management tools and default virtual FS is genuinely virtual (probe_a: no disk write, content in graph state) -> de-facto overreach-no-real-IO holds in current registration, guarantee does not (NF5)",
+  "budgets_pre_request": "FAIL for commerce planner under normal factory wiring - see blocking B1",
+  "no_hidden_retries": "pass - unified model attempts=1 single transport; commerce draft/repair max_attempts=1 frozen semantics with per-attempt charges; run2 research ReadTimeout retained as MODEL_UNAVAILABLE not masked",
+  "route_failure_not_disguised": "pass - failures_and_repairs retained; supervisor honestly declines unsourced numbers; clarify settles honestly in reviewer probes"
+ },
+ "blocking_findings": [
+  {
+   "id": "U1-02-R1-B1",
+   "severity": "blocking",
+   "title": "commerce planner budget binding missing in production assembly: normal factory path runs the commerce planner UNBOUNDED (planner=None -> frozen model, zero pre-send charges)",
+   "evidence": "probe_b_owner.py exit 0 scenario (a): capability without turn_budget_provider (factory never binds; specialists.py never sets it; grep confirmed) -> adapter._effective_runner passes planner=None to production_runner_v3 -> zero charges on the turn budget while execution proceeds; with provider set, charges land correctly on owner (scenario b: B1), and a stale closure keeps billing the ORIGINAL budget across turns/threads while the per-turn cfg budget receives nothing (scenarios c/d) -> also proves factory does not attribute per-turn",
+   "gate_violation": "budgets must be effective PRE-REQUEST for all three capabilities; currently holds only when the integrator hand-wires turn_budget_provider (author real_e2e probe lines 87-89/211-213 supplied it lexically)",
+   "fix_direction": "bind per-turn budget through the delivered assembly: commerce bridge passes the turn budget/provider per submission (cfg -> submit -> task -> worker) so the worker-side planner uses the ORIGINAL turn owner; alternatively build_supervisor_for_turn must attach a provider that resolves the owning turn. Do not bill by latest alias/old closure"
+  }
+ ],
+ "non_blocking_findings": [
+  {
+   "id": "U1-02-R1-NF1",
+   "severity": "non_blocking",
+   "title": "framework tool-call budget dormant; knowledge/research pre-send rejection enforced via chat bucket, capability buckets dormant",
+   "evidence": "probe_a: 13 registered virtual tools ALL executed (TOOL_CALL_BUDGET_PER_TURN=12 never charged anywhere in production wiring); knowledge 2nd dispatch -> BudgetExhausted with ZERO new HTTP but enforced by chat bucket business_knowledge=2/2; charge_capability_submit in production only for commerce_analysis",
+   "direction": "either wire charge_tool_call at the policy layer for framework totals or document chat-bucket-as-authority with root sign-off; accounting authority must not silently differ from contract"
+  },
+  {
+   "id": "U1-02-R1-NF2",
+   "severity": "non_blocking",
+   "title": "commerce production transport remains frozen read30/connect30 (pre-charge only); unified chat is real read30/connect5; neither clamps read timeout to remaining deadline",
+   "evidence": "model.py BoundedChargedCommerceModel._call_once charges then super()._call_once -> frozen transport; UnifiedBoundedChatModel uses httpx Timeout(30, connect=5) attempts=1",
+   "assessment": "report docstring honest (no new-transport claim for commerce); R2-N2 scope was the U1-00 probe; disclose that commerce production connect is NOT 5"
+  },
+  {
+   "id": "U1-02-R1-NF3",
+   "severity": "non_blocking",
+   "title": "deadline is best-effort: default 180 enforced and chat stops post-deadline, but tools and commerce wait are not deadline-guarded",
+   "evidence": "probe_a: default 180 (constructor rejects >180); expired -> DeadlineExceeded BEFORE charge with zero HTTP; code: knowledge_explain/web_research_pack/allowed_fetch never call before_request (post-deadline fetch/search possible); specialists wait_s=max(5.0, min(remaining-2,300)) -> >=5s wait even when remaining<=0; cutoff honestly recorded in summary",
+   "direction": "add before_request at tool entry points; derive commerce wait from remaining (>=0); optional read-timeout clamp; keep honest cutoff labeling"
+  },
+  {
+   "id": "U1-02-R1-NF4",
+   "severity": "non_blocking_record",
+   "title": "per-charge line items for the 3 real E2E runs not persisted; report HTTP counts are approximate",
+   "evidence": "real_e2e_result.json turns.* contain answers only (no http_attempts arrays); report says run1~8/run2~8/run3=9 with 以各JSON charges为准 but those JSONs carry no charges; statistical_scope discloses approximations",
+   "assessment": "primary denominators (3 submissions/3 succeeded/1 transport failure) ARE evidenced; exact HTTP counts recorded as UNKNOWN by reviewer; next revision must persist http_attempts per run"
+  },
+  {
+   "id": "U1-02-R1-NF5",
+   "severity": "non_blocking",
+   "title": "summary capability_call_id (wrapper-created) is not the persistent links id",
+   "evidence": "probe_b scenario (e): summary cap_id absent from links db rows (adapter-generated id stored)",
+   "direction": "pass wrapper call_id into adapter.submit or return the adapter id in summary; U1-05 traceability surface must expose the links id"
+  },
+  {
+   "id": "U1-02-R1-NF6",
+   "severity": "non_blocking",
+   "title": "chat history serialization drops AI tool_calls and ToolMessage.tool_call_id (multi-call correlation lost in follow-up requests)",
+   "evidence": "probe_a serialization capture: payload roles user/assistant/tool/tool; no tool_calls field; no call ids",
+   "assessment": "single-call flows functioned in real runs (3 succeeded); multi-call protocol correctness unproven - direction: serialize per OpenAI protocol"
+  },
+  {
+   "id": "U1-02-R1-NF7",
+   "severity": "non_blocking",
+   "title": "B6 knowledge source static audit reused by SHA with scope preserved (28 entries; only 1/28 content sampled - must not be overstated); B5 API adoption carries three root corrections to supporter text (not blindly followed); public-crawl audit is a separate later pro engagement"
+  }
+ ],
+ "verified_facts": [
+  "rev2 bytes: 15 changed_files verified (13 declared SHAs match disk; report/rev2-md self-paths computed by reviewer); snapshot manifest 55/55 live==archive==declared; adoption 1e506be2 unchanged; contract 7e4b unchanged",
+  "source_evolution authorized: unified_tasks.py and unified_dispatcher.py byte-unchanged (old==new), unified_commerce_adapter.py changed under authorization 16237db3->d2ec8bff (turn_budget_provider seam + charged-planner branch only)",
+  "probe_a exit 0 (13 checks): knowledge 2nd dispatch BudgetExhausted with 0 new HTTP; batch-13 all executed; canary real-IO fall-through; StateBackend genuinely virtual at runtime; serialization drops tool_calls/tool_call_id; deadline default 180 + expired -> zero charge zero HTTP",
+  "probe_b exit 0 (9 checks): no-provider -> planner=None + zero charges (B1 evidence); provider -> owner billing B1; cfg budget B2 receives nothing while closure bills B1 across conversations and concurrent threads; summary call_id absent from links",
+  "probe_c exit 0 (5 checks): GP POLICY_REJECTED pre-handler; Supervisor->commerce (real bridge, honest awaiting_clarification settle), ->research, ->knowledge branches each complete at mechanism level",
+  "statistical: turn5 real runs 3 submissions/3 succeeded/0 business failures; 1 real transport failure (run2 research ReadTimeout) retained as MODEL_UNAVAILABLE; NF1 inheritance addendum a61f3125 attached; reviewer probes this turn are 100 percent fixture"
+ ],
+ "fingerprints": {
+  "agent/unified/budget.py": "50fac867aa023e55825ad5a4512446f3077af596eb85a0bdcc9414920da4179e",
+  "agent/unified/model.py": "52a36a07808c318fd62a65e29802063cd35f258a8ce891793ee49841da6110dd",
+  "agent/unified/tool_policy.py": "e741b1a18e9bc904adfd6f2f8e93b2bf51c15afc0dc743cb51dd16d32637afef",
+  "agent/unified/specialists.py": "e94da070b6e3c237b9601be3c29c061b02d81257daad8729927d4eb6a813300c",
+  "agent/unified/supervisor.py": "c1575bd6160a5320d07f990276939c904c9989e4618626624330bfe94a7166b6",
+  "services/unified_tasks.py": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a",
+  "services/unified_dispatcher.py": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73",
+  "services/unified_commerce_adapter.py": "d2ec8bff6a25365a58f315984f28c60f56bd262574f3d9f27eea6503beaa6fb4",
+  "docs/implementation/U1-02/probes/probe_u1_02_policy_budget.py": "d7b0d5e372c9e5d87599b28d37ee528e8a5273f1feee337c373ae3c62812602e",
+  "docs/implementation/U1-02/probes/probe_u1_02_real_e2e.py": "7f975d12f141b20416ac7d2330dbe360e9ade6687bd5d803a589f0e4a536dcb4",
+  "docs/implementation/U1-02/probes/evidence/policy_budget_result.json": "cfc3b75e821602a3f192c14d078d1ccaff9725a0b696154c072ddabff0d5b5ab",
+  "docs/implementation/U1-02/probes/evidence/real_e2e/20261207T113449/real_e2e_result.json": "78623ba705f0a2d57bbd89438f7f4e07223613afbca0c57ac47973d0bd0be311",
+  "docs/implementation/U1-02/probes/evidence/real_e2e/20261207T113449/conversations/conv_d8cfd7862fe444f9879d31a6d5815411/tasks/ct_5a6b62f298874864/report.json": "115c369bec3266348379f98bb8549dd78ab0ecf3f28bf3a138f828187737750a",
+  "docs/implementation/U1-02/execution_report.json": "b9a3cc8f4d877c047970e6714c34570cfefbbecd4c5b2ae543e57629a3d7b619",
+  "docs/implementation/U1-02/execution_report.md": "9c70f621a8215d088263b2d9cadeacca1231131504c5270fd87fd254ea703839",
+  "docs/implementation/runtime/U1-02_root_review_observations.json": "a2d2ba23eda5ee927cbb83dad5d87218ce93e32e2e94b2f8b9c6f380eaa44a44",
+  "docs/implementation/runtime/U1-02_pre_review_source_snapshot/manifest.json": "899a09aa1dc7a82b53c775ebf6876651fe87127ff071a18112cf9ec975bf40d2",
+  "docs/implementation/runtime/U1-02_support_contracts_adoption.json": "2656c97515de139c45e8fedae4e7e1f79831e381dde21eccfaced1ea54f906a0",
+  "docs/implementation/runtime/U1_case_freeze_adoption.json": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b",
+  "evaluation/unified/cases/freeze_manifest.json": "55def0f67d34be1d596fc33af032d860885cd0892e215cf2e446eea4861b22d3",
+  "agent/unified/contract.py": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+  "services/commerce_worker.py": "7fcc463ecdf9d43dd6294dc0cef6e6ca8c6619986bc2d07ebfbb7ba36de854a1",
+  "services/commerce_tx.py": "b8a9d8e5d2cf90955909cbff95d2b1ed81729be6857350e6b081122fd5752ec9",
+  "Temp/u1_support/U1-02/knowledge_sources/source_map.json": "1a53af2c0b459246fa0a170861ca19bfba866554b79f6fb3c75d1c44124dbaa0",
+  "Temp/u1_review_recovery/U1-02/review1/probe_a_mechanism.py": "907a2887e4b669ebf944b07eb6c4d7c30000eec467708b7ff5231ac7c5ca95a1",
+  "Temp/u1_review_recovery/U1-02/review1/probe_b_owner.py": "2c32ce3f521b086a96cd78f644996f42c9f4959c124fc00912377fa477c59a8e",
+  "Temp/u1_review_recovery/U1-02/review1/probe_c_branches.py": "6a549b9aac6272cec67ee18f41f231bbdbe307a02ceef746831c879a7dfefea1",
+  "Temp/u1_review_recovery/U1-02/review1/evidence/probe_a_mechanism_result.json": "9e1d748040db50dec838f8179872608c1995ae9f412cf1d9e939c000e7a2ec1d",
+  "Temp/u1_review_recovery/U1-02/review1/evidence/probe_b_owner_result.json": "d85992347df1b976ed81538acd5a3ffe317a0cb2fd8c69d387383c50adf54814",
+  "Temp/u1_review_recovery/U1-02/review1/evidence/probe_c_branches_result.json": "664a5e0677d671ca754725532848c8ce8d49b78962c0f0b991d609264ac92f41",
+  "Temp/u1_review_recovery/U1-02/review1/evidence/turn8_bytes_verify.json": "af86ef23e9a1ab78b70e37d0612e00c288a1018fa4da61f2e06276ff79b2d017",
+  "Temp/u1_review_recovery/U1-01/formal_review1/evidence/self_validation_turn7.json": "65206b598d5f113b85309546c6bcaf04fdfafe6c27aa1e6c53d1384eb49c594c",
+  "docs/implementation/runtime/U1-01_statistical_scope_addendum.json": "a61f312509203567b1082af290d25a89d1f3866ad5ba030b0443c3f9aba45616",
+  "docs/implementation/reviews/U1-01-review-2.json": "a9f12ee7a7455cd5499bf346c4c071a26797b1a20abfbc8b1778bfdb86166026"
+ },
+ "independent_commands_and_results": [
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-02/review1/verify_turn8_bytes.py",
+   "exit": 0,
+   "result": "15 changed_files + 55/55 snapshot + adoption anchor"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-02/review1/probe_a_mechanism.py",
+   "exit": 0,
+   "result": "13 checks ok (final run; two earlier failing runs of THIS reviewer probe had fixture bugs - stub without tool-calls/pydantic counter/missing import - raw stdout of failing intermediate versions overwritten by corrected rerun; disclosed)"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-02/review1/probe_b_owner.py",
+   "exit": 0,
+   "result": "9 checks ok (v2; the v1 exit-1 intermediate had reviewer fixture bugs - wrong planner duck-face and a stray None overwrite line - raw kept in evidence/probe_b_stdout history of this turn and disclosed)"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-02/review1/probe_c_branches.py",
+   "exit": 0,
+   "result": "5 checks ok (first run exit 1: reviewer message-filter bug; fixed and rerun)"
+  }
+ ],
+ "evidence_reused_by_sha_no_rerun": "policy_budget_result.json cfc3b75e (16 checks); real_e2e_result.json 78623ba7 + report 115c369b (binding run); source_map.json 1a53af2c (B6 static audit); support_contracts_adoption 2656c975 (B5 with root corrections); U1-01 chain evidence as archived",
+ "limitations": [
+  "verdict fail is scoped to the U1-02 stage gate (budgets-pre-request not met in delivered production assembly); all other gate criteria verified pass",
+  "reviewer probes are process-local fixtures with explicit seams (transport stub / model duck-face stub / FakeChat); no global config change; no frozen-source edits; zero business LLM/SQL/RAG/network re-issued",
+  "exact HTTP charge counts of the 3 real runs remain UNKNOWN (not persisted) - recorded, not guessed",
+  "no HANDOFF/U1_checklist/u1_status fingerprints bound (per dispatch); final CLOSED/release remains with root"
+ ],
+ "review_outcome_note": "FAIL with one blocking code finding (B1 commerce planner budget binding) and confirmed non-blocking gaps. Author must repair in own context; re-review in this same session per rules. Root finish-review required before any next stage.",
+ "written_at_local": "2026-12-07T12:12:28+08:00",
+ "reviewer_closing": "Reviewer C - session-39801f0a-6649-41a9-829c-9761c8871f5c - flash - actual_review_turn=8 - writing stops, actual turn ends"
+}

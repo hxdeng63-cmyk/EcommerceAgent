@@ -1,0 +1,127 @@
+{
+  "record_type": "U1-01 execution report rev2 (repair round for U1-01-PRE-B1/B2 + report schema; inherits independent FAIL, same reviewer to re-review; not self-approved)",
+  "phase": "U1-01",
+  "phase_title": "业务能力桥接与持久任务",
+  "revision": "rev2",
+  "predecessor": {
+    "turn3_report_A3": "docs/implementation/U1-01/execution_report.rev1.json",
+    "turn3_report_A3_sha256": "9f5996a2cb435ce9de150c4b5ca75b140134a06661d435866f79fa276f267abd",
+    "turn3_report_A3_md_sha256": "456ca02d8013cebbad8aa9d9d96b0e6e9d4465a0f7ef9936f018c071d8c44cb7",
+    "preserved_untouched": true,
+    "source_snapshot": "docs/implementation/runtime/U1-01_pre_review_source_snapshot/manifest.json（root 13文件原字节封存，本回合逐项实核一致）"
+  },
+  "independent_fail_inherited": {
+    "review": "docs/implementation/reviews/U1-01_pre_review-1.json",
+    "review_sha256": "ed622b717122670029622f149c3cf192539b1fc089b163b90ea5bfb8ff684a46",
+    "verdict": "fail（2 code blocking + 1 record blocking）",
+    "reviewer_session": "session-39801f0a-6649-41a9-829c-9761c8871f5c（同一 Flash C 会话复审，未换审查者）",
+    "root_disposition": "docs/implementation/runtime/U1-01_root_findings_disposition.json（must_repair；CANCEL-RACE 假设已被反证撤回）",
+    "evidence_audit": "docs/implementation/runtime/U1-01_evidence_audit_adoption.json（B 审计=支持面非审批，其 required_evidence_delivery 三项逐项响应见本报告）"
+  },
+  "executor": {
+    "role": "实施A（原生DSH-pro live接替会话）",
+    "session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+    "actual_turn": 4,
+    "session_turn_history": "turn1=U1-00交接ack、turn2=U1-00整合报告rev3（U1-00已pass，字节不可回退）、turn3=U1-01首交付A3（CLOSED3，被C5技术预审fail）、turn4=本轮修复",
+    "authorship_note": "原A3交付归属=本会话turn3；本回合为同一接替者的定点修复轮；不覆盖他人修改",
+    "self_approval": false
+  },
+  "changed_files": [
+    {"path": "services/unified_dispatcher.py", "sha256": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73", "bytes": 26165, "kind": "revised_this_round", "change": "B1：新增模块内子类 _FutureTrackingWorker(CommerceWorker)（_pool_submit 覆写登记 per-task future+完成回调；冻结源零改动）；释放唯一信号=worker_future_done ∧ 持久EXECUTION_SETTLED；may_admit_next_reply/idle释放同接future信号；未启动/队列取消释放均附无在跑future证明；B2：_worker_handle构建+start+submit全程受保护，异常自动持久补偿（queued→interrupted+task_interrupted+掩码原因）并安全收回槽位；业务已启动则补偿让位（compensation_aborted台账，不误杀不双释放）；逐笔acquire/release对账"},
+    {"path": "services/unified_commerce_adapter.py", "sha256": "16237db3fcde7add4f5822bc12eb768c44ff297e567a97ad2f8c95fa0efd10f7", "bytes": 8526, "kind": "revised_this_round", "change": "wait_settled 增 poll_s 透传形参（两轮探针均误传该形参暴露的接口缺陷；行为不变）"},
+    {"path": "services/unified_tasks.py", "sha256": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a", "bytes": 10048, "kind": "unchanged_from_A3", "change": "零改动（与root封存快照一致实核）"},
+    {"path": "docs/implementation/U1-01/probes/probe_u1_01_core.py", "sha256": "c9d86f860347b31763e6a79bb9971f8b47417f79a40c0a320b893b9f6b3524b2", "bytes": 25202, "kind": "revised_this_round", "change": "保留原27项断言（T10按新接线调整为：不经wait_settled、仅get()轮询断言调度器自动持久补偿+INTERRUPTED_ON_STARTUP）；证据写 core_result.rev2.json（旧core_result.json原字节不动）"},
+    {"path": "docs/implementation/U1-01/probes/probe_u1_01_closure_control.py", "sha256": "aae698b9a25209a3154e8f2cae2fea3085883e476ccc3dcef219df25bf1e4977", "bytes": 16326, "kind": "new_this_round", "change": "C5反例定向回归11项：N1 B1负控/正控（_finish门控fixture子类与C5 probe1同方法）、N2 start失败、N3 _pool_submit确定性失败（C5 probe2同方法）、N4 补偿让位正控"},
+    {"path": "docs/implementation/U1-01/probes/probe_u1_01_real_two_conversations.py", "sha256": "1fcab9698d908073fbc9f198d41a035b0e549a45f15a2dd0fd1c72ccc35ffd14", "bytes": 11739, "kind": "new_this_round", "change": "真实两会话同支持问句探针：真实v3 Planner LLM+真实Doris SQL×2；各自独占store；同会话复用零新SQL；证据树持久保留+全树SHA manifest；调度线程关闭后才实算"},
+    {"path": "docs/implementation/U1-01/probes/probe_u1_01_real_bridge.py", "sha256": "2d9912e495a2179475d18faafd0bdfe4fce5fb2ddb0c29cfc6de1d23809beea4", "bytes": 9707, "kind": "unchanged_from_A3", "change": "零改动（turn3历史证据链保持）"},
+    {"path": "docs/implementation/U1-01/probes/evidence/core_result.rev2.json", "sha256": "f799a9df2a19fbbd4460af7723044b2928b5f4ff92aaab7f07113b4f413273fb", "bytes": 29083, "kind": "new_evidence", "summary": "27 checks 全过（0 failures）"},
+    {"path": "docs/implementation/U1-01/probes/evidence/closure_control_result.json", "sha256": "5aa488b4a3bf3aec886eaeb244683e458a1593d94c7a5accf1d9bf6772fbedf2", "bytes": 4211, "kind": "new_evidence", "summary": "11 checks 全过（0 failures）"},
+    {"path": "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/real_two_conversations_result.json", "sha256": "7eba36cba1874ed038513d2d533a6740e67523b3ea830ecdab293a6da99b336a", "bytes": null, "kind": "new_evidence", "summary": "7 checks 全过；内含 conversations 树逐文件SHA manifest（27文件）"},
+    {"path": "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_c03ea043f7c3800992c3601b86311d41/tasks/ct_f87a8378269748fd/report.json", "sha256": "de7b6788e30ab703a0517166877e3d55236ce2a320d6ea530804c51ac3634ad1", "bytes": null, "kind": "real_artifact", "summary": "会话A真实原Report（同树含report.md/plan/decision/checkpoint.sqlite/checkpoint_reopen.json与三库+links）"},
+    {"path": "docs/implementation/U1-01/probes/evidence/real_two_conversations/20261207T104820/conversations/conv_8bbd2e6647fbfaeb896378b21c1e6a11/tasks/ct_872a79049dbb4830/report.json", "sha256": "8beb173714b25e8cab3c7fdcdf8bf2f3da7895118c4c4506e9aa7110760361f5", "bytes": null, "kind": "real_artifact", "summary": "会话B真实原Report（树结构同上）"},
+    {"path": "docs/implementation/U1-01/probes/evidence/core_result.json", "sha256": "b342c5ae7c6b9a1ff662d02b81d41c1fd7af83376e2a85fd8adb252d87da5b59", "bytes": 26157, "kind": "unchanged_A3_evidence"},
+    {"path": "docs/implementation/U1-01/probes/evidence/real_bridge_result.json", "sha256": "626ae2bf5c353cf74758ef6d7bfc6cdc20dfcb1e6357739ed3f5663b7fca2a66", "bytes": 5034, "kind": "unchanged_A3_evidence"},
+    {"path": "docs/implementation/U1-01/probes/evidence/real_bridge_artifacts/ct_10420614167e4e4b_report.json", "sha256": "014a6ae7a66668650f5772b4574820b1e25f02ff1adf649747c0ef2502e250fe", "bytes": null, "kind": "unchanged_A3_evidence", "summary": "A3唯一留档可核真实执行（同目录 report.md/plan/decision 不变）"},
+    {"path": "docs/implementation/U1-01/execution_report.rev1.json", "sha256": "9f5996a2cb435ce9de150c4b5ca75b140134a06661d435866f79fa276f267abd", "bytes": null, "kind": "new_archive_copy", "summary": "A3原报告等字节归档（本回合复制建立）"},
+    {"path": "docs/implementation/U1-01/execution_report.rev1.md", "sha256": "456ca02d8013cebbad8aa9d9d96b0e6e9d4465a0f7ef9936f018c071d8c44cb7", "bytes": null, "kind": "new_archive_copy"},
+    {"path": "docs/implementation/U1-01/execution_report.json", "sha256": "SELF(当前报告path-only不自指；审查方实算)", "bytes": null, "kind": "current_report"},
+    {"path": "docs/implementation/U1-01/execution_report.md", "sha256": "SELF_PAIR(path-only不自指)", "bytes": null, "kind": "current_report"},
+    {"path": "docs/implementation/U1-01/execution_report.rev2.json", "sha256": "SELF_COPY(与当前报告等字节)", "bytes": null, "kind": "current_report_rev2_copy"},
+    {"path": "docs/implementation/U1-01/execution_report.rev2.md", "sha256": "SELF_COPY(与当前报告md等字节)", "bytes": null, "kind": "current_report_rev2_copy"}
+  ],
+  "commands": [
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-01/probes/probe_u1_01_core.py", "exit_code": 0, "checks": 27, "evidence": "probes/evidence/core_result.rev2.json", "note": "一次通过（rev2接线回归）"},
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-01/probes/probe_u1_01_closure_control.py", "exit_code": 0, "checks": 11, "evidence": "probes/evidence/closure_control_result.json", "iterations": "第1次 exit1（探针误传conv_id给 may_admit_next_reply——形参为space）；第2次 exit1（N1终态口径错：t2为clarify fixture应为awaiting；N3 hook在fixture完成后才raise——该运行实际证明了补偿让位路径，据此拆分：N3改用C5 probe2同法 _pool_submit 确定性失败、原场景保留为N4让位正控）；第3次 exit0 全过"},
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-01/probes/probe_u1_01_real_two_conversations.py", "exit_code": 0, "checks": 7, "evidence": "probes/evidence/real_two_conversations/20261207T104820/real_two_conversations_result.json", "iterations": "第1次 exit1（探针误传 poll_s 形参——adapter 无此形参导致等待即时失败，2个已派发任务被提前收场：探针缺陷非业务失败；部分证据目录已清理不冒充证据）；第2次 exit0 全过（第1次缺陷根因同步修复：adapter wait_settled 增 poll_s 透传）"},
+    {"cmd": "python -X utf8 ops/dsh/u1_gate.py baseline", "exit_code": 0, "when": "turn开始+收口各一次", "stdout": "{\"baseline\": \"pass\", \"protected_files\": 645}"},
+    {"cmd": "pwsh Get-FileHash 交付物/冻结件/审批件/cases逐一实算", "exit_code": 0, "result": "contract=7e4b8078…、commerce_worker/commerce_tasks/commerce_tx 与645封存一致、U1-00_review=edfee454…、pre_review-1=ed622b71…、adoption=1e506be2…、freeze_manifest=55def0f6… 全部无漂移"}
+  ],
+  "findings_disposition": [
+    {"id": "U1-01-PRE-B1", "status": "fixed", "fix": "收口信号=真实 per-task Worker future 完成（_FutureTrackingWorker 子类登记 future；覆盖冻结 _run_task 全程含 _finish 终态原子落库与 checkpoint 连接关闭、work item 出池）；PermitReleaseRule.may_release(state, worker_future_done) 唯一 predicate；may_admit_next_reply/idle worker 释放同接该信号，无第二套收口", "evidence": "closure_control_result.json N1（窗口：runner已返+awaiting持久+future pending → 不释放/槽位1/2不强占下一条admit=false；第二会话合法并发总占用恰2/2；开门后 execution_settled 释放+单次释放对账）"},
+    {"id": "U1-01-PRE-B2", "status": "fixed", "fix": "handle 构建/start 与 worker.submit 全程纳入调度器保护路径；异常自动持久补偿（queued→interrupted + task_interrupted 事件 + 掩码原因）并安全收回许可；submit/get 轮询直接见真实终态与错误原因（INTERRUPTED_ON_STARTUP），不依赖 wait_settled；handle创建异常不掉槽；业务已启动时补偿让位（防误杀/防双释放）", "evidence": "closure_control_result.json N2（start失败）/N3（_pool_submit 确定性失败：task_created+task_interrupted 事件齐、无业务执行）/N4（让位正控：execution_settled 释放+compensation_aborted 台账）；core_result.rev2.json T10（仅 get() 轮询断言）"},
+    {"id": "ROOT-U1-01-REPORT-SCHEMA", "status": "fixed", "fix": "本报告顶层 changed_files 完整列出全部实际新/改/未变交付源/探针/证据/当前报告，非报告文件填实SHA"},
+    {"id": "U1-01-PRE-N1/N2（非阻断）", "status": "answered_not_modified", "note": "冻结 commerce_tx.py 陈旧 docstring 未改（documentation-only）；CANCEL-RACE 假设已撤回，未加任何回退补丁，冻结取消语义零触碰"},
+    {"id": "U1-01-PRE-N3（非阻断）", "status": "respected", "note": "27项fixture断言按其实际覆盖范围声明；N1-N4/N6 留 U1-02；FactRef 全量守卫留 U1-04；多轮重启续接留 U1-03；本阶段不扩"}
+  ],
+  "regression_matrix": {
+    "kept_assertions": "core rev2 保留原全部27项断言（T1-T9原样、T10机制性调整见commands），27/27过",
+    "no_degradation": "FIFO/全局2/取消/两澄清回归/固定成对store/重启不重放/跨会话拒绝/事件库路径 全部复验通过（core_result.rev2.json）",
+    "old_evidence_preserved": "core_result.json、real_bridge_result.json、real_bridge_artifacts/* 原字节不动；C/B/root 证据零触碰"
+  },
+  "real_two_conversations": {
+    "question": "2018年6月经营情况如何？",
+    "conversation_A": "conv_c03ea043f7c3800992c3601b86311d41",
+    "conversation_B": "conv_8bbd2e6647fbfaeb896378b21c1e6a11",
+    "task_A": "ct_f87a8378269748fd",
+    "task_B": "ct_872a79049dbb4830",
+    "report_sha_A": "de7b6788e30ab703a0517166877e3d55236ce2a320d6ea530804c51ac3634ad1",
+    "report_sha_B": "8beb173714b25e8cab3c7fdcdf8bf2f3da7895118c4c4506e9aa7110760361f5",
+    "each_own_namespace": "tasks/events/links 三库均在各自 conversation/_system 下；result_ref 位于各自 conversation/tasks/<ct>/",
+    "reuse_zero_new_sql": {"A": "dedup_existing+事件/acquire数不变", "B": "同"},
+    "evidence_tree": "probes/evidence/real_two_conversations/20261207T104820/（27文件持久保留：Report JSON/MD、plan、decision、checkpoint.sqlite、checkpoint_reopen.json、任务/事件/links库；全树SHA manifest绑定于 result JSON；调度线程关闭后实算；无rmtree）"
+  },
+  "real_call_denominator": {
+    "turn3_A3_historical": {"attempts": 4, "business_successes": 3, "evidence_complete": 2, "label": "作者自报历史/不可独立复核（B审计与root采纳同口径）；不删除、不重建已删除旧证据；其中仅 ct_10420614167e4e4b 一条已留档可独立核（report_sha=014a6ae7…）；原临时 result_ref 悬空作为历史证据局限如实保留"},
+    "turn4_rev2_new_probe": {"real_graph_attempts": 2, "real_graph_succeeded": 2, "real_graph_failed": 0, "invalid_attempt_probe_defect": 1, "invalid_note": "真实两会话探针第1次因探针自身 poll_s 形参缺陷提前收场（2个已派发任务未完成即被进程终止）；部分证据目录已清理，不冒充证据；非业务失败"},
+    "reuse_submissions_zero_new_sql": 2,
+    "business_failures_this_round": 0,
+    "verifiable_preserved_real_executions_total": 3
+  },
+  "classification": {
+    "real": ["真实两会话执行×2（真实v3 Planner LLM+真实Doris SQL+真实Report，各自独立namespace）", "真实同会话复用×2（零新SQL实证）", "A3历史真实执行（留档可核1条）", "gate baseline 645件×2次", "全部SHA实算"],
+    "network": "真实调用了既有 LLM 服务与 Doris 服务——真实网络调用发生（如实声明）；未做网页 research；不以『内网』表述否认网络调用发生",
+    "fixture": ["core rev2 T1-T10 调度机制（脚本化runner/临时目录）", "closure N1-N4（_finish门控/_pool_submit爆炸/start失败均为显式进程内fixture，与C5 probe1/probe2同方法）"],
+    "historical_reuse": ["冻结 TaskStore/EventStore/AtomicStore/CommerceWorker/production_runner_v3/contract 零改动复用（实核一致）", "U1-00 全部已批字节"],
+    "not_called": ["knowledge/research能力（U1-02+）", "Supervisor/预算（U1-02）", "统一API/WS（U1-05）", "网页research（全阶段未做）", "正式48例（未执行）"]
+  },
+  "acceptance_gate_status": {
+    "meaning_note": "以下为本回合核验事实记录，供同一 Flash C 复审裁决；不是阶段审批，不含任何自我pass宣称。",
+    "真实桥接": "pass（两会话真实LLM+SQL全链 succeeded；复用零新SQL）",
+    "ID可追溯": "pass（五类ID映射+归属守卫；两任务各自归属自己的conversation/Report/SHA）",
+    "全局并发FIFO去重隔离": "pass（core rev2 27 checks + closure 11 checks；无退化）",
+    "真实收口语义": "pass（future完成∧持久EXECUTION_SETTLED 双条件；负控/正控/让位路径全覆盖）",
+    "无绕开持久层": "pass（全部执行经 create_or_reuse→dispatcher→worker.submit；补偿走持久事件）",
+    "提交/失败持久可见": "pass（不依赖wait_settled：get()轮询见interrupted+错误码）"
+  },
+  "constraints_respected": {
+    "no_git_commit_push": true,
+    "no_dependency_or_global_config_change": true,
+    "no_service_restart_or_stop": true,
+    "no_frozen_source_or_645_or_cases_or_review_or_ledger_edit": true,
+    "u1_00_bytes_irreversible": true,
+    "cancel_race_hypothesis_not_patched": true,
+    "no_secrets_or_private_analysis_output": true,
+    "no_rollback_of_others": true,
+    "no_advance_to_U1_02": true,
+    "evidence_tree_preserved_no_rmtree": true
+  },
+  "unfinished_and_next": [
+    "同一 Flash C 会话复审（继承fail上下文；本轮不自审）",
+    "U1-02：Supervisor+三能力+预算/ToolPolicy生产接线（N1-N4/N6/R2-N7）",
+    "U1-03：多轮澄清续接与completed上下文重启；U1-04：FactRef全量守卫；U1-05/06：API/WS与页面；U1-07：48例对照冻结集"
+  ],
+  "ready_for_review": true,
+  "ready_for_review_note": "两项code blocking与一项record gap均已修复并附定向证据；全阶段门槛核验事实齐备；该状态仅为『可送同一独立审查』，不构成任何审查结论；不含任何需正式审批才能成立的自我pass",
+  "report_written_at_local": "2026-12-07T10:50:00+08:00",
+  "report_written_at_utc": "2026-12-07T02:50:00Z"
+}

@@ -1,0 +1,30 @@
+{
+  "record_type": "root readonly pre-final audit findings, not formal approval or executed exploit",
+  "at_utc": "2026-12-11T00:58:57.996067+00:00",
+  "historical_source_provenance": {
+    "runs": [
+      "formal_20261211T002446",
+      "formal_20261211T005625",
+      "formal_20261211T011804"
+    ],
+    "finding": "run manifests and stage2707 manifest do not bind per-run runtime/specialists/registry SHA and separate source archives; only one B24 end-state source copy found in inspected project paths",
+    "existing_final_snapshot": "docs/implementation/runtime/U2-04_pre_B25_source_snapshot/manifest.json",
+    "snapshot_file_count": 28,
+    "snapshot_byte_mismatches": 0,
+    "scope_limitation": "did not inspect private DSH directories or all possible backups; do not claim no archive exists anywhere; cannot backfill end-state as earlier exact source",
+    "required_current_fix": "before final full48, independent immutable source archive + manifest SHA bound to unique actual run, start/end source hash equality"
+  },
+  "mixed_source_trust": {
+    "finding": "runtime parses every parent ToolMessage JSON and accepts capability=web_research_agent/ok:true without task tool_call_id target correlation",
+    "real_current_producer_path": "knowledge single-shot returns raw model AIMessage content; installed deepagents forwards it to parent ToolMessage with knowledge task ID; JSON with forged Research envelope can reach acceptance conditional on such model output",
+    "status": "static reachable path, no executed reproduction yet",
+    "paths": [
+      "services/unified_runtime.py",
+      "agent/unified/specialists.py",
+      "agent/unified/supervisor.py",
+      ".venv/Lib/site-packages/deepagents/middleware/subagents.py"
+    ],
+    "required_minimal_fix": "inside alreadyauthorized runtime: correlate actual parent task tool_call_id target to web_research_agent before trusting sources/delivered/research numeric whitelist; reject wrong/missing target metadata; no arbitrary text parsed as verifiedsource",
+    "scope": "fulfills existing NF1 actual-child-metadata requirement; no new generic security framework or extra model/network calls"
+  }
+}

@@ -1,0 +1,11 @@
+你是同一原生 DSH-pro。DV-03 修订已由原 Flash actual13 pass、root签收。接续 DV-04，只完成剩余三个正式切换前提的真实组合联调：M4 corpus/index/KB 发布器绑定、D06 journal 与现有客户端兼容、可执行命令入口和目标/路径守卫。本阶段不执行实际生产切换。先读用户精简约定、DV-03 revision2 报告/独立审批及 root当前台账，避免重做已核的装载、基线与完整48例。
+
+当前已批准候选 commerce_dw_cand_g514423729791，dv=514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0。其 manifest/sidecar/数据与 DV-02 实现保持不变。M4 实际800文本/索引，核心KB28文档。旧活动版本 b1bc516f…、物理 gb1bc516f5a49_r01。
+
+1. 在写任何代码前核对实际发布器/客户端接口和身份公式。给出完整的物料绑定图，包含 corpus/index 的 pointer、gate、journal、manifest/identity/binding_sha、text与doc/chunk ID映射以及 KB gate/manifest 与 d07/m4 v1/v2 注册表。不可仅改 d6 字段却保留与公式矛盾的旧 index identity/hash。内容相同可按全量内容SHA和ID映射复用索引，实际派生发布要有新的合法epoch/seq与完整验证证据。无需重复embedding。对真实知识查询/评论检索验证版本与可读性，用已有服务只读接口，区分实际检索、SQL读取和受控测试，不用800条COUNT替代全部检索验证。
+2. 闭合 journal 兼容。读取 etl/d06_release.read_release_state、services/doris_client.snapshot_versions 及 M4/KB 读门的实际要求。在隔离状态目录用与生产相同的文件名和完整结构，对发布、中断、恢复、回退做组合演练，证明现有客户端能识别合法released/rolled_back并拒绝半切换/混版本/ABA。不要假设仅有state字段就兼容。原生产状态、旧journal、registry不改写，必要新增适配模块。CLI提供具体 publish/status/recover/rollback/preflight 命令，默认只读预检，写入需显式execute且目标、活动版本、计划hash和文件范围精确校验；演练与生产的命名空间/路径误用在执行前拒绝。
+3. 实际演练环境新建且只使用 commerce_dw_dv04_rehearsal，先确认未占用再建立阶段所有权。视图/元数据复制只能写该库，状态/备份/派生文件只能写 docs/implementation/DV-04/** 与 Temp/dv_author/DV-04/**。禁止复用 DV-03/rehearsal 工作状态，禁止任何未限定库的DDL。每条DDL在执行前校验解析得到的目标库，连接默认库是辅助手段。保留上次生产误写的事故原件及恢复收据，针对不带库名/指主库/多语句/错误namespace的控制要实测拒绝。原 commerce_dw、所有已存在物理候选库、旧RAG dataset 和活动文件均不得写。需要新的RAG dataset时仅可建立自有新对象，旧对象保持原样。
+4. 源码权限：以新增适配模块为主；本任务末尾仅授权演进已归档的 release_ext.py 和 test_dv03_release_ext.py 两文件，其旧字节及独立审批已归档。其它既有已签源码/SQL/报告不改。若确需演进其它现有文件，列出具体原因和最小范围，完成独立可做部分后按真实阻断报告，勿静默改动或猴补全局。原失败审批和历史快照保留。
+5. 冻结本轮源后完成一次真实组合：旧态可读→门关→发布新绑定→现有读门协议+八指标/评论检索/KB口径读取→中途故障与重启恢复→回退并验证旧态。给出生产将实际变更的精确文件、SQL对象、旧字节+hash备份、预期新值、切换与回退命令和开门条件。核对这些活动文件在旧保护/审批清单中的位置，供 root 在实际切换前登记新版本与历史见证，禁止为通过旧门禁改签原记录。一次整合通过即可，局部修复只复验受影响部分，最终集成发布候选再跑完整48例。
+
+交付 docs/implementation/DV-04/execution_report.json/.md、evidence_manifest.json、命令/日志/SQL/实际版本与hash、全部待激活对象清单和未决阻断。报告含producer_session、actual_turn（预期22）、ready_for_review、blocking_findings。原文说明复用哪些证据、本轮真正执行哪些验证。清单最后生成并逐项核验，排除root动态协调文件。完工停写，交同一Flash独立审批。只有三个前提均闭合、独立审批与root签收后，下一阶段才执行实际切换。

@@ -1,0 +1,220 @@
+{
+  "stage": "APP514-RO-EXEC",
+  "verdict": "fail",
+  "verified_at": "2026-12-15T09:07:43+08:00",
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "producer_actual_closed_turn": 9,
+  "producer_native_model": {
+    "provider": "yijing",
+    "model": "glm-5.4"
+  },
+  "reviewer_session": "session-3e229c1a-c0bf-4d73-8565-145bd3d6c726",
+  "reviewer_actual_closed_turn": 7,
+  "reviewer_native_model": {
+    "provider": "yijing",
+    "model": "glm-5.3-flash"
+  },
+  "reviewer_tier": "flash",
+  "review": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_roexec_review_v1\\review.json",
+  "review_sha256": "c5dd353ae8c6ab83cc02dfebd96420176f6ad794b1338b8c89999b6c75210b12",
+  "stopped_manifest": "docs/implementation/runtime/APP514_RO_EXEC_stopped_manifest_r2.json",
+  "stopped_manifest_sha256": "9e49367e0f3e4ea1149b918d95d8eff7d816e313c3582524e182004b67a2dab2",
+  "verified_stopped_files": 20,
+  "verified_immutable_witnesses": 35,
+  "verified_direct_fingerprints": 60,
+  "root_header_bound_fingerprints": [],
+  "independent_checks": [
+    {
+      "id": "frozen_docs_6_exact_bytes",
+      "ok": true
+    },
+    {
+      "id": "initial_journal_chain",
+      "ok": true,
+      "note": "29 entries: RUN_START -> exactly 1 CREATE_USER EXECUTED ok -> readback already showing the two builtin catalog db-privs BEFORE any grant -> 10x GRANT SELECT_PRIV INTENT/EXECUTED pairs (root-normalized spelling) -> seq3 ROOT_READBACK -> STOP SHOW_GRANTS_SHAPE_DATABASEPRIVS_NOT_ALLOWED (old empty-DatabasePrivs rule); journal SHA d05002b6... == decision evidence == verify-ACL initial_journal_sha256"
+    },
+    {
+      "id": "no_second_create_or_grant_replay",
+      "ok": true,
+      "note": "verification journal (95 entries, 3 rounds): readonly identity/readback/query20/provider only; the ONLY GRANT probe was the expected-denied self-same-SELECT (access denied need all [Grant_priv, Select_priv]); no second CREATE; no 10-table grant replay"
+    },
+    {
+      "id": "root_syntax_normalization_record",
+      "ok": true,
+      "note": "APP514_RO_EXEC_syntax_normalization.json SHA 334e1d9b... : root exact operational normalization GRANT SELECT -> SELECT_PRIV per installed doris commit 917b20be838 AccessPrivilege.java (source sha f9e80d12...) + official 4.x GRANT-TO docs; original plan wording not rewritten; executor executed execution_actions only"
+    },
+    {
+      "id": "builtin_catalog_decision",
+      "ok": true,
+      "note": "decision allows EXACTLY internal.information_schema:Select_priv + internal.mysql:Select_priv (present at CREATE before any grant, same as legacy commerce_app/m4_app); forbids any other dbpriv; evidence files SHA-bound"
+    },
+    {
+      "id": "partial_report_facts_not_rewritten",
+      "ok": true,
+      "note": "partial stopped manifest (694f20c8...) entries all preserved; initial partial report real_positives=0/profile-unwritten stands; r1 review artifacts intact"
+    },
+    {
+      "id": "live_public_status_pending_profile",
+      "ok": true,
+      "note": "runtime public_status(expected_plan_sha256=f92a5562...) over the REAL pending private profile -> ready (expected mandatory binding intact)"
+    },
+    {
+      "id": "live_newuser_identity",
+      "ok": true,
+      "note": "THIS ROUND own connection via runtime factory + pending profile: CURRENT_USER()/USER() == 'commerce_dev514_ro'@'172.20.0.1' (network endpoint loopback 127.0.0.1:9030; not a root-factory masquerade)"
+    },
+    {
+      "id": "live_show_grants_per_root_rule",
+      "ok": true,
+      "note": "TablePrivs exactly the 10 approved objects x Select_priv; DatabasePrivs EXACTLY internal.information_schema + internal.mysql x Select_priv (root decision honored; old empty-DatabasePrivs check NOT reused); GlobalPrivs None; Catalog/Resource None; WorkloadGroupPrivs normal:Usage_priv (allowed); ColPrivs/Roles empty; Password column present in server shape but never read"
+    },
+    {
+      "id": "live_numeric20_newuser",
+      "ok": true,
+      "note": "20/20 metrics executed by the NEW account this round (default groups, 2018-06): rows == signed probe (row0 + sql_sha256 equal); M11 65 rows denominator 856077.86; M18 4 payment rows; M19 8 rows theme_share sum 1.0683453237410072 == signed; M19 coverage scalar 278/2672/0.10404191616766467 in coverage key (another report line, not a new signed re-measure)"
+    },
+    {
+      "id": "live_provider800_newuser",
+      "ok": true,
+      "note": "executor injected with NEW account connection: 800 rows x 16 cols; index b80e9cc0.../corpus 9b660bc6... versions match; aggregate eb975c0f... reproduced with the same canonical formula (fixed SQL, row_cap/timeout defaults; aggregate only, no comment text)"
+    },
+    {
+      "id": "denial_write_evidence_chain",
+      "ok": true,
+      "note": "5 probes each issued after CURRENT_USER+SHOW GRANTS precondition: INSERT -> LOAD command denied (permission, per root errCode-2 classification); UPDATE -> non-permission (DUPLICATE-KEY model limitation, unusable as write-proof); DELETE WHERE 1=0 -> UNEXPECTED_SUCCESS noop_rows=0; CREATE probe table -> access denied (CREATE priv); GRANT self-same-SELECT -> access denied (needs Grant_priv) - the only GRANT probe, not a replay; post_state noop_rows=0 probe_tables=[]"
+    },
+    {
+      "id": "probe_table_absent_now",
+      "ok": true,
+      "note": "SELECT on __app514_acl_probe_acl_7b03212bbfb6 -> table does not exist (author DDL probe truly denied); business rows unchanged (20/20 + 800 rows equal signed)"
+    },
+    {
+      "id": "runtime_refusals_still_hold",
+      "ok": true,
+      "note": "expected_plan_sha256 mandatory (missing/illegal -> EXPECTED_PLAN_SHA_REQUIRED/INVALID); no .env/root fallback; old-profile/sha-mismatch refusals unchanged from r1 code (frozen sources byte-equal: connector/planner/tests in r2 exec manifest witnesses)"
+    },
+    {
+      "id": "final_integrity_68_unchanged",
+      "ok": true,
+      "note": "exec r2 20+35 + partial manifest 13 entries + r1 review.json all byte-unchanged"
+    }
+  ],
+  "independent_blocking_findings": [
+    {
+      "id": "BLK-1",
+      "title": "DELETE WHERE 1=0 unexpectedly succeeds on the SELECT-only account (G4 blocker)",
+      "detail": "Author probe (after CURRENT_USER+SHOW GRANTS precondition) returned success with noop_rows=0 and zero business impact; Doris semantics for DELETE-without-affecting-rows on SELECT-only accounts must be ruled by root (server metadata/official docs) before G4. Until ruled, the write-probe matrix cannot pass and the final profile must remain withheld. Machine-checkable: root ruling recorded + (if ruled acceptable) probe re-run under the new exact grant, or (if ruled violation) privilege model escalation to Doris.",
+      "evidence": "report negative_probes[delete_zero_rows]; verification_journal entries 88-90"
+    },
+    {
+      "id": "BLK-2",
+      "title": "UPDATE probe is not permission evidence (needs root-specified UNIQUE-KEY probe)",
+      "detail": "UPDATE hit 'Only unique table could be updated.' (Doris DUPLICATE-KEY model limitation) — cannot prove/deny UPDATE privilege. Root must specify the probe table/key form; until then the write matrix is incomplete.",
+      "evidence": "report what_root_must_decide[1]; verification_journal entries 86-87"
+    },
+    {
+      "id": "BLK-3",
+      "title": "final application profile intentionally withheld (only pending private retained)",
+      "detail": "profile_state.final_profile_written=false, pending retained with ACL SYSTEM+current-user-Full non-inherited; runtime public_status on the FINAL path is N/A. This is correct behavior under an unclosed G4, but it means the app is not wired: real_application_profile_written must stay false until BLK-1/BLK-2 resolve and every positive/negative check passes.",
+      "evidence": "report profile_state; verify ACL private_final_write_only_after_every_positive_negative_check"
+    }
+  ],
+  "independent_non_blocking_findings": [
+    {
+      "id": "NB-1",
+      "title": "old ops.check_grant_shape empty-DatabasePrivs rule is obsolete for Doris 4.1.5",
+      "detail": "Server auto-grants the two builtin catalog db-privs to every normal account; root decision now defines the exact two-entry rule and the in-memory verifier implements it. The frozen ops source still contains the old rule (frozen; source fix deferred to a later product revision) — do not reuse ops.check_grant_shape against this account.",
+      "evidence": "report pending_tool_followups; results/03_root_docs_chain.json"
+    },
+    {
+      "id": "NB-2",
+      "title": "original plan wording (GRANT SELECT / empty DatabasePrivs) did not cover the executed reality",
+      "detail": "root normalized the spelling per installed AccessPrivilege + official docs into execution_actions (SELECT_PRIV); object set/identity host unchanged; plan semantics-policy intact. Actual SQL is NOT byte-identical to the original plan statements and must not be described as such.",
+      "evidence": "results/03_root_docs_chain.json initial_grant_execution_actions_head + syntax normalization file (334e1d9b...)"
+    },
+    {
+      "id": "NB-3",
+      "title": "verification journal not SHA-pinned inside the verify ACL",
+      "detail": "verify ACL pins initial journal (d05002b6...) and the decision/post-stop evidence, but the 95-entry verification journal is only pinned via the r2 stopped manifest (frozen file list). Acceptable chain; noting the asymmetry.",
+      "evidence": "results/03_root_docs_chain.json verification_journal_matches_acl=false + exec r2 manifest file list"
+    },
+    {
+      "id": "NB-4",
+      "title": "post-execution world state breaks one author planner test (expected, not a regression)",
+      "detail": "tests.test_readonly_514_plan.test_cli_plan_writes_only_to_out_dir_and_no_secrets now fails deterministically: its plan path calls inspect() via the root factory against the LIVE server and select_user_name raises NEW_USER_ALREADY_EXISTS because commerce_dev514_ro was genuinely created in run acl_7b03212bbfb6. 19/20 author tests pass; the failing one documents the executed world state (account exists) and needs a fixture-level skip/stub in a future product revision. Not a code regression introduced by the EXEC revision.",
+      "evidence": "results/06_author_tests.json (run=15, errors=1) + live error NEW_USER_ALREADY_EXISTS"
+    }
+  ],
+  "limitations": [
+    "本轮未执行任何写语句/DDL/GRANT（连负向探针也不重发）；全部写证据来自作者 journal 与当前 SHOW GRANTS/表存在性只读对照。",
+    "DELETE/UPDATE 两探针的语义裁决权在 root（BLK-1/BLK-2）；在裁决前不得把未实测新账号当 positive，final profile 保持 withheld。",
+    "私有 pending profile 仅经已签 runtime 工厂内部读取：不输出/复制/哈希其内容；SHOW GRANTS 的 Password/Roles 列未读入任何 artifact；本评审 fingerprint 不含私有 profile 或其哈希。",
+    "numeric20/800 为新账号真实读取；与已签 probe/首审冻结值逐项相等（Decimal 字符串/NULL/多行/M19 coverage 另报保持）；9CSV/5391/48 未重扫。",
+    "通过=G4 仍 fail：本轮组件证据全绿但写探针矩阵未闭（BLK-1/2）+ final profile 未写（BLK-3）；G4 若闭合也仅限本实际账号/计划/10 对象，不是默认入口或真实 KB 发布。",
+    "作者 planner CLI-plan 测试在执行后世界状态（账号已存在）下确定性失败（NEW_USER_ALREADY_EXISTS）——预期、非回归；已记 NB-4。"
+  ],
+  "local_default_metric_coverage": "8/20",
+  "default_chat20_implemented": false,
+  "runtime_compatibility_approved": false,
+  "local_release_approved": false,
+  "full_project_complete": false,
+  "kb_published": false,
+  "approval_scope": "independent confirmation of failed negative probes only; no account readiness approval",
+  "G4_closed": false,
+  "real_application_profile_written": false,
+  "app_readonly_user_created": true,
+  "producer_stop_proof": "Frozen by root after public closed turn9; separate read-only diagnosis turn10 may run without changing frozen bytes.",
+  "execution_grant": "docs/implementation/runtime/APP514_RO_VERIFY_grant_acl_7b03212bbfb6.json",
+  "execution_grant_sha256": "23b1d26d9ecd2d47282cfb1c176dcacc6a8386105c408629eb713e34bae39cc8",
+  "next": "Retain pending credentials and exact10SELECT; research installed auth/optimizer path and independently approve replacement probe before any write test. No ACL replay.",
+  "archived_byte_identical_review_files": {
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/review.json": "c5dd353ae8c6ab83cc02dfebd96420176f6ad794b1338b8c89999b6c75210b12",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/review.md": "e52c19ddd67a17de863db90a99f2e6b49c801cc1db2394ca440fb2bf3558013f",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/review_fingerprints.json": "fa79b4c2c0356918692707a48c005ccf9069dbd853886ec3adae8a8c43f13661",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/results/01_frozen_docs.json": "2c3d29aaf29d2922059b04099559a343f6ba770a88c9e5854980655842207c9f",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/results/02_journal_chain.json": "9d8b640e5c6f555ec8c6f0fef23550a697bcdbb22bb63fb97756769951300fe5",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/results/03_root_docs_chain.json": "31a03d71a9ed77a9313ccadcb23ac466cb069d3048ea3e9c6e004e538943dca7",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/results/04_live_newuser_verify.json": "48b8c62024a682ddb5c045107694c42fb4746ff509360e8f18342cc54555864a",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/results/05b_workload_columns.json": "3e27aad594441f04002ed804ee9d9fb3d1b270d41c49010b530f6725757052ce",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/results/06_author_tests.json": "a6f4dec90714405289f79b106e8e541bdad8c27c1e523ee2244e4cd3965c8f0b",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/results/06_final_integrity.json": "5555ebfd6f3886c394efde828e55ede80f6271eea063c4af4cf870fe8b9a4f22",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/results/dbg_err.txt": "5d4424d95d183af67d77af9b8778d200f75e4b3dee9a9693aa21ec5df5fb19dd",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/results/dbg_out.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/results/provider_source_dump.txt": "d3b90b186c3d60b50dd4a109af595f65fcdd04f7347dfc7f43c47d3c9c149ebd",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/01_frozen_docs.py": "a7a2579508be2336940c165d0f1aaaea8feefac1d899194af28e59e0ac471ada",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/02_journal_chain.py": "e821c713840b363255c4f4233b63366c5002c83d4d13b0419fc2f44b110b7eb9",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/03_root_docs_chain.py": "e23335a01b07dc87e5aca86db4de8ceaf9e156b5d7a033a6642a2328dc7f0858",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/04_live_newuser_verify.py": "946683d65a5a69bbb602c545f635c3fe067cdafc354501793e1f926f55be902c",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/05_workload_check.py": "3ac95cc7d3a49b4134e5e48612b092c248e3c201082d3caba852563d33522d0f",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/06b_run_author_tests.py": "de33cd34f5a489980762bcdd76fde8ef0a19f347b95c17336dbb155dcc49d85f",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/06_final_integrity.py": "92608d530880f9c2d5ecdab03426531ddd6b49c3c532e3a78fe8c5d2597e45ab",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/08_build_review.py": "0a4937b17d516ad59baaee025934bdee7fd86da5a672dae3c0f8910bcfabbefa",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/08_dbg_probe.py": "b852ae1e895c2cebf9ff09379d7b3407c7fe35866d1b71e0f28fd3aba10d0413",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/09_fix_transient.py": "1991af231afbfe9a8d7bf72b133b34124059d56a72012f1afdacacd32451dc3c",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/10_add_nb4.py": "b0c1b951a6204f447edb62a4c7eb9ad712b42b265fba60b54e678901dbed8284",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/mini_tuple.py": "b49923a8cb7a0ae69c476d0f428164600cef87f4226880b2e5bb345899f3834b",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/run_exec_build.py": "4f92fa6d43b952c57696bed78bfe7e8f1306846d025ff08ca2c8ca093ddb857d",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_dbg08.py": "0f799dfc41e291ea1b782ecd56552772a6f9d14ae6343f4e20e1929c8d2b6787",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_dbg08b.py": "673ac859b15234caf077f528b2154e24ba82d419fdab70cd93baf0456d2cc266",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_dbg08c.py": "e355b30a4606fb61635113a690e9a17b5298d881e45838509d31570f80be30b6",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_dbg08d.py": "f5c25bee8b5894cff201f8a02b765764edae898bd6de442e6e7d999f29e4d21f",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_dbg08e.py": "3e6defbe0e9edbc0f437e46260ecc1a5aa330fc827a3570c651a1712d294a969",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_dbg08f.py": "91488884e9a2bf60265312f6d85b658f01e60a87cca9a705c4992044b4bdeb32",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_dbg08g.py": "8a9a5cfcd1d31a31fddb156e2c6de72b7dd7437bedcef33599ea7817d673435c",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_p04.py": "0b11590640273cd1236d7b2c05dd55c383e3d1137e3ca668c630c8fc9e67f040",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_p04b.py": "d232821de99378af279bae13a8b82abb08a35f7f50b9eb3e96d72aa87619baed",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_p08.py": "24e2459427719249a286386cd150b5ac13746edcb8ece70cb2627d8eb517abe7",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_p08b.py": "ec4e296ca6ac7ee2b865a8c33e1c5a84c23c43e93efceef47bbcc4d29eb7bdfb",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_p08c.py": "e72bd8cacdf26707915923501023ec9e84bec1882484d3aed6b4c6bb838358b4",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_p08e.py": "b7d2dd54a6b7761efce1b472b50c4e1c93b8b8d3fbf78af5053e6bd11660e618",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_p08f.py": "11a5ad57e98758b5cfbdb54fd4959dbabd92b5ab3b1407f7c73da481e25277f1",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_p08g.py": "3317f48dea6f76e756bdb77f0ca149bd741dacc3a1ba330d31bdd64b11c6c0a0",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_p08h.py": "9c6635952e2478104379b6b500ca8f2213d918b673a96530bf50e62329d2a0b2",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_p08i.py": "0e365bb1dc08867beb1dbeaa0bbb6e6887945c55d88c6744f69d3c83a29e60da",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_p08j.py": "a15e8842d62afed5168aeef705608d73eacc9629ce26ddb31b5a2a5422fc5129",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/scripts/_p08k.py": "dd83e2b15ca48d7ae9e2b91f815f4a50bcff82b4c1db2c2af9240c69d32a4eba",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/f/rt/docs/implementation/APP514-RO-PLAN/revision2/plan.json": "eefb968294443bb62a99c9eb67e5a1f41375182801d8248c8fe52133ff088099",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/f/rt/docs/implementation/APP514-RO-PLAN/revision2/planned_statements.sql": "0b8275b285a24186383c8b5a05e259f558e4efd3877845c1c1f5efb399151d16",
+    "docs/implementation/APP514-RO-EXEC/independent_review_failed_r2/f/rt/ops/doris/prepare_readonly_514.py": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de"
+  }
+}

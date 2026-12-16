@@ -1,0 +1,325 @@
+--- r1_archived/services/analysis_surface.py
++++ r2/services/analysis_surface.py
+@@ -33,13 +33,14 @@
+ (order_id, category) 粒度预聚合 —— 等价性在运行时用独立总额与粒度检查**证明**，不成立则拒绝，绝不冒称 M01。
+ 
+-M6-B2（revision1；B1 五工具行为与归档旧字节保持不变）新增三工具，同一 analysis_surface_v1 契约、同一工厂/守卫链：
+-  logistics_compare  §11.5 late/on_time × D04 代表评分差评率：已签视图 m4_v_order_scope.late_group（m13_eligible 日期有效性规则）；
++M6-B2（revision2；B1 五工具行为与归档旧字节保持不变；sales_decomp 规则与 SQL 不变）同一 analysis_surface_v1 契约、同一工厂/守卫链：
++  logistics_compare  §11.5 late/on_time × 代表评分差评率（rule_version analysis_rules_v2）：组维度取自已签视图 m4_v_order_scope（late_group /
++                     m13_eligible），**评分一律按 review_event_v1**：评论事件可观察 iff creation 与 answer 均已知、creation<=answer、两者均严格 < as_of 00:00:00
++                     （问卷创建时间不是评分已知时间）；资格过滤**先于**已签 D04 排序（score_valid=1、非空 answer 优先、answer DESC、review_key DESC），
++                     早的合格 answer 不会被晚的未来 answer 遮住；未知/矛盾/未来事件显式计数；视图的全历史评分字段不再读取。
+                      每组全组订单数 + rated/unrated 分列；Wilson 95% 单组区间；差值（百分点）；任一组 rated<30 → exploratory；非因果。
+-  anomaly_scan        各家族（订单/明细/支付/评价/州/品类）**独立按月聚合**后按月键合并；基线 = [start, as_of) 内完整自然月且严格早于
+-                     目标月（不足 3 → baseline_unavailable）；规则 robust_z_mad_v1（版本化）；MAD==0 → 不可判定；目标月订单<30 → exploratory；
+-                     候选解释只引用可观察协变量（同规则同基线），非因果；不编造成本/退款/敞口。
+-  sales_decomp        两期非重叠顺序 (category, translated_flag) 价量顺序拆解 sequential_volume_price_v1（未舍入 Decimal）：
+-                     volume=(Qb−Qa)·Pa，price=Qb·(Pb−Pa)，residual=Δ−(volume+price)；两期总额独立对账；零/新/失/未知类与 translated_flag 显式；
+-                     category 键按桥表**原样**输出，绝不冒称英文名。
++  anomaly_scan        各家族（订单维度/代表评分/评论事件/明细/支付/州/品类）**独立按月聚合**后按月键合并；基线 = [start, as_of) 内完整自然月且严格早于
++                     目标月（不足 3 → baseline_unavailable）；规则 robust_z_mad_v2（None 安全：每指标有效基线 <3 → 不可判定，不进候选解释；MAD==0 → 不可判定）；
++                     目标月订单<30 → exploratory；评论派生量同 review_event_v1；候选解释只引用可观察协变量，非因果；不编造成本/退款/敞口。
++  sales_decomp        两期非重叠顺序 (category, translated_flag) 价量顺序拆解 sequential_volume_price_v1（未舍入 Decimal）：revision2 未改（SQL 只读）。
+   观察截止同 B1：order_delivered_customer_date < as_of 00:00:00（真实 TIMESTAMP 半开）；as_of 是观察时间，与 DV 分开。
+   对象仍在 f92 十对象内（追加 m4_v_order_scope / dwd_fact_payment / dwd_fact_review）；无 dim_category/dim_seller/geo。
+@@ -65,4 +66,6 @@
+ CONTRACT = "analysis_surface_v1"
+ RULE_VERSION = "analysis_rules_v1"
++# M6-B2 revision2：评论事件可观察规则改变的工具单独版本化为 analysis_rules_v2；B1 五工具与 sales_decomp 含义不变（v1）
++RULE_VERSION_BY_TOOL = {"logistics_compare": "analysis_rules_v2", "anomaly_scan": "analysis_rules_v2"}
+ SURFACE_VERSION = "analysis_surface@1"
+ STAGE = "M6-B1"
+@@ -111,7 +114,17 @@
+ ANOMALY_MIN_BASELINE = 3                        # 可用基线月不足 → baseline_unavailable（显式）
+ ANOMALY_K = ("2.0", "2.5", "3.0")
+-ANOMALY_RULE = {"method": "robust_z_mad_v1", "scale": "1.4826 * MAD", "threshold": "k * 1.4826 * MAD(baseline)",
++ANOMALY_RULE = {"method": "robust_z_mad_v2", "scale": "1.4826 * MAD", "threshold": "k * 1.4826 * MAD(baseline)",
+                 "anomaly": "|x - median(baseline)| > threshold", "degenerate": "MAD == 0 (constant/zero baseline) -> anomaly undeterminable (null)",
+-                "low_sample": "target-month delivered orders < 30 -> exploratory flag (result still computed)", "min_target_orders": 30}
++                "baseline_none": "None (undefined) baseline values are dropped before median/MAD; effective baseline_n_valid exposed; < 3 valid -> baseline_unavailable (anomaly null, excluded from explanations)",
++                "low_sample": "target-month delivered orders < 30 -> exploratory flag (result still computed)", "min_target_orders": 30,
++                "v1_to_v2": "v1 raised TypeError on None baseline values; v2 is None-safe and requires >= 3 VALID baseline observations per metric"}
++# M6-B2 revision2（独审 B-1 / root 时间可观察 hold）：评论事件可观察规则（物流与异常一致）
++REVIEW_EVENT_POLICY = {"version": "review_event_v1",
++                       "observed_iff": "review_creation_date AND review_answer_timestamp both known AND creation <= answer AND both strictly < as_of 00:00:00",
++                       "known_time": "the score/comment is observed at the RESPONSE (answer) event time; questionnaire creation time alone is NOT a known time for the score",
++                       "exclusions": ["unknown_timestamp (creation or answer NULL)", "date_contradiction (creation > answer)", "future_event (creation or answer on/after as_of)"],
++                       "no_fallback": "no fallback invents a known response time; excluded events are counted, never silently dropped",
++                       "ordering": "eligibility applied BEFORE the signed D04 ordering (score_valid=1, nonnull-answer priority, answer DESC, review_key DESC); an earlier eligible answer survives a later ineligible future answer",
++                       "view_usage": "m4_v_order_scope used only for order/logistics dimensions; its whole-history score fields are never read as an as_of rating source"}
+ SALES_DECOMP_RULE = {"method": "sequential_volume_price_v1",
+                      "order": "volume first at base-period average price, then price at current-period quantity",
+@@ -568,13 +581,16 @@
+ 
+ def robust_rule(target, baseline: list, k: str):
+-    """robust_z_mad_v1：median b、MAD m=median(|x-b|)、scale=1.4826·m、threshold=k·scale；
+-    anomaly iff |target-b| > threshold；m==0 → 常量/零基线 → anomaly=None（不可判定）；空基线 → unavailable。Decimal 精确。"""
+-    if not baseline:
+-        return {"status": "baseline_unavailable", "anomaly": None}
+-    b = _median(baseline)
+-    mad = _median([abs(x - b) for x in baseline])
++    """robust_z_mad_v2：None（未定义）基线值先剔除再求 median b、MAD m=median(|x-b|)、scale=1.4826·m、threshold=k·scale；
++    anomaly iff |target-b| > threshold。有效基线数 < ANOMALY_MIN_BASELINE → baseline_unavailable（anomaly None，不进候选解释）；
++    m==0 → 常量/零基线 → anomaly None；target None → undefined_denominator。Decimal 精确；None 永不变成 0 或 TypeError。"""
++    valid = [x for x in baseline if x is not None]
++    if len(valid) < ANOMALY_MIN_BASELINE:
++        return {"status": "baseline_unavailable", "anomaly": None, "baseline_n_valid": len(valid), "baseline_n_dropped_none": len(baseline) - len(valid),
++                "min_required": ANOMALY_MIN_BASELINE, "method": ANOMALY_RULE["method"], "k": k}
++    b = _median(valid)
++    mad = _median([abs(x - b) for x in valid])
+     thr = Decimal(k) * Decimal("1.4826") * mad
+-    out = {"baseline_n": len(baseline), "median": b, "mad": mad, "threshold": thr, "lower": b - thr, "upper": b + thr,
+-           "method": ANOMALY_RULE["method"], "k": k}
++    out = {"baseline_n_valid": len(valid), "baseline_n_dropped_none": len(baseline) - len(valid), "median": b, "mad": mad, "threshold": thr,
++           "lower": b - thr, "upper": b + thr, "method": ANOMALY_RULE["method"], "k": k}
+     if target is None:
+         return {**out, "status": "undefined_denominator", "anomaly": None}
+@@ -582,4 +598,36 @@
+         return {**out, "status": "constant_or_zero_scale", "anomaly": None}
+     return {**out, "status": "evaluated", "anomaly": bool(abs(target - b) > thr)}
++
++
++def review_event_status(creation, answer, as_of_ts: _dt.datetime) -> str:
++    """review_event_v1 的 Python 镜像（用于合成 fixture 与独立交叉核对；真实执行在 SQL 模板中）。
++    creation/answer 为 datetime 或 None；as_of_ts = as_of 00:00:00。"""
++    if creation is None or answer is None:
++        return "unknown_timestamp"
++    if creation > answer:
++        return "date_contradiction"
++    if creation >= as_of_ts or answer >= as_of_ts:
++        return "future_event"
++    return "observed"
++
++
++def select_representative(rows: list, as_of_ts: _dt.datetime) -> dict:
++    """镜像模板 rep CTE：先按事件资格过滤，再在 score_valid=1 的合格事件中按已签 D04 排序取第一行
++    （(answer IS NULL) ASC → answer DESC → review_key DESC）。返回 {"score": int|None, "n_events": n, "excluded": {reason: n}}。
++    rows: [{review_key, review_score, score_valid, review_creation_date, review_answer_timestamp}]（datetime/None）。"""
++    excl, eligible = {}, []
++    for r in rows:
++        st = review_event_status(r.get("review_creation_date"), r.get("review_answer_timestamp"), as_of_ts)
++        if st != "observed":
++            excl[st] = excl.get(st, 0) + 1
++            continue
++        if int(r.get("score_valid") or 0) == 1:
++            eligible.append(r)
++    if not eligible:
++        return {"score": None, "n_events": len(rows), "excluded": excl}
++    eligible.sort(key=lambda r: str(r.get("review_key") or ""), reverse=True)          # review_key DESC（稳定基序）
++    eligible.sort(key=lambda r: (r.get("review_answer_timestamp") is None,             # (answer IS NULL) ASC
++                                 -(r["review_answer_timestamp"].timestamp() if r.get("review_answer_timestamp") is not None else 0)))  # answer DESC
++    return {"score": int(eligible[0]["review_score"]), "n_events": len(rows), "excluded": excl}
+ 
+ 
+@@ -637,9 +685,12 @@
+ 
+ 
+-def assemble_months(an_orders: list, an_items: list, an_payments: list, an_reviews: list, an_states: list, an_categories: list) -> dict:
+-    """各家族**先独立按月聚合**（SQL 已做），这里只按月键合并（无扇出）：派生可观察协变量。"""
++def assemble_months(an_orders: list, an_rep: list, an_reviews: list, an_items: list, an_payments: list, an_states: list, an_categories: list) -> dict:
++    """各家族**先独立按月聚合**（SQL 已做），这里只按月键合并（无扇出）：派生可观察协变量。
++    rated/bad/rep_score_sum 来自 an_rep（事件资格过滤后的 D04 代表），评论行来自 an_reviews（已观察事件）。"""
+     M = {}
+     for r in an_orders:
+         M.setdefault(str(r["ym"]), {})["orders"] = r
++    for r in an_rep:
++        M.setdefault(str(r["ym"]), {})["rep"] = r
+     for r in an_items:
+         M.setdefault(str(r["ym"]), {})["items"] = r
+@@ -656,4 +707,5 @@
+     for ym, parts in M.items():
+         o = parts.get("orders") or {}
++        rp = parts.get("rep") or {}
+         it = parts.get("items") or {}
+         pay = parts.get("payments") or {}
+@@ -661,5 +713,5 @@
+         orders = int(o.get("delivered_orders") or 0)
+         eligible = int(o.get("m13_eligible_orders") or 0)
+-        rated = int(o.get("rated_orders") or 0)
++        rated = int(rp.get("rated_orders") or 0)                      # 该月无已观察代表 → 0（无 rep 行 = 0 rated，不是缺失）
+         item_rows = int(it.get("item_rows") or 0)
+         amount = _dec(it.get("amount")) if it.get("amount") is not None else Decimal(0)
+@@ -670,11 +722,12 @@
+                    "m13_eligible_orders": eligible, "late_orders": int(o.get("late_orders") or 0),
+                    "late_rate": (Decimal(int(o.get("late_orders") or 0)) / eligible) if eligible else None,
+-                   "rated_orders": rated, "bad_1_2_orders": int(o.get("bad_1_2_orders") or 0),
+-                   "bad_review_rate": (Decimal(int(o.get("bad_1_2_orders") or 0)) / rated) if rated else None,
+-                   "avg_rep_score": (_dec(o["rep_score_sum"]) / rated) if rated and o.get("rep_score_sum") is not None else None,
++                   "rated_orders": rated, "bad_1_2_orders": int(rp.get("bad_1_2_orders") or 0),
++                   "bad_review_rate": (Decimal(int(rp.get("bad_1_2_orders") or 0)) / rated) if rated else None,
++                   "avg_rep_score": (_dec(rp["rep_score_sum"]) / rated) if rated and rp.get("rep_score_sum") is not None else None,
+                    "payment_rows": int(pay.get("payment_rows") or 0),
+                    "payment_value_observed": _dec(pay["payment_value_sum"]) if pay.get("payment_value_sum") is not None else Decimal(0),
+                    "orders_with_payment": int(pay.get("orders_with_payment") or 0),
+-                   "review_rows_valid": int(rv.get("review_rows_valid") or 0), "orders_with_review": int(rv.get("orders_with_review") or 0),
++                   "review_rows_any": int(rv.get("review_rows_any") or 0), "review_rows_valid": int(rv.get("review_rows_valid") or 0),
++                   "orders_with_review": int(rv.get("orders_with_review") or 0),
+                    "n_states": len(states), "top_state_share": (Decimal(max(states.values())) / orders) if states and orders else None,
+                    "n_categories": len(cats), "top_category_share": (max(cats.values()) / amount) if cats and amount else None}
+@@ -683,5 +736,5 @@
+ 
+ COVARIATES = ("delivered_orders", "delivered_amount", "avg_item_price", "item_rows", "n_products", "late_rate", "bad_review_rate", "avg_rep_score",
+-              "payment_rows", "orders_with_payment", "review_rows_valid", "orders_with_review", "n_states", "top_state_share", "n_categories", "top_category_share")
++              "payment_rows", "orders_with_payment", "review_rows_any", "review_rows_valid", "orders_with_review", "n_states", "top_state_share", "n_categories", "top_category_share")
+ 
+ 
+@@ -697,5 +750,5 @@
+     """analysis_surface_v1 唯一执行入口。拒绝 → status=refused（含到达阶段与已执行语句列表）。
+     非预期异常也收敛为 internal_error 拒绝（不带堆栈/DSN），绝不以半成品 envelope 冒充结果。"""
+-    env = {"contract": CONTRACT, "surface_version": SURFACE_VERSION, "rule_version": RULE_VERSION, "tool": tool,
++    env = {"contract": CONTRACT, "surface_version": SURFACE_VERSION, "rule_version": RULE_VERSION_BY_TOOL.get(tool, RULE_VERSION), "tool": tool,
+            "stage": B2_STAGE if tool in B2_TOOLS else STAGE, "producer_session": PRODUCER_SESSION, "status": "refused", "refusal": None,
+            "default_integration": False, "default_activation": False, "sql_executed": [], "connection_opened": False}
+@@ -710,10 +763,15 @@
+ 
+ def _run_tool(tool, env, connection_factory, profile_path, params):
+-    # 0) 工具/参数（连接前）
++    # 0) 工具/参数（连接前）；NB-4：注入工厂的显式附加来源标志（含受控拒绝；fixture 绝不冒充真 DW）
++    injected = connection_factory is not None
++    env["provenance"] = {"connection_factory_injected": bool(injected),
++                         "provenance_source": ("injected_connection_factory:SYNTHETIC (NOT a real-DW result)" if injected
++                                               else "commerce_metric_entry.readonly_factory():REAL_DW")}
++    env["data_provenance"] = "injected_connection_factory:SYNTHETIC" if injected else "readonly_factory:REAL_DW"
+     P = validate_params(tool, params)
+     env["params"] = _jsonable(P)
+     # 1) 身份 + 依赖见证（连接前）
+     parent = _verified_parent()
+-    env["provenance"] = {**parent, "dependency_sha256": _dependency_witnesses()}
++    env["provenance"].update({**parent, "dependency_sha256": _dependency_witnesses()})
+     db = parent["parent_db"]
+     # 2) 语义参数（连接前）
+@@ -751,4 +809,6 @@
+                       low_n_rule={**LOW_N_RULE, "min_rated": P["low_n"]},
+                       group_rule="late/on_time per signed m4_v_order_scope.late_group (m13_eligible date-validity rule; natural-day comparison)",
++                      review_event_policy=REVIEW_EVENT_POLICY["version"],
++                      no_future_leakage="purchase_ts < as_of AND delivered_ts < as_of AND review creation & answer both < as_of (half-open)",
+                       causality="observational association only; no causal claim")
+         lit.update(start_ts=_lit_ts(start))
+@@ -771,5 +831,6 @@
+                       target_month_range=[t_start.isoformat(), t_end.isoformat()], baseline_months_requested=P["baseline_months"],
+                       baseline_eligibility=f"complete calendar months within [{start.isoformat()}, {as_of.isoformat()}) strictly before the target month; need >= {ANOMALY_MIN_BASELINE}",
+-                      no_future_leakage="purchase_ts < as_of AND delivered_ts < as_of (half-open); baseline strictly before target", metric=P["metric"], k=P["k"])
++                      no_future_leakage="purchase_ts < as_of AND delivered_ts < as_of AND review creation & answer both < as_of (half-open); baseline strictly before target",
++                      review_event_policy=REVIEW_EVENT_POLICY["version"], metric=P["metric"], k=P["k"])
+         lit.update(start_ts=_lit_ts(start), target_start_ts=_lit_ts(t_start), target_end_ts=_lit_ts(t_end))
+     elif tool == "sales_decomp":
+@@ -1072,4 +1133,6 @@
+     ex = _run(cur, "log_exclusions", R["log_exclusions"], db, log)
+     tt = _one(_run(cur, "log_time_travel", R["log_time_travel"], db, log), "log_time_travel")
++    revx = _run(cur, "log_review_exclusions", R["log_review_exclusions"], db, log)
++    rb = _one(_run(cur, "log_review_boundary", R["log_review_boundary"], db, log), "log_review_boundary")
+     by = {str(r["late_group"]): r for r in grp}
+     cby = {str(r["late_group"]): r for r in ctl}
+@@ -1101,9 +1164,24 @@
+     for r in ex:
+         reasons.setdefault(str(r["reason"]), {})[str(r["is_delivered"])] = int(r["n"])
++    # 评论事件策略（revision2）：排除显式计数；observed+valid_score 的订单数必须 == Σ rated（有合格有效评分事件 ⇔ 有代表）
++    rev_ex = {f"{r['event_status']}/{r['score_class']}": {"n_review_rows": int(r["n_review_rows"]), "n_orders": int(r["n_orders"])} for r in revx}
++    obs_valid_orders = sum(v["n_orders"] for k_, v in rev_ex.items() if k_ == "observed/valid_score")
++    _check(V, "observed_valid_score_orders_equal_sum_rated", obs_valid_orders == sum(g["denominator"] for g in groups.values()),
++           observed_valid_score_orders=obs_valid_orders, sum_rated=sum(g["denominator"] for g in groups.values()))
++    _check(V, "review_event_rows_partition", sum(v["n_review_rows"] for v in rev_ex.values()) == sum(int(r["n_review_rows"]) for r in revx))
++    if not all(v["ok"] for v in V):
++        raise SurfaceRefused("control_mismatch", "logistics review-event accounting")
+     status = "ok" if (on["orders_total"] + la["orders_total"]) > 0 else "empty_population"
+     return {"_status": status, "populations": {g: {"orders_total": groups[g]["orders_total"], "rated_orders": groups[g]["denominator"], "unrated_orders": groups[g]["unrated_orders"]} for g in groups},
+             "exclusions": {"m13_exclusion_reasons_is_delivered": reasons, "n_delivered_on_or_after_asof": tt["n_delivered_on_or_after_asof"], "n_delivered_missing_ts": tt["n_delivered_missing_ts"],
+                            "first_delivered_on_or_after_asof": str(tt["first_delivered_on_or_after_asof"]) if tt["first_delivered_on_or_after_asof"] else None,
+-                           "note": "groups are m13_eligible (three dates valid, delivered>=purchase); excluded reasons counted, not silently dropped"},
++                           "review_event_exclusions": rev_ex,
++                           "note": "groups are m13_eligible; review events: unknown_timestamp / date_contradiction / future_event are counted, never silently dropped; only observed valid-score events feed the D04 representative"},
++            "review_event_policy": REVIEW_EVENT_POLICY,
++            "review_boundary": {"n_creation_eq_asof": int(rb["n_creation_eq_asof"] or 0), "n_answer_eq_asof": int(rb["n_answer_eq_asof"] or 0),
++                                "n_creation_date_granular": int(rb["n_creation_date_granular"] or 0), "n_review_rows_known": int(rb["n_review_rows_known"] or 0),
++                                "max_observable_answer": str(rb["max_observable_answer"]) if rb["max_observable_answer"] else None,
++                                "min_future_answer": str(rb["min_future_answer"]) if rb["min_future_answer"] else None,
++                                "note": "events with creation or answer EXACTLY at as_of 00:00:00 are excluded by the strict '<'; creation timestamps are date-granular (== midnight) in this DW, so a real exact-midnight instance exists only for creation; an answer exactly at midnight has no real instance (synthetic fixture only)"},
+             "groups": groups, "bad_rate_difference_pp": diff_pp,
+             "interval": {"method": "wilson_score_95", "z": WILSON_Z95, "note": "single-group intervals only; no interval for the difference is computed"},
+@@ -1111,20 +1189,23 @@
+                            "groups_below_min": [g for g in groups if groups[g]["denominator"] < min_rated]},
+             "causality": "observational association between delivery lateness and bad-review rate; no causal claim",
+-            "verification": V, "source_facts": {"log_exclusions": ex, "log_time_travel": tt}, "rows": grp}
++            "verification": V, "source_facts": {"log_exclusions": ex, "log_time_travel": tt, "log_review_exclusions": revx, "log_review_boundary": rb}, "rows": grp}
+ 
+ 
+ def _anomaly(cur, R, db, log, as_of, P, window, parent) -> dict:
+-    """各家族独立月聚合 → 按月合并 → 目标月 vs 基线（完整月、严格早于目标）→ robust_z_mad_v1；
+-    候选解释只引用可观察协变量（同规则同基线），非因果；样本/覆盖限制显式。"""
++    """各家族独立月聚合 → 按月合并 → 目标月 vs 基线（完整月、严格早于目标）→ robust_z_mad_v2（None 安全；每指标有效基线 <3 → 不可判定）；
++    评论派生量一律按 review_event_v1（见 REVIEW_EVENT_POLICY）；候选解释只引用可观察协变量（同规则同基线），非因果；样本/覆盖限制显式。"""
+     an_orders = _run(cur, "an_orders", R["an_orders"], db, log)
++    an_rep = _run(cur, "an_rep", R["an_rep"], db, log)
++    an_reviews = _run(cur, "an_reviews", R["an_reviews"], db, log)
++    an_review_ex = _run(cur, "an_review_exclusions", R["an_review_exclusions"], db, log)
+     an_items = _run(cur, "an_items", R["an_items"], db, log)
+     an_payments = _run(cur, "an_payments", R["an_payments"], db, log)
+-    an_reviews = _run(cur, "an_reviews", R["an_reviews"], db, log)
+     an_states = _run(cur, "an_states", R["an_states"], db, log)
+     an_categories = _run(cur, "an_categories", R["an_categories"], db, log)
+     ctl = _one(_run(cur, "an_control", R["an_control"], db, log), "an_control")
+     obs = _one(_run(cur, "an_obs_range", R["an_obs_range"], db, log), "an_obs_range")
++    rb = _one(_run(cur, "an_review_boundary", R["an_review_boundary"], db, log), "an_review_boundary")
+     tt = _one(_run(cur, "an_time_travel", R["an_time_travel"], db, log), "an_time_travel")
+-    months = assemble_months(an_orders, an_items, an_payments, an_reviews, an_states, an_categories)
++    months = assemble_months(an_orders, an_rep, an_reviews, an_items, an_payments, an_states, an_categories)
+     start = _dt.date.fromisoformat(window["requested_start"])
+     tm = window["target_month"]
+@@ -1139,5 +1220,10 @@
+                control={"orders": int(ctl["delivered_orders"]), "amount": str(ctl["amount"])})
+     _check(V, "no_future_leakage", obs["max_purchase_ts"] is None or str(obs["max_purchase_ts"])[:10] < as_of.isoformat(), max_purchase_ts=str(obs["max_purchase_ts"]), target_month=tm)
+-    # （所有序列数据可观察于 as_of 之前；基线严格早于目标月在下方单独断言）
++    # 评论事件一致性（revision2）：逐月 rated<=订单、bad<=rated；窗级 observed+valid_score 订单数 >= Σ各月 rated（按购买月各计一次，只能下界）
++    _check(V, "rated_within_orders_and_bad_within_rated_every_month", all(m["rated_orders"] <= m["delivered_orders"] and m["bad_1_2_orders"] <= m["rated_orders"] for m in months.values()))
++    rev_ex = {f"{r['event_status']}/{r['score_class']}": {"n_review_rows": int(r["n_review_rows"]), "n_orders": int(r["n_orders"])} for r in an_review_ex}
++    obs_valid_orders = sum(v["n_orders"] for k_, v in rev_ex.items() if k_ == "observed/valid_score")
++    _check(V, "observed_valid_score_orders_not_less_than_sum_rated", obs_valid_orders >= sum(m["rated_orders"] for m in months.values()),
++           observed_valid_score_orders=obs_valid_orders, sum_rated=sum(m["rated_orders"] for m in months.values()))
+     if not all(v["ok"] for v in V):
+         raise SurfaceRefused("control_mismatch", "anomaly target month vs independent control")
+@@ -1148,6 +1234,6 @@
+     if not all(ym < tm for ym in baseline):
+         raise SurfaceRefused("control_mismatch", "baseline must precede target month")
+-    baseline_unavailable = len(baseline) < ANOMALY_MIN_BASELINE
+-    rule_baseline = [] if baseline_unavailable else baseline              # 基线不足 → 规则不评估（显式 baseline_unavailable），不拿两三个月硬判
++    baseline_unavailable = len(baseline) < ANOMALY_MIN_BASELINE          # 月数不足 → 整体不可用
++    rule_baseline = [] if baseline_unavailable else baseline              # 每指标的有效值数由 robust_rule 再单独判定（NB-5：None 剔除并计数）
+     metrics = list(ANOMALY_METRICS) if P["metric"] == "all" else [P["metric"]]
+     k = P["k"]
+@@ -1169,14 +1255,23 @@
+                            "months_not_fully_observable": sorted(ym for ym in months if ym not in eligible),
+                            "months_after_target_in_series": sorted(ym for ym in months if ym > tm),
+-                           "note": "incomplete months are never used as baseline or target; months after the target are in the series only and never used"},
++                           "review_event_exclusions": rev_ex,
++                           "note": "incomplete months are never used as baseline or target; review events unknown_timestamp / date_contradiction / future_event counted, never silently dropped"},
++            "review_event_policy": REVIEW_EVENT_POLICY,
++            "review_boundary": {"n_creation_eq_asof": int(rb["n_creation_eq_asof"] or 0), "n_answer_eq_asof": int(rb["n_answer_eq_asof"] or 0),
++                                "n_creation_date_granular": int(rb["n_creation_date_granular"] or 0), "n_review_rows_known": int(rb["n_review_rows_known"] or 0),
++                                "max_observable_answer": str(rb["max_observable_answer"]) if rb["max_observable_answer"] else None,
++                                "min_future_answer": str(rb["min_future_answer"]) if rb["min_future_answer"] else None,
++                                "note": "events with creation or answer EXACTLY at as_of 00:00:00 are excluded by the strict '<'; creation is date-granular in this DW (real midnight instances are creation-side); an answer exactly at midnight has no real instance (synthetic fixture only)"},
+             "baseline": {"requested": n_req, "min_required": ANOMALY_MIN_BASELINE, "used": baseline, "available": len(baseline),
+-                         "unavailable": bool(baseline_unavailable), "eligibility": window["baseline_eligibility"]},
++                         "unavailable": bool(baseline_unavailable), "eligibility": window["baseline_eligibility"],
++                         "per_metric_valid_n": {m: r.get("baseline_n_valid") for m, r in results.items()}},
+             "rule": {**ANOMALY_RULE, "k": k}, "low_sample": {"flag": bool(low_sample), "min_target_orders": ANOMALY_RULE["min_target_orders"],
+                                                                "note": "exploratory only when target-month delivered orders < min"},
+             "metrics": results, "anomalies": flagged,
+-            "candidate_explanations": {"rule": "observable covariates whose target-month value breaches the same robust threshold against the same baseline; co-movement only, NOT causal",
++            "candidate_explanations": {"rule": "observable covariates whose target-month value breaches the same robust threshold against the same baseline; co-movement only, NOT causal; metrics/covariates with baseline_unavailable or undeterminable status are excluded",
+                                        "covariates": explanations, "values": {c: covariates[c] for c in explanations}},
+             "covariates_all": covariates, "causality": "no causal claims; no invented costs/refunds/exposure (payment_value is reported as an observed aggregate only)",
+-            "verification": V, "source_facts": {"an_control": ctl, "an_obs_range": obs, "an_time_travel": tt, "series": months}, "rows": grp_rows(an_orders, an_items, an_payments, an_reviews)}
++            "verification": V, "source_facts": {"an_control": ctl, "an_obs_range": obs, "an_review_boundary": rb, "an_time_travel": tt, "series": months},
++            "rows": grp_rows(an_orders, an_rep, an_reviews, an_items, an_payments)}
+ 
+ 
+@@ -1237,4 +1332,5 @@
+ 
+ __all__ = ["run_tool", "validate_params", "load_template", "render", "guard", "tercile_assign", "abc_tier", "cohort_cells", "build_cohorts",
+-           "wilson_interval", "group_stats", "robust_rule", "sales_decompose", "assemble_months", "eligible_months",
+-           "SurfaceRefused", "TOOLS", "B1_TOOLS", "B2_TOOLS", "SPECS", "B1_OBJECTS", "B2_OBJECTS", "ALLOWED_OBJECTS", "TEMPLATES", "CONTRACT", "RULE_VERSION"]
++           "wilson_interval", "group_stats", "robust_rule", "review_event_status", "select_representative", "sales_decompose", "assemble_months", "eligible_months",
++           "SurfaceRefused", "TOOLS", "B1_TOOLS", "B2_TOOLS", "SPECS", "B1_OBJECTS", "B2_OBJECTS", "ALLOWED_OBJECTS", "TEMPLATES", "CONTRACT", "RULE_VERSION",
++           "RULE_VERSION_BY_TOOL", "REVIEW_EVENT_POLICY", "ANOMALY_RULE", "COVARIATES"]

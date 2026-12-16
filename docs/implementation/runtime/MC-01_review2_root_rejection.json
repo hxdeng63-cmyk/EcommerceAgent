@@ -1,0 +1,61 @@
+{
+  "stage": "MC-01",
+  "verdict": "fail",
+  "verified_at": "2026-12-14T07:54:40+08:00",
+  "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+  "producer_actual_closed_turn": 8,
+  "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+  "reviewer_actual_closed_turn": 18,
+  "review": "docs/implementation/reviews/MC-01-review-2.json",
+  "review_sha256": "4c1c73f08feb234ceca65853e1dd8eff0c055aeb60d3e6f4db64865270d47fb6",
+  "stopped_manifest_sha256": "e339c87ae930592e7da8ea804b306c43d822cf0413771cbeefd70b1d4edc8286",
+  "verified_direct_fingerprints": 24,
+  "verified_stopped_files": 25,
+  "baseline": {
+    "dv03_bound_files_and_witnesses": 4418,
+    "u3": {
+      "pass": true,
+      "protected_files": 645,
+      "strict_legacy_bindings": 11342,
+      "managed_source_paths": 12,
+      "approved_stages": [
+        "U3-01",
+        "U3-02",
+        "U3-03",
+        "U3-04"
+      ],
+      "current_stage": "U3-04",
+      "review_fingerprints_current": 207,
+      "review_fingerprints_preserved_in_authorized_archives": 13
+    }
+  },
+  "approval_scope": "metric_contracts_real_sql_and_implementation_plan_only",
+  "implemented_metric_coverage": "8/20",
+  "activation_approved": false,
+  "data_construction_prerequisites": [
+    {
+      "metric": "M19 投诉主题占比",
+      "gap": "无可信分类事实（首审+revision2 双重实证）；分类覆盖率不可计算",
+      "required_before_m19": "主题分类来源决策（themes_v1 受控规则集 versioned 或人工金标流程，root 另批）→ dwd_fact_review_theme 建设（DDL 另批；主键 (review_key,theme)）→ 覆盖率首报（按 source 分列 rules_v1/human_gold）",
+      "contract_status": "定义/share_def/coverage_def/fixture 反例/future_source_relation 已完备——批准口径/SQL 工件不含 M19 可执行交付，不强迫本轮伪造数据"
+    }
+  ],
+  "kind": "root_supplemental_contract_rejection",
+  "independent_review_verdict": "pass",
+  "root_adopted": false,
+  "root_supplemental_findings": "docs/implementation/runtime/MC-01_review2_root_contract_findings.json",
+  "root_supplemental_findings_sha256": "1e5a259d44eabcd2b8afc2c94dd1679bdfd1f531c9349cb03ba6654b17fcb1d1",
+  "blocking_findings": [
+    {
+      "id": "MC-01-ROOT-CONTRACT-1",
+      "finding": "M05/M18 inherit category/seller and generic order→item/bridge joins from defaults without any allocation or associated-order nonadditivity contract. Joining payment rows to item/category can multiply money. M06 order-level freight cannot be grouped by multi-category/seller via the generic bridge without duplication.",
+      "required_fix": "Use per-metric structured supported_dimensions and join/grain rules. For payment metrics reject item-level dimensions absent approved attribution; preserve valid month/customer-state/payment-type scope as declared. Freight item dimensions must aggregate actual item-level freight with the correct unique joins, or be explicitly unsupported. Reject unsupported combinations."
+    },
+    {
+      "id": "MC-01-ROOT-CONTRACT-2",
+      "finding": "Several source_columns are missing after inheritance; M09/M14/M19 have no machine source_relation, M06/M08 use relation prose or embedded JOIN rather than stable identifiers. M05 enum values include explanatory Chinese suffixes. This does not satisfy the claimed machine-readable12-contract artifact.",
+      "required_fix": "Resolve all12 contracts to typed source relations/actual or FUTURE-schema columns+types, stable machine enum values, joins/cardinality/aggregation grain, date/status/validity, null/zero and capability fields. Separate descriptions from machine identifiers. Add artifact validation with a concrete missing-field and invalid enum/dimension negative case; no repeated real SQL needed."
+    }
+  ],
+  "reason": "Numeric corrections independently passed, but root found unresolved source-field/schema and per-metric grain/dimension contract defects before adoption. Preserve independent pass as evidence; repair documents only."
+}

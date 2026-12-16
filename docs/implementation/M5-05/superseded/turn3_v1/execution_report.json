@@ -1,0 +1,458 @@
+{
+ "stage": "M5-05 任务/API 层（独立 FastAPI；任务/事件/checkpoint 三 SQLite commerce 命名空间；00 契约投影事件流；真实两链经新 API）",
+ "report_version": 1,
+ "generated_at_utc": "2026-12-05T11:10:23+00:00",
+ "executor": {
+  "role": "原生 DSH pro 执行者 A（同会话续办 M5-05；无新 job；非审批者；不派 Agent）",
+  "identity_source": "docs/implementation/runtime/M5-04_fresh_pro_dispatch.json（同一 origin receipt；05 无独立 spawn 收据，同会话续办）",
+  "dispatch": {
+   "job": "hub-16-mxa37hmp",
+   "session_id": "session-4d012324-f0c5-4126-98b6-3012a710b8dd",
+   "tier": "pro",
+   "model": "glm-5.3-flash",
+   "provider": "yijing"
+  }
+ },
+ "ready_for_review": true,
+ "review_status": "ready 仅表示提交；awaiting root 独立审批；NOT self-approved；未开始 06/最终 40 评测",
+ "preconditions": {
+  "m5_00": "M5-00-review-3 pass",
+  "m5_01": "M5-01-review-3 pass",
+  "m5_02": "M5-02-review-4 PASS",
+  "m5_03": "M5-03-review-4 pass",
+  "m5_04": "M5-04 已独立审批（review 收据=hub-18-mxa8tfol/session-ddb53b8e/pro/glm-5.3-flash，M5-04_review_completion.json；flash 额度不可用按用户授权由全新独立 pro 审批）",
+  "m5_04_report_sha256_current": "4fef57d3322e249559be53099a20c149ea29705bc53cfd41e4351187c842237c",
+  "protected_baseline": "docs/implementation/runtime/M5_pre_dispatch_snapshot/manifest.json"
+ },
+ "ownership_check": {
+  "api/commerce_app.py|commerce_router.py": "本批创建前不存在",
+  "services/commerce_tasks.py|commerce_events.py|commerce_worker.py": "本批创建前不存在",
+  "scripts/smoke/commerce_api_serve.py|commerce_api_probe.py": "本批创建前不存在",
+  "tests/commerce/test_tasks_*|test_commerce_api_*": "本批创建前不存在（4 件）",
+  "config/contracts/commerce_m5/api_envelope.contract.json": "新增契约文件（root 授权『API DTO 可新增契约文件但不改原三份』；00 原三份零改动）",
+  "api/static/commerce/": "新建预挂载静态目录（.gitkeep 占位，允许 06 只改资产）",
+  "untouched": "01..04 已批实现/00 契约/五件 userdirty/旧 server/index 零改动"
+ },
+ "protected_baseline_regression": {
+  "manifest": "docs/implementation/runtime/M5_pre_dispatch_snapshot/manifest.json",
+  "total": 93,
+  "ok": 93,
+  "drift_or_missing_count": 0,
+  "drift_or_missing": [],
+  "method": "每项实算 sha256/bytes 机械比对",
+  "at_utc": "2026-12-05T11:10:08+00:00"
+ },
+ "environment": {
+  "versions_fresh": {
+   "fastapi": "0.129.2",
+   "uvicorn": "0.41.0",
+   "httpx": "0.28.1",
+   "websockets": "15.0.1",
+   "langgraph": "1.0.9",
+   "langgraph-checkpoint-sqlite": "3.0.3",
+   "starlette": "0.52.1"
+  },
+  "venv": ".venv"
+ },
+ "architecture": {
+  "tech_choice": "04 公开入口 run_commerce_graph 为同步 stream → 有界 ThreadPoolExecutor worker 线程内调用原入口（不复制业务实现）；SqliteSaver 的 sqlite3 连接在worker 生命周期内创建/finally 关闭；FastAPI 事件循环不被有界 SQL/RAG/模型调用阻塞；不向同步入口硬塞 AsyncSqliteSaver（root 授权方案）",
+  "namespaces": {
+   "tasks_db": "output/commerce/_system/commerce_tasks.sqlite",
+   "events_db": "output/commerce/_system/commerce_events.sqlite",
+   "checkpoint": "output/commerce/<ct_id>/checkpoint.sqlite（每任务独立文件）",
+   "output_dir": "output/commerce/<ct_id>/（04 runner 落盘 decision/events/report/charts/trace/plan/graph_structure/checkpoint_reopen）"
+  },
+  "task_states": "00 枚举：queued/running/awaiting_clarification/succeeded/failed/cancelled/interrupted；终态不可倒退（状态机 _TRANSITIONS 目标→源约束）",
+  "chain_null_semantics": "queued/Planner 未识别期间 running/非执行终态 chain=null（00 x-chain-null-rules envelope 语义；无冲突不需 root 裁决）；plan_ok 事件后 chain 冻结",
+  "unsupported_mapping": "00 state 枚举无 unsupported → 真实映射 failed + error.code=rejected_reason（不伪造完整报告）；clarify→awaiting_clarification（挂起可取消）",
+  "event_projection": {
+   "plan_planned→plan_ok": "planner",
+   "plan_clarify→plan_clarify": "clarify",
+   "plan_rejected→plan_rejected": "rejected",
+   "sql_ok/retrieve_ok/analysis_ok/validate_ok/validate_fail/report_ok": "同名同节点",
+   "task_cancelled": "沿用 04 实际节点",
+   "lifecycle": "task_created/task_succeeded/task_failed/task_cancelled/task_interrupted（05）",
+   "未入流": "node_start/node_ok/candidates_ok/*_fail/plan_failed 等 04 中间事件（保留于 artifact events.json/trace.json 审计）",
+   "versions": "仅 d6/corpus/index 三元齐全非空才携带（00 additionalProperties:false 且字符串约束；kb_version 在 report.data_versions）"
+  },
+  "idempotency": {
+   "client_request_id": "UNIQUE 锚；同键同 body_hash→200 replay；同键异 body→409 CLIENT_REQUEST_ID_CONFLICT；BEGIN IMMEDIATE+事务读判解决并发竞态（并发 4 POST 恰一 created 实测）",
+   "normalized_question": "sha256(strip(question))；存在任意状态同问句任务→202 dedup_existing 返回原任务不重复执行（00 x-rules；重跑需变更问句表述）",
+   "plan_fingerprint": "plan 后经 commerce_contracts.plan_fingerprint 登记任务行"
+  },
+  "events_seq": "写事务内 MAX+1 取号 + UNIQUE(task_id,seq) + IntegrityError 重读重试；实测并发双写者 20 事件无重号无空洞",
+  "ws": "先补历史再实时（单调轮询游标；回放与订阅间无竞态缺口）；终态排空+0.25s 宽限重查后 close(1000)；慢消费发送超时 5s 断开，客户端按 after_seq 续传（不漏不重实测）",
+  "artifact_download": "白名单 9 文件名 + 单段名正则 + resolve 后父目录必须为任务目录 + 存在性；拒绝 ../、绝对路径、跨任务、任意路径；checkpoint.sqlite 不在下载面",
+  "recovery": "启动时 queued/running → interrupted（显式规则；事件流恰补一条 task_interrupted；不自动重放任何业务；awaiting_clarification 保留挂起语义）"
+ },
+ "probe_reuse": {
+  "preflight": "Temp/m5_task_store_preflight/（probe.py sha=32be70aeb9a06f89…；7 项离线实测）",
+  "usage": "复用为设计依据（独立连接/WAL/busy_timeout、BEGIN IMMEDIATE+UNIQUE 幂等、事务取 seq、重开、显式 interrupted）；未把其结论当正式 API/WS/checkpoint 通过——正式验证=本批 32 项真实 HTTP/WS/SQLite 重开测试 + 真实两链"
+ },
+ "tests": {
+  "store_worker": {
+   "cmd": ".venv\\Scripts\\python.exe -X utf8 -m unittest discover -s tests/commerce -p test_tasks_*.py",
+   "exit_code": 0,
+   "ran_line": "Ran 19 tests in 2.886s",
+   "result_line": "OK"
+  },
+  "api_http_ws": {
+   "cmd": ".venv\\Scripts\\python.exe -X utf8 -m unittest discover -s tests/commerce -p test_commerce_api_*.py",
+   "exit_code": 0,
+   "ran_line": "Ran 13 tests in 10.997s",
+   "result_line": "OK"
+  },
+  "coverage": "并发同 body 幂等恰一 created、crid 冲突 409、无效输入 4xx、after_seq 续读、并发 seq 无重号无空洞、状态机终态不倒退、产物白名单/遍历拒绝、真实 HTTP 并发幂等、取消终态竞态一致、两任务互不干扰、真实重启完成可读/遗留 interrupted(无业务重放)、WS 回放+实时+断线续传不漏不重+1000/1008 关闭码、worker 异常结构化失败、checkpoint 生命周期、注入故障单列（fake runner 仅 mechanics，真实业务证据=真实两链）"
+ },
+ "real_runs": {
+  "policy": "真实模型→知识→Graph→Doris/RAG→报告 两链经新 API（真实服务；零 fake 充数）；Shared Doris/RAGFlow 栈未停未改",
+  "server": {
+   "entry": "scripts/smoke/commerce_api_serve.py --port 8765（127.0.0.1）",
+   "start_cmd": "Start-Process -WindowStyle Hidden -PassThru .venv\\Scripts\\python.exe -ArgumentList -X utf8 scripts\\smoke\\commerce_api_serve.py --port 8765",
+   "first_pid": 34968,
+   "restart_pid": 21864,
+   "stop": "Stop-Process -Id <pid>"
+  },
+  "monthly": {
+   "task_id": "ct_de8c7212b57d4f1d",
+   "state": "succeeded",
+   "chain": "monthly_ops",
+   "outcome": "created",
+   "events": [
+    "1:task_created",
+    "2:plan_ok",
+    "3:sql_ok",
+    "4:analysis_ok",
+    "5:validate_ok",
+    "6:report_ok",
+    "7:task_succeeded"
+   ],
+   "report_stats": {
+    "status": "complete_verified",
+    "data_versions": {
+     "kb_version": "commerce-m5-kb-v1",
+     "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+     "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+     "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "kb_release_seq": 4,
+     "kb_manifest_sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7"
+    },
+    "sql_refs_n": 1,
+    "first_row": [
+     "2018-06",
+     "856077.86000000",
+     "6099",
+     "full_in_sample"
+    ]
+   },
+   "elapsed_s": 11.2,
+   "crid": "real-monthly-m505",
+   "evidence": "Temp/m5_05_runs/real_monthly_evidence.json"
+  },
+  "logistics": {
+   "task_id": "ct_abe1945dcbbb4fc0",
+   "state": "succeeded",
+   "chain": "logistics_bad_review",
+   "outcome": "created",
+   "events": [
+    "1:task_created",
+    "2:plan_ok",
+    "3:sql_ok",
+    "4:retrieve_ok",
+    "5:analysis_ok",
+    "6:validate_ok",
+    "7:report_ok",
+    "8:task_succeeded"
+   ],
+   "report_stats": {
+    "status": "complete_verified",
+    "data_versions": {
+     "kb_version": "commerce-m5-kb-v1",
+     "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+     "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+     "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+     "kb_release_seq": 4,
+     "kb_manifest_sha256": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7"
+    },
+    "sql_refs_n": 1,
+    "late_4dp": "0.4742",
+    "late_nd": "46/97",
+    "on_time_4dp": "0.0801",
+    "on_time_nd": "208/2597",
+    "citations_n": 8
+   },
+   "elapsed_s": 13.2,
+   "crid": "real-logistics-m505",
+   "evidence": "Temp/m5_05_runs/real_logistics_evidence.json"
+  },
+  "numbers_consistency": "logistics late=0.4742(46/97) on_time=0.0801(208/2597) 引用=8 与 M5-04 真实同过滤运行同值（同源受控 Doris/RAGFlow）；monthly 2018-06 行=856077.86 BRL 同 04；版本三元与 kb_version=commerce-m5-kb-v1/release_seq=4 全链一致",
+  "idempotency_real": "同 logistics 问句重提交 → dedup_existing 同 task_id、0.0s、事件数不增（8；业务零重跑）",
+  "restart_real": "Stop-Process 34968 → 重启 PID 21864 → 完成 monthly/logistics 重开可读（state/chain/report.md 下载/events last_seq=8 无重放）",
+  "zero_new_fake_as_real": "注入 runner 仅用于 mechanics 测试；真实链证据全部经真实服务"
+ },
+ "service_handoff": {
+  "running": true,
+  "port": 8765,
+  "bind": "127.0.0.1",
+  "pid": 21864,
+  "data": "output/commerce/_system/{commerce_tasks,commerce_events}.sqlite + output/commerce/<ct_id>/（含 checkpoint.sqlite）",
+  "stop_method": "Stop-Process -Id 21864",
+  "note": "留给 06 联调；停止后完成/事件/报告持久化可读，重启遗留 running 会显式 interrupted"
+ },
+ "limits": [
+  "无 auth 单机 MVP：仅绑定 loopback，不宣称生产多用户权限隔离已验收",
+  "取消在 04 节点边界生效；不宣称可中断网络调用本身；running 任务若先于边界完成则终态为实际完成态",
+  "不宣称自动 exactly-once（重启遗留任务显式 interrupted；checkpoint 保存真实 Graph 状态，不替代任务表）",
+  "WS 背压=5s 发送超时断开+after_seq 续传；未做高并发压测（preflight 同边界：线程级并发实测，多进程/高并发形态未测）",
+  "任务/事件跨库无原子：终态先落、lifecycle 事件紧随（WS 排空宽限 0.25s 防早关）；极端崩溃窗口可能缺终态事件（产物 decision.json 可对账）",
+  "06 前端/最终 40 评测未开始"
+ ],
+ "security_scan": {
+  "pre_binding": {
+   "file": "docs/implementation/M5-05/security_scan.json",
+   "findings_count": 0
+  }
+ },
+ "artifact_index": {
+  "api/commerce_app.py": {
+   "path": "E:/python/code/MultiAgent/api/commerce_app.py",
+   "sha256": "89955213b8d79c2374243b0241b7f19f1873aee5205b21b9c189ea5ae675f22e",
+   "bytes": 4787
+  },
+  "api/commerce_router.py": {
+   "path": "E:/python/code/MultiAgent/api/commerce_router.py",
+   "sha256": "1389c9aacf73fef890b9f5f1b6de6cfbf83c7c37cb8aca2cb5a8316723dcfa10",
+   "bytes": 9784
+  },
+  "services/commerce_tasks.py": {
+   "path": "E:/python/code/MultiAgent/services/commerce_tasks.py",
+   "sha256": "452913428352eb4b86c8705cdb75f915285f3041bfb329548956219e302902d8",
+   "bytes": 15515
+  },
+  "services/commerce_events.py": {
+   "path": "E:/python/code/MultiAgent/services/commerce_events.py",
+   "sha256": "892b40bb301a2f1eb955db9028bdf4889a65c54014cdca5287540cf9788e1a13",
+   "bytes": 4812
+  },
+  "services/commerce_worker.py": {
+   "path": "E:/python/code/MultiAgent/services/commerce_worker.py",
+   "sha256": "ef30cc2fdff4bde469738865b3f672c575df4e3da472d606385b2df3d46498c9",
+   "bytes": 12920
+  },
+  "scripts/smoke/commerce_api_serve.py": {
+   "path": "E:/python/code/MultiAgent/scripts/smoke/commerce_api_serve.py",
+   "sha256": "d44939c1d4af9269468deb6e6c910a5652174c9a79fbdacf610baeb9aa64404e",
+   "bytes": 2075
+  },
+  "scripts/smoke/commerce_api_probe.py": {
+   "path": "E:/python/code/MultiAgent/scripts/smoke/commerce_api_probe.py",
+   "sha256": "4e035c9154ebf240ffa95770a58db6e7031d514752759f88df55d3e5c9564a2b",
+   "bytes": 3562
+  },
+  "config/contracts/commerce_m5/api_envelope.contract.json": {
+   "path": "E:/python/code/MultiAgent/config/contracts/commerce_m5/api_envelope.contract.json",
+   "sha256": "c2e5c95b5abb529376cbce586f9c533b5f1f728893d10f6ee078cc0a7bbd05bb",
+   "bytes": 4299
+  },
+  "api/static/commerce/.gitkeep": {
+   "path": "E:/python/code/MultiAgent/api/static/commerce/.gitkeep",
+   "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6",
+   "bytes": 2
+  },
+  "tests/commerce/test_tasks_store.py": {
+   "path": "E:/python/code/MultiAgent/tests/commerce/test_tasks_store.py",
+   "sha256": "61afb1408961f6925ef282680e4668060ee37abac0e74046cf52d9d2a2f030f0",
+   "bytes": 9092
+  },
+  "tests/commerce/test_tasks_worker.py": {
+   "path": "E:/python/code/MultiAgent/tests/commerce/test_tasks_worker.py",
+   "sha256": "6fea254a49b08a5f8cc924284e4935f31891afb6066567ab57600c278a9cd4e7",
+   "bytes": 11923
+  },
+  "tests/commerce/test_commerce_api_http.py": {
+   "path": "E:/python/code/MultiAgent/tests/commerce/test_commerce_api_http.py",
+   "sha256": "150670b1b47386985a83f4faa2fa831be405681f4e72b953b479b9b00bf659ba",
+   "bytes": 18227
+  },
+  "tests/commerce/test_commerce_api_ws.py": {
+   "path": "E:/python/code/MultiAgent/tests/commerce/test_commerce_api_ws.py",
+   "sha256": "c316c9b075afd8165845c5726dd0ee8e718a405095f00b5a8b9db54ca39b6158",
+   "bytes": 10144
+  },
+  "docs/implementation/M5-05/tools/gen_report.py": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-05/tools/gen_report.py",
+   "sha256": "12a0543e63c62f3aec2c9294adb7615f5db83ffce4f58be19ba675c7d634827a",
+   "bytes": 29577
+  },
+  "output/commerce/ct_de8c7212b57d4f1d/report.json": {
+   "path": "E:/python/code/MultiAgent/output/commerce/ct_de8c7212b57d4f1d/report.json",
+   "sha256": "2a950e6960477351ec2737409ba4571b98b588e72908aa114868550f446e963c",
+   "bytes": 2902
+  },
+  "output/commerce/ct_de8c7212b57d4f1d/decision.json": {
+   "path": "E:/python/code/MultiAgent/output/commerce/ct_de8c7212b57d4f1d/decision.json",
+   "sha256": "33301d376920513a1d62e1cc3eec6f2d896bde64c691cd595c5b23b6a8c41bef",
+   "bytes": 1008
+  },
+  "output/commerce/ct_de8c7212b57d4f1d/events.json": {
+   "path": "E:/python/code/MultiAgent/output/commerce/ct_de8c7212b57d4f1d/events.json",
+   "sha256": "6a01b49e9bf0281f492482ff108e97838c4696f53ffe5aa44da7d213af70552e",
+   "bytes": 7227
+  },
+  "output/commerce/ct_de8c7212b57d4f1d/checkpoint_reopen.json": {
+   "path": "E:/python/code/MultiAgent/output/commerce/ct_de8c7212b57d4f1d/checkpoint_reopen.json",
+   "sha256": "844e592188c23ae27ef5c9900afb71f25a62c5001fbd16ebe340986833c5b884",
+   "bytes": 574
+  },
+  "output/commerce/ct_de8c7212b57d4f1d/plan.json": {
+   "path": "E:/python/code/MultiAgent/output/commerce/ct_de8c7212b57d4f1d/plan.json",
+   "sha256": "6618cbc483717dbfd046797ce7c33787c6269726075dfd286be7920a29b58e7c",
+   "bytes": 852
+  },
+  "output/commerce/ct_de8c7212b57d4f1d/charts.json": {
+   "path": "E:/python/code/MultiAgent/output/commerce/ct_de8c7212b57d4f1d/charts.json",
+   "sha256": "e5e12a55ebac27242738612a9c86644410a89493471b34a93e11a050af810605",
+   "bytes": 708
+  },
+  "output/commerce/ct_abe1945dcbbb4fc0/report.json": {
+   "path": "E:/python/code/MultiAgent/output/commerce/ct_abe1945dcbbb4fc0/report.json",
+   "sha256": "312c537e1225eeb83211085e74c6dec041d9f6248570aff091c32b03789339c9",
+   "bytes": 11144
+  },
+  "output/commerce/ct_abe1945dcbbb4fc0/decision.json": {
+   "path": "E:/python/code/MultiAgent/output/commerce/ct_abe1945dcbbb4fc0/decision.json",
+   "sha256": "0b397701f7d667b2ecc975639570216fedce8974d353699e732adb4886da36d4",
+   "bytes": 1054
+  },
+  "output/commerce/ct_abe1945dcbbb4fc0/events.json": {
+   "path": "E:/python/code/MultiAgent/output/commerce/ct_abe1945dcbbb4fc0/events.json",
+   "sha256": "b66cdd72201287e142c2e9d2ed53061eea3df3cbcc95e256ca0ab44336794a46",
+   "bytes": 10205
+  },
+  "output/commerce/ct_abe1945dcbbb4fc0/checkpoint_reopen.json": {
+   "path": "E:/python/code/MultiAgent/output/commerce/ct_abe1945dcbbb4fc0/checkpoint_reopen.json",
+   "sha256": "ba5f9d4d36d77a964e8fca26b6d30dca7f1b1bf6bacfe3d305f32a8ae1744406",
+   "bytes": 608
+  },
+  "output/commerce/ct_abe1945dcbbb4fc0/plan.json": {
+   "path": "E:/python/code/MultiAgent/output/commerce/ct_abe1945dcbbb4fc0/plan.json",
+   "sha256": "20d881ac25b9f1e8327276ccff8a622a08738b7b0dd32969d8cf5605e3b96c1b",
+   "bytes": 1338
+  },
+  "output/commerce/ct_abe1945dcbbb4fc0/charts.json": {
+   "path": "E:/python/code/MultiAgent/output/commerce/ct_abe1945dcbbb4fc0/charts.json",
+   "sha256": "fdd0497d283abf31e46fbbe7fc37693e92b93799419cac3354c5b2923c42e392",
+   "bytes": 1476
+  },
+  "Temp/m5_05_runs/real_monthly_evidence.json": {
+   "path": "E:/python/code/MultiAgent/Temp/m5_05_runs/real_monthly_evidence.json",
+   "sha256": "c6c708b3fcf4ca5c946735180e4640abb45d61d67be4aedbd4924caecdeb9654",
+   "bytes": 4266
+  },
+  "Temp/m5_05_runs/real_logistics_evidence.json": {
+   "path": "E:/python/code/MultiAgent/Temp/m5_05_runs/real_logistics_evidence.json",
+   "sha256": "92455a1e5758784ad224525597a730049477f059a22b7b678ce178044411046e",
+   "bytes": 4651
+  },
+  "Temp/m5_05_runs/serve_stdout.json": {
+   "path": "E:/python/code/MultiAgent/Temp/m5_05_runs/serve_stdout.json",
+   "sha256": "86ce49de8e5cb83718277c400eaf97d634275348969f011a165d4ba60eead803",
+   "bytes": 157
+  },
+  "Temp/m5_05_runs/serve_stdout2.json": {
+   "path": "E:/python/code/MultiAgent/Temp/m5_05_runs/serve_stdout2.json",
+   "sha256": "3574bf96fb881445a2a9a860367ae558449e0b3f9c625ab3264a15cd6dfaeeed",
+   "bytes": 157
+  },
+  "Temp/m5_task_store_preflight/probe.py": {
+   "path": "E:/python/code/MultiAgent/Temp/m5_task_store_preflight/probe.py",
+   "sha256": "32be70aeb9a06f891a685a9cc85776bd3eb897b03592dabfe255caa7185a1bbf",
+   "bytes": 12350
+  },
+  "Temp/m5_task_store_preflight/probe_results.json": {
+   "path": "E:/python/code/MultiAgent/Temp/m5_task_store_preflight/probe_results.json",
+   "sha256": "6fcda1cda3bc4f3b5bf5eb3244ab70db01b761e9819111faf844a511d7ca17ad",
+   "bytes": 2718
+  },
+  "Temp/m5_task_store_preflight/probe_summary.md": {
+   "path": "E:/python/code/MultiAgent/Temp/m5_task_store_preflight/probe_summary.md",
+   "sha256": "1fbcbabf7d84d51eb4069e1abcc8d301a118db8a6ac6c5ef29bea4230c6c92c4",
+   "bytes": 3208
+  },
+  "docs/implementation/M5-05/security_scan.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-05/security_scan.json",
+   "sha256": "30bdaa4c8a106f806e1c29c0f1550b161d080186e8e8a97699c026dbf50dcc4a",
+   "bytes": 200
+  },
+  "docs/implementation/runtime/M5_pre_dispatch_snapshot/manifest.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/runtime/M5_pre_dispatch_snapshot/manifest.json",
+   "sha256": "406b1559a2bbc1c4ab915f91a32ce1f122e2dc5c88c97f4498050f89a21d8ce7",
+   "bytes": 34591
+  },
+  "docs/implementation/runtime/M5-04_fresh_pro_dispatch.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/runtime/M5-04_fresh_pro_dispatch.json",
+   "sha256": "994fb5921d1bfeb59898c9a8a8e6f37d7f991060b487b32291381b950730f46f",
+   "bytes": 247
+  },
+  "docs/implementation/runtime/M5-04_review_completion.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/runtime/M5-04_review_completion.json",
+   "sha256": "3f9b97eb7c21776db6551496c4a3f25148d73905e77eb7e1eea0d4a90e0c52d4",
+   "bytes": 312
+  },
+  "docs/implementation/M5-04/execution_report.json": {
+   "path": "E:/python/code/MultiAgent/docs/implementation/M5-04/execution_report.json",
+   "sha256": "4fef57d3322e249559be53099a20c149ea29705bc53cfd41e4351187c842237c",
+   "bytes": 53436
+  },
+  "config/contracts/commerce_m5/query_plan.contract.json": {
+   "path": "E:/python/code/MultiAgent/config/contracts/commerce_m5/query_plan.contract.json",
+   "sha256": "24bd0c91f3a64fb9acbf669d1935340237882d38ba2635714861f11699709041",
+   "bytes": 9002
+  },
+  "config/contracts/commerce_m5/report_chart.contract.json": {
+   "path": "E:/python/code/MultiAgent/config/contracts/commerce_m5/report_chart.contract.json",
+   "sha256": "f69ca7fc0635b34a8ebf7c27ef7bf015b492092ee3be04a4dc879b5b6066c382",
+   "bytes": 4003
+  },
+  "config/contracts/commerce_m5/task_event.contract.json": {
+   "path": "E:/python/code/MultiAgent/config/contracts/commerce_m5/task_event.contract.json",
+   "sha256": "bd82a0663d4c8417021ebfb673711633a8c827763eb1aa717496f55420609173",
+   "bytes": 5216
+  },
+  "services/commerce_facade.py": {
+   "path": "E:/python/code/MultiAgent/services/commerce_facade.py",
+   "sha256": "1257ccbacd39f3c61199eeecd92477d55f600c3958620eb3422b76324a5614a8",
+   "bytes": 28622
+  },
+  "services/commerce_contracts.py": {
+   "path": "E:/python/code/MultiAgent/services/commerce_contracts.py",
+   "sha256": "832f7103a9ed0d1f492fd2e95692582c94f88fdbbfbc1e264d5b15fc64edf583",
+   "bytes": 17978
+  },
+  "agent/commerce/graph.py": {
+   "path": "E:/python/code/MultiAgent/agent/commerce/graph.py",
+   "sha256": "6565899fe6191786395d00ae6c46b5f50dd4f97104d536570cd3d18d7156305d",
+   "bytes": 17965
+  },
+  "agent/commerce/nodes.py": {
+   "path": "E:/python/code/MultiAgent/agent/commerce/nodes.py",
+   "sha256": "65a38b4b432a37a2779d207fa9ef2f64e5d0df7efb9e297a0a8a46b3ef884d32",
+   "bytes": 28929
+  }
+ },
+ "binding_policy": {
+  "forbidden_categories": [
+   "root_dynamic_ledger",
+   "handoff",
+   "checklist",
+   "leader_continuation",
+   "current_stage_review",
+   "completion_or_live_pointer",
+   "技术方案同步记录"
+  ],
+  "forbidden_hits": [],
+  "live_db_note": "运行中服务的活跃 DB（output/commerce/_system/*.sqlite 与运行中 checkpoint）不绑定（会漂移）；绑定终态任务产物与证据 JSON",
+  "identity_evidence": "同会话续办：原 origin receipt（M5-04_fresh_pro_dispatch.json）+ 04 独立审批收据（M5-04_review_completion.json，前阶段稳定 review 面）",
+  "self_reference": "execution_report/fingerprint 不入自身 artifact_index"
+ }
+}

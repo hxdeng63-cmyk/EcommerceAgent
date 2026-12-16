@@ -1,0 +1,92 @@
+{
+  "stage": "KB514D",
+  "verdict": "fail",
+  "approval_scope": "independent confirmation of real partial publish failure only",
+  "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+  "producer_actual_closed_turn": 7,
+  "reviewer_session": "session-f52127e1-da7c-4943-83d0-507080af42eb",
+  "reviewer_actual_closed_turn": 8,
+  "reviewer_native_model": {
+    "provider": "yijing",
+    "model": "glm-5.3-flash"
+  },
+  "reviewer_tier": "flash",
+  "review": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514d_review_v1\\review.json",
+  "review_sha256": "4b066169617826cb7002ddbf2034e6fbe53eb4e5b26f9e79784fe4bc48d4405d",
+  "stopped_manifest": "docs/implementation/runtime/KB514D_stopped_manifest.json",
+  "stopped_manifest_sha256": "1d1d9db1836ebca51376c8d7f108f74fc4e3b23a9bb7c44e3d4735baf1d12d54",
+  "verified_frozen_files": 11,
+  "verified_immutable_witnesses": 39,
+  "verified_direct_fingerprints": 23,
+  "independent_checks": {
+    "local_namespace": "恰 1 条 journal（publish_start，dataset 92dbbfea…）；无 current/gate/promoted/releases；bundle 目录仅 candidate+draft——与作者 namespace_state_after 完全一致",
+    "failure_classification": "code=500 为 RAGFlow 响应 JSON 信封 code 字段（publisher _ensure_chunk_v2 body.get('code')!=0 → CHUNK_ADD_FAILED）；HTTP 状态未被产品捕获保留——不表述为 HTTP 500；服务端 message 未保留 → 根因未知（作者亦如实标注 hypothesis_only）",
+    "single_call": "publish_calls=1；retries=0/deletes=0/fixups=0/network_config_changes=false；无第二 publish/无盲重发/无删除；partial 1 doc/0 chunk 保留原地（partial_left_in_place=true）",
+    "approval_chain": "真实 root approval（非 synthetic）先于 publish；grant 单次发布已消耗（one_normal_publish_call_only=true）",
+    "independent_live_get_8_8": "既有有界 client 仅 GET 公开清单（零 POST/DELETE/retrieve）：7 datasets；目标 92dbbfeae0744c30a1b65faed1b192e6 名/ID/1 doc/0 chunk 与声称一致；doc 名=content-addressed m01_monthly；目标 doc chunk 清单=0；旧 KB 28/28、M4 800/800 未动；其余 dataset 无计数漂移；观测时点 2026-12-15T01:20:05Z（作者实测 01:13:05Z 之后）",
+    "baseline_to_after": "before 6 datasets/目标 0 hits → after 7 datasets/目标 1 doc——增量恰为目标 dataset 创建 + 1 doc 上传，与单次 publish 失败叙事完全吻合"
+  },
+  "blocking_findings": [
+    {
+      "id": "BLK-REAL-PUBLISH-FAILED",
+      "severity": "BLOCKED",
+      "finding": "真实 RF 发布失败：首条 entry（metric:expansion:m01_monthly_goods_revenue_delivered_brl）add_chunks 被服务端 JSON code=500 拒绝，1 doc/0 chunk partial 状态；无激活/无发布/无 embedding/无检索。",
+      "evidence": [
+        "审阅者独立 GET 实测（观测 01:20:05Z）：target 1 doc/0 chunk，doc 名一致，chunk 清单空",
+        "作者冻结件 publish_result/partial_state（01:10:22Z/01:13:05Z）同一状态",
+        "产品 _ensure_chunk_v2 错误路径：body.code!=0 → CHUNK_ADD_FAILED"
+      ],
+      "consequence": "KB 未发布：embedding/检索未发生；candidate 不能视为已上线；root 需决定修复路径（Pro8 只读日志研究 code=500 根因；如需重发布须新 grant——本 grant 单次已消耗；不得对本 dataset DELETE）。",
+      "minimal_fix": "由 Pro8 只读定位服务端 500 根因（疑似与候选正文长度/内容相关，仅假设）→ 修复或调整 → root 另发单次发布 grant 重试。"
+    }
+  ],
+  "non_blocking_findings": [
+    {
+      "id": "NB-FAILCLOSED-CORRECT",
+      "finding": "失败行为安全正确：单次调用、无重试/无删除/无 fixup/无网络配置变更、无第二 publish、partial 保留原地、journal 仅 publish_start、无 current/gate——冻结协议在真实故障下未降级。"
+    },
+    {
+      "id": "NB-HTTP-PHRASING",
+      "finding": "作者 root_cause_assessment 措辞『HTTP code=500』不精确：500 是 RAGFlow 响应 JSON 信封 code 字段，HTTP 状态未被产品捕获；failure_detail 本身表述正确（add_chunks 返回 code=500）。审阅报告按 JSON code 分类。"
+    },
+    {
+      "id": "NB-ROOT-CAUSE-UNKNOWN",
+      "finding": "服务端 500 的具体 message 未被保留，现有 artifacts 无法判定根因；Pro8 只读日志研究另行进行，不影响本冻结。"
+    },
+    {
+      "id": "NB-G4-STILL-OPEN",
+      "finding": "grant 明示 G4_approved=false（本 grant 不批 G4）；应用只读凭据与 managed 接线仍 open。"
+    }
+  ],
+  "limitations": [
+    "live 验证仅 GET 公开清单（datasets/documents/chunks）；未调用 retrieve/POST/DELETE/embedding；未下载 doc 内容。",
+    "观测时点 01:20:05Z 与作者 01:13:05Z 不同——期间状态以公开计数为准（均为 1 doc/0 chunk），计数可能随他方操作变化已在 L7 核无漂移。",
+    "根因研究归 Pro8（只读日志）；本审不猜测根因。",
+    "49 draft/KB514C 内容/47 测试/800 证据按 SHA 复用；9CSV/5391/48 未触。",
+    "凭据仅在既有工厂内存使用；未打印/复制/哈希任何私密文件/DSN/认证。"
+  ],
+  "root_manifest_fingerprint_resolution": {
+    "peer_direct_manifest_entry_absent": true,
+    "binding": "Exact peer header stopped_manifest_sha256 binds actual frozen bytes; root verifies manifest plus all11files and39immutable witnesses; original peer JSON unchanged."
+  },
+  "archived_byte_identical_review_files": {
+    "docs/implementation/KB514D/independent_review_failed_v1/review.json": "4b066169617826cb7002ddbf2034e6fbe53eb4e5b26f9e79784fe4bc48d4405d",
+    "docs/implementation/KB514D/independent_review_failed_v1/review.md": "330b3cd983ce1982791ceab08a69a2dbdfff9dfb7cf319a4825d9c8a08a0a429",
+    "docs/implementation/KB514D/independent_review_failed_v1/verify_consolidate.py": "bf70d5e12a37bd18d870cb6cde6a4cfbfdd4797948ca3715dc15290731cdcb21",
+    "docs/implementation/KB514D/independent_review_failed_v1/verify_live_state.py": "a95f150774c4c74de2f0c1d5168d9ef4d668736b45896b8798c59f9099e093a0",
+    "docs/implementation/KB514D/independent_review_failed_v1/verify_result.json": "d186800748231861fc00ad062da7f7b9ce09d4ee62d1129fd2f858a8f68a25cc",
+    "docs/implementation/KB514D/independent_review_failed_v1/f/a.py": "4635a3bfa5a39080b6702a2df5819e7a3e4bff28315efc0dd5cb67468ed0b071",
+    "docs/implementation/KB514D/independent_review_failed_v1/f/b.py": "ecfbca567ea6631e5b96ac052107a1124a96225c570840a2b58f6f121f9f4817",
+    "docs/implementation/KB514D/independent_review_failed_v1/f/c.py": "ea00543ab598e5d61d6ef7dd009d3970b809d52df7bd478a2019156f4e01c424",
+    "docs/implementation/KB514D/independent_review_failed_v1/f/d.py": "ebb127c108e6158b2255dd41058918c0bd8963658792de4ce3baeeff3f28e9fb",
+    "docs/implementation/KB514D/independent_review_failed_v1/f/e.py": "6f87694b59b5da59d59137a1f632a3f1be0ab80ed71ccd3497c8be98e7ec9120",
+    "docs/implementation/KB514D/independent_review_failed_v1/f/g.py": "c0f6e0f5c35c89115499732120136ff4c0d4360bc2e63c3b93abbd014c861d13",
+    "docs/implementation/KB514D/independent_review_failed_v1/o/live_state_result.json": "ddb3f2ac34a8899653ac6ae9b24b0c4832e47dca6c975d3180975887473b1f3e"
+  },
+  "root_cause_boundary": "Reviewer confirms JSON code500 and unchanged1doc0chunk; concrete cause pending separately authorized Pro8 server-log diagnosis. Content-length speculation is not an adopted root cause.",
+  "kb_published": false,
+  "real_embedding": false,
+  "real_retrieval": false,
+  "local_default_metric_coverage": "8/20",
+  "local_release_approved": false
+}

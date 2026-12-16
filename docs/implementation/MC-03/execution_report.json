@@ -1,0 +1,78 @@
+{
+ "stage": "MC-03",
+ "revision": 1,
+ "title": "MC-03 状态/客户 3 指标（M07/M08/M09）：profile v2 新增独立实现与真实验证",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 12,
+  "basis": "本会话第 12 个实际回合（DV-04=1-6；MC-01=7-9；MC-02=10-11；本轮=12）。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "gate": {
+  "mc02_adoption": "docs/implementation/runtime/MC-02_root_adoption.json（51146aba… 复验一致）",
+  "mc02_review1": "docs/implementation/reviews/MC-02-review-1.json（9be9c950… 复验一致，actual20 pass）",
+  "pre_dispatch": "docs/implementation/runtime/MC-03_pre_dispatch_source/manifest.json（1bdbeeda… 复验一致——4 文件原字节见证）",
+  "originals_unchanged": "旧 v1 catalog（ee4251e0…）与 A 批测试（ec56384b…）复验字节不变；旧报告/脚本/证据零触碰"
+ },
+ "coverage": {
+  "new_candidate_metrics": ["m07_order_cancel_rate", "m08_observed_distinct_customers",
+                             "m09_observed_repeat_purchase_rate"],
+  "cumulative_candidate_metrics": ["A: m03/m05/m06", "B: m07/m08/m09"],
+  "production_metric_coverage": "8/20",
+  "coverage_statement": "候选 profile v2 实现≠生产上线；不虚报 14/20 正式；M19 数据前置与 DNS（RB-1）等 release hold 保持",
+  "integration_pending": true,
+  "activation_approved": false,
+  "full_project_complete": false,
+  "candidate_activated": false
+ },
+ "implementation": {
+  "catalog_v2": "config/metrics/commerce_metric_expansion_v2.json——A3+B3 六指标；warehouse_binding 固定不变（cand_g514423…/dv514423…/manifest bba3910…）；profile=v2 显式声明；batch_b_rules 机器可判（零分母/月窗语义/非可加/无状态变体）",
+  "profiles": "catalog.load_catalog(profile=)/MetricEngine(profile=)/CLI --profile——默认 v1 行为与接口字节兼容（A 批 14 测试零改动全过）；请求指标必须属于所选 profile（v1 请求 B 指标→metric_not_in_whitelist，非全局 6 元组放行）",
+  "m07": "canceled/全部下单订单（无 delivered/has_items 分母过滤——population 单测断言）；比率输出 numerator/denominator/value；零分母 value=NULL（fraction 缺省）+zero_denominator_null 标记，不继承 A 批 SUM coalesce0",
+  "m08": "o.customer_id→dim_customer.customer_id（N:1）按 customer_unique_id 去重；COUNT(DISTINCT) 忽略 NULL 键；空窗 COUNT=0；跨月不可加声明",
+  "m09": "CTE 按客户 COUNT(DISTINCT order_id)（受控只读 WITH，guard 放行 WITH 且四表限定校验含 dim_customer）；month=窗口∩该月独立判 ≥2（内层 month_start+cuid 分组，外层月聚合）——非全生命周期 repeat",
+  "compiler_safety": "B 显式分支+else Refused(metric_not_compilable)——绝不落入 A 批 M06 模板；A 批 SQL 模板零改动（见不变性）"
+ },
+ "real_defects_found_and_fixed_during_verification": {
+  "statement": "真实验证发现 3 处真实缺陷并修复（attempt 目录 4 个全保留，失败证据不覆盖）——非收集器错误，不属『整组重跑』禁止项",
+  "defects": [
+   "M09 month 外层 SELECT 误携内层表达式（o.order_purchase_timestamp 不在 oc）→ DB 拒绝；修为外层引用 oc.month_start；单测补形状断言",
+   "M07/M09 空窗 SUM 分子 NULL→int(None) 崩溃；修为 NULL→0 语义（合同：分子/分母可 0）；装配抽为 _ratio_row 纯方法并单测真实路径",
+   "方法插入结构事故：query() 的 return 块被吞成死代码（CLI 输出 null）——A smoke 即捕获；修复结构后 28/28+15/15 全绿"
+  ]
+ },
+ "verification": {
+  "unit": "unittest 28/28（A14 原样 + B14 新增：profile 隔离/未知 profile/B 负向（状态变体/维度/日历/身份篡改）/SQL 形状（含 M07 population 无过滤、M09 CTE 月窗）/比率装配（零分母 NULL、空集分子 NULL→0、全精度 fraction））",
+  "a_invariance_and_smoke": {
+   "a_sql_v1_v2_identical": "A 批 14 条（MC-02 签收证据）在 v1/v2 引擎下重编译全等——A 真值证据复用（同 SQL+同参数+同 dataVersion）",
+   "a_m03_smoke": "1 次真实 M03（2017-06）=3489 ✓"
+  },
+  "b_baseline_reconciliation": {
+   "m07_2017_06": "16/3245 ✓（value=16/3245 全精度 fraction）",
+   "m08_full": "93358 ✓；m08_2017_06: 3076 ✓",
+   "m09_2017_06": "58/3076 ✓"
+  },
+  "b_new_values_not_baseline": {
+   "m09_full": "2801/93358=0.03000278497825574669551618501（新批真值；内部一致性：n<=d、fraction<=1、分母==M08 全窗 93358）"
+  },
+  "month_correctness": "M07/M09 June 月行==同窗 scalar（16/3245、58/3076）✓；M08 23 月行 Σ=95194 ≥ 全局 93358（跨月重叠 1836）——不可加实证",
+  "empty_window_semantics": "M07/M09：numerator=0/denominator=0/value=NULL/zero_flag=true ✓；M08：COUNT=0 ✓（真实空窗 2019-01）",
+  "key_policy_probe": "M08 主带外=0、空/NULL unique_id=0（唯一新增只读探测，SQL+SHA 落盘 call_99）",
+  "cli_negatives": "4/4 实调拒绝：v1 请求 M07（engine_refused）/--profile v9（argparse）/M07 --status-scope（argparse）/M08 --group seller（argparse）——均先于连接；单测层另有零连接矩阵",
+  "evidence_discipline": "每次调用即时落盘 call_NN_tag.json（4 个 attempt 目录含 3 次失败现场全保留）；证据复用显式记录同 SQL+同参数+同 dataVersion；未重放旧 28/53/48"
+ },
+ "scope_compliance": {
+  "changed": ["services/commerce_metric_expansion/{catalog,engine,cli}.py（预派发归档 4 文件内演进；__init__.py 未动）", "config/metrics/commerce_metric_expansion_v2.json（新）", "tests/commerce_metric_expansion/test_state_customer.py（新）", "docs/implementation/MC-03/**", "Temp/mc_author/MC-03/**"],
+  "not_changed": ["旧 v1 catalog 与 A 批测试（字节复验一致）", "protected645/旧入口/旧主注册表/MC-01/MC-02 报告脚本证据", "Doris/active/GRANT/KB/网络（零写零重启零重嵌）"],
+  "others_changes_untouched": true
+ },
+ "blocking_findings": [],
+ "evidence_manifest": "docs/implementation/MC-03/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停；交原 Flash actual21 独立审批；未通过不推进下一批。"
+}

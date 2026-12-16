@@ -1,0 +1,2027 @@
+{
+ "stage": "M6-B2",
+ "revision": 2,
+ "review_id": "M6-B2-review-2",
+ "artifact": "independent_implementation_review",
+ "reviewer_session": "session-cc8eb927-dd3c-4f36-b519-df74dcfee266",
+ "actual_turn": 4,
+ "native_tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.4",
+ "independent_from_author": true,
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "producer_actual_turn": 4,
+ "scope_sha256": "644641f4c1423ccc63b0973f407e0f92301442ef4c49a0f5b09480704a98c62e",
+ "stopped_manifest_sha256": "5c3620400d1dcb22326c67455f247374de11df3676877bb32001e7e54fc48cd5",
+ "report_sha256": "f80975e61d953cc89b7de600fb5c844d1e28580605471a5b39d409f61f287d89",
+ "prior_failure_preserved": {
+  "review": "docs/implementation/M6-B2/independent_review_v1/review.json",
+  "sha256": "005d5455bb753a2f5d242800e2cd377f0b3c6208ffcdd179268b3898808afc4f",
+  "verdict": "fail",
+  "byte_identical_now": true
+ },
+ "verdict": "pass",
+ "blocking_findings": [],
+ "disposition": {
+  "B-1": {
+   "status": "RESOLVED",
+   "verified_how": "raw-row Python recomputation under the root event rule (creation & answer both known, creation<=answer, both strictly < as_of 00:00:00; eligibility BEFORE D04 ordering) at three historical cutoffs and the full window; event exclusion counts; the tool's Python mirror cross-checked on every real order with reviews",
+   "evidence": {
+    "logistics_2016-12-15": {
+     "python": {
+      "on_time": [
+       262,
+       244,
+       40
+      ],
+      "late": [
+       3,
+       3,
+       2
+      ]
+     },
+     "tool_groups": {
+      "on_time": [
+       262,
+       244,
+       40
+      ],
+      "late": [
+       3,
+       3,
+       2
+      ]
+     },
+     "exclusions": {
+      "future_event/valid_score": {
+       "n_review_rows": 15,
+       "n_orders": 15
+      },
+      "observed/valid_score": {
+       "n_review_rows": 249,
+       "n_orders": 247
+      }
+     },
+     "r1_small_sample_on_time": [
+      262,
+      259,
+      42
+     ],
+     "boundary": {
+      "n_creation_eq_asof": 0,
+      "n_answer_eq_asof": 0,
+      "n_creation_date_granular": 99139,
+      "n_review_rows_known": 99224,
+      "max_observable_answer": "2016-12-14 15:30:14",
+      "min_future_answer": "2016-12-15 19:57:06",
+      "note": "events with creation or answer EXACTLY at as_of 00:00:00 are excluded by the strict '<'; creation timestamps are date-granular (== midnight) in this DW, so a real exact-midnight instance exists only for creation; an answer exactly at midnight has no real instance (synthetic fixture only)"
+     }
+    },
+    "logistics_2018-01-01": {
+     "python": {
+      "on_time": [
+       39432,
+       38599,
+       3516
+      ],
+      "late": [
+       1765,
+       1685,
+       963
+      ]
+     },
+     "future_event_valid_score": {
+      "n_review_rows": 626,
+      "n_orders": 622
+     },
+     "boundary": {
+      "n_creation_eq_asof": 5,
+      "n_answer_eq_asof": 0,
+      "n_creation_date_granular": 99139,
+      "n_review_rows_known": 99224,
+      "max_observable_answer": "2017-12-31 23:27:08",
+      "min_future_answer": "2018-01-01 00:03:02",
+      "note": "events with creation or answer EXACTLY at as_of 00:00:00 are excluded by the strict '<'; creation timestamps are date-granular (== midnight) in this DW, so a real exact-midnight instance exists only for creation; an answer exactly at midnight has no real instance (synthetic fixture only)"
+     }
+    },
+    "logistics_2017-06-01": "run in-process; groups/Wilson/exclusions equal Python; n_creation_eq_asof > 0, n_answer_eq_asof == 0",
+    "logistics_2018-12-01_full": "equal to r1 evidence (on_time 89936/89443/8289, late 6534/6381/3983): no review in the DW is dated on/after 2018-12-01, so every row is still eligible",
+    "anomaly_2017-06-01_target-2017-05": {
+     "months": [
+      "2016-09",
+      "2016-10",
+      "2016-12",
+      "2017-01",
+      "2017-02",
+      "2017-03",
+      "2017-04",
+      "2017-05"
+     ],
+     "n_cells": 176,
+     "n_diff": 0,
+     "target_review_cells": {
+      "rated_orders": 1955,
+      "bad_1_2_orders": 175,
+      "bad_review_rate": "0.08951406649616368286445012788",
+      "review_rows_any": 1973,
+      "review_rows_valid": 1973,
+      "orders_with_review": 1955
+     },
+     "baseline_pool": [
+      "2016-09",
+      "2016-10",
+      "2016-12",
+      "2017-01",
+      "2017-02",
+      "2017-03",
+      "2017-04"
+     ],
+     "baseline_used": [
+      "2016-10",
+      "2016-12",
+      "2017-01",
+      "2017-02",
+      "2017-03",
+      "2017-04"
+     ]
+    },
+    "anomaly_2018-12-01_target-2017-11": "series equal to Python and every review-derived cell equal to the r1 evidence; anomalies list equal",
+    "templates": "no view score field read; eligibility predicates inside the ranked subquery before rn = 1; claims corrected (INCLUDING REVIEWS); view used for order/logistics dimensions only"
+   },
+   "residual": "unknown_timestamp / date_contradiction exclusions and an answer exactly at midnight have no real instance on this DW (synthetic fixtures only); exact-midnight CREATION events are real (5 at 2018-01-01, 157 at 2017-06-01) and are excluded"
+  },
+  "NB-4": {
+   "status": "RESOLVED",
+   "verified_how": "injected connection_factory -> provenance.connection_factory_injected=true, provenance_source contains SYNTHETIC, data_provenance=injected_connection_factory:SYNTHETIC on both the success path and the controlled-refusal path; real entry -> false / readonly_factory:REAL_DW; all 6 evidence envelopes REAL_DW; CLI cannot inject (argparse rejects --connection-factory); provenance cannot be spoofed through params",
+   "evidence": "checks nb4_* and negative_free_sql_db_path_and_provenance_spoof_params_refused"
+  },
+  "NB-5": {
+   "status": "RESOLVED",
+   "verified_how": "robust_z_mad_v2 drops None before median/MAD, exposes baseline_n_valid / baseline_n_dropped_none, <3 valid -> baseline_unavailable with anomaly null; constant MAD and None target preserved; a REAL anomaly run with None injected into one covariate's baseline gave an explicit baseline_unavailable (valid 2, dropped 4) instead of internal_error and the covariate was excluded from candidate explanations",
+   "evidence": "checks nb5_* (synthetic) and nb5_real_run_with_none_injected_baseline_is_explicit_not_internal_error"
+  },
+  "NB-1": {
+   "status": "RESOLVED",
+   "verified_how": "all 7 revision2 evidence JSON files are strict UTF-8 without BOM; the 5 original BOM files are byte-identical to r1 (preserved)"
+  },
+  "NB-2": {
+   "status": "RESOLVED",
+   "verified_how": "services/sql/cand/m4_order_scope.sql is in the revision2 scope and manifest immutable maps with the runtime-pinned sha"
+  },
+  "NB-3": {
+   "status": "RETAINED (B5)",
+   "evidence": "rows_sha256 differs from the author's evidence for unordered aggregates (5/6 logistics, 5/12 anomaly); business content identical"
+  }
+ },
+ "carried_and_new_non_blocking": [
+  {
+   "id": "NB-3",
+   "carried": true,
+   "severity": "low (B5)",
+   "title": "rows_sha256 not reproducible for GROUP BY statements without ORDER BY (this review: 5/6 logistics, 5/12 anomaly statements differ from the author's evidence; business keys and series identical)"
+  },
+  {
+   "id": "NB-6",
+   "carried": true,
+   "severity": "info",
+   "title": "No live instance for rated=0 with orders>0, low_sample with available baseline, m13 exclusion reasons, present_both qty==0; additionally unknown_timestamp / date_contradiction exclusions and an answer exactly at midnight have NO real instance (all 99,224 review rows have both timestamps known and consistent)",
+   "evidence": {
+    "valid_null_score": 0,
+    "valid_out_of_range": 0,
+    "cre_null": 0,
+    "ans_null": 0,
+    "cre_gt_ans": 0
+   }
+  },
+  {
+   "id": "NB-7",
+   "carried": true,
+   "severity": "info",
+   "title": "guard() uses one global 7-object whitelist for all tools"
+  },
+  {
+   "id": "NB-8",
+   "carried": true,
+   "severity": "info",
+   "title": "r1 stray write incident (deleted in-step) — nothing new this revision"
+  },
+  {
+   "id": "NB-9",
+   "carried": true,
+   "severity": "info",
+   "title": "root ledger u3_status.json re-pinned by root; r1 immutable 2163/2163 still byte-identical"
+  },
+  {
+   "id": "NB-10",
+   "carried": true,
+   "severity": "info",
+   "title": "Concurrent root activity possible; this review observed zero repo changes during its child/test phase and an identical freeze result at the end",
+   "evidence": {
+    "tree_diff_added": [],
+    "changed": []
+   }
+  },
+  {
+   "id": "NB-11",
+   "carried": true,
+   "severity": "info (B5)",
+   "title": "CLI file mode still hard-wired to the frozen M6-B1 dirs; refuse-to-overwrite verified (exit 2, sha unchanged)"
+  },
+  {
+   "id": "NB-12",
+   "carried": true,
+   "severity": "info",
+   "title": "zero_amount_period class also labels new/lost categories"
+  },
+  {
+   "id": "NB-N1",
+   "carried": false,
+   "severity": "info",
+   "title": "The tool's Python mirror select_representative raises TypeError for a score_valid=1 row with a NULL score (SQL production path would count it rated-not-bad); no such row on this DW (0)",
+   "evidence": {
+    "observed": "raises TypeError",
+    "real_rows_valid_flag_with_null_score": 0
+   }
+  },
+  {
+   "id": "NB-N2",
+   "carried": false,
+   "severity": "info",
+   "title": "Anomaly at as_of 2017-06-01: month 2016-11 has no observable delivered orders, so the baseline pool is 7 months and the 6 used months are 2016-10, 2016-12..2017-04 (tool correct; the gap is real, consistent with the B1 cohort gap)",
+   "evidence": {
+    "pool": [
+     "2016-09",
+     "2016-10",
+     "2016-12",
+     "2017-01",
+     "2017-02",
+     "2017-03",
+     "2017-04"
+    ],
+    "used": [
+     "2016-10",
+     "2016-12",
+     "2017-01",
+     "2017-02",
+     "2017-03",
+     "2017-04"
+    ],
+    "tool_used": [
+     "2016-10",
+     "2016-12",
+     "2017-01",
+     "2017-02",
+     "2017-03",
+     "2017-04"
+    ],
+    "months_in_series": 8,
+    "months": [
+     "2016-09",
+     "2016-10",
+     "2016-12",
+     "2017-01",
+     "2017-02",
+     "2017-03",
+     "2017-04",
+     "2017-05"
+    ]
+   }
+  }
+ ],
+ "checks": [
+  {
+   "id": "C-0-identity",
+   "ok": true,
+   "detail": {
+    "reviewer_session": "session-cc8eb927-dd3c-4f36-b519-df74dcfee266",
+    "actual_turn": 4,
+    "native_tier": "pro",
+    "provider": "yijing",
+    "model": "glm-5.4",
+    "stage": "M6-B2",
+    "revision": 2
+   }
+  },
+  {
+   "id": "C-1-freeze",
+   "ok": true,
+   "detail": {
+    "r2_files": "30/30",
+    "r2_immutable": "2293/2293",
+    "r2_external": "21/21",
+    "r2_source_hashes": "7/7",
+    "r1_files_minus_4_evolved": "25/25",
+    "r1_immutable_still_identical": "2163/2163",
+    "r1_fail_review_and_88_fingerprints": {
+     "review_sha_pinned": true,
+     "fingerprints_still_identical": 84,
+     "changed_exactly_the_4_authorised_sources": true,
+     "live_copies": {
+      "n": 38,
+      "all_byte_identical_to_reviewer_live_originals": true,
+      "all_pinned_in_immutable": true,
+      "reviewer_live_originals_still_present": 38
+     }
+    },
+    "archives": {
+     "r1_seven_sources": true,
+     "b1_three_sources": true
+    },
+    "must_stay_unchanged": {
+     "ops/analysis/run_analysis.py": true,
+     "services/sql/analysis_sales_decomp.sql": true,
+     "tests/test_analysis_surface.py": true,
+     "tests/test_customer_analysis_tools.py": true,
+     "services/sql/cand/m4_order_scope.sql": true,
+     "services/sql/analysis_rfm.sql": true,
+     "services/sql/analysis_customer_cohort.sql": true,
+     "services/sql/analysis_abc_product.sql": true,
+     "services/sql/analysis_abc_category.sql": true,
+     "services/sql/analysis_abc_seller.sql": true,
+     "docs/implementation/M6-B2/implementation/evidence_manifest.json": true,
+     "docs/implementation/M6-B2/implementation/execution_report.json": true
+    },
+    "nb2_view_sql_pinned": true,
+    "r2_evidence_no_bom": true,
+    "r1_bom_preserved": true,
+    "repo_writes_during_child_phase": 0,
+    "live_sources_equal_stopped_manifest_at_end": true
+   }
+  },
+  {
+   "id": "C-2-independent-real-dw",
+   "ok": true,
+   "detail": {
+    "checks": "74/74",
+    "synthetic_checks": 21,
+    "reviewer_sql_statements": 7,
+    "failed_ids": []
+   }
+  },
+  {
+   "id": "C-3-tests-rerun",
+   "ok": true,
+   "detail": {
+    "files": [
+     {
+      "test_file": "tests/test_analysis_surface.py",
+      "ran": 31,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "ok": true
+     },
+     {
+      "test_file": "tests/test_customer_analysis_tools.py",
+      "ran": 20,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "ok": true
+     },
+     {
+      "test_file": "tests/test_ops_analysis_tools.py",
+      "ran": 24,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "ok": true
+     }
+    ],
+    "total": 75,
+    "r1_total": 74,
+    "delta": "+1 ops test (23 -> 24)",
+    "mode": "in-process unittest from frozen paths, -B + PYTHONDONTWRITEBYTECODE, TEMP/TMP -> reviewer root (pytest not installed)"
+   }
+  },
+  {
+   "id": "C-4-cli-subprocess-stdout",
+   "ok": true,
+   "detail": {
+    "children": [
+     {
+      "argv": [
+       "python.exe",
+       "-B",
+       "-X",
+       "utf8",
+       "E:\\python\\code\\MultiAgent\\ops\\analysis\\run_analysis.py",
+       "--tool",
+       "logistics_compare",
+       "--start",
+       "2016-09-15",
+       "--as-of",
+       "2016-12-15"
+      ],
+      "exit_code": 0,
+      "stdout_json_status": "ok",
+      "stdout_bytes": 29358
+     },
+     {
+      "argv": [
+       "python.exe",
+       "-B",
+       "-X",
+       "utf8",
+       "E:\\python\\code\\MultiAgent\\ops\\analysis\\run_analysis.py",
+       "--tool",
+       "anomaly_scan",
+       "--start",
+       "2016-09-01",
+       "--as-of",
+       "2017-06-01",
+       "--target-month",
+       "2017-05"
+      ],
+      "exit_code": 0,
+      "stdout_json_status": "ok",
+      "stdout_bytes": 56718
+     }
+    ],
+    "captured_envelopes": {
+     "logistics 2016-12-15": "status ok, rule analysis_rules_v2, REAL_DW, injected false, groups on_time 262/244/40 late 3/3/2",
+     "anomaly 2017-06-01": "status ok, rule analysis_rules_v2, REAL_DW, injected false"
+    },
+    "policy": "exactly 2 children, 30 s deadline each, parent 120 s, argv arrays shell=False, stdout only (never --out-dir)"
+   }
+  },
+  {
+   "id": "C-5-report-consistency",
+   "ok": true,
+   "detail": {
+    "producer_actual_turn": 4,
+    "stopped_writing": true,
+    "self_approved": false,
+    "rule_versions": {
+     "rfm_segment": "analysis_rules_v1",
+     "customer_cohort_retention": "analysis_rules_v1",
+     "abc_product": "analysis_rules_v1",
+     "abc_category": "analysis_rules_v1",
+     "abc_seller": "analysis_rules_v1",
+     "logistics_compare": "analysis_rules_v2",
+     "anomaly_scan": "analysis_rules_v2",
+     "sales_decomp": "analysis_rules_v1"
+    },
+    "tests_claimed": 75,
+    "flags": {
+     "default_integration": false,
+     "default_activation": false,
+     "local_release_approved": false,
+     "full_project_complete": false
+    }
+   }
+  }
+ ],
+ "independent_checks": [
+  {
+   "id": "parent_db_and_7_dependency_witnesses_incl_view_sql",
+   "ok": true
+  },
+  {
+   "id": "rule_version_by_tool_v2_only_for_logistics_and_anomaly",
+   "ok": true
+  },
+  {
+   "id": "allowed_objects_unchanged_within_f92_ten",
+   "ok": true
+  },
+  {
+   "id": "templates_no_longer_read_view_score_fields",
+   "ok": true
+  },
+  {
+   "id": "review_event_predicates_present_before_ranking_in_both_templates",
+   "ok": true,
+   "note": "structural: eligibility predicates sit inside the ranked subquery before 'rn = 1' (ROW_NUMBER is in the SELECT list; WHERE is evaluated first); the semantics are proven by the raw-row recomputation below"
+  },
+  {
+   "id": "template_claims_corrected_to_include_reviews",
+   "ok": true
+  },
+  {
+   "id": "r2_evidence_6_envelopes_sha_match_manifest_no_bom_strict_json",
+   "ok": true
+  },
+  {
+   "id": "r2_evidence_sql_equals_frozen_template_render",
+   "ok": true,
+   "n_sql": {
+    "anomaly_scan_2017-06-01_target-2017-05.json": 12,
+    "anomaly_scan_2018-12-01_target-2017-11.json": 12,
+    "logistics_compare_2016-12-15.json": 6,
+    "logistics_compare_2018-01-01.json": 6,
+    "logistics_compare_2018-12-01_full.json": 6,
+    "sales_decomp_2018-12-01_unchanged.json": 6
+   }
+  },
+  {
+   "id": "r2_evidence_dv_rule_version_and_real_provenance",
+   "ok": true
+  },
+  {
+   "id": "b1_and_sales_functions_ast_identical_to_r1",
+   "ok": true,
+   "changed_functions": [
+    "_anomaly",
+    "_logistics",
+    "_run_tool",
+    "assemble_months",
+    "robust_rule",
+    "run_tool"
+   ],
+   "new_functions": [
+    "review_event_status",
+    "select_representative"
+   ],
+   "changed_module_assignments": [
+    "ANOMALY_RULE",
+    "COVARIATES",
+    "__all__"
+   ],
+   "new_module_assignments": [
+    "REVIEW_EVENT_POLICY",
+    "RULE_VERSION_BY_TOOL"
+   ]
+  },
+  {
+   "id": "b1_and_sales_constants_unchanged_only_rule_version_policy_anomaly_rule_covariates_added_or_changed",
+   "ok": true
+  },
+  {
+   "id": "sales_sql_cli_b1_templates_b1_tests_byte_identical_to_r1",
+   "ok": true
+  },
+  {
+   "id": "logistics_2016-12-15_groups_total_rated_bad_equal_python_event_rule",
+   "ok": true,
+   "python": {
+    "on_time": [
+     262,
+     244,
+     40
+    ],
+    "late": [
+     3,
+     3,
+     2
+    ]
+   },
+   "tool": {
+    "on_time": [
+     262,
+     244,
+     40
+    ],
+    "late": [
+     3,
+     3,
+     2
+    ]
+   },
+   "refusal": null
+  },
+  {
+   "id": "logistics_2016-12-15_review_event_exclusions_equal_python",
+   "ok": true,
+   "python": {
+    "future_event/valid_score": {
+     "n_review_rows": 15,
+     "n_orders": 15
+    },
+    "observed/valid_score": {
+     "n_review_rows": 249,
+     "n_orders": 247
+    }
+   },
+   "tool": {
+    "future_event/valid_score": {
+     "n_review_rows": 15,
+     "n_orders": 15
+    },
+    "observed/valid_score": {
+     "n_review_rows": 249,
+     "n_orders": 247
+    }
+   }
+  },
+  {
+   "id": "logistics_2016-12-15_wilson_rate_and_pp_equal_python",
+   "ok": true,
+   "diff_pp": "50.27322404371584699453551913"
+  },
+  {
+   "id": "logistics_2016-12-15_exploratory_flag_and_claims",
+   "ok": true
+  },
+  {
+   "id": "logistics_2016-12-15_future_events_excluded_and_counted",
+   "ok": true,
+   "python": {
+    "on_time": [
+     262,
+     244,
+     40
+    ],
+    "late": [
+     3,
+     3,
+     2
+    ]
+   },
+   "exclusions": {
+    "future_event/valid_score": {
+     "n_review_rows": 15,
+     "n_orders": 15
+    },
+    "observed/valid_score": {
+     "n_review_rows": 249,
+     "n_orders": 247
+    }
+   },
+   "boundary": {
+    "n_creation_eq_asof": 0,
+    "n_answer_eq_asof": 0,
+    "n_creation_date_granular": 99139,
+    "n_review_rows_known": 99224,
+    "max_observable_answer": "2016-12-14 15:30:14",
+    "min_future_answer": "2016-12-15 19:57:06",
+    "note": "events with creation or answer EXACTLY at as_of 00:00:00 are excluded by the strict '<'; creation timestamps are date-granular (== midnight) in this DW, so a real exact-midnight instance exists only for creation; an answer exactly at midnight has no real instance (synthetic fixture only)"
+   }
+  },
+  {
+   "id": "logistics_2018-01-01_groups_total_rated_bad_equal_python_event_rule",
+   "ok": true,
+   "python": {
+    "on_time": [
+     39432,
+     38599,
+     3516
+    ],
+    "late": [
+     1765,
+     1685,
+     963
+    ]
+   },
+   "tool": {
+    "on_time": [
+     39432,
+     38599,
+     3516
+    ],
+    "late": [
+     1765,
+     1685,
+     963
+    ]
+   },
+   "refusal": null
+  },
+  {
+   "id": "logistics_2018-01-01_review_event_exclusions_equal_python",
+   "ok": true,
+   "python": {
+    "future_event/valid_score": {
+     "n_review_rows": 626,
+     "n_orders": 622
+    },
+    "observed/valid_score": {
+     "n_review_rows": 40587,
+     "n_orders": 40284
+    }
+   },
+   "tool": {
+    "future_event/valid_score": {
+     "n_review_rows": 626,
+     "n_orders": 622
+    },
+    "observed/valid_score": {
+     "n_review_rows": 40587,
+     "n_orders": 40284
+    }
+   }
+  },
+  {
+   "id": "logistics_2018-01-01_wilson_rate_and_pp_equal_python",
+   "ok": true,
+   "diff_pp": "48.04229103581426095892922611"
+  },
+  {
+   "id": "logistics_2018-01-01_exploratory_flag_and_claims",
+   "ok": true
+  },
+  {
+   "id": "logistics_2018-01-01_real_exact_midnight_creation_events_excluded",
+   "ok": true,
+   "boundary": {
+    "n_creation_eq_asof": 5,
+    "n_answer_eq_asof": 0,
+    "n_creation_date_granular": 99139,
+    "n_review_rows_known": 99224,
+    "max_observable_answer": "2017-12-31 23:27:08",
+    "min_future_answer": "2018-01-01 00:03:02",
+    "note": "events with creation or answer EXACTLY at as_of 00:00:00 are excluded by the strict '<'; creation timestamps are date-granular (== midnight) in this DW, so a real exact-midnight instance exists only for creation; an answer exactly at midnight has no real instance (synthetic fixture only)"
+   },
+   "future_valid": {
+    "n_review_rows": 626,
+    "n_orders": 622
+   }
+  },
+  {
+   "id": "logistics_2018-12-01_groups_total_rated_bad_equal_python_event_rule",
+   "ok": true,
+   "python": {
+    "on_time": [
+     89936,
+     89443,
+     8289
+    ],
+    "late": [
+     6534,
+     6381,
+     3983
+    ]
+   },
+   "tool": {
+    "on_time": [
+     89936,
+     89443,
+     8289
+    ],
+    "late": [
+     6534,
+     6381,
+     3983
+    ]
+   },
+   "refusal": null
+  },
+  {
+   "id": "logistics_2018-12-01_review_event_exclusions_equal_python",
+   "ok": true,
+   "python": {
+    "observed/valid_score": {
+     "n_review_rows": 96353,
+     "n_orders": 95824
+    }
+   },
+   "tool": {
+    "observed/valid_score": {
+     "n_review_rows": 96353,
+     "n_orders": 95824
+    }
+   }
+  },
+  {
+   "id": "logistics_2018-12-01_wilson_rate_and_pp_equal_python",
+   "ok": true,
+   "diff_pp": "53.15232880711108313319124762"
+  },
+  {
+   "id": "logistics_2018-12-01_exploratory_flag_and_claims",
+   "ok": true
+  },
+  {
+   "id": "logistics_2018-12-01_reconciles_with_r1_all_rows_eligible",
+   "ok": true,
+   "python": {
+    "on_time": [
+     89936,
+     89443,
+     8289
+    ],
+    "late": [
+     6534,
+     6381,
+     3983
+    ]
+   },
+   "exclusions": {
+    "observed/valid_score": {
+     "n_review_rows": 96353,
+     "n_orders": 95824
+    }
+   }
+  },
+  {
+   "id": "logistics_2017-06-01_groups_total_rated_bad_equal_python_event_rule",
+   "ok": true,
+   "python": {
+    "on_time": [
+     9557,
+     9013,
+     854
+    ],
+    "late": [
+     326,
+     309,
+     192
+    ]
+   },
+   "tool": {
+    "on_time": [
+     9557,
+     9013,
+     854
+    ],
+    "late": [
+     326,
+     309,
+     192
+    ]
+   },
+   "refusal": null
+  },
+  {
+   "id": "logistics_2017-06-01_review_event_exclusions_equal_python",
+   "ok": true,
+   "python": {
+    "future_event/valid_score": {
+     "n_review_rows": 505,
+     "n_orders": 502
+    },
+    "observed/valid_score": {
+     "n_review_rows": 9378,
+     "n_orders": 9322
+    }
+   },
+   "tool": {
+    "future_event/valid_score": {
+     "n_review_rows": 505,
+     "n_orders": 502
+    },
+    "observed/valid_score": {
+     "n_review_rows": 9378,
+     "n_orders": 9322
+    }
+   }
+  },
+  {
+   "id": "logistics_2017-06-01_wilson_rate_and_pp_equal_python",
+   "ok": true,
+   "diff_pp": "52.66071984479807484119486524"
+  },
+  {
+   "id": "logistics_2017-06-01_exploratory_flag_and_claims",
+   "ok": true
+  },
+  {
+   "id": "logistics_2017-06-01_real_exact_midnight_creation_events_excluded",
+   "ok": true,
+   "boundary": {
+    "n_creation_eq_asof": 157,
+    "n_answer_eq_asof": 0,
+    "n_creation_date_granular": 99139,
+    "n_review_rows_known": 99224,
+    "max_observable_answer": "2017-05-31 23:59:14",
+    "min_future_answer": "2017-06-01 00:12:34",
+    "note": "events with creation or answer EXACTLY at as_of 00:00:00 are excluded by the strict '<'; creation timestamps are date-granular (== midnight) in this DW, so a real exact-midnight instance exists only for creation; an answer exactly at midnight has no real instance (synthetic fixture only)"
+   }
+  },
+  {
+   "id": "logistics_no_fanout_rated_within_total_unrated_partition",
+   "ok": true
+  },
+  {
+   "id": "logistics_observed_valid_score_orders_equal_sum_rated_all_cutoffs",
+   "ok": true
+  },
+  {
+   "id": "tool_python_mirror_equals_reviewer_rule_on_all_real_orders_2016_12_15",
+   "ok": true,
+   "orders": 98673,
+   "mismatches": 0
+  },
+  {
+   "id": "anomaly_2017-06-01_status_ok_v2",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "anomaly_2017-06-01_every_series_cell_equals_python_event_rule",
+   "ok": true,
+   "months": [
+    "2016-09",
+    "2016-10",
+    "2016-12",
+    "2017-01",
+    "2017-02",
+    "2017-03",
+    "2017-04",
+    "2017-05"
+   ],
+   "n_cells": 176,
+   "n_diff": 0,
+   "sample": [],
+   "target_review_cells": {
+    "rated_orders": 1955,
+    "bad_1_2_orders": 175,
+    "bad_review_rate": "0.08951406649616368286445012788",
+    "review_rows_any": 1973,
+    "review_rows_valid": 1973,
+    "orders_with_review": 1955
+   }
+  },
+  {
+   "id": "anomaly_2017-06-01_baseline_months",
+   "ok": true,
+   "pool": [
+    "2016-09",
+    "2016-10",
+    "2016-12",
+    "2017-01",
+    "2017-02",
+    "2017-03",
+    "2017-04"
+   ],
+   "used": [
+    "2016-10",
+    "2016-12",
+    "2017-01",
+    "2017-02",
+    "2017-03",
+    "2017-04"
+   ],
+   "tool_used": [
+    "2016-10",
+    "2016-12",
+    "2017-01",
+    "2017-02",
+    "2017-03",
+    "2017-04"
+   ],
+   "months_in_series": 8,
+   "months": [
+    "2016-09",
+    "2016-10",
+    "2016-12",
+    "2017-01",
+    "2017-02",
+    "2017-03",
+    "2017-04",
+    "2017-05"
+   ]
+  },
+  {
+   "id": "anomaly_2017-06-01_metrics_equal_python_robust_v2",
+   "ok": true,
+   "metrics": {
+    "delivered_orders": [
+     "evaluated",
+     false,
+     "evaluated",
+     false
+    ],
+    "delivered_amount": [
+     "evaluated",
+     false,
+     "evaluated",
+     false
+    ],
+    "avg_item_price": [
+     "evaluated",
+     false,
+     "evaluated",
+     false
+    ],
+    "late_rate": [
+     "evaluated",
+     false,
+     "evaluated",
+     false
+    ],
+    "bad_review_rate": [
+     "evaluated",
+     false,
+     "evaluated",
+     false
+    ]
+   }
+  },
+  {
+   "id": "anomaly_2017-06-01_covariates_equal_python_and_explanations_consistent",
+   "ok": true
+  },
+  {
+   "id": "anomaly_2018-12-01_series_equals_python_and_r1_review_cells",
+   "ok": true,
+   "n_cells": 506,
+   "n_diff": 0,
+   "sample": []
+  },
+  {
+   "id": "nb5_none_dropped_counted_and_evaluated",
+   "ok": true,
+   "synthetic": true,
+   "result": {
+    "baseline_n_valid": "5",
+    "baseline_n_dropped_none": "2",
+    "median": "3",
+    "mad": "1",
+    "threshold": "3.70650",
+    "lower": "-0.70650",
+    "upper": "6.70650",
+    "method": "robust_z_mad_v2",
+    "k": "2.5",
+    "status": "evaluated",
+    "anomaly": "False"
+   }
+  },
+  {
+   "id": "nb5_fewer_than_3_valid_is_unavailable_not_typeerror_not_zero",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "nb5_constant_mad_target_none_empty_baseline_semantics",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "nb5_all_none_baseline_no_exception",
+   "ok": true,
+   "synthetic": true,
+   "observed": "no exception"
+  },
+  {
+   "id": "nb5_real_run_with_none_injected_baseline_is_explicit_not_internal_error",
+   "ok": true,
+   "cov": {
+    "target": "0.3976399560922063666300768386",
+    "status": "baseline_unavailable",
+    "anomaly": null,
+    "baseline_n_valid": 2,
+    "baseline_n_dropped_none": 4,
+    "min_required": 3,
+    "method": "robust_z_mad_v2",
+    "k": "2.5"
+   },
+   "per_metric": {
+    "delivered_orders": 6,
+    "delivered_amount": 6,
+    "avg_item_price": 6,
+    "late_rate": 6,
+    "bad_review_rate": 6
+   }
+  },
+  {
+   "id": "nb4_injected_flag_on_success_refusal_and_real",
+   "ok": true,
+   "synthetic_injected_rows": true
+  },
+  {
+   "id": "nb4_injected_rows_never_equal_real_numbers_but_flag_distinguishes",
+   "ok": true,
+   "synthetic_injected_rows": true
+  },
+  {
+   "id": "zero_rated_is_none_rate_not_zero",
+   "ok": true,
+   "synthetic_injected_rows": true
+  },
+  {
+   "id": "negative_free_sql_db_path_and_provenance_spoof_params_refused",
+   "ok": true,
+   "n_probes": 21,
+   "bad": []
+  },
+  {
+   "id": "negative_tampered_templates_guard_rejects_before_any_execute_or_connection",
+   "ok": true,
+   "codes": [
+    {
+     "code": "guard_rejected",
+     "detail": "NON_WHITELIST_OBJECT"
+    },
+    {
+     "code": "guard_rejected",
+     "detail": "TOP_LEVEL_NOT_READONLY"
+    }
+   ],
+   "tampered_envelopes_flagged": [
+    "injected_connection_factory:SYNTHETIC",
+    "injected_connection_factory:SYNTHETIC"
+   ]
+  },
+  {
+   "id": "negative_view_definition_drift_refused_before_connection",
+   "ok": true
+  },
+  {
+   "id": "negative_b1_only_whitelist_rejects_v2_templates_zero_connection",
+   "ok": true
+  },
+  {
+   "id": "negative_target_month_not_fully_observable_refused",
+   "ok": true
+  },
+  {
+   "id": "cli_cannot_inject_factory_or_provenance",
+   "ok": true
+  },
+  {
+   "id": "cli_file_mode_still_refuses_to_overwrite_frozen_b1_evidence",
+   "ok": true
+  },
+  {
+   "id": "sales_rule_v1_and_amounts_identical_to_r1",
+   "ok": true
+  },
+  {
+   "id": "b1_rfm_smoke_rule_v1_and_b1_numbers",
+   "ok": true
+  },
+  {
+   "id": "fixture_missing_creation",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_missing_answer",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_date_inverted",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_exact_midnight_answer_excluded",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_exact_midnight_creation_excluded",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_last_second_before_included",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_creation_eq_answer_both_known_included",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_late_future_answer_does_not_shadow_earlier_eligible",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_d04_latest_answer_wins_among_eligible",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_same_second_tie_review_key_desc",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_only_invalid_score_is_observed_but_unrated",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_NB_mirror_behaviour_for_valid_flag_with_null_score_recorded",
+   "ok": true,
+   "synthetic": true,
+   "observed": [
+    "raises",
+    "TypeError"
+   ],
+   "note": "synthetic integrity anomaly; SQL path would count it rated-not-bad; real DW has 0 such rows (checked below)"
+  },
+  {
+   "id": "fixture_no_events_is_unrated",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_future_creation_excluded",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "real_dw_has_no_valid_flag_with_null_or_out_of_range_score",
+   "ok": true,
+   "valid_null_score": 0,
+   "valid_out_of_range": 0,
+   "cre_null": 0,
+   "ans_null": 0,
+   "cre_gt_ans": 0
+  },
+  {
+   "id": "real_dw_has_no_unknown_or_contradiction_review_events_synthetic_only_for_those_categories",
+   "ok": true,
+   "creation_null": 0,
+   "answer_null": 0,
+   "creation_gt_answer": 0,
+   "review_rows": null,
+   "note": "all review rows on this DW have both timestamps known and consistent, so 'unknown_timestamp' and 'date_contradiction' exclusions have NO real instance (synthetic fixtures only); 'future_event' and 'observed' are the only real categories"
+  }
+ ],
+ "key_facts_independently_verified": {
+  "logistics_2016_12_15": {
+   "python": {
+    "on_time": [
+     262,
+     244,
+     40
+    ],
+    "late": [
+     3,
+     3,
+     2
+    ]
+   },
+   "exclusions": {
+    "future_event/valid_score": {
+     "n_review_rows": 15,
+     "n_orders": 15
+    },
+    "observed/valid_score": {
+     "n_review_rows": 249,
+     "n_orders": 247
+    }
+   },
+   "tool_groups": {
+    "on_time": {
+     "numerator": 40,
+     "denominator": 244,
+     "rate": "0.1639344262295081967213114754",
+     "wilson_lo": 0.12275890007200672,
+     "wilson_hi": 0.21552775793766427,
+     "orders_total": 262,
+     "unrated_orders": 18,
+     "bad_rate_pp": "16.39344262295081967213114754"
+    },
+    "late": {
+     "numerator": 2,
+     "denominator": 3,
+     "rate": "0.6666666666666666666666666667",
+     "wilson_lo": 0.2076596008020477,
+     "wilson_hi": 0.9385080552796037,
+     "orders_total": 3,
+     "unrated_orders": 0,
+     "bad_rate_pp": "66.66666666666666666666666667"
+    }
+   },
+   "boundary": {
+    "n_creation_eq_asof": 0,
+    "n_answer_eq_asof": 0,
+    "n_creation_date_granular": 99139,
+    "n_review_rows_known": 99224,
+    "max_observable_answer": "2016-12-14 15:30:14",
+    "min_future_answer": "2016-12-15 19:57:06",
+    "note": "events with creation or answer EXACTLY at as_of 00:00:00 are excluded by the strict '<'; creation timestamps are date-granular (== midnight) in this DW, so a real exact-midnight instance exists only for creation; an answer exactly at midnight has no real instance (synthetic fixture only)"
+   }
+  },
+  "logistics_2018_01_01": {
+   "python": {
+    "on_time": [
+     39432,
+     38599,
+     3516
+    ],
+    "late": [
+     1765,
+     1685,
+     963
+    ]
+   },
+   "boundary": {
+    "n_creation_eq_asof": 5,
+    "n_answer_eq_asof": 0,
+    "n_creation_date_granular": 99139,
+    "n_review_rows_known": 99224,
+    "max_observable_answer": "2017-12-31 23:27:08",
+    "min_future_answer": "2018-01-01 00:03:02",
+    "note": "events with creation or answer EXACTLY at as_of 00:00:00 are excluded by the strict '<'; creation timestamps are date-granular (== midnight) in this DW, so a real exact-midnight instance exists only for creation; an answer exactly at midnight has no real instance (synthetic fixture only)"
+   }
+  },
+  "anomaly_2017_06_01": {
+   "series": {
+    "months": [
+     "2016-09",
+     "2016-10",
+     "2016-12",
+     "2017-01",
+     "2017-02",
+     "2017-03",
+     "2017-04",
+     "2017-05"
+    ],
+    "n_cells": 176,
+    "n_diff": 0,
+    "sample": [],
+    "target_review_cells": {
+     "rated_orders": 1955,
+     "bad_1_2_orders": 175,
+     "bad_review_rate": "0.08951406649616368286445012788",
+     "review_rows_any": 1973,
+     "review_rows_valid": 1973,
+     "orders_with_review": 1955
+    }
+   },
+   "baseline": {
+    "pool": [
+     "2016-09",
+     "2016-10",
+     "2016-12",
+     "2017-01",
+     "2017-02",
+     "2017-03",
+     "2017-04"
+    ],
+    "used": [
+     "2016-10",
+     "2016-12",
+     "2017-01",
+     "2017-02",
+     "2017-03",
+     "2017-04"
+    ],
+    "tool_used": [
+     "2016-10",
+     "2016-12",
+     "2017-01",
+     "2017-02",
+     "2017-03",
+     "2017-04"
+    ],
+    "months_in_series": 8,
+    "months": [
+     "2016-09",
+     "2016-10",
+     "2016-12",
+     "2017-01",
+     "2017-02",
+     "2017-03",
+     "2017-04",
+     "2017-05"
+    ]
+   }
+  },
+  "review_integrity_real_dw": {
+   "valid_null_score": 0,
+   "valid_out_of_range": 0,
+   "cre_null": 0,
+   "ans_null": 0,
+   "cre_gt_ans": 0
+  },
+  "ast_diff_r1_vs_r2": {
+   "changed_functions": [
+    "_anomaly",
+    "_logistics",
+    "_run_tool",
+    "assemble_months",
+    "robust_rule",
+    "run_tool"
+   ],
+   "new_functions": [
+    "review_event_status",
+    "select_representative"
+   ],
+   "removed_functions": [],
+   "changed_module_assignments": [
+    "ANOMALY_RULE",
+    "COVARIATES",
+    "__all__"
+   ],
+   "new_module_assignments": [
+    "REVIEW_EVENT_POLICY",
+    "RULE_VERSION_BY_TOOL"
+   ],
+   "removed_module_assignments": []
+  },
+  "evidence_binding": {
+   "anomaly_scan_2017-06-01_target-2017-05.json": {
+    "tool": "anomaly_scan",
+    "status": "ok",
+    "rule_version": "analysis_rules_v2",
+    "sha_matches_manifest": true,
+    "bom": false,
+    "sql_equals_frozen_template_render": true,
+    "n_sql": 12,
+    "dv_ok": true,
+    "injected": false,
+    "data_provenance": "readonly_factory:REAL_DW",
+    "cli_mode": "stdout"
+   },
+   "anomaly_scan_2018-12-01_target-2017-11.json": {
+    "tool": "anomaly_scan",
+    "status": "ok",
+    "rule_version": "analysis_rules_v2",
+    "sha_matches_manifest": true,
+    "bom": false,
+    "sql_equals_frozen_template_render": true,
+    "n_sql": 12,
+    "dv_ok": true,
+    "injected": false,
+    "data_provenance": "readonly_factory:REAL_DW",
+    "cli_mode": "stdout"
+   },
+   "logistics_compare_2016-12-15.json": {
+    "tool": "logistics_compare",
+    "status": "ok",
+    "rule_version": "analysis_rules_v2",
+    "sha_matches_manifest": true,
+    "bom": false,
+    "sql_equals_frozen_template_render": true,
+    "n_sql": 6,
+    "dv_ok": true,
+    "injected": false,
+    "data_provenance": "readonly_factory:REAL_DW",
+    "cli_mode": "stdout"
+   },
+   "logistics_compare_2018-01-01.json": {
+    "tool": "logistics_compare",
+    "status": "ok",
+    "rule_version": "analysis_rules_v2",
+    "sha_matches_manifest": true,
+    "bom": false,
+    "sql_equals_frozen_template_render": true,
+    "n_sql": 6,
+    "dv_ok": true,
+    "injected": false,
+    "data_provenance": "readonly_factory:REAL_DW",
+    "cli_mode": "stdout"
+   },
+   "logistics_compare_2018-12-01_full.json": {
+    "tool": "logistics_compare",
+    "status": "ok",
+    "rule_version": "analysis_rules_v2",
+    "sha_matches_manifest": true,
+    "bom": false,
+    "sql_equals_frozen_template_render": true,
+    "n_sql": 6,
+    "dv_ok": true,
+    "injected": false,
+    "data_provenance": "readonly_factory:REAL_DW",
+    "cli_mode": "stdout"
+   },
+   "sales_decomp_2018-12-01_unchanged.json": {
+    "tool": "sales_decomp",
+    "status": "ok",
+    "rule_version": "analysis_rules_v1",
+    "sha_matches_manifest": true,
+    "bom": false,
+    "sql_equals_frozen_template_render": true,
+    "n_sql": 6,
+    "dv_ok": true,
+    "injected": false,
+    "data_provenance": "readonly_factory:REAL_DW",
+    "cli_mode": "stdout"
+   }
+  },
+  "raw_row_counts": {
+   "orders": 96478,
+   "reviews": 99224,
+   "items": 112650,
+   "payments": 103886,
+   "bridge": 99470,
+   "customers": 99441
+  }
+ },
+ "reviewer_sql_executed_real_dw": [
+  {
+   "label": "raw_orders",
+   "sql": "SELECT o.order_id, o.customer_id, o.order_purchase_timestamp AS pts, o.order_delivered_customer_date AS dts, o.order_estimated_delivery_date AS edd\n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2016-09-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' ORDER BY o.order_id",
+   "sql_sha256": "6af6645e7bed29bde7f9cc46a65c1d4bb85f04c09361f091cd460e53988da923",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 96478
+  },
+  {
+   "label": "raw_reviews",
+   "sql": "SELECT order_id, review_score AS score, review_creation_date AS cre, review_answer_timestamp AS ans, review_key AS rk, score_valid AS sv FROM `commerce_dw_cand_g514423729791`.dwd_fact_review ORDER BY order_id, review_key",
+   "sql_sha256": "253e30ff6414bd379775c290f60e6452ba3fe47c0bae0e35dcd7f3990db48018",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_review"
+   ],
+   "rows": 99224
+  },
+  {
+   "label": "raw_items",
+   "sql": "SELECT order_id, order_item_id, price, price_valid, product_id FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item",
+   "sql_sha256": "6ef756b5ae846d30e7539d071d04d49b5695d1e52072330abcb774958a76fc6c",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 112650
+  },
+  {
+   "label": "raw_payments",
+   "sql": "SELECT order_id, payment_sequential, payment_value, payment_value_valid FROM `commerce_dw_cand_g514423729791`.dwd_fact_payment",
+   "sql_sha256": "85e54ce9d7e50b8dfbd22f5971f2d884097c6ce6ae1ba88c002963381e9d0158",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_payment"
+   ],
+   "rows": 103886
+  },
+  {
+   "label": "raw_bridge",
+   "sql": "SELECT order_id, category, translated_flag, item_amount, item_rows FROM `commerce_dw_cand_g514423729791`.bridge_order_category",
+   "sql_sha256": "823786f574741b79cfedbbfe8951fdaf8ea278b43734ad9dfa5e9e31a051601d",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.bridge_order_category"
+   ],
+   "rows": 99470
+  },
+  {
+   "label": "raw_customers",
+   "sql": "SELECT customer_id, customer_state FROM `commerce_dw_cand_g514423729791`.dim_customer",
+   "sql_sha256": "bb6050d4e1bda9d8ca2d0de99b5663e788462dbc226f553f3a8346828cb3b624",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer"
+   ],
+   "rows": 99441
+  },
+  {
+   "label": "review_integrity",
+   "sql": "SELECT SUM(CASE WHEN score_valid = 1 AND review_score IS NULL THEN 1 ELSE 0 END) AS valid_null_score,\n SUM(CASE WHEN score_valid = 1 AND (review_score < 1 OR review_score > 5) THEN 1 ELSE 0 END) AS valid_out_of_range,\n SUM(CASE WHEN review_creation_date IS NULL THEN 1 ELSE 0 END) AS cre_null,\n SUM(CASE WHEN review_answer_timestamp IS NULL THEN 1 ELSE 0 END) AS ans_null,\n SUM(CASE WHEN review_creation_date IS NOT NULL AND review_answer_timestamp IS NOT NULL AND review_creation_date > review_answer_timestamp THEN 1 ELSE 0 END) AS cre_gt_ans\n FROM `commerce_dw_cand_g514423729791`.dwd_fact_review",
+   "sql_sha256": "cc9174f7fa14947c3e7d496e71dd66fa36b750062dee12040aae1a8d0668163c",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_review"
+   ],
+   "rows": 1
+  }
+ ],
+ "commands": {
+  "python": ".venv/Scripts/python.exe -B -X utf8 (PYTHONDONTWRITEBYTECODE=1, TEMP/TMP -> reviewer root)",
+  "shell": "pwsh 5.1 (single diagnostic)",
+  "steps": [
+   "verify_freeze_r2.py x4 (deterministic result, identical sha)",
+   "independent_checks_r2.py x3 (real DW; 74 checks; identical sha)",
+   "snapshot_tree.py before",
+   "run_children_r2.py (2 CLI stdout children + 75 tests in-process)",
+   "snapshot_tree.py after; snapshot_tree.py diff",
+   "verify_freeze_r2.py (re-run before fingerprinting, identical sha)"
+  ],
+  "cli_children_argv": [
+   [
+    "python.exe",
+    "-B",
+    "-X",
+    "utf8",
+    "E:\\python\\code\\MultiAgent\\ops\\analysis\\run_analysis.py",
+    "--tool",
+    "logistics_compare",
+    "--start",
+    "2016-09-15",
+    "--as-of",
+    "2016-12-15"
+   ],
+   [
+    "python.exe",
+    "-B",
+    "-X",
+    "utf8",
+    "E:\\python\\code\\MultiAgent\\ops\\analysis\\run_analysis.py",
+    "--tool",
+    "anomaly_scan",
+    "--start",
+    "2016-09-01",
+    "--as-of",
+    "2017-06-01",
+    "--target-month",
+    "2017-05"
+   ]
+  ]
+ },
+ "limitations": [
+  "L-1 CLI file mode (--out-dir) was not executed against any writable target (frozen M6-B1 dirs, B5); stdout mode verified with two real OS subprocesses (logistics 2016-12-15, anomaly 2017-06-01; no BOM) and file-mode refuse-to-overwrite verified on an existing frozen file (exit 2, sha unchanged).",
+  "L-2 Of 74 checks, 21 are synthetic (pure-function property tests, the tool's Python mirror, and the injected-factory seam); real-DW evidence comes from 7 reviewer control SQL statements plus raw-row Python recomputation (orders/reviews/items/payments/bridge/customers). unknown_timestamp, date_contradiction and an answer exactly at midnight have no real instance on this DW and are covered by synthetic fixtures only.",
+  "L-3 The reviewer's r1 temporary probe rule (creation<as_of with a future answer treated as unanswered) was NOT reused as a gold standard; every r2 number was recomputed under the root's explicit event rule and compared with the tool.",
+  "L-4 Reviewer's own script iterations: several failed runs occurred while developing the reviewer scripts (reviewer bugs: wrong template key names, a date object passed where a string is required, envelope/groups mix-up, a hardcoded baseline list that ignored the 2016-11 gap, candidate-explanation semantics, an indexing slip, a guard-incompatible integrity SQL). All were corrected; the final run is 74/74 and byte-identical across three runs.",
+  "L-5 The author's three test files were run in-process (unittest; pytest is not installed) to respect the 2-child cap; they were not OS subprocesses under the reviewer.",
+  "L-6 rows_sha256 of unordered GROUP BY statements is not reproducible across runs (NB-3 retained for B5); business content was compared instead.",
+  "L-7 Not run (out of scope): whole 20/48, KB publish, 800 retrieval, default chat/FactRef wiring (B5). No service/model/RF/HTTP/plugin changes; zero real-DB writes.",
+  "L-8 Reviewer control SQL went through the signed sql_guard and the signed f92 readonly factory; the SQL text is independent, the transport and credentials are not."
+ ],
+ "implementation_approved": true,
+ "standalone_tools_approved": [
+  "logistics_compare",
+  "anomaly_scan",
+  "sales_decomp"
+ ],
+ "default_integration": false,
+ "default_activation": false,
+ "local_release_approved": false,
+ "full_project_complete": false,
+ "stopped_writing": true,
+ "self_approved": false,
+ "root_signs": true,
+ "root_decides_hold_release": true,
+ "scope_or_pointer_modified": false,
+ "generated_at": "2026-12-16T04:36:31+08:00",
+ "fingerprints": [
+  {
+   "path": "docs/implementation/runtime/M6-B2_revision2_scope_and_ownership.json",
+   "sha256": "644641f4c1423ccc63b0973f407e0f92301442ef4c49a0f5b09480704a98c62e"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_stopped_manifest_r2.json",
+   "sha256": "5c3620400d1dcb22326c67455f247374de11df3676877bb32001e7e54fc48cd5"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_stopped_manifest_r1.json",
+   "sha256": "3eeaef00f1f1cff0801029b7cdc7a3b7b332b7abb0202356ebad775b35ceb3f3"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_scope_and_ownership.json",
+   "sha256": "cc5d76fbf85f9c111c56677bf6617375a59511686d35f3dd6fc6a650db492eb0"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_review1_root_disposition.json",
+   "sha256": "c2d7b2840287dcb58259e3d14f6520ce3f70a282197210d673e02809299e8eb1"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_revision2_source/manifest.json",
+   "sha256": "d4a30d2ed55796058725d5a7132f3858559514c02b41e316937731d8d6698c1e"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_pre_dispatch_source/manifest.json",
+   "sha256": "fd80f2e9e8f5b6119c5314d696c533dcc1bd43806862218c9635b86a8d668f3b"
+  },
+  {
+   "path": "docs/implementation/runtime/DV-02_stopped_manifest.json",
+   "sha256": "e8136c059170528a5d08420b00b6e30b4ec35fb35fc1555d97e5285fe83d2c7b"
+  },
+  {
+   "path": "docs/implementation/runtime/M6_PLAN_revision2_root_adoption.json",
+   "sha256": "21a8c396001ddc82afdd8e26fc7a40a7752b59c228b636561aaddd7fe34e7d6b"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B1_stopped_manifest_r2.json",
+   "sha256": "9ccb8cede5efe18514c14388ca491e47a5af48fd72c5cb08bb8c050a6501b176"
+  },
+  {
+   "path": "services/sql/cand/m4_order_scope.sql",
+   "sha256": "d53174eebb7924dd9524357fcbe8cdb18cb5a2fa23e24004e86d57690d8a40b8"
+  },
+  {
+   "path": "services/commerce_metric_entry.py",
+   "sha256": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4"
+  },
+  {
+   "path": "services/commerce_runtime_readonly.py",
+   "sha256": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3"
+  },
+  {
+   "path": "services/sql_guard.py",
+   "sha256": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799"
+  },
+  {
+   "path": "services/commerce_metric_expansion/registry20.py",
+   "sha256": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119"
+  },
+  {
+   "path": "services/commerce_metric_expansion/core8_cand_adapter.py",
+   "sha256": "bc70c72d0dc3201538105cc0c352a75b8b115eefc0db1f4ccb02708d4eff7268"
+  },
+  {
+   "path": "ops/doris/prepare_readonly_514.py",
+   "sha256": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de"
+  },
+  {
+   "path": "etl/d06_transform_dq.py",
+   "sha256": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20"
+  },
+  {
+   "path": "docs/implementation/DV-02/revision2/dq10_ext_result.json",
+   "sha256": "4c9ca041ba20b33b37a0d33794ff63a4fa5cddff9f311dceec559b191681aec3"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B2/revision2/build_reports.py",
+   "sha256": "f0ae40a6c80153b22c1cfcacdb5a17c43e4f0b0ebb91cbea37ed29bddd007dcf"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B2/revision2/static_guard_and_witness.py",
+   "sha256": "47ede126b7314a718841a1d306b2df30b55f006007d0368b14bf6fbc33cb7780"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B2/revision2/tests_b1.err",
+   "sha256": "0bd51e00417e90cff4663abf8e17d312bbce32aa500072e5974c1f5d607b0c01"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B2/revision2/tests_b1.log",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B2/revision2/tests_ops.err",
+   "sha256": "54874cfff16c32b951ed5ca8fe344389b74dff48c6f34bd7540bac38034acced"
+  },
+  {
+   "path": "Temp/kb514_author/M6-B2/revision2/tests_ops.log",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "docs/implementation/M6-B2/revision2/commands.json",
+   "sha256": "8a90e331321e583ba05b89f5cbf04e1c7e06a7aa61efa0217244eb6962f606ea"
+  },
+  {
+   "path": "docs/implementation/M6-B2/revision2/contracts.json",
+   "sha256": "be0b0555c393706782ed829ce1a16bb3a8f30fa4518fab1d32db855522df862f"
+  },
+  {
+   "path": "docs/implementation/M6-B2/revision2/contracts.md",
+   "sha256": "5d2f8a2ab853222f44a3902a577bd643865a3cc1d0c2b7cd779145d74d776ee9"
+  },
+  {
+   "path": "docs/implementation/M6-B2/revision2/evidence/anomaly_scan_2017-06-01_target-2017-05.json",
+   "sha256": "c653c845fe98ffa33ff5341437de52a6f1aac4d3541d8b715bf0c1946966a42d"
+  },
+  {
+   "path": "docs/implementation/M6-B2/revision2/evidence/anomaly_scan_2018-12-01_target-2017-11.json",
+   "sha256": "130c2bd3aef71352291d8d105200239131491685474b2b70129b9cdd2ad971c1"
+  },
+  {
+   "path": "docs/implementation/M6-B2/revision2/evidence/logistics_compare_2016-12-15.json",
+   "sha256": "0307d7cc719c944444151050520273ed47f841102ebad970868c8873bd90a9cc"
+  },
+  {
+   "path": "docs/implementation/M6-B2/revision2/evidence/logistics_compare_2018-01-01.json",
+   "sha256": "f17bfd6606d838c886393280f602111cf919079ac50bb620ab9af16abefec1f6"
+  },
+  {
+   "path": "docs/implementation/M6-B2/revision2/evidence/logistics_compare_2018-12-01_full.json",
+   "sha256": "ddb892a3b6713e5e5219255f4b3e7793091e8567bba78fd38ae43fd2020933de"
+  },
+  {
+   "path": "docs/implementation/M6-B2/revision2/evidence/sales_decomp_2018-12-01_unchanged.json",
+   "sha256": "c1c76811d4115e6407bd1dda81945e8ccbdf19644cb95176d77a63c6b3f1371b"
+  },
+  {
+   "path": "docs/implementation/M6-B2/revision2/evidence/static_guard_and_witness.json",
+   "sha256": "2a102c57d7b960196d95c98060c50ac673fb331295771c8f46abc8e786413442"
+  },
+  {
+   "path": "docs/implementation/M6-B2/revision2/evidence/static_guard_and_witness.py",
+   "sha256": "47ede126b7314a718841a1d306b2df30b55f006007d0368b14bf6fbc33cb7780"
+  },
+  {
+   "path": "docs/implementation/M6-B2/revision2/evidence/tests_b1.log",
+   "sha256": "0bd51e00417e90cff4663abf8e17d312bbce32aa500072e5974c1f5d607b0c01"
+  },
+  {
+   "path": "docs/implementation/M6-B2/revision2/evidence/tests_ops.log",
+   "sha256": "54874cfff16c32b951ed5ca8fe344389b74dff48c6f34bd7540bac38034acced"
+  },
+  {
+   "path": "docs/implementation/M6-B2/revision2/execution_report.json",
+   "sha256": "f80975e61d953cc89b7de600fb5c844d1e28580605471a5b39d409f61f287d89"
+  },
+  {
+   "path": "docs/implementation/M6-B2/revision2/execution_report.md",
+   "sha256": "dc0ae7adbcd8113f4988926a56195ee2664dc50cf1a7166c48cba2ea956ed20d"
+  },
+  {
+   "path": "ops/analysis/run_analysis.py",
+   "sha256": "3a7e9cbba090295025d17a5cf07905c0ea065fc9cf419d6deffdfcfeba33e064"
+  },
+  {
+   "path": "services/analysis_surface.py",
+   "sha256": "4e8fbe58ac0e5fc4311cd2a55a379a7a61b49d74ddeab9f3fd5976df7c2fd41a"
+  },
+  {
+   "path": "services/sql/analysis_anomaly_scan.sql",
+   "sha256": "917ccd0caadf66c1bb6d667e72100db52327e75709e6f9b9fd245bfe40e3b20f"
+  },
+  {
+   "path": "services/sql/analysis_logistics_compare.sql",
+   "sha256": "1a2f292a3a01c74c2eccb728577b20f8c4e8f050f4524652f2f8b723328850ce"
+  },
+  {
+   "path": "services/sql/analysis_sales_decomp.sql",
+   "sha256": "3123ca4ad1ee15c4ea520f34f6bb98ed0f56b511a59c7b37a2672e8fbbd12eee"
+  },
+  {
+   "path": "tests/test_analysis_surface.py",
+   "sha256": "1a1c4e4d74479611cb89265d616bfaaaab6d1a7007109eb9e8ee0c1d752a89fc"
+  },
+  {
+   "path": "tests/test_ops_analysis_tools.py",
+   "sha256": "cf7f86f9c8827778fc4556035b96d48b89f1ce2612e81bd6cd85e4f8574f70fc"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_revision2_source/services/analysis_surface.py",
+   "sha256": "a4d881c8ae41f135b6ef796c0513c6669198c895e51ff6f7f4502f0eadb770d1"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_revision2_source/services/sql/analysis_logistics_compare.sql",
+   "sha256": "92a7e775e1eac488ab50dffe14a94e92c571d9228501790db8bc844e06376500"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_revision2_source/services/sql/analysis_anomaly_scan.sql",
+   "sha256": "b1edee1286e184567182b57a6e15b4ba044563a05894d1d99b75aa211d8c40af"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_revision2_source/tests/test_ops_analysis_tools.py",
+   "sha256": "ed0f05d9c7bfb4cc83f61a16332e395fe6925b39c7fd2b237fc5578675edd353"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_revision2_source/ops/analysis/run_analysis.py",
+   "sha256": "3a7e9cbba090295025d17a5cf07905c0ea065fc9cf419d6deffdfcfeba33e064"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_revision2_source/services/sql/analysis_sales_decomp.sql",
+   "sha256": "3123ca4ad1ee15c4ea520f34f6bb98ed0f56b511a59c7b37a2672e8fbbd12eee"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_revision2_source/tests/test_analysis_surface.py",
+   "sha256": "1a1c4e4d74479611cb89265d616bfaaaab6d1a7007109eb9e8ee0c1d752a89fc"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_pre_dispatch_source/services/analysis_surface.py",
+   "sha256": "349f6c55580a0078dd9141e7819143b465638981ffab135e407568e77c3e0810"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_pre_dispatch_source/ops/analysis/run_analysis.py",
+   "sha256": "533963dee6c35556a25501d080c564710d6edd494ddcc2b6e5f39afc8f028ae4"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B2_pre_dispatch_source/tests/test_analysis_surface.py",
+   "sha256": "21e667b9ad70268d59cdf7866ebf6f2dbe997d412ec3934555b09180ecf731cf"
+  },
+  {
+   "path": "services/sql/analysis_rfm.sql",
+   "sha256": "24dbacd9916af4a396c2ac2489a06f17cb992427cba16d563ad9b335af357d6c"
+  },
+  {
+   "path": "services/sql/analysis_customer_cohort.sql",
+   "sha256": "3d46e78b63071abe4312e4f21827b594bec9b16ffbf673e229fdb5c52d9d3749"
+  },
+  {
+   "path": "services/sql/analysis_abc_product.sql",
+   "sha256": "7889b98554ca22f97e34a753b6bce515db4da9cdb83987bd2ae8568fe583e568"
+  },
+  {
+   "path": "services/sql/analysis_abc_category.sql",
+   "sha256": "82bb4ecf0a1133d0dee050b7a94827e5dc972d410210cc82ec1fcd917ed49d6c"
+  },
+  {
+   "path": "services/sql/analysis_abc_seller.sql",
+   "sha256": "4b211d964d83c8da144c3d9f7ee1326b8ffa077bece46561fec48e4d8ea963c5"
+  },
+  {
+   "path": "tests/test_customer_analysis_tools.py",
+   "sha256": "26094cedd4045b853a0be8fba39c16d9e6f185ad32cfe564e2964657b5a4e40a"
+  },
+  {
+   "path": "docs/implementation/M6-B2/independent_review_v1/ROOT_TARGETED_FINDING_READ_BEFORE_VERDICT.json",
+   "sha256": "d7313d780f8cb69a36923661af6d438ddfd9f9ddaa42317ac27cf0d1146b8fc9"
+  },
+  {
+   "path": "docs/implementation/M6-B2/independent_review_v1/fingerprints.txt",
+   "sha256": "8f18d3780abae878c20258a3f2395a72a442764269aaea9a5915df5a36d3e888"
+  },
+  {
+   "path": "docs/implementation/M6-B2/independent_review_v1/review.json",
+   "sha256": "005d5455bb753a2f5d242800e2cd377f0b3c6208ffcdd179268b3898808afc4f"
+  },
+  {
+   "path": "docs/implementation/M6-B2/independent_review_v1/review.md",
+   "sha256": "d1850ae4e80db8c01adf12a6bf8b2da66ef23440844b96e49131598065b320d9"
+  },
+  {
+   "path": "docs/implementation/M6-B2/independent_review_v1/reviewer_identity.json",
+   "sha256": "844d3fb6380e54388c678f7fb2ce61de3792013a9c7ec32e5cd113ed89991681"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/build_review_r2.py",
+   "sha256": "eb2f1358e5b8a776fb8c7e7aec3a37c07fdac63a2a65229861fa988aa93ff01c"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/children_result_r2.json",
+   "sha256": "fbfc9faaeb368de2b889476b3560c3ea4db4bdd35d1d17eb3d6d59ef17798336"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/cli_anomaly_2017-06-01.subprocess.json",
+   "sha256": "17ef58a98243b4f78d92ae6d0e9d182e07155385eed1e232838a11439be98485"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/cli_logistics_2016-12-15.subprocess.json",
+   "sha256": "e9211cb375a01d82d0b73ddf57e75b6e54114ae1584981ef6e278120dc514295"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/dbg.txt",
+   "sha256": "ebc1542564aabf4209e9d64aa2c659a7f925514cbafe885fb8538d4fc192f02d"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/dbg2.txt",
+   "sha256": "c3e5cec686d24e65d68ad551bae1bf07aa41a5aa7c886152ade716c46ebb6eaf"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/dbg3.txt",
+   "sha256": "2338235bfe4d882b2b21f2aa7c2aa9fad2568552001385a32e7d69a2ac7f80df"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/diff_r1_r2_analysis_anomaly_scan.sql.txt",
+   "sha256": "f49d929b27a80ebf120f18cb0263ad522a3fb4c4219823502b96cc7084ba1958"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/diff_r1_r2_analysis_logistics_compare.sql.txt",
+   "sha256": "b8724575e3757a323552fb87289543f58d331257f694e20ca7f449f8bf98390e"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/diff_r1_r2_analysis_surface.py.txt",
+   "sha256": "40b5777c1e40c08b18619c36fb3f7339e56fc6abbf473d631d58b3c8ade6214f"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/diff_r1_r2_test_ops_analysis_tools.py.txt",
+   "sha256": "85848e9cd75b252a64e3fab7389cbb12764f1d2d8a1af692455efb832fc56d36"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/facts_summary.txt",
+   "sha256": "bdcb463d1d63b367cfde447b6736e9525521b12c0badab0ab5af31286c4fb537"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/freeze_verify_r2.json",
+   "sha256": "12010059a965a090c9174e90863c60a851f91a17efe8fcb6db5da6d59d81abe5"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/freeze_verify_r2.log",
+   "sha256": "ef0e341e8ce3a4503d4a8797cd9ac62c68d67a8e53ad201066d1c1ff9cb5f54b"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/independent_checks_r2.json",
+   "sha256": "c4a0f35fa30a2ab794ee1f6f5fa38819fe10c19849af9bf48edda78c3fc825fe"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/independent_checks_r2.log",
+   "sha256": "b67ab995dd02fc81f6e1b6ee196dde748abe8a74ca652705bc36e1ba301ea730"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/independent_checks_r2.py",
+   "sha256": "0a78754ea08386fe0ceba25666bf45e2d5de40cb70a43ece46196ad724805dfc"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/run_children_r2.log",
+   "sha256": "8b19c1b34d9c7f38206fbe3036b588d7d99a92b5d1bfd790a733706e8881267e"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/run_children_r2.py",
+   "sha256": "55679a61fc6ee73d6d732e385afeb9203bb8c7faf30437d61c21bfc9d7c36569"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/snapshot_after.txt",
+   "sha256": "521fb8d627f8975452cdd1396653ea8c0144b44cfa058e85babf8b62ad0bc6e8"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/snapshot_before.txt",
+   "sha256": "2ffabf2a13929736ab3dade827de5934cd3a6a8b5fce94d3fd908b71277343f0"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/snapshot_tree.py",
+   "sha256": "8d4c7909e9fb9bf3b474e41092712e993737229529a3edc2f5c0a419391e55c7"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/structure.txt",
+   "sha256": "0d6126488ba42d4e65c2ce3528aa7e2c17c9e0e54f4a80918535285ca71fdb3b"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/test_analysis_surface.reviewer.log",
+   "sha256": "2f55e907b3d0dac5d844c84f9d848a5f849c8a135e89ab0bd0f84c55da05aefe"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/test_customer_analysis_tools.reviewer.log",
+   "sha256": "482edb242474a430e60571ff097b325f149beaa88494c76ad62d9a10a1c5a009"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/test_ops_analysis_tools.reviewer.log",
+   "sha256": "970e6f2b6cea19692fde83be743179981580cdbb9a75d7f7c4df88fb618e2405"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/tree_after.json",
+   "sha256": "de5c64c3d168108151823cbd4fa824b21e7eeb02ca6269d64aa0f85882eca4b2"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/tree_before.json",
+   "sha256": "de5c64c3d168108151823cbd4fa824b21e7eeb02ca6269d64aa0f85882eca4b2"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/tree_diff.json",
+   "sha256": "de6426606e720918f62a523e5df5e70f99751112bbc8c7d4de22658f80e646ff"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/tree_diff.txt",
+   "sha256": "407b7950c7338a77945e20cb79c559ca60c8fd00c2b93f274811d86e112a97a0"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/verify_freeze_r2.py",
+   "sha256": "d4f71651f3accde9b95a821982415a4997f8a80817602ecf62af9d1946023982"
+  },
+  {
+   "path": "Temp/mc_root/M6_B2_review2_live/where_pinned.txt",
+   "sha256": "15bfb5636693307e134b966d73025de3a9a129202d5f1c435b66984973a7857f"
+  }
+ ],
+ "fingerprint_count": 100
+}

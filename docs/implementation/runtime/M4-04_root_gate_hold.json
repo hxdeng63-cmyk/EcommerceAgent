@@ -1,0 +1,21 @@
+{
+  "record_type": "root-scoped gate hold; independent review remains in progress",
+  "finding_id": "ROOT-M4-04-POST-UNKNOWN",
+  "stage": "M4-04",
+  "blocking_for_root_release": true,
+  "source": "scripts/indexing/m4_build_index.py::_build_chunks, retry loop around lines261-273",
+  "source_sha256": "92009f7fe6a4b755f33d0e02cbfa2bf682740bd5a137ee84879a67174b59c633",
+  "evidence": "docs/implementation/runtime/M4_unknown_post_counterexample.json",
+  "actual_isolated_result": {
+    "first_attempt": "server commits synthetic chunk, client receives TransportUnknownOutcome",
+    "events": ["list_chunks", "add_chunk_1", "add_chunk_2", "list_chunks"],
+    "post_attempts": 2,
+    "chunks_at_exit": 2,
+    "final_error": "CHUNK_RECONCILE_FAILED",
+    "real_service_calls": 0
+  },
+  "finding": "Transport itself does not retry mutations, but caller catch-all blindly retries before readback. Final cardinality check fails closed only after duplicate mutation. This violates the explicit root followup requirement.",
+  "required_fix": "Handle unknown mutation outcomes separately: bounded readback/reconcile; reuse one verified committed chunk; if still unknown/none/multiple fail closed without blindly resending. Add actual caller-level commit-then-response-loss and no-commit unknown tests; do not rebuild or reembed the accepted800.",
+  "current_business_data": "No corruption asserted. Current800 index remains unapproved pending stage gate. Counterexample used synthetic in-memory objects only.",
+  "coordination": "Wait current reviewer closed before changing reviewed files. Record independent verdict honestly, then scoped producer repair and independent closure. Original hold bytes retained; root release will be separate attestation."
+}

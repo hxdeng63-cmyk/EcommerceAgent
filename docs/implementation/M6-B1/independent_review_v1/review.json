@@ -1,0 +1,2722 @@
+{
+ "stage": "M6-B1",
+ "revision": 2,
+ "review_id": "M6-B1-review-1",
+ "artifact": "independent_implementation_review",
+ "reviewer_session": "session-cc8eb927-dd3c-4f36-b519-df74dcfee266",
+ "actual_turn": 1,
+ "native_tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.4",
+ "job_id": "hub-2-mxowe6vt",
+ "independent_from_both_authors": true,
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "producer_actual_turn": 2,
+ "scope_sha256": "b426dea2231bc9693f98ac3349674234e79b52b543eccfbdbdbbfdb553fb229d",
+ "stopped_manifest_sha256": "9ccb8cede5efe18514c14388ca491e47a5af48fd72c5cb08bb8c050a6501b176",
+ "report_sha256": "a05dc00f27fbadb7d5ca72d554035a51dfb27a69af617d699c792a0ea9021f86",
+ "previous_contract_author_session_not_reviewer": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+ "verdict": "pass",
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  {
+   "id": "NB-1",
+   "severity": "medium (blocking for B5 file-mode reuse, non-blocking for B1)",
+   "title": "CLI --out-dir is hard-wired to the author's two authorized output dirs, which are now frozen; a rerun with the author's exact params would overwrite frozen evidence",
+   "evidence": {
+    "computed": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M6-B1\\implementation\\evidence\\rfm_segment_aa0841f6e4.json",
+    "equals_frozen_evidence_file": true,
+    "frozen_file_exists": true
+   },
+   "detail": "ALLOWED_OUT_DIRS == the two scope-authorized dirs only. With the author's exact params the derived file name equals the frozen evidence file (rfm_segment_aa0841f6e4.json). The reviewer did NOT run the file mode. Reproducibility is met by the default stdout mode (zero writes): two real subprocess runs (--quiet, no --out-dir) exited 0 in 1.46 s / 0.48 s and their populations equal the frozen evidence exactly. Future developers must use stdout mode on this machine; B5 must make the out-dir caller-configurable (or refuse to overwrite existing files) before file mode is reused.",
+   "cli_stdout_matches_frozen_evidence": true
+  },
+  {
+   "id": "NB-2",
+   "severity": "low",
+   "title": "Global anchor file is not in the B1 dependency/immutable witness maps",
+   "evidence": {
+    "path": "docs/implementation/DV-02/revision2/dq10_ext_result.json",
+    "sha256": "4c9ca041ba20b33b37a0d33794ff63a4fa5cddff9f311dceec559b191681aec3",
+    "in_B1_scope_immutable_map": false,
+    "in_B1_DEPENDENCY_WITNESSES": false,
+    "pinned_by_DV02_stopped_manifest": true
+   },
+   "detail": "_anchors() reads docs/implementation/DV-02/revision2/dq10_ext_result.json; it is pinned by the signed DV-02_stopped_manifest.json and every envelope records its sha at run time, but ANCHORS_REL is absent from DEPENDENCY_WITNESSES and from the scope's immutable_source_witnesses, so dependency_drift cannot catch its modification. Drift is still fail-closed (global_anchor_mismatch refusal) and the current sha equals the sha recorded in the evidence. Recommend adding it to DEPENDENCY_WITNESSES in B5."
+  },
+  {
+   "id": "NB-3",
+   "severity": "low",
+   "title": "connection_factory injection seam is unflagged in the envelope",
+   "evidence": {
+    "check": "tamper_consistent_fake_rows_pass_conservation_but_are_only_fixture",
+    "status_observed": "ok"
+   },
+   "detail": "run_tool accepts a caller-supplied DB-API factory (documented test seam; the CLI does not expose it). A scripted fake whose rows satisfy every conservation identity yields status=ok and the envelope does not mark the factory as injected. Not reachable through the CLI; recommend provenance.connection_factory_injected=true in B5 so fixture envelopes can never be mistaken for DW results."
+  },
+  {
+   "id": "NB-4",
+   "severity": "low (report accuracy)",
+   "title": "commands.json cli_runs[].argv is not the literal process argv",
+   "evidence": [
+    {
+     "commands_json_argv": [
+      "ops/analysis/run_analysis.py",
+      "--tool",
+      "rfm_segment",
+      "--start",
+      "2016-01-01",
+      "--as-of",
+      "2018-12-01",
+      "--out-dir",
+      "docs\\implementation\\M6-B1\\implementation\\evidence",
+      "--quiet",
+      "--out-dir",
+      "docs/implementation/M6-B1/implementation/evidence",
+      "--quiet"
+     ],
+     "evidence_cli_argv_real_sys_argv": [
+      "--tool",
+      "rfm_segment",
+      "--start",
+      "2016-01-01",
+      "--as-of",
+      "2018-12-01",
+      "--out-dir",
+      "docs\\implementation\\M6-B1\\implementation\\evidence",
+      "--quiet"
+     ],
+     "argparse_equivalent_last_wins": true
+    },
+    {
+     "commands_json_argv": [
+      "ops/analysis/run_analysis.py",
+      "--tool",
+      "rfm_segment",
+      "--start",
+      "2016-01-01",
+      "--as-of",
+      "2018-12-01",
+      "--lookback",
+      "365",
+      "--out-dir",
+      "docs\\implementation\\M6-B1\\implementation\\evidence",
+      "--quiet",
+      "--out-dir",
+      "docs/implementation/M6-B1/implementation/evidence",
+      "--quiet"
+     ],
+     "evidence_cli_argv_real_sys_argv": [
+      "--tool",
+      "rfm_segment",
+      "--start",
+      "2016-01-01",
+      "--as-of",
+      "2018-12-01",
+      "--lookback",
+      "365",
+      "--out-dir",
+      "docs\\implementation\\M6-B1\\implementation\\evidence",
+      "--quiet"
+     ],
+     "argparse_equivalent_last_wins": true
+    },
+    {
+     "commands_json_argv": [
+      "ops/analysis/run_analysis.py",
+      "--tool",
+      "customer_cohort_retention",
+      "--cohort-start",
+      "2017-01-01",
+      "--cohort-end",
+      "2017-04-01",
+      "--as-of",
+      "2018-01-01",
+      "--max-k",
+      "12",
+      "--out-dir",
+      "docs\\implementation\\M6-B1\\implementation\\evidence",
+      "--quiet",
+      "--out-dir",
+      "docs/implementation/M6-B1/implementation/evidence",
+      "--quiet"
+     ],
+     "evidence_cli_argv_real_sys_argv": [
+      "--tool",
+      "customer_cohort_retention",
+      "--cohort-start",
+      "2017-01-01",
+      "--cohort-end",
+      "2017-04-01",
+      "--as-of",
+      "2018-01-01",
+      "--max-k",
+      "12",
+      "--out-dir",
+      "docs\\implementation\\M6-B1\\implementation\\evidence",
+      "--quiet"
+     ],
+     "argparse_equivalent_last_wins": true
+    },
+    {
+     "commands_json_argv": [
+      "ops/analysis/run_analysis.py",
+      "--tool",
+      "customer_cohort_retention",
+      "--cohort-start",
+      "2017-01-01",
+      "--cohort-end",
+      "2017-04-01",
+      "--as-of",
+      "2018-01-01",
+      "--max-k",
+      "12",
+      "--activity",
+      "monthly_active",
+      "--out-dir",
+      "docs\\implementation\\M6-B1\\implementation\\evidence",
+      "--quiet",
+      "--out-dir",
+      "docs/implementation/M6-B1/implementation/evidence",
+      "--quiet"
+     ],
+     "evidence_cli_argv_real_sys_argv": [
+      "--tool",
+      "customer_cohort_retention",
+      "--cohort-start",
+      "2017-01-01",
+      "--cohort-end",
+      "2017-04-01",
+      "--as-of",
+      "2018-01-01",
+      "--max-k",
+      "12",
+      "--activity",
+      "monthly_active",
+      "--out-dir",
+      "docs\\implementation\\M6-B1\\implementation\\evidence",
+      "--quiet"
+     ],
+     "argparse_equivalent_last_wins": true
+    },
+    {
+     "commands_json_argv": [
+      "ops/analysis/run_analysis.py",
+      "--tool",
+      "abc_product",
+      "--start",
+      "2016-01-01",
+      "--as-of",
+      "2018-12-01",
+      "--out-dir",
+      "docs\\implementation\\M6-B1\\implementation\\evidence",
+      "--quiet",
+      "--out-dir",
+      "docs/implementation/M6-B1/implementation/evidence",
+      "--quiet"
+     ],
+     "evidence_cli_argv_real_sys_argv": [
+      "--tool",
+      "abc_product",
+      "--start",
+      "2016-01-01",
+      "--as-of",
+      "2018-12-01",
+      "--out-dir",
+      "docs\\implementation\\M6-B1\\implementation\\evidence",
+      "--quiet"
+     ],
+     "argparse_equivalent_last_wins": true
+    },
+    {
+     "commands_json_argv": [
+      "ops/analysis/run_analysis.py",
+      "--tool",
+      "abc_category",
+      "--start",
+      "2016-01-01",
+      "--as-of",
+      "2018-12-01",
+      "--out-dir",
+      "docs\\implementation\\M6-B1\\implementation\\evidence",
+      "--quiet",
+      "--out-dir",
+      "docs/implementation/M6-B1/implementation/evidence",
+      "--quiet"
+     ],
+     "evidence_cli_argv_real_sys_argv": [
+      "--tool",
+      "abc_category",
+      "--start",
+      "2016-01-01",
+      "--as-of",
+      "2018-12-01",
+      "--out-dir",
+      "docs\\implementation\\M6-B1\\implementation\\evidence",
+      "--quiet"
+     ],
+     "argparse_equivalent_last_wins": true
+    },
+    {
+     "commands_json_argv": [
+      "ops/analysis/run_analysis.py",
+      "--tool",
+      "abc_seller",
+      "--start",
+      "2016-01-01",
+      "--as-of",
+      "2018-12-01",
+      "--out-dir",
+      "docs\\implementation\\M6-B1\\implementation\\evidence",
+      "--quiet",
+      "--out-dir",
+      "docs/implementation/M6-B1/implementation/evidence",
+      "--quiet"
+     ],
+     "evidence_cli_argv_real_sys_argv": [
+      "--tool",
+      "abc_seller",
+      "--start",
+      "2016-01-01",
+      "--as-of",
+      "2018-12-01",
+      "--out-dir",
+      "docs\\implementation\\M6-B1\\implementation\\evidence",
+      "--quiet"
+     ],
+     "argparse_equivalent_last_wins": true
+    }
+   ],
+   "detail": "Each recorded argv contains a duplicated '--out-dir <backslash path> --quiet --out-dir <forward-slash path> --quiet' tail, while the evidence envelopes' _cli.argv (= sys.argv[1:]) contain a single pair. argparse last-wins makes both equivalent and both paths resolve to the same directory, so outputs are unaffected; the in-evidence argv is the authoritative record."
+  },
+  {
+   "id": "NB-5",
+   "severity": "info",
+   "title": "ABC tools do not re-run the dwd_fact_order grain check that RFM runs",
+   "evidence": {
+    "o_rows": 99441,
+    "o_ids": 99441,
+    "c_rows": 99441,
+    "c_ids": 99441,
+    "i_rows": 112650,
+    "i_keys": 112650,
+    "b_rows": 99470,
+    "b_pairs": 99470,
+    "b_null_cat": 0,
+    "b_item_rows_sum": 112650,
+    "i_valid_rows": 112650,
+    "b_amt_all": "13591643.70000000",
+    "i_amt_all": "13591643.70",
+    "i_neg_price": 0,
+    "i_zero_price": 0,
+    "i_unknown_product": 0,
+    "i_unknown_seller": 0,
+    "i_unknown_product_valid": 0,
+    "i_unknown_seller_valid": 0
+   },
+   "detail": "abc_product/abc_seller/abc_category join dwd_fact_order directly; a duplicate order_id would inflate amounts equally in rows and control. Mitigated on this DW by the PRIMARY KEY (reviewer SQL: 99441 rows == 99441 distinct order_id) and by anchor reconciliation when applicable. Optional hardening for B5."
+  },
+  {
+   "id": "NB-6",
+   "severity": "info",
+   "title": "category_key values are the bridge's category labels, not surrogate keys",
+   "evidence": {
+    "product": 32214,
+    "seller": 2970,
+    "category": 74,
+    "category_keys_sample": [
+     "UNKNOWN",
+     "agro_industry_and_commerce",
+     "air_conditioning",
+     "art",
+     "arts_and_craftmanship",
+     "audio"
+    ]
+   },
+   "detail": "bridge_order_category.category is built by etl/d06_transform_dq.py L632-643 as the English name when a translation exists, else the Portuguese name, else 'UNKNOWN'. The tool exposes that raw column under the name category_key, joins no dimension (dim_category/dim_product/dim_seller absent from all executed SQL) and claims no English-name or geographic semantics; the naming is slightly imprecise but no permission or semantics are impersonated."
+  },
+  {
+   "id": "NB-7",
+   "severity": "info",
+   "title": "Concurrent external change of a non-frozen root bookkeeping file observed during the review",
+   "evidence": {
+    "path": "docs/implementation/runtime/MC_ROOT_NEXT.json",
+    "size_mtime": "169750 @2026-12-16 00:11:55 -> 170165 @2026-12-16 00:31:27",
+    "in_frozen_sets": false,
+    "reviewer_scripts_reference_it": []
+   },
+   "detail": "Not written by any reviewer script (tree diff: no added/removed files, same __pycache__ dirs and counts, all 38/2124/16/9 frozen hashes unchanged). Attributed to root-side bookkeeping by another actor."
+  }
+ ],
+ "checks": [
+  {
+   "id": "C-0-identity",
+   "ok": true,
+   "detail": "reviewer_identity.json present on first read (no wait needed); reviewer_session from the root identity file; actual_turn=1; pwsh usable on the single diagnostic (PS 5.1, cwd = visualization dir)"
+  },
+  {
+   "id": "C-1-freeze",
+   "ok": true,
+   "detail": {
+    "files": "38/38",
+    "immutable": "2124/2124",
+    "external": "16/16",
+    "source_hashes": "9/9",
+    "scope_manifest_witness_maps_identical": true,
+    "manifest_files_outside_scope": [],
+    "tree_diff_added_removed": [
+     [],
+     []
+    ],
+    "pycache_dirs_before_after": [
+     10,
+     10
+    ]
+   }
+  },
+  {
+   "id": "C-2-independent-real-dw",
+   "ok": true,
+   "detail": {
+    "checks": "149/149",
+    "reviewer_control_sql_statements_executed": 37,
+    "failed_ids": [],
+    "elapsed_s": 43.7
+   }
+  },
+  {
+   "id": "C-3-author-tests-rerun",
+   "ok": true,
+   "detail": {
+    "files": [
+     {
+      "test_file": "tests/test_analysis_surface.py",
+      "ran": 31,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "ok": true
+     },
+     {
+      "test_file": "tests/test_customer_analysis_tools.py",
+      "ran": 20,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "ok": true
+     }
+    ],
+    "total": 51,
+    "mode": "in-process unittest from the frozen paths, -B + PYTHONDONTWRITEBYTECODE, TEMP/TMP -> reviewer root; pytest not installed so no basetemp/cacheprovider was needed"
+   }
+  },
+  {
+   "id": "C-4-cli-subprocess",
+   "ok": true,
+   "detail": {
+    "children": [
+     {
+      "argv": [
+       "python.exe",
+       "-B",
+       "-X",
+       "utf8",
+       "E:\\python\\code\\MultiAgent\\ops\\analysis\\run_analysis.py",
+       "--tool",
+       "rfm_segment",
+       "--start",
+       "2016-01-01",
+       "--as-of",
+       "2018-12-01",
+       "--quiet"
+      ],
+      "exit_code": 0,
+      "elapsed_s": 1.46,
+      "timed_out": false,
+      "stdout_json_status": "ok"
+     },
+     {
+      "argv": [
+       "python.exe",
+       "-B",
+       "-X",
+       "utf8",
+       "E:\\python\\code\\MultiAgent\\ops\\analysis\\run_analysis.py",
+       "--tool",
+       "customer_cohort_retention",
+       "--cohort-start",
+       "2017-01-01",
+       "--cohort-end",
+       "2017-04-01",
+       "--as-of",
+       "2018-01-01",
+       "--max-k",
+       "12",
+       "--quiet"
+      ],
+      "exit_code": 0,
+      "elapsed_s": 0.48,
+      "timed_out": false,
+      "stdout_json_status": "ok"
+     }
+    ],
+    "populations_equal_frozen_evidence": true,
+    "child_policy": "exactly 2 children total/alive, 30 s deadline each, parent 120 s, argv arrays shell=False, cwd = reviewer root"
+   }
+  },
+  {
+   "id": "C-5-report-consistency",
+   "ok": true,
+   "detail": {
+    "deliverables_9_sha_match": true,
+    "evidence_manifest_36_entries_verified_no_selfref": true,
+    "evidence_sql_equals_frozen_template_render": true,
+    "producer_actual_turn": 2,
+    "stopped_writing": true,
+    "self_approved": false,
+    "flags": {
+     "default_integration": false,
+     "default_activation": false,
+     "local_release_approved": false,
+     "full_project_complete": false
+    },
+    "template_forbidden_keywords_in_body": {
+     "services/sql/analysis_rfm.sql": [],
+     "services/sql/analysis_customer_cohort.sql": [],
+     "services/sql/analysis_abc_product.sql": [],
+     "services/sql/analysis_abc_category.sql": [],
+     "services/sql/analysis_abc_seller.sql": []
+    }
+   }
+  }
+ ],
+ "independent_checks": [
+  {
+   "id": "parent_db_is_expected",
+   "ok": true,
+   "db": "commerce_dw_cand_g514423729791"
+  },
+  {
+   "id": "dependency_witnesses_all_match",
+   "ok": true,
+   "n": 6
+  },
+  {
+   "id": "dependency_witnesses_subset_of_scope_immutable",
+   "ok": true,
+   "missing": []
+  },
+  {
+   "id": "anchors_file_is_pinned_by_signed_DV02_stopped_manifest",
+   "ok": true,
+   "path": "docs/implementation/DV-02/revision2/dq10_ext_result.json",
+   "in_B1_scope_immutable_map": false,
+   "in_B1_DEPENDENCY_WITNESSES": false,
+   "pinned_by_DV02_stopped_manifest": true
+  },
+  {
+   "id": "anchors_file_not_in_B1_witness_map_NONBLOCKING_FINDING",
+   "ok": true,
+   "note": "anchor drift is not caught by dependency_drift; it is caught fail-closed by global_anchor_mismatch (refusal) and the envelope records the anchor file sha at run time"
+  },
+  {
+   "id": "evidence_files_sha_match_manifest",
+   "ok": true
+  },
+  {
+   "id": "evidence_sql_sha_internal_consistent",
+   "ok": true
+  },
+  {
+   "id": "evidence_sql_equals_frozen_template_render",
+   "ok": true,
+   "n_sql_per_tool": {
+    "rfm": 6,
+    "rfm_lb": 6,
+    "coh": 4,
+    "coh_ma": 4,
+    "prod": 4,
+    "cat": 7,
+    "sell": 4
+   }
+  },
+  {
+   "id": "evidence_template_sha_frozen",
+   "ok": true
+  },
+  {
+   "id": "evidence_dv_and_dependency_binding",
+   "ok": true
+  },
+  {
+   "id": "evidence_guard_views_within_b1",
+   "ok": true
+  },
+  {
+   "id": "evidence_anchor_sha_equals_current_anchor_file",
+   "ok": true,
+   "recorded": {
+    "rfm_segment_aa0841f6e4.json": "4c9ca041ba20b33b37a0d33794ff63a4fa5cddff9f311dceec559b191681aec3",
+    "abc_category_aa0841f6e4.json": "4c9ca041ba20b33b37a0d33794ff63a4fa5cddff9f311dceec559b191681aec3",
+    "abc_seller_aa0841f6e4.json": "4c9ca041ba20b33b37a0d33794ff63a4fa5cddff9f311dceec559b191681aec3"
+   }
+  },
+  {
+   "id": "grain_orders_unique",
+   "ok": true,
+   "rows": 99441
+  },
+  {
+   "id": "grain_customers_unique",
+   "ok": true,
+   "rows": 99441
+  },
+  {
+   "id": "grain_items_unique",
+   "ok": true,
+   "rows": 112650
+  },
+  {
+   "id": "grain_bridge_unique_pairs",
+   "ok": true,
+   "rows": 99470
+  },
+  {
+   "id": "bridge_category_never_null_or_empty",
+   "ok": true
+  },
+  {
+   "id": "bridge_item_rows_sum_equals_valid_item_rows",
+   "ok": true,
+   "bridge": 112650,
+   "items": 112650
+  },
+  {
+   "id": "bridge_amount_total_equals_items_total_whole_table",
+   "ok": true,
+   "bridge": "13591643.70000000",
+   "items": "13591643.70"
+  },
+  {
+   "id": "bridge_coverage_exact_both_directions",
+   "ok": true,
+   "item_orders_without_bridge": 0,
+   "bridge_orders_without_valid_items": 0,
+   "bridge_orders_without_fact_row": 0
+  },
+  {
+   "id": "rfm_status_ok",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "rfm_window_orders_equal_reviewer_sql",
+   "ok": true,
+   "tool": 96470,
+   "sql": 96470
+  },
+  {
+   "id": "rfm_window_amount_equal_reviewer_sql",
+   "ok": true,
+   "tool": "13220248.93",
+   "sql": "13220248.93"
+  },
+  {
+   "id": "rfm_zero_item_orders_match_tool_delta",
+   "ok": true,
+   "n": 0
+  },
+  {
+   "id": "rfm_no_orphan_customer_orders_in_window",
+   "ok": true,
+   "n": 0
+  },
+  {
+   "id": "rfm_unmapped_customer_orders_match_exclusion",
+   "ok": true,
+   "n": 0
+  },
+  {
+   "id": "rfm_every_row_R_F_M_equals_independent_recomputation",
+   "ok": true,
+   "n_ref": 93350,
+   "n_tool": 93350,
+   "n_diff": 0,
+   "sample": []
+  },
+  {
+   "id": "rfm_population_count_equals_distinct_mapped_customers",
+   "ok": true,
+   "n": 93350
+  },
+  {
+   "id": "rfm_zero_amount_customers_match",
+   "ok": true
+  },
+  {
+   "id": "rfm_every_row_tier_equals_independent_tercile",
+   "ok": true,
+   "n_diff": 0
+  },
+  {
+   "id": "rfm_tier_counts_match",
+   "ok": true,
+   "ref": {
+    "R": {
+     "1": 31188,
+     "3": 31074,
+     "2": 31088
+    },
+    "F": {
+     "1": 93350
+    },
+    "M": {
+     "1": 31138,
+     "3": 31100,
+     "2": 31112
+    }
+   },
+   "tool": {
+    "R": {
+     "1": 31188,
+     "3": 31074,
+     "2": 31088
+    },
+    "F": {
+     "1": 93350
+    },
+    "M": {
+     "1": 31138,
+     "3": 31100,
+     "2": 31112
+    }
+   }
+  },
+  {
+   "id": "rfm_same_value_same_tier_all_dims",
+   "ok": true
+  },
+  {
+   "id": "rfm_direction_lower_R_better_higher_M_better",
+   "ok": true,
+   "R_tier1_max": 242,
+   "R_tier3_min": 384,
+   "M_tier1_min": "127.90",
+   "M_tier3_max": "58.89"
+  },
+  {
+   "id": "rfm_F_collapse_is_real_and_labelled",
+   "ok": true,
+   "share_F1": 0.97,
+   "n": 93350,
+   "n_distinct_F": 9
+  },
+  {
+   "id": "rfm_R_cut_points_exact_integer_rule",
+   "ok": true,
+   "tier1_max_R": 242,
+   "tier2_max_R": 383,
+   "n": 93350,
+   "customers_strictly_below_t1_max": 30945,
+   "customers_strictly_below_t2_max": 62091,
+   "customers_with_R_equal_t1_max": 243,
+   "customers_with_R_equal_t2_max": 185
+  },
+  {
+   "id": "rfm_null_delivery_ts_exclusion_equals_reviewer_sql",
+   "ok": true,
+   "n": 8,
+   "amt": "1249.18"
+  },
+  {
+   "id": "rfm_no_delivered_on_or_after_asof_full_history",
+   "ok": true
+  },
+  {
+   "id": "anchors_close_exactly_window_plus_exclusion_m01",
+   "ok": true,
+   "window": "13220248.93",
+   "plus": "1249.18",
+   "m01": "13221498.11"
+  },
+  {
+   "id": "anchors_close_exactly_window_plus_exclusion_m02",
+   "ok": true,
+   "n": 96470,
+   "plus": 8,
+   "m02": 96478
+  },
+  {
+   "id": "anchors_are_all_delivered_orders_with_valid_items_reviewer_sql",
+   "ok": true,
+   "sql_n": 96478,
+   "sql_amt": "13221498.11"
+  },
+  {
+   "id": "rfm_direct_anchor_equality_correctly_not_claimed",
+   "ok": true
+  },
+  {
+   "id": "rfm_all_verification_flags_true",
+   "ok": true,
+   "n": 8
+  },
+  {
+   "id": "lookback_effective_start_is_max",
+   "ok": true
+  },
+  {
+   "id": "lookback_population_orders_amount_equal_reviewer_sql",
+   "ok": true,
+   "n": 58290,
+   "amt": "7943205.43"
+  },
+  {
+   "id": "lookback_excluded_orders_amount_equal_reviewer_sql",
+   "ok": true,
+   "n": 38180,
+   "amt": "5277043.50"
+  },
+  {
+   "id": "lookback_inside_plus_outside_equals_requested_window",
+   "ok": true
+  },
+  {
+   "id": "lookback_all_rows_inside_effective_window",
+   "ok": true,
+   "max_r": 365
+  },
+  {
+   "id": "lookback_population_customers_equal_reviewer_sql",
+   "ok": true,
+   "n": 56962
+  },
+  {
+   "id": "lookback_no_order_outside_requested_window_in_population",
+   "ok": true
+  },
+  {
+   "id": "boundary_last_included_before_midnight",
+   "ok": true,
+   "last_included": "2017-12-31 15:19:16"
+  },
+  {
+   "id": "boundary_first_excluded_is_same_day_054711",
+   "ok": true,
+   "first_excluded": "2018-01-01 05:47:11"
+  },
+  {
+   "id": "boundary_exactly_one_same_day_delivery",
+   "ok": true
+  },
+  {
+   "id": "boundary_date_level_draft_would_admit_exactly_the_same_day_rows",
+   "ok": true,
+   "n_same_day": 1,
+   "n_later": 2495,
+   "draft_minus_observable": 1
+  },
+  {
+   "id": "boundary_exact_midnight_rows_absent_on_this_dw",
+   "ok": true,
+   "n": 0
+  },
+  {
+   "id": "boundary_tool_uses_strict_timestamp_not_date_level",
+   "ok": true,
+   "tool": 41197,
+   "strict": 41197,
+   "date_level_draft": 41198,
+   "same_day_orders_with_valid_items": 1
+  },
+  {
+   "id": "boundary_tool_counts_same_day_plus_later_as_excluded",
+   "ok": true,
+   "tool": 2496
+  },
+  {
+   "id": "boundary_moving_as_of_one_day_admits_exactly_the_newly_observable",
+   "ok": true,
+   "tool": 41198,
+   "strict": 41197,
+   "newly": 1
+  },
+  {
+   "id": "boundary_same_day_order_excluded_at_0101_and_included_at_0102",
+   "ok": true,
+   "cid_present": true,
+   "F_at_0101": 0,
+   "F_at_0102": 1,
+   "expected_delta": 1
+  },
+  {
+   "id": "cohort_status_ok",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "cohort_sizes_and_every_cell_equal_reviewer_recomputation",
+   "ok": true,
+   "n_diff": 0,
+   "sample": []
+  },
+  {
+   "id": "cohort_full_history_customers",
+   "ok": true,
+   "n": 39964
+  },
+  {
+   "id": "cohort_n_cohorts_full_history",
+   "ok": true,
+   "n": 15
+  },
+  {
+   "id": "cohort_orders_observable_equal_boundary_witness",
+   "ok": true,
+   "n": 41197
+  },
+  {
+   "id": "cohort_right_censored_cells_are_null_not_zero",
+   "ok": true
+  },
+  {
+   "id": "cohort_k0_is_definition_1_0_fixed_denominator",
+   "ok": true
+  },
+  {
+   "id": "cohort_cumulative_repeat_differs_from_monthly_active_on_real_data",
+   "ok": true
+  },
+  {
+   "id": "cohort_activity_flag_only_selects_ratio_field",
+   "ok": true
+  },
+  {
+   "id": "cohort_no_future_delivery_leakage_predicate_is_material",
+   "ok": true,
+   "n_diff_cells": 14,
+   "sample": {
+    "2017-04 k8": {
+     "observable": 5,
+     "without_delivery_predicate": 7
+    },
+    "2017-05 k0": {
+     "observable": 3450,
+     "without_delivery_predicate": 3451
+    },
+    "2017-05 k6": {
+     "observable": 13,
+     "without_delivery_predicate": 14
+    }
+   }
+  },
+  {
+   "id": "cohort_first_purchase_is_full_history_not_window_truncated",
+   "ok": true,
+   "full_history": {
+    "2017-01": 717,
+    "2017-02": 1628,
+    "2017-03": 2503
+   },
+   "window_first": {
+    "2017-01": 718,
+    "2017-02": 1628,
+    "2017-03": 2503
+   }
+  },
+  {
+   "id": "cohort_time_travel_exclusions_equal_boundary",
+   "ok": true,
+   "tool": {
+    "n_cohorts_outside_window": 12,
+    "n_customers_outside_window": 35116,
+    "cohorts_outside_window": {
+     "2016-09-01": 1,
+     "2016-10-01": 262,
+     "2016-12-01": 1,
+     "2017-04-01": 2256,
+     "2017-05-01": 3450,
+     "2017-06-01": 3037,
+     "2017-07-01": 3752,
+     "2017-08-01": 4057,
+     "2017-09-01": 4003,
+     "2017-10-01": 4325,
+     "2017-11-01": 6753,
+     "2017-12-01": 3219
+    },
+    "n_orders_missing_customer": 0,
+    "n_delivered_on_or_after_asof": 2496,
+    "n_delivered_missing_ts": 2,
+    "first_delivered_on_or_after_asof": "2018-01-01 05:47:11"
+   }
+  },
+  {
+   "id": "cohort_same_month_repeat_orders_counted_once",
+   "ok": true,
+   "customers_with_multi_k0_orders": 608
+  },
+  {
+   "id": "abc_prod_status_ok",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "abc_sell_status_ok",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "abc_cat_status_ok",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "abc_cat_x_status_ok",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "abc_prod_x_status_ok",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "abc_product_every_key_amount_equals_reviewer_sql",
+   "ok": true,
+   "n_ref": 32214,
+   "n_tool": 32214,
+   "n_diff": 0
+  },
+  {
+   "id": "abc_product_every_key_tier_equals_independent_abc",
+   "ok": true,
+   "n_diff": 0
+  },
+  {
+   "id": "abc_product_tier_sums_match",
+   "ok": true,
+   "tool": {
+    "A": 8351,
+    "B": 11058,
+    "C": 12805
+   }
+  },
+  {
+   "id": "abc_product_ordering_amount_desc_key_asc_and_cumulative_monotone",
+   "ok": true
+  },
+  {
+   "id": "abc_product_boundary_rows_are_crossing_rows",
+   "ok": true,
+   "boundary": [
+    [
+     "926a505f318353d8634f3c5102756352",
+     "80%",
+     "A",
+     "B"
+    ],
+    [
+     "979c36deada6af57d4f1d9b85a60978c",
+     "95%",
+     "B",
+     "C"
+    ]
+   ]
+  },
+  {
+   "id": "abc_product_conservation",
+   "ok": true
+  },
+  {
+   "id": "abc_seller_every_key_amount_equals_reviewer_sql",
+   "ok": true,
+   "n_ref": 2970,
+   "n_tool": 2970,
+   "n_diff": 0
+  },
+  {
+   "id": "abc_seller_every_key_tier_equals_independent_abc",
+   "ok": true,
+   "n_diff": 0
+  },
+  {
+   "id": "abc_seller_tier_sums_match",
+   "ok": true,
+   "tool": {
+    "A": 533,
+    "B": 735,
+    "C": 1702
+   }
+  },
+  {
+   "id": "abc_seller_ordering_amount_desc_key_asc_and_cumulative_monotone",
+   "ok": true
+  },
+  {
+   "id": "abc_seller_boundary_rows_are_crossing_rows",
+   "ok": true,
+   "boundary": [
+    [
+     "e06f09ec0a4aca210779cf1cfc63cf19",
+     "80%",
+     "A",
+     "B"
+    ],
+    [
+     "2d518637f53161b973e01f56ea4bb88e",
+     "95%",
+     "B",
+     "C"
+    ]
+   ]
+  },
+  {
+   "id": "abc_seller_conservation",
+   "ok": true
+  },
+  {
+   "id": "abc_category_every_key_amount_equals_reviewer_sql",
+   "ok": true,
+   "n_ref": 74,
+   "n_tool": 74,
+   "n_diff": 0
+  },
+  {
+   "id": "abc_category_every_key_tier_equals_independent_abc",
+   "ok": true,
+   "n_diff": 0
+  },
+  {
+   "id": "abc_category_tier_sums_match",
+   "ok": true,
+   "tool": {
+    "A": 18,
+    "B": 16,
+    "C": 40
+   }
+  },
+  {
+   "id": "abc_category_ordering_amount_desc_key_asc_and_cumulative_monotone",
+   "ok": true
+  },
+  {
+   "id": "abc_category_boundary_rows_are_crossing_rows",
+   "ok": true,
+   "boundary": [
+    [
+     "pet_shop",
+     "80%",
+     "A",
+     "B"
+    ],
+    [
+     "air_conditioning",
+     "95%",
+     "B",
+     "C"
+    ]
+   ]
+  },
+  {
+   "id": "abc_category_conservation",
+   "ok": true
+  },
+  {
+   "id": "abc_cross_tool_amount_all_equal_rfm_M_and_reviewer_sql",
+   "ok": true
+  },
+  {
+   "id": "abc_category_window_bridge_equals_items_independent_sql",
+   "ok": true,
+   "bridge": "13220248.93000000",
+   "items": "13220248.93"
+  },
+  {
+   "id": "abc_category_caliber_labelled_proven_not_assumed",
+   "ok": true
+  },
+  {
+   "id": "abc_category_unknown_sentinel_is_builder_UNKNOWN_with_live_instances",
+   "ok": true
+  },
+  {
+   "id": "abc_category_exclude_policy_conserves",
+   "ok": true
+  },
+  {
+   "id": "abc_category_unknown_amount_equals_reviewer_sql",
+   "ok": true
+  },
+  {
+   "id": "abc_product_exclude_policy_is_noop_when_no_unknown_keys",
+   "ok": true
+  },
+  {
+   "id": "abc_unknown_product_seller_absent_on_this_dw_honest_zero",
+   "ok": true
+  },
+  {
+   "id": "abc_zero_and_negative_rules",
+   "ok": true
+  },
+  {
+   "id": "abc_anchor_reconciliation_all_three",
+   "ok": true
+  },
+  {
+   "id": "abc_keys_only_no_dim_join_in_sql",
+   "ok": true
+  },
+  {
+   "id": "negative_free_sql_db_path_threshold_refused_zero_connection_all_tools",
+   "ok": true,
+   "n_probes": 40,
+   "bad": []
+  },
+  {
+   "id": "negative_caller_profile_path_cont_escape_factory",
+   "ok": true,
+   "refusal": {
+    "code": "factory_not_ready",
+    "detail": "PROFILE_MISSING"
+   }
+  },
+  {
+   "id": "negative_non_callable_factory_refused",
+   "ok": true
+  },
+  {
+   "id": "negative_lookback_enum",
+   "ok": true
+  },
+  {
+   "id": "negative_noncanonical_date",
+   "ok": true
+  },
+  {
+   "id": "negative_as_of_before_start",
+   "ok": true
+  },
+  {
+   "id": "negative_cohort_not_month_aligned",
+   "ok": true
+  },
+  {
+   "id": "negative_as_of_before_cohort_start",
+   "ok": true
+  },
+  {
+   "id": "negative_dependency_drift_refused_before_connection",
+   "ok": true,
+   "refusal": {
+    "code": "dependency_drift",
+    "detail": "services/sql_guard.py"
+   }
+  },
+  {
+   "id": "negative_dv_drift_refused_before_connection",
+   "ok": true
+  },
+  {
+   "id": "negative_tampered_template_renderer_rejects_residue_before_execute_or_connection",
+   "ok": true,
+   "refusal": {
+    "code": "template_invalid",
+    "detail": "placeholder/brace/semicolon residue"
+   }
+  },
+  {
+   "id": "negative_tampered_template_guard_rejects_foreign_object_before_any_execute_or_connection",
+   "ok": true,
+   "refusal": {
+    "code": "guard_rejected",
+    "detail": "NON_WHITELIST_OBJECT"
+   }
+  },
+  {
+   "id": "negative_tampered_template_guard_rejects_write_statement_before_any_execute_or_connection",
+   "ok": true,
+   "refusal": {
+    "code": "guard_rejected",
+    "detail": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "tamper_tampered_control_rows_refused_by_conservation_not_status_ok",
+   "ok": true,
+   "refusal": {
+    "code": "amount_conservation_violation",
+    "detail": "rfm control mismatch"
+   },
+   "n_executed": 5
+  },
+  {
+   "id": "tamper_consistent_fake_rows_pass_conservation_but_are_only_fixture",
+   "ok": true,
+   "status": "ok",
+   "refusal": null
+  },
+  {
+   "id": "empty_rfm_window_is_empty_population_not_error",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "empty_abc_product_window",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "empty_abc_category_window_caliber_still_verified",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "empty_cohort_window_is_empty_population_not_error",
+   "ok": true,
+   "refusal": null,
+   "status": "empty_population",
+   "n_full_history": 39964,
+   "outside": 39964,
+   "n_cohorts": 15
+  },
+  {
+   "id": "empty_rfm_after_data_end",
+   "ok": true,
+   "refusal": null
+  },
+  {
+   "id": "tiny_first_purchase_day_has_no_observable_delivery_within_the_day_honest_empty",
+   "ok": true,
+   "start": "2016-09-15",
+   "as_of": "2016-09-16",
+   "pops": {
+    "population_count": 0,
+    "n_orders_population": 0,
+    "n_delivered_window": 0,
+    "n_orders_with_items_window": 0,
+    "n_orders_missing_customer_window": 0,
+    "n_zero_amount_customers": 0
+   }
+  },
+  {
+   "id": "tiny_real_populations_deterministic_tiers",
+   "ok": true,
+   "n_windows": 2,
+   "runs": [
+    {
+     "as_of": "2016-10-12",
+     "n": 2,
+     "degenerate": [
+      "R",
+      "F"
+     ],
+     "collapsed": [],
+     "tiers_match_rule": true
+    },
+    {
+     "as_of": "2016-10-13",
+     "n": 2,
+     "degenerate": [
+      "R",
+      "F"
+     ],
+     "collapsed": [],
+     "tiers_match_rule": true
+    }
+   ],
+   "scan": [
+    {
+     "as_of": "2016-10-10",
+     "n": 0
+    },
+    {
+     "as_of": "2016-10-11",
+     "n": 0
+    },
+    {
+     "as_of": "2016-10-12",
+     "n": 2
+    },
+    {
+     "as_of": "2016-10-13",
+     "n": 2
+    },
+    {
+     "as_of": "2016-10-14",
+     "n": 16
+    },
+    {
+     "as_of": "2016-10-15",
+     "n": 31
+    },
+    {
+     "as_of": "2016-10-16",
+     "n": 48
+    }
+   ]
+  },
+  {
+   "id": "fixture_tercile_n12_four_values_higher",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_tercile_tie_group_straddling_cut_stays_together",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_tercile_n2_two_values",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_tercile_n1_degenerate",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_tercile_empty",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_tercile_decimal_and_str_comparable",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_abc_50_30_20_AA_B",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_abc_four_equal_25_all_A_by_preceding_share",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_abc_five_equal_20_crossing_row_stays_A_next_B",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_abc_equal_amount_key_asc_stable",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_abc_negative_refused",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_abc_all_zero_empty_population",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_abc_zero_amount_unknown_excluded_conserves",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_cohort_as_of_first_of_month_k0_complete_k1_null",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_cohort_cumulative_union_not_sum_k1_2_then_censored",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_cohort_size_zero_no_division_error",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_cohort_as_of_inside_cohort_month_all_cells_null",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "fixture_cohort_dec_completed_by_jan15_k0_only",
+   "ok": true,
+   "synthetic": true
+  },
+  {
+   "id": "cli_refuses_reviewer_owned_out_dir_exit2",
+   "ok": true,
+   "rc": 2,
+   "out": "{\"status\": \"refused\", \"refusal\": {\"code\": \"out_dir_invalid\", \"detail\": \"must be a repo-relative path inside the authoriz"
+  },
+  {
+   "id": "cli_outdir_would_overwrite_frozen_evidence_on_rerun_LIMITATION",
+   "ok": true,
+   "computed": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M6-B1\\implementation\\evidence\\rfm_segment_aa0841f6e4.json",
+   "equals_frozen_evidence_file": true,
+   "frozen_file_exists": true
+  },
+  {
+   "id": "cli_stdout_mode_reproduces_frozen_evidence_numbers",
+   "ok": true,
+   "rc": 0,
+   "pops": {
+    "n_keys": 2970,
+    "n_orders_window": 96470,
+    "n_orders_unknown_key": 0,
+    "n_zero_amount_keys": 0
+   }
+  },
+  {
+   "id": "cli_unknown_flag_rejected_by_argparse_nonzero",
+   "ok": true,
+   "rc": 2
+  }
+ ],
+ "key_facts_independently_verified": {
+  "rfm_window_2016_01_01__2018_12_01": {
+   "n_orders": 96470,
+   "amt": "13220248.93",
+   "n_customer_ids": 96470,
+   "min_p": "2016-09-15 12:16:38",
+   "max_p": "2018-08-29 15:00:37",
+   "max_d": "2018-10-17 13:22:46"
+  },
+  "rfm_rows_recomputed": {
+   "n_ref": 93350,
+   "n_tool": 93350,
+   "n_diff": 0,
+   "sum_M_ref": "13220248.93",
+   "sum_F_ref": 96470
+  },
+  "rfm_tiers_recomputed": {
+   "R": {
+    "1": 31188,
+    "3": 31074,
+    "2": 31088
+   },
+   "F": {
+    "1": 93350
+   },
+   "M": {
+    "1": 31138,
+    "3": 31100,
+    "2": 31112
+   }
+  },
+  "rfm_R_cut_points": {
+   "tier1_max_R": 242,
+   "tier2_max_R": 383,
+   "n": 93350,
+   "customers_strictly_below_t1_max": 30945,
+   "customers_strictly_below_t2_max": 62091,
+   "customers_with_R_equal_t1_max": 243,
+   "customers_with_R_equal_t2_max": 185
+  },
+  "anchors": {
+   "m01": "13221498.11",
+   "m02": 96478,
+   "reviewer_all_delivered_with_items": {
+    "n": 96478,
+    "amt": "13221498.11"
+   },
+   "null_delivery_ts_in_window": {
+    "n": 8,
+    "amt": "1249.18"
+   },
+   "delivered_on_or_after_asof": 0,
+   "window_plus_exclusion": {
+    "amt": "13221498.11",
+    "n": 96478
+   }
+  },
+  "lookback_365": {
+   "inside": {
+    "n": 58290,
+    "amt": "7943205.43"
+   },
+   "outside": {
+    "n": 38180,
+    "amt": "5277043.50"
+   }
+  },
+  "as_of_boundary_2018_01_01": {
+   "counts": {
+    "n_observable": 41197,
+    "n_obs2": 41197,
+    "last_included": "2017-12-31 15:19:16",
+    "first_excluded": "2018-01-01 05:47:11",
+    "n_same_day": 1,
+    "n_later_days": 2495,
+    "n_exact_midnight": 0,
+    "n_date_level_draft": 41198,
+    "n_null_ts": 2
+   },
+   "same_day_rows": [
+    {
+     "order_id": "8edbc0b60816d6644dbe422dedc06681",
+     "customer_id": "111fbf59e7bf74622feb0006b74c4286",
+     "order_purchase_timestamp": "2017-12-18 18:51:42",
+     "order_delivered_customer_date": "2018-01-01 05:47:11"
+    }
+   ],
+   "same_day_items": [
+    {
+     "order_id": "8edbc0b60816d6644dbe422dedc06681",
+     "amt": "258.49",
+     "n_valid_items": "1"
+    }
+   ],
+   "same_day_customer_F": {
+    "cid_present": true,
+    "F_at_0101": 0,
+    "F_at_0102": 1,
+    "expected_delta": 1
+   }
+  },
+  "cohort_recomputed": {
+   "n_customers": 39964,
+   "n_cohorts": 15,
+   "sizes": {
+    "2016-09": 1,
+    "2016-10": 262,
+    "2016-12": 1,
+    "2017-01": 717,
+    "2017-02": 1628,
+    "2017-03": 2503,
+    "2017-04": 2256,
+    "2017-05": 3450,
+    "2017-06": 3037,
+    "2017-07": 3752,
+    "2017-08": 4057,
+    "2017-09": 4003,
+    "2017-10": 4325,
+    "2017-11": 6753,
+    "2017-12": 3219
+   },
+   "rows": [
+    {
+     "cohort_month": "2017-01-01",
+     "size": 717,
+     "cells": [
+      {
+       "k": 0,
+       "ma": 717,
+       "cum": 717,
+       "observable": true
+      },
+      {
+       "k": 1,
+       "ma": 2,
+       "cum": 2,
+       "observable": true
+      },
+      {
+       "k": 2,
+       "ma": 2,
+       "cum": 4,
+       "observable": true
+      },
+      {
+       "k": 3,
+       "ma": 1,
+       "cum": 5,
+       "observable": true
+      },
+      {
+       "k": 4,
+       "ma": 3,
+       "cum": 8,
+       "observable": true
+      },
+      {
+       "k": 5,
+       "ma": 1,
+       "cum": 9,
+       "observable": true
+      },
+      {
+       "k": 6,
+       "ma": 3,
+       "cum": 12,
+       "observable": true
+      },
+      {
+       "k": 7,
+       "ma": 1,
+       "cum": 12,
+       "observable": true
+      },
+      {
+       "k": 8,
+       "ma": 1,
+       "cum": 13,
+       "observable": true
+      },
+      {
+       "k": 9,
+       "ma": 0,
+       "cum": 13,
+       "observable": true
+      },
+      {
+       "k": 10,
+       "ma": 3,
+       "cum": 15,
+       "observable": true
+      },
+      {
+       "k": 11,
+       "ma": 1,
+       "cum": 16,
+       "observable": true
+      },
+      {
+       "k": 12,
+       "ma": null,
+       "cum": null,
+       "observable": false
+      }
+     ]
+    },
+    {
+     "cohort_month": "2017-02-01",
+     "size": 1628,
+     "cells": [
+      {
+       "k": 0,
+       "ma": 1628,
+       "cum": 1628,
+       "observable": true
+      },
+      {
+       "k": 1,
+       "ma": 3,
+       "cum": 3,
+       "observable": true
+      },
+      {
+       "k": 2,
+       "ma": 5,
+       "cum": 8,
+       "observable": true
+      },
+      {
+       "k": 3,
+       "ma": 2,
+       "cum": 10,
+       "observable": true
+      },
+      {
+       "k": 4,
+       "ma": 7,
+       "cum": 17,
+       "observable": true
+      },
+      {
+       "k": 5,
+       "ma": 2,
+       "cum": 19,
+       "observable": true
+      },
+      {
+       "k": 6,
+       "ma": 4,
+       "cum": 23,
+       "observable": true
+      },
+      {
+       "k": 7,
+       "ma": 3,
+       "cum": 25,
+       "observable": true
+      },
+      {
+       "k": 8,
+       "ma": 2,
+       "cum": 27,
+       "observable": true
+      },
+      {
+       "k": 9,
+       "ma": 3,
+       "cum": 30,
+       "observable": true
+      },
+      {
+       "k": 10,
+       "ma": 2,
+       "cum": 31,
+       "observable": true
+      },
+      {
+       "k": 11,
+       "ma": null,
+       "cum": null,
+       "observable": false
+      },
+      {
+       "k": 12,
+       "ma": null,
+       "cum": null,
+       "observable": false
+      }
+     ]
+    },
+    {
+     "cohort_month": "2017-03-01",
+     "size": 2503,
+     "cells": [
+      {
+       "k": 0,
+       "ma": 2503,
+       "cum": 2503,
+       "observable": true
+      },
+      {
+       "k": 1,
+       "ma": 11,
+       "cum": 11,
+       "observable": true
+      },
+      {
+       "k": 2,
+       "ma": 9,
+       "cum": 20,
+       "observable": true
+      },
+      {
+       "k": 3,
+       "ma": 10,
+       "cum": 29,
+       "observable": true
+      },
+      {
+       "k": 4,
+       "ma": 9,
+       "cum": 37,
+       "observable": true
+      },
+      {
+       "k": 5,
+       "ma": 4,
+       "cum": 40,
+       "observable": true
+      },
+      {
+       "k": 6,
+       "ma": 4,
+       "cum": 44,
+       "observable": true
+      },
+      {
+       "k": 7,
+       "ma": 8,
+       "cum": 52,
+       "observable": true
+      },
+      {
+       "k": 8,
+       "ma": 8,
+       "cum": 59,
+       "observable": true
+      },
+      {
+       "k": 9,
+       "ma": 2,
+       "cum": 61,
+       "observable": true
+      },
+      {
+       "k": 10,
+       "ma": null,
+       "cum": null,
+       "observable": false
+      },
+      {
+       "k": 11,
+       "ma": null,
+       "cum": null,
+       "observable": false
+      },
+      {
+       "k": 12,
+       "ma": null,
+       "cum": null,
+       "observable": false
+      }
+     ]
+    }
+   ],
+   "n_orders_observable": 41197
+  },
+  "cohort_leakage": {
+   "n_rows_without_delivery_predicate": 43695,
+   "n_rows_observable": 41197,
+   "n_customers_without_delivery_predicate": 42395
+  },
+  "cohort_window_first_counterfactual": {
+   "2017-01": 718,
+   "2017-02": 1628,
+   "2017-03": 2503
+  },
+  "cohort_same_month_multi_order_customers": 608,
+  "grain": {
+   "o_rows": 99441,
+   "o_ids": 99441,
+   "c_rows": 99441,
+   "c_ids": 99441,
+   "i_rows": 112650,
+   "i_keys": 112650,
+   "b_rows": 99470,
+   "b_pairs": 99470,
+   "b_null_cat": 0,
+   "b_item_rows_sum": 112650,
+   "i_valid_rows": 112650,
+   "b_amt_all": "13591643.70000000",
+   "i_amt_all": "13591643.70",
+   "i_neg_price": 0,
+   "i_zero_price": 0,
+   "i_unknown_product": 0,
+   "i_unknown_seller": 0,
+   "i_unknown_product_valid": 0,
+   "i_unknown_seller_valid": 0
+  },
+  "bridge_coverage": {
+   "item_orders_without_bridge": 0,
+   "bridge_orders_without_valid_items": 0,
+   "bridge_orders_without_fact_row": 0
+  },
+  "abc_cross_tool": {
+   "rfm_M": "13220248.93",
+   "product": "13220248.93",
+   "seller": "13220248.93",
+   "category": "13220248.93000000",
+   "reviewer_window_amt": "13220248.93"
+  },
+  "abc_keys": {
+   "product": 32214,
+   "seller": 2970,
+   "category": 74,
+   "category_keys_sample": [
+    "UNKNOWN",
+    "agro_industry_and_commerce",
+    "air_conditioning",
+    "art",
+    "arts_and_craftmanship",
+    "audio"
+   ]
+  },
+  "tiny_window": {
+   "start": "2016-09-15",
+   "first_day_as_of": "2016-09-16",
+   "runs": [
+    {
+     "as_of": "2016-10-12",
+     "n": 2,
+     "status": "ok",
+     "population_count": 2,
+     "rows": [
+      [
+       8,
+       1,
+       "93.90",
+       "R2F2M1"
+      ],
+      [
+       8,
+       1,
+       "47.80",
+       "R2F2M2"
+      ]
+     ],
+     "degenerate": [
+      "R",
+      "F"
+     ],
+     "collapsed": [],
+     "all_verification_ok": true,
+     "tiers_match_rule": true,
+     "tiers_by_rule": [
+      [
+       2,
+       2
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       1,
+       2
+      ]
+     ]
+    },
+    {
+     "as_of": "2016-10-13",
+     "n": 2,
+     "status": "ok",
+     "population_count": 2,
+     "rows": [
+      [
+       9,
+       1,
+       "93.90",
+       "R2F2M1"
+      ],
+      [
+       9,
+       1,
+       "47.80",
+       "R2F2M2"
+      ]
+     ],
+     "degenerate": [
+      "R",
+      "F"
+     ],
+     "collapsed": [],
+     "all_verification_ok": true,
+     "tiers_match_rule": true,
+     "tiers_by_rule": [
+      [
+       2,
+       2
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       1,
+       2
+      ]
+     ]
+    }
+   ]
+  },
+  "degenerate_convention_note": "All-same value dimension -> every customer tier 2 and the dimension listed in degenerate_dims (documented convention). A formula-only reading (b=0 -> tier 1) would label everybody 'best'; the tool's neutral-2 + explicit flag is the documented rule and was observed on real n=2 windows (R, F degenerate; M split 1/2).",
+  "tamper_note": "A caller-injected connection_factory can make run_tool emit status=ok for scripted rows that satisfy every conservation identity; this is the documented test seam (tests use it) and the provenance block records the factory public target DV — it is not a real-DW result and the real factory is the only production path. Listed as a limitation, not a defect."
+ },
+ "reviewer_sql_executed_real_dw": [
+  {
+   "label": "grain",
+   "sql": "SELECT (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.dwd_fact_order) AS o_rows, (SELECT COUNT(DISTINCT order_id) FROM `commerce_dw_cand_g514423729791`.dwd_fact_order) AS o_ids,\n (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.dim_customer) AS c_rows, (SELECT COUNT(DISTINCT customer_id) FROM `commerce_dw_cand_g514423729791`.dim_customer) AS c_ids,\n (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item) AS i_rows, (SELECT COUNT(*) FROM (SELECT order_id, order_item_id FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item GROUP BY order_id, order_item_id) t) AS i_keys,\n (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.bridge_order_category) AS b_rows, (SELECT COUNT(*) FROM (SELECT order_id, category FROM `commerce_dw_cand_g514423729791`.bridge_order_category GROUP BY order_id, category) t2) AS b_pairs,\n (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.bridge_order_category WHERE category IS NULL OR category = '') AS b_null_cat,\n (SELECT COALESCE(SUM(item_rows),0) FROM `commerce_dw_cand_g514423729791`.bridge_order_category) AS b_item_rows_sum,\n (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item WHERE price_valid = 1) AS i_valid_rows,\n (SELECT COALESCE(SUM(item_amount),0) FROM `commerce_dw_cand_g514423729791`.bridge_order_category) AS b_amt_all,\n (SELECT COALESCE(SUM(price),0) FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item WHERE price_valid = 1) AS i_amt_all,\n (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item WHERE price_valid = 1 AND price < 0) AS i_neg_price,\n (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item WHERE price_valid = 1 AND price = 0) AS i_zero_price,\n (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item WHERE product_id IS NULL OR product_id = '') AS i_unknown_product,\n (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item WHERE seller_id IS NULL OR seller_id = '') AS i_unknown_seller,\n (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item WHERE price_valid = 1 AND (product_id IS NULL OR product_id = '')) AS i_unknown_product_valid,\n (SELECT COUNT(*) FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item WHERE price_valid = 1 AND (seller_id IS NULL OR seller_id = '')) AS i_unknown_seller_valid\n",
+   "sql_sha256": "36ff4542318fb93351dd64c014c1a1e964f059c52eda7f162370ad627b134c5f",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.bridge_order_category",
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order",
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "bridge_coverage",
+   "sql": "SELECT (SELECT COUNT(*) FROM (SELECT DISTINCT i.order_id FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item i WHERE i.price_valid = 1) d\n                        LEFT JOIN (SELECT DISTINCT order_id FROM `commerce_dw_cand_g514423729791`.bridge_order_category) b ON b.order_id = d.order_id WHERE b.order_id IS NULL) AS item_orders_without_bridge,\n (SELECT COUNT(*) FROM (SELECT DISTINCT order_id FROM `commerce_dw_cand_g514423729791`.bridge_order_category) b\n                        LEFT JOIN (SELECT DISTINCT order_id FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item WHERE price_valid = 1) i ON i.order_id = b.order_id WHERE i.order_id IS NULL) AS bridge_orders_without_valid_items,\n (SELECT COUNT(*) FROM (SELECT DISTINCT order_id FROM `commerce_dw_cand_g514423729791`.bridge_order_category) b LEFT JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = b.order_id WHERE o.order_id IS NULL) AS bridge_orders_without_fact_row\n",
+   "sql_sha256": "70bbf44a636c11f9578c9d6a1df0151931802f0865095514e7d5c67065cdb316",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.bridge_order_category",
+    "commerce_dw_cand_g514423729791.dwd_fact_order",
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "rfm_window_ctl",
+   "sql": "SELECT COUNT(DISTINCT o.order_id) AS n_orders, COALESCE(SUM(i.price),0) AS amt, COUNT(DISTINCT o.customer_id) AS n_customer_ids,\n MIN(o.order_purchase_timestamp) AS min_p, MAX(o.order_purchase_timestamp) AS max_p, MAX(o.order_delivered_customer_date) AS max_d\n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+   "sql_sha256": "a0710795f48d3bf4606472e9f15029d26abee2ff2c59479538e07649b8d248f4",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order",
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "rfm_zero_item_orders",
+   "sql": "SELECT COUNT(*) AS n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o LEFT JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1\n WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' AND i.order_id IS NULL",
+   "sql_sha256": "4429b19c74b63bf2127fd046c0841194f243e5be2e0185ffffa528f14b5bc12f",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order",
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "rfm_orphan_customer",
+   "sql": "SELECT COUNT(*) AS n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o LEFT JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' AND c.customer_id IS NULL",
+   "sql_sha256": "e2bb8cd2ebd159eb352ea92d06f4b6d9e0c59389e445b4102e13a7a9ba696faa",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "rfm_unmapped_customer",
+   "sql": "SELECT COUNT(*) AS n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'\n AND (c.customer_unique_id IS NULL OR c.customer_unique_id = '')",
+   "sql_sha256": "1722627cc19e1b9d39af52d1976b32e2bda8dae37562a7eda1812c0b8c169569",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "rfm_per_customer_a",
+   "sql": "SELECT c.customer_unique_id AS cid, MIN(o.order_purchase_timestamp) AS first_ts, MAX(o.order_purchase_timestamp) AS last_ts, COUNT(DISTINCT o.order_id) AS f\n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> '' GROUP BY c.customer_unique_id",
+   "sql_sha256": "7df4231534a047171eba52d2a614188b08c4d306e0a3142cbe96d3250d445592",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 93350
+  },
+  {
+   "label": "rfm_per_customer_b",
+   "sql": "SELECT c.customer_unique_id AS cid, COALESCE(SUM(i.price),0) AS m FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id\n JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> '' GROUP BY c.customer_unique_id",
+   "sql_sha256": "1cbe0a350f6032fe057a580dc23cb5962af72aefb59dfa9c53cb971708134e82",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order",
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 93350
+  },
+  {
+   "label": "rfm_null_delivery_ts",
+   "sql": "SELECT COUNT(DISTINCT o.order_id) AS n, COALESCE(SUM(i.price),0) AS amt FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1\n WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NULL AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+   "sql_sha256": "2167d02ffd4954629346573dd9bb0d94e589997f7c4aee503a84bfd81732a2ed",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order",
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "delivered_on_or_after_asof",
+   "sql": "SELECT COUNT(DISTINCT o.order_id) AS n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date >= '2018-12-01 00:00:00'",
+   "sql_sha256": "3f6a7822784e456ed83e15b774b10519d1b7af8ee737956a630541ca0ddc3b83",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "all_delivered_with_items",
+   "sql": "SELECT COUNT(DISTINCT o.order_id) AS n, COALESCE(SUM(i.price),0) AS amt FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1 WHERE o.order_status = 'delivered'",
+   "sql_sha256": "f3ea031413ab684a5798779987857e29e3e395686662c384282fbdfe37a657df",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order",
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "lookback_inside",
+   "sql": "SELECT COUNT(DISTINCT o.order_id) AS n, COALESCE(SUM(i.price),0) AS amt FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1\n JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> '' WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2017-12-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+   "sql_sha256": "e11a32b692dbab7642171cfbad5aa87bc557694f1fdb36c7075ced5fce8585ab",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order",
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "lookback_outside",
+   "sql": "SELECT COUNT(DISTINCT o.order_id) AS n, COALESCE(SUM(i.price),0) AS amt FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1\n JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> '' WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' AND o.order_purchase_timestamp < '2017-12-01 00:00:00'",
+   "sql_sha256": "cb0942052a30c60f44aa35fb1974b598f807f51c931d33df7bb702925961bd0e",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order",
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "lookback_population_customers",
+   "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) AS n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> '' WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2017-12-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+   "sql_sha256": "48a1d4d450a3178bc829469d691393f566d479b54d89651379ba3f3e1ae6b974",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "boundary_counts",
+   "sql": "SELECT COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date < '2018-01-01 00:00:00' THEN o.order_id END) AS n_observable,\n COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date < '2018-01-01 00:00:00' THEN o.order_id END) AS n_obs2,\n MAX(CASE WHEN o.order_delivered_customer_date < '2018-01-01 00:00:00' THEN o.order_delivered_customer_date END) AS last_included,\n MIN(CASE WHEN o.order_delivered_customer_date >= '2018-01-01 00:00:00' THEN o.order_delivered_customer_date END) AS first_excluded,\n COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date >= '2018-01-01 00:00:00' AND o.order_delivered_customer_date < '2018-01-02 00:00:00' THEN o.order_id END) AS n_same_day,\n COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date >= '2018-01-02 00:00:00' THEN o.order_id END) AS n_later_days,\n COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date = '2018-01-01 00:00:00' THEN o.order_id END) AS n_exact_midnight,\n COUNT(DISTINCT CASE WHEN DATE(o.order_delivered_customer_date) <= '2018-01-01' THEN o.order_id END) AS n_date_level_draft,\n COUNT(DISTINCT CASE WHEN o.order_delivered_customer_date IS NULL THEN o.order_id END) AS n_null_ts\n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp < '2018-01-01 00:00:00'",
+   "sql_sha256": "1a791e5a20194ee9b64a574ad00108bb915599f0510d1638f0f5f29ae9cdc3ca",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "boundary_same_day_rows",
+   "sql": "SELECT o.order_id, o.customer_id, o.order_purchase_timestamp, o.order_delivered_customer_date FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o\n WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp < '2018-01-01 00:00:00' AND o.order_delivered_customer_date >= '2018-01-01 00:00:00' AND o.order_delivered_customer_date < '2018-01-02 00:00:00'",
+   "sql_sha256": "bbd24ab0eea3f2fdafe24ef7fde46179e167e2967660cd6f3e8dbe888edd650f",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "boundary_same_day_items",
+   "sql": "SELECT o.order_id, COALESCE(SUM(i.price),0) AS amt, COUNT(i.order_id) AS n_valid_items FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o LEFT JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1\n WHERE o.order_id IN ('8edbc0b60816d6644dbe422dedc06681') GROUP BY o.order_id",
+   "sql_sha256": "ecc0ea7728a9107028829e4bd8523ac378bb47decbc793013cb71084bbec7859",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order",
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "boundary_strict_items",
+   "sql": "SELECT COUNT(DISTINCT o.order_id) AS n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1 WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-01-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-01 00:00:00'",
+   "sql_sha256": "959529f46a4826d3be2822d65c7df06f8ff89b964f06b6b1ddaf73a55dd0feef",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order",
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "boundary_draft_items",
+   "sql": "SELECT COUNT(DISTINCT o.order_id) AS n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1\n WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND DATE(o.order_delivered_customer_date) <= '2018-01-01' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-01 00:00:00'",
+   "sql_sha256": "4348538286eb95f7ac61083db082eeeaedb8062135de50641adb19174adc4997",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order",
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "boundary_newly_observable",
+   "sql": "SELECT COUNT(DISTINCT o.order_id) AS n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1\n WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date >= '2018-01-01 00:00:00' AND o.order_delivered_customer_date < '2018-01-02 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-02 00:00:00'",
+   "sql_sha256": "2dea0c6f3064ef349148a0acb781600b54d986b48a7e0d8a3f85eb209d6a8a60",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order",
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "boundary_same_day_customer",
+   "sql": "SELECT c.customer_unique_id AS cid FROM `commerce_dw_cand_g514423729791`.dim_customer c WHERE c.customer_id = '111fbf59e7bf74622feb0006b74c4286'",
+   "sql_sha256": "65eda0332c5c3b049e645088dac24f6b090ec49e3bdf6e3b971a75bbefcb34f0",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "boundary_same_day_customer_delta",
+   "sql": "SELECT COUNT(DISTINCT o.order_id) AS n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order_item i ON i.order_id = o.order_id AND i.price_valid = 1\n WHERE o.customer_id = '111fbf59e7bf74622feb0006b74c4286' AND o.order_status = 'delivered' AND o.order_delivered_customer_date >= '2018-01-01 00:00:00' AND o.order_delivered_customer_date < '2018-01-02 00:00:00'\n AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-02 00:00:00'",
+   "sql_sha256": "a7a1333d93a0a11e25e1c6b977a794b18e79888f2397964dba802542e0fec855",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order",
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "cohort_raw_observable",
+   "sql": "SELECT c.customer_unique_id AS cid, o.order_id, o.order_purchase_timestamp AS ts FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id\n WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-01-01 00:00:00'\n AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> ''",
+   "sql_sha256": "cc3de16724434f2197818d1dfe9d9d050716e3c9a4a9292969f430482decc551",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 41197
+  },
+  {
+   "label": "cohort_raw_without_delivery_predicate",
+   "sql": "SELECT c.customer_unique_id AS cid, o.order_id, o.order_purchase_timestamp AS ts FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id\n WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp < '2018-01-01 00:00:00' AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> ''",
+   "sql_sha256": "af600089456b5b589edaaa828ec57147d5eebe30bf0720b667aadf64d7ba056f",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 43695
+  },
+  {
+   "label": "abc_product_rows",
+   "sql": "SELECT CASE WHEN i.product_id IS NULL OR i.product_id = '' THEN '(unknown)' ELSE i.product_id END AS k, SUM(i.price) AS a FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item i JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = i.order_id\n WHERE i.price_valid = 1 AND o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' GROUP BY CASE WHEN i.product_id IS NULL OR i.product_id = '' THEN '(unknown)' ELSE i.product_id END",
+   "sql_sha256": "c543f58abf70ac58bb94106940190197e73b4be3b7b9fd6cfd12821b9cc4c17b",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order",
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 32214
+  },
+  {
+   "label": "abc_seller_rows",
+   "sql": "SELECT CASE WHEN i.seller_id IS NULL OR i.seller_id = '' THEN '(unknown)' ELSE i.seller_id END AS k, SUM(i.price) AS a FROM `commerce_dw_cand_g514423729791`.dwd_fact_order_item i JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = i.order_id\n WHERE i.price_valid = 1 AND o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' GROUP BY CASE WHEN i.seller_id IS NULL OR i.seller_id = '' THEN '(unknown)' ELSE i.seller_id END",
+   "sql_sha256": "0bd7db71a268518b35125ee80a993f140db0ee29e0e5ba5abd3f5b64be9633a7",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order",
+    "commerce_dw_cand_g514423729791.dwd_fact_order_item"
+   ],
+   "rows": 2970
+  },
+  {
+   "label": "abc_category_rows",
+   "sql": "SELECT b.category AS k, SUM(b.item_amount) AS a, COUNT(*) AS n_rows FROM `commerce_dw_cand_g514423729791`.bridge_order_category b JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = b.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00' GROUP BY b.category",
+   "sql_sha256": "98678c1725043a31196b0373289084dc69888f614d06e13d8fe67f3d69fd4bee",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.bridge_order_category",
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 74
+  },
+  {
+   "label": "abc_category_window",
+   "sql": "SELECT COALESCE(SUM(b.item_amount),0) AS amt, COUNT(DISTINCT o.order_id) AS n FROM `commerce_dw_cand_g514423729791`.bridge_order_category b JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = b.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+   "sql_sha256": "a92f983c4874eaa025b7c307dfba429b06ab4751456da2e0b3b389044675e3ce",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.bridge_order_category",
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "abc_category_unknown_window",
+   "sql": "SELECT COALESCE(SUM(b.item_amount),0) AS amt, COUNT(DISTINCT o.order_id) AS n FROM `commerce_dw_cand_g514423729791`.bridge_order_category b JOIN `commerce_dw_cand_g514423729791`.dwd_fact_order o ON o.order_id = b.order_id WHERE b.category = 'UNKNOWN' AND o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2016-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+   "sql_sha256": "81fe96742ea4c91c1b0d40f15198fff5bf04029e5623aa1d49089ef109644269",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.bridge_order_category",
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "first_purchase_ts",
+   "sql": "SELECT MIN(o.order_purchase_timestamp) AS m FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2018-12-01 00:00:00' AND o.order_purchase_timestamp >= '2010-01-01 00:00:00' AND o.order_purchase_timestamp < '2018-12-01 00:00:00'",
+   "sql_sha256": "9a8f8fe35cacbc3e6a509629007526196cbf66d5ca0b2071d27819381de716ec",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "tiny_scan",
+   "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) AS n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> '' WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2016-10-10 00:00:00' AND o.order_purchase_timestamp >= '2016-09-15 00:00:00' AND o.order_purchase_timestamp < '2016-10-10 00:00:00'",
+   "sql_sha256": "a647375b2142a0fc693d77c4fd9214cf438e29f823f06412f4f0448d6de1cd16",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "tiny_scan",
+   "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) AS n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> '' WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2016-10-11 00:00:00' AND o.order_purchase_timestamp >= '2016-09-15 00:00:00' AND o.order_purchase_timestamp < '2016-10-11 00:00:00'",
+   "sql_sha256": "5dfe2000aca9e3359012c00395b1c9607e43c90469fc3f2b17f5ff7dd4ab09bf",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "tiny_scan",
+   "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) AS n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> '' WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2016-10-12 00:00:00' AND o.order_purchase_timestamp >= '2016-09-15 00:00:00' AND o.order_purchase_timestamp < '2016-10-12 00:00:00'",
+   "sql_sha256": "1542125b38242a81aab04bf376036592806c05f2adb527a237112ad553c693a1",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "tiny_scan",
+   "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) AS n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> '' WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2016-10-13 00:00:00' AND o.order_purchase_timestamp >= '2016-09-15 00:00:00' AND o.order_purchase_timestamp < '2016-10-13 00:00:00'",
+   "sql_sha256": "d6e2f3790b17b8a621b794f98bbda0b9c840912f1b1e30efb94774ce6c81142b",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "tiny_scan",
+   "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) AS n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> '' WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2016-10-14 00:00:00' AND o.order_purchase_timestamp >= '2016-09-15 00:00:00' AND o.order_purchase_timestamp < '2016-10-14 00:00:00'",
+   "sql_sha256": "89c127b4cc93681f6c8fa12b29a44fbe4dbf3699bbb8673c64e932b21ea88623",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "tiny_scan",
+   "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) AS n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> '' WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2016-10-15 00:00:00' AND o.order_purchase_timestamp >= '2016-09-15 00:00:00' AND o.order_purchase_timestamp < '2016-10-15 00:00:00'",
+   "sql_sha256": "5adec4c40cdbb4224886e257b6e840a02d8702229b8acaba1c7ec9819c58bceb",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 1
+  },
+  {
+   "label": "tiny_scan",
+   "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) AS n FROM `commerce_dw_cand_g514423729791`.dwd_fact_order o JOIN `commerce_dw_cand_g514423729791`.dim_customer c ON c.customer_id = o.customer_id AND c.customer_unique_id IS NOT NULL AND c.customer_unique_id <> '' WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_delivered_customer_date < '2016-10-16 00:00:00' AND o.order_purchase_timestamp >= '2016-09-15 00:00:00' AND o.order_purchase_timestamp < '2016-10-16 00:00:00'",
+   "sql_sha256": "ae19aa89c91876549822eb6843d601b0f36d8092f9e7fcdb77333b226b0531ac",
+   "guard_views": [
+    "commerce_dw_cand_g514423729791.dim_customer",
+    "commerce_dw_cand_g514423729791.dwd_fact_order"
+   ],
+   "rows": 1
+  }
+ ],
+ "commands": {
+  "shell": "pwsh 5.1 (single diagnostic)",
+  "python": ".venv/Scripts/python.exe -B -X utf8 (PYTHONDONTWRITEBYTECODE=1, TEMP/TMP -> reviewer root)",
+  "steps": [
+   [
+    "python -B probe_structure.py (structure only, no dump)"
+   ],
+   [
+    "python -B verify_freeze.py (per-entry sha of 38/2124/16/9)"
+   ],
+   [
+    "python -B probe_env.py (factory public_status only)"
+   ],
+   [
+    "python -B snapshot_tree.py before"
+   ],
+   [
+    "python -B independent_checks.py (real DW, 37 control SQL, 149 checks)"
+   ],
+   [
+    "python -B run_children.py (2 CLI children + 51 author tests in-process)"
+   ],
+   [
+    "python -B snapshot_tree.py after; snapshot_tree.py diff"
+   ],
+   [
+    "python -B verify_freeze.py (re-run, all match)"
+   ],
+   [
+    "git --no-optional-locks status --porcelain (read-only)"
+   ]
+  ],
+  "cli_children_argv": [
+   [
+    "python.exe",
+    "-B",
+    "-X",
+    "utf8",
+    "E:\\python\\code\\MultiAgent\\ops\\analysis\\run_analysis.py",
+    "--tool",
+    "rfm_segment",
+    "--start",
+    "2016-01-01",
+    "--as-of",
+    "2018-12-01",
+    "--quiet"
+   ],
+   [
+    "python.exe",
+    "-B",
+    "-X",
+    "utf8",
+    "E:\\python\\code\\MultiAgent\\ops\\analysis\\run_analysis.py",
+    "--tool",
+    "customer_cohort_retention",
+    "--cohort-start",
+    "2017-01-01",
+    "--cohort-end",
+    "2017-04-01",
+    "--as-of",
+    "2018-01-01",
+    "--max-k",
+    "12",
+    "--quiet"
+   ]
+  ]
+ },
+ "limitations": [
+  "L-1 CLI file mode (--out-dir) was NOT executed by the reviewer: its only allowed targets are the frozen author directories and a rerun would overwrite frozen evidence (see NB-1). Reproducibility was proven through the default stdout mode with two real OS subprocesses.",
+  "L-2 Reviewer fixture cases (section 8 of independent_checks: tercile ties/collapse, ABC equal-amount rows, cohort right-censoring, size-0 cohort) are synthetic rows on the pure functions, not real SQL; they are listed separately from the 37 reviewer control SQL statements that ran on the real DW.",
+  "L-3 The exact-midnight instant (delivered_ts == as_of 00:00:00) has no live row on this DW (n_exact_midnight = 0); its half-open exclusion is verified by the rendered predicate ('<' on the TIMESTAMP) and by the single same-day row at 2018-01-01 05:47:11, not by a live midnight row.",
+  "L-4 Zero-amount orders/customers, missing-customer orders, unknown product/seller keys and negative prices have no live instances on this DW (reviewer SQL: all 0). Those paths are exercised only by conservation identities and synthetic fixtures; the author discloses the same.",
+  "L-5 Right-censoring marks a relative month observable when the calendar month has ended before as_of; orders purchased in that month but delivered after as_of remain unobservable (as-of semantics). The reviewer showed the delivery predicate is material (14 cohort cells differ without it); this is inherent, documented in the envelope definitions, not a defect.",
+  "L-6 The reviewer's control SQL went through the signed sql_guard and the signed f92 readonly factory (same account commerce_dev514_ro); the SQL text is independent, the transport and credentials are not. No write statement was issued; no GRANT/DDL/DML; no service, network, plugin, model, RF or HTTP calls.",
+  "L-7 Not run (out of scope): full 20/48 metric suite, KB publish, 800 retrieval, default chat/FactRef wiring (deferred to B5). default_integration/default_activation/local_release_approved/full_project_complete remain false.",
+  "L-8 Reviewer's own script iterations: 5 failed runs occurred while developing independent_checks.py (reviewer bugs: datetime/date comparison, wrong column name i.price vs b.item_amount, threshold scaled by 100 twice, a KeyError on boundary-row keys, fixture expectations re-derived by hand). All were corrected and the final run is 149/149; they are listed in the review for transparency and are not product failures.",
+  "L-9 pytest is not installed in the repo venv; the author's tests are unittest-based and were run in-process (no OS child) to respect the 2-child cap, so the two test files were not exercised as separate OS processes by the reviewer (the author's evidence logs show them run as 2 child processes with 31/20 tests).",
+  "L-10 Observed concurrently-modified non-frozen file docs/implementation/runtime/MC_ROOT_NEXT.json (see NB-7); nothing in the frozen set changed."
+ ],
+ "fingerprints": [
+  {
+   "path": "docs/implementation/runtime/M6-B1_revision2_scope_and_ownership.json",
+   "sha256": "b426dea2231bc9693f98ac3349674234e79b52b543eccfbdbdbbfdb553fb229d"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B1_stopped_manifest_r2.json",
+   "sha256": "9ccb8cede5efe18514c14388ca491e47a5af48fd72c5cb08bb8c050a6501b176"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/execution_report.json",
+   "sha256": "a05dc00f27fbadb7d5ca72d554035a51dfb27a69af617d699c792a0ea9021f86"
+  },
+  {
+   "path": "docs/implementation/runtime/DV-02_stopped_manifest.json",
+   "sha256": "e8136c059170528a5d08420b00b6e30b4ec35fb35fc1555d97e5285fe83d2c7b"
+  },
+  {
+   "path": "docs/implementation/runtime/M6_PLAN_revision2_root_adoption.json",
+   "sha256": "21a8c396001ddc82afdd8e26fc7a40a7752b59c228b636561aaddd7fe34e7d6b"
+  },
+  {
+   "path": "docs/implementation/runtime/M6-B1_author_reassignment.json",
+   "sha256": "15e58f3b4e94679b9ea02f3f4c4d6e0eb41e47c53dd9513a81768de98b767acd"
+  },
+  {
+   "path": "docs/implementation/runtime/M19_ADOPTED_FACT_BINDING_V1.json",
+   "sha256": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32"
+  },
+  {
+   "path": "docs/implementation/DV-02/revision2/dq10_ext_result.json",
+   "sha256": "4c9ca041ba20b33b37a0d33794ff63a4fa5cddff9f311dceec559b191681aec3"
+  },
+  {
+   "path": "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json",
+   "sha256": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2"
+  },
+  {
+   "path": "etl/d06_transform_dq.py",
+   "sha256": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20"
+  },
+  {
+   "path": "services/commerce_metric_entry.py",
+   "sha256": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4"
+  },
+  {
+   "path": "services/commerce_runtime_readonly.py",
+   "sha256": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3"
+  },
+  {
+   "path": "services/sql_guard.py",
+   "sha256": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799"
+  },
+  {
+   "path": "services/commerce_metric_expansion/registry20.py",
+   "sha256": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119"
+  },
+  {
+   "path": "services/commerce_metric_expansion/core8_cand_adapter.py",
+   "sha256": "bc70c72d0dc3201538105cc0c352a75b8b115eefc0db1f4ccb02708d4eff7268"
+  },
+  {
+   "path": "ops/doris/prepare_readonly_514.py",
+   "sha256": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de"
+  },
+  {
+   "path": "services/analysis_surface.py",
+   "sha256": "349f6c55580a0078dd9141e7819143b465638981ffab135e407568e77c3e0810"
+  },
+  {
+   "path": "services/sql/analysis_rfm.sql",
+   "sha256": "24dbacd9916af4a396c2ac2489a06f17cb992427cba16d563ad9b335af357d6c"
+  },
+  {
+   "path": "services/sql/analysis_customer_cohort.sql",
+   "sha256": "3d46e78b63071abe4312e4f21827b594bec9b16ffbf673e229fdb5c52d9d3749"
+  },
+  {
+   "path": "services/sql/analysis_abc_product.sql",
+   "sha256": "7889b98554ca22f97e34a753b6bce515db4da9cdb83987bd2ae8568fe583e568"
+  },
+  {
+   "path": "services/sql/analysis_abc_category.sql",
+   "sha256": "82bb4ecf0a1133d0dee050b7a94827e5dc972d410210cc82ec1fcd917ed49d6c"
+  },
+  {
+   "path": "services/sql/analysis_abc_seller.sql",
+   "sha256": "4b211d964d83c8da144c3d9f7ee1326b8ffa077bece46561fec48e4d8ea963c5"
+  },
+  {
+   "path": "tests/test_analysis_surface.py",
+   "sha256": "21e667b9ad70268d59cdf7866ebf6f2dbe997d412ec3934555b09180ecf731cf"
+  },
+  {
+   "path": "tests/test_customer_analysis_tools.py",
+   "sha256": "26094cedd4045b853a0be8fba39c16d9e6f185ad32cfe564e2964657b5a4e40a"
+  },
+  {
+   "path": "ops/analysis/run_analysis.py",
+   "sha256": "533963dee6c35556a25501d080c564710d6edd494ddcc2b6e5f39afc8f028ae4"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/commands.json",
+   "sha256": "543ee6fa456f383cd8857c66453a4551d29610cda684231b711dac143dd7c197"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/contracts.json",
+   "sha256": "3d62f56c9c4dc857d037e2276bcb98c1db8afed6807b2540ae5f20872b3a231a"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/contracts.md",
+   "sha256": "481c660e8458bbe3345fde71acd87523f4a944655746c4f84f21bc97f378dbf7"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/evidence_manifest.json",
+   "sha256": "c61dd0eefa566137d9b06da25ab5d90f6461f234ace210107653feb48ba610b5"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/execution_report.md",
+   "sha256": "979d87c97a09c4c2840582b7da138562deee5b090244ca2384ee0fce09a4e00b"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/evidence/abc_category_aa0841f6e4.json",
+   "sha256": "aaa79662a6fdab83e05c0f786808548a30e7c11d9c9d9567a509b588bc809e4b"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/evidence/abc_product_aa0841f6e4.json",
+   "sha256": "6b904112a437db7e82d37840247f93f422736549b375deab7ee471108e3f8cdf"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/evidence/abc_seller_aa0841f6e4.json",
+   "sha256": "4cad4c18cfae94eff520b752370e382702609b57b3045ab395bfdf8f15a6afbf"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/evidence/asof_boundary_witness.json",
+   "sha256": "ec101c26e1bd742df1bcd18df2c735d261b24f3a1a9852a12cd0e68ba3f605c8"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/evidence/asof_boundary_witness.py",
+   "sha256": "87364abadac2b41249d39e04f4e39625bdd4176d7b45ce516c9801cfeb0b9335"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/evidence/customer_cohort_retention_48da92e649.json",
+   "sha256": "338623fc2bc7e0cdc6116b1443fc24f6b97abea6198db6348fd5fdaa05a987f9"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/evidence/customer_cohort_retention_8e536d4cf6.json",
+   "sha256": "6e368a6277b48310dfc671932b70c093710b13aecab80d71e41caea53f8503f6"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/evidence/preflight_interface.json",
+   "sha256": "553c8daa7252e10918aa4dae9c626505ff5512dba050ca0b1122165c6b471121"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/evidence/preflight_interface.py",
+   "sha256": "c261938c866e15cddba57cf750fef4026f6a59d7d2ca78fb00d03d150575b876"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/evidence/rfm_segment_aa0841f6e4.json",
+   "sha256": "3dd7f9c47312d41e287e5de663caccaf32ed6402318661a675abc7c60c027fe3"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/evidence/rfm_segment_ecd4a9a458.json",
+   "sha256": "808ff8bc0ae68d26eefed4337eaf6361647b2a06152291b63c2a1a488aab06fc"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/evidence/test_analysis_surface.log",
+   "sha256": "89349cceb2296f8f58fd11a29733cec3ea2f7f1ec085e8c397828e11ccd2166a"
+  },
+  {
+   "path": "docs/implementation/M6-B1/implementation/evidence/test_customer_analysis_tools.log",
+   "sha256": "64ce2d22e9bd14ea88d8b9da6cdd673e3bc5e1f0c9dcc6ac4f241a921f9b2cb9"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/build_review.py",
+   "sha256": "e0f5428ab1f69cc85ddcca9b3e40e7c89aef3b60d2004737b49851124e87f04f"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/children_result.json",
+   "sha256": "79098d7c2905e80d89ee086fc5d8a51326a26979c0a80ec64c6568c383927194"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/cli_customer_cohort_retention.quiet.json",
+   "sha256": "4f1a3e4e41ad57849159ce3a875b63d8004dbc63dc98213e085735ab7e90e0fe"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/cli_rfm_segment.quiet.json",
+   "sha256": "f41814e4bee8c5c20e578a45db9fb7d5944a3e3e714b744df2734f95ecfc830e"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/freeze_verify_result.json",
+   "sha256": "67c751d8d4a3fe5f3a5e7485d43654093059c75a1539c7694bd7ae1a81007236"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/independent_checks.log",
+   "sha256": "3e7eded42045b5c7cf3c579dcab722e19b73ff5ff6351817c98313bd2801089e"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/independent_checks.py",
+   "sha256": "777d497b89e998f98096efbc7564f5b5ad2a7be6bcadcfe9a0372c11f12e86ec"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/independent_checks_result.json",
+   "sha256": "444310ebf7b79c3632165293c058bfd69e125cb2ffa5d609bdcb0f0cf0ef97e2"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/probe_env.py",
+   "sha256": "4f3ffc1ff94d8bef383742e84f3feeea8dbfd51cb763e529dbbea45d5806422b"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/probe_structure.py",
+   "sha256": "e1a253bdb6afbca6476bf9465363f5d8815de441777d9872c35cebebbe4d21a9"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/run_children.log",
+   "sha256": "640efe3f057e8bf6bccc944561905e4a398cd78ebb26327551589f53562358b0"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/run_children.py",
+   "sha256": "9c5206e8b21216c67fd9e369c154bb9d2d3324723212ef16137f5ad7522d00ba"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/snapshot_tree.py",
+   "sha256": "23515e890c2cdfe7e02333e9b309605f61e592d17d554cce0bcc5ae958b6400c"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/test_analysis_surface.reviewer.log",
+   "sha256": "733ac874c584418f8853092e95298c3d10ffac134eb726074915b11f917de2ba"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/test_customer_analysis_tools.reviewer.log",
+   "sha256": "1d78aa3c7ba7aabf00b2a986343a6f27c379801842493b78b02ccc2e683e4eb0"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/tree_after.json",
+   "sha256": "26a05776dcce8c8f77b6e090241f3d240c97fbcdba129392527141d19432394d"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/tree_before.json",
+   "sha256": "2bd54c53ba7690ae71d97ef8f0a5d77ca6d687b2a63584b74532c1903ac25003"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/tree_diff.json",
+   "sha256": "1cff9f1ee3f7071a42a5350340f5953262af79d71fca15c204132179b12c79f6"
+  },
+  {
+   "path": "Temp/mc_root/M6_B1_review1_live/verify_freeze.py",
+   "sha256": "d21568abb23874af91c017733a574c2c8deed0e43e1a2ff3ad2a9513a680bdc7"
+  }
+ ],
+ "implementation_approved": true,
+ "standalone_tools_approved": [
+  "rfm_segment",
+  "customer_cohort_retention",
+  "abc_product",
+  "abc_category",
+  "abc_seller"
+ ],
+ "default_integration": false,
+ "default_activation": false,
+ "local_release_approved": false,
+ "full_project_complete": false,
+ "stopped_writing": true,
+ "self_approved": false,
+ "root_signs": true,
+ "generated_at": "2026-12-16T00:39:24+08:00"
+}

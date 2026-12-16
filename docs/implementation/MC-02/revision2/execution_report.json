@@ -1,0 +1,74 @@
+{
+ "stage": "MC-02",
+ "revision": 2,
+ "title": "MC-02 revision2：root 预检缺口修复——固定不可变身份元组/真实 manifest 内容交叉核对/真实日历守卫",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 11,
+  "basis": "本会话第 11 个实际回合（DV-04=1-6；MC-01=7-9；MC-02 首轮=10；本轮=11）。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "trigger": {
+  "root_findings": "docs/implementation/runtime/MC-02_pre_review_findings.json（3 findings）+ Temp/mc_root/MC-02_preflight/findings.json（受控离线探针，零真实 DB 连接）",
+  "first_delivery_snapshot": "docs/implementation/runtime/MC-02_first_delivery_snapshot/manifest.json（117699e5… 复验一致）",
+  "first_round_untouched": "首轮 MC-02 报告（a2ff3ba9…）/manifest/Temp 脚本与真实证据保持当前原字节（snapshot 在档）"
+ },
+ "fix1_version_identity": {
+  "root_gap": "旧 _verify_bindings 仅核『catalog 自称 SHA == 引用文件实际 SHA』（自洽比对）——root 受控 fixture：data_version 全 0 仍 accepted；physical_db=commerce_dw 仍 accepted 且 _build_sql 生成主库查询（未执行）",
+  "fix_catalog_v2": "services/commerce_metric_expansion/catalog.py——①固定不可变身份常量 EXPECTED（cand_g514423…/dv514423…/manifest bba3910…/上游合同 eb25ee54… 及其可信路径，来自已签 MC-01 adoption/MC-02 scope 上下文，catalog 不可改指）；②三方一致：catalog 声明值==固定期望==引用文件真实字节；③真实 manifest 内容交叉核对（读入 manifest 顶层 db/data_version 与期望比对——不是 catalog 拿自己比自己）；④上游契约结构核对（已批合同必须实际含本 catalog 三个 metric_id_draft）；⑤运行时枚举集合必须与已批集合**全等**（不是仅格式合法后任由新增 enum 落入 else 分支）",
+  "fix_engine_defense": "engine.__init__ 引擎侧固定身份复核（physical_db/data_version/两个枚举集合）——纵深防御",
+  "rejection_point": "全部在建连接之前（CatalogError 于装载；Refused 于引擎构造）",
+  "root_cases_covered": [
+    "spoofed data_version 全 0 → identity_mismatch:data_version（test_root_case_spoofed_data_version）",
+    "spoofed physical_db=commerce_dw → 装载即拒；引擎不可构造 → 主库 SQL 编译路径不存在（test_root_case_spoofed_physical_db + test_spoofed_db_cannot_build_engine）",
+    "可信上游改指 config/metrics/commerce_metrics_v1.json → identity_mismatch:upstream_contract_path（test_root_case_upstream_repoint）",
+    "运行时枚举集合扩张（append super_scope）→ enum_set_mismatch（test_rejects_runtime_enum_set_expansion）"
+  ],
+  "expected_binding_unchanged": "仍固定 cand_g514423…/dv514423…/manifest bba3910…/合同 eb25ee54…——不放开新库/新版本"
+ },
+ "fix2_calendar_guard": {
+  "root_gap": "旧正则仅查 YYYY-MM-DD 形态，2017-02-30 直达 connection_factory",
+  "fix": "_validate_request 增加真实日历解析（datetime.date 严格构造）：非法日/月（2017-02-30、2017-13-01、2017-00-10、2017-06-31）、非闰年 2019-02-29 → Refused(date_calendar_illegal)；非字符串类型（int/None/list/dict）→ Refused(date_format_illegal)；start<end 按**解析后有效日期**比较；严格格式与参数绑定保持",
+  "zero_factory_evidence": "全部日历负向断言 factory 零调用（test_illegal_calendar_refused_zero_factory / test_non_string_date_refused）——数据库拒绝不被当作执行前拒绝",
+  "valid_leap": "2020-02-29（闰）合法通过（形状编译验证）"
+ },
+ "affected_only_verification": {
+  "freeze": "Temp/mc_author/MC-02/revision2/revision2_freeze.json——本轮变更 catalog.py/engine.py/tests（hash 记录）；catalog json/cli/__init__ 与首轮冻结逐字节一致（unchanged_vs_first_round 全 equal）",
+  "unit": "unittest 14 用例全 OK（6 首轮用例保持 + 8 新增：root 3 case+改指+枚举集合+日历 2 组+引擎构造）",
+  "sql_invariance": "新引擎重编译首轮**全部正向真实查询**（14 条 exit==0 CLI）：SQL 逐字节相同、sql_sha256 全等——源码已变（守卫加固）但合法主 SQL 与数据版本一致 → **首轮真实全窗/月度/空窗结果复用**（不重跑整组）",
+  "m03_smoke_real": "1 次真实 M03 smoke（2017-06 scalar）=3489 ✓，经硬化装载/绑定链端到端（physical_db/dv/manifest sha/catalog sha/合同 sha 全过固定核对）",
+  "not_run": "未重跑整组 CLI/53/48/旧 8 指标"
+ },
+ "runs_note_correction": {
+  "first_round_claim": "首轮报告 runs_note 称 3 次收集轮『非重试业务查询』",
+  "actual": "verify_real.py 每轮在负向判定阶段前已执行完全部 17 条 CLI（12 正向+5 负向）；第 1 轮失败于负向 stdout JSON 解析假设、第 2 轮失败于 stderr 300 字符截断——均为收集器 bug 触发的**同一命令集整组重复执行**（业务 CLI 与数据库查询实际执行 3 轮 identical 集合）；重复不构成新增独立覆盖",
+  "persistence": "第 1/2 轮原始 stdout/stderr 未持久化（verify_real_evidence.json 被末轮覆盖；仅当时会话工具结果可见）——如实说明，不重构伪造原始日志；末轮全量证据在档",
+  "originals_kept": "首轮失败场景不掩改：首轮报告原字节保留，本更正以 revision2 补充说明形式给出"
+ },
+ "coverage": {
+  "candidate_metrics_implemented": ["m03_goods_unit_sales_delivered", "m05_payment_value_sum",
+                                     "m06_freight_amount_delivered"],
+  "production_metric_coverage": "8/20",
+  "integration_pending": true,
+  "activation_approved": false,
+  "full_project_complete": false,
+  "candidate_activated": false,
+  "no_scope_creep": "业务定义/收益数值不变（对账基线仍首轮 6/6）；仅新增版本与日历的真实约束；未扩任何维度"
+ },
+ "scope_compliance": {
+  "changed": ["services/commerce_metric_expansion/catalog.py", "services/commerce_metric_expansion/engine.py",
+               "tests/commerce_metric_expansion/test_engine_and_catalog.py",
+               "docs/implementation/MC-02/revision2/**", "Temp/mc_author/MC-02/revision2/**"],
+  "not_changed": ["旧 protected645/应用入口/注册表/MC-01 合同（零触碰）", "首轮报告/manifest/Temp 原字节", "Doris/active/GRANT/KB/网络（零写零重启）", "catalog json 与 cli.py（内容零改动，hash 在档）"],
+  "others_changes_untouched": true
+ },
+ "blocking_findings": [],
+ "evidence_manifest": "docs/implementation/MC-02/revision2/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停；交原 Flash actual20 首次正式审查（首轮+本修复一并审）。"
+}

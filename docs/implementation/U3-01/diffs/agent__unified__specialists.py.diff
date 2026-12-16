@@ -1,0 +1,57 @@
+--- snapshot/agent/unified/specialists.py
++++ agent/unified/specialists.py
+@@ -115,8 +115,9 @@
+         call_id = new_capability_call_id()
+ 
+-        def _submit_wait(q: str, call_id0: str):
++        def _submit_wait(q: str, call_id0: str, utterance0: str | None = None):
++            # U3-01：utterance0=用户原话（默认入口能力组合轮传入）；None=既有行为
+             submitted = capability.submit(conversation_id=conversation_id,
+                                            turn_id=turn_id,
+-                                           user_utterance=q,
++                                           user_utterance=utterance0 or q,
+                                            resolved_question=q,
+                                            parent_task_id=parent_task_id,
+@@ -142,5 +143,18 @@
+             return submitted, task_id0, state0, cutoff0
+ 
+-        submitted, task_id, state, cutoff = _submit_wait(question, call_id)
++        # ---- U3-01 默认入口原话/补全问题绑定：能力组合轮经本轮 configurable 传入
++        # u1_turn_questions（raw_question=用户原话逐字；commerce_question=混合问句的
++        # 经营统计分句=补全问题）。传入时 commerce 只提交该分句（一次 submit，不靠
++        # 失败后拆解 repair）；未传入（显式 mode=supervisor 等）=既有行为不变。 ----
++        tq = cfg.get("u1_turn_questions")
++        tq = tq if isinstance(tq, dict) else None
++        raw_question = question
++        submit_question = question
++        if tq is not None:
++            raw_question = str(tq.get("raw_question") or "").strip() or question
++            submit_question = (str(tq.get("commerce_question") or "").strip()
++                               or question)
++        submitted, task_id, state, cutoff = _submit_wait(submit_question, call_id,
++                                                         raw_question if tq else None)
+         # ---- 混合句拆解 repair（U1-07 用户方案 A 授权，CE-01/RT-10/FL-07；
+         # U2-04 B25 root 授权扩展：AMBIGUOUS_METRIC→awaiting_clarification 形态
+@@ -159,9 +173,10 @@
+         if (state == "failed" and first_error == "UNSUPPORTED_INTENT") or \
+                 (state == "awaiting_clarification" and first_error == "AMBIGUOUS_METRIC_AWAITING"):
+-            first_seg = _commerce_anchor_segment(question)
+-            if first_seg and first_seg != question:
++            first_seg = _commerce_anchor_segment(submit_question)
++            if first_seg and first_seg != submit_question:
+                 # repair 提交=独立 capability_call（新 call_id；links 主键唯一）
+                 call_id2 = new_capability_call_id()
+-                submitted2, task_id2, state2, cutoff2 = _submit_wait(first_seg, call_id2)
++                submitted2, task_id2, state2, cutoff2 = _submit_wait(
++                    first_seg, call_id2, raw_question if tq else None)
+                 repair_meta = {"applied": True,
+                                 "first_error_code": first_error,
+@@ -203,4 +218,8 @@
+         if repair_meta is not None:
+             summary["mixed_question_repair"] = repair_meta
++        if tq is not None:
++            # U3-01：原话与补全问题分别保真的可核面
++            summary["question_binding"] = {"user_utterance": raw_question,
++                                           "resolved_question": submit_question}
+         return {"messages": [AIMessage(content=json.dumps(summary, ensure_ascii=False))]}
+ 

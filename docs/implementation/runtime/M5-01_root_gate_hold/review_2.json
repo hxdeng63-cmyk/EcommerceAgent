@@ -1,0 +1,121 @@
+{
+ "review_id": "M5-01-review-2",
+ "stage": "M5-01 核心知识接入（B-1 修复版，report_version=2）",
+ "reviewed_at_utc": "2026-12-04T19:57:30Z",
+ "reviewer": {
+  "identity_source": "docs/implementation/runtime/M5-01_pro_review_dispatch.json（同会话续审；无新 spawn job，不虚构）",
+  "dispatch_id": "hub-11-mx9dudsw",
+  "session_id": "session-49fd7827-9321-442e-b62d-5888863d7a33",
+  "tier": "pro",
+  "model": "glm-5.3-flash",
+  "provider": "yijing",
+  "author_separation": "作者=执行者 session-598c98bb-ded3-4fde-81e2-4d35d616ba7a（origin hub-1-mx8glc7j，本轮 closed turn=23）；审批者与作者会话持续分离"
+ },
+ "report_binding": {
+  "execution_report_json_sha256": "1d4657b8f1142dc0f5e18ba5a929b76cb6627cb7353d65ec850bb3573964aeea",
+  "bytes": 17807,
+  "match_root_specified": true,
+  "prior_review": "M5-01-review-1（verdict=changes_requested，绑定 v1 报告 9bbe3aaa…）原字节已归档 docs/implementation/reviews/history/M5-01_review_1.json/.md（字节等同确认）"
+ },
+ "verdict": "pass",
+ "verdict_rationale": "review-1 唯一真实阻断 B-1 已真实关闭且经本审独立实测确认（非仅采作者改字串）：①条目内 registry 时点状态文显式标注 captured_at 历史语境+当前事实逐项带观测时间/来源引用；②远端该 doc 旧 chunk 已按 stray 协议删除、新 chunk 唯一确证，本审真实检索回读正文=新 content_sha（dc19600e…），其中『NOT READY/空表/G4 未放行』仅存在于显式历史语境行；③本审独立只读实测 index_ready=1→800、text_ready=1→800，与 pointer(seq=2,1dd2efcd…)期望 800、M4-06 g4_all_pass(9/9)、M4 交付 summary 全 pass 一致。修复为精确手术（28 条目仅 1 条变更、远端仅 1 删 1 增、seq 单调 4、旧 KB/M4/baseline93 零漂移）。NB-1/2/3/4 均真实关闭，NB-5 原级保留，新增 1 项装饰性小疵不阻断。无剩余真实阻断，真实 pass。",
+ "blocking_findings": [],
+ "closure_verification_B1": {
+  "claim": "review-1 B-1（readiness 条目静态过期状态冒充当前）",
+  "source_level": [
+   "scripts/knowledge/m5_build_entries.py（9dfe41dc…）对 readiness 条目：历史定义保留但置于 captured_at 语境行；当前事实=pointer（seq=2/b80e9cc0…/800，含 source sha）+实时只读观测（observed_at 内嵌）+G4/交付状态（M4-06 992f0827…、delivery summary 9f213b73…）+禁令行；versions 增加 registry_captured_at；构建器内置护栏：实测 index_ready/text_ready ≠ pointer expected → exit 1（不是仅改文案）",
+   "kb_manifest.json（6fc93719…）entry diff=28 条目中恰 1 条（readiness）content_sha 变更，其余 27 条与 v1 逐条相同；28/28 content_sha 复算一致；content_binding 00068f18… 复算吻合 current.json"
+  ],
+  "remote_level": [
+   "journal seq4（19:49:27Z，v1 三行字节级前缀保真+追加）：chunks_added=1、stray_deleted=1、docs_created=0——仅 readiness doc 内 1 chunk 替换",
+   "current.json readiness binding：doc_id 复用（9ad8b4a0…）、chunk_id 更新（a129390f…）、content_sha=dc19600e…",
+   "本审真实检索（readiness 定义问题）：top1=该条目，返回正文 body sha==manifest==binding 三重一致；逐行扫描确认『NOT READY/空表/G4 未放行』仅出现在显式历史语境行（历史状态/截至 registry captured_at/历史定义原文/禁令行）"
+  ],
+  "independent_reality_check": [
+   "本审只读实测（Temp/m5_01_pro_review_r2/probe_v2_results.json，19:55:19Z）：index_ready=1→800、text_ready=1→800",
+   "cross-anchor：knowledge/generated/m4/release/index_pointer.json=1dd2efcd…（零漂移，expected 800）+docs/implementation/M4-06/execution_report.json=992f0827…（g4_all_pass=true，gates 9/9）+docs/implementation/M4_delivery_summary.json=9f213b73…（全 stage pass）"
+  ]
+ },
+ "non_blocking_findings": [
+  {"id": "NB-1", "status": "closed_verified", "detail": "『similarity 恒 0』表述已订正为『smoke 当时读数 0，实测可非零，缺值 null 不写恒 0』；本审复测 readiness 命中 similarity=0.438 非零，与订正一致"},
+  {"id": "NB-2", "status": "closed_verified", "detail": "verify-views 代理核验已读 n 并对照 pointer expected：count=800==800，via 注明证明强度=v2 视图可查且计数==pointer 期望（非直查基表 Schema）——措辞与强度如实"},
+  {"id": "NB-3", "status": "closed_verified", "detail": "新增 test_multiple_good_chunks_fail_closed_without_delete：双 good chunk → CHUNK_RECONCILE_FAILED，adds=0 且不删既有对象；本审复跑 12/12 通过，拒绝语义真实"},
+  {"id": "NB-4", "status": "closed_verified", "detail": "pre/post 采样语义已在 release 代码（capture_semantics）与报告中如实注明：本次调用前采样、首次发布前基线=turn21 只读清单；archive_v1 保存 v1 首发布采样字节"},
+  {"id": "NB-5", "status": "unchanged_info", "detail": "publish 先写 current 后写 gate 的窗口 fail-closed 语义（安全方向）维持原级 informational，未改动未抬升"},
+  {"id": "NB-6", "status": "new_low_cosmetic", "detail": "①契约样例 knowledge_query.example.json record_type 注释仍写『2026-12-04T19:31Z 发布 seq=3』，而其 provenance/capabilities 为 seq=4 真实回读（权威字段正确，仅标签行残留旧文案）；②v2 观测时间戳存在 19:48:44（命令行）与 19:49:01（manifest 正文）两处——多轮真实运行的记账差异，数值（800/800）一致。均为装饰性记录瑕疵，不影响任何数据语义；建议下次再生成时顺手订正，不作阻断"}
+ ],
+ "checks": [
+  {"id": "C01", "name": "外层报告指纹", "result": "execution_report.json SHA256=1d4657b8…(17807B)==root 指定值；MD=2f0cff38…(4758B) 同源", "method": "SHA256+bytes 实算"},
+  {"id": "C02", "name": "内层 artifact_index v2", "result": "16/16 path/sha/bytes 实算全一致", "method": "逐件实算（Temp/m5_01_pro_review_r2/artifact_index_recheck_v2.json）"},
+  {"id": "C03", "name": "扫描 post 绑定", "result": "security_scan v2=32cd2c3c…（17 文件，0 findings）；publication_scan v2=43bde136…（绑定当前报告 1d4657b8…/MD 2f0cff38…，16/16+归档 9 件）", "method": "SHA 实算+内容审读"},
+  {"id": "C04", "name": "v1 原字节保留", "result": "Temp/m5_01_repair_v2/archive_v1/ 实存 18 件 v1 原字节+archive_index（绑定的 9 件逐一 SHA 吻合）；root 快照 M5_snapshots/M5-01/before_repair_review1（37 件）记录同一批 v1 SHA；journal v1(1292B)=新 journal(1748B) 字节级前缀（追加式）；review-1 原字节入 history 字节等同——新旧事实零混用", "method": "SHA 实算+字节前缀比对"},
+  {"id": "C05", "name": "变更范围精确性", "result": "before_repair 快照 37 件 vs 当前：恰 18 件修复域变更（报告×2/扫描×2/KB 数据×8/脚本×3/测试/样例），其余 19 件零漂移（含 reader commerce_knowledge.py、knowledge_query 契约、00 全部样例与冻结 cases/oracles）", "method": "全量快照 diff"},
+  {"id": "C06", "name": "93 项保护基线", "result": "M5_pre_dispatch_snapshot 93/93 SHA+bytes 零漂移零缺失（复用核验）", "method": "全量实算"},
+  {"id": "C07", "name": "B-1 源级关闭", "result": "构建器 readiness 渲染历史/当前分离+captured_at 版本字段+≠800 构建失败护栏；manifest 28 条目恰 1 条变更、28/28 content sha 复算一致、binding 00068f18… 复算吻合", "method": "代码 diff+脚本复算（verify_v2_integrity.py）"},
+  {"id": "C08", "name": "B-1 远端关闭", "result": "journal seq4 仅 1 删 1 增（0 docs/datasets）；readiness binding 同 doc 新 chunk；真实检索返回新正文且 body sha==manifest==binding（dc19600e…）；逐行历史语境扫描通过", "method": "journal 审读+current 核对+真实检索探针"},
+  {"id": "C09", "name": "B-1 现实独立确认", "result": "本审只读实测 index_ready=1→800、text_ready=1→800；pointer=1dd2efcd…（期望 800）+M4-06 g4_all_pass 9/9+delivery summary 全 pass 三锚一致——非仅采作者改字串", "method": "只读 Doris 探针+冻结锚交叉"},
+  {"id": "C10", "name": "release 状态机", "result": "seq 1→4 单调；current(seq4,released,gate=open,mechanism_drill=false)/gate(seq4,open)/manifest(6fc93719…)/binding(00068f18…) 交叉一致；修复后重发布 already_current remote_mutations=0", "method": "状态文件实算+报告交叉"},
+  {"id": "C11", "name": "旧 KB/M4 不变", "result": "pre/post v2（19:49:40Z）5 旧 dataset id/计数与 turn21 清单逐项一致（M4 800/800、probe 2/3、d01 1/1、ds04 8/9、电商 13/217068）；M4 pointer 零漂移", "method": "逐 id/计数比对+SHA"},
+  {"id": "C12", "name": "受影响离线测试", "result": "python tests/commerce/test_knowledge_release.py → exit 0、12/12（含 NB-3 新用例：多 good 拒绝不删不加；fake DELETE body 同步 chunk_ids 修正）", "method": "独立复跑（Temp/m5_01_pro_review_r2/test_runner_rerun_v2.log）"},
+  {"id": "C13", "name": "新真实检索回归", "result": "3 个独立定义问题（readiness/M16/dws_sales_monthly）全部真实命中且 sha 三重回核；未变条目（m16、schema）修复发布后行为不变", "method": "只读真实检索（不跑正式 40）"},
+  {"id": "C14", "name": "故障语义回归（不变面）", "result": "reader 未改（58a8c674…）；release 仅 DELETE body（chunk_ids）+采样语义注记两处 diff，未知 outcome/唯一回查/fail-closed/幂等路径不变且 12/12 覆盖（错版/关门/未知 doc/未知 outcome/零命中）", "method": "diff 审读+复跑"},
+  {"id": "C15", "name": "00 已批物与冻结 cases", "result": "00 三契约+全部样例（除本阶段自有 knowledge_query.example 按所有权更新）与 evaluation/commerce/cases 冻结件/oracles 全部与快照 SHA 一致", "method": "SHA 实算比对"},
+  {"id": "C16", "name": "安全面", "result": "凭据仍仅内存读取；security 0 findings；provenance 白名单未变；远端变更型请求全列（POST chunks=1/DELETE=1/其余 0）且零未确证变更（一次失败 DELETE 被回读捕获如实记录）", "method": "代码审读+扫描+报告计数核对"},
+  {"id": "C17", "name": "未越界", "result": "未动 facade/Planner/API/评测/ETL；正式 40 题未跑；KB 覆盖声明明确不含评测题目/答案/oracle 数值", "method": "边界审读"}
+ ],
+ "evidence_separation": {
+  "real_service_calls_this_review": "Doris 只读 SELECT 2 条（index_ready/text_ready 计数）+RAGFlow 只读检索 3 问——零变更请求",
+  "simulated_injection": "仅离线 12 测试（fake transport）",
+  "new_vs_reused": "新跑=v2 探针/测试复跑/全部变更件实算；复用（核 SHA 后采纳）=review-1 全部未变检查项、turn21 清单、M4-06/交付 summary 冻结锚、baseline93/00 契约/冻结 cases",
+  "author_real_calls_v2": "POST chunks=1、DELETE stray chunks=1（一次 body 形态错未删被回读捕获后修正——真实史实且恰证 fail-closed 有效性）；datasets/docs POST=0；smoke retrieve 4 次；与 journal seq4 stats 及 current binding 交叉一致"
+ },
+ "fingerprints": {
+  "docs/implementation/M5-01/execution_report.json": "1d4657b8f1142dc0f5e18ba5a929b76cb6627cb7353d65ec850bb3573964aeea",
+  "docs/implementation/M5-01/execution_report.md": "2f0cff381082ab07cde317787789f5160a25c01b1f99e4179e0f26d7ec6c9a59",
+  "docs/implementation/M5-01/security_scan.json": "32cd2c3c9f743b4e87a52938729afe3b67fe625d1a39c1579a1cab70967ccabf",
+  "docs/implementation/M5-01/publication_scan.json": "43bde136a05cd07bfbad8169f5f3715135e3be12f06a97a8e274a253bc048fc2",
+  "knowledge/generated/commerce_m5/kb_manifest.json": "6fc93719e881b5d137a0ecf840ad28d2fd0afd3cb72c51e505914312bad50ab7",
+  "knowledge/generated/commerce_m5/staging/entries_staged.json": "60a1a4d22ad1007af4d74ac7bd12352489c0ba07cd16294f18d414ce9120cf95",
+  "knowledge/generated/commerce_m5/release/current.json": "4bd5f1e1603aec969d6342e45d4eebe601c3fb8ba7f702c341868ee44b3c4811",
+  "knowledge/generated/commerce_m5/release/gate.json": "373dc611d28667f4973dc8f8dce49027cb7295dd770c70c01ca6e1efb377ef33",
+  "knowledge/generated/commerce_m5/release/journal.jsonl": "a17089d01efd7b4bad5b7c6e5b030544187451ff33baf39b94a3520daa85a55f",
+  "knowledge/generated/commerce_m5/release/verify_views_result.json": "b40bfde046333e6607a9a18362e3a8007432e431a53d76163a179727421a42cf",
+  "knowledge/generated/commerce_m5/release/retrieval_smoke_result.json": "2d99d83d9e839b49c151a0d802aa35ecf35da02f2761197b2772b1f1e7210c1d",
+  "knowledge/generated/commerce_m5/release/pre_publish_datasets.json": "bbecce57593ea66cfb28eb8f6a86cd22e4029e25b403e25650465ce98556b0ae",
+  "knowledge/generated/commerce_m5/release/post_publish_datasets.json": "109a001600e0244608cec5066ff9d55fe0528df7c3b5ace2c240849264148953",
+  "services/commerce_knowledge.py": "58a8c674bdd289192067f47e9720246258ad9d28ea1300e2ec00dbeae3351143",
+  "services/commerce_knowledge_release.py": "5b2a5379e2f422846cd468812aa4a3a3eafa1c16e6f91dd92ba2697f2e4eca4c",
+  "scripts/knowledge/m5_build_entries.py": "9dfe41dc84b5106a225c934c4e8684289ec1848d8fd3d419f30105131c23e4dc",
+  "scripts/knowledge/m5_publish_kb.py": "e2750414c5f38e25b27df7c8bfa5c88f15b865433e69891d83821577bfaa974a",
+  "tests/commerce/test_knowledge_release.py": "be7093ba911c021cbc547a8c5071ab9cc361887163b03aa895ca43e5dcd244f3",
+  "config/contracts/commerce_m5/knowledge_query.contract.json": "f96a66a2111992e4b05ae742e7381b88a0016ac8276daa02a04665571fffec62",
+  "config/contracts/commerce_m5/examples/knowledge_query.example.json": "ff8d4bcf00f8f3054bf27f355195f2049e306de2d72857416aa4ce50bde0033f",
+  "knowledge/generated/m4/release/index_pointer.json": "1dd2efcd2bcba47293c0b4ed420a7903ab7cc7f727c7e1235705b13913c284f1",
+  "docs/implementation/M4-06/execution_report.json": "992f082738f78daa0fb8734f7bee6c63012b13259e664fe6b4a8ece17e969cc4",
+  "docs/implementation/M4_delivery_summary.json": "9f213b73bb058601c48fadcb1be5078aa0a50e5a38c4107afc331fbdd5a19fe5",
+  "docs/implementation/runtime/M5_pre_dispatch_snapshot/manifest.json": "406b1559a2bbc1c4ab915f91a32ce1f122e2dc5c88c97f4498050f89a21d8ce7",
+  "docs/implementation/runtime/M5_snapshots/M5-01/before_repair_review1/manifest.json": "e9d5a1a25d65d85f2912f3fb67b40cb23960bc8d6316c551bb55a05ce411d9d0",
+  "Temp/m5_01_repair_v2/archive_v1/archive_index.json": "2f355c29fbff4d598fc6510dea204611d82f40e61a367630651fb19aa226af16",
+  "Temp/m5_01_repair_v2/archive_v1/docs__implementation__M5-01__execution_report.json": "9bbe3aaa01393666e34f0da921a8a47f9133fc0af13296c39cc4153e9c24b586",
+  "Temp/m5_01_repair_v2/archive_v1/docs__implementation__M5-01__execution_report.md": "2719920a52212403655ebf4007189d135d2d2549aa89f801ffc5b9662b61563f",
+  "Temp/m5_01_repair_v2/archive_v1/knowledge__generated__commerce_m5__kb_manifest.json": "b267ea4faa204fd00a3f0eecf114b6a2b2674405524db901f4065d389002a13a",
+  "Temp/m5_01_repair_v2/archive_v1/knowledge__generated__commerce_m5__release__current.json": "cb0f66f3e24cb764c40d2254a388502f488a461cf2bf06d1ec0cb16db4defdbe",
+  "Temp/m5_01_repair_v2/archive_v1/knowledge__generated__commerce_m5__release__journal.jsonl": "20b14e9c0cfdb194d455015f1e66a4e735cb7fb370590bbd8b2ebdcc1748ef11",
+  "Temp/m5_01_repair_v2/archive_v1/knowledge__generated__commerce_m5__release__retrieval_smoke_result.json": "2c586b3cad62ef97cc4cd304209876c6c06fd1bfbac1354e4a9ed6578e5822a6",
+  "Temp/m5_01_repair_v2/archive_v1/scripts__knowledge__m5_build_entries.py": "94c7b256a0b6d6b5b4dabb4c4acd37af1476fff8b939bc8a04b29e1fb8eb13df",
+  "Temp/m5_01_repair_v2/archive_v1/scripts__knowledge__m5_publish_kb.py": "ef35a62a6b3e00db3354d00a27d7676ffca6bdf6292b3301e4b1007ec14333f2",
+  "Temp/m5_01_repair_v2/archive_v1/services__commerce_knowledge_release.py": "33fefa45ef643101882cb3d4ee550ad2d928360112b36606518775114c3bc224",
+  "Temp/m5_01_repair_v2/archive_v1/tests__commerce__test_knowledge_release.py": "2d79dddd229f031505f716562d6f334fe88700599d793fbc3015cc10f49ec8fb6",
+  "docs/implementation/reviews/history/M5-01_review_1.json": "cb660c04706bc9055d2481507a41768c60149a21fab5ad128fdf4675710cd1d8",
+  "docs/implementation/reviews/history/M5-01_review_1.md": "b73f1d13704aeeb35a5d30c785983f162edbe6e6e4a2b9cbeddf797f099dfdfc",
+  "Temp/m5_01_pro_review_r2/probe_v2_results.json": "f89ec8f3180e3fad09a055183e7b03717b9eff7c3a3f3d94ad23dd0bef0a6e67",
+  "Temp/m5_01_pro_review_r2/test_runner_rerun_v2.log": "7a228da4a250fa2ca40361ba8ab6c1581821bc9ef69ae493c8684978fcef7041",
+  "Temp/m5_01_pro_review_r2/artifact_index_recheck_v2.json": "08a8a88b7fb6e33b3fe5cf024c6325259b5fd27cba54c8fbc8621057bf8da118",
+  "Temp/m5_01_pro_review_r2/verify_v2_integrity.py": "e00015e1bf99fa172574c61858899a54f1b90465e82dd0f1df18433f082b9b65"
+ },
+ "fingerprint_notes": {
+  "binding_policy": "全部实算 SHA256；绑定本轮当前报告（强制）+全部内外层工件+v1 原字节归档（archive_v1 与 root before_repair 快照双保留）+不可变冻结锚（pointer/M4-06/交付 summary/pre_dispatch 93 项 manifest）+本审隔离 Temp 证据；index_pointer 为 policy 冻结物（零漂移已证）而非动态协调文件",
+  "not_bound": "按禁令不绑定 M5_checklist/HANDOFF/leader/m5_status/root 动态 ledger/本轮状态回执（派发回执仅身份引用）"
+ },
+ "next_step_for_root": "B-1 已真实关闭，M5-01-review-2=pass（绑定本轮 1d4657b8…）；是否放行 M5-02 由 root 按放行检查决定。NB-6（装饰性）可随后续任意再生成顺手订正，不构成阻断。"
+}

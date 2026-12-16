@@ -1,0 +1,11 @@
+你是原独立原生DSH-flash，独立审MC-03显式v2 profile的M07/M08/M09候选实现。作者已停写，默认生产仍8/20，integration_pending=true/activation_approved=false。共享仓库，不改/回滚其他人文件。先读实际API/CLI/源和冻结绑定，再写自己的验证脚本。禁止DDL/DML/active/GRANT/KB/网络变更、重启、重嵌，不输出凭据或原评论。只用限定候选库SELECT。不要运行作者脚本的副作用，fixture只写你自己的目录。
+
+历史验证：MC-02已签收的4个源文件本轮允许演进，旧字节见runtime/MC-03_pre_dispatch_source/manifest.json，sha256=1bdbeedacc63a4e7f10f101b12dd0d04d6e550e06d8cc62c6e7b737e3a1cd210。精确4文件只能通过该旧字节见证满足历史MC02指纹，其他历史文件核当前字节；不能把已授权的源演进当越权。root已用Temp/mc_root/verify_mc03.py绑定保护链。旧v1 catalog和A测试必须保持字节；默认v1只允许A3、显式v2 A3+B3；错误profile/catalog/warehouse固定身份或任意SQL/目标库注入先于连接拒绝。旧53/48/28和全量历史基线不重放。
+
+业务：M07=取消订单/全部下单订单（无delivered/has_items分母过滤）；M08=delivered+has_items订单经o.customer_id→dim_customer.customer_id N:1、distinct customer_unique_id；M09=同观察窗客户中distinct有效order_id>=2客户/有效客户，非生命周期留存。month必须在窗口∩每月独立计算，M08跨月不可加，M07/M09比率不可求和或简单平均。M07/M09零分母value=NULL，分子分母可0；M08空窗COUNT0；fraction足够精度，核真实输出unit是否明确ratio/fraction。M09 NULL客户键策略需与M08一致；现有数据作者探测为0空键，若潜在问题区分实际批准数据与未来数据前提。
+
+独立真实最小集：B3的full/2017-06，至少M07/M09月与同窗scalar、M08跨月非可加、三项真实空窗。基线M07 June16/3245，M08 full93358/June3076，M09 June58/3076；作者新M09 full2801/93358须独立SQL或接口实测，不能仅照抄自报。确保M09全窗分母=M08、月内与跨月复购区分，选跨月反例或部分月窗口补强。记录真实SQL/参数/物理库/DV/catalog SHA和输出，失败现场保留。
+
+复用A已核真实数据，仅核14条签收SQL在v1/v2逐字节不变，再独立1条M03 June=3489 smoke即可。相关A14+B14单测允许运行；作者部分ratio测试复制了装配算法，不能据此声称覆盖真实query分支，独立fixture应经真实query/_ratio_row方法核NULL/precision及零连接拒绝。负向覆盖v1请求B、未知profile、B状态变体、非法日历/窗口/维度/身份/注入，实际计factory调用次数。新增dim_customer所有来源资格必须核，WITH CTE仅受控只读、无任意SQL入口。不要用直接调用private guard的任意SQL假设产品提供该能力；按真实可达路径判断。
+
+只写docs/implementation/reviews/MC-03-review-1.json/.md及Temp/mc_review/MC-03/review1/**，输出唯一key JSON：stage MC-03、review_id MC-03-review-1、verdict pass/fail、真实reviewer_session/actual_turn21/producer_session/producer_actual_turn12、report_sha256/stopped_manifest_sha256、production_metric_coverage 8/20/integration_pending true/activation_approved false、candidate_metrics_implemented（本批M07/M08/M09）、checks/blocking_findings/non_blocking_findings/limitations/fingerprints。自有独立脚本+结果JSON均绑定SHA，停写清单也入fingerprints。缺陷正常fail最小修复，未做生产整合不是本批缺陷，不宣称上线。写完停写，root签收后才可下一批。

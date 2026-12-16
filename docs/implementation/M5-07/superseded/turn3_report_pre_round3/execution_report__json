@@ -1,0 +1,326 @@
+{
+ "record_type": "M5-07 正式第二轮（已见回归）执行报告：整轮 40 执行/判分/UI 联验/最终技术说明；JSON 权威、MD 同源渲染",
+ "stage": "M5-07 turn3（root 采用 freeze v3 后正式第二整轮；07 第 8 门禁待独立复审）",
+ "generated_at_utc": "2026-12-06T01:32:29+00:00",
+ "author": {
+  "role": "整改生产集成作者（同一 session；非审批者；不自批）",
+  "session": "session-c115d6a2-84c6-463e-acc9-8391cbc32f7a",
+  "origin_job": "hub-29-mxarvqq2",
+  "model": "glm-5.3-flash@yijing (tier=pro)"
+ },
+ "adoption_authority": {
+  "adoption": {
+   "path": "docs/implementation/runtime/M5-07_freeze_adoption_v3.json",
+   "sha256": "a0bddab6b7814f9d6d87fca61fccc1a796b5ce09285fa5b2b17854db6fbf478d",
+   "at_utc": "2026-12-06T00:59:54.451114+00:00"
+  },
+  "active_freeze": {
+   "path": "evaluation/commerce/grader_v3/freeze_manifest.json",
+   "sha256": "95688d5d259c70ca2bffa43148c1a256e4bfe4cbbd27bc354d4fc87a479672d5",
+   "files_sealed": 130
+  },
+  "root_independent_validation": "docs/implementation/runtime/M5-07_root_freeze_check_v3.json（471 检查 0 失败；130 sha/bytes 全同；40 ID 匹配）"
+ },
+ "run_nature": "已见回归（seen regression）：同一冻结 cases/expected/阈值/判据，新 run_id/新生产配置（v2）；非盲测、非人工 gold；first raw/官方 4/24/76 源全部不变",
+ "pre_run_verification": {
+  "freeze130_drift": 0,
+  "f68f76_drift": 0,
+  "r1_old_score_untouched": true,
+  "validate_grader": "471 检查 0 失败 exit 0",
+  "ports_8841_8850": "all free（未盲杀）"
+ },
+ "execution": {
+  "command": ".venv python -B -X utf8 evaluation/commerce/runner_v2/run_formal40_v2.py --round 2 --serve-entry cohort_v2 --phase all --port-main 8841 --port-boundary 8842 --port-fault 8843 --port-f07 8844 --port-f08 8845",
+  "runner_exit_code": 0,
+  "abort": null,
+  "run_dir": "output/commerce/formalrun40_v2/r2_20261206T010806Z",
+  "started_at_utc": "2026-12-06T01:08:11+00:00",
+  "ended_at_utc": "2026-12-06T01:18:17+00:00",
+  "shared_unchanged": true,
+  "unique_ids": 40,
+  "dedup_pollution": 0,
+  "timeouts": 0,
+  "post_run_freeze130_drift": 0,
+  "post_run_f68f76_drift": 0
+ },
+ "grading": {
+  "grader": "evaluation/commerce/grader_v3/grader.py（已采用冻结 public CLI；判分分离）",
+  "command": "grader.py --run-dir output/commerce/formalrun40_v2/r2_20261206T010806Z --out output/commerce/formalrun40_v2/r2_20261206T010806Z/grader_verdicts.json",
+  "exit_code": 0,
+  "summary": {
+   "business_denominator": 24,
+   "business_eligible": 23,
+   "business_correct_counted": 23,
+   "business_ref_gap_cases": [],
+   "target_min_correct": 22,
+   "target_arithmetic": "target_met",
+   "eligible_note": null,
+   "hard_block_cases": [],
+   "g5_blocked_by_wrong_success": false,
+   "clarify_8": {
+    "pass": 7,
+    "ref_gap": 0,
+    "denominator": 8
+   },
+   "fault_lifecycle_8": {
+    "pass": 7,
+    "ref_gap": 0,
+    "denominator": 8
+   }
+  },
+  "target_achieved": true,
+  "not_full_score_transparent": [
+   {
+    "id": "ACC-V-M-03",
+    "task_state": "failed",
+    "cause": "GATE_REJECTED/CHAIN_PARAM_MISMATCH: 模型把 compare 带到 monthly 链（真实模型行为偏差；保留不改条件不改措辞；任务 failed 无报告，无 wrong-success 风险）",
+    "class": "real_model_behavior"
+   },
+   {
+    "id": "ACC-O-03",
+    "task_state": "failed",
+    "cause": "MODEL_DRAFT_INVALID: 模型两次输出非法 intent=marketing_roi（在允许集外），未产出合法 unsupported/clarify 形状——拒绝本身发生（无编造能力/数字）但产物不是合法 QueryPlan 终态；grader 依冻结判据 fail",
+    "class": "real_model_behavior"
+   },
+   {
+    "id": "ACC-F-08",
+    "task_state": "lifecycle(A succeeded+B interrupted 双任务)",
+    "cause": "runner（run_formal40_v2）F-08 checks 级 shared_stack_untouched/shared_pointer_unchanged 字段未做终局填充（run_harness_v2 有此步而 formal runner 遗漏）——集成登记缺口，非 DUT 行为；run 级 shared_unchanged=true 在案；其余 12 项 checks 全 true（含 A succeeded、B 独立 interrupted 实证）；不事后补改运行证据，按如实 fail 呈报",
+    "class": "runner_integration_gap"
+   }
+  ]
+ },
+ "call_separation": {
+  "normal_transport_34": {
+   "model": "glm-5.3-flash（identity.model_identity 全例一致）",
+   "model_attempts": 48,
+   "llm_responses_ok": 48,
+   "repair_used_cases": 13,
+   "rule_shortcut_used_total": 0,
+   "note": "rule shortcut=0 由全部 34 例 traces 实证；F-05/F-06=normal_transport 真实模型（含在 34 内）"
+  },
+  "harness_6": {
+   "model_calls": 0,
+   "note": "deterministic_test_injection_model0（白名单=frozen pin；真实 Graph/SqliteSaver/guards/SQL；恒标记分列，不入模型成绩）"
+  },
+  "embedding_caller_vs_server": "未知服务端部署细节不冒称：客户端仅经已批 m4_llm_client（chat completions）发送；RAGFlow embedding 为服务端已配置面，本报告不对 server 侧模型做断言"
+ },
+ "ui_verification": {
+  "method": "同轮首批完成任务；恢复自有 serve 同 data-dir 仅查看（dedup 复用=恢复原任务，零新执行/零模型调用）；查看后实例已全部停止（命令行归属核验；8765 demo 未触碰）",
+  "checks": [
+   {
+    "item": "M-02 Δshare 表 UI 可见（69 行，health_beauty=-0.5400/UNKNOWN=0.2500 与冻结 oracle 同值）",
+    "ok": true
+   },
+   {
+    "item": "TopN 范围明示：「前12项/共65项」「前12项/共67项」标题",
+    "ok": true
+   },
+   {
+    "item": "L-01 global 率(0.1469) 与 filtered cohort(0.1281) 显式区分分列",
+    "ok": true
+   },
+   {
+    "item": "F-06 低样本 badge「低样本·探索性」真实触发（06 期未实测项本轮触发；NULL vs 0 严格区分可见）",
+    "ok": true
+   },
+   {
+    "item": "F-07 interrupted 横幅+真实事件序列（task_created→plan_ok→task_interrupted）恢复查看",
+    "ok": true
+   },
+   {
+    "item": "MD 下载落盘字节 sha 与 run 产物一致（L-01/M-02 双核）",
+    "ok": true
+   },
+   {
+    "item": "刷新零新执行（事件数/末 seq 不变）",
+    "ok": true
+   },
+   {
+    "item": "dedup 复用同任务（同 task_id，outcome=恢复未重复执行）",
+    "ok": true
+   }
+  ],
+  "screenshots_dir": "docs/implementation/M5-07/screenshots/formal_round2/",
+  "untested_note": "旧 06 未实测面中仅「低样本 badge」本轮被 F-06 真实触发；其余未触发项只能标未测，不写 pass"
+ },
+ "source_governance": {
+  "source_changes_this_turn": 0,
+  "note": "运行前/后 130 固定源全核零漂移；判据/manifest/预检图/冻结 runbook/原 oracle一字未动；新图/日志/最终说明均走新路径",
+  "known_runner_gap_for_future": "run_formal40_v2 F-08 checks 级 shared 字段填充缺失（本轮如实保留 fail；后续修复须走 root 变更控制，不回改本轮证据）"
+ },
+ "denominators_and_scores": {
+  "business_24": "23 correct / 24（分母固定不剔除；M-03 failed 计入）",
+  "o_8": "7 pass / 8（O-03 fail 如实）",
+  "fault_lifecycle_8": "7 pass / 8（F-08 fail 如实，runner 登记缺口）",
+  "r1_official": "4/24 + 7 hard 原样保留（first raw 不动）",
+  "r1_grader_diagnostic": "9/24 原样保留（诊断非成绩）",
+  "full_g5": "本轮 G5 技术验收门禁：23≥22 且零硬阻断 → 达标；完整 G5 收口=独立复审通过",
+  "human_gold": false,
+  "original_v1_full_g5": false
+ },
+ "boundary_unchanged": "Doris 数据版本 b1bc516f…；KB3 类 28 条；8 原件指标 20 之内；剩余完整6KB/人工金标/生产集群/MarketingFunnel 入仓边界保持",
+ "commands_log": [
+  {
+   "step": "运行前全核",
+   "cmd": "freeze130+f68f76+r1score+validate_grader+ports",
+   "exit_code": 0,
+   "kind": "real_local"
+  },
+  {
+   "step": "正式 40 runner",
+   "cmd": "run_formal40_v2.py --round 2 --serve-entry cohort_v2 --phase all（ports 8841-8845）",
+   "exit_code": 0,
+   "kind": "real_run",
+   "duration_note": "01:08:06Z→01:18:17Z（约10分钟）"
+  },
+  {
+   "step": "运行后全核",
+   "cmd": "freeze130+f68f76+r1score 复核",
+   "exit_code": 0,
+   "kind": "real_local"
+  },
+  {
+   "step": "独立判分",
+   "cmd": "grader_v3/grader.py --run-dir output/commerce/formalrun40_v2/r2_20261206T010806Z --out output/commerce/formalrun40_v2/r2_20261206T010806Z/grader_verdicts.json",
+   "exit_code": 0,
+   "kind": "real_local_readonly"
+  },
+  {
+   "step": "UI 联验",
+   "cmd": "恢复自有 4 serve（8841/8842/8843→无该例→8846 lifecycle 实例）+dedup 复用查看+MD sha 双核+刷新零执行核验",
+   "exit_code": 0,
+   "kind": "real_run"
+  }
+ ],
+ "artifact_index": [
+  {
+   "path": "evaluation/commerce/runner_v2/preflight_p1_turn2.py",
+   "sha256": "fe67e9293fb169e001bbe2a529838f22872df49a56dfe56d063cd97199de9b88",
+   "bytes": 10449
+  },
+  {
+   "path": "output/commerce/formalrun40_v2/r2_20261206T010806Z/run_manifest.json",
+   "sha256": "3ab7f79d47f422cdc3d361cd0133e7484a484eb0069e64e093ad37294eee3f68",
+   "bytes": 224126
+  },
+  {
+   "path": "output/commerce/formalrun40_v2/r2_20261206T010806Z/grader_verdicts.json",
+   "sha256": "a7e75977b701b23e326e0cbbba17979dade58c6b28ce757cdaa80dbe1ffc719b",
+   "bytes": 103694
+  },
+  {
+   "path": "docs/implementation/M5-07/architecture_v3_cohort_v2_formal_round2.md",
+   "sha256": "475bcb08cb903db09ef4ccfa82bf196817305bd2047679c8aa54ff9cd61cb35b",
+   "bytes": 5833
+  },
+  {
+   "path": "docs/implementation/M5-07/tools/gen_report_v7.py",
+   "sha256": "be7af45c04c3160432ee4673e0f1b80a7e27d8822ddf4af86f8a17d2a5167a9e",
+   "bytes": 19943
+  },
+  {
+   "path": "docs/implementation/M5-07/superseded/turn2_report_pre_round2/execution_report__json",
+   "sha256": "684924d81d120562a992bd5e5065ee718fa7f46eebf038725dba799fb5960453",
+   "bytes": 36646
+  },
+  {
+   "path": "docs/implementation/M5-07/superseded/turn2_report_pre_round2/execution_report__md",
+   "sha256": "d777a3adc4de90841467646132c73f64eeedcc0cda29741b184c46185e39a544",
+   "bytes": 11973
+  },
+  {
+   "path": "docs/implementation/M5-07/superseded/turn2_report_pre_round2/superseded_index.json",
+   "sha256": "e483d15dc5299ac649552d17d9786527ac45e581bd6380dcec1ef97e535eb5f4",
+   "bytes": 944
+  },
+  {
+   "path": "docs/implementation/M5-07/screenshots/formal_round2/ui_r2_m02_delta_topn.png",
+   "sha256": "35906138bcb17402a1b925341acc9917f1d0bf985015a3f8168136993efc806c",
+   "bytes": 361170
+  },
+  {
+   "path": "docs/implementation/M5-07/screenshots/formal_round2/ui_r2_l01_cohort_global.png",
+   "sha256": "05903ad5b037ba3f63e628fae0200e7b8afa3773e657ea238956d9e4d83ec729",
+   "bytes": 301559
+  },
+  {
+   "path": "docs/implementation/M5-07/screenshots/formal_round2/ui_r2_f06_lown_badge.png",
+   "sha256": "0a6b35637d3cc0099960a7207dab457169962c5e0d15c8753b40c8641d80f140",
+   "bytes": 245366
+  },
+  {
+   "path": "docs/implementation/M5-07/screenshots/formal_round2/ui_r2_f07_interrupted_banner.png",
+   "sha256": "49eddabc406615720ceb26556332ff846ca152cd3cae752b900379845666e3a8",
+   "bytes": 86080
+  }
+ ],
+ "stable_inputs_bound": [
+  {
+   "path": "docs/implementation/runtime/M5-07_repair_v2_authorization.json",
+   "sha256": "60eacac378d13de7a299a08519bd8817469cb20fb62586f8df28aca4875e1afb",
+   "bytes": 3281
+  },
+  {
+   "path": "docs/implementation/runtime/M5-07_repair_v2_decisions.json",
+   "sha256": "a34c2e4684cd4cb7b65dc3caa4d6990ee8bcfd946577f54df2cb8c57b1931ccc",
+   "bytes": 1875
+  },
+  {
+   "path": "docs/implementation/runtime/M5-07_freeze_adoption_v3.json",
+   "sha256": "a0bddab6b7814f9d6d87fca61fccc1a796b5ce09285fa5b2b17854db6fbf478d",
+   "bytes": 1155
+  },
+  {
+   "path": "docs/implementation/runtime/M5-07_review1_negative_snapshot.json",
+   "sha256": "fc3b4f331aa3bc5380ef717afcd1b41b1b1becc9e0b54ca03fe24721961e960c",
+   "bytes": 41632
+  },
+  {
+   "path": "evaluation/commerce/cases/acceptance/cases.json",
+   "sha256": "343f3ecf0a8a8aec08401776d37f47adf8ca35cbda9776128283ceb86a7d10d5",
+   "bytes": 67892
+  },
+  {
+   "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+   "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+   "bytes": 116188
+  },
+  {
+   "path": "evaluation/commerce/bindings/api_v1/binding.json",
+   "sha256": "f95d89e2dac730f884c46bc9bb3db05b3501ca50c1f129f7111a105b65dcb729",
+   "bytes": 81794
+  },
+  {
+   "path": "evaluation/commerce/grader_v2/freeze_manifest.json",
+   "sha256": "f68f452ed96c9bc171d4a23028dd1422b76134b983677128924ebc3d3ed3db79",
+   "bytes": 14874
+  },
+  {
+   "path": "output/commerce/formalrun40/r1_20261205T174402Z/run_manifest.json",
+   "sha256": "fbc1b126aaa4f5672d845474ed5ef5e1969a4dc8e10a8d7c1ee71d73744f309f",
+   "bytes": 151521
+  },
+  {
+   "path": "output/commerce/formalrun40/r1_20261205T174402Z/grader_verdicts.json",
+   "sha256": "28ae8a89ffe9dab67b56cb679b41da9dbaddc101d3a1eca51ca4278d5c3aa4ad",
+   "bytes": 79168
+  }
+ ],
+ "not_binding": [
+  "HANDOFF.md",
+  "docs/implementation/M5_checklist.md",
+  "m5_status.json",
+  "leader_continuation/技术方案同步记录",
+  "本阶段当前 review JSON/MD（复审将覆盖）",
+  "当前 completion/live session/current pointer",
+  "本报告自身（无自指）",
+  "未来 release pointer/动态台账"
+ ],
+ "ready_for_review": true,
+ "review_note": "ready=true=提交 review-1 同一独立 flash 复审（review-2）；非自批；root 实际通过才 8/8 收口",
+ "pending_for_root": [
+  "提交独立复审（review-2；同一独立 flash/额度不可用时全新独立 pro）",
+  "root 实际通过后 8/8 收口；未通过则按复审意见走变更控制"
+ ]
+}

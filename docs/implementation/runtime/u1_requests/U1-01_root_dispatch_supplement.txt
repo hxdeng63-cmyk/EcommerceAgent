@@ -1,0 +1,8 @@
+本补充仅在U1-00当前独立审批pass且root核实际CLOSED/当前SHA后随正式U1-01任务派发；准备文件不是已开始施工。
+执行者沿用接替A真实live会话session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07。以批准任务包U1-01_execute.txt的services/unified_commerce_adapter.py、services/unified_dispatcher.py、services/unified_tasks.py及docs/implementation/U1-01/为所有权依据；U1-00说明中的bridge*.py仅为类别描述，不必并造两套桥接实现。你不是唯一作者，不回滚/覆盖他人改动。
+必须承接两个已修问题及独立C的N5/R2-N7：直接从agent.unified.contract导入PermitReleaseRule/EXECUTION_SETTLED即可，不需要为包级便捷导出改变U1-00已批源。TaskStore.create_or_reuse是去重唯一权威，辅助hash不能另起一套判断；同会话全状态复用，跨会话同题必须不同任务和报告归属。
+全局容量2在worker.submit前获取，真实执行收口和持久状态双条件确认才释放。awaiting_clarification不是逻辑终态，但执行已收口必须释放；仍在runner/Worker收尾的awaiting或cancelled不能提前释放。真实Dispatcher下做两个澄清收口任务后仍可继续提交的回归；同会话FIFO不被挂起澄清锁死。失败/取消/提交异常路径不能泄漏或双释放。旧状态机和TERMINAL四态保持，禁止靠自动cancel挂起来做假收口。
+每会话tasks+events SQLite固定同_system目录；AtomicStore附加事件库使用其实际约定路径，不能再发生探针曾遇到的ev.sqlite与commerce_events.sqlite不匹配。重启queued/running标interrupted不重放；completed上下文重启属于U1-03，不冒称本轮已完成整个多轮功能。
+既有CommerceWorker无按task返回future的公开方法；你需在新模块内实现可审计真实收口观测，不改冻结Worker，不能仅观察数据库终态或runner回调就假称整个Worker退出。竞争/取消/澄清证据至少对照实际线程/future收尾。
+预留U1-02可注入Planner/model的正确接缝，复用现有build_v3_planner(model=...)与production_runner_v3(planner=...)；不得新增一层未计费Commerce聊天代理。此阶段不提前实现Supervisor/模型预算等U1-02范围。现有真实SQL/RAG/模型调用与fixture调度机制分类，真实失败留分母，不以fixture代替真实Graph成功。
+正式冻结用例、645保护件、旧8772及所有既有报告不改；有必要演进已批准新U1文件时先列具体路径给root授权归档，再修改。零git commit/push、全局配置/依赖变更、服务终止或旧服务重启。仅启动本阶段自有可停止测试资源。

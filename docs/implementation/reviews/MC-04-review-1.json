@@ -1,0 +1,135 @@
+{
+ "stage": "MC-04",
+ "review_id": "MC-04-review-1",
+ "verdict": "pass",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 23,
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_actual_turn": 13,
+ "report_sha256": "8ede1eea6451fc651ac7536bf63abadc09c293034c92ff5b9d723a48f8f00e06",
+ "stopped_manifest_sha256": "c4af1d3f25b7b07af0282abc43841f82e96bacda6484ec65bb3e3c939ffb4a89",
+ "local_default_metric_coverage": "8/20",
+ "production_metric_coverage": "8/20",
+ "production_deployment_required": false,
+ "integration_pending": true,
+ "local_release_approved": false,
+ "activation_approved": false,
+ "candidate_metrics_implemented": [
+  "m12_avg_delivery_duration",
+  "m14_ontime_delivery_rate",
+  "m17_review_record_bad_rate",
+  "m20_review_comment_coverage"
+ ],
+ "scope_note": "审 MC-04 候选 v3 的 M12/M14/M17/M20 四指标（开发机 V1.0.0 范围：DEV_V1_RELEASE_SCOPE 决定，生产部署/DNS 长期韧性非本机版本前置）。固定身份 cand_g514423…/dv=514423…63f0/manifest bba39105…/上游合同 eb25ee54… 独立重算相符。既有 A/B/C 数值按 SHA 引用；不重跑 53/48/MC-01 全探针。不改他人文件/作者源/catalog/测试/报告/历史审批。后续本机默认入口 20/20、真实检索、版本组合与回退仍必做；不称本机已 18/20 或全项目完成。",
+ "checks": [
+  {
+   "id": "V1_bindings_and_67_manifest",
+   "action": "重算报告/清单/DEV_V1 范围决定/pre_dispatch 清单 SHA；逐项实算 67 项停写清单",
+   "result": "pass——67/67 相符 0 缺漏；DEV_V1_RELEASE_SCOPE（d41056c6…）确认生产部署/DNS 韧性非本机版本前置；pre_dispatch（66402791…）4 文件旧字节见证在档；producer CLOSED13、reviewer CLOSED22→actual_turn=23",
+   "evidence": "本轮 pwsh 哈希输出"
+  },
+  {
+   "id": "V2_ab_invariance_and_legacy_smoke",
+   "action": "无 DB 重编译签收 A14 准确参数/窗口并对已签 SQL 逐字节核等（持久化 SQL 双 hash/params/窗口/full DV）；B 既有签收 SQL 可编译不变；v1/v2 catalog/A/B 测试字节保持；仅 1 次旧指标真实 smoke",
+   "result": "pass——A14 byte_identical=14/14（SQL 双 SHA 持久化于 independent_mc04_verify.json E_a_invariance）；B 三指标 scalar full 编译不变；旧指标真实 smoke M03 June=3489 ✓（仅 1 次）；v1 catalog ee4251e0…/v2 cbca7334…/A 测试 ec56384b…/B 测试 c30ac539… 保持",
+   "evidence": "Temp/mc_review/MC-04/review1/independent_mc04_verify.json E_a_invariance 段"
+  },
+  {
+   "id": "V3_C4_independent_calls_minimum_set",
+   "action": "独立最小正向集（真实 API 直调显式候选库）：M12 双口径 full+June+空窗+样本数；M14 full+月划分+互补；M17 full/June；M20 双口径 full+June body+空窗",
+   "result": "pass——M12 ts=12.5582170980…/natural=12.4968487612…（n 均 96470，同总体；宽总体 12.497336…/96476 未混入）；M14 89936/96470 且 value==1−6534/96470 互补、月划分 Σ 分子=89936 加性；M17 full=14575/99224、June=452/3440；M20 body 40968/99224、any 42697/99224、June body 1428/3440；空窗 M12 value=NULL/n=0、M20 value=NULL；全部 provenance=cand_g514423…+full DV",
+   "evidence": "Temp/mc_review/MC-04/review1/independent_mc04_verify.json (82d4e7f1…) E_calls"
+  },
+  {
+   "id": "V4_m12_precision_root_investigation",
+   "action": "root 预读疑点独立核算：自有 SQL 取精确整数总秒（不经 /86400.0）+ 实际返回类型/scale + 月加权差成因判定",
+   "result": "确认 root 疑点成立（非阻断，成因更正）——精确整数总秒=104,672,839,978（n=96,470，支撑总量**精确**）；精确均值=12.558217098051975 与 engine scalar 12.558217098051976 差≈5.2e-16（双精度表示限，值本身可信）；**engine total_days 返回固定 4 位小数（1211491.2034，精确 1211491.203449074…，截断 4.9e-5 天）→ 月加权差 1.19e-8 实为 Doris DECIMAL 除法固定 scale 截断的月累计，而非作者所称『双精度累计舍入』**——归因更正为非阻断发现；最小修复建议：total 返回整数总秒（SUM(TIMESTAMPDIFF SECOND) 不除）或显式高精度表达式，使月加权重聚合精确",
+   "evidence": "independent_mc04_verify.json E_m12_precision 段（exact_total_seconds/engine_total_minus_exact_days/total_days_returned_decimal_places=4）"
+  },
+  {
+   "id": "V5_m12_provenance_flag_truthfulness",
+   "action": "root 预读疑点：query 的 AVG 分支 value=NULL 时 raw_null=true，但 provenance 输出 empty_set_coalesced_per_contract=true——判定标记真实性",
+   "result": "确认标记**不真实**（非阻断列缺陷）——M12 空窗实测 value=None（NULL，未 coalesce），而 provenance 输出 empty_set_coalesced_per_contract=true。业务数值不受影响（合同本即空集→NULL），但该标记对消费端是虚假元数据；最小修复：provenance 按 metric 合同与实际行为输出（M12 空=NULL→flag=false 或改名 empty_set_null_per_contract；M07/M09 ratio 空集才为 true）",
+   "evidence": "independent_mc04_verify.json E_provenance_flag 段（empty_value=None + flag=true）"
+  },
+  {
+   "id": "V6_m14_m17_m20_contracts",
+   "action": "核 M14 同分母（m13_excluded_reason IS NULL/late_flag，8 条日期缺失不入）；M17 score_valid+review_score<=2+提交日+无 join 无 review_id（review_key 唯一键）；M20 双口径谓词+与 DS02(42687)/索引(800)/M19 分列；零分母 NULL",
+   "result": "pass——SQL 实码与编译产物核对：M14 分母=96470 与 M13 同；M17 SQL 不含 order_purchase_timestamp/join/review_id；M20 双口径值全部命中且三重区分声明保持；空窗 NULL 实测",
+   "evidence": "independent_mc04_verify.json + services/commerce_metric_expansion/engine.py (4ee4d629…) 实码"
+  },
+  {
+   "id": "V7_negative_minimum_set_factory_counted",
+   "action": "负向最小集 9 用例逐项独立记录并计 factory 调用：v1/v2 请求 C、未知 profile、M12 非法单位、M14 状态变体、未实现维度、注入/目标库、非法日历、错 warehouse 身份（spoofed fixture 自有目录）",
+   "result": "pass——9/9 拒绝且错误码区分（metric_not_in_whitelist×3/profile_unknown/duration_caliber_illegal/parameter_not_allowed/grouping_not_supported/date_calendar_illegal + spoofed catalog 预连接拒）；**case 数 9 与 factory 调用 0 分别记录**（负向全部先于连接）；作者负向不在本轮重复计覆盖",
+   "evidence": "independent_mc04_verify.json E_negatives 段"
+  },
+  {
+   "id": "V8_tests_and_hygiene",
+   "action": "运行 C 批单测（16）；v1/v2 catalog 与 A/B 测试字节保持核验",
+   "result": "pass——C 16/16 OK；v1/v2 catalog、A/B 测试字节在 67 清单中保持；作者 3 attempt 保留（②→③ 同命令集重复执行如实披露不称新增覆盖）",
+   "evidence": "Temp/mc_review/MC-04/review1/unittest_c.log (9b5e7074…)"
+  }
+ ],
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  {
+   "id": "MC-04-NB-1",
+   "title": "M12 total_days 固定 scale 截断+归因更正",
+   "detail": "Doris DECIMAL 除法返回固定 4 位小数（engine_total_minus_exact=−4.9e-5 天）；月加权差 1.19e-8 成因=每月 total 截断累计，非作者所称『双精度累计舍入』。支撑总量整数总秒精确（104,672,839,978）。",
+   "required_fix": "total 改返回整数总秒（SUM 不除）或显式高精度表达式；报告成因表述更正为『DECIMAL 固定 scale 截断』"
+  },
+  {
+   "id": "MC-04-NB-2",
+   "title": "M12 provenance 标记 empty_set_coalesced_per_contract=true 与实际行为不符",
+   "detail": "M12 空窗实际 value=NULL（不 coalesce），标记输出 true——消费端若按标记处理 NULL 会误判。",
+   "required_fix": "provenance 按合同与实际行为输出标记（M12=false 或改语义命名；ratio 类空集才 true）；同批修正相关单测断言"
+  },
+  "spoofed catalog 负向经 AttributeError 拒绝（预连接、fail-closed 成立）但非干净 CatalogError——建议装载入口对畸形 catalog 字段抛 CatalogError（非阻断健壮性建议）。",
+  "作者负向/加权容差/attempt 披露如实（19/19 重跑为判定修正触发，未称新增覆盖）；本轮我方负向独立重测并独立计数。"
+ ],
+ "data_construction_prerequisites": [
+  {
+   "metric": "M19 投诉主题占比",
+   "status": "沿用 MC-01：定义/模板已批，数据建设须 root 另批——本批不涉及（M18 另批）"
+  }
+ ],
+ "limitations": [
+  "本审批仅覆盖 MC-04 候选 v3 的 M12/M14/M17/M20 运行时工件；local_default_metric_coverage=8/20、legacy production_metric_coverage=8/20、integration_pending=true、local_release_approved=false、activation_approved=false；不得称本机 18/20 或全项目完成。",
+  "后续本机默认入口 20/20、真实检索、版本组合与回退仍必做；DV-04 release hold（RB-1/RB-2）不变；生产部署/DNS 长期韧性非本机版本前置。",
+  "未重跑 53/48/MC-01 全探针/旧 A28+BB28 数值（SHA 引用）；独立调用为最小关键集；实库仅显式候选库 SELECT。",
+  "无凭据/原评论输出；未运行作者任何有写库/网络/重启副作用的脚本；未改他人文件。",
+  "写入仅 docs/implementation/reviews/MC-04-review-1.{json,md} 与 Temp/mc_review/MC-04/review1/**；JSON 程序生成、object_pairs_hook 严格校验无重复键、29 项指纹全实算纯 64 hex。"
+ ],
+ "fingerprints": {
+  "docs/implementation/MC-04/execution_report.json": "8ede1eea6451fc651ac7536bf63abadc09c293034c92ff5b9d723a48f8f00e06",
+  "docs/implementation/MC-04/execution_report.md": "00dab11d24c84f6d138af113c34e9507d6abafd49f94280fb34a458b3d6f19c4",
+  "docs/implementation/MC-04/evidence_manifest.json": "66241db6b68e60e037fbad208b78cb89d1ff16a2a14413096f764de63cce28f3",
+  "docs/implementation/MC-04/evidence_manifest_post_check.json": "513155b87758b4e5dfacd4d2832f0d7279c2da180a046ceb6a98d6fc5c9988ca",
+  "docs/implementation/runtime/MC-04_stopped_manifest.json": "c4af1d3f25b7b07af0282abc43841f82e96bacda6484ec65bb3e3c939ffb4a89",
+  "docs/implementation/runtime/DEV_V1_RELEASE_SCOPE_20261214.json": "d41056c6642214b9cdf40f6b798ca1511601161d67dc1ff6481c891169781ae4",
+  "docs/implementation/runtime/MC-04_pre_dispatch_source/manifest.json": "664027915e3595031dea2d1a590fb9084c4c4358fcfb798c0e9abe50f1bf0675",
+  "docs/implementation/runtime/MC-03_final_root_adoption.json": "41258de61eb741773a29d80d07f9d614ea032dd62097f27268ac343b2ea8c141",
+  "docs/implementation/reviews/MC-03-review-1-supplement.json": "0c71c5e85a4b03262502fd31253da91d5f34648eed565eb7f0598cb63081e45f",
+  "config/metrics/commerce_metric_expansion_v3.json": "7c9d8a5b649da697d9ba5fac028b53f92be440f2d92ea1a1617f6c0f20442fcf",
+  "config/metrics/commerce_metric_expansion_v2.json": "cbca73348b28c060e2a7a11dc1522db0cff6eac3696ea434ffee9c1d217e3274",
+  "config/metrics/commerce_metric_expansion_v1.json": "ee4251e0ced7fb653ce9e0b1f11da70e5f16ef8e06368a67d5dfcf72ce361a18",
+  "services/commerce_metric_expansion/catalog.py": "7666f4f73ed8100c67858c7f733812480449558faa9baa27a77ef790ec208c9b",
+  "services/commerce_metric_expansion/engine.py": "4ee4d6291c5605d1c072566e46a357c396af4a4a500f781c2ddc722ee1a8bb2e",
+  "services/commerce_metric_expansion/cli.py": "ad21c028728d157696d366d621fac31fee6468740879a636cbb54e7fb8847ce3",
+  "tests/commerce_metric_expansion/test_logistics_reviews.py": "478f360f273efc996c279de08ca8888b5a32ecee1a10211d9ee854ac7274a525",
+  "tests/commerce_metric_expansion/test_state_customer.py": "c30ac539cbcca2e579461c75f7626882779748608c4b61158e98ca15e779924c",
+  "tests/commerce_metric_expansion/test_engine_and_catalog.py": "ec56384b2b58784cfbea428db9c4d0de353fd2b58a827fa44b51bd29d26e6675",
+  "docs/implementation/MC-01/revision3/metric_contracts_v2.json": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+  "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "技术文档/CommerceAgent_V1.0.0_开发机交付与验收约定_2026-12-14.md": "fb907d8ec5e00bafa424a4592ec365062ea9c110555f39de81f558ea6fec7d1b",
+  "Temp/mc_author/MC-04/verify_mc04.py": "f2e01495b060c41fd20446c54521a4d720991b9fd33b3edde6d29dddbb16642c",
+  "Temp/mc_author/MC-04/source_freeze.json": "06c7fec6e6ce6ebd4c5329e7adcbebbbd4a88fb551c5256e78f12e176226517a",
+  "Temp/mc_author/MC-04/attempt_20261214_100642/summary.json": "0c271cd018eed519fa8950a0e956fe95b150fcab704a9a55242cacf6be29e1ae",
+  "Temp/mc_review/MC-01/review1/independent_mc01_recompute.json": "f3885c35d5b83d1767c1f6f43b614a3aa67f2b8b3ef89e9bd745195206a6f08a",
+  "Temp/mc_review/MC-03/supplement1/supplement_evidence.json": "ba8ef205c8fd38d4f94897f225f8ded1153982c133c624c70b0ccc06350647e9",
+  "Temp/mc_review/MC-04/review1/independent_mc04_verify.py": "1f5a691ec8458ee2a9e183a30d856f5801d483b859bdd9da6b5ad61762b203ad",
+  "Temp/mc_review/MC-04/review1/independent_mc04_verify.json": "82d4e7f12b2e86b5db9abd19a0a9d4788921a1e4f7ef5af3c6a925ff37969952",
+  "Temp/mc_review/MC-04/review1/unittest_c.log": "9b5e70743262d790d3796d6bde0c9198a38916cf815b2ba915f67828cd22771c"
+ }
+}

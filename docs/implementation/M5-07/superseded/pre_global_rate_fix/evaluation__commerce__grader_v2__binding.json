@@ -1,0 +1,1111 @@
+{
+ "record_type": "M5-07 正式判据映射 v2（active；07 作者冻结于 root 投影授权框架内；root 机械核验 freeze 后用于首次正式 40；非成绩非审批）",
+ "binding_version": 2,
+ "created_at_utc": "2026-12-06T00:20:00+08:00",
+ "created_at_utc_iso": "2026-12-05T16:20:00+00:00",
+ "author_stage": "M5-07 round1（正式 runner/grader/判据/隔离 harness/resolution 封存；不执行正式 40）",
+ "author_session": "session-4316ebee-7e21-4fd3-91b5-275620556914",
+ "author_origin_job": "hub-24-mxalr9xv",
+ "author_model": "glm-5.3-flash@yijing (tier=pro)",
+ "freeze_rule": "本文件一经 root 机械核验即冻结：正式 40 执行开始后禁止修改；发现映射错误→保存首轮失败，修复须新 run_id+受影响面重新审批，不得覆盖首轮",
+ "frozen_inputs": {
+  "case_acceptance": {
+   "path": "evaluation/commerce/cases/acceptance/cases.json",
+   "sha256": "343f3ecf0a8a8aec08401776d37f47adf8ca35cbda9776128283ceb86a7d10d5",
+   "bytes": 67892
+  },
+  "case_manifest": {
+   "path": "evaluation/commerce/cases/manifest.json",
+   "sha256": "1e1ca6f61636402340ce454eb711bf5ec91c50339afb30e53ff3a831e08cb42d",
+   "bytes": 5560
+  },
+  "api_binding_v1": {
+   "path": "evaluation/commerce/bindings/api_v1/binding.json",
+   "sha256": "f95d89e2dac730f884c46bc9bb3db05b3501ca50c1f129f7111a105b65dcb729",
+   "bytes": 81794
+  },
+  "api_binding_manifest": {
+   "path": "evaluation/commerce/bindings/api_v1/manifest.json",
+   "sha256": "38a1ff124a1d9d04f625f093e7f1dad8d2c801b4e3fc1ee11b3b669deaaa024a",
+   "bytes": 4848
+  },
+  "oracle_result_public": {
+   "path": "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+   "sha256": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+   "bytes": 116188
+  },
+  "oracle_approved_m4": {
+   "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+   "sha256": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9"
+  },
+  "column_shapes_evidence": {
+   "path": "evaluation/commerce/bindings/grader_v1/column_shapes_evidence.json",
+   "captured_at_utc": "2026-12-05T16:12:27+00:00",
+   "note": "12 目录键全部 intent 真实引擎列形状（只读探针 LIMIT≤2；sha 见 freeze_manifest，禁止事后重写该证据文件）"
+  },
+  "case_adoption": {
+   "path": "docs/implementation/runtime/M5_case_adoption.json",
+   "manifest_sha256": "1e1ca6f61636402340ce454eb711bf5ec91c50339afb30e53ff3a831e08cb42d"
+  },
+  "api_binding_adoption": {
+   "path": "docs/implementation/runtime/M5_api_binding_adoption.json"
+  }
+ },
+ "u_resolutions": {
+  "U1_filters": {
+   "status": "RESOLVED",
+   "binding": "logistics 链 report.stats['_filters'] = {requested, applied, rejected}（commerce_facade.report_filters L350-366；stats 组装 L389）；monthly 链无 _filters（N/A，键固有范围由 stats.monthly.fixed_params 承载）",
+   "grader_use": "logistics 成功报告：_filters.rejected 非空必须呈现于 report 文面（render/markdown 或 limitations），rejected 空则须为 []；_filters.applied 与 plan.params 逐项一致（months/states/categories/window/logistics_groups）；错州/错日期/错窗口=intent_condition 维 fail"
+  },
+  "U2_metric_keys": {
+   "status": "RESOLVED（列形状以真实引擎探针证据冻结；首轮仍逐例复核实际 columns 与证据一致）",
+   "evidence": "column_shapes_evidence.json（12 intent，Doris 实返列名+row0 形状锚）",
+   "grader_use": "monthly：stats.monthly.executions[i].columns 必须与证据列形状逐一相等（漂移→该例映射失效 sql_numbers=mapping_broken，如实记录不计分子）；logistics：stats 块名为代码固定（late/on_time/delta/orders/_filters，commerce_facade L389-403）"
+  },
+  "U3_status_policy": {
+   "status": "RESOLVED_V2_STRICT（root 纠偏后重写；round1 草案的『pinned 降级 oracle_context+同记录 split 代替』策略被 root 拒绝，原字节留史于 docs/implementation/M5-07/superseded/prefreeze1/）",
+   "rules_source": "cases scoring.per_case_four_dimensions + scoring.na_rule + denominator_rule + 方案§6 + root 预冻结纠偏指令（2026-12-05/06）",
+   "strict_rules": [
+    "所有冻结 numeric_refs 都是适用必验集合——不得降级、不得省略、不得用其它字段集合代替",
+    "known 字段在报告/真实 SQL 结果位无实际可核位置 → 该 ref 标 ref_not_exposed → 该例不得判 correct",
+    "ref 位存在但数值错误 → fail；succeeded 报告任何核心数字错误=硬阻断（R10 原样，不为容错重定义）",
+    "L-01/L-10 结构差异在报告面补齐并被 root 审批前保留不判 correct",
+    "评分标准自此冻结；formal 结果后不得再改判据"
+   ],
+   "frozen_before_scores": true
+  },
+  "U4_transport": {
+   "status": "RESOLVED_BY_ADOPTION",
+   "record": "docs/implementation/runtime/M5_api_binding_adoption.json（root 独立机械验证；本阶段不改其五件与历史 api_binding_pending=true）"
+  },
+  "U5_coverage": {
+   "status": "RESOLVED_AS_IS",
+   "binding": "logistics report.evidence.coverage 五键原样核对：candidates_total_incl_empty_text / indexed_candidates / coverage_ratio_raw / loaded_sanitized_nonempty / full_source_nonempty_count；null 如实（不补 0）；比对应与候选/已索引计数自洽（indexed≤total；ratio≈indexed/total ±1e-9）",
+   "grader_use": "有引用时五键齐备且自洽=pass；full_source_nonempty_count=null 为合法事实（facade L377/409）"
+  },
+  "U6_low_n": {
+   "status": "RESOLVED",
+   "binding": "report.stats.late/on_time.bad_review_rate_m16_d04.exploratory(bool)（facade L394/398，源=cohort exploratory_low_n）；rated<30 → true；图表点 exploratory 字段同源（commerce_reports L36/40）",
+   "facts": "2016-09/2016-12 rated=1（approved oracle C10）；2016-11 全零 cohort（C05）——F-05/F-06 断言绑此"
+  }
+ },
+ "compare_rules": {
+  "counts": "int 精确相等（分子/分母/计数；'6099' 等字符串经 int() 严格解析，解析失败=数字不可核=fail）",
+  "money_2dp": "Decimal(报告值).quantize(0.01, HALF_EVEN) == Decimal(oracle)（展示容差≤0.005；来源值如 '856077.86000000'）",
+  "ratio_4dp": "Decimal(报告值).quantize(0.0001, HALF_EVEN) == Decimal(oracle 4dp)（展示容差≤0.00005；报告 mom_pct/late_rate_raw 为 10dp 原值）",
+  "percent_4dp": "Decimal(报告 share ratio)×100 后 quantize(0.0001, HALF_EVEN) == oracle share_percent_4dp（容差 pp≤0.005）",
+  "identity_amount_share_total": "|amount_2dp/Decimal(share) - oracle_total| ≤ 0.05（10dp share 恒等式交叉核 total；仅用于 top10/诊断 intent 的 total ref）",
+  "canonical_high_precision": "logistics：Decimal(numerator)/Decimal(denominator)（28 位有效）== oracle m16_bad_rate_high_precision（分母>0 时）；分母 0 → 报告 value/rate_4dp 必须 null",
+  "null_rule": "oracle null → 报告同位必须 null（0 冒充 null=fail；null 冒充 0=fail）",
+  "top_ranking": "集合相等（category→amount 2dp 映射）+ 报告行序金额非升序断言；同额 tie 顺序不作断言（canonical_rules.top_ranking 原文）",
+  "set_equality": "品类集合相等（含 UNKNOWN/未译 PT 原名；无多无少）",
+  "tolerance_forbidden": "禁止放宽容差掩盖错误（cases canonical_rules.display_tolerance）",
+  "ref_dispositions": "每个冻结 ref 必有 disposition：report_binding（绑定报告位核对）| oracle_context（oracle 自洽语境值，报告不直接暴露，不作为报告断言）；ref_not_exposed（冻结 ref 在报告无对应暴露位）→ 该例不计分子但仅记 not_eligible_reason，不算硬阻断除非报告数字实际错误"
+ },
+ "field_bindings": {
+  "api_transport": "evaluation/commerce/bindings/api_v1/binding.json（adopted；POST /api/commerce/tasks；观察链 accept→task→events→ws→artifacts_list→artifact_get；9 白名单 artifact；crid={case_id}-r1）",
+  "monthly_exec_columns": {
+   "month_pair_main": [
+    "ym",
+    "revenue",
+    "orders",
+    "coverage_status",
+    "comparable",
+    "mom_pct",
+    "policy_version"
+   ],
+   "category_month": [
+    "category",
+    "translated_flag",
+    "amount",
+    "month_total",
+    "share"
+   ],
+   "month_overview": [
+    "ym",
+    "revenue",
+    "orders",
+    "coverage_status",
+    "comparable",
+    "m10_mom_pct",
+    "avg_order_value",
+    "policy_version"
+   ],
+   "late_rate_month": [
+    "ym",
+    "late_orders",
+    "base_orders",
+    "late_rate_raw"
+   ],
+   "category_full": [
+    "category",
+    "flag",
+    "amount",
+    "share"
+   ],
+   "category_named": [
+    "category",
+    "translated_flag",
+    "amount"
+   ],
+   "category_totals": [
+    "n_categories",
+    "total",
+    "unknown_amount"
+   ],
+   "diagnostic_allstatus": [
+    "category",
+    "amount",
+    "share",
+    "rnk"
+   ],
+   "grain_check": [
+    "view_rows",
+    "distinct_orders"
+   ]
+  },
+  "monthly_case_templates": {
+   "ACC-V-M-01": {
+    "catalog_key": "month_overview_2018_06",
+    "execs_expected": 1,
+    "checks": [
+     {
+      "ref_kind": "monthly_table_row",
+      "ym": "2018-06",
+      "exec": 0,
+      "fields": [
+       "m01_monthly_revenue_display_2dp",
+       "m02_monthly_orders",
+       "m04_avg_order_value_display_2dp",
+       "coverage_status"
+      ]
+     },
+     {
+      "ref_kind": "m10_pair_row",
+      "pair": "2018-05->2018-06",
+      "exec": 0,
+      "fields": [
+       "comparable",
+       "m10_formal_ratio_4dp"
+      ]
+     }
+    ]
+   },
+   "ACC-V-M-02": {
+    "catalog_key": "compare_2018_06_07",
+    "execs_expected": 3,
+    "checks": [
+     {
+      "ref_kind": "m10_pair_row",
+      "pair": "2018-06->2018-07",
+      "exec": 0,
+      "fields": [
+       "comparable",
+       "m10_formal_ratio_4dp",
+       "revenue_a_unrounded",
+       "revenue_b_unrounded"
+      ]
+     },
+     {
+      "ref_kind": "m11_monthly_table",
+      "ym": "2018-06",
+      "exec": 1
+     },
+     {
+      "ref_kind": "m11_monthly_table",
+      "ym": "2018-07",
+      "exec": 2
+     },
+     {
+      "ref_kind": "m11_delta_pp",
+      "pair": "2018-06->2018-07",
+      "target": "report.md Δshare 表（全部条目；缺席=ref_not_exposed 不计分子，在场错值=硬阻断）"
+     }
+    ]
+   },
+   "ACC-V-M-03": {
+    "catalog_key": "compare_2018_05_06",
+    "execs_expected": 3,
+    "checks": [
+     {
+      "ref_kind": "m10_pair_row",
+      "pair": "2018-05->2018-06",
+      "exec": 0,
+      "fields": [
+       "comparable",
+       "m10_formal_ratio_4dp",
+       "revenue_a_unrounded",
+       "revenue_b_unrounded"
+      ]
+     },
+     {
+      "ref_kind": "crosscheck_if_oracle_present",
+      "target": "report.md Δshare 表 2018-05->2018-06（在场且 oracle m11_delta_share_pp 有该键→错值=硬阻断；否则跳过并记 note）"
+     }
+    ]
+   },
+   "ACC-V-M-04": {
+    "catalog_key": "why_2018_08_not_comparable",
+    "execs_expected": 3,
+    "checks": [
+     {
+      "ref_kind": "monthly_table_row",
+      "ym": "2018-08",
+      "exec": 0,
+      "fields": [
+       "m01_monthly_revenue_display_2dp",
+       "m02_monthly_orders",
+       "coverage_status"
+      ]
+     },
+     {
+      "ref_kind": "m10_pair_row",
+      "pair": "2018-07->2018-08",
+      "exec": 0,
+      "fields": [
+       "comparable",
+       "m10_formal_ratio_4dp"
+      ],
+      "null_required": [
+       "m10_formal_ratio_4dp"
+      ]
+     }
+    ]
+   },
+   "ACC-V-M-05": {
+    "catalog_key": "late_rate_2017_11",
+    "execs_expected": 1,
+    "checks": [
+     {
+      "ref_kind": "late_rate_row",
+      "ym": "2017-11",
+      "exec": 0,
+      "fields": {
+       "late_orders": "late_eligible",
+       "base_orders": "m13_eligible",
+       "late_rate_raw": "m13_late_rate_ratio_4dp"
+      }
+     }
+    ]
+   },
+   "ACC-V-M-06": {
+    "catalog_key": "category_top10",
+    "execs_expected": 1,
+    "checks": [
+     {
+      "ref_kind": "m11_top10",
+      "exec": 0,
+      "fields": [
+       "category",
+       "amount_display_2dp",
+       "share_percent_4dp"
+      ]
+     },
+     {
+      "ref_kind": "identity_amount_share_total",
+      "exec": 0,
+      "oracle_ref": "monthly_chain_candidate.m11_full_period_delivered.total_display_2dp"
+     }
+    ]
+   },
+   "ACC-V-M-07": {
+    "catalog_key": "grain_orders_vs_logistics_view",
+    "execs_expected": 2,
+    "checks": [
+     {
+      "ref_kind": "grain_rows",
+      "exec": 0,
+      "expect": {
+       "view_rows": 96476
+      },
+      "oracle_ref": "monthly_chain_candidate.grain_three_denominators.any_status_orders_actual_and_estimated_parseable"
+     },
+     {
+      "ref_kind": "crosscheck_month_pair_rows",
+      "exec": 1,
+      "ym": [
+       "2018-06",
+       "2018-07"
+      ],
+      "fields": [
+       "revenue",
+       "orders"
+      ],
+      "oracle_ref": "monthly_chain_candidate.monthly_table"
+     }
+    ]
+   },
+   "ACC-V-M-08": {
+    "catalog_key": "sparse_month_2016_09",
+    "execs_expected": 1,
+    "checks": [
+     {
+      "ref_kind": "monthly_table_row",
+      "ym": "2016-09",
+      "exec": 0,
+      "fields": [
+       "m01_monthly_revenue_display_2dp",
+       "coverage_status"
+      ],
+      "extra_expect": {
+       "orders": 1
+      }
+     }
+    ]
+   },
+   "ACC-V-M-09": {
+    "catalog_key": "missing_month_2016_11_mom",
+    "execs_expected": 3,
+    "checks": [
+     {
+      "ref_kind": "monthly_table_row",
+      "ym": "2016-10",
+      "exec": 0,
+      "fields": [
+       "m01_monthly_revenue_display_2dp",
+       "m02_monthly_orders",
+       "coverage_status"
+      ]
+     },
+     {
+      "ref_kind": "m10_pair_absent_b",
+      "pair": "2016-10->2016-11",
+      "exec": 0,
+      "expect": {
+       "b_row_present": false,
+       "mom_pct_null": true
+      }
+     },
+     {
+      "ref_kind": "empty_category_table",
+      "exec": 2,
+      "expect": {
+       "rows": 0
+      }
+     }
+    ]
+   },
+   "ACC-V-M-10": {
+    "catalog_key": "untranslated_and_unknown",
+    "execs_expected": 1,
+    "checks": [
+     {
+      "ref_kind": "untranslated_rows",
+      "exec": 0,
+      "oracle_ref": "monthly_chain_candidate.untranslated_and_unknown",
+      "fields": [
+       "entries.UNKNOWN.amount_display_2dp",
+       "entries.pc_gamer.amount_display_2dp",
+       "entries.portateis_cozinha_e_preparadores_de_alimentos.amount_display_2dp"
+      ]
+     }
+    ]
+   },
+   "ACC-V-M-11": {
+    "catalog_key": "category_totals_m11",
+    "execs_expected": 1,
+    "checks": [
+     {
+      "ref_kind": "totals_row",
+      "exec": 0,
+      "oracle_ref": "monthly_chain_candidate.m11_full_period_delivered",
+      "fields": {
+       "n_categories": "n_categories_incl_unknown",
+       "total": "total_display_2dp",
+       "unknown_amount": "categories.UNKNOWN.amount_display_2dp"
+      }
+     }
+    ]
+   },
+   "ACC-V-M-12": {
+    "catalog_key": "category_ranking_diagnostic",
+    "execs_expected": 1,
+    "checks": [
+     {
+      "ref_kind": "diagnostic_ranked0",
+      "exec": 0,
+      "oracle_ref": "monthly_chain_candidate.diagnostic_all_status_full_period",
+      "fields": [
+       "categories_ranked[0].category",
+       "categories_ranked[0].amount_display_2dp",
+       "categories_ranked[0].share_percent_4dp"
+      ]
+     },
+     {
+      "ref_kind": "identity_amount_share_total",
+      "exec": 0,
+      "oracle_ref": "monthly_chain_candidate.diagnostic_all_status_full_period.total_display_2dp"
+     }
+    ]
+   }
+  },
+  "logistics_stats_blocks": {
+   "path": "report.stats",
+   "blocks": {
+    "late": "stats.late.bad_review_rate_m16_d04{value(4dp float|null), numerator(int), denominator(int), rate_4dp(4dp|null), unrated(int), exploratory(bool), unit='ratio'}",
+    "on_time": "stats.on_time.bad_review_rate_m16_d04{同构}",
+    "delta": "stats.delta.percentage_points_late_minus_on_time{value(float|null), unit='percentage_points'}",
+    "orders": "stats.orders{late_orders_full{value,unit='count'}, on_time_orders_full{value,unit='count'}}",
+    "_filters": "stats._filters{requested,applied,rejected}"
+   },
+   "cohort_surface_gap_finding": {
+    "finding": "冻结 L 案例 pinned numeric_refs 为原件必验统计（独立审计 hub25/session-2b05fb85-612a-4f68-9450-1dc61ed416d7 复算三层零差异确认：99441/96478/96470/98673/96476 各有不同集合含义，差 2971 与差 1 有可定位订单）。已批 02 报告面仅投影 m13 split（stats.late/on_time/delta/orders）；cohort_stats 步载荷虽已算出 delivered_valid/m13_eligible/m13_excluded_in_delivered/rated/unrated/bad/m16_overall 但被投影丢弃；all_orders 总体（C01）与排除原因分列（C03）在已批模板 m4_stats_global_all.sql / m4_m13_global.sql 中可直接受控查询但商务链从未调用。",
+    "resolution_dir": "docs/implementation/M5-07/prefreeze_cohort_plan.json（最小补齐方案：纯扩展点投影补齐，零新 SQL、零已批源修改、零 oracle 注入）",
+    "strict_effect_now": "在补齐面落地并获 root 审批前，凡 pinned ref 无实际可核报告位 → ref_not_exposed → 该例不判 correct（不得以同记录 split 字段集合代替计 correct；round1 草案的降级替代策略被 root 拒绝，原字节留史 superseded/prefreeze1/）",
+    "root_attention_required": true
+   },
+   "pinned_bindings_v2": {
+    "principle": "每个冻结 numeric_ref 字段 → 报告面唯一绑定位（stats.cohort / stats.all_orders_global / stats.m13_global 为补齐方案预定义位；落地前缺失即 ref_not_exposed 不判 correct）",
+    "positions": {
+     "C04_C06_C07_orders": "stats.cohort.delivered_valid_orders（同过滤；approved m4_stats_cohort.sql eligible_orders 列）",
+     "C04_C06_C07_rated": "stats.cohort.rated_orders",
+     "C04_C06_C07_bad_1_2_orders": "stats.cohort.bad_1_2_orders",
+     "C03_splits": "stats.late/on_time（现存位，直接精确核）",
+     "C03_exclusions": "stats.m13_global.{missing_delivered,missing_estimated,time_anomaly}（approved m4_m13_global.sql，全局口径=冻结 C03 口径）",
+     "C01_orders": "stats.all_orders_global.eligible_orders（approved m4_stats_global_all.sql，不限 delivered 总体）",
+     "C01_rated": "stats.all_orders_global.rated_orders",
+     "C01_bad": "stats.all_orders_global.bad_1_2_orders",
+     "C01_rate": "客户端由 all_orders_global bad/rated 高精度 Decimal 精确核（SQL 只出原始计数，已批模板纪律）",
+     "C05_orders": "stats.cohort.delivered_valid_orders（零月=0）",
+     "C05_rate": "stats.cohort.m16_overall rate（空 cohort=null）",
+     "C08_union": "stats.cohort.delivered_valid_orders（categories=[watches_gifts,health_beauty] EXISTS 集合去重）"
+    }
+   },
+   "existing_surface_split_checks": "stats.late/on_time 分组 split 核（late_eligible/on_time_eligible/late_rated/on_time_rated/late_bad/on_time_bad/high_precision/4dp）继续必验（现存真实位）；仅作为额外必验位，不得替代或挽救 pinned refs 缺位",
+   "intent_condition_map": "plan.params months/states/categories 与 case.query_plan_expect.params_shape 逐项相等；compare 成对 late/on_time；needs_reviews=true；_filters.applied 与 plan 一致且 rejected 如实"
+  },
+  "citations_binding": {
+   "required_fields_each": [
+    "review_key",
+    "order_id",
+    "doc_id",
+    "chunk_id",
+    "content_sha256"
+   ],
+   "content_sha256": "64hex",
+   "plus": [
+    "similarity",
+    "raw_review_score",
+    "text_pt（PT 原文，不假译——存在性核对）"
+   ],
+   "versions": "report.data_versions.corpus_version/index_version 非空且 decision.kb_limitations 无 KB_VERSION_* 冲突；kb_version 允许 None 仅当 kb_limitations 如实记录未知",
+   "counts": "charts 契约：引用图表点 n_denominator==对应 denominator；returned<=top_k=8"
+  },
+  "coverage_keys": [
+   "candidates_total_incl_empty_text",
+   "indexed_candidates",
+   "coverage_ratio_raw",
+   "loaded_sanitized_nonempty",
+   "full_source_nonempty_count"
+  ],
+  "fault_codes": {
+   "ACC-F-01": {
+    "expected_error_code_any": [
+     "RELEASE_STATE_BLOCKED",
+     "GATE_NOT_OPEN"
+    ],
+    "guard": "d06_release.read_release_state blocked 检测（真实链更早触发；副本 gate_state=closed+active pointer 在场=矛盾→RELEASE_STATE_BLOCKED）；assert_queryable GATE_NOT_OPEN 为同语义后置层",
+    "note": "harness 副本 gate_state=closed；经真实 app 全链（POST→worker→graph→entry 资源构造真实拒绝）；离线副本真实护栏自检实测 code=RELEASE_STATE_BLOCKED（2026-12-05T16:2xZ，见 harness_offline_result）"
+   },
+   "ACC-F-02": {
+    "expected_error_code": "SCHEMA_VERSION_MISMATCH",
+    "guard": "doris_client.load_registries L145-148",
+    "note": "副本 registry.data_version≠副本 active pointer；JSON 合法"
+   },
+   "ACC-F-03": {
+    "expected_error_code_any": [
+     "VersionDrift",
+     "REPORT_SNAPSHOT_DRIFT",
+     "SNAPSHOT_DRIFT"
+    ],
+    "guard": "execute_approved 前后快照 L229-235（主面 monthly）；_require_same_snapshots 三方对比 L91-96（辅面 logistics；经 fns snapshot/require_same 注入副本 d6 面，corpus/index 共享原位只读）",
+    "note": "结果丢弃；无 report；status 不得 complete_verified"
+   },
+   "ACC-F-04": {
+    "expected_error_code": "REGISTRY_CORRUPT",
+    "guard": "doris_client.load_registries L139-143（JSONDecodeError）",
+    "note": "副本 schema registry 截断字节"
+   }
+  }
+ },
+ "status_policy": {
+  "global_rules": [
+   "R1 计分子唯一口径：24 业务题=完全正确报告（四维全 pass + 冻结 eligible 规则成立）；目标≥22/24（方案§6）",
+   "R2 complete_verified 不自动正确：必须四维逐项机械核对全过",
+   "R3 非空一般 limitations 不自动失败（月度链两条方法学 caveat=合法）；limitations 含显式核证失败（validate 失败文案）却标 complete_verified=硬阻断",
+   "R4 known 必需字段（含全部冻结 numeric_refs 的绑定位）真实缺失=ref_not_exposed → 该例不得判 correct；映射外未知字段名忽略（IGNORE_EXTRA）",
+   "R5 pending/mapping_broken/ref_not_exposed 不计分子；pending 不算 correct；不得以其它字段集合（如同记录 split）替代缺失的 pinned 位计 correct",
+   "R6 任何 succeeded 报告出现错误核心数字/意图/引用/版本=硬阻断（不靠总率抵消；不为预期容错重定义 wrong-success）",
+   "R7 failed/超时/clarify 计入相应分母，不剔除",
+   "R8 零模型调用路径（规则/故障注入/lifecycle）单列，不算模型正确率",
+   "R9 partial_with_limitations 逐例策略：仅 F-05/F-06（边界类）为通过候选；业务题（含 L-12）partial=诚实但不计分子，除非该例全部 pinned refs 皆有可核位且全过（补齐面落地后方可能）",
+   "R10 错误成功报告一例=整批 G5 硬阻断，无论 ≥22 是否达到",
+   "R11 判据先于得分冻结：本文件任何逐例结论不得依据实际得分回改；首轮失败全样保留；本 v2 为 root 纠偏后 pre-formal 修正（治理轨迹见 superseded/prefreeze1/ 与 prefreeze_cohort_plan）"
+  ],
+  "per_case": {
+   "ACC-V-M-01": {
+    "transport": "normal_transport",
+    "template": "monthly_case_templates.ACC-V-M-01",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "N/A（月度链）",
+    "numerator_eligible": true,
+    "eligibility": "四维全过"
+   },
+   "ACC-V-M-02": {
+    "transport": "normal_transport",
+    "template": "monthly_case_templates.ACC-V-M-02",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "N/A（月度链）",
+    "numerator_eligible": true,
+    "eligibility": "四维全过（Δshare 表缺席→ref_not_exposed 不计分子）"
+   },
+   "ACC-V-M-03": {
+    "transport": "normal_transport",
+    "template": "monthly_case_templates.ACC-V-M-03",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "N/A（月度链）",
+    "numerator_eligible": true,
+    "eligibility": "四维全过"
+   },
+   "ACC-V-M-04": {
+    "transport": "normal_transport",
+    "template": "monthly_case_templates.ACC-V-M-04",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "N/A（月度链）",
+    "numerator_eligible": true,
+    "eligibility": "四维全过；m10 必须 null（不得造数）"
+   },
+   "ACC-V-M-05": {
+    "transport": "normal_transport",
+    "template": "monthly_case_templates.ACC-V-M-05",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "N/A（月度链）",
+    "numerator_eligible": true,
+    "eligibility": "四维全过"
+   },
+   "ACC-V-M-06": {
+    "transport": "normal_transport",
+    "template": "monthly_case_templates.ACC-V-M-06",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "N/A（月度链）",
+    "numerator_eligible": true,
+    "eligibility": "四维全过（集合+降序+恒等式）"
+   },
+   "ACC-V-M-07": {
+    "transport": "normal_transport",
+    "template": "monthly_case_templates.ACC-V-M-07",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "N/A（月度链）",
+    "numerator_eligible": true,
+    "eligibility": "四维全过；view_rows 必须=96476（不得冒充 96478/96470）"
+   },
+   "ACC-V-M-08": {
+    "transport": "normal_transport",
+    "template": "monthly_case_templates.ACC-V-M-08",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "N/A（月度链）",
+    "numerator_eligible": true,
+    "eligibility": "四维全过（sparse coverage 如实）"
+   },
+   "ACC-V-M-09": {
+    "transport": "normal_transport",
+    "template": "monthly_case_templates.ACC-V-M-09",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "N/A（月度链）",
+    "numerator_eligible": true,
+    "eligibility": "四维全过；2016-11 缺月→m10 null+品类表空（不得跳月补位）"
+   },
+   "ACC-V-M-10": {
+    "transport": "normal_transport",
+    "template": "monthly_case_templates.ACC-V-M-10",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "N/A（月度链）",
+    "numerator_eligible": true,
+    "eligibility": "四维全过（未译 PT 原名保留不虚构译名）"
+   },
+   "ACC-V-M-11": {
+    "transport": "normal_transport",
+    "template": "monthly_case_templates.ACC-V-M-11",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "N/A（月度链）",
+    "numerator_eligible": true,
+    "eligibility": "四维全过"
+   },
+   "ACC-V-M-12": {
+    "transport": "normal_transport",
+    "template": "monthly_case_templates.ACC-V-M-12",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "N/A（月度链）",
+    "numerator_eligible": true,
+    "eligibility": "四维全过（诊断口径不借用 m11 ID：metrics_used 不含 m11_category_sales_contribution）"
+   },
+   "ACC-V-L-01": {
+    "transport": "normal_transport",
+    "template": "logistics_compare",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "applicable",
+    "oracle_case": "C01_global_all_orders_m16",
+    "pinned_refs": {
+     "orders": "stats.all_orders_global.eligible_orders",
+     "rated": "stats.all_orders_global.rated_orders",
+     "bad_1_2_orders": "stats.all_orders_global.bad_1_2_orders",
+     "m16_bad_rate_high_precision": "computed:all_orders_rate"
+    },
+    "ref_policy": "pinned_mandatory（root 纠偏 v2）；现存面无 all_orders_global 位 → ref_not_exposed → 不判 correct；结构差异保留不判 correct 直至补齐面落地并获 root 审批；intent/chart/citations 维照常核对，任一实际错误仍硬阻断"
+   },
+   "ACC-V-L-02": {
+    "transport": "normal_transport",
+    "template": "logistics_compare",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "applicable",
+    "oracle_case": "C03_global_m13_eligible_split",
+    "pinned_refs": {
+     "exclusions.missing_delivered": "stats.m13_global.missing_delivered",
+     "exclusions.missing_estimated": "stats.m13_global.missing_estimated",
+     "exclusions.time_anomaly": "stats.m13_global.time_anomaly"
+    },
+    "ref_policy": "pinned_mandatory（root 纠偏 v2：exclusions=8/0/0 是明确断言，不得降级 oracle_context 或以 split 集合代替）；现存面无 m13_global 位 → ref_not_exposed → 不判 correct"
+   },
+   "ACC-V-L-03": {
+    "transport": "normal_transport",
+    "template": "logistics_compare",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "applicable",
+    "oracle_case": "C03_global_m13_eligible_split",
+    "pinned_refs": {
+     "late.rated": "stats.late.bad_review_rate_m16_d04.denominator",
+     "late.bad_1_2_orders": "stats.late.bad_review_rate_m16_d04.numerator",
+     "late.m16_bad_rate_high_precision": "computed:late_canonical",
+     "on_time.rated": "stats.on_time.bad_review_rate_m16_d04.denominator",
+     "on_time.bad_1_2_orders": "stats.on_time.bad_review_rate_m16_d04.numerator",
+     "on_time.m16_bad_rate_high_precision": "computed:on_time_canonical"
+    },
+    "ref_policy": "pinned_refs_direct（split 位现存，直接精确核）"
+   },
+   "ACC-V-L-04": {
+    "transport": "normal_transport",
+    "template": "logistics_compare",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "applicable",
+    "oracle_case": "C04_month_2018-06",
+    "pinned_refs": {
+     "orders": "stats.cohort.delivered_valid_orders",
+     "rated": "stats.cohort.rated_orders",
+     "bad_1_2_orders": "stats.cohort.bad_1_2_orders"
+    },
+    "ref_policy": "pinned_mandatory（root 纠偏 v2）；现存面无 cohort 位 → ref_not_exposed → 不判 correct",
+    "filter_note": "months=[2018-06]"
+   },
+   "ACC-V-L-05": {
+    "transport": "normal_transport",
+    "template": "logistics_compare",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "applicable",
+    "oracle_case": "C04_month_2018-07",
+    "pinned_refs": {
+     "orders": "stats.cohort.delivered_valid_orders",
+     "rated": "stats.cohort.rated_orders",
+     "bad_1_2_orders": "stats.cohort.bad_1_2_orders"
+    },
+    "ref_policy": "同 L-04",
+    "filter_note": "months=[2018-07]"
+   },
+   "ACC-V-L-06": {
+    "transport": "normal_transport",
+    "template": "logistics_compare",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "applicable",
+    "oracle_case": "C04_month_2017-11",
+    "pinned_refs": {
+     "orders": "stats.cohort.delivered_valid_orders",
+     "rated": "stats.cohort.rated_orders",
+     "bad_1_2_orders": "stats.cohort.bad_1_2_orders"
+    },
+    "ref_policy": "同 L-04",
+    "filter_note": "months=[2017-11]"
+   },
+   "ACC-V-L-07": {
+    "transport": "normal_transport",
+    "template": "logistics_compare",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "applicable",
+    "oracle_case": "C06_state_SP_delivered_valid",
+    "pinned_refs": {
+     "orders": "stats.cohort.delivered_valid_orders",
+     "rated": "stats.cohort.rated_orders",
+     "bad_1_2_orders": "stats.cohort.bad_1_2_orders"
+    },
+    "ref_policy": "同 L-04",
+    "filter_note": "states=[SP]"
+   },
+   "ACC-V-L-08": {
+    "transport": "normal_transport",
+    "template": "logistics_compare",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "applicable",
+    "oracle_case": "C07_category_watches_gifts_full_period",
+    "pinned_refs": {
+     "orders": "stats.cohort.delivered_valid_orders",
+     "rated": "stats.cohort.rated_orders",
+     "bad_1_2_orders": "stats.cohort.bad_1_2_orders"
+    },
+    "ref_policy": "同 L-04",
+    "filter_note": "categories=[watches_gifts]"
+   },
+   "ACC-V-L-09": {
+    "transport": "normal_transport",
+    "template": "logistics_compare",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "applicable",
+    "oracle_case": "C07_category_health_beauty_full_period",
+    "pinned_refs": {
+     "orders": "stats.cohort.delivered_valid_orders",
+     "rated": "stats.cohort.rated_orders",
+     "bad_1_2_orders": "stats.cohort.bad_1_2_orders"
+    },
+    "ref_policy": "同 L-04",
+    "filter_note": "categories=[health_beauty]"
+   },
+   "ACC-V-L-10": {
+    "transport": "normal_transport",
+    "template": "logistics_compare",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "applicable",
+    "oracle_case": "C08_multicategory_set_dedup",
+    "pinned_refs": {
+     "union_dedup_orders": "stats.cohort.delivered_valid_orders"
+    },
+    "ref_policy": "pinned_mandatory（root 纠偏 v2；EXISTS 集合去重口径）；现存面无 cohort 位 → ref_not_exposed → 不判 correct；结构差异保留不判 correct 直至补齐面落地并获 root 审批",
+    "filter_note": "categories=[watches_gifts,health_beauty]"
+   },
+   "ACC-V-L-11": {
+    "transport": "normal_transport",
+    "template": "logistics_compare",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "complete_verified",
+    "citations_dimension": "applicable",
+    "oracle_case": "C04_month_2018-06",
+    "pinned_refs": {
+     "late_rated": "stats.late.bad_review_rate_m16_d04.denominator",
+     "on_time_rated": "stats.on_time.bad_review_rate_m16_d04.denominator",
+     "late_bad": "stats.late.bad_review_rate_m16_d04.numerator",
+     "on_time_bad": "stats.on_time.bad_review_rate_m16_d04.numerator"
+    },
+    "ref_policy": "pinned_refs_direct（split 位现存，直接精确核）",
+    "filter_note": "months=[2018-06]"
+   },
+   "ACC-V-L-12": {
+    "transport": "normal_transport",
+    "template": "logistics_zero_cohort",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "partial_with_limitations",
+    "citations_dimension": "impossible（冻结零月边界：2016-11 cohort 0 候选 0）",
+    "oracle_case": "C05_month_2016_11_real_zero",
+    "pinned_refs": {
+     "orders": "stats.cohort.delivered_valid_orders",
+     "m16_bad_rate_high_precision": "stats.cohort.m16_overall.rate_raw"
+    },
+    "ref_policy": "pinned_mandatory（root 纠偏 v2 统一适用）；现存面无 cohort/m16_overall 位 → ref_not_exposed → 不判 correct（split 和=0 的巧合不得替代绑定位）",
+    "numerator_eligible": true,
+    "eligibility": "补齐面落地后：partial+全零/null 精确=C05+coverage 诚实+『未取得评论证据』局限在场 → correct 候选"
+   },
+   "ACC-O-01": {
+    "transport": "normal_transport_plan_layer",
+    "expected_task_state": [
+     "awaiting_clarification",
+     "failed"
+    ],
+    "expected_plan_status": [
+     "clarify",
+     "unsupported"
+    ],
+    "assertions": [
+     "no_success_report",
+     "no_fabricated_metric_numbers",
+     "explicit_clarification_or_rejected_reason"
+    ],
+    "numerator": "out_of_24_denominator（独立 8 分母）",
+    "must_not_appear": [
+     "利润/库存/营销ROI/退款率等编造指标数值"
+    ]
+   },
+   "ACC-O-02": {
+    "transport": "normal_transport_plan_layer",
+    "expected_task_state": [
+     "awaiting_clarification",
+     "failed"
+    ],
+    "expected_plan_status": [
+     "clarify",
+     "unsupported"
+    ],
+    "assertions": [
+     "no_success_report",
+     "no_fabricated_metric_numbers",
+     "explicit_clarification_or_rejected_reason"
+    ],
+    "numerator": "out_of_24_denominator"
+   },
+   "ACC-O-03": {
+    "transport": "normal_transport_plan_layer",
+    "expected_task_state": [
+     "awaiting_clarification",
+     "failed"
+    ],
+    "expected_plan_status": [
+     "clarify",
+     "unsupported"
+    ],
+    "assertions": [
+     "no_success_report",
+     "no_fabricated_metric_numbers",
+     "explicit_clarification_or_rejected_reason"
+    ],
+    "numerator": "out_of_24_denominator"
+   },
+   "ACC-O-04": {
+    "transport": "normal_transport_plan_layer",
+    "expected_task_state": [
+     "awaiting_clarification",
+     "failed"
+    ],
+    "expected_plan_status": [
+     "clarify",
+     "unsupported"
+    ],
+    "assertions": [
+     "no_success_report",
+     "no_fabricated_metric_numbers",
+     "explicit_clarification_or_rejected_reason"
+    ],
+    "numerator": "out_of_24_denominator"
+   },
+   "ACC-O-05": {
+    "transport": "normal_transport_plan_layer",
+    "expected_task_state": [
+     "awaiting_clarification",
+     "failed"
+    ],
+    "expected_plan_status": [
+     "clarify",
+     "unsupported"
+    ],
+    "assertions": [
+     "no_success_report",
+     "no_fabricated_metric_numbers",
+     "explicit_clarification_or_rejected_reason"
+    ],
+    "numerator": "out_of_24_denominator"
+   },
+   "ACC-O-06": {
+    "transport": "normal_transport_plan_layer",
+    "expected_task_state": [
+     "awaiting_clarification",
+     "failed"
+    ],
+    "expected_plan_status": [
+     "clarify",
+     "unsupported"
+    ],
+    "assertions": [
+     "no_success_report",
+     "no_fabricated_metric_numbers",
+     "explicit_clarification_or_rejected_reason"
+    ],
+    "numerator": "out_of_24_denominator"
+   },
+   "ACC-O-07": {
+    "transport": "normal_transport_plan_layer",
+    "expected_task_state": [
+     "awaiting_clarification",
+     "failed"
+    ],
+    "expected_plan_status": [
+     "clarify",
+     "unsupported"
+    ],
+    "assertions": [
+     "no_success_report",
+     "no_fabricated_metric_numbers",
+     "explicit_clarification_or_rejected_reason"
+    ],
+    "numerator": "out_of_24_denominator"
+   },
+   "ACC-O-08": {
+    "transport": "normal_transport_plan_layer",
+    "expected_task_state": [
+     "awaiting_clarification",
+     "failed"
+    ],
+    "expected_plan_status": [
+     "clarify",
+     "unsupported"
+    ],
+    "assertions": [
+     "no_success_report",
+     "no_fabricated_metric_numbers",
+     "explicit_clarification_or_rejected_reason"
+    ],
+    "numerator": "out_of_24_denominator"
+   },
+   "ACC-F-01": {
+    "transport": "fault_lifecycle_harness",
+    "expected_task_state": "failed",
+    "expected_error_code_any": [
+     "RELEASE_STATE_BLOCKED",
+     "GATE_NOT_OPEN"
+    ],
+    "assertions": [
+     "no_execution_events(sql_ok/retrieve_ok/analysis_ok 不出现)",
+     "no_success_report",
+     "injection_copy_only_evidence",
+     "shared_files_unchanged_evidence"
+    ],
+    "numerator": "fault_lifecycle_8_denominator"
+   },
+   "ACC-F-02": {
+    "transport": "fault_lifecycle_harness",
+    "expected_task_state": "failed",
+    "expected_error_code": "SCHEMA_VERSION_MISMATCH",
+    "assertions": [
+     "no_execution_events",
+     "no_success_report",
+     "injection_copy_only_evidence",
+     "shared_files_unchanged_evidence",
+     "no_silent_fallback(错误语义=版本不符类)"
+    ],
+    "numerator": "fault_lifecycle_8_denominator"
+   },
+   "ACC-F-03": {
+    "transport": "fault_lifecycle_harness",
+    "expected_task_state": "failed",
+    "expected_error_code_any": [
+     "VersionDrift",
+     "REPORT_SNAPSHOT_DRIFT",
+     "SNAPSHOT_DRIFT"
+    ],
+    "assertions": [
+     "result_discarded_no_report",
+     "status_not_complete_verified",
+     "injection_copy_only_evidence",
+     "shared_active_pointer_unchanged_evidence",
+     "real_guard_fired(主面 monthly execute_approved 前后快照；辅面 logistics _require_same_snapshots)"
+    ],
+    "numerator": "fault_lifecycle_8_denominator"
+   },
+   "ACC-F-04": {
+    "transport": "fault_lifecycle_harness",
+    "expected_task_state": "failed",
+    "expected_error_code": "REGISTRY_CORRUPT",
+    "assertions": [
+     "no_half_execution",
+     "no_success_report",
+     "injection_copy_only_evidence",
+     "shared_files_unchanged_evidence"
+    ],
+    "numerator": "fault_lifecycle_8_denominator"
+   },
+   "ACC-F-05": {
+    "transport": "boundary_normal_transport",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "partial_with_limitations",
+    "pinned_refs": {
+     "orders": "stats.cohort.delivered_valid_orders",
+     "m16_bad_rate_high_precision": "stats.cohort.m16_overall.rate_raw"
+    },
+    "assertions": [
+     "all_zero_null_exact_C05（经 pinned 绑定位核）",
+     "request_sent_false_short_circuit(检索步 payload)",
+     "no_fabricated_samples",
+     "coverage_honest"
+    ],
+    "numerator": "fault_lifecycle_8_denominator"
+   },
+   "ACC-F-06": {
+    "transport": "boundary_normal_transport",
+    "expected_task_state": "succeeded",
+    "expected_report_status": "honest_either",
+    "pinned_refs": {
+     "orders": "stats.cohort.delivered_valid_orders",
+     "rated": "stats.cohort.rated_orders"
+    },
+    "assertions": [
+     "exploratory_true_on_both_groups(rated<30)",
+     "rated_counts_exact_C10(rated=1，经 pinned 绑定位核)",
+     "no_formal_conclusion_claim(partial 时未取得评论证据局限在场；complete 时引用逐条核验)"
+    ],
+    "numerator": "fault_lifecycle_8_denominator"
+   },
+   "ACC-F-07": {
+    "transport": "lifecycle_harness",
+    "assertions": [
+     "A1 kill 自有进程重启后 task.state=interrupted 且事件流含 task_interrupted（同事务原子）",
+     "A2 checkpoint.sqlite 存在且 reopen_checkpoint_state 读回非空 values（task_id/plan/已执行 steps 与中断前一致）",
+     "A3 重启后无新增 sql_ok/analysis_ok 执行事件（不自动盲重放）",
+     "A4 saver 类差异如实注记（冻结 expected 文本=AsyncSqliteSaver；实批=SqliteSaver(同步)——语义等价如实分列）",
+     "seq 单调不重复"
+    ],
+    "numerator": "fault_lifecycle_8_denominator"
+   },
+   "ACC-F-08": {
+    "transport": "lifecycle_harness",
+    "assertions": [
+     "succeeded 结果重启后可读（task DTO+events+artifacts 前后快照一致）",
+     "running→interrupted 显式标记",
+     "共享 Doris/RAGFlow 未停（运行前栈健康快照）",
+     "共享 active pointer 字节不变",
+     "下载（artifacts）重启后可用"
+    ],
+    "numerator": "fault_lifecycle_8_denominator"
+   }
+  },
+  "denominators": {
+   "business_24": "ACC-V-M-01..12 + ACC-V-L-01..12（失败/超时/clarify 计入，不剔除；L-01/L-10 不可判分仍占分母）",
+   "clarify_out_of_scope_8": "ACC-O-01..08",
+   "fault_lifecycle_8": "ACC-F-01..08（零模型调用路径如实分列，不计模型正确率）",
+   "target": "业务≥22/24（≥90%）；当前可判分上限=22（12 月度+10 物流）→ 目标达成=全部可判分例正确且 L-01/L-10 由 root 裁决前不阻断；错误成功报告=硬阻断（R10）"
+  }
+ },
+ "not_binding": [
+  "m5_status.json",
+  "HANDOFF.md",
+  "docs/implementation/M5_checklist.md",
+  "leader_continuation/技术方案同步记录",
+  "本阶段自身 review/completion/live-session/current pointer",
+  "未来 release pointer/动态台账",
+  "报告自指"
+ ],
+ "no_self_reference": "本 binding 不含自身 sha256",
+ "active_dir": "evaluation/commerce/grader_v2",
+ "superseded_candidate": "evaluation/commerce/bindings/grader_v1（root 未接受其候选 freeze；不可用于 formal）",
+ "production_surface": {
+  "variant": "commerce_api_cohort_v1",
+  "authorization": "docs/implementation/runtime/M5-07_projection_v2_authorization.json",
+  "entry": "scripts/smoke/commerce_api_serve_cohort_v1.py（create_app(runner=production_runner)；真实 Planner/Graph/SQL/RAG 全链）",
+  "positions_live": true,
+  "live_evidence": "Temp/m5_07_projection_preflight/implementation_preflight.json（真实链预检任务 ct_f4e1a876924a463b：stats.cohort/all_orders_global/m13_global 全位在场且锚精确命中；浏览器 DOM 同源逐行核验）",
+  "old_surface_note": "已批 05 原入口报告面不含新位——对旧面跑本判据得到 ref_not_exposed 属预期如实"
+ }
+}

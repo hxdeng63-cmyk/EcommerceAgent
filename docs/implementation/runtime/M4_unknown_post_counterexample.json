@@ -1,0 +1,21 @@
+{
+  "record_type": "root actual production helper failure-injection counterexample, no real data or service calls",
+  "at_utc": "2026-12-04T07:24:59+00:00",
+  "source": "scripts/indexing/m4_build_index.py::_build_chunks",
+  "source_sha256": "92009f7fe6a4b755f33d0e02cbfa2bf682740bd5a137ee84879a67174b59c633",
+  "fault": "first POST commits one synthetic chunk then raises TransportUnknownOutcome; next POST would create duplicate",
+  "events": [
+    "list_chunks",
+    "add_chunk_1",
+    "add_chunk_2",
+    "list_chunks"
+  ],
+  "post_attempts": 2,
+  "synthetic_chunks_at_exit": 2,
+  "raised": {
+    "type": "CorpusRefused",
+    "code": "CHUNK_RECONCILE_FAILED"
+  },
+  "real_service_calls": 0,
+  "finding": "caller retries unknown POST without readback despite transport itself not auto-retrying; final count check fails closed but duplicate mutation already occurred"
+}

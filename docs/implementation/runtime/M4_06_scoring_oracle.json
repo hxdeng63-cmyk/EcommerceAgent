@@ -1,0 +1,47 @@
+{
+  "record_type": "M4-06 独立计分 checker 准备建议（第二实现对照；未执行正式 06、非审批、无真实成绩）",
+  "advisory_id": "M4-06-scoring-oracle-1",
+  "created_at_utc": "2026-12-04T14:36:31Z",
+  "clock_note": "系统 UTC 时钟实读（datetime.now(timezone.utc) / Get-Date，未手填）",
+  "author_role": "独立辅助者；只读 adoption/冻结 cases/schema 与服务接口；不调 SQL/检索/外部服务、不看实际排名、不改代码/labels/global/reviews；不派子 agent",
+  "adoption_binding_verified": {
+    "file": "docs/implementation/runtime/M4_semantic_label_adoption.json",
+    "file_sha256": "0f1eb52ce1870711ea6a870ad2691580ee2cc8819f23942b21a08de4bf3a79bc",
+    "status": "accepted_as_frozen_evaluation_input",
+    "pair_count": 10, "query_count": 20, "label_source": "agent_assisted", "human_confirmed": false,
+    "cases_semantic_canonical_sha256": "ad243faa26bb0245b351e1dc728613d4d1ce55b3340409804084de9e1dd314ca",
+    "cases_file_sha256_recomputed": "f3d58527509e9ac67c54262d339267be8073e01a1ffd8c21df477690405439a8",
+    "cases_matches_adoption": true,
+    "input_shas_recomputed": {"corpus_manifest": "575822ec…（与 adoption 一致，未修改）", "review_key_map": "4df9807f…（一致，未修改）"},
+    "per_query_relevant_counts": "全部 >0（P1=2,P2=3,P3=2,P4=5,P5=2,P6=3,P7=5,P8=4,P9=3,P10=1；双语同集=30 键/20 题）——冻结集无 0 相关题"
+  },
+  "checker": {
+    "file": "Temp/m4_06_scoring_oracle/scoring_checker.py",
+    "sha256": "2637a074095f86974dd9291a5d933a7f4982f370b5c27b60a89846d69840b7e8",
+    "pure_functions": "score_query(q)/score_all(queries, expected_pairs=10, expected_queries=20)/synthetic_math_fixture()；Fraction 精确分数 + 8dp 串；零被测实现导入（06 未写）、零 DB/检索",
+    "input_contract": "统一 JSON：[{case_id, pair_id, lang(zh|pt), ranked_keys, candidate_keys, relevant_keys}]；真实 06 输出由 root/独立审批者转换结构，不得据此改 labels",
+    "fixed_set_checks": ["恰 20 题/10 pair", "lang∈{zh,pt} 且每 pair 双语齐", "同 pair 双语 relevant_keys 全等（bilingual_pairs_share_relevant）"],
+    "hard_failures": ["RANKED_DUPLICATES：ranked 含重复 key——禁止静默去重后美化", "RANKED_OUT_OF_CANDIDATES：返回 key 不在 candidate_keys——禁止过滤后计分", "RELEVANT_EMPTY：相关数 0 → 拒绝计分（通用策略须显式策略字段；本冻结集均>0，出现 0 即输入错误）"],
+    "metrics": "Recall@5（前 5 命中相关数/|relevant|）、MRR@5（首个相关位次倒数，未命中或位次>5=0）、宏平均（题均）与微平均（Σhits/Σrelevant）；相关项排第 6+ 不计；分母/语言组逐项输出",
+    "scope_statement": "相关标注范围仅 800 语料宇宙；结果强制携带 scope 字段，不得外推全库召回",
+    "independence": "正式 runner 不得导入本 checker 充当其自身期望；仅作第二实现对照"
+  },
+  "self_verification": {
+    "command": "E:/python/code/MultiAgent/.venv/Scripts/python.exe Temp/m4_06_scoring_oracle/scoring_checker.py",
+    "exit_code": 0,
+    "fixture": "synthetic_math_fixture（极小数学样例；非 Olist 业务记录、非检索成绩、非 06 结果）",
+    "exact_results": {"macro_recall": "7/12", "micro_recall": "5/8", "macro_mrr": "5/8", "macro_ne_micro": true},
+    "per_query": {"m1-zh": {"recall": "2/3", "mrr": "1"}, "m1-pt": {"recall": "2/3", "mrr": "1", "note": "c@6 不计（first_relevant_beyond_top5_rank=6, hits=2）"}, "m2-zh": {"recall": "0", "mrr": "0"}, "m2-pt": {"recall": "1", "mrr": "1/2"}},
+    "rejections_verified": ["RANKED_DUPLICATES", "RANKED_OUT_OF_CANDIDATES", "RELEVANT_EMPTY"],
+    "checks_total": 16, "all_ok": true,
+    "checks_total_source": "动态读取 checker_self_test.json checks 数组长度与 ok 计数渲染（16/16，非手填）；root 实读发现报告误写 12/12，此为计数修正非新性能成绩",
+    "results_file": "Temp/m4_06_scoring_oracle/checker_self_test.json（sha256 db8939a6444f180c589615eafcc42645d5cdc935e7be4736ce3cc2a7c0f8a6ba）",
+    "dev_notes_honest": "开发中修正两处测试自身问题：fixture 双语 relevant 未共享（违反冻结规则，已改同集）；per-query 比较误用浮点串对 Fraction 期望（已改 exact 字段）。聚合期望 7/12、5/8 由 Fraction 手推独立核对"
+  },
+  "count_correction_v1_1": {
+    "at_utc": "2026-12-04T14:39:02Z",
+    "what": "self_verification.checks_total 由误写的 12 修正为 checker_self_test.json checks 数组动态长度 16（16 ok/0 failed）；fixture_all_ok、exact 分数、exit_code、脚本/样例/自验证结果零改动",
+    "original_advisory_bytes_history": "Temp/m4_06_scoring_oracle/history/report_count_fix_v1/（json 91bd46f3…、md e96b0b9e…）"
+  },
+  "non_claims": "本准备不含 20 题真实结果——不编造 Recall/MRR/G4 通过措辞；06 尚未开始；adoption 为冻结评测输入接受而非性能批准；正式 06 期望不得由本 checker 代替"
+}

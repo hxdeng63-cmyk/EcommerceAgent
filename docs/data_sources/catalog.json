@@ -1,0 +1,1941 @@
+{
+  "catalog": "CommerceAgent Data Source Catalog",
+  "note": "已登记DS-01至DS-10真实产物。条目status=ready_for_review表示执行交付状态；最终独立审批以approval_summary及对应reviews的当前review_id/verdict为准。采集通过不代表Doris部署、六库统一接入或Agent系统验收。",
+  "generated_at": "2026-12-03T01:06+08:00",
+  "revision_note": "2026-12-03 root收尾：十项当前版本均获独立pass；DS-09以review-3批准的2017全年524499条及2018H2 348544条为活跃范围，旧截断件仅作排除证据。仅协调顶层元数据，未改各项已批内容。",
+  "items": [
+    {
+      "id": "DS-01",
+      "name": "Olist Marketing Funnel",
+      "provider": "Olist（Kaggle organization: olistbr，dataset id 78342；API 另记 creatorName=Andre Sionek，与组织发布者口径并存）",
+      "original_urls": {
+        "dataset_page": "https://www.kaggle.com/datasets/olistbr/marketing-funnel-olist",
+        "download_endpoint": "https://www.kaggle.com/api/v1/datasets/download/olistbr/marketing-funnel-olist",
+        "metadata_api_view": "https://www.kaggle.com/api/v1/datasets/view/olistbr/marketing-funnel-olist",
+        "download_content_url_declared": "https://www.kaggle.com/datasets/olistbr/marketing-funnel-olist/download?datasetVersionNumber=2"
+      },
+      "format": "ZIP 归档内 2 个 CSV（UTF-8，逗号分隔，带引号字段）",
+      "version": "2（页面 JSON-LD version=2 与官方 datasets/view API currentVersionNumber=2 两个独立官方面一致；dateModified/lastUpdated 2018-11-16T14:00:20.677Z）",
+      "expected_scale_from_research": "调研口径：线索 8,000、成交 842、新增 CSV 2 张（调研时尚未核验）",
+      "verified_scale": {
+        "leads_rows_excluding_header": 8000,
+        "deals_rows_excluding_header": 842,
+        "archive_files": 2,
+        "note": "官方声明 MQL 为随机抽样（非平台全量）；8,000 为样本规模"
+      },
+      "time_range": {
+        "first_contact_date": "2017-06-14 → 2018-05-31",
+        "won_date": "2017-12-05 02:00 → 2018-11-14 18:04",
+        "declared_lead_window": "2017-06-01 → 2018-06-01（官方描述）"
+      },
+      "geo_range": "数据集本身无地理字段；巴西（关联 sellers/orders 表后可用州/城市）",
+      "fields": {
+        "leads_4": [
+          "mql_id",
+          "first_contact_date",
+          "landing_page_id",
+          "origin"
+        ],
+        "deals_14": [
+          "mql_id",
+          "seller_id",
+          "sdr_id",
+          "sr_id",
+          "won_date",
+          "business_segment",
+          "lead_type",
+          "lead_behaviour_profile",
+          "has_company",
+          "has_gtin",
+          "average_stock",
+          "business_type",
+          "declared_product_catalog_size",
+          "declared_monthly_revenue"
+        ],
+        "note": "字段清单以本项实测 CSV 表头为准"
+      },
+      "candidate_keys": {
+        "leads_mql_id": "8,000/8,000 唯一，可作主键",
+        "deals_mql_id": "842/842 唯一",
+        "deals_seller_id": "842/842 唯一"
+      },
+      "join_keys": [
+        "mql_id: leads ↔ deals（成交 842/842 全部匹配到线索，deals→leads 反查完整性=100%；7,158 线索无成交；deals 行数/leads 行数=842/8,000=10.525%，为样本内行数比而非线索成交率）",
+        "seller_id: deals ↔ big_data/olist_sellers_dataset.csv ↔ big_data/olist_order_items_dataset.csv（经 items→orders 可取订单上下文）"
+      ],
+      "coverage": {
+        "denominator_definitions": {
+          "A_closed_deal_sellers_distinct": 842,
+          "B_sellers_dataset_distinct": 3095,
+          "C_order_items_sellers_distinct": 3095,
+          "B_equals_C": true,
+          "direction_notation": "X_to_Y 表示『X 集合中出现在 Y 集合』，分母恒为 X"
+        },
+        "A_to_B_deal_sellers_in_sellers_table": {
+          "matched": 380,
+          "unmatched": 462,
+          "matched_pct_of_A": 45.1306,
+          "unmatched_pct_of_A": 54.8694
+        },
+        "A_to_C_deal_sellers_with_order_items": {
+          "matched": 380,
+          "unmatched": 462,
+          "matched_pct_of_A": 45.1306,
+          "unmatched_pct_of_A": 54.8694
+        },
+        "B_to_A_sellers_dataset_hit_by_deals_marketing_coverage": {
+          "matched": 380,
+          "unmatched": 2715,
+          "matched_pct_of_B": 12.2779
+        },
+        "C_to_A_item_sellers_hit_by_deals_marketing_coverage": {
+          "matched": 380,
+          "unmatched": 2715,
+          "matched_pct_of_C": 12.2779
+        },
+        "B_to_C_sellers_with_transactions_presence_only": {
+          "matched": 3095,
+          "matched_pct_of_B": 100.0,
+          "note": "该 100% 为原 sellers 在 order_items 的出现率，不是营销覆盖"
+        },
+        "C_to_B_item_sellers_in_sellers_table": {
+          "matched": 3095,
+          "matched_pct_of_C": 100.0
+        },
+        "mql_deal_match": {
+          "deals_matched_to_leads": "842/842 = 100%（反查完整性）",
+          "leads_without_any_deal": 7158,
+          "deals_rows_over_leads_rows_pct": 10.525
+        },
+        "linked_order_scale_for_380_matched": {
+          "distinct_orders": 4512,
+          "order_items_rows": 5044,
+          "purchase_range": "2018-01-24 19:13:01 → 2018-08-29 14:52:00",
+          "orders_by_status": {
+            "delivered": 4457,
+            "shipped": 41,
+            "canceled": 8,
+            "invoiced": 6
+          }
+        }
+      },
+      "time_consistency": {
+        "denominator": "380 家有交易的成交商家（另有注明者除外）",
+        "day_rounding": "won→首销、联系→won 天数均为完整24小时向下取整（floor）",
+        "won_before_or_equal_first_observable_sale": "380/380",
+        "won_after_first_sale_anomaly": 0,
+        "lag_days_won_to_first_sale_floor": "min 3 / median 44 / max 220",
+        "contact_to_won_floor_days": "min -2 / median 10 / max 369（380 家分母）",
+        "contact_to_won_negative_violations": 1,
+        "observation_window": {
+          "exact_zero_seconds_sellers": 82,
+          "under_24h_sellers": 84,
+          "single_purchase_calendar_day_sellers": 83,
+          "floor0_but_multi_calendar_day_sellers": 1,
+          "floor0_but_nonzero_seconds_sellers": 2,
+          "floor_days_min_median_max": "0 / 57 / 198",
+          "note": "floor=0 仅表示窗口不足一个完整24小时，不得解读为『仅一个自然日有单』（83）或『时差为 0』（82）"
+        },
+        "right_censoring": {
+          "orders_snapshot_purchase_max": "2018-10-17 17:30:18",
+          "deals_won_after_snapshot_end_all_denominator_842": 17,
+          "note": "仅计数，不解释成因；独立审批证实该 17 家均未匹配交易快照"
+        }
+      },
+      "license": {
+        "name": "CC BY-NC-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "conditions_as_labeled": "署名（credit/许可链接/改动说明）、非商业性、改编材料再分发以相同许可共享",
+        "scope_statement": "本地研究、引用、再分发、全文知识库等每一具体用途是否满足许可条件需按行为与目的分别核验；本条目不构成对任何后续用途的授权或合规保证"
+      },
+      "business_story": "故事线二：商家获客 → 招商成交 → 商家经营（渠道分析、招商转化、商家销售表现衔接）",
+      "target": "Doris ODS（结构化数据，11 表扩展）；不作为 RAGFlow 文档库",
+      "verification_date": "2026-12-02 (Asia/Shanghai)",
+      "status": "ready_for_review",
+      "evidence_paths": [
+        "data/external/olist_marketing_funnel/raw/marketing-funnel-olist.zip",
+        "data/external/olist_marketing_funnel/extracted/olist_marketing_qualified_leads_dataset.csv",
+        "data/external/olist_marketing_funnel/extracted/olist_closed_deals_dataset.csv",
+        "data/external/olist_marketing_funnel/metadata/kaggle_page.html",
+        "data/external/olist_marketing_funnel/metadata/kaggle_api_view.json",
+        "data/external/olist_marketing_funnel/metadata/download_http_headers.json",
+        "data/external/olist_marketing_funnel/metadata/archive_listing.json",
+        "data/external/olist_marketing_funnel/validation_report.json",
+        "docs/data_sources/items/01_marketing_funnel.md",
+        "scripts/data_collection/01_marketing_funnel.py"
+      ],
+      "provenance_notes": {
+        "version_license_sources": "页面 JSON-LD 与官方 datasets/view 匿名 API（HTTP 200 application/json，响应 SHA256 78352ad314ba56c8ed3ddb852836a11e9638ee1e81a5de8fba4485e0225e4827 与独立审批方保存响应逐字节一致）",
+        "redaction": "download_http_headers.json 已移除 GCS 临时签名查询值（R5），仅存主机/路径与参数名；脚本持久化前一律脱敏",
+        "validate_only_behavior": "本地校验模式自已保存官方证据恢复来源块（R2），获取时刻与校验时刻分离；报告自身 hash 不入 files_inventory（避免自引用）"
+      },
+      "limitations_summary": [
+        "版本/许可以页面 JSON-LD 与官方 datasets/view API 两个匿名官方面为准；页面 HTML 动态内容致整页 hash 随抓取变化，稳定字段经独立审批逐字段比对一致",
+        "MQL 为官方声明的随机抽样，8,000 非平台线索总量；842/8,000=10.525% 为样本内行数比，非线索成交率",
+        "462/842（54.8694%）成交商家在本项目订单快照无记录；不能据此推断未上架、无单或未成交原因",
+        "观察窗口右侧截断（orders 快照止于 2018-10-17，842 条成交中 17 条晚于该时刻且均未匹配交易快照）；窗口多口径并存，引用须指明口径",
+        "1 条 won_date 早于 first_contact_date（−2 天）异常已记录，未编造成因"
+      ]
+    },
+    {
+      "id": "DS-02",
+      "name": "Olist 原始客户评论（清洗与订单上下文关联）",
+      "provider": "Olist（Kaggle organization: olistbr，dataset id 55151；API 另记 creatorName=Francisco Magioli，与组织发布者口径并存）",
+      "original_urls": {
+        "dataset_page": "https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce",
+        "metadata_api_view": "https://www.kaggle.com/api/v1/datasets/view/olistbr/brazilian-ecommerce",
+        "download_endpoint_not_used": "https://www.kaggle.com/api/v1/datasets/download/olistbr/brazilian-ecommerce",
+        "note": "本项未下载数据集：评论输入为项目既有只读九表内文件，来源核验为元数据级（页面 JSON-LD + 官方 view API）"
+      },
+      "format": "清洗后 JSONL（每 review_key 一行）+ review_key→源行映射 JSONL + 质量台账 JSON",
+      "version": "2（页面 JSON-LD 与官方 datasets/view API 一致；lastUpdated 2021-10-01T19:08:27.97Z）",
+      "expected_scale_from_research": "调研口径：评论已在九表内，需二次加工形成独立知识库（关联 review_id/order_id 等）",
+      "verified_scale": {
+        "source_review_rows_excluding_header": 99224,
+        "output_rows": 99224,
+        "rows_excluded": 0,
+        "note": "1:1 无扇出；全部源行保留"
+      },
+      "time_range": {
+        "review_creation_date": "全 99,224 行可解析（0 缺失/0 非法）",
+        "review_answer_timestamp": "全 99,224 行可解析",
+        "context_dates": "订单下单/承运/实际/预计送达；缺失按列计数置 NULL，不补造"
+      },
+      "geo_range": "客户州/城市/邮编前缀（字符串保真，来自只读 customers 表关联）",
+      "fields": {
+        "output_record": [
+          "review_key",
+          "review_id",
+          "order_id",
+          "review_score(+flag)",
+          "review_creation_date",
+          "review_answer_timestamp",
+          "text{title,message,has_title,has_message,translation=null,topics=null,complaint_category=null}",
+          "flags{review_id_duplicated,full_duplicate_row,review_id_conflict_group,order_matched,customer_matched}",
+          "order_context{granularity=order,状态/四日期/客户三字段,seller_ids,product_ids,categories_pt,en,item_rows,price_total,freight_total,attribution_note}",
+          "timeliness{delay_calendar_days,delivery_duration_hours}"
+        ],
+        "review_key_rule": "rk_012b61c7593e34f5_<6位逻辑序号>（源文件SHA256前16位+0起计序号），可重算"
+      },
+      "join_keys": [
+        "order_id: reviews ↔ orders ↔ order_items（先聚合后关联，行数 1:1）",
+        "customer_id: orders ↔ customers（99,224 全匹配）",
+        "product_id→product_category_name→translation（22 个订单存在缺译，计数留痕）"
+      ],
+      "cleaning_and_quality": {
+        "text_presence": {
+          "rows_with_title": 11566,
+          "rows_with_message": 40950,
+          "rows_both_missing": 56537,
+          "note": "空正文不当中性情感"
+        },
+        "pii_masked": {
+          "url": 3,
+          "phone": 5,
+          "email": 0,
+          "cpf": 0,
+          "rows_with_any": 6,
+          "tokens": [
+            "[url]",
+            "[email]",
+            "[cpf]",
+            "[phone]"
+          ]
+        },
+        "score_distribution": {
+          "1": 11424,
+          "2": 3151,
+          "3": 8179,
+          "4": 19142,
+          "5": 57328,
+          "missing": 0,
+          "invalid": 0
+        },
+        "duplicates": {
+          "review_id_distinct": 98410,
+          "rows_with_duplicated_review_id": 1603,
+          "distinct_duplicated_review_ids": 789,
+          "review_ids_spanning_multiple_orders": 789,
+          "review_id_conflict_groups_same_id_diff_content": 789,
+          "fully_duplicated_rows": 0,
+          "handling": "全部保留，每源行独立 review_key，未随机丢弃"
+        },
+        "processing_rules": "NFC+去首尾空白+\\r统一+连续空格折叠+PII脱敏；不调用LLM，不向模型批量发送原文；原文CSV只读未改"
+      },
+      "coverage": {
+        "rows_order_matched": 99224,
+        "rows_order_unmatched": 0,
+        "distinct_order_id_in_reviews": 98673,
+        "orders_without_items": 775,
+        "orders_with_items": 98666,
+        "item_rows_consumed": 112650,
+        "max_item_rows_per_order": 21,
+        "multi_seller_orders": 1278,
+        "reviews_on_multi_seller_orders": 1278,
+        "no_fanout_check": "每条源评论/review_key 恰一行输出：源 99,224 = 主JSONL 99,224 = 映射 99,224；seller_ids>1 的输出行恰为 1,278。不是『每单一评』",
+        "category_translation_gap_orders": 22,
+        "timeliness": {
+          "delay_calendar_days_computed": 96359,
+          "null_missing_endpoint": 2865,
+          "duration_hours_computed": 96359,
+          "definitions": "自然日差（实际-预计，正=迟到）；时长按秒→小时3位小数；缺端点置NULL"
+        },
+        "multi_seller_review_distribution_from_source": {
+          "reviews_per_order_histogram": {
+            "0": 14,
+            "1": 1251,
+            "2": 12,
+            "3": 1
+          },
+          "multi_seller_orders_with_reviews": 1264,
+          "total_review_rows_on_multi_seller_orders": 1278,
+          "coincidence_note": "多商家订单数与其上评论行数数值相同纯属巧合（部分订单无评/部分多评）；分母不同：订单数 vs 评论行数"
+        },
+        "orders_timestamp_parse_counts_orders_granularity_99441": {
+          "order_purchase_timestamp": {
+            "missing": 0,
+            "invalid": 0,
+            "valid": 99441
+          },
+          "order_delivered_carrier_date": {
+            "missing": 1783,
+            "invalid": 0,
+            "valid": 97658
+          },
+          "order_delivered_customer_date": {
+            "missing": 2965,
+            "invalid": 0,
+            "valid": 96476
+          },
+          "order_estimated_delivery_date": {
+            "missing": 0,
+            "invalid": 0,
+            "valid": 99441
+          }
+        },
+        "review_context_timestamp_counts_reviews_granularity_99224": {
+          "order_purchase_timestamp": {
+            "missing_rows": 0,
+            "invalid_rows": 0
+          },
+          "order_delivered_carrier_date": {
+            "missing_rows": 1756,
+            "invalid_rows": 0
+          },
+          "order_delivered_customer_date": {
+            "missing_rows": 2865,
+            "invalid_rows": 0
+          },
+          "order_estimated_delivery_date": {
+            "missing_rows": 0,
+            "invalid_rows": 0
+          }
+        }
+      },
+      "license": {
+        "name": "CC BY-NC-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "conditions_as_labeled": "署名、非商业、改编再分发相同许可共享",
+        "scope_statement": "每一具体用途是否满足许可条件需按行为与目的分别核验；本条目不构成任何用途的授权或合规保证"
+      },
+      "business_story": "故事线三/五：商品销售与差评分析、客户投诉与服务风险诊断（Reviews_KB 的真实评论底座）",
+      "target": "Doris 结构化存储 + Reviews_KB 待加工底料；本项未做 Embedding/RAGFlow 上传/部署",
+      "verification_date": "2026-12-02 (Asia/Shanghai)",
+      "status": "ready_for_review",
+      "evidence_paths": [
+        "data/processed/olist_reviews/reviews_context.jsonl",
+        "data/processed/olist_reviews/review_key_source_map.jsonl",
+        "data/processed/olist_reviews/qa_samples.jsonl",
+        "data/processed/olist_reviews/validation_report.json",
+        "data/processed/olist_reviews/metadata/kaggle_page.html",
+        "data/processed/olist_reviews/metadata/kaggle_api_view.json",
+        "data/processed/olist_reviews/metadata/acquisition.json",
+        "docs/data_sources/items/02_reviews.md",
+        "scripts/data_collection/02_reviews.py"
+      ],
+      "provenance_notes": {
+        "acquired_vs_validated_time": "获取 2026-12-02T15:23:42+08:00（acquisition.json）；validate-only 校验时刻分离记录",
+        "validate_only_behavior": "本地校验自已保存官方证据恢复来源块；清单不含报告自身 hash；URL 查询值与异常详情不落盘（复用 01 脚本经审批验证的函数）",
+        "inputs_read_only": "六张 big_data 输入仅读取，hash/字段/行数台账见 validation_report.json inputs"
+      },
+      "limitations_summary": [
+        "来源核验为元数据级；未下载归档做内容级比对，输入以九表 hash 台账锁定",
+        "789 个跨订单重复 review_id 成因不可考，仅计数标记不编造",
+        "22 订单类别缺译、2,865 行送达时间缺失：NULL/flag 记录，不补造",
+        "多商家订单数(1,278)与其上评论行数(1,278)数值相同纯属巧合：14单0评/1,251单1评/12单2评/1单3评；无扇出以逐review_key 1:1为准",
+        "翻译/主题/投诉分类/Embedding 未加工，字段为 null 属后续轮次"
+      ]
+    },
+    {
+      "id": "DS-03",
+      "name": "Olist 官方帮助中心文档（首批：物流/订单/商品/服务）",
+      "provider": "Olist — Central de Ajuda（官方，https://ajuda.olist.com/，Helpjuice 平台）",
+      "original_urls": {
+        "help_center_home": "https://ajuda.olist.com/",
+        "section_acompanhe_sua_entrega": "https://ajuda.olist.com/acompanhe-sua-entrega",
+        "articles": [
+          "https://ajuda.olist.com/ecommerce-cadastro-de-midias-nos-produtos/ecommerce-cadastro-de-descricao-nos-produtos",
+          "https://ajuda.olist.com/canais-de-atendimento",
+          "https://ajuda.olist.com/acompanhe-sua-entrega/como-posso-acompanhar-meus-envios",
+          "https://ajuda.olist.com/acompanhe-sua-entrega/o-que-acontece-se-a-entrega-nao-for-realizada-com-sucesso-pela-transportadora-",
+          "https://ajuda.olist.com/acompanhe-sua-entrega/o-que-fazer-se-o-pedido-estiver-atrasado",
+          "https://ajuda.olist.com/pedidos/situacoes-dos-pedidos-status-o-que-significam-e-como-alterar",
+          "https://ajuda.olist.com/pt_BR/acompanhe-sua-entrega/problemas-com-a-atualizacao-do-seu-pacote"
+        ],
+        "note": "调研原文帮助中心段落 7 个候选链接；配送失败文章按调研候选 URL（含尾横线）成功获取（本次实测 200，Atualizado 2026-11-10）。无尾横线变体与旧 /kb/articles/ 路径实测 404——来源为 como-acompanhar-envios 文章正文相关推荐，非栏目页所列；本次收据体系仅存 9 个 200 页面、未存 404 收据，404 现象见审批独立实测"
+      },
+      "format": "本地 HTML 快照 + 安全 HTTP 收据（脱敏 final_url）+ Business_KB 知识卡（自撰短摘要+元数据）+ index",
+      "version": "内容 SHA256 + 采集时刻表达；updated_at 取自页面『Atualizado em』（7/7 篇有值，2025-11-30 ~ 2026-11-18，由 articles 实际计数生成）；published_at 页面缺失全部为 null",
+      "expected_scale_from_research": "调研口径：优先物流、订单、商品与服务主题，记录版本；首批未定数量",
+      "verified_scale": {
+        "articles_collected": 7,
+        "topic_coverage": {
+          "logistics": 4,
+          "orders": 1,
+          "products": 1,
+          "service": 1
+        },
+        "entry_section_evidence_pages": 2,
+        "note": "首批范围，不声称全站采集完成"
+      },
+      "time_range": {
+        "updated_at_range": "2025-11-30 → 2026-11-18（现代文档更新日期，非 2016–2018 历史同期）",
+        "published_at": "页面无 Criado em 标记，7 篇全部 null（不沿用调研日期冒充）"
+      },
+      "geo_range": "不适用（业务方法文档，pt_BR 语言）",
+      "fields": {
+        "knowledge_card": [
+          "card_id",
+          "source_url",
+          "publisher",
+          "language",
+          "title_pt",
+          "retrieved_at",
+          "http_response_date_header",
+          "published_at",
+          "updated_at",
+          "content_hash",
+          "content_bytes",
+          "snapshot_local_path",
+          "business_domain",
+          "method_summary(+basis)",
+          "business_steps",
+          "related_source_tables(+note)",
+          "applicability",
+          "usage_conditions",
+          "verbatim_quotes_included(空)",
+          "verbatim_quote_max_words=25"
+        ]
+      },
+      "join_keys": [
+        "业务流程/规则/方法级关联（B级）：orders.order_status、orders.order_estimated_delivery_date、orders.order_delivered_customer_date、orders.order_delivered_carrier_date、products.product_description_lenght 等原9表语义；Doris 表名仅为设计目标引用；不伪造 order_id 级关联"
+      ],
+      "coverage": {
+        "articles": {
+          "cadastro-descricao-produtos": {
+            "http_status": 200,
+            "is_real_article": true,
+            "bytes": 76402,
+            "sha256": "2c568051215fc90bc4710fc174c6b276628640805098defde7a8e3732fb617f5",
+            "updated_at": "2026-06-12"
+          },
+          "canais-de-atendimento": {
+            "http_status": 200,
+            "is_real_article": true,
+            "bytes": 85004,
+            "sha256": "4c9135906740ed307c90b10f64b0ae0a14041bef7ee51e1ea8a598beb3dacf3f",
+            "updated_at": "2026-07-27"
+          },
+          "como-acompanhar-envios": {
+            "http_status": 200,
+            "is_real_article": true,
+            "bytes": 77903,
+            "sha256": "7def32e7cd5ccfe24e7ccf43f7e5d697928a53292eb9266970fdb4e186268a32",
+            "updated_at": "2025-12-11"
+          },
+          "entrega-nao-realizada-transportadora": {
+            "http_status": 200,
+            "is_real_article": true,
+            "bytes": 80644,
+            "sha256": "5fdf2958333d0bb901ca41d207ed598a6b492fc4296db48958063e2c830a9aa6",
+            "updated_at": "2026-11-10"
+          },
+          "pedido-atrasado-o-que-fazer": {
+            "http_status": 200,
+            "is_real_article": true,
+            "bytes": 73158,
+            "sha256": "ab638916b9c3c090550550f3e179aa578a9574b01a1a050fa79ce74460b70e30",
+            "updated_at": "2025-11-30"
+          },
+          "pedidos-status-significado-como-alterar": {
+            "http_status": 200,
+            "is_real_article": true,
+            "bytes": 89363,
+            "sha256": "6063745619c8123ff837d608fa9105190ab582603fe98b341888c9f6fbbf1b13",
+            "updated_at": "2026-11-18"
+          },
+          "problemas-atualizacao-pacote": {
+            "http_status": 200,
+            "is_real_article": true,
+            "bytes": 77844,
+            "sha256": "9f8d61763f7a03f31e20f7009c6a7d29bc1e498f80daa66fd917c9ffe0ca330d",
+            "updated_at": "2026-03-30"
+          }
+        },
+        "real_article_checks": "200 + 非404页 + 非首页 + 有标题/主体h1；收据含 h2 结构与 Helpjuice question_id"
+      },
+      "license": {
+        "name": "页面未声明明确内容许可",
+        "conditions_as_labeled": "公开可读≠可再分发或全文入库",
+        "scope_statement": "知识卡采用自撰短摘要+链接，直接原文引文 0 条（上限 25 词/篇），不声称已获任何 RAG 全文使用授权；快照仅本地核查不上传；每一具体用途需分别核验"
+      },
+      "business_story": "故事线一/三/五的官方处理方法依据：物流异常处理、订单状态语义、商品信息维护、客服渠道（Business_KB）",
+      "target": "Business_KB（knowledge/staging/business/olist_help_center/ 底稿，未上传 RAGFlow）",
+      "verification_date": "2026-12-02 (Asia/Shanghai)",
+      "status": "ready_for_review",
+      "evidence_paths": [
+        "data/external/olist_help_center/snapshots",
+        "data/external/olist_help_center/receipts",
+        "data/external/olist_help_center/validation_report.json",
+        "data/external/olist_help_center/acquisition_index.json",
+        "knowledge/staging/business/olist_help_center/cards",
+        "knowledge/staging/business/olist_help_center/index.json",
+        "docs/data_sources/items/03_help_center.md",
+        "scripts/data_collection/03_help_center.py"
+      ],
+      "provenance_notes": {
+        "acquired_vs_validated_time": "首次采集 2026-12-02T18:59:16–18:59:26+08:00（acquisition_index.json/收据 retrieved_at）；validate-only 校验时刻分离（最近 18:59:53+08:00）",
+        "real_article_check": "is_real_article：状态200+非Helpjuice 404页+非首页+标题/主体；7/7 通过",
+        "sanitization": "收据 final_url 查询值不落盘；异常只记类型名；清单不含报告自身 hash；收据泄漏扫描 0 命中"
+      },
+      "limitations_summary": [
+        "首批 7 篇非全站；适用性为现代产品文档业务方法参考，不认定为 2018 年 Olist Store 内部制度",
+        "页面无 canonical/og；最终 URL 以重定向后地址为准；无尾横线变体与旧 /kb/articles/ 路径 404 的平台侧成因不可考，仅记录现象与来源（como-acompanhar-envios 正文相关推荐；本次未存 404 收据）",
+        "published_at 缺失（7/7 null），updated_at 7/7 取自页面『Atualizado em』；版本以内容 hash+采集时刻表达；日期与 2016–2018 历史订单不同期",
+        "B 级流程关联，不声称文档证明具体订单延迟/失败原因；卡片方法摘要忠实正文（R3 修正后），概括处已标注依据"
+      ]
+    },
+    {
+      "id": "DS-04",
+      "name": "2018 巴西卡车司机罢工历史事件专题知识库",
+      "provider": "IBGE（官方统计×3）+ ABIN（gov.br 官方事件记录×1）+ IAB Brasil（Ebit|Nielsen Webshoppers 38 公告页）——5 份来源，权威/一手 4 份",
+      "original_urls": {
+        "sources_original": [
+          "https://agenciadenoticias.ibge.gov.br/agencia-sala-de-imprensa/2013-agencia-de-noticias/releases/21746-em-maio-setor-de-servicos-cai-3-8-frente-a-abril",
+          "https://agenciadenoticias.ibge.gov.br/agencia-sala-de-imprensa/2013-agencia-de-noticias/releases/22183-em-junho-setor-de-servicos-sobe-6-6-frente-a-maio",
+          "https://agenciadenoticias.ibge.gov.br/agencia-sala-de-imprensa/2013-agencia-de-noticias/releases/23558-ipca-varia-0-15-em-dezembro-e-fecha-2018-em-3-75",
+          "https://iabbrasil.com.br/estudo-e-bit-webshoppers-38-edicao-2018-2/",
+          "https://www.gov.br/abin/pt-br/centrais-de-conteudo/noticias/retrospectiva-abin-25-anos-greve-dos-caminhoneiros-de-2018-aperfeicoou-o-acompanhamento-de-inteligencia-corrente"
+        ],
+        "archive_via": "web.archive.org 存档快照（原站 Cloudflare 403，如实记录；未绕过 CAPTCHA）",
+        "unreachable": [
+          "https://economia.uol.com.br/noticias/reuters/2018/06/04/comercio-eletronico-no-brasil-deixa-de-faturar-r4072-mi-com-greve-de-caminhoneiros.amp.htm"
+        ],
+        "unreachable_note": "UOL/Reuters 2018-06-04（R$407.2 mi 电商损失报道）：live 403、Wayback 无存档（amp/非amp/CDX 空数组）、搜索引擎 bot 挑战 → 数字 unverified_excluded，不写入事实卡",
+        "abin_live_note": "ABIN 文章经 gov.br 官方站直连 live 获取（200，无拦截）；检索定位使用 .env 中 Tavily 官方公开 API（key 只读不打印/不落盘）"
+      },
+      "format": "本地 HTML 快照+安全收据；自写中文摘要语料 md×8；facts.json/timeline.json/manifest.json；本地 SQLite FTS5 检索库；RAGFlow 专题 dataset（自写摘要入库，非全网页）",
+      "version": "每卡 version_hash=内容 SHA256（F4 收尾后语料为 8 篇新版本，hash 见 manifest）；来源发布/更新日期已自快照恢复：IBGE 2018-07-13(09h00/12h12)、2018-08-14(09h00/11h34)、2019-01-11（IPCA 覆盖 2018、发布于 2019）；ABIN 2024-12-23/2026-10-26；IAB null；原文无时区信息不编 offset",
+      "expected_scale_from_research": "调研口径：IBGE 官方报告×2、Reuters/UOL 报道、Ebit 行业资料；至少 2 份权威/一手；Webshoppers 整份报告归 05",
+      "verified_scale": {
+        "sources_collected": 5,
+        "coverage": {
+          "official_statistics_primary": 3,
+          "gov_event_record": 1,
+          "industry": 1,
+          "media_contemporaneous": 0
+        },
+        "authoritative_primary": 4,
+        "corpus_docs": 8,
+        "note": "首批 3–6 份达标；UOL/Reuters 访问不成如实记录"
+      },
+      "time_range": {
+        "strike_start": "2018-05-21（ABIN 官方回顾：凌晨起于 Dutra 高速/RJ）",
+        "strike_duration_reported": "10 天（ABIN 原文 duration_days_reported=10；来源报告值）",
+        "strike_end": "待证（精确结束日未在首批来源出现；不据时长推算唯一窗口）",
+        "event_period_values": "2018-05-21 起 / 2018-05（-3.8%）/ 2018-06（+6.6%）/ 2018 全年（IPCA 3.75%）/ 1S2018",
+        "published_at": "IBGE 2018-07-13 / 2018-08-14 / 2019-01-11（快照 dateline 恢复）；ABIN 2024-12-23（页面 meta）；IAB null"
+      },
+      "geo_range": "巴西全国（全国性物流事件背景；无订单级地理关联）",
+      "fields": {
+        "knowledge_card": [
+          "card_id",
+          "kind(fact/timeline/scope)",
+          "title_zh",
+          "source_slugs",
+          "published_at(null)",
+          "event_period",
+          "retrieved_at",
+          "version_hash",
+          "language(自写中文摘要)",
+          "method_note(引文0/上限25词)",
+          "causation_boundary",
+          "corpus_md"
+        ],
+        "timeline": "5 条目，每条含 date_or_period/statement_zh/source_slugs/date_definition 与 contested_boundaries_note"
+      },
+      "join_keys": [
+        "关联级别 A（日期/地区/事件）：可对照 orders.order_purchase_timestamp 2018-05~06 参考期；不伪造 order_id 级关联；不把全国罢工当具体订单延迟原因；行业估计损失≠Olist 损失；Doris 表名为设计目标引用"
+      ],
+      "coverage": {
+        "sources": {
+          "ibge_pacs_maio_2018": {
+            "http_status": 200,
+            "bytes": 63972,
+            "sha256": "804293237b70d5340397efafb14c50d4c4c03ea9816f397c948a2f64a3d3c837",
+            "retrieved_via": "web.archive.org 存档快照（原站 Cloudflare 403，如实记录；未绕过挑战）"
+          },
+          "ibge_pacs_junho_2018": {
+            "http_status": 200,
+            "bytes": 66596,
+            "sha256": "05acf8b1d433dfd93b77d04ae6d3249ab08e11f5ff8933cd6690089008571ea1",
+            "retrieved_via": "web.archive.org 存档快照（原站 Cloudflare 403，如实记录；未绕过挑战）"
+          },
+          "ibge_ipca_2018": {
+            "http_status": 200,
+            "bytes": 112330,
+            "sha256": "b5a49d38590d679d0d0178c89c23abf841218cb4a5e12ae8e7521b6a26baf866",
+            "retrieved_via": "web.archive.org 存档快照（原站 Cloudflare 403，如实记录；未绕过挑战）"
+          },
+          "iab_webshoppers38_page": {
+            "http_status": 200,
+            "bytes": 107694,
+            "sha256": "c3ecb55dbb8278150153dfff45f19e78661051cec0d13ce7bfd40ead0204f227",
+            "retrieved_via": "web.archive.org 存档快照（原站 Cloudflare 403，如实记录；未绕过挑战）"
+          },
+          "abin_retrospectiva_2018": {
+            "http_status": 200,
+            "bytes": 264339,
+            "sha256": "797740b5aafbeef41e2b70f271f7db56fa188a3f5f9efb65692286f959035e29",
+            "retrieved_via": "live GET（gov.br 官方站直连，本次实测 200；无 Cloudflare 拦截）"
+          }
+        },
+        "retrieval_validation": {
+          "local_sqlite_fts5": "3/3 问 top1 命中对应事实卡（含待证数字卡）；语料更新后 FTS 已重建复验",
+          "ragflow": {
+            "dataset": "34b4f25aaef9463fb0dd4dcaab37b4be",
+            "index_state": "8 docs / 9 chunks 存在（对应更新前语料版本，待刷新；上游不可用时保留不删除）",
+            "collection_time_evidence": "2026-12-02T20:08:31 3 问各 3 hits（ragflow_index.json 按原时刻保留）",
+            "approval_time": "DS-04-review-1 查询侧 3 问未独立复现（code 102 siliconflow embedding EOF×3）",
+            "metadata_finalize_recheck": "2026-12-02T20:43:44 只读重测 retrieval_ok（9 chunks，3/3 问 ok；ragflow_recheck.json）",
+            "availability_statement": "当前实际可用检索面为本地 SQLite FTS；RAGFlow 查询侧以上述各时点证据为准"
+          }
+        },
+        "corpus_composition": {
+          "verified_fact_cards": 5,
+          "unverified_excluded_card": 1,
+          "timeline": 1,
+          "scope_method_card": 1,
+          "total": 8
+        }
+      },
+      "license": {
+        "by_source": {
+          "abin_retrospectiva_2018": {
+            "status": "declared",
+            "name": "CC BY-ND 3.0（Atribuição-SemDerivações 3.0 Não Adaptada）",
+            "url": "https://creativecommons.org/licenses/by-nd/3.0/deed.pt_BR",
+            "limits": "署名-禁止演绎：再分发须原样、不得修改原表达；自写中文摘要为独立概括表达，非原表达翻译/复制；全文/翻译再分发受限"
+          },
+          "ibge_x3_and_iab": {
+            "status": "unknown（页面未见许可声明）"
+          }
+        },
+        "scope_statement": "知识库仅含自写中文摘要与已核验事实（引文 0 条，上限 25 词/篇）；快照仅本地核查不上传；不构成任何用途合规保证"
+      },
+      "business_story": "故事线一：物流危机与客户满意度诊断的历史事件背景（Reports_KB；2018-05~06 订单/评论分析的外部事件对照）",
+      "target": "RAGFlow 专题库 ds04_br_truck_strike_2018（已建+8 语料+检索验证）+ 本地 SQLite FTS5 可检索专题库（knowledge/staging/reports/br_truck_strike_2018/）",
+      "verification_date": "2026-12-02 (Asia/Shanghai)",
+      "status": "ready_for_review",
+      "evidence_paths": [
+        "data/external/br_truck_strike_2018/snapshots",
+        "data/external/br_truck_strike_2018/receipts",
+        "data/external/br_truck_strike_2018/validation_report.json",
+        "data/external/br_truck_strike_2018/acquisition_index.json",
+        "knowledge/staging/reports/br_truck_strike_2018/facts.json",
+        "knowledge/staging/reports/br_truck_strike_2018/timeline.json",
+        "knowledge/staging/reports/br_truck_strike_2018/manifest.json",
+        "knowledge/staging/reports/br_truck_strike_2018/corpus_md",
+        "knowledge/staging/reports/br_truck_strike_2018/local_kb.sqlite",
+        "knowledge/staging/reports/br_truck_strike_2018/retrieval_validation.json",
+        "knowledge/staging/reports/br_truck_strike_2018/ragflow_index.json",
+        "docs/data_sources/items/04_truck_strike.md",
+        "scripts/data_collection/04_truck_strike.py"
+      ],
+      "provenance_notes": {
+        "acquired_vs_validated_time": "最终采集轮 retrieved_at=2026-12-02T20:08:13~20:08:19+08:00（5 份收据逐份实测，min/max，另见 acquisition_index.json）；元数据收尾 validate-only 20:45:47、ragflow-recheck 20:43:44；此前 18:59/19:55/19:56/20:08 各时刻为开发迭代，不重打时间戳伪装新采",
+        "ragflow_discipline": "凭据仅运行时读 .env（未打印/未落盘）；仅新增命名专题库，复用不重建；建库/解析触发端点按本版 API 实测（parse_type=1+parser_id=naive；POST /datasets/{id}/chunks）",
+        "sanitization": "收据 URL 脱敏；异常只记类型名；清单不含报告自身 hash；复用 01 经审批验证函数"
+      },
+      "limitations_summary": [
+        "4 份存档来源与线上最新页面可能有差异（存档时间戳已记录）；ABIN live 直连",
+        "R$407.2 mi 待证（unverified_excluded 单列卡）；罢工结束日待证（开始日 2018-05-21 与时长 10 天已由 ABIN 锁定，不据时长推算结束日）",
+        "IBGE/ABIN 日期均无时区信息，仅日期+本地时刻，不编 offset；IPCA 覆盖 2018、发布于 2019-01-11，两者分列",
+        "RAG 索引内容对应更新前语料版本 → 待刷新；上游恢复前保留现有索引",
+        "许可分来源：ABIN CC BY-ND 3.0（声明+链接在案）；IBGE/IAB unknown；自写摘要非原表达翻译/复制",
+        "Webshoppers 38 完整报告归第 05 项；统计口径为行业整体服务业/通胀，非 Olist 平台数字"
+      ]
+    },
+    {
+      "id": "DS-05",
+      "name": "Webshoppers 2017—2018 行业报告（行业基准知识库）",
+      "provider": "WS36：Ebit（册内无 Nielsen 标注）；WS38 起：Ebit a Nielsen Company（p8 'a Ebit agora é a unidade de e-commerce da Nielsen Brasil'）；官方站点 iabbrasil.com.br，承载镜像/存档分别记录",
+      "original_urls": {
+        "official_blocked": [
+          "https://iabbrasil.com.br/wp-content/uploads/2017/09/Webshoppers-36.pdf",
+          "https://iabbrasil.com.br/wp-content/uploads/2018/09/Webshoppers_38_pt.pdf"
+        ],
+        "fetched_urls": [
+          "https://oscarcasagrande.files.wordpress.com/2017/08/webshoppers_36.pdf",
+          "http://web.archive.org/web/20240416002957/https://www.fecomercio.com.br/upload/editor/ws38_vfinal.pdf"
+        ],
+        "note": "官方 403（未绕过）；36=第三方 WordPress 镜像 live；38=Wayback 存档的 FECOMERCIO 镜像 ws38_vfinal.pdf；承载与出版分开记录"
+      },
+      "format": "PDF 原件（本地核查）+ 逐页文本抽取 JSON + 定位候选 + indicators.json（机器可读指标表）+ 知识卡×4",
+      "version": "以 PDF SHA256 + 获取时刻表达（收据）；出版年 2017/2018 与数据覆盖期（1S2017/1S2018）分列",
+      "expected_scale_from_research": "调研口径：Webshoppers 36（2017H1）与 38（2018H1）两份报告；可补 37/39 全年基准",
+      "verified_scale": {
+        "pdfs_valid": 2,
+        "pages": {
+          "ws36": 45,
+          "ws38": 39
+        },
+        "indicators_verified": 10,
+        "periods_covered": [
+          "1º semestre de 2017（1S2017）",
+          "1º semestre de 2018（1S2018）"
+        ],
+        "note": "WS37 未收（官方 403/Slideshare 交互）；WS39 存档损坏排除 → 全年基准未建"
+      },
+      "time_range": {
+        "data_periods": [
+          "1S2017",
+          "1S2018",
+          "2016 全年（36 册内对照）",
+          "2018 全年（38 册内预期）"
+        ],
+        "publication_years": {
+          "ws36": 2017,
+          "ws38": 2018
+        },
+        "retrieved_at": "2026-12-02（收据）"
+      },
+      "geo_range": "巴西全国电商行业样本口径",
+      "fields": {
+        "indicator": [
+          "id",
+          "slug(期号)",
+          "name_zh",
+          "metric",
+          "period",
+          "value_original",
+          "value_normalized_*",
+          "yoy_note(与水平分列)",
+          "estimation(预期标记)",
+          "scope_note",
+          "denominator",
+          "page_physical(PDF物理页)",
+          "verify_substring(页级自动校验，依赖 pypdf 列序抽取)",
+          "verified"
+        ]
+      },
+      "candidate_keys": {
+        "indicator_id": "每条指标唯一 id；页级 verify_substring 自动校验通过才入库"
+      },
+      "join_keys": [
+        "关联级别 A/C：时间（1S2017/1S2018/全年）与全国行业、品类/支付/物流方法参考；不伪造 order_id/seller_id 实体键；覆盖与口径未证，不推定 Olist 市场份额；Doris 表名为设计目标引用"
+      ],
+      "coverage": {
+        "indicators": {
+          "ws36_rev_1s2017": {
+            "period": "1S2017",
+            "value_original": "R$21 bilhões（alta de 7,5%）",
+            "page_physical": 8,
+            "verified": true
+          },
+          "ws36_ticket_1s2017": {
+            "period": "1S2017",
+            "value_original": "R$418（alta de 3,5%）",
+            "page_physical": 8,
+            "verified": true
+          },
+          "ws36_pedidos_1s2017": {
+            "period": "1S2017",
+            "value_original": "ultrapassa 50 milhões（首次突破）",
+            "page_physical": 9,
+            "verified": true
+          },
+          "ws36_frete_total_1s2017": {
+            "period": "1S2017",
+            "value_original": "R$1,03 bilhão",
+            "page_physical": 9,
+            "verified": true
+          },
+          "ws36_frete_medio_1s2017": {
+            "period": "1S2017",
+            "value_original": "R$29,93",
+            "page_physical": 9,
+            "verified": true
+          },
+          "ws36_dc_2016_full": {
+            "period": "2016 全年",
+            "value_original": "R$93,5 bilhões（quase dobrou em 4 anos；+88% em quatro anos）",
+            "page_physical": 9,
+            "verified": true
+          },
+          "ws38_rev_1s2018": {
+            "period": "1S2018",
+            "value_original": "R$ 23,6 bilhões（+12,1% crescimento nominal）",
+            "page_physical": 11,
+            "verified": true
+          },
+          "ws38_pedidos_ticket_2018e": {
+            "period": "2018 全年（预期）",
+            "value_original": "120 milhões pedidos（+8%）/ tíquete R$445（+4%）",
+            "page_physical": 8,
+            "verified": true
+          },
+          "ws38_mobile_orders_1s2018": {
+            "period": "1S2018",
+            "value_original": "17,4 milhões de pedidos",
+            "page_physical": 12,
+            "verified": true
+          },
+          "ws38_pickup_share_survey": {
+            "period": "调查期 2018-05-30..2018-07-04（横跨 1S18 结束与 2S18 初）",
+            "value_original": "10% de participação no volume de pedidos do comércio online",
+            "page_physical": 9,
+            "verified": true
+          }
+        },
+        "pdfs": {
+          "ws36_2017h1": {
+            "edition": "36ª edição",
+            "period": "1º semestre de 2017（1S2017）",
+            "bytes": 1959518,
+            "sha256": "a87327d1701945fcc8b997207a3f592b9b897a86e2fdcf3d8ce30b70fa9b40fb",
+            "pages": 45,
+            "is_valid_pdf": true,
+            "retrieved_via": "live GET（第三方 WordPress 镜像 oscarcasagrande.files.wordpress.com；官方 iabbrasil.com.br 同文件 403 Cloudflare，未绕过）"
+          },
+          "ws38_2018h1": {
+            "edition": "38ª edição",
+            "period": "1º semestre de 2018（1S2018）",
+            "bytes": 1948954,
+            "sha256": "9872e7d36584f880d65791f8459a94a0d7f2248e946c12b36e22cb303a497f80",
+            "pages": 39,
+            "is_valid_pdf": true,
+            "retrieved_via": "web.archive.org 存档快照（20240416002957）——fecomercio.com.br 镜像文件 ws38_vfinal.pdf；官方 iabbrasil.com.br 同期号 403，fecomercio live 404，均未绕过"
+          }
+        },
+        "unreachable": [
+          {
+            "candidate": "WS37（37ª edição）",
+            "detail": "官方页面 403；Slideshare 需交互抓取未采；未获完整 PDF，如实记录未收"
+          },
+          {
+            "candidate": "WS39（39ª edição，2018 全年）",
+            "detail": "corebiz.ag live 302→无关页；medsobral.ufc.br 502；Wayback 快照损坏（pypdf Cannot find Root object）→ 排除"
+          },
+          {
+            "candidate": "iabbrasil.com.br 官方 PDF 直链（36/38）",
+            "detail": "live 403 Cloudflare，未绕过"
+          }
+        ]
+      },
+      "license": {
+        "name": "报告版权归属出版方（WS36：Ebit；WS38 起：Ebit a Nielsen Company）；承载页未声明公开再分发许可",
+        "conditions_as_labeled": "公开可读≠可再分发/全文入库",
+        "scope_statement": "知识卡仅自写摘要+指标表（对外直接原文引文 0 条，上限 25 词/报告；verify_substring 为内部定位证据非引文）；原 PDF 仅本地核查不上传；不声称任何 RAG 全文使用授权；具体用途需分别核验"
+      },
+      "business_story": "故事线四：平台经营与行业市场对照（2017H1/2018H1 行业基准，供同期订单/销售额/客单/物流对照）",
+      "target": "Business_KB/Reports_KB 底稿（knowledge/staging/reports/webshoppers_2017_2018/）；未上传 RAGFlow",
+      "verification_date": "2026-12-02 (Asia/Shanghai)",
+      "status": "ready_for_review",
+      "evidence_paths": [
+        "data/external/webshoppers_2017_2018/pdfs",
+        "data/external/webshoppers_2017_2018/receipts",
+        "data/external/webshoppers_2017_2018/extraction",
+        "data/external/webshoppers_2017_2018/locator_candidates.json",
+        "data/external/webshoppers_2017_2018/validation_report.json",
+        "knowledge/staging/reports/webshoppers_2017_2018/indicators.json",
+        "knowledge/staging/reports/webshoppers_2017_2018/cards",
+        "knowledge/staging/reports/webshoppers_2017_2018/manifest.json",
+        "docs/data_sources/items/05_webshoppers.md",
+        "scripts/data_collection/05_webshoppers.py"
+      ],
+      "provenance_notes": {
+        "acquired_vs_validated_time": "retrieved_at 与报告 generated_at 分列（收据/报告）；离线重建经 --validate-only（PDF hash 对收据校验）",
+        "publisher_vs_hosting": "出版方按册区分（F5）；承载为第三方镜像/存档（非官方，逐份记录）",
+        "indicator_discipline": "每指标带期号/物理页码/verify_substring 自动校验（依赖 pypdf 列序）/原单位/归一化（bi→百万 ×1000）/同比与水平分列/预期 estimation=True；10/10 校验通过；源 PDF 自身瑕疵（WS38 p9 三处 milhões 应为 bilhões；WS36 #5 por entrega）已注记"
+      },
+      "limitations_summary": [
+        "官方站点 403；36/38 经镜像/存档承载，一致性以封面/期号/页数实测为准",
+        "WS37 未收、WS39 存档损坏 → 全年基准未建",
+        "pypdf 对图表页抽取有限；verify_substring 校验依赖 pypdf 列序抽取（跨抽取器可能不连续）",
+        "行业全国样本口径 ≠ Olist；不能由行业增速反推 Olist",
+        "版权材料仅本地核查，不上传/不再分发整报告"
+      ]
+    },
+    {
+      "id": "DS-06",
+      "name": "巴西消费者保护法规条款知识库（CDC Lei 8.078/1990 + Decreto 7.962/2013）",
+      "provider": "Planalto（巴西总统府官方法律文本库）；本轮 live HTTPS 实测两次 200（CDC 达阈值；Decreto 200/16,589B 因 20k 阈值 guard 记失败但正文完整解析），解析正文使用 Internet Archive 官方页快照（2025-01 捕获）作为版本边界；采集前探测的 SSL/HTTP 80 502 为历史观测、非本轮实测",
+      "original_urls": {
+        "cdc_compilado": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm",
+        "decreto_7962": "https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/decreto/d7962.htm",
+        "archive": [
+          "http://web.archive.org/web/20250109152615/…",
+          "http://web.archive.org/web/20250118083434/…"
+        ],
+        "planalto_live_note": "本轮 live HTTPS 实测：CDC 200（达阈值）/ Decreto 200（16,589B，20k 阈值 guard 记失败但正文完整解析）；解析正文使用 Wayback 快照（2025-01）作为版本边界。采集前探测的 SSL/502 为历史观测，非本轮实测"
+      },
+      "format": "官方页 HTML 快照+可读文本+收据；条款卡×14（art. 级）；topics_index；manifest；validation_report",
+      "version": "text_version='Planalto 官方整合文本（Wayback 捕获 2025-01-09/18）'；2026 抓取的现行整合文本≠2018 生效原文，2018 适用逐条按官方修订标记判定",
+      "expected_scale_from_research": "调研口径：CDC Lei 8.078/1990 与 Decreto 7.962/2013 官方文本，覆盖披露/履约/缺陷/客服/撤回等条款",
+      "verified_scale": {
+        "norms": 2,
+        "articles_parsed": {
+          "cdc": 130,
+          "decreto": 9
+        },
+        "cards": 14,
+        "topics": 21,
+        "note": "≥8 条款卡达标；每卡 art. 级 + 官方修订标记判定 2018 适用",
+        "cdc_composition": "主体 art.1º–119 + 新增字母条款 54-A..54-G、104-A..104-C（Lei 14.181/2021）",
+        "decreto_note": "9 条本体（art.8º 引用块内外来 Art.10. 不计；原收据计数保留并附校正说明）"
+      },
+      "time_range": {
+        "cdc": "公布 DOU 12.9.1990；施行规则 art.118 公布后 180 日（derived 1991-03-11）",
+        "decreto": "公布 DOU 15.3.2013（Edição extra）；施行规则 art.9º 公布后 60 日（derived 2013-05-14）",
+        "valid_to": "null（未知，不代表法律永久不变）",
+        "retrieved_at": "2026-12-02（收据）"
+      },
+      "geo_range": "巴西联邦法律适用范围",
+      "fields": {
+        "card": [
+          "card_id",
+          "source_url",
+          "source_via",
+          "norm_id",
+          "article_id",
+          "article_text_head",
+          "business_topics",
+          "related_fields_metrics",
+          "zh_interpretation",
+          "text_version",
+          "norm_published_date_pt",
+          "norm_vigência_rule_text",
+          "article_redaction_markers",
+          "article_last_amendment",
+          "valid_from(官方规则原文+derived)",
+          "valid_to(null)",
+          "2017_2018_applicability(+官方依据)",
+          "retrieved_at",
+          "snapshot_sha256",
+          "usage_conditions",
+          "limitations"
+        ]
+      },
+      "join_keys": [
+        "关联级别 B（业务流程/规则/方法）：条款 → 业务主题（信息披露/履约/缺陷/客服/网购撤回）→ 原 9 表字段映射（orders/order_payments/products/reviews/customer_service）；不伪造实体键；不把 Olist 日期/差评自动判定违法"
+      ],
+      "coverage": {
+        "cards": {
+          "cdc_art18": {
+            "article_id": "art. 18",
+            "topics": [
+              "商品缺陷",
+              "替换/退款"
+            ],
+            "2018": "yes（条文自原公布起无修订标记；现行整合文=原文，2018 已有效）"
+          },
+          "cdc_art19": {
+            "article_id": "art. 19",
+            "topics": [
+              "商品数量/内容不符",
+              "替换/退款"
+            ],
+            "2018": "yes（条文自原公布起无修订标记；现行整合文=原文，2018 已有效）"
+          },
+          "cdc_art20": {
+            "article_id": "art. 20",
+            "topics": [
+              "服务缺陷",
+              "重做/退款"
+            ],
+            "2018": "yes（条文自原公布起无修订标记；现行整合文=原文，2018 已有效）"
+          },
+          "cdc_art30": {
+            "article_id": "art. 30",
+            "topics": [
+              "服务供应者义务"
+            ],
+            "2018": "yes（条文自原公布起无修订标记；现行整合文=原文，2018 已有效）"
+          },
+          "cdc_art33": {
+            "article_id": "art. 33",
+            "topics": [
+              "信息披露/商品描述"
+            ],
+            "2018": "yes（全部修订标记年份 ≤2018；last=2008，Lei 11.800,）"
+          },
+          "cdc_art39": {
+            "article_id": "art. 39",
+            "topics": [
+              "abusivas 商业行为",
+              "客服骚扰"
+            ],
+            "2018": "yes（全部修订标记年份 ≤2018；last=2017，Lei 13.425,）"
+          },
+          "cdc_art44": {
+            "article_id": "art. 44",
+            "topics": [
+              "客服/投诉机构"
+            ],
+            "2018": "yes（条文自原公布起无修订标记；现行整合文=原文，2018 已有效）"
+          },
+          "cdc_art48": {
+            "article_id": "art. 48",
+            "topics": [
+              "预合同/书面约定约束力"
+            ],
+            "2018": "yes（条文自原公布起无修订标记；现行整合文=原文，2018 已有效）"
+          },
+          "cdc_art49": {
+            "article_id": "art. 49",
+            "topics": [
+              "网购撤回/7天反思期",
+              "退款时限"
+            ],
+            "2018": "yes（条文自原公布起无修订标记；现行整合文=原文，2018 已有效）"
+          },
+          "cdc_art6": {
+            "article_id": "art. 6º",
+            "topics": [
+              "信息披露",
+              "基本消费者权利"
+            ],
+            "2018": "part（分元素：≤2018 标记 1 处已有效；>2018 新增/改写 3 处不得倒灌 2018）"
+          },
+          "decreto_art1": {
+            "article_id": "art. 1º",
+            "topics": [
+              "适用范围（电商）"
+            ],
+            "2018": "yes（条文自原公布起无修订标记；现行整合文=原文，2018 已有效）"
+          },
+          "decreto_art2": {
+            "article_id": "art. 2º",
+            "topics": [
+              "网购信息披露",
+              "商品描述"
+            ],
+            "2018": "yes（条文自原公布起无修订标记；现行整合文=原文，2018 已有效）"
+          },
+          "decreto_art3": {
+            "article_id": "art. 3º",
+            "topics": [
+              "团购（compras coletivas）"
+            ],
+            "2018": "yes（条文自原公布起无修订标记；现行整合文=原文，2018 已有效）"
+          },
+          "decreto_art4": {
+            "article_id": "art. 4º",
+            "topics": [
+              "客服/投诉",
+              "电商服务"
+            ],
+            "2018": "yes（条文自原公布起无修订标记；现行整合文=原文，2018 已有效）"
+          }
+        },
+        "topics": {
+          "abusivas 商业行为": [
+            "cdc_art39"
+          ],
+          "信息披露": [
+            "cdc_art6"
+          ],
+          "信息披露/商品描述": [
+            "cdc_art33"
+          ],
+          "商品描述": [
+            "decreto_art2"
+          ],
+          "商品数量/内容不符": [
+            "cdc_art19"
+          ],
+          "商品缺陷": [
+            "cdc_art18"
+          ],
+          "团购（compras coletivas）": [
+            "decreto_art3"
+          ],
+          "基本消费者权利": [
+            "cdc_art6"
+          ],
+          "客服/投诉": [
+            "decreto_art4"
+          ],
+          "客服/投诉机构": [
+            "cdc_art44"
+          ],
+          "客服骚扰": [
+            "cdc_art39"
+          ],
+          "替换/退款": [
+            "cdc_art18",
+            "cdc_art19"
+          ],
+          "服务供应者义务": [
+            "cdc_art30"
+          ],
+          "服务缺陷": [
+            "cdc_art20"
+          ],
+          "电商服务": [
+            "decreto_art4"
+          ],
+          "网购信息披露": [
+            "decreto_art2"
+          ],
+          "网购撤回/7天反思期": [
+            "cdc_art49"
+          ],
+          "退款时限": [
+            "cdc_art49"
+          ],
+          "适用范围（电商）": [
+            "decreto_art1"
+          ],
+          "重做/退款": [
+            "cdc_art20"
+          ],
+          "预合同/书面约定约束力": [
+            "cdc_art48"
+          ]
+        },
+        "norms": {
+          "cdc_lei_8078_1990": {
+            "DOU": "DOU de 12.9.1990 e",
+            "published": "12.9.1990",
+            "rule": "Este código entrará em vigor dentro de cento e oitenta dias a contar de sua",
+            "derived": "1991-03-11（derived_from_official_rule）",
+            "sha256": "180ceb74656c65415fb58a4e7793826304f5021d13348742f7fe3f43ec57b17e"
+          },
+          "decreto_7962_2013": {
+            "DOU": "DOU de 15.3.2013 - Edição extra",
+            "published": "15.3.2013",
+            "rule": "Este Decreto entra em vigor sessenta dias após a data de sua publicação.",
+            "derived": "2013-05-14（derived_from_official_rule）",
+            "sha256": "53bfb7cc7594ed6ce3b4d3494daf4e082405489368ad401d42c8ee78bdd4b596"
+          }
+        },
+        "live_attempts_and_narrative": {
+          "narrative": "本轮 live HTTPS 实测（收据 live_attempt）：CDC 200（长度达成功阈值）/ Decreto 200（16,589B，仅因脚本 20k 阈值 guard 记为失败——页面本身已完整获取并成功解析 9 条）。解析正文统一使用 Wayback 官方页快照（2025-01 捕获）作为版本边界。采集前探测曾观察到 HTTPS SSL 失败与 HTTP 80 502——历史观测，非本轮实测；如引用须如此标注。",
+          "unreachable": [],
+          "receipts_live_attempt": {
+            "cdc_lei_8078_1990": {
+              "http_status": 200,
+              "error_type": null
+            },
+            "decreto_7962_2013": {
+              "http_status": 200,
+              "error_type": "http_200_len_16589"
+            }
+          }
+        }
+      },
+      "license": {
+        "name": "法规条文为公共法律文本（可保存核查全文）",
+        "conditions_as_labeled": "第三方注释不抄入；中文释义为自写、非法律意见",
+        "scope_statement": "不构成任何用途的合规保证；不把公开可得当任意使用授权"
+      },
+      "business_story": "故事线五（客户投诉与服务风险）与全链路合规依据（Business_KB：披露/履约/缺陷/客服/撤回）",
+      "target": "Business_KB 底稿（knowledge/staging/business/br_consumer_law/）；未上传 RAGFlow",
+      "verification_date": "2026-12-02 (Asia/Shanghai)",
+      "status": "ready_for_review",
+      "evidence_paths": [
+        "data/external/br_consumer_law/snapshots",
+        "data/external/br_consumer_law/receipts",
+        "data/external/br_consumer_law/validation_report.json",
+        "data/external/br_consumer_law/acquisition_index.json",
+        "knowledge/staging/business/br_consumer_law/cards",
+        "knowledge/staging/business/br_consumer_law/topics_index.json",
+        "knowledge/staging/business/br_consumer_law/manifest.json",
+        "docs/data_sources/items/06_consumer_law.md",
+        "scripts/data_collection/06_consumer_law.py"
+      ],
+      "provenance_notes": {
+        "acquired_vs_validated_time": "retrieved_at=2026-12-02T22:26（收据）；validate-only 22:29:37（本次收尾重建）",
+        "planalto_live_blocked": "（RF1 更正）本轮 live HTTPS 实测两次 200（CDC 达阈值；Decreto 200/16,589B 因 20k 阈值 guard 记失败但正文完整解析）；解析正文使用 Wayback 官方页快照（2025-01 捕获）作为版本边界；采集前探测的 SSL/HTTP 80 502 为历史观测、非本轮实测",
+        "redaction_discipline": "公布日（DOU）与施行规则/derived 生效日分列；2018 适用按官方 Redação/Incluído 标记逐条判定"
+      },
+      "limitations_summary": [
+        "解析正文使用 Wayback 2025-01 快照（版本边界）；live 本轮 200 未替换快照（内嵌捕获时间戳经审批独立验证）",
+        "2018 适用按官方修订标记分元素判定；非法律意见",
+        "CDC 130 key 含字母后缀新增条款；未选中条款未逐条建卡",
+        "valid_to null；visible text 嵌套标记重复行已折叠并注记",
+        "不把 Olist 日期/差评自动判定违法；不编造企业制度"
+      ]
+    },
+    {
+      "id": "DS-07",
+      "name": "TIC Domicílios 2018（个体）官方微数据指标知识库",
+      "provider": "NIC.br / Cetic.br（TIC Domicílios 官方调查；cetic.br 官方站直连可用）",
+      "original_urls": {
+        "microdata": "https://cetic.br/media/microdados/209/ticdom_2018_individuos_base_de_microdados_v1.0.csv",
+        "dictionary": "https://cetic.br/media/microdados/534/ticdom_2018_individuos_dicionario_de_variaveis_v1.1.xlsx",
+        "questionario": "https://cetic.br/media/microdados/214/ticdom_2018_domicilios_individuos_questionario.pdf",
+        "relatorio_metodologico": "https://cetic.br/media/microdados/213/ticdom_2018_relatorio_metodologico_v1.0.pdf",
+        "section_pages": [
+          "https://cetic.br/pt/tics/domicilios/2018/individuos/",
+          "https://cetic.br/pt/tics/domicilios/2018/individuos/H2/expandido/",
+          "https://cetic.br/pt/tics/domicilios/2018/individuos/H14/expandido/",
+          "https://www.cetic.br/pt/arquivos/domicilios/2018/individuos"
+        ]
+      },
+      "format": "官方微数据 CSV+变量字典 XLSX+问卷/方法 PDF（本地核查）；逐页快照×4；indicators.json（微数据加权计算指标表）+知识卡×5",
+      "version": "微数据 v1.0 / 字典 v1.1（文件名版本）；SHA256+获取时刻（收据）",
+      "expected_scale_from_research": "调研口径：2018 个体 H2/H5/H6/H14 候选——未证编号/题名以官方实际为准",
+      "verified_scale": {
+        "files": 4,
+        "page_snapshots": 4,
+        "official_h_codes_2018": [
+          "H1",
+          "H10",
+          "H11",
+          "H12",
+          "H13",
+          "H14",
+          "H2",
+          "H3",
+          "H4",
+          "H6",
+          "H7",
+          "H7A",
+          "H8",
+          "H9"
+        ],
+        "h5_in_2018": false,
+        "h14_conflict": "官方展开页题名含 SITUAÇÕES VIVENCIADAS；2018 微数据字典 H14_A..D=卖出渠道（冲突如实记录，2018 事实以微数据为准）",
+        "complaints_logistics_truth": "2018 真实变量 H13_A(支付问题)/H13_B(配送问题)/H13_C(质量问题)/H13_E(网上投诉)",
+        "indicators_computed": 7
+      },
+      "time_range": {
+        "survey_year": 2018,
+        "data_period": "2018 年调查",
+        "published": "2019（官方发布周期）"
+      },
+      "geo_range": "巴西全国（住户抽样调查）",
+      "fields": {
+        "indicator": [
+          "metric_code",
+          "original_question_pt",
+          "year",
+          "base_denominator",
+          "value_weighted_pct",
+          "weighted_base_persons",
+          "weighted_value_persons",
+          "unweighted_n",
+          "multi_select_note(多选可合计>100%)",
+          "sampling_error(未计算，方法报告在案)",
+          "weighting(PESO)",
+          "source(file/dictionary/variable)",
+          "survey_year"
+        ]
+      },
+      "join_keys": [
+        "关联级别 A/C：时间（2018）与全国分母（互联网用户/网购者）方法参考；不伪造 order_id/seller_id；国家调查口径≠Olist 平台用户，不推定 Olist 指标"
+      ],
+      "coverage": {
+        "metrics": {
+          "H2_buy_online": {
+            "metric": "consumption（消费）",
+            "base": "互联网用户（C3=1，最近 3 个月使用者；官方 H2 公布表基数口径）",
+            "weighted_pct": 34.47,
+            "weighted_persons_pesoscale": 43741435,
+            "unweighted_n": [
+              4152,
+              12708
+            ]
+          },
+          "H8_A_payment_credit_card": {
+            "metric": "payment（支付）",
+            "base": "网购者（多选，占比可合计>100%）",
+            "weighted_pct": 68.76,
+            "weighted_persons_pesoscale": 30533605,
+            "unweighted_n": [
+              2842,
+              4238
+            ]
+          },
+          "H8_D_payment_on_delivery": {
+            "metric": "payment/logistics（支付+物流交汇）",
+            "base": "网购者（多选）",
+            "weighted_pct": 18.49,
+            "weighted_persons_pesoscale": 8203554,
+            "unweighted_n": [
+              823,
+              4233
+            ]
+          },
+          "H13_A_problem": {
+            "metric": "complaints/payment",
+            "base": "compraram ou realizaram serviços（H13 应答基数；多选可合计>100%）",
+            "weighted_pct": 7.43,
+            "weighted_persons_pesoscale": 5421031,
+            "unweighted_n": [
+              543,
+              7272
+            ]
+          },
+          "H13_B_problem": {
+            "metric": "logistics",
+            "base": "compraram ou realizaram serviços（H13 应答基数；多选可合计>100%）",
+            "weighted_pct": 13.06,
+            "weighted_persons_pesoscale": 9524797,
+            "unweighted_n": [
+              879,
+              7274
+            ]
+          },
+          "H13_C_problem": {
+            "metric": "complaints/quality",
+            "base": "compraram ou realizaram serviços（H13 应答基数；多选可合计>100%）",
+            "weighted_pct": 11.03,
+            "weighted_persons_pesoscale": 8039694,
+            "unweighted_n": [
+              745,
+              7274
+            ]
+          },
+          "H13_D_problem": {
+            "metric": "complaints/other",
+            "base": "compraram ou realizaram serviços（H13 应答基数；多选可合计>100%）",
+            "weighted_pct": 38.93,
+            "weighted_persons_pesoscale": 28367607,
+            "unweighted_n": [
+              2749,
+              7265
+            ]
+          },
+          "H13_E_online_complaints": {
+            "metric": "complaints（投诉）",
+            "base": "compraram ou realizaram serviços（H13 应答基数）",
+            "weighted_pct": 18.99,
+            "weighted_persons_pesoscale": 13825830,
+            "unweighted_n": [
+              1247,
+              7258
+            ]
+          }
+        },
+        "verified_minimum": {
+          "consumption": "H2_buy_online 34.47%（基数 C3=1 互联网用户；官方公布 TOTAL Sim=34%）",
+          "payment": "H8_A 68.76%（实测）"
+        },
+        "logistics_complaints": {
+          "H13_B 配送问题": "13.06%（官方 13%）",
+          "H13_E 网上投诉": "18.99%（官方 19%）",
+          "H13_A 支付问题": "7.43%（官方 7%）",
+          "H13_C 质量": "11.03%（官方 11%）",
+          "H13_D 其他": "38.93%（官方 39%）",
+          "truth": "2018 物流/投诉真实变量为 H13 系列（官方 H14 公布表口径=购买或使用服务应答基数）"
+        },
+        "official_published_crosscheck": {
+          "H2_buy_online": {
+            "computed": 34.47,
+            "official_published": 34.0,
+            "delta_pp": 0.47
+          },
+          "H13_A_problem": {
+            "computed": 7.43,
+            "official_published": 7.0,
+            "delta_pp": 0.43
+          },
+          "H13_B_problem": {
+            "computed": 13.06,
+            "official_published": 13.0,
+            "delta_pp": 0.06
+          },
+          "H13_C_problem": {
+            "computed": 11.03,
+            "official_published": 11.0,
+            "delta_pp": 0.03
+          },
+          "H13_D_problem": {
+            "computed": 38.93,
+            "official_published": 39.0,
+            "delta_pp": 0.07
+          },
+          "H13_E_online_complaints": {
+            "computed": 18.99,
+            "official_published": 19.0,
+            "delta_pp": 0.01
+          }
+        }
+      },
+      "license": {
+        "name": "官方调查资料（NIC.br/Cetic.br 版权）；微数据公开下载供研究（归档页事实）；再分发许可未声明 → unknown",
+        "scope_statement": "本库仅自写摘要+指标表（引文 0 条）；微数据不上传；不宣称全文/RAG 授权；具体用途需分别核验"
+      },
+      "business_story": "故事线四/五行业与消费者行为背景：2018 网购、支付方式、配送问题、投诉（国家调查基准）",
+      "target": "Reports_KB 底稿（knowledge/staging/reports/tic_domicilios/）；未上传 RAGFlow",
+      "verification_date": "2026-12-02 (Asia/Shanghai)",
+      "status": "ready_for_review",
+      "evidence_paths": [
+        "data/external/tic_domicilios/files",
+        "data/external/tic_domicilios/page_snapshots",
+        "data/external/tic_domicilios/receipts",
+        "data/external/tic_domicilios/h_codes_official_2018.json",
+        "data/external/tic_domicilios/validation_report.json",
+        "knowledge/staging/reports/tic_domicilios/indicators.json",
+        "knowledge/staging/reports/tic_domicilios/cards",
+        "knowledge/staging/reports/tic_domicilios/manifest.json",
+        "docs/data_sources/items/07_tic_domicilios.md",
+        "scripts/data_collection/07_tic_domicilios.py"
+      ],
+      "provenance_notes": {
+        "acquired_vs_validated_time": "retrieved_at=2026-12-02T23:31~23:34+08:00（收据）；validate-only 23:34:43",
+        "weight_discipline": "加权占比为主口径（PESO）；加权人数为 PESO 尺度相对规模（未做官方人口校准，单列）",
+        "denominator_discipline": "互联网用户/网购者分母严格区分；多选系列合计可>100% 已注明",
+        "peso_parsing_fix": "DS-07-review-1 F1 修复：PESO 巴西小数逗号解析（fail-fast），20,544/20,544 行有效；加权指标全部重算并与官方公布表对账（delta ≤0.93pp）；F2 分母改官方口径（C3=1 / H13 应答基数）；F3 md-json 同步重算"
+      },
+      "limitations_summary": [
+        "PESO 加权人数为权重尺度相对规模；抽样误差未计算（方法报告在案）",
+        "『加权人数』为 PESO 权重尺度相对规模（未经官方人口总量校准），主口径为加权占比；分母严格分列（C3=1 互联网用户 / H13 应答者）",
+        "H14 语义映射（发布编号 vs 微数据变量 H13/H14）按官方证据分列；未冒称官方错误",
+        "H5 在 2018 官方枚举不存在；H6 存在但映射未核，未建卡（不编造）",
+        "国家调查口径（互联网用户/购买或使用服务应答者）≠ Olist；微数据不上传",
+        "许可 unknown（官方未声明再分发许可）；微数据公开下载供研究"
+      ]
+    },
+    {
+      "id": "DS-08",
+      "name": "MySQL 临时验证 Schema 与核心指标文档（基线）",
+      "provider": "本机 MySQL 8.0.40（Docker docker-mysql-1，库 deep_search；只读验证）",
+      "original_urls": {
+        "connection": "本地 MySQL（.env 凭据，未打印/未落盘）",
+        "note": "非外部数据源；项目自有临时验证库"
+      },
+      "format": "DDL 导出×8 + 列/索引/外键字典 + 精确 COUNT(*) + 只读指标查询结果×7（SQL+columns+rows+hash）+ metrics_registry.json + metrics_doc.md",
+      "version": "server_time 2026-12-03 00:03:33 快照；结论绑定本轮 files_inventory hash",
+      "expected_scale_from_research": "调研口径：依据实际建设结果整理 Schema 与指标文档（V1.0 核心口径）",
+      "verified_scale": {
+        "server": "8.0.40",
+        "database": "deep_search",
+        "business_tables": {
+          "product_category_name_translation": "olist_category_translation",
+          "customers": "olist_customers",
+          "order_items": "olist_order_items",
+          "order_payments": "olist_order_payments",
+          "order_reviews": "olist_order_reviews",
+          "orders": "olist_orders",
+          "products": "olist_products",
+          "sellers": "olist_sellers"
+        },
+        "table_rows_exact": {
+          "olist_customers": 99441,
+          "olist_order_items": 112650,
+          "olist_order_payments": 103886,
+          "olist_order_reviews": 99224,
+          "olist_orders": 99441,
+          "olist_category_translation": 71,
+          "olist_products": 32951,
+          "olist_sellers": 3095
+        },
+        "declared_foreign_keys": 0,
+        "temp_backup_excluded": [
+          "demo_orders_backup"
+        ],
+        "geolocation": "未建表（如实记缺；源 CSV 存在≠表已建）",
+        "metrics_registered": 7,
+        "cross_checks_passed": 4
+      },
+      "time_range": {
+        "data_period": "订单数据 2016-09..2018-08（实测 M04 月行范围）",
+        "verified_at": "2026-12-02/03 (Asia/Shanghai)"
+      },
+      "geo_range": "Olist 巴西公开数据集（临时验证导入）",
+      "fields": {
+        "registry": [
+          "metric_id",
+          "name_zh",
+          "grain",
+          "filters",
+          "date_field",
+          "numerator/denominator",
+          "unit",
+          "sql(实测原文)",
+          "result(实测)",
+          "cross_check(值包含对账)",
+          "executed_at",
+          "result_sha256",
+          "note",
+          "limitations"
+        ]
+      },
+      "join_keys": [
+        "实库无声明外键；orders.order_id ↔ order_items.order_id 等为键名/数值推断关系（与声明分列）；不伪造实体键"
+      ],
+      "coverage": {
+        "key_values": {
+          "M01_delivered_orders": 96478,
+          "M02_revenue_brl_ex_freight": "13221498.11",
+          "M03_avg_ticket_brl_ex_freight": "137.04",
+          "M05_late_rate_naturaldays": "6534/96470=6.77%",
+          "M06a_full_record_avg": 4.0864,
+          "M06b_representative_avg": 4.0864
+        },
+        "doris": "ODS/DWD/DIM/DWS/ADS 设计目标未实施（用户确认先记录 MySQL 临时验证）",
+        "not_available": "成本/库存/曝光点击/退款明细字段不存在——相关指标不编造"
+      },
+      "license": {
+        "name": "项目自有临时验证数据；DDL/查询结果为本项目产物",
+        "scope_statement": "只读验证；凭据零暴露；基线文档非 Agent 执行接入证明"
+      },
+      "business_story": "故事线实现基础：核心电商指标（交付/金额/客单/月销/超时/评分）的实库可验证口径基线",
+      "target": "data/derived/mysql_schema_metrics/ + docs/data_sources/generated/mysql_schema_metrics/；未上传 RAGFlow",
+      "verification_date": "2026-12-03 (Asia/Shanghai)",
+      "status": "ready_for_review",
+      "evidence_paths": [
+        "data/derived/mysql_schema_metrics/ddl",
+        "data/derived/mysql_schema_metrics/query_results",
+        "data/derived/mysql_schema_metrics/validation_report.json",
+        "docs/data_sources/generated/mysql_schema_metrics/metrics_registry.json",
+        "docs/data_sources/generated/mysql_schema_metrics/metrics_doc.md",
+        "docs/data_sources/items/08_schema_metrics.md",
+        "scripts/data_collection/08_schema_metrics.py"
+      ],
+      "provenance_notes": {
+        "exact_counts": "行数用 SELECT COUNT(*)，未用 InnoDB table_rows 估算",
+        "readonly": "全程只读（未导入/建删表/清备份）；凭据未打印未落盘",
+        "cross_check": "独立聚合对账（值包含检查，标量归一化）；M01/M02/M05/M06b 全部一致"
+      },
+      "limitations_summary": [
+        "单库单次快照（server_time 在案）；结论绑定本轮 hash",
+        "M05 自然日口径忽略时分秒；M03 分母不含无明细订单（均已声明）",
+        "M06a/M06b 本轮数值巧合一致，语义不同不可混用",
+        "geolocation 未建表如实记缺；demo_orders_backup 排除且未读取",
+        "Doris 分层未实施；本注册表非执行接入证明"
+      ]
+    },
+    {
+      "id": "DS-09",
+      "name": "巴西政府投诉公开数据（Consumidor.gov.br 历史数据；活跃 2017=完整版）",
+      "provider": "Ministério da Justiça e Segurança Pública（dados.mj.gov.br CKAN 数据集 reclamacoes-do-consumidor-gov-br）；官方文件原件经 web.archive.org 存档获取（live SSL/502 如实记录，未绕过）",
+      "original_urls": {
+        "dataset": "http://dados.mj.gov.br/dataset/reclamacoes-do-consumidor-gov-br",
+        "files": [],
+        "archive_ts": [
+          "20190912225530(数据集页)",
+          "20190826053657(2017)",
+          "20191018092121(2018H2)",
+          "20190823001739(字典)"
+        ]
+      },
+      "format": "官方 CSV×2（38 列）+ 字典 PDF v2 + 官方页快照×4 + 收据×7；安全派生层 aggregates.json（仅分类聚合）+ 事实卡×4",
+      "version": "官方文件名版本（dadosgovbr---2017 / 20182osemestre / dicionario v2）；SHA256+获取时刻（收据）",
+      "expected_scale_from_research": "调研口径：Consumidor.gov.br 2017/2018 历史 CSV",
+      "verified_scale": {
+        "active_2017_full_year": {
+          "file": "files/consumidor_2017_active.csv",
+          "bytes": 246706792,
+          "rows_complete": 524499,
+          "date_range": "2017-01-01..2017-12-31 全 12 月连续",
+          "date_invalid": 0,
+          "fragment_rows": 0,
+          "cdx_digest_sha1_b32": "RTFU7E5UDBN5PT4BMITVHUBKOA6ABFUZ",
+          "captures_same_digest": [
+            "20220626020952",
+            "20240628163235",
+            "20250404085107"
+          ],
+          "evidence": "本地 sha1-base32 == CDX 摘要逐字匹配"
+        },
+        "2018_h2_unchanged": {
+          "rows": 348544,
+          "dates": "2018-07-01..2018-12-31 完整",
+          "hash_unchanged": true
+        },
+        "excluded_forensic_2017_prefix": {
+          "rows_logical_incl_fragment": 22789,
+          "note": "2019 存档截断前缀；原件/收据/fail 历史保留；不作任何分母"
+        },
+        "columns_actual": 38,
+        "full_year_baseline": "已建（活跃 2017=完整全年）"
+      },
+      "time_range": {
+        "batches": [
+          "2017 全年（活跃）",
+          "2018-H2"
+        ],
+        "retrieved_at": "2026-12-03（收据）"
+      },
+      "geo_range": "巴西全国（Consumidor.gov.br 平台投诉，官方分类口径）",
+      "fields": {
+        "key_dimensions": [
+          "Segmento de Mercado",
+          "Área",
+          "Assunto",
+          "Grupo Problema",
+          "Problema",
+          "UF（Cidade 不复制）",
+          "Respondida/Situação",
+          "Avaliação Reclamação",
+          "Nota do Consumidor",
+          "Tempo Resposta",
+          "Data Abertura..Finalização"
+        ],
+        "non_copy_columns": [
+          "Nome Fantasia（企业名）",
+          "Cidade（下钻地名）"
+        ]
+      },
+      "join_keys": [
+        "关联级别 B/C（行业/地区/期间/官方分类体系参考）；企业名'Olist'若出现不与源九表 order_id 关联；无投诉正文→不建逐案正文案例"
+      ],
+      "coverage": {
+        "aggregates_ref": "data/processed/br_government_complaints/aggregates.json",
+        "key_facts": {
+          "2017_full_top_segmento": "电信 230,369 / 银行金融卡 110,970 / 消费者注册库 70,043",
+          "2017_respondida": "S=479,723 / N=44,776",
+          "2018_h2_top_segmento": "电信 144,175 / 银行金融卡 83,127 / 电子商务 26,334",
+          "respondida_2018_h2": "S=313,375 / N=35,169"
+        },
+        "pii_like_columns": {
+          "consumidor_2017_full": [],
+          "consumidor_2018_h2": []
+        }
+      },
+      "license": {
+        "name": "官方 CKAN 页快照提及 Creative Commons Atribuição（署名）；完整 deed 未在快照提取到 → unknown 如实标注",
+        "conditions_as_labeled": "署名使用；再分发细节未知",
+        "scope_statement": "不杜撰 LGPD blanket 授权或任意全文 RAG 权利；原始下载受控本地核查不上传"
+      },
+      "business_story": "故事线五（客户投诉与服务风险）：政府投诉平台行业/地区/分类基准（2017 两月 + 2018 二半年首批）",
+      "target": "Business_KB 底稿（knowledge/staging/business/br_government_complaints/）+ 安全派生层 data/processed/；未上传 RAGFlow",
+      "verification_date": "2026-12-03 (Asia/Shanghai)",
+      "status": "ready_for_review",
+      "evidence_paths": [
+        "data/external/br_government_complaints/files",
+        "data/external/br_government_complaints/page_snapshots",
+        "data/external/br_government_complaints/receipts",
+        "data/external/br_government_complaints/validation_report.json",
+        "data/processed/br_government_complaints/aggregates.json",
+        "knowledge/staging/business/br_government_complaints/cards",
+        "knowledge/staging/business/br_government_complaints/manifest.json",
+        "docs/data_sources/items/09_government_complaints.md",
+        "scripts/data_collection/09_government_complaints.py"
+      ],
+      "provenance_notes": {
+        "acquired_vs_validated_time": "retrieved_at=2026-12-03T00:20~00:21（收据）；validate-only 00:22:35",
+        "scope_discipline": "官方资源名'2017'实测仅两月——不冒称全年；2018 为官方半年口径",
+        "anonymization": "列名级 PII 扫描（无姓名/CPF/电话/邮箱列）；Nome Fantasia/Cidade 不复制进派生层/卡片；不声称重识别零风险",
+        "integrity_upgrade": "DS-09-review-2 后完整性收尾：CDX 发现 2019 截断前缀为偏置样本 → 实际补取官方后续完整存档（20240628163235 capture，sha1-base32 RTFU7E5U… 对字）；候选→激活两步，请求 ts/服务 capture ts 分列；旧截断原件转 excluded/forensic 未覆写；聚合分母=完整有效投诉记录"
+      },
+      "limitations_summary": [
+        "活跃 2017 经 Wayback 官方存档原件（capture/请求 ts 分列；CDX 摘要对字）；live 未绕过",
+        "旧截断前缀不构成完整期间基准（excluded/forensic 保留披露）",
+        "许可 deed unknown；平台口径≠全市场投诉量；无正文→不建逐案案例；聚合≠真实工单",
+        "与 Olist 九表无共同 order_id，不关联"
+      ]
+    },
+    {
+      "id": "DS-10",
+      "name": "真实业务分析案例库（3 案例，验证 SQL 结果）",
+      "provider": "本项目 MySQL 8.0.40（只读，08 已验证业务表）+ 本地 sqlite 3.41.2 只读内存引擎（输入=DS-01 已批 CSV）",
+      "original_urls": {
+        "note": "非外部数据源；基于 DS-08/DS-01 已批产物与只读 SQL 实测",
+        "case_reports": "docs/analysis_cases/"
+      },
+      "format": "SQL 文件×3 + 结构化结果×3（columns/rows/executed_at/engine/sha256）+ 中文报告×3 + cases_registry + 证据卡×4 + validation_report（清单去重、排除自引用）",
+      "version": "server_time/results 执行时刻快照（00:42）；结论绑定本轮 files_inventory hash",
+      "expected_scale_from_research": "调研口径：≥3 完整可复核真实案例（月度经营/物流履约×评价/商家漏斗覆盖）",
+      "verified_scale": {
+        "cases": 3,
+        "cross_checks_passed": 3,
+        "engines": [
+          "MySQL 8.0.40 只读",
+          "sqlite3 3.41.2 in-memory（非 MySQL/Doris，已明示）"
+        ],
+        "key_values": {
+          "case1_period_compare": "2017-01..08 vs 2018-01..08（同月对齐）",
+          "case1_growth_pct": 141.1,
+          "case3_matched_sellers": 380,
+          "case3_matched_ratio_pct": 45.1
+        }
+      },
+      "time_range": {
+        "case1": "2017-01..2018-08（delivered 月度）",
+        "case2": "2016-10..2018-08 月度（窗口 2018-04..06）",
+        "case3": "DS-01 已批快照",
+        "executed_at": "2026-12-03 00:42"
+      },
+      "geo_range": "Olist 巴西数据集口径",
+      "fields": {
+        "result": [
+          "case",
+          "name",
+          "sql_file",
+          "engine",
+          "executed_at",
+          "columns",
+          "rows",
+          "row_count",
+          "cross(sql/match/note)",
+          "sha256"
+        ]
+      },
+      "join_keys": [
+        "关联级别 B/C：案例结论为口径化分析参考；观察性表述不推因果；政府投诉无 order_id 不当售后工单；Olist 九表键关联仅限 MySQL 实测"
+      ],
+      "coverage": {
+        "case1_period_compare": {
+          "window": "2017-01..08 vs 2018-01..08（同月对齐）",
+          "total_rev_2017": 2993456.13,
+          "total_rev_2018": 7218125.12,
+          "growth_pct": 141.1,
+          "months_compared": 8,
+          "monthly_compare": [
+            {
+              "month": 1,
+              "rev_2017": 111798.36,
+              "rev_2018": 924645.0,
+              "growth_pct": 727.1,
+              "orders_2017": 750,
+              "orders_2018": 7069
+            },
+            {
+              "month": 2,
+              "rev_2017": 234223.4,
+              "rev_2018": 826437.13,
+              "growth_pct": 252.8,
+              "orders_2017": 1653,
+              "orders_2018": 6555
+            },
+            {
+              "month": 3,
+              "rev_2017": 359198.85,
+              "rev_2018": 953356.25,
+              "growth_pct": 165.4,
+              "orders_2017": 2546,
+              "orders_2018": 7003
+            },
+            {
+              "month": 4,
+              "rev_2017": 340669.68,
+              "rev_2018": 973534.09,
+              "growth_pct": 185.8,
+              "orders_2017": 2303,
+              "orders_2018": 6798
+            },
+            {
+              "month": 5,
+              "rev_2017": 489338.25,
+              "rev_2018": 977544.69,
+              "growth_pct": 99.8,
+              "orders_2017": 3546,
+              "orders_2018": 6749
+            },
+            {
+              "month": 6,
+              "rev_2017": 421923.37,
+              "rev_2018": 856077.86,
+              "growth_pct": 102.9,
+              "orders_2017": 3135,
+              "orders_2018": 6099
+            },
+            {
+              "month": 7,
+              "rev_2017": 481604.52,
+              "rev_2018": 867953.46,
+              "growth_pct": 80.2,
+              "orders_2017": 3872,
+              "orders_2018": 6159
+            },
+            {
+              "month": 8,
+              "rev_2017": 554699.7,
+              "rev_2018": 838576.64,
+              "growth_pct": 51.2,
+              "orders_2017": 4193,
+              "orders_2018": 6351
+            }
+          ]
+        },
+        "case2_observational_window": {
+          "window": "2018-04 vs 2018-05（04 项已证卡车罢工期）vs 2018-06",
+          "note": "观察性对比：时间/地域/品类/订单结构差异未控制，SQL 相关性不能推出某笔订单因罢工延迟，更不能推定 Olist 损失=行业损失",
+          "months": {
+            "2018-04": {
+              "ym": "2018-04",
+              "delivered_base": 6752,
+              "late_orders": "297",
+              "avg_score_late": "2.232",
+              "avg_score_ontime": "4.297"
+            },
+            "2018-05": {
+              "ym": "2018-05",
+              "delivered_base": 6722,
+              "late_orders": "437",
+              "avg_score_late": "2.757",
+              "avg_score_ontime": "4.339"
+            },
+            "2018-06": {
+              "ym": "2018-06",
+              "delivered_base": 6072,
+              "late_orders": "71",
+              "avg_score_late": "2.310",
+              "avg_score_ontime": "4.331"
+            }
+          }
+        },
+        "case3_funnel": {
+          "declared": 842,
+          "matched": 380,
+          "matched_ratio_pct": 45.1,
+          "discipline": "分母区分：MQL 8,000（抽样）≠ declared 842 ≠ matched 卖家；只有 matched 卖家可关联订单，不是全部 842 都有订单"
+        }
+      },
+      "license": {
+        "name": "项目自有分析产物（基于已批数据与只读 SQL）",
+        "scope_statement": "十项采集通过≠Doris/Agent 整体上线或 V1.0 验收；Reports_KB/Analysis_KB 待接入标清"
+      },
+      "business_story": "全故事线闭环示例：经营（月度/分期）、履约×评价（观察性）、获客漏斗（分母纪律）",
+      "target": "data/derived/verified_analysis_cases/ + docs/analysis_cases/ + knowledge/staging/reports/verified_analysis_cases/",
+      "verification_date": "2026-12-03 (Asia/Shanghai)",
+      "status": "ready_for_review",
+      "evidence_paths": [
+        "data/derived/verified_analysis_cases/sql",
+        "data/derived/verified_analysis_cases/results",
+        "data/derived/verified_analysis_cases/validation_report.json",
+        "docs/analysis_cases",
+        "knowledge/staging/reports/verified_analysis_cases/cases_registry.json",
+        "knowledge/staging/reports/verified_analysis_cases/cards",
+        "docs/data_sources/items/10_analysis_cases.md",
+        "scripts/data_collection/10_analysis_cases.py"
+      ],
+      "provenance_notes": {
+        "readonly": "全程只读（MySQL SELECT + sqlite 内存）；未写库/未删旧库/未部署 Doris；凭据零暴露",
+        "traceability": "报告数字逐项对应 results 单元（hash 在案）；对账=独立聚合交叉验证（3/3 通过）",
+        "08_note_handoff": "新清单去重并排除自身 hash（08 非阻断备注衔接）；不依赖 08 的 source_tables 空字段"
+      },
+      "limitations_summary": [
+        "观察性表述：SQL 相关性不推因果（04 罢工窗口仅背景）",
+        "无成本/曝光/退款字段→不做利润/ROI/退款率",
+        "case3 存在性计数；订单关联深度分析需另行只读查询；MQL 为抽样",
+        "代表评分与全记录评分口径分开；分母纪律已声明",
+        "十项采集通过≠整体上线验收"
+      ]
+    }
+  ],
+  "initial_revision_note": "DS-01-review-1 退修后修订：R1 观察窗口三口径分列；R2 validate-only 恢复来源证据；R3 许可记录不含用途保证；R4 删除无依据调研误引；R5 签名参数脱敏；R6 官方匿名 metadata API 证据；R7 反向覆盖显式化。",
+  "last_reconciled_at": "2026-12-03T01:10:00+08:00",
+  "approval_summary": {
+    "approved_count": 10,
+    "total_count": 10,
+    "authority": "独立子Agent审批JSON；root仅汇总，不代替独立真实性核验",
+    "items": [
+      {
+        "item_id": "DS-01",
+        "verdict": "pass",
+        "review_id": "DS-01-review-3",
+        "json": "docs/data_sources/reviews/01_marketing_funnel_review.json",
+        "markdown": "docs/data_sources/reviews/01_marketing_funnel_review.md",
+        "review_json_sha256": "2ade88116e0a723a624579b77186e0ccc4be56baf67c229a5368b7c8cda0042d",
+        "review_markdown_sha256": "11a876bf6819df81f3f8845197fc98f0e113d6fb8538046efd62e2631c013eb2"
+      },
+      {
+        "item_id": "DS-02",
+        "verdict": "pass",
+        "review_id": "DS-02-review-2",
+        "json": "docs/data_sources/reviews/02_reviews_review.json",
+        "markdown": "docs/data_sources/reviews/02_reviews_review.md",
+        "review_json_sha256": "a8bb28b452b80469e11cf975d796bb17f5312701c0450a402f5919340071e1e7",
+        "review_markdown_sha256": "b4aa226e76b686a1e899dfcde76935d1d683aafa4fd3e2ac787f6f2a69baca8e"
+      },
+      {
+        "item_id": "DS-03",
+        "verdict": "pass",
+        "review_id": "DS-03-review-2",
+        "json": "docs/data_sources/reviews/03_help_center_review.json",
+        "markdown": "docs/data_sources/reviews/03_help_center_review.md",
+        "review_json_sha256": "8800cf417e86e72e9c223cd139348d90b8b5a4967d649b0ae7b55aa86e8118d2",
+        "review_markdown_sha256": "2b2908c4c2085c05389e53776f6ce4cb7a00afe33cf33c1c70bf66a23f5c5a6c"
+      },
+      {
+        "item_id": "DS-04",
+        "verdict": "pass",
+        "review_id": "DS-04-review-3",
+        "json": "docs/data_sources/reviews/04_truck_strike_review.json",
+        "markdown": "docs/data_sources/reviews/04_truck_strike_review.md",
+        "review_json_sha256": "477fbe4fb0fe75938b80e9c8dd7f8353d0edc35fec2aa07b6bedc3c50ee16b0c",
+        "review_markdown_sha256": "fd1565c0c66fdcc0605e93f54928a93219bde11fa72d193a49023445cb31469b"
+      },
+      {
+        "item_id": "DS-05",
+        "verdict": "pass",
+        "review_id": "DS-05-review-2",
+        "json": "docs/data_sources/reviews/05_webshoppers_review.json",
+        "markdown": "docs/data_sources/reviews/05_webshoppers_review.md",
+        "review_json_sha256": "c1c249f03ade09e5e74d8ce5117f652a43e9dd4fd200265bbb1cfb1a43d26b28",
+        "review_markdown_sha256": "69cff215bddfa49e89d66fa79069331da8abfbee1dc8e51c11d1cbab97a56a89"
+      },
+      {
+        "item_id": "DS-06",
+        "verdict": "pass",
+        "review_id": "DS-06-review-4",
+        "json": "docs/data_sources/reviews/06_consumer_law_review.json",
+        "markdown": "docs/data_sources/reviews/06_consumer_law_review.md",
+        "review_json_sha256": "6f32a134f84922864ef62353d0d0de491cf31aa10d82f6773deab3e9e0a7b9a2",
+        "review_markdown_sha256": "58a82586c89303aeb9d0576371236977d90d8e53a717810dad0659369c8e808b"
+      },
+      {
+        "item_id": "DS-07",
+        "verdict": "pass",
+        "review_id": "DS-07-review-4",
+        "json": "docs/data_sources/reviews/07_tic_domicilios_review.json",
+        "markdown": "docs/data_sources/reviews/07_tic_domicilios_review.md",
+        "review_json_sha256": "a147bb94a9a137feb168531f72476823c99d5df06a65232550196c42b5b02b6f",
+        "review_markdown_sha256": "96c2c66885671b3abd78260c4e999365ab7dfda4321c168fd9242ef16bf6277b"
+      },
+      {
+        "item_id": "DS-08",
+        "verdict": "pass",
+        "review_id": "DS-08-review-1",
+        "json": "docs/data_sources/reviews/08_schema_metrics_review.json",
+        "markdown": "docs/data_sources/reviews/08_schema_metrics_review.md",
+        "review_json_sha256": "3431abef490ec2750fbe306afe4d09a785fe78e57350feb8d33c76fca3b47751",
+        "review_markdown_sha256": "a1804deb3ce49285920a995a72365de75659cb5c937c717203e014c040cd1098"
+      },
+      {
+        "item_id": "DS-09",
+        "verdict": "pass",
+        "review_id": "DS-09-review-3",
+        "json": "docs/data_sources/reviews/09_government_complaints_review.json",
+        "markdown": "docs/data_sources/reviews/09_government_complaints_review.md",
+        "review_json_sha256": "8a4b88981b14fa2730c032ea7c130eaf1ef2757140ee4535dbe30035c9c78929",
+        "review_markdown_sha256": "38614d63a376355d3a1d65ce0183d02d93e0c681a21aacfe9843e575e279fc73"
+      },
+      {
+        "item_id": "DS-10",
+        "verdict": "pass",
+        "review_id": "DS-10-review-1",
+        "json": "docs/data_sources/reviews/10_analysis_cases_review.json",
+        "markdown": "docs/data_sources/reviews/10_analysis_cases_review.md",
+        "review_json_sha256": "2b44d0d0016957653c4191ef131c5a831f5fa8651a7196bdaf378ce1b62d7d34",
+        "review_markdown_sha256": "ae24d637ad19922dd90860641ae1f5af583c73c3a4d604b5ced18faa5de307a5"
+      }
+    ]
+  },
+  "implementation_boundary": {
+    "warehouse_target": "Apache Doris",
+    "actual_sql_validation": "MySQL 8.0.40 / deep_search；案例3另用本地SQLite",
+    "doris_implemented": false,
+    "agent_end_to_end_accepted": false,
+    "ragflow_latest_ds04_metadata_sync": "pending；本地FTS新版已验证，旧RAGFlow索引与新版语料区别见DS04审批",
+    "known_nonblocking_notes": "各项reviews保留；DS08清单自引用旧hash/重复条目等不据此宣称全部条目一致，政府投诉许可完整deed仍unknown。"
+  }
+}

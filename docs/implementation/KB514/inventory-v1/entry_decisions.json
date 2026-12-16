@@ -1,0 +1,702 @@
+[
+ {
+  "entry_id": "schema:d07:ads_v_category_monthly_d07",
+  "disposition": "REGENERATE",
+  "reason_codes": [
+   "DEF_SHA_STALE",
+   "VIEW_REGENERATED_ON_SWITCH"
+  ],
+  "reason": "DV-04 切换时按模板重渲染 {TARGET_DB}→候选库，commerce_dw 视图定义必变；正文第4行钉死的定义 SHA 0c9dbb78… 在 514 下失真。6 列与 DV-02 M11 对账 SELECT 列一致。",
+  "objects": [
+   "V:ads_v_category_monthly_d07:regenerate_d07"
+  ],
+  "equivalence": [
+   "E_M11M"
+  ],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [
+   "定义 SHA：0c9dbb78…（b1bc 视图定义）"
+  ],
+  "defects": [],
+  "conditions": [
+   "激活后以 SHOW CREATE VIEW 实算定义 SHA 重建；激活前只有未执行的 DV-04 计划定义，不得沿用旧 SHA",
+   "新定义 SHA 取激活后 SHOW CREATE VIEW 回显并标注形态；演练 journal 的 plan 定义 SHA 仅作预核对"
+  ]
+ },
+ {
+  "entry_id": "schema:d07:ads_v_category_ranking",
+  "disposition": "REGENERATE",
+  "reason_codes": [
+   "DEF_SHA_STALE",
+   "VIEW_REPOINTED"
+  ],
+  "reason": "定义物理引用改向候选库→定义 SHA 6be58482… 失真；M11 排名 74 行对账相等。",
+  "objects": [
+   "V:ads_v_category_ranking:rewrite_direct"
+  ],
+  "equivalence": [
+   "E_M11R"
+  ],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [
+   "定义 SHA：6be58482…"
+  ],
+  "defects": [],
+  "conditions": [
+   "激活后实算定义 SHA",
+   "新定义 SHA 取激活后 SHOW CREATE VIEW 回显并标注形态；演练 journal 的 plan 定义 SHA 仅作预核对"
+  ]
+ },
+ {
+  "entry_id": "schema:d07:ads_v_sales_overview",
+  "disposition": "REUSE_EXACT",
+  "reason_codes": [
+   "FOLLOW_VIEW_DEFINITION_UNCHANGED",
+   "ROWS_EQUAL"
+  ],
+  "reason": "DV-04 follow 类：计划定义=live 原文（演练 journal plan sha 4cf23552…，definition_changes=false），8 输出列不变；M04 由候选月汇总复算原始精度与 2dp 差异 0。注意：正文定义 SHA b51c9a51… 是 D06 执行 DDL 文本形态(856B)，与 SHOW CREATE 回显(含 AS 自别名,931B)不可直接比对。",
+  "objects": [
+   "V:ads_v_sales_overview:follow",
+   "V:dws_sales_monthly:rewrite_direct"
+  ],
+  "equivalence": [
+   "E_M04",
+   "E_DWS23"
+  ],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [
+   "定义 SHA：b51c9a51…"
+  ],
+  "defects": [],
+  "conditions": [
+   "发布前实算：切换后 SHOW CREATE VIEW 原文(LF) sha 仍= 4cf23552…（或经 etl/d06_release._def_body 归一与切换前相等）；不等则改 REGENERATE",
+   "仅在 DV-04 激活后才对 514 生效"
+  ]
+ },
+ {
+  "entry_id": "schema:d07:dws_logistics_monthly",
+  "disposition": "REGENERATE",
+  "reason_codes": [
+   "DEF_SHA_STALE",
+   "VIEW_REPOINTED"
+  ],
+  "reason": "重指向→定义 SHA 0cd63fe7… 失真；23 月行逐行相等。",
+  "objects": [
+   "V:dws_logistics_monthly:rewrite_direct",
+   "T:dws_logistics_monthly_v1"
+  ],
+  "equivalence": [
+   "E_LOG23"
+  ],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [
+   "定义 SHA：0cd63fe7…"
+  ],
+  "defects": [],
+  "conditions": [
+   "激活后实算定义 SHA",
+   "新定义 SHA 取激活后 SHOW CREATE VIEW 回显并标注形态；演练 journal 的 plan 定义 SHA 仅作预核对"
+  ]
+ },
+ {
+  "entry_id": "schema:d07:dws_sales_monthly",
+  "disposition": "REGENERATE",
+  "reason_codes": [
+   "DEF_SHA_STALE",
+   "VIEW_REPOINTED"
+  ],
+  "reason": "重指向→定义 SHA 058aa8ce… 失真；23 月行逐行相等。",
+  "objects": [
+   "V:dws_sales_monthly:rewrite_direct",
+   "T:dws_sales_monthly_v1"
+  ],
+  "equivalence": [
+   "E_DWS23"
+  ],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [
+   "定义 SHA：058aa8ce…"
+  ],
+  "defects": [],
+  "conditions": [
+   "激活后实算定义 SHA",
+   "新定义 SHA 取激活后 SHOW CREATE VIEW 回显并标注形态；演练 journal 的 plan 定义 SHA 仅作预核对"
+  ]
+ },
+ {
+  "entry_id": "schema:d07:v_order_logistics",
+  "disposition": "REGENERATE",
+  "reason_codes": [
+   "DEF_SHA_STALE",
+   "VIEW_REPOINTED",
+   "EQUIVALENCE_NOT_EVIDENCED"
+  ],
+  "reason": "重指向→定义 SHA d747795d… 失真；DV-02 十项对账与 DV-04 verify_metrics 均不含 v_order_logistics 行级/计数核验→514 等价无已批证据。",
+  "objects": [
+   "V:v_order_logistics:rewrite_direct"
+  ],
+  "equivalence": [],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [
+   "定义 SHA：d747795d…"
+  ],
+  "defects": [],
+  "conditions": [
+   "先补只读行级对账（行数+逐行）再写等价声明",
+   "新定义 SHA 取激活后 SHOW CREATE VIEW 回显并标注形态；演练 journal 的 plan 定义 SHA 仅作预核对"
+  ]
+ },
+ {
+  "entry_id": "schema:m4:m4_v_category_member",
+  "disposition": "REGENERATE",
+  "reason_codes": [
+   "DEF_SHA_STALE",
+   "VIEW_REPOINTED",
+   "EQUIVALENCE_NOT_EVIDENCED"
+  ],
+  "reason": "主库视图重指向→定义 SHA 4fc0c65d… 失真；候选库另有独立视图（services/sql/cand/m4_category_member.sql）；多类别 EXISTS 去重路径不在十项对账内。",
+  "objects": [
+   "V:m4_v_category_member:rewrite_m4",
+   "C:m4_v_category_member"
+  ],
+  "equivalence": [],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [
+   "定义 SHA：4fc0c65d…"
+  ],
+  "defects": [],
+  "conditions": [
+   "激活后实算定义 SHA",
+   "补 EXISTS 去重路径对账",
+   "新定义 SHA 取激活后 SHOW CREATE VIEW 回显并标注形态；演练 journal 的 plan 定义 SHA 仅作预核对"
+  ]
+ },
+ {
+  "entry_id": "schema:m4:m4_v_order_scope",
+  "disposition": "REGENERATE",
+  "reason_codes": [
+   "DEF_SHA_STALE",
+   "VIEW_REPOINTED",
+   "DIAG_ALIAS_REBOUND"
+  ],
+  "reason": "定义 SHA 7b1a62dd… 失真（重指向+诊断别名 rep_review_score_dwd_max 换绑候选 rep_review_score_max）；17 输出列名按计划不变，但须激活后实算核验。",
+  "objects": [
+   "V:m4_v_order_scope:rewrite_m4",
+   "C:m4_v_order_scope"
+  ],
+  "equivalence": [
+   "E_M13S",
+   "E_M16G",
+   "E_M16M",
+   "E_M16DV",
+   "E_M15G"
+  ],
+  "index_bound": false,
+  "rep113": "v2max",
+  "embedded_facts": [
+   "定义 SHA：7b1a62dd…"
+  ],
+  "defects": [],
+  "conditions": [
+   "激活后实算定义 SHA 与列清单",
+   "新定义 SHA 取激活后 SHOW CREATE VIEW 回显并标注形态；演练 journal 的 plan 定义 SHA 仅作预核对"
+  ]
+ },
+ {
+  "entry_id": "schema:m4:m4_v_review_evidence",
+  "disposition": "REGENERATE",
+  "reason_codes": [
+   "DEF_SHA_STALE",
+   "VIEW_REPOINTED",
+   "INDEX_PIN_B1BC"
+  ],
+  "reason": "主库视图重指向（主库元数据表引用保留）→定义 SHA 2ad1353e… 失真；index_* 列来自主库 operator 表（800 行，钉 b80e9cc0/b1bc）；候选库自身视图因无元数据表 index_ready=0。",
+  "objects": [
+   "V:m4_v_review_evidence:rewrite_m4",
+   "C:m4_v_review_evidence",
+   "M:m4_review_index_map",
+   "M:m4_review_sanitized_text"
+  ],
+  "equivalence": [],
+  "index_bound": true,
+  "rep113": "none",
+  "embedded_facts": [
+   "定义 SHA：2ad1353e…"
+  ],
+  "defects": [],
+  "conditions": [
+   "激活后实算定义 SHA；就绪事实走切换后主库视图只读观测",
+   "新定义 SHA 取激活后 SHOW CREATE VIEW 回显并标注形态；演练 journal 的 plan 定义 SHA 仅作预核对"
+  ]
+ },
+ {
+  "entry_id": "schema:m4:m4_v_review_evidence_v2",
+  "disposition": "LEGACY_ONLY",
+  "reason_codes": [
+   "NOT_IN_CANDIDATE_DB",
+   "NOT_IN_DV04_SWITCH_SET",
+   "TEMPLATE_REQUIRES_REINSTALL",
+   "INDEX_PIN_B1BC"
+  ],
+  "reason": "候选库无此视图；DV-04 九视图切换集不含它→切换后 FROM {TARGET_DB}.dwd_fact_review 仍指旧物理库，违背其模板注释“数据版本变化须重装(fail-closed)”；文本/版本列来自钉死 b1bc 索引的 operator 表。只能作旧索引版遗留对象标注，不得当 514 对象。",
+  "objects": [
+   "V:m4_v_review_evidence_v2:not_in_dv04_switch_set",
+   "M:m4_review_index_map",
+   "M:m4_review_sanitized_text"
+  ],
+  "equivalence": [],
+  "index_bound": true,
+  "rep113": "none",
+  "embedded_facts": [
+   "定义 SHA：5b11c1d2…（主库现装定义，未切换）"
+  ],
+  "defects": [],
+  "conditions": [
+   "若 514 知识面要求 514 一致的 v2 证据视图→该对象不存在=BLOCKED，需 DV-04 扩切换集"
+  ]
+ },
+ {
+  "entry_id": "schema:m4:m4_review_index_map",
+  "disposition": "LEGACY_ONLY",
+  "reason_codes": [
+   "OPERATOR_META_MAIN_DB",
+   "NOT_IN_CANDIDATE_DB",
+   "INDEX_PIN_B1BC",
+   "DEFECT_LITERAL_NONE"
+  ],
+  "reason": "operator 元数据表仅在主库 commerce_dw，候选库无；800 行=已钉索引版（index_version b80e9cc0…/data_version b1bc…/dataset 162c16d3…）；DV-04 不改其内容，仅派生新 index_version 指针。属检索索引身份，不随统计 DV 变。",
+  "objects": [
+   "M:m4_review_index_map"
+  ],
+  "equivalence": [],
+  "index_bound": true,
+  "rep113": "none",
+  "embedded_facts": [],
+  "defects": [
+   "正文第4行“定义 SHA：None”（注册表 definition_sha256=null 被字符串化）"
+  ],
+  "conditions": [
+   "只可带 index_version 钉住标注复用；建议重建以修 None 缺陷"
+  ]
+ },
+ {
+  "entry_id": "schema:m4:m4_review_sanitized_text",
+  "disposition": "LEGACY_ONLY",
+  "reason_codes": [
+   "OPERATOR_META_MAIN_DB",
+   "NOT_IN_CANDIDATE_DB",
+   "INDEX_PIN_B1BC",
+   "DEFECT_LITERAL_NONE"
+  ],
+  "reason": "同 m4_review_index_map：主库 operator 元数据表、800 行、已钉 b1bc 索引版；DV-04 不切换。",
+  "objects": [
+   "M:m4_review_sanitized_text"
+  ],
+  "equivalence": [],
+  "index_bound": true,
+  "rep113": "none",
+  "embedded_facts": [],
+  "defects": [
+   "正文第4行“定义 SHA：None”"
+  ],
+  "conditions": [
+   "只可带 index_version 钉住标注复用；建议重建以修 None 缺陷"
+  ]
+ },
+ {
+  "entry_id": "metric:d07:m01_goods_revenue_delivered_brl",
+  "disposition": "REUSE_EXACT",
+  "reason_codes": [
+   "CALIBER_TEXT_ONLY",
+   "ROWS_EQUAL"
+  ],
+  "reason": "正文=口径+列映射，无时点数值；端点为 commerce_dw 视图（切换后读候选 dws_sales_monthly_v1）；23 月行逐行相等。",
+  "objects": [
+   "V:dws_sales_monthly:rewrite_direct",
+   "V:ads_v_sales_overview:follow"
+  ],
+  "equivalence": [
+   "E_DWS23",
+   "E_M04"
+  ],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [],
+  "defects": [],
+  "conditions": [
+   "端点视图激活后才对 514 生效；激活前仍读 b1bc"
+  ]
+ },
+ {
+  "entry_id": "metric:d07:m01_monthly_goods_revenue_delivered_brl",
+  "disposition": "REUSE_EXACT",
+  "reason_codes": [
+   "CALIBER_TEXT_ONLY",
+   "ROWS_EQUAL"
+  ],
+  "reason": "正文=月度变体口径+列映射，无时点数值；23 月行逐行相等。",
+  "objects": [
+   "V:dws_sales_monthly:rewrite_direct"
+  ],
+  "equivalence": [
+   "E_DWS23"
+  ],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [],
+  "defects": [],
+  "conditions": [
+   "端点视图激活后才对 514 生效"
+  ]
+ },
+ {
+  "entry_id": "metric:d07:m02_valid_delivered_orders",
+  "disposition": "REGENERATE",
+  "reason_codes": [
+   "EMBEDDED_COUNTS_UNVERIFIED_514"
+  ],
+  "reason": "M02 主值 23 月行相等（SUM(orders)=96,478 两侧一致），但排除说明内嵌的 775/0 计数不在任何已批 514 对账内→原样复用=给未核验旧数值贴 514 标签。",
+  "objects": [
+   "V:dws_sales_monthly:rewrite_direct"
+  ],
+  "equivalence": [
+   "E_DWS23"
+  ],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [
+   "排除：orders_without_items 全状态=775，其中 delivered=0（b1bc 时点计数）"
+  ],
+  "defects": [],
+  "conditions": [
+   "514 只读复核 775/0 后保留，否则删数值只留口径"
+  ]
+ },
+ {
+  "entry_id": "metric:d07:m04_avg_order_value_delivered_brl",
+  "disposition": "REUSE_EXACT",
+  "reason_codes": [
+   "CALIBER_TEXT_ONLY",
+   "ROWS_EQUAL"
+  ],
+  "reason": "正文=M01/M02 比值口径，无时点数值；M04 复算相等。",
+  "objects": [
+   "V:ads_v_sales_overview:follow"
+  ],
+  "equivalence": [
+   "E_M04"
+  ],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [],
+  "defects": [],
+  "conditions": [
+   "端点视图激活后才对 514 生效"
+  ]
+ },
+ {
+  "entry_id": "metric:d07:m10_sales_mom_pct_goods_revenue",
+  "disposition": "REUSE_EXACT",
+  "reason_codes": [
+   "CALIBER_TEXT_ONLY",
+   "ROWS_EQUAL"
+  ],
+  "reason": "正文=环比口径与可比性规则，无时点数值；ym/revenue/orders/coverage_status/comparable/mom_pct/policy_version 7 列 23 行相等。",
+  "objects": [
+   "V:dws_sales_monthly:rewrite_direct"
+  ],
+  "equivalence": [
+   "E_DWS23"
+  ],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [],
+  "defects": [],
+  "conditions": [
+   "端点视图激活后才对 514 生效"
+  ]
+ },
+ {
+  "entry_id": "metric:d07:m11_category_sales_contribution",
+  "disposition": "REUSE_EXACT",
+  "reason_codes": [
+   "CALIBER_TEXT_ONLY",
+   "ROWS_EQUAL",
+   "EMBEDDED_FACTS_VERIFIED"
+  ],
+  "reason": "1,273 月×品类行金额/月分母/份额/translated_flag 差异 0；“未译 2 类”在候选对账行成立（flag=0 的 distinct category 恰 2）。",
+  "objects": [
+   "V:ads_v_category_monthly_d07:regenerate_d07",
+   "T:bridge_order_category",
+   "T:dim_category"
+  ],
+  "equivalence": [
+   "E_M11M"
+  ],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [
+   "未译 2 类（pc_gamer / portateis_cozinha_e_preparadores_de_alimentos）"
+  ],
+  "defects": [],
+  "conditions": [
+   "端点为 regenerate 类视图，激活后才具 514 语义"
+  ]
+ },
+ {
+  "entry_id": "metric:d07:m13_delivery_late_rate_naturaldays",
+  "disposition": "REUSE_EXACT",
+  "reason_codes": [
+   "CALIBER_TEXT_ONLY",
+   "ROWS_EQUAL"
+  ],
+  "reason": "正文=自然日超时口径与排除规则，无时点数值；23 月行相等，M13 合格群拆分相等。",
+  "objects": [
+   "V:dws_logistics_monthly:rewrite_direct",
+   "T:dws_logistics_monthly_v1"
+  ],
+  "equivalence": [
+   "E_LOG23",
+   "E_M13S"
+  ],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [],
+  "defects": [],
+  "conditions": [
+   "端点视图激活后才对 514 生效"
+  ]
+ },
+ {
+  "entry_id": "metric:m4:m16_order_bad_review_rate",
+  "disposition": "REUSE_EXACT",
+  "reason_codes": [
+   "RULES_TEXT_ONLY",
+   "ROWS_EQUAL"
+  ],
+  "reason": "正文=口径/cohort 规则/禁令，无时点数值；全局、逐月、delivered_valid 三层 cohort 计数对账相等。",
+  "objects": [
+   "V:m4_v_order_scope:rewrite_m4",
+   "V:m4_v_category_member:rewrite_m4"
+  ],
+  "equivalence": [
+   "E_M16G",
+   "E_M16M",
+   "E_M16DV"
+  ],
+  "index_bound": false,
+  "rep113": "diag",
+  "embedded_facts": [],
+  "defects": [],
+  "conditions": [
+   "端点视图激活后才对 514 生效"
+  ]
+ },
+ {
+  "entry_id": "metric:m4:m13_delivery_late_rate_naturaldays",
+  "disposition": "REGENERATE",
+  "reason_codes": [
+   "DEFECT_LITERAL_NONE"
+  ],
+  "reason": "M4 注册表 definition=null（继承 base）被渲染成字面“None”；应继承 commerce_metrics_v1.json 的 m13 定义或指向 metric:d07:m13。",
+  "objects": [
+   "V:m4_v_order_scope:rewrite_m4"
+  ],
+  "equivalence": [
+   "E_M13S",
+   "E_LOG23"
+  ],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [],
+  "defects": [
+   "正文第1行“定义：None”"
+  ],
+  "conditions": [
+   "重建时按 base 合同继承定义"
+  ]
+ },
+ {
+  "entry_id": "metric:m4:m15_avg_representative_review_score",
+  "disposition": "REGENERATE",
+  "reason_codes": [
+   "DEFECT_LITERAL_NONE"
+  ],
+  "reason": "同上渲染缺陷；base 合同 m15_order_avg_representative_score 有真实定义可继承。M15 均值 4.086386… 两侧一致。",
+  "objects": [
+   "V:m4_v_order_scope:rewrite_m4"
+  ],
+  "equivalence": [
+   "E_M15G"
+  ],
+  "index_bound": false,
+  "rep113": "diag",
+  "embedded_facts": [],
+  "defects": [
+   "正文第1行“定义：None”"
+  ],
+  "conditions": [
+   "重建时按 base 合同继承定义"
+  ]
+ },
+ {
+  "entry_id": "metric:m4:m4_review_evidence_readiness",
+  "disposition": "REGENERATE",
+  "reason_codes": [
+   "EMBEDDED_POINTER_FACTS_STALE",
+   "INDEX_PIN_B1BC",
+   "OBSERVATION_TIME_BOUND"
+  ],
+  "reason": "正文钉死 M4 index_pointer 的 seq/version/文件 SHA 与一次性只读观测时间；DV-04 派生后 pointer seq=3、index_version=132d8670…、文件 SHA 变→全部失真。其自身禁令要求“以 pointer+实时只读观测为准”，静态 KB 文本不应内嵌时点指针事实。",
+  "objects": [
+   "V:m4_v_review_evidence:rewrite_m4",
+   "M:m4_review_index_map",
+   "M:m4_review_sanitized_text",
+   "F:knowledge/generated/m4/release/index_pointer.json"
+  ],
+  "equivalence": [],
+  "index_bound": true,
+  "rep113": "none",
+  "embedded_facts": [
+   "release_seq=2",
+   "index_version=b80e9cc0…",
+   "index_pointer.json sha256=1dd2efcd…",
+   "observed_at=2026-12-04T19:49:01Z：index_ready=1→800"
+  ],
+  "defects": [],
+  "conditions": [
+   "改引用式（按 index_version 钉住）或每次 index 发布重建；构建期须真实只读观测（候选库自身视图 index_ready=0，须走切换后主库视图）"
+  ]
+ },
+ {
+  "entry_id": "method:m16_cohort_caliber",
+  "disposition": "REUSE_EXACT",
+  "reason_codes": [
+   "RULES_TEXT_ONLY",
+   "EMBEDDED_FACTS_VERIFIED"
+  ],
+  "reason": "方法规则+两个可核常量在 514 证据下成立：missing_delivered=96,478−96,470=8；契约源文件未变。",
+  "objects": [
+   "V:m4_v_order_scope:rewrite_m4",
+   "F:config/metrics/commerce_metrics_m4_v1.json"
+  ],
+  "equivalence": [
+   "E_M16DV",
+   "E_M13S"
+  ],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [
+   "missing_delivered=8 边界",
+   "契约源 sha=0615401ab2a37145…"
+  ],
+  "defects": [],
+  "conditions": [
+   "源文件被 DV-04 重绑 data_version 时 source SHA 会变，须重记"
+  ]
+ },
+ {
+  "entry_id": "method:m15_representative_rule",
+  "disposition": "REUSE_EXACT",
+  "reason_codes": [
+   "RULES_TEXT_ONLY"
+  ],
+  "reason": "纯规则文本；源 monthly_analysis.py 受 645 保护未变。",
+  "objects": [
+   "V:m4_v_order_scope:rewrite_m4",
+   "F:services/monthly_analysis.py"
+  ],
+  "equivalence": [],
+  "index_bound": false,
+  "rep113": "v2max",
+  "embedded_facts": [],
+  "defects": [],
+  "conditions": [
+   "无"
+  ]
+ },
+ {
+  "entry_id": "method:candidate_indexed_scope",
+  "disposition": "REUSE_EXACT",
+  "reason_codes": [
+   "RULES_TEXT_ONLY",
+   "INDEX_PIN"
+  ],
+  "reason": "“≤800”属已钉索引版分母（index_map_rows=800），不随统计 DV 变；检索覆盖与统计 cohort 分离纪律在 514 下不变。",
+  "objects": [
+   "V:m4_v_review_evidence:rewrite_m4",
+   "M:m4_review_index_map",
+   "F:services/m4_query_filters.py"
+  ],
+  "equivalence": [],
+  "index_bound": true,
+  "rep113": "none",
+  "embedded_facts": [
+   "≤800 已索引切片"
+  ],
+  "defects": [],
+  "conditions": [
+   "800 必须继续从 pointer 读取而非内嵌"
+  ]
+ },
+ {
+  "entry_id": "method:monthly_catalog_boundary",
+  "disposition": "REGENERATE",
+  "reason_codes": [
+   "EMBEDDED_COUNTS_PARTLY_UNVERIFIED"
+  ],
+  "reason": "三个粒度计数中 m02=96,478、m13 base=96,470 在候选对账成立；v_order_logistics=96,476 无任何已批 514 证据→不能原样贴 514 标签。",
+  "objects": [
+   "V:dws_sales_monthly:rewrite_direct",
+   "V:v_order_logistics:rewrite_direct",
+   "V:dws_logistics_monthly:rewrite_direct",
+   "F:services/monthly_analysis.py"
+  ],
+  "equivalence": [
+   "E_DWS23",
+   "E_LOG23",
+   "E_M13S"
+  ],
+  "index_bound": false,
+  "rep113": "none",
+  "embedded_facts": [
+   "m02=96478（已核）",
+   "m13 base=96470（已核）",
+   "v_order_logistics=96476（514 未核）"
+  ],
+  "defects": [],
+  "conditions": [
+   "只读复核 COUNT(v_order_logistics) 或移除该数值"
+  ]
+ },
+ {
+  "entry_id": "method:kb_scope_and_limits",
+  "disposition": "REGENERATE",
+  "reason_codes": [
+   "SCOPE_STATEMENT_STALE",
+   "EMBEDDED_POINTER_FACTS_STALE"
+  ],
+  "reason": "KB 范围声明与 M4 pointer 事实均为构建时点：514 KB 增补指标后计数必变；DV-04 派生后 pointer seq/version 必变。",
+  "objects": [
+   "F:knowledge/generated/m4/release/index_pointer.json"
+  ],
+  "equivalence": [],
+  "index_bound": true,
+  "rep113": "none",
+  "embedded_facts": [
+   "Schema（12）/核心 Metrics（11）/最小物流方法（5）",
+   "release_seq=2，800 docs/800 chunks，index_version=b80e9cc0…"
+  ],
+  "defects": [],
+  "conditions": [
+   "计数由 manifest 构建期派生；index 事实改引用式"
+  ]
+ }
+]

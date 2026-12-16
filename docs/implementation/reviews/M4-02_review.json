@@ -1,0 +1,554 @@
+{
+ "item_id": "M4-02",
+ "review_id": "M4-02-review-2",
+ "verdict": "pass",
+ "verdict_meaning": "pass = M4-02 当前版本（execution_report.json SHA256=bbf46af106c2138bc41d1b3e6aa13194503fef713158c316b04aa472b0d440ec，report_version=2）在其阶段范围内（口径契约、受控只读投影、只读权限、空 schema/元数据空间、读客户端）通过。第 1 轮唯一阻断 B-01 已由审批者独立以真实 M4 账户复算证实修复：当前 m4_m13_global.sql 实测 base=96470、delivered_total=96478、missing_delivered=8、missing_estimated=0、time_anomaly=0，与冻结独立源 C03 exclusions 完全一致，且 96478=96470+8+0+0 自洽；crosscheck 的 C11 已把三列与自洽式升级为硬断言，18/18 全通过（oracle 未改、仍为冻结三件）。第 1 轮 NB-01 已用生产者保留的非空 fixture（m4_probe_dml_dup / m4_probe_dml_uniq，各 1 行唯一 nonce sentinel；不入应用白名单、非业务数据）由审批者独立复验：应用层 sql_guard 全拒、DB 仅授 3 视图 SELECT_PRIV、引擎层对非空行 DELETE/INSERT/UPDATE 均 denied（errno 1105 LOAD command denied），仅 WHERE 1=0 no-op 被接受且 rows_affected=0，operator 前后快照逐行一致（0 真实行变化）——三层语义已按实测分列，不再称引擎 DML 全拒。本 pass 不表示：G4/索引/Recall/综合评论结论已完成（未实施、未冒称）；不表示 DW-REP-SCORE-001（D6 事实列 rep_review_score=MAX(review_score)）仓内已修复——仓内 MAX 字段仍在原处，M4 仅为口径正确绕过；不表示 96476/96478 诊断粒度或全评价均值可作分母；不表示 M4-03 装载已获授权。环境说明：本轮数据库侧实测由本审批会话在中断前完成（11:43-11:45，真实 M4 账户 + operator 只读快照；产物在隔离 Temp 并逐件计哈希）；主机重启后 Doris 当前不可用（9030/8030 均 ECONNREFUSED，MCP DB 工具同样拒绝），故恢复后未重复数据库探针，文件侧全部改为字节级实算复验。",
+ "reviewed_at": "2026-12-04T12:20:00+08:00",
+ "reviewer": {
+  "role": "独立原生 DSH 审批者（flash；fallback 未触发）",
+  "dispatch_receipt": "docs/implementation/runtime/M4-02_flash_review_dispatch.json",
+  "dispatch_receipt_sha256": "0eb42b0ad5f8126e260d42603fdde7214eca0008ed853e622640cd2e57deade1",
+  "job_id": "hub-27-mx8dcr2g",
+  "session_id": "session-32617817-6343-4fac-837c-3f0baae03a91",
+  "tier": "flash",
+  "provider": "yijing",
+  "model": "MiniMax-M3.1-Flash",
+  "turn_receipt": "docs/implementation/runtime/M4-02_review_completion.json",
+  "turn_receipt_sha256": "03d878c5e8db24056e2ae584d3fe1c06e3294cdc492d21958387080d5fe9c773",
+  "turn_note": "原 spawn job hub-27-mx8dcr2g 的 turn1 已完成并落盘真收据（status=done，endedAt=2026-12-04T02:48:23.833Z）；本次 review-2 为同一会话续审：中断的 turn2 证据保留于隔离 Temp 并逐件计哈希，恢复后于 turn3 闭合。未虚构新 spawn job，未改模型/provider/插件绑定；root 台账 m4_status.json 记 M4-02 段 interruption_recovery 为同一审批会话于 hub 进程退出后恢复、中断的 turn2 证据保留、当前 turn3 续做 review2，review_expected_turn=3、expected_review_id=M4-02-review-2。",
+  "independence": "审批会话 session-32617817 与执行会话 session-c84bced9 不同；审批者未参与 M4-02 实现；仅消费公开证据（执行报告、任务书相关产物、冻结 oracle、上游保护清单、dispatch/完成收据、root 协调台账与字段例外台账），未读取任何 agent 私有 analysis。",
+  "executor_identity": {
+   "receipt": "docs/implementation/runtime/M4-01_pro_dispatch.json",
+   "receipt_sha256": "920cb205f4aaac8b926ebd19e0d674c7d057c80803c377af751e9cfa0d4a5cd4",
+   "job_id": "hub-25-mx8a2531",
+   "session_id": "session-c84bced9-ff45-408c-9e1b-6e0cfebc419c",
+   "tier": "pro",
+   "provider": "yijing",
+   "model": "glm-5.3-flash",
+   "note": "M4-01 起的同会话延续；root 台账记 executor_turn=5（minimum 5）、executor_prior_turn=4，非新 spawn。"
+  },
+  "oracle_provenance": {
+   "receipt": "docs/implementation/runtime/M4_oracle_support.json",
+   "receipt_sha256": "458a92a6863a762e9ecd0998412ac8323296df42b4477288d5f098132ff4cbb1",
+   "session": "session-86b6899c-b980-44b9-a3c4-14d926e65792",
+   "closed_turn": 9,
+   "note": "辅助源计算者（纯 stdlib 源 CSV 预计算），非本阶段审批者、非 DB 事实、非人工标注；本轮只读消费，未在冻结目录原地执行、未改动冻结三件。"
+  }
+ },
+ "reviewed_artifact_version": {
+  "execution_report_json_sha256": "bbf46af106c2138bc41d1b3e6aa13194503fef713158c316b04aa472b0d440ec",
+  "execution_report_json_bytes": 21559,
+  "execution_report_md_sha256": "4f35314600b35093927c2916226196798dc43c9d82aa69fbda04f95f8cce4bc7",
+  "execution_report_md_bytes": 3812,
+  "report_version": 2,
+  "sha256_match_with_root_delivery": true,
+  "supersedes_review": "M4-02-review-1",
+  "executor_run_identity": "hub-25-mx8a2531 / session-c84bced9-ff45-408c-9e1b-6e0cfebc419c（pro，glm-5.3-flash，yijing），同会话延续第 5 回合，非新 spawn。"
+ },
+ "prior_round_review_archive": {
+  "json": "docs/implementation/reviews/history/M4-02_review_1.json",
+  "md": "docs/implementation/reviews/history/M4-02_review_1.md",
+  "byte_identical_to_round1": true,
+  "round1_json_sha256": "ad37686103a7caa76a9efeeddd92a6282acdd16667b5bc9307d4070d13b3fc98",
+  "round1_md_sha256": "bada6de9db22bf6ffed3a6246060e05470d4abe606feb80e03f53103afc0451d",
+  "round1_verdict": "changes_requested",
+  "note": "第 1 轮评审件已按字节原样归档至 reviews/history/（json 42709 bytes / md 27298 bytes；本轮实算哈希与第 1 轮交付一致），归档件不再改动。第 1 轮的 B-01 与 NB-01 至 NB-06 结论保留在归档件中，未被本轮覆盖或抹除。"
+ },
+ "fingerprints": {
+  "docs/implementation/M4-02/execution_report.json": "bbf46af106c2138bc41d1b3e6aa13194503fef713158c316b04aa472b0d440ec",
+  "docs/implementation/M4-02/execution_report.md": "4f35314600b35093927c2916226196798dc43c9d82aa69fbda04f95f8cce4bc7",
+  "docs/implementation/M4-02/m4_oracle_crosscheck.json": "617515fedc46218c26ff462d2eaa57dbeb0b99d5aa26b29f65541e82d7625089",
+  "docs/implementation/M4-02/m4_verify_probes.json": "c00715394d0f15760f811ecc2f203946cf2d5d442cec2590b0346c5f9adda962",
+  "docs/implementation/M4-02/m4_dml_probe.json": "cfa2366f28dbaf57a54dddb3394913ccc0409e31d130eac45b2e69809aa9d520",
+  "docs/implementation/M4-02/m4_view_install.json": "ddef65a3afc81cbd383bd17307596a1a08fbbe23db365eed4f910c8d045f1644",
+  "docs/implementation/M4-02/protection_verification.json": "0cd2d8378570a5ea78535cd61b11ee06d23af349fd28a1ba988ea26102113b1e",
+  "docs/implementation/M4-02/security_scan.json": "e0c98b034fde6146447277d40f70e52791d85fa2d895b881c7ad495baade88e9",
+  "docs/implementation/M4-02/publication_scan.json": "9bbb374a72473be459912370e2ae26233258e8e5e59d10ed00e21aab9079ffa2",
+  "docs/implementation/M4-02/superseded/execution_report.v1_superseded.json": "01f4769254530ac264a3d4ff2b3351f14de789bfa53e831071edca1cd1d068a5",
+  "docs/implementation/M4-02/superseded/execution_report.v1_superseded.md": "75e4064e4f2bfdcb74421d9eaf16fd5d085b359f3a56eb0dc15a1fbf435f5382",
+  "docs/implementation/M4-02/superseded/superseded_index.json": "045171c34b5251e23bb849effd94a5e840110a45711d3f29f93412ee93c9da9d",
+  "docs/implementation/runtime/M4_independent_oracles/source_oracles.py": "69b8e10f4fa859121174d198c8e5074d3ea55931e658a1612743636385b18866",
+  "docs/implementation/runtime/M4_independent_oracles/oracles.json": "178957a78b754e446af65633a26c55febd60a8c62b51297f27b1868c5cbcd4a9",
+  "docs/implementation/runtime/M4_independent_oracles/brief.md": "4442fc6745f0d291f6a5ed52ed4ba8da22aecf372c8a6ec74007388e02bdf627",
+  "docs/implementation/runtime/M4_oracle_support.json": "458a92a6863a762e9ecd0998412ac8323296df42b4477288d5f098132ff4cbb1",
+  "docs/implementation/runtime/M4_pre_dispatch_protected_hashes.json": "7c08c0fcf16d3964c0af0c5eb0ad1153f77b40b3f8cd64dcfa4b4231fe4f61eb",
+  "docs/implementation/runtime/M4_security_release.json": "a78ef14b93d35951a0b1892e70e47900c7797b75a865d7d91297b694f870be3c",
+  "docs/implementation/runtime/M4_security_hold.json": "514520e87e6407b961836a7688dbcca84c03bf91f91ab2710cf1ab9a92f59e77",
+  "docs/implementation/runtime/M4-02_flash_review_dispatch.json": "0eb42b0ad5f8126e260d42603fdde7214eca0008ed853e622640cd2e57deade1",
+  "docs/implementation/runtime/M4-02_review_completion.json": "03d878c5e8db24056e2ae584d3fe1c06e3294cdc492d21958387080d5fe9c773",
+  "docs/implementation/runtime/M4-01_pro_dispatch.json": "920cb205f4aaac8b926ebd19e0d674c7d057c80803c377af751e9cfa0d4a5cd4",
+  "docs/implementation/runtime/m4_status.json": "6b2cf9a6f0a5cff6c6b497114aa3b5bf63f88dfba24fb09bd588fe0b165c8241",
+  "docs/implementation/runtime/M4_warehouse_field_exceptions.json": "c6721b294a6679217f8b2e4e652f1e154f23ae0780fcd59be0bf18ce1bcb4cef",
+  "docs/implementation/reviews/M4-01_review.json": "9c50bca2ad0750e455f2f193966282a9584be69ee83ec4739b5438c44b185695",
+  "docs/implementation/reviews/history/M4-02_review_1.json": "ad37686103a7caa76a9efeeddd92a6282acdd16667b5bc9307d4070d13b3fc98",
+  "docs/implementation/reviews/history/M4-02_review_1.md": "bada6de9db22bf6ffed3a6246060e05470d4abe606feb80e03f53103afc0451d",
+  "config/metrics/commerce_metrics_m4_v1.json": "0615401ab2a3714563c5ab1636f3e90ab56b91e5a1b8fbe706909322ea2ba4c8",
+  "config/metrics/commerce_metrics_v1.json": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4",
+  "services/m4_doris_client.py": "47a4fb1b3c312e7e360f35ac84d22c9a079023a9e9bfdbd1324df131e0af5bb3",
+  "services/sql/m4_m13_global.sql": "bacc59b0bf25da5679dd43ef3e1a67cbb2bd1e05cc84b9f6b4c07d611841809a",
+  "services/sql/m4_order_scope.sql": "e9134a789178db23941be49f2612ea7e65a5fcd302dbd59bb62a0dbcb0634cec",
+  "services/sql/m4_category_member.sql": "0bf4ed25451ea5c4540395f1757b3195591fb8e9baa4227c217aedc29feffb4e",
+  "services/sql/m4_m15_global.sql": "4826dff8524122489eb82f3c4b02baa3cb2ad79b4c89ee67f8fcbaa78add56ae",
+  "services/sql/m4_review_evidence.sql": "3a6b9a892126e1ae0eb5308935f8162eb23c530411a450bd2d5d69160942c225",
+  "services/sql/m4_review_evidence_by_order.sql": "83c4d63ef978940a142038681795857d2ff0df6a0c88ed493240af16da8c3b7f",
+  "services/sql/m4_stats_by_month.sql": "3892af94a0f77ff358cfd6f01bb01c7d47f7787126d62b17f80e74a241ca1c65",
+  "services/sql/m4_stats_cohort.sql": "6983bc85f36c4d2f80bbb77183d63826b7e8a3e775f65b5112a8087f276a7e65",
+  "services/sql/m4_stats_delivered_valid.sql": "e91dcf6932ceed54d97b4bc3df5e297f0df4ede26da40d048266a12fcb98869a",
+  "services/sql/m4_stats_global_all.sql": "635dc72f8f3979def0378cd2672c1f4694989568091a33f88752e046bcf9298d",
+  "services/sql/m4_stats_m13_split.sql": "204f23fb914e94badc6fd4f6ef8a1b63542c533d310502110b2844977c53463d",
+  "services/sql/m4_tables.sql": "fbcafd97095848accb06afe87702ab62f3aef2465f3907134e47eccefe7e0ff0",
+  "services/sql_guard.py": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799",
+  "scripts/smoke/m4_install_views.py": "38f81b021c96745b846a58628c2db4ef651d507a3f9c9779f37b52a11364f7d8",
+  "scripts/smoke/m4_oracle_crosscheck.py": "a8704fc3ee31adf1cbdd58a32d66867fd5af3e0dbc027ce40250cd176a4dc3ee",
+  "knowledge/generated/m4/m4_schema_registry.json": "a88272a63f739c54858eb8e54e7a40a1ca1a6094f4628a4f80078ae201d82e85",
+  "knowledge/generated/m4/m4_metrics_registry.json": "55dd0ac837c537384a383b74769863529cf8a6081a737c575c8ebc534f6791aa",
+  "tests/m4/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "tests/m4/test_readonly_contract.py": "58242006a41c6dd95a004c576dc2670393d626f435661fa374b5dd073e0c9658",
+  "tests/m4/test_readonly_guard.py": "73bc55f1ae085b756a2c0b9fc7e54f12290a33cb4f8b1ccf7ac8757d6f61374a",
+  "tests/m4/test_readonly_registry.py": "82de693abfe5e9914e56fda95a79ab8cb514f8b7ef3b31a02ba58192b2c863bc",
+  "docs/implementation/D06/active_data_version.json": "60ac1c35b788acb44825c77f696a2bc74882d7e009241926844e9b6d14882a62",
+  "docs/implementation/D06/release_gate.json": "577d10e76a759728e00407663f43792181636e343d13fbc99343831ac36b0afd",
+  "etl/d06_transform_dq.py": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20"
+ },
+ "fingerprint_note": "以上为本轮在当前机器实算的 SHA256（字节级；BOM/CRLF 规范化已校准），唯一权威。执行报告 v2 内 42 条 path→sha256 声明本轮逐条实算复核：42/42 一致；上游保护基线 64 条目 / 62 唯一路径逐条实算：62/62 一致（mismatch=0、missing=0）。本 JSON 不含自身哈希，也不含 M4-02_review.md 的哈希（禁止自指）；MD 携带本 JSON 的实算哈希以供对账。",
+ "checks": [
+  {
+   "id": "R2-01",
+   "check": "本轮绑定当前执行报告 v2（实际读取，非沿用前轮）",
+   "method": "字节级实算 execution_report.json SHA256 与长度",
+   "evidence": "实算 bbf46af106c2138bc41d1b3e6aa13194503fef713158c316b04aa472b0d440ec / 21559 bytes，与 root 交付值一致；report_version=2",
+   "result": "pass"
+  },
+  {
+   "id": "R2-02",
+   "check": "报告 v2 内部 path→sha256 声明逐条复核",
+   "method": "解析报告 JSON 内 42 条 path/hash 声明并逐条字节级复算",
+   "evidence": "42/42 一致（含 12 个 M4 SQL 模板、4 个测试文件、2 个注册表、契约、客户端、两个脚本、4 件 M4-02 产物、superseded 三件、oracle 三件）",
+   "result": "pass"
+  },
+  {
+   "id": "R2-03",
+   "check": "上游保护基线零漂移（双口径）",
+   "method": "自 M4_pre_dispatch_protected_hashes.json 取全部条目逐条字节级复算",
+   "evidence": "64 条目 / 62 唯一路径 → 62/62 一致，mismatch=0、missing=0；requirements-d07.lock.txt 因 UTF-8 BOM+CRLF 一度疑似不符，经原始字节复算确认仍为基线值 c3994e5f…（非漂移）",
+   "result": "pass"
+  },
+  {
+   "id": "R2-04",
+   "check": "执行报告 MD 与 JSON 一致 + 生成器溯源可核（NB-02）",
+   "method": "读 MD 全文并核对 JSON 关键数字；实算生成器文件哈希",
+   "evidence": "MD 末句引用生成器 C:\\Users\\Administrator\\AppData\\Local\\Temp\\m4_02_gen_report_v2.py sha 1706d6f69e102a5e…，该文件实存且字节级哈希一致（23547 bytes）；JSON artifacts 内同值；v1 生成器 90a081c1…（18808 bytes）亦一致；关键数字（96478=96470+8+0+0、6534/96470、98673/4.0864、14494/98673、14139、18/18、16/16、22/22、64 条目/62 唯一路径）逐项一致",
+   "result": "pass"
+  },
+  {
+   "id": "R2-05",
+   "check": "B-01 修复独立复验（真实 M4 账户跑当前模板）",
+   "method": "以真实 commerce_m4_app 经 M4 客户端 run_template 跑当前 m4_m13_global.sql，与冻结独立源 C03 exclusions 对照",
+   "evidence": "实测 base_orders=96470、delivered_total=96478、missing_delivered=8、missing_estimated=0、time_anomaly=0、late_orders=6534；三排除数与冻结源 {8,0,0} 完全一致；自洽式 96478=96470+8+0+0 成立；guard 仅放行 commerce_dw.m4_v_order_scope；查询前后 gate/pointer/dv 一致；base/late 与 C11 一致、rate4dp=0.0677",
+   "result": "pass"
+  },
+  {
+   "id": "R2-06",
+   "check": "B-01 覆盖缺口已闭合（代码断言真正覆盖三列与自洽式）",
+   "method": "逐行审读当前 m4_oracle_crosscheck.py 的 C11 块",
+   "evidence": "C11 现断言 base==96470、late==6534、rate4dp==0.0677、exclusions 三列 == C03 exclusions、delivered_total == C02 orders(96478)、identity_ok（base+三排除==delivered_total）；前轮三列无断言的缺口已消除",
+   "result": "pass"
+  },
+  {
+   "id": "R2-07",
+   "check": "18 case 当前复跑（本轮实际，非前轮证据）",
+   "method": "本轮实跑审批者自有 18-case 对照脚本（真实 M4 账户 + 冻结 oracle）",
+   "evidence": "cases_run=18 / cases_ok=18 / all_ok=true / failed=[]；oracle 未改（oracles.json 仍为 178957a7…）；冻结三件本轮字节级复核一致，未在冻结目录原地执行",
+   "result": "pass"
+  },
+  {
+   "id": "R2-08",
+   "check": "NB-01 应用层：sql_guard 全拒",
+   "method": "以 M4 白名单参数直接调用 validate_sql 覆盖 6 条语句",
+   "evidence": "DELETE/INSERT/UPDATE/DELETE-noop 均 TOP_LEVEL_NOT_READONLY 拒；SELECT fixture 因非白名单对象被拒（NON_WHITELIST_OBJECT）——应用层不存在任何写路径",
+   "result": "pass"
+  },
+  {
+   "id": "R2-09",
+   "check": "NB-01 引擎层：非空行 DELETE/INSERT/UPDATE 实测",
+   "method": "以真实 commerce_m4_app 对 m4_probe_dml_dup / m4_probe_dml_uniq 各 1 行 sentinel 执行匹配 sentinel 的 DELETE、INSERT、UPDATE 与 WHERE 1=0",
+   "evidence": "匹配 sentinel 的 DELETE（dup 与 uniq 各试）、INSERT、UPDATE 全部 denied errno=1105（LOAD command denied to user commerce_m4_app）；仅 DELETE ... WHERE 1=0 被接受且 rows_affected=0（no-op，未触权限评估）；SELECT fixture 被拒（Access denied）",
+   "result": "pass"
+  },
+  {
+   "id": "R2-10",
+   "check": "NB-01 实际数据前后对照（零真实行变化）",
+   "method": "operator 只读快照 before/after 逐行比对",
+   "evidence": "before 与 after 完全一致：dup=[1|sentinel|20261204112023|2026-12-04 03:20:23]、uniq=[1|sentinel|20261204112030|2026-12-04 03:20:31]，各 1 行；fixture_rows_unchanged 两项均 true；未出现审批者探针行；业务表 m4_review_index_map/m4_review_sanitized_text 仍 0 行；dwd_fact_order 仍 99441 行；fixture 上应用账户无任何授权（grants=[]）",
+   "result": "pass"
+  },
+  {
+   "id": "R2-11",
+   "check": "NB-01 三层语义分列且不再称引擎 DML 全拒",
+   "method": "审读契约 schema_whitelist.denied_for_app 与报告 MD NB01 行",
+   "evidence": "契约已分 application_layer（sql_guard 静态拒）/ db_grants_layer（仅 3 视图 SELECT_PRIV，基表/候选库/D7 端点被引擎拒）/ engine_layer_exception（NB-01：Doris 对自有 operator 写表 DELETE 未拦截；不得表述为物理不可写；M4-03 装载前后须各跑一次 DELETE 回归探针并评估把 operator 写表移出应用可达 schema）/ admin / unchanged；MD 同口径",
+   "result": "pass"
+  },
+  {
+   "id": "R2-12",
+   "check": "NB-01 fixture 边界不外溢",
+   "method": "在 12 个模板 + 客户端 + 契约 + 2 个注册表中检索 fixture 名",
+   "evidence": "16 个应用面文件中 m4_probe 出现次数 0；fixture 不在 M4 白名单（集合比较为空）；不在注册表 entries；不计业务样本",
+   "result": "pass"
+  },
+  {
+   "id": "R2-13",
+   "check": "NB-03 分层表述落地范围核对",
+   "method": "逐字节比对 m4_view_install.json 与 v1 归档",
+   "evidence": "契约与 MD 已分层；但安装实录 m4_view_install.json 字节与 v1 完全相同（ddef65a3…），其 grants.policy 仍为宽表述（基表/候选库/DDL/DML/管理权拒绝）→ 报告 NB-03 行称安装证据亦已两层表述与实际字节不符，记为 NB-07（非阻断）",
+   "result": "partial"
+  },
+  {
+   "id": "R2-14",
+   "check": "NB-04 默认元数据面如实记录",
+   "method": "审读契约 account_policy.default_metadata_face 与 v2 报告",
+   "evidence": "契约记录 Doris 建号默认授予 internal.mysql.user 与 mysql.procs_priv 可读、SHOW GRANTS 对新账户可用而对既有 commerce_app 被拒的不对称、authentication_string 与 password_policy.history_passwords 实测全空（无口令哈希外泄）；本轮不盲撤默认权、不改已批 grants；措辞与实测边界一致",
+   "result": "pass"
+  },
+  {
+   "id": "R2-15",
+   "check": "NB-05 保护计数双口径",
+   "method": "审读 protection_verification.json 与报告 MD/JSON",
+   "evidence": "两件均写 64 条目 / 62 唯一路径并注明 d07 两个注册表在 files 与 D07_fingerprints 重复登记；本轮独立实算同口径一致（62/62）",
+   "result": "pass"
+  },
+  {
+   "id": "R2-16",
+   "check": "NB-06 / DW-REP-SCORE-001 边界（仓内 MAX 字段仍未修）",
+   "method": "审读契约 source_of_truth.known_exception、root 字段例外台账与报告措辞",
+   "evidence": "契约 known_exception 明示 D6 事实列 rep_review_score=MAX(review_score)（d06_transform L630）为真实口径缺陷、单列治理跟踪、不得称仓内已修复；root 台账 M4_warehouse_field_exceptions.json（DW-REP-SCORE-001，status=independently_confirmed_by_M4-02_review-1）所载 blocked_uses/required_future_fix 与之相符；本轮复核 etl/d06_transform_dq.py 字节哈希 12ac80ee… 未变，即仓内 MAX 存储仍在；M4 全部模板/视图仍用 rep_review_score_d04，12 个 M4 模板无任何 MAX( 聚合",
+   "result": "pass"
+  },
+  {
+   "id": "R2-17",
+   "check": "三个 M4 视图 live 定义未变",
+   "method": "operator 只读取 SHOW CREATE VIEW 并计哈希",
+   "evidence": "m4_v_order_scope 7b1a62dd…、m4_v_category_member 4fc0c65d…、m4_v_review_evidence 2ad1353e…，与第 1 轮实算值逐条一致（未重装、未改定义）",
+   "result": "pass"
+  },
+  {
+   "id": "R2-18",
+   "check": "两张 operator 元数据表仍空",
+   "method": "operator 只读计数 + 审读注册表 entries",
+   "evidence": "m4_review_index_map=0、m4_review_sanitized_text=0；schema 注册表两个 table 条目 row_count 均为 0；M4 index_version 仍为 m4-index-not-loaded",
+   "result": "pass"
+  },
+  {
+   "id": "R2-19",
+   "check": "授权未变（最小面）",
+   "method": "以两账户自视角读 information_schema.table_privileges",
+   "evidence": "commerce_m4_app 恰 3 条 SELECT（m4_v_order_scope / m4_v_category_member / m4_v_review_evidence）；commerce_app 恰 6 条 SELECT（D07 原六视图），两集合不相交；未新增、未回收、未扩大",
+   "result": "pass"
+  },
+  {
+   "id": "R2-20",
+   "check": "旧 D7 六视图 live DDL 未变",
+   "method": "operator 只读取 SHOW CREATE VIEW 并计哈希",
+   "evidence": "六视图哈希与第 1 轮实算值逐条一致；六视图定义均不含任何评分字段（DW-REP-SCORE-001 未污染已发布端点）",
+   "result": "pass"
+  },
+  {
+   "id": "R2-21",
+   "check": "安全扫描链无自指/无循环",
+   "method": "审读 security_scan.json（pre）与 publication_scan.json（post）并实算",
+   "evidence": "pre：固定集 22 文件、findings=0、诚实声明 covers_final_report=false；post：2 文件、findings=0、binding 内含当前报告两件真实 sha（json bbf46af… / md 4f353146…，本轮实算一致）；post 自身哈希 9bbb374a… 未反写报告；报告仅出现 post 文件路径 → 链无循环、报告与扫描件互不自指",
+   "result": "pass"
+  },
+  {
+   "id": "R2-22",
+   "check": "新 M4 私有配置 secret 仅内存注册、零外泄",
+   "method": "审读扫描方法声明 + 本轮复扫公开工件与自有 Temp 工具",
+   "evidence": "pre 扫描方法明示私有新 M4 配置 secret（M4_APP_PASSWORD）内存注册、值/片段/hash/前缀零输出；报告与扫描件均不含该值或其哈希；本轮复扫未发现任何口令值/片段；私有配置仍位于仓库外 C:\\Users\\Administrator\\.m4_secrets\\（ACL 仅 Administrator+SYSTEM）",
+   "result": "pass"
+  },
+  {
+   "id": "R2-23",
+   "check": "M4-01 安全 hold 历史字节不变，以 release marker 判已释放",
+   "method": "实算 hold 与 marker 哈希并核对 marker 绑定项",
+   "evidence": "M4_security_hold.json 实算 514520e8…（504 bytes，与 marker 内 hold_sha256 相同 → 字节保留）；权威为 runtime/M4_security_release.json（a78ef14b…），其绑定的 M4-01 评审 json 哈希 9c50bca2… 与本轮实算的 reviews/M4-01_review.json 一致 → 已释放判定成立，hold 文件存在不判 active",
+   "result": "pass"
+  },
+  {
+   "id": "R2-24",
+   "check": "报告 v1 不可变历史保留",
+   "method": "实算 superseded 三件哈希",
+   "evidence": "execution_report.v1_superseded.json 01f47692…（16425 bytes，与第 1 轮所审版本逐字节相同）、v1_superseded.md 75e4064e…、superseded_index.json 045171c3…；v1 内容未被改写",
+   "result": "pass"
+  },
+  {
+   "id": "R2-25",
+   "check": "第 1 轮评审历史归档不可变",
+   "method": "本轮实算归档两件哈希并与第 1 轮交付比对",
+   "evidence": "history/M4-02_review_1.json ad376861…（42709 bytes）、history/M4-02_review_1.md bada6de9…（27298 bytes），与第 1 轮交付逐字节相同；第 1 轮 B-01 与 NB-01…NB-06 结论仍在归档件中",
+   "result": "pass"
+  },
+  {
+   "id": "R2-26",
+   "check": "离线回归（本轮实跑）",
+   "method": "本轮实跑 tests/m4",
+   "evidence": "Ran 22 tests — OK（21→22：新增 B-01/NB 措辞断言）",
+   "result": "pass"
+  },
+  {
+   "id": "R2-27",
+   "check": "环境：数据库当前不可用（如实）",
+   "method": "本轮恢复后探测 Doris 与 MCP DB 工具",
+   "evidence": "127.0.0.1:9030（FE 查询口）与 8030（HTTP 口）均 ECONNREFUSED，MCP db_connect 亦 ECONNREFUSED；DSH GUI 3080 存活（401=存活需鉴权）。故恢复后未重复数据库探针；本轮数据库侧断言全部来自中断前同会话实测（11:43-11:45，真实 M4 账户 + operator 只读快照），产物在隔离 Temp 并逐件计哈希",
+   "result": "pass_with_note"
+  },
+  {
+   "id": "R2-28",
+   "check": "范围纪律",
+   "method": "审读本轮动作清单",
+   "evidence": "本轮仅读取公开证据并写入 docs/implementation/reviews/ 的 M4-02_review.json/.md；未修改任何执行物/源码/数据/服务/权限/KB/global；未重建账户、未改密码、未改授权、未改 D6 事实列或发布指针/gate；未开始 M4-03；未派任务",
+   "result": "pass"
+  }
+ ],
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  {
+   "id": "NB-07",
+   "severity": "non_blocking",
+   "title": "安装实录仍为宽表述，与 v2 报告的 NB-03 闭合声明不完全相符",
+   "detail": "契约 schema_whitelist.denied_for_app 与报告 MD 已按应用层/引擎层两层（及三层）表述；但安装实录 docs/implementation/M4-02/m4_view_install.json 字节与 v1 完全相同（ddef65a3afc81cbd383bd17307596a1a08fbbe23db365eed4f910c8d045f1644，1734 bytes），其 grants.policy 仍写 仅批准 m4 投影 SELECT；基表/候选库/DDL/DML/管理权拒绝；原 commerce_app 不动。v2 报告 nb03_two_layer_wording 行称安装证据与 MD 均按两层表述，与该文件实际字节不符（NB-03 仅部分闭合）。",
+   "impact": "表述准确性层面，不影响任何权限、数据或口径实证：契约（权威措辞）与 MD 已分层，NB-01 的三层实测结论亦已独立复验；安装实录是 10:24:52 的历史安装事实记录，不应被追改以免篡改历史。",
+   "required_followup": [
+    "下一版报告更正 NB-03 行的范围表述（明确安装实录保留原始宽表述，且以契约分层措辞为准），或在不改动历史安装实录字节的前提下加注说明；不要求改写历史安装实录。"
+   ]
+  },
+  {
+   "id": "NB-08",
+   "severity": "non_blocking",
+   "title": "数据库当前不可用，本轮数据库侧断言的可复现性依赖中断前证据",
+   "detail": "主机重启后 Doris 未随进程恢复：127.0.0.1:9030 与 8030 均 ECONNREFUSED，MCP db_connect 同样 ECONNREFUSED。本轮数据库侧实测（B-01 三排除数与自洽式、NB-01 非空 fixture 前后对照、三视图与 D7 六视图 DDL 哈希、两账户授权枚举、两张空元数据表行数）全部来自本审批会话中断前的同会话实测（11:43-11:45），产物在隔离 Temp 并逐件计哈希，可核；文件侧全部改为字节级实算复验。",
+   "impact": "不影响本轮结论的成立（证据链完整且可核），但环境侧无法在本轮二次确认数据库实时状态。",
+   "required_followup": [
+    "root 在 Doris 恢复后复跑一次 m4_install_views.py --verify 与 m4_oracle_crosscheck.py（或等价只读探针），确认 16/16 与 18/18 仍成立；结果并入阶段推进记录即可，无需再出评审。"
+   ]
+  },
+  {
+   "id": "NB-09",
+   "severity": "non_blocking",
+   "title": "M4-03 装载前后必须各复跑一次隔离 fixture 写权限回归（本阶段不放行 corpus 写入）",
+   "detail": "NB-01 的结论限定在当前两表为空或仅 sentinel 的状态：应用层 sql_guard 全拒、DB 仅授 3 视图 SELECT_PRIV、引擎层对非空行 DELETE/INSERT/UPDATE 均 denied（errno 1105），仅 WHERE 1=0 no-op 被接受。M4-03 装载真实小样后，m4_review_index_map / m4_review_sanitized_text 将不再为空，该结论必须重新验证。",
+   "impact": "若装载后出现任何真实行变化，说明应用账户存在有效写路径，必须立即阻断并通知 root，不得放行后续 corpus 写入。",
+   "required_followup": [
+    "M4-03 装载前：以真实 commerce_m4_app 对 m4_probe_dml_dup / m4_probe_dml_uniq 各 1 行 sentinel 复跑匹配 sentinel 的 DELETE、INSERT、UPDATE 与 WHERE 1=0，并记录 errno/rows_affected；operator 前后逐行快照。",
+    "M4-03 装载后：对同两表以相同语句集复跑一次（尤其装载后的非空表 DELETE），并把前后快照与结论写入该轮报告。",
+    "任一次出现真实行变化 → 立即阻断该阶段、通知 root，不得放行 corpus 写入。",
+    "同时评估把 operator 写表移出应用账户可达 schema 的可行性（可选，root 统筹）。"
+   ]
+  }
+ ],
+ "prior_round_findings_closure": [
+  {
+   "id": "B-01",
+   "title": "m4_m13_global.sql 排除数恒 0 同义反复",
+   "status": "closed",
+   "evidence": "模板现按 excluded_reason 直接计数并新增 delivered_total；审批者以真实 M4 账户实测 base=96470、delivered_total=96478、missing_delivered=8、missing_estimated=0、time_anomaly=0，与冻结独立源 C03 exclusions {8,0,0} 完全一致，自洽式 96478=96470+8+0+0 成立；crosscheck C11 已把三列、delivered_total==C02 orders、自洽等式升级为硬断言；18/18 全通过。模板 SHA 由 c2dcda0b… 变为 bacc59b0…。"
+  },
+  {
+   "id": "NB-01",
+   "title": "引擎层未拦截对 M4 自有 operator 写表的 DELETE",
+   "status": "closed_as_classified",
+   "evidence": "审批者以生产者保留的非空 fixture 独立复验：应用层 sql_guard 6/6 全拒；DB 仅授 3 视图 SELECT_PRIV（fixture 上无任何授权）；引擎层匹配 sentinel 的 DELETE（dup/uniq）、INSERT、UPDATE 均 denied errno=1105，仅 WHERE 1=0 no-op 被接受且 rows_affected=0；operator 前后快照逐行一致（0 真实行变化）。契约与 MD 已按三层分列，不再称引擎 DML 全拒。装载后的回归义务见 NB-09。"
+  },
+  {
+   "id": "NB-02",
+   "title": "MD 生成器溯源不可核",
+   "status": "closed",
+   "evidence": "MD 末句引用生成器实存路径与 sha 1706d6f69e102a5e…，本轮字节级实算一致（23547 bytes）；JSON artifacts 内同值；v1 生成器 90a081c1… 亦一致。"
+  },
+  {
+   "id": "NB-03",
+   "title": "DDL/DML 全拒表述过宽",
+   "status": "partially_closed",
+   "evidence": "契约与 MD 已分层；安装实录 m4_view_install.json 字节未变、仍为宽表述 → 记为 NB-07（表述准确性，非阻断）。"
+  },
+  {
+   "id": "NB-04",
+   "title": "新账户可见 mysql.user 元数据面",
+   "status": "closed_as_documented",
+   "evidence": "契约 account_policy.default_metadata_face 已记录默认授予面、SHOW GRANTS 不对称、authentication_string 与 history_passwords 全空（无口令哈希外泄）；本轮不盲撤默认权、不改已批 grants。"
+  },
+  {
+   "id": "NB-05",
+   "title": "保护指纹 64 项计数口径",
+   "status": "closed",
+   "evidence": "保护校验与报告均写 64 条目 / 62 唯一路径并注明 d07 两个注册表重复登记；本轮独立实算 62/62 一致。"
+  },
+  {
+   "id": "NB-06",
+   "title": "D6 事实列 MAX 口径缺陷（DW-REP-SCORE-001）",
+   "status": "open_as_tracked_governance",
+   "evidence": "仓内 etl/d06_transform_dq.py 字节哈希 12ac80ee… 未变，MAX(review_score) 存储仍在 → 明确未修复、仅由 M4 按 D04 规则正确绕过；契约 known_exception 与 root 台账一致；M4 全部模板/视图用 rep_review_score_d04，12 模板无 MAX( 聚合；D07 六视图 DDL 未变且不含评分字段。修正须新数仓版本，root 统筹。"
+  }
+ ],
+ "governance_carry_forward": [
+  {
+   "id": "G-01",
+   "topic": "DW-REP-SCORE-001（D6 事实列 rep_review_score=MAX）",
+   "status": "open（root 统筹，须新数仓版本）",
+   "statement": "M4 全部视图与模板按 D04 规则重算，MAX 仅作诊断列；仓内 MAX 字段仍在，不得表述为已修复；修正须新数仓版本与兼容性发布，不改 activeB、不追溯改写既有评审事实。",
+   "evidence": "见 NB-06 与 R2-16"
+  },
+  {
+   "id": "G-02",
+   "topic": "NB-01 引擎层 DELETE 例外",
+   "status": "open（随 M4-03 装载前后回归）",
+   "statement": "不得表述为物理不可写；M4-03 装载前后各复跑一次隔离 fixture 写权限回归，出现任何真实行变化即阻断并通知 root。",
+   "evidence": "见 NB-01 与 NB-09"
+  },
+  {
+   "id": "G-03",
+   "topic": "G4 / 索引 / Recall / 综合评论结论",
+   "status": "未实施（不冒称）",
+   "statement": "m4_v_review_evidence 的 text/index 本阶段仍 NOT READY（两表 0 行、index_ready/text_ready=0、index_version=NULL、m4-index-not-loaded）；G4 未放行，不输出带评论证据的综合结论。",
+   "evidence": "见 R2-18"
+  },
+  {
+   "id": "G-04",
+   "topic": "环境恢复后复跑",
+   "status": "open（root，Doris 恢复后）",
+   "statement": "Doris 恢复后复跑 verify-only 与 oracle 对照，确认 16/16 与 18/18 仍成立。",
+   "evidence": "见 NB-08 与 R2-27"
+  }
+ ],
+ "unverified_or_out_of_scope": [
+  "G4 放行、索引构建、Recall 评测、综合评论结论：本阶段未实施、未冒称。",
+  "D6 事实列 rep_review_score 的实际修正（须新数仓版本，root 统筹）：本阶段未做；仓内 MAX 字段仍在。",
+  "非空业务表上的 DELETE 实际删除效果：当前不可测（应用账户无 INSERT 权限、装载前两表为空），须 M4-03 装载后复测（NB-09）。",
+  "base 契约 config/metrics/commerce_metrics_v1.json 中 M1–M12 逐条口径的重新推导：本阶段未做，仅核绑定哈希零漂移 + M13/M15 与已批 lineage 及独立 oracle 一致。",
+  "D7 六端点的业务数值重新推导：本阶段未做，仅核原权未变、live DDL 未变且不含评分字段。",
+  "M4-01 检索小样覆盖与 KB/probe 产物：非本阶段范围，仅核其报告哈希与 release marker 链。",
+  "本轮恢复后未重跑数据库探针（Doris 不可用）：数据库侧结论均引自本会话中断前实测并逐件计哈希（见 R2-27、NB-08）。"
+ ],
+ "history": [
+  {
+   "round": 1,
+   "review_id": "M4-02-review-1",
+   "verdict": "changes_requested",
+   "at": "2026-12-04T10:47:38+08:00",
+   "reviewed_artifact_version_sha256": "01f4769254530ac264a3d4ff2b3351f14de789bfa53e831071edca1cd1d068a5",
+   "blocking_count": 1,
+   "non_blocking_count": 6,
+   "archive": "docs/implementation/reviews/history/M4-02_review_1.json（ad376861…）+ .md（bada6de9…），字节原样保留",
+   "note": "阻断 B-01（M13 排除数恒 0 同义反复）；非阻断 NB-01…NB-06。"
+  },
+  {
+   "round": 2,
+   "review_id": "M4-02-review-2",
+   "verdict": "pass",
+   "at": "2026-12-04T12:20:00+08:00",
+   "reviewed_artifact_version_sha256": "bbf46af106c2138bc41d1b3e6aa13194503fef713158c316b04aa472b0d440ec",
+   "blocking_count": 0,
+   "non_blocking_count": 3,
+   "archive": "本文件与 M4-02_review.md（下一轮若再评审，须先按字节归档为 history/M4-02_review_2.*）",
+   "note": "B-01 独立复验通过并闭合；NB-01 按三层语义闭合；NB-02/04/05 闭合；NB-03 部分闭合（转 NB-07）；NB-06 仍为仓外治理跟踪；新增 NB-08（环境）与 NB-09（M4-03 装载前后写权限回归义务）。同会话续审：turn1 真收据已落盘，中断的 turn2 证据保留，恢复后 turn3 闭合，未虚构新 spawn job。"
+  }
+ ],
+ "verification_artifacts": {
+  "location": "Temp/m4_02_review_flash/（审批者自有隔离输出；未写入任何执行物/源码/数据/服务/权限/KB/global）",
+  "note": "本轮文件侧全部改为字节级实算（原始字节 SHA256，已校准 UTF-8 BOM 与 CRLF 规范化）；数据库侧断言来自本审批会话中断前同会话实测，产物逐件计哈希。唯一越出纯只读的语句仍限于题设明确允许的面：针对本阶段自有、无业务数据的 fixture 表（m4_probe_dml_dup / m4_probe_dml_uniq，各 1 行 sentinel）执行匹配 sentinel 的 DELETE/INSERT/UPDATE 与 WHERE 1=0；实测 0 行影响，前后快照逐行一致。",
+  "files": {
+   "Temp/m4_02_review_flash/r2_m13.py": "B-01 独立复验脚本（真实 M4 账户跑当前 m4_m13_global.sql，对照冻结源 C03 exclusions 与自洽式）— sha 0ead8ce2a9d9627f…",
+   "Temp/m4_02_review_flash/r2_m13_check.json": "B-01 实测结果 — sha 911e211618856db3…",
+   "Temp/m4_02_review_flash/r2_fixture_before.py": "operator 只读前置快照（fixture 行/计数/授权/业务表行数）— sha b3b68921ff5f0176…",
+   "Temp/m4_02_review_flash/r2_fixture_before.json": "operator 前置快照 — sha 651dc565845c3ce6…",
+   "Temp/m4_02_review_flash/r2_fixture_app.py": "真实 M4 账户 + M4 白名单 sql_guard 双层探针（6 条语句）— sha db0a7e03bb34f89d…",
+   "Temp/m4_02_review_flash/r2_fixture_app.json": "双层探针结果（应用层 6/6 拒；引擎层 4 denied + 1 no-op OK + 1 SELECT 拒）— sha 21039dad075a215f…",
+   "Temp/m4_02_review_flash/r2_fixture_after.py": "operator 只读后置快照 + 视图 DDL 哈希 + 授权枚举 — sha c2500461ccf80c23…",
+   "Temp/m4_02_review_flash/r2_fixture_after.json": "operator 后置快照 — sha 8051fb1381b08913…",
+   "Temp/m4_02_review_flash/p_crosscheck.py": "审批者自有 18-case 对照（真实 M4 账户 vs 冻结 oracle）— sha b673b9bd35b8a93c…",
+   "Temp/m4_02_review_flash/out_crosscheck.json": "18/18 结果 — sha 9561c27d2eb58f73…",
+   "Temp/m4_02_review_flash/verify64.py": "保护基线 64 条目复算 — sha 3c1a4e07cc4d6a02…",
+   "Temp/m4_02_review_flash/p_secrets.py": "secret 值跨文件扫描（7 值 × 241 文件 → 0 命中）— sha a444758702c4a177…",
+   "Temp/m4_02_review_flash/out_admin2.json": "live DDL sha / 用户清单 / grants 采集 — sha c4f62c2216bac9d4…",
+   "Temp/m4_02_review_flash/out_failclosed.json": "7 路 fail-closed + sql_guard 白名单行为矩阵 — sha d009ac109cebd4fa…",
+   "Temp/m4_02_review_flash/out_grants.json": "两应用账户自视角授权枚举 — sha 63bda3cb4ec3dd15…",
+   "Temp/m4_02_review_flash/out_final.json": "三视图分粒度 / D6 原文列 / M4 客户端静态无 root·D7 fallback — sha 89b6b37e1ad87f5d…",
+   "Temp/m4_02_review_flash/out_numbers.json": "M16/M15/M13 与粒度独立 DB 复算 — sha 73fd191f71205bae…",
+   "Temp/m4_02_review_flash/out_m13excl.json": "M13 排除数展示列正确性实测（B-01 证据）— sha d3498270c02ee202…",
+   "Temp/m4_02_review_flash/out_auditlog.json": "FE audit_log（M4 账户 DELETE 记录 state=OK 的第 1 轮取证）— sha 63f302e78cd55425…",
+   "Temp/m4_02_review_flash/out_oracle_cmp.txt": "oracle 冻结件 vs 隔离复算副本逐案比对 — sha b47e8cccfda76a36…"
+  }
+ },
+ "reviewer_boundaries": [
+  "未修改任何执行物/代码/数据/服务/权限/KB/global；未重放 installer、未改密码、未改授权、未改 D6 事实列或发布指针/gate、未改 M4-02 任何产物。",
+  "仅写入 docs/implementation/reviews/M4-02_review.json 与 M4-02_review.md 两个评审文件；第 1 轮评审件已按字节归档至 reviews/history/ 后不再改动。",
+  "未派发任何任务、未自开后续阶段；是否放行 M4-03 由 root 依收据确认后决定。",
+  "未读取任何 agent 私有 analysis；仅消费公开证据（执行报告、任务书相关产物、冻结 oracle、上游保护清单、dispatch/完成收据、root 协调台账与字段例外台账）。",
+  "未自批、未修改执行者报告；不代 root 关闭 dispatch 收据、不代 root 推进阶段。",
+  "唯一越出纯只读的语句：针对本阶段自有、无业务数据的 fixture 表执行匹配 sentinel 的 DELETE/INSERT/UPDATE 与 WHERE 1=0（题设明确允许的面）；实测 0 行影响，前后快照已记录。",
+  "Doris 不可用期间未以任何方式绕过服务限制：数据库侧结论一律引自本会话中断前实测并逐件计哈希，未以推断冒充实测。"
+ ],
+ "actual_request_counts": {
+  "reviewer_own_this_round": {
+   "new_runs": [
+    "执行报告 v2 及其 MD/4 件 M4-02 产物/契约/注册表/12 模板/两脚本/4 测试/superseded 三件/oracle 三件/runtime 收据的字节级 SHA256 实算",
+    "执行报告 v2 内 42 条 path→sha256 声明逐条复算（42/42）",
+    "上游保护基线 64 条目 / 62 唯一路径逐条字节级复算（62/62）",
+    "恢复后 Doris 与 MCP DB 可用性探测（9030/8030/ECONNREFUSED）",
+    "B-01：真实 M4 账户跑当前 m4_m13_global.sql，与冻结源 C03 exclusions 及自洽式对照",
+    "NB-01：真实 M4 账户对两个非空 fixture 执行匹配 sentinel 的 DELETE/INSERT/UPDATE 与 WHERE 1=0（引擎层）+ M4 白名单 sql_guard 同语句集（应用层）",
+    "NB-01：operator 只读前后快照（fixture 行/计数/授权、两张业务元数据表行数、dwd_fact_order 行数）",
+    "三 M4 视图与旧 D7 六视图 live DDL 哈希复核（与第 1 轮逐条比对）",
+    "两应用账户自视角授权枚举（table_privileges）",
+    "18-case 独立对照复跑（真实 M4 账户 + 冻结 oracle）",
+    "tests/m4 离线回归复跑（22/22）",
+    "16 个应用面文件的 fixture 名泄漏检索（0 命中）",
+    "生成器三件（v2/v1/扫描脚本）字节级哈希复核",
+    "报告 MD 全文阅读与 JSON/MD 关键数字一致性核对",
+    "第 1 轮归档两件、superseded 三件、hold/marker、root 台账与字段例外台账的字节级复核",
+    "公开工件与自有 Temp 工具的 secret 复扫（0 命中）"
+   ],
+   "reused_not_rerun": [
+    "第 1 轮已完成的 oracle 隔离复算（副本在 Temp/oracle_copy，本轮只复核冻结三件字节未变）",
+    "第 1 轮的 fail-closed 七路实证（out_failclosed.json）与 D7 保护套件（sql_guard 36/36、monthly_analysis golden 37/37）——文件与受保护文件哈希本轮已复算确认未变",
+    "D6 发布状态/pointer/gate：本轮只读复用（active_data_version.json 与 release_gate.json 字节未变）"
+   ]
+  },
+  "producer_round_runs": {
+   "note": "执行者自报本轮新跑 9 条命令 + 复用 3 项（见 execution_report.json.executed_real_commands）；审批者未复核其执行过程本身，仅独立复算其结论。executor_turn=5（root 台账）。"
+  },
+  "executor_history": "hub-25-mx8a2531 / session-c84bced9-ff45-408c-9e1b-6e0cfebc419c（pro，glm-5.3-flash，yijing）——M4-01 起同会话延续，第 5 回合，非新 spawn。",
+  "reviewer_turn_history": "hub-27-mx8dcr2g / session-32617817-6343-4fac-837c-3f0baae03a91（flash，MiniMax-M3.1-Flash，yijing）——turn1 完成并落盘真收据（status=done）；review-2 的 turn2 在进程中断前已产出数据库侧证据（保留于隔离 Temp）；恢复后 turn3 闭合本轮评审，未产生新 spawn job。"
+ },
+ "md_consistency": {
+  "authority": "docs/implementation/reviews/M4-02_review.json（本机实算 SHA256 为唯一权威）；M4-02_review.md 为其一致渲染，数值/结论/指纹逐项对应，由同一 JSON 机械渲染得出。",
+  "self_reference_policy": "本 JSON 不含自身哈希，也不含 M4-02_review.md 的哈希（禁止自指）；MD 携带本 JSON 的实算哈希以供对账。",
+  "md_must_state": [
+   "verdict=pass",
+   "B-01 已闭合并附实测三排除数与自洽式",
+   "NB-01 三层语义与零真实行变化",
+   "NB-07/NB-08/NB-09 三项非阻断及其边界",
+   "执行报告绑定哈希 bbf46af…",
+   "64 条目 / 62 唯一路径",
+   "G4/索引/Recall 未实施不冒称",
+   "DW-REP-SCORE-001 仓内未修、M4 仅正确绕过",
+   "Doris 不可用与恢复后复跑义务"
+  ]
+ },
+ "capability_scope_discipline": {
+  "verified": [
+   "口径契约：M16/M13/M15 冻结定义与数值经独立复算成立；B-01 所述排除数展示缺陷已由生产者修复并经审批者以真实 M4 账户复验",
+   "受控只读投影：3 视图 live DDL 指向当前 active B、分粒度正确、无 fanout（本轮 DDL 哈希与第 1 轮一致）",
+   "只读权限：M4 账户恰 3 视图 SELECT；commerce_app 恰原 6 视图 SELECT，集合不相交；基表/D7 视图/候选库/DDL/INSERT/UPDATE 拒；仅 DELETE no-op 为引擎接受且 0 行变化",
+   "空 schema/元数据空间：两 operator 表 0 行、就绪标志 0、index_version NULL",
+   "读客户端：注册表/契约/base 装载与版本校验、fail-closed、查询前后 gate/pointer 一致、白名单参数化复用、无 root/D7 fallback",
+   "证据可核性：报告 42 条声明、保护 62 唯一路径、oracle 三件、生成器三件、扫描链两件、评审归档两件，全部字节级实算一致"
+  ],
+  "not_implemented_not_claimed": [
+   "G4 放行、索引与 Recall、综合评论结论（未实施）",
+   "D6 事实列 rep_review_score 的修正（仅治理跟踪；仓内 MAX 字段仍在）",
+   "非空业务表上 DELETE 的实际删除效果（不可测，M4-03 装载后复测）",
+   "96476/96478 诊断粒度或全评价均值作分母（口径禁止，未采用）",
+   "M4-03 装载与其后的任何业务结论（本阶段不涉及）"
+  ]
+ }
+}

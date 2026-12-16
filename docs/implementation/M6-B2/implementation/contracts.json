@@ -1,0 +1,210 @@
+{
+ "record_type": "m6_b2_implementation_contract",
+ "stage": "M6-B2",
+ "revision": 1,
+ "artifact": "implementation-contract",
+ "contract_version": "analysis_rules_v1",
+ "surface": "analysis_surface_v1",
+ "producer_session": "session-c77b0dfa-e892-458b-9dc0-ae5e717486b6",
+ "actual_turn": 3,
+ "implemented": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "extends": {
+  "evolved_existing_files": [
+   "services/analysis_surface.py",
+   "ops/analysis/run_analysis.py",
+   "tests/test_analysis_surface.py"
+  ],
+  "pre_b2_bytes_archived": {
+   "services/analysis_surface.py": "349f6c55580a0078dd9141e7819143b465638981ffab135e407568e77c3e0810",
+   "ops/analysis/run_analysis.py": "533963dee6c35556a25501d080c564710d6edd494ddcc2b6e5f39afc8f028ae4",
+   "tests/test_analysis_surface.py": "21e667b9ad70268d59cdf7866ebf6f2dbe997d412ec3934555b09180ecf731cf"
+  },
+  "archive_manifest": "docs/implementation/runtime/M6-B2_pre_dispatch_source/manifest.json",
+  "archive_manifest_sha256": "fd80f2e9e8f5b6119c5314d696c533dcc1bd43806862218c9635b86a8d668f3b",
+  "b1_non_evolvable_frozen_unchanged": {
+   "services/sql/analysis_rfm.sql": true,
+   "services/sql/analysis_customer_cohort.sql": true,
+   "services/sql/analysis_abc_product.sql": true,
+   "services/sql/analysis_abc_category.sql": true,
+   "services/sql/analysis_abc_seller.sql": true,
+   "tests/test_customer_analysis_tools.py": true,
+   "docs/implementation/M6-B1/implementation/execution_report.json": true,
+   "docs/implementation/M6-B1/implementation/evidence_manifest.json": true
+  }
+ },
+ "shared_context": {
+  "parent_db": "commerce_dw_cand_g514423729791",
+  "data_version": "514423729791a8eb73e88c7bbfca4795405552728e42f1e0751e3bf9afc163f0",
+  "readonly_factory": "services.commerce_metric_entry.readonly_factory() (f92 plan f92a5562…, zero root/.env fallback; private profile never read/printed/copied/hashed)",
+  "sql_guard": "services.sql_guard.validate_sql BEFORE execute, every rendered statement; allowed_views = B1 four + m4_v_order_scope + dwd_fact_payment + dwd_fact_review ⊆ f92 ten (no dim_category/dim_seller/geo)",
+  "allowed_objects": [
+   "bridge_order_category",
+   "dim_customer",
+   "dwd_fact_order",
+   "dwd_fact_order_item",
+   "dwd_fact_payment",
+   "dwd_fact_review",
+   "m4_v_order_scope"
+  ],
+  "dependency_witnesses": {
+   "services/commerce_metric_entry.py": {
+    "sha256": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4",
+    "expected": "3b484b42cab1ce68f4d8bd15c32f3554ee37e2c6d11317b997cfe73854f1c2e4",
+    "match": true
+   },
+   "services/commerce_runtime_readonly.py": {
+    "sha256": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "expected": "15f1621d3451815a0d9b491cd0b16b17fd123c4adcb27b010d9b1142b78755e3",
+    "match": true
+   },
+   "services/sql_guard.py": {
+    "sha256": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799",
+    "expected": "69056fd58f8939d95e318e4a627cd4efa47aefc694dca222e26c968750f83799",
+    "match": true
+   },
+   "services/commerce_metric_expansion/registry20.py": {
+    "sha256": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
+    "expected": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
+    "match": true
+   },
+   "ops/doris/prepare_readonly_514.py": {
+    "sha256": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "expected": "5c9eed079b7109e7b7223834450a268aff33da5b721b2679a5366c83ba2319de",
+    "match": true
+   },
+   "etl/d06_transform_dq.py": {
+    "sha256": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+    "expected": "12ac80ee5675a9f0ee129e3d16eaa3e6442cdda49333681f66a10a6cd1102c20",
+    "match": true
+   },
+   "services/sql/cand/m4_order_scope.sql": {
+    "sha256": "d53174eebb7924dd9524357fcbe8cdb18cb5a2fa23e24004e86d57690d8a40b8",
+    "expected": "d53174eebb7924dd9524357fcbe8cdb18cb5a2fa23e24004e86d57690d8a40b8",
+    "match": true
+   }
+  },
+  "time_semantics": {
+   "as_of": "caller-supplied observation cutoff DATE; separate from the data version; not 'today'",
+   "cutoff": "dwd_fact_order.order_delivered_customer_date < as_of 00:00:00 (actual TIMESTAMP, half-open); NULL delivery ts or delivered on/after as_of → excluded and counted",
+   "purchase_window": "[start, as_of) right-open",
+   "late_rule": "natural-day DATE(delivered) > DATE(estimated) within m13_eligible — a grouping rule, never the cutoff"
+  }
+ },
+ "tools": {
+  "logistics_compare": {
+   "spec": "V1 §11.5 delivery_group × score association; config/metrics/commerce_metrics_m4_v1.json cohort_rules",
+   "params": {
+    "start": "date",
+    "as_of": "date",
+    "interval": [
+     "wilson_95"
+    ],
+    "low_n": [
+     30
+    ]
+   },
+   "population": "m13_eligible observable delivered orders in [start, as_of) via signed m4_v_order_scope.late_group; every exclusion counted by m13_excluded_reason",
+   "score": "rep_review_score_d04 (D04 ordering); NOT dwd_fact_order.rep_review_score (MAX caliber)",
+   "groups": "late / on_time each with orders_total, rated, unrated, bad_1_2; rate only when rated>0; Wilson 95% single-group interval",
+   "difference": "late − on_time bad rate in percentage points (no interval for the difference)",
+   "low_n_rule": "any group rated < low_n(30) → exploratory=True (not a formal conclusion)",
+   "causality": "observational association only",
+   "refusals": [
+    "window_invalid",
+    "as_of_not_date",
+    "as_of_before_start",
+    "interval_invalid",
+    "low_n_invalid",
+    "control_mismatch",
+    "guard_rejected",
+    "dv_drift",
+    "dependency_drift"
+   ]
+  },
+  "anomaly_scan": {
+   "params": {
+    "start": "date",
+    "as_of": "date",
+    "target_month": "YYYY-MM complete month within [start, as_of)",
+    "metric": [
+     "delivered_orders",
+     "delivered_amount",
+     "avg_item_price",
+     "late_rate",
+     "bad_review_rate",
+     "all"
+    ],
+    "baseline_months": [
+     3,
+     6,
+     12
+    ],
+    "k": [
+     "2.0",
+     "2.5",
+     "3.0"
+    ]
+   },
+   "aggregation": "six families aggregated independently by month in separate statements (orders via signed view / items / payments / reviews / states / categories) then joined on month key only",
+   "baseline": "complete calendar months inside [start, as_of) strictly before the target; last baseline_months of them; fewer than 3 → baseline_unavailable (metrics not evaluated)",
+   "rule": "robust_z_mad_v1: median b, MAD m, threshold k·1.4826·m; anomaly iff |x−b| > threshold; MAD==0 → constant_or_zero_scale (anomaly null); target denominator 0 → undefined_denominator",
+   "sample_limits": "target-month delivered orders < 30 → low_sample exploratory flag",
+   "explanations": "candidate_explanations = observable covariates breaching the same rule on the same baseline; co-movement only, NOT causal; no invented costs/refunds/exposure (payment_value reported as observed aggregate)",
+   "refusals": [
+    "target_month_invalid",
+    "target_month_not_fully_observable",
+    "metric_invalid",
+    "baseline_months_invalid",
+    "k_invalid",
+    "control_mismatch",
+    "guard_rejected"
+   ]
+  },
+  "sales_decomp": {
+   "params": {
+    "start_a": "date",
+    "end_a": "date",
+    "start_b": "date",
+    "end_b": "date",
+    "as_of": "date"
+   },
+   "periods": "A=[start_a,end_a) base, B=[start_b,end_b) current; sa<ea<=sb<eb (non-overlapping, A before B); end_b <= as_of",
+   "key": "(bridge.category AS STORED, translated_flag) — 1 english translation stored / 0 PT original stored / -1 'UNKNOWN' sentinel; never presented as an English name",
+   "quantities": "qty = SUM(bridge.item_rows) (valid item rows); amount = SUM(bridge.item_amount) (== SUM(price) price_valid=1, proven in B1 and re-checked by independent controls)",
+   "rule": "sequential_volume_price_v1 (Decimal, precision 50): volume=(Qb−Qa)·Pa; price=Qb·(Pb−Pa); new (absent in A) → new_category_effect=Δ; lost (absent in B) → lost_category_effect=Δ; residual=Δ−(volume+price) for present_both else 0",
+   "identity": "volume + price + new + lost + residual == Δ == amount_b − amount_a (tolerance 1e-9); both period totals reconciled independently",
+   "orders_note": "per-category order counts overlap (non-additive); only amount and qty reconcile additively",
+   "refusals": [
+    "period_window_invalid",
+    "as_of_before_period_end",
+    "category_flag_conflict",
+    "control_mismatch",
+    "guard_rejected"
+   ]
+  }
+ },
+ "b1_compatibility": {
+  "b1_tools": [
+   "rfm_segment",
+   "customer_cohort_retention",
+   "abc_product",
+   "abc_category",
+   "abc_seller"
+  ],
+  "b1_behavior_changed": false,
+  "b1_statements_guarded_ok": 25,
+  "b1_test_change": "tests/test_analysis_surface.py: the B1-only template assertion (no payment_value/freight_value/m4_v_order_scope) now iterates the five B1 templates (R5) instead of all TEMPLATES; no assertion removed or weakened"
+ },
+ "requirements_mapping": {
+  "R1": "run_tool extended in place; B1 behavior and archived bytes preserved; f92 ten unchanged",
+  "R2": "logistics_compare contract above",
+  "R3": "anomaly_scan contract above",
+  "R4": "sales_decomp contract above",
+  "R5": "b1_compatibility.b1_test_change",
+  "R6": "CLI: new params/choices, stdout-only actual runs, file mode refuses overwrite, write domain unchanged; NB-1 left to B5",
+  "R7": "tests + independent control SQL (see execution_report)",
+  "R8": "this report/contracts/manifest"
+ }
+}

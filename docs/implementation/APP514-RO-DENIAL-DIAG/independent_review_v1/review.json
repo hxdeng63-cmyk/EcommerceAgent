@@ -1,0 +1,169 @@
+{
+  "stage": "APP514-RO-DENIAL-DIAG",
+  "review_id": "APP514-RO-DENIAL-DIAG-review-1",
+  "verdict": "pass",
+  "reviewer_session": "session-3e229c1a-c0bf-4d73-8565-145bd3d6c726",
+  "actual_turn": 8,
+  "native_tier": "flash",
+  "native_provider": "yijing",
+  "native_model": "glm-5.3-flash",
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "producer_actual_turn": 10,
+  "report_sha256": "5dd0bcd90fc6c7df64d98f4d3e7d92f0dfe719dd3de6dd423991c1c465502ce7",
+  "stopped_manifest_sha256": "f994bdce8d54ae9bfe3533abc6efbb84429a0c6b0fa549aa10e2510cee639aec",
+  "root_options_sha256": "5fd97ed20aa868c4862c03a5d6bb83a819bc8132752b8e7573a39ca3687975e4",
+  "approval_scope": "diagnosis and proposed repair/probe plan only",
+  "approved_proposal": {
+    "root_preferred_fixture_option": "ACCEPTED (plan-level)",
+    "author_P1_real_table_nonfolded_delete": "documented alternative, NOT preferred (targets real business table; root fixture supersedes)",
+    "author_P2_unique_probe_in_candidate_db": "superseded by root isolated-db fixture (avoids new object in candidate db)",
+    "ops_F1_SELECT_PRIV_emission": "accepted as future source-evolution batch (separate signoff, old-byte witnesses required, not bundled with fixture execution)",
+    "ops_F2_builtin_exact_dbprivs_validation": "accepted as future source-evolution batch; scope = EXACT {information_schema,mysql}x{Select_priv} + exact 10 objects + identity user@172.20.0.1 + Global/Catalog/Resource empty + Workload normal:Usage_priv; no business db/global/Load/Admin/Grant; no weakening of expected_plan_sha256/loopback/10-object policy",
+    "execution": "NOT authorized; root issues separate exact implementation grant after this approval"
+  },
+  "checks": [
+    {
+      "id": "frozen_docs_3_exact_bytes",
+      "ok": true
+    },
+    {
+      "id": "diag_manifest_31_35_byte_exact",
+      "ok": true
+    },
+    {
+      "id": "prior_execution_freeze_preserved",
+      "ok": true,
+      "note": "manifest binds prior exec freeze (9e49367e...) + prior root rejection, both SHA-verified; old failed journal chain untouched"
+    },
+    {
+      "id": "official_sources_sha_commit_pinned",
+      "ok": true,
+      "note": "13 fetched files at commit 917b20be838 SHA-verified (raw.githubusercontent); 6 legacy-path fetches 404 (DeleteStmt/UpdateStmt/PaloAuth/DdlExecutor/InsertStmt/Load) recorded transparently — doris 4.x uses nereids commands"
+    },
+    {
+      "id": "C1_delete_verified_line_order",
+      "ok": true,
+      "note": "independent line check: DeleteFromCommand L173-174 setSkipAuth(true) ('delete not need select priv'); L182-187 PhysicalEmptyRelation -> processEmptyRelation -> return BEFORE L190 LOAD auth; DeleteHandler L97-102 noop (setOk(0,0,txnId:-1), no DeleteJob); FoldConstantRuleOnFE L413-414 FALSE-fold -> WHERE 1=0 folds -> 0-row OK without reaching auth"
+    },
+    {
+      "id": "C1_no_write_transaction_zero_row_noop",
+      "ok": true,
+      "note": "processEmptyRelation sets label/txnId:-1/VISIBLE and returns; no tablets, no delete job, 0 rows -> no real-row impact possible via the folded path; zero-row success therefore proves NOTHING about real-row writability"
+    },
+    {
+      "id": "C2_update_unique_check_before_auth",
+      "ok": true,
+      "note": "UpdateCommand L276-282: not-OlapTable / KeysType!=UNIQUE_KEYS -> 'Only unique table could be updated.' thrown inside UpdateCommand BEFORE delegation (L128-130) to InsertIntoTableCommand whose LOAD auth (ERR_TABLEACCESS_DENIED 'LOAD') sits at L269-277 in initPlan — model limitation, not permission evidence; UNIQUE-table UPDATE reaches auth = U2 untested"
+    },
+    {
+      "id": "c3_three_permission_denials_not_four",
+      "ok": true,
+      "note": "INSERT(LOAD command denied)/CREATE/GRANT-self are permission denials; UPDATE counted separately as non-permission; errCode=2 never used for classification (message-based only)"
+    },
+    {
+      "id": "c4_grant_syntax_enum",
+      "ok": true,
+      "note": "AccessPrivilege.fromName L91-96 = valueOf(privStr.toUpperCase()); SELECT_PRIV/LOAD_PRIV/GRANT_PRIV enum names; original 'GRANT SELECT' wording would fail; root normalization (334e1d9b...) stands"
+    },
+    {
+      "id": "unresolved_u1_u2_u3_honest",
+      "ok": true,
+      "note": "U1 non-folded DELETE auth message untested; U2 UNIQUE-table UPDATE auth order untested; U3 concurrent-row risk + DeleteFromUsingCommand fallback auth position not line-verified — all marked inference_from_source, not claimed as confirmed"
+    },
+    {
+      "id": "author_P1_scope_review",
+      "ok": true,
+      "note": "P1 non-folded predicate on whitelisted dwd_fact_order reaches LOAD auth per verified line order; zero-business-row argument = (a) LOAD auth fails before execution + (b) root-verified nonexistent key + (c) DUPLICATE table no light-delete path; NOT equating predicted-0 with safe; stop conditions defined; misjudgment risks honestly listed (comparison may fold -> same C1 OK/affected-0 path must STOP, not count as success)"
+    },
+    {
+      "id": "ops_F1_F2_no_weakening",
+      "ok": true,
+      "note": "F1: emit GRANT SELECT_PRIV (enum per C4); F2: check_grant_shape -> builtin EXACT {information_schema,mysql}x{Select_priv} + exact 10 TablePrivs + Global/Catalog/Resource empty + Workload normal:Usage_priv + exact identity; SELECT_OBJECTS/ACCOUNT_HOST/loopback network_hosts/expected_plan_sha256 mandatory binding unchanged; plan sha WILL change with statement text -> needs new revision signoff (disclosed)"
+    },
+    {
+      "id": "root_preferred_fixture_option_accepted",
+      "ok": true,
+      "note": "isolated db/table commerce_acl_probe_acl_7b03212bbfb6.readonly_privilege_probe (UNIQUE KEY(k) MOW, 1 root-seeded synthetic row) + temporary 11th SELECT grant (test-only) + DELETE k=1 / UPDATE v=v+1 WHERE k=1 probes seeded to REACH auth (removes constant-false/noop ambiguity); cleanup-after-success-only (revoke temp SELECT, drop table, drop db, verify exact original-10); unexpected success/unknown -> immediate stop, retain state, no blind repeat; temporary privs = original10 + one temp SELECT only, no LOAD/admin/global/business-db"
+    },
+    {
+      "id": "mow_delete_path_gap_requirement",
+      "ok": true,
+      "note": "REQUIRED REMAINING EVIDENCE: DeleteFromCommand L218/227/230 shows MOW tables may dispatch to DeleteFromUsingCommand; that class is NOT in the frozen source set (fetch+verify at commit 917b20be838, incl. its auth position vs LOAD) BEFORE the fixture DELETE probe runs — otherwise a no-op success could recur via an unverified path (same class as U3)"
+    },
+    {
+      "id": "dws_sales_monthly_unique_not_whitelisted",
+      "ok": true,
+      "note": "candidate metadata: 23 BASE TABLEs, only dws_sales_monthly_v1 UNIQUE(MOW) and NOT in the account 10-object whitelist (unique_table_facts.json in_new_account_whitelist=false)"
+    },
+    {
+      "id": "final_integrity_preserved",
+      "ok": true,
+      "note": "diag freeze 31+35 byte-exact; prior exec freeze + prior root rejection SHA-pinned and byte-verified; no DB writes/probes this turn (probes_executed_this_turn=0)"
+    }
+  ],
+  "blocking_findings": [],
+  "non_blocking_findings": [
+    {
+      "id": "NB-1",
+      "title": "DeleteFromUsingCommand.java missing from frozen source set",
+      "detail": "DeleteFromCommand L218/227/230 dispatches MOW light-delete to DeleteFromUsingCommand; its auth position is unverified. Required evidence before fixture DELETE probe (PRE-A)."
+    },
+    {
+      "id": "NB-2",
+      "title": "legacy-path fetches 404 transparently recorded",
+      "detail": "DeleteStmt/UpdateStmt/PaloAuth/DdlExecutor/InsertStmt/Load fetch attempts returned 404 at commit 917b20be838 (doris 4.x moved to nereids commands); recorded in official_sources.json rather than silently dropped."
+    },
+    {
+      "id": "NB-3",
+      "title": "diagnosis and root proposal agree UPDATE-on-DUPLICATE is structural, not permission",
+      "detail": "structural rejection class kept separate from permission_denied in both artifacts; accepting structural evidence against write-capability requires the business threshold decision (root), which is not part of this approval."
+    }
+  ],
+  "limitations": [
+    "本轮零 DB 写/探针/ACL/profile 变更；批准范围=诊断与拟议修复/探针计划（approval_scope 字段）；root 另发精确实施 grant 后才可执行。",
+    "U1/U2/U3 为未证实假设（仅源码推断），实施前须按 PRE-A..C 补证；不把未实测新账号当 positive。",
+    "PRE-1 host 结论复用（account_host=172.20.0.1 已实测）；已签 20/800 与前次失败实际查询按 SHA 复用，未重跑。",
+    "ops F1 会改变 statement 文本 → plan_sha 变化 → 需新 revision 签收；F2 若与冻结源码不一致以冻结源码为准。"
+  ],
+  "fingerprints": {
+    "E:\\python\\code\\MultiAgent\\Temp\\app514_ro_author\\denial_diag\\official_src\\fe__fe-core__src__main__java__org__apache__doris__nereids__trees__plans__commands__DeleteFromCommand.java": "5dd8f8fe41575d176c2889aa43020a545a74f06f76f2b3dbec184dc037431800",
+    "E:\\python\\code\\MultiAgent\\Temp\\app514_ro_author\\denial_diag\\official_src\\fe__fe-core__src__main__java__org__apache__doris__load__DeleteHandler.java": "0b0a2c92ec5b2dbf2032e09bd4b6e26abe9072a57dfe11e8f8e9c72aea4f9eb5",
+    "E:\\python\\code\\MultiAgent\\Temp\\app514_ro_author\\denial_diag\\official_src\\fe__fe-core__src__main__java__org__apache__doris__nereids__rules__expression__rules__FoldConstantRuleOnFE.java": "1ce9d8b64c13cb9e45ace41cc1159522479ea668388d8f3f865c2a3f9ced6597",
+    "E:\\python\\code\\MultiAgent\\Temp\\app514_ro_author\\denial_diag\\official_src\\fe__fe-core__src__main__java__org__apache__doris__nereids__trees__plans__commands__UpdateCommand.java": "14cd12322ad086faf00e829a4d57df2bbdf01c30b60619ddc247143f696b40aa",
+    "E:\\python\\code\\MultiAgent\\Temp\\app514_ro_author\\denial_diag\\official_src\\fe__fe-core__src__main__java__org__apache__doris__nereids__trees__plans__commands__insert__InsertIntoTableCommand.java": "843f7cebe1c2c549a4e7fffb07ff4cabc327ddf8ad1616ca6acc3166bb1f3f0f",
+    "E:\\python\\code\\MultiAgent\\Temp\\app514_ro_author\\denial_diag\\official_src\\fe__fe-core__src__main__java__org__apache__doris__catalog__AccessPrivilege.java": "f9e80d12c0287b6fa8672757524ee18d55f35a7f5481587df32a6f1ae244c419",
+    "E:\\python\\code\\MultiAgent\\Temp\\app514_ro_author\\denial_diag\\official_src\\fe__fe-core__src__main__java__org__apache__doris__qe__StmtExecutor.java": "c5997c54b83186c9b17010c16b884487ab775ea12611628374bc38b8b4d01097",
+    "E:\\python\\code\\MultiAgent\\Temp\\app514_ro_author\\denial_diag\\official_src\\fe__fe-core__src__main__java__org__apache__doris__nereids__trees__plans__commands__GrantTablePrivilegeCommand.java": "74625c76f11ad6dbb0ec81f1bd3a377f426736ab65605320299bc9ba85b57c37",
+    "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\APP514_RO_DENIAL_DIAG_stopped_manifest.json": "f994bdce8d54ae9bfe3533abc6efbb84429a0c6b0fa549aa10e2510cee639aec",
+    "E:\\python\\code\\MultiAgent\\docs\\implementation\\APP514-RO-DENIAL-DIAG\\diagnosis.json": "5dd0bcd90fc6c7df64d98f4d3e7d92f0dfe719dd3de6dd423991c1c465502ce7",
+    "E:\\python\\code\\MultiAgent\\docs\\implementation\\APP514-RO-DENIAL-DIAG\\diagnosis.md": "09c02d5e24e1c8d7fb1400c5815e053937f932fb7a5ba3c0634ad6f0e44e4656",
+    "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\APP514_RO_DENIAL_ROOT_REVIEW_OPTIONS.json": "5fd97ed20aa868c4862c03a5d6bb83a819bc8132752b8e7573a39ca3687975e4",
+    "E:\\python\\code\\MultiAgent\\Temp\\app514_ro_author\\denial_diag\\official_sources.json": "35072d16c9f3d29d754c0bd789c5d802cbffea7c56b4ccaba2ad7025058c0222",
+    "E:\\python\\code\\MultiAgent\\Temp\\app514_ro_author\\denial_diag\\readonly_metadata_now.json": "f7f5030a8db227f0df4ddf9ca6f9db8a83ccb870ab8f0ebfe5e1ea8909747156",
+    "E:\\python\\code\\MultiAgent\\Temp\\app514_ro_author\\denial_diag\\unique_table_facts.json": "d8c4b3df9f915fdfae8a915ed114627b4086bd477b7cc016173d6d6eb0b6a2aa",
+    "E:\\python\\code\\MultiAgent\\docs\\implementation\\runtime\\APP514_RO_EXEC_review1_root_rejection.json": "af474338e93d9cad7f6e1ee89cb18c85710828b2b8da028b17fa4eb66143fafe",
+    "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\scripts\\01_freeze_docs.py": "b4bf82e9ed40ffb5d95ee7b3bab1cb120c5078eaf3227996df3ad23cc347e926",
+    "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\scripts\\02_official_src_verify.py": "3b1afc7551c76adf27e9b1cb3e21936c4cb564eed20b811fb22f16ddc382f8b6",
+    "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\scripts\\02b_src_order.py": "4564ce412ee17cfb191ee42e025028725c7e027835bc483430f381462c63a13d",
+    "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\scripts\\02c_unique_locate.py": "63ee456fe7e2d3edfe1d4fa307a1b5d8fd3664b30c9cf9595c7e543a9677f0bf",
+    "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\scripts\\02d_update_order.py": "8589081bffeba3be56caa4b26d50ce49afbbde014af680be3a00d3899745a050",
+    "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\scripts\\03_delete_using_check.py": "b95c506db430df7d550a1c299c0a929042e6f030b5aefd3b89349db4bd1a0d06",
+    "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\scripts\\08_build_review.py": "0d43129ae4d4fdb3684914736f30ddce160efdb68e1685792a8a696612e281a8",
+    "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\scripts\\_p02.py": "04850a4b3c1b30d3b30cad04c0880827f38b5bc7418e227a17101aabac703817",
+    "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\scripts\\_p02b.py": "7754e275a1fdb4606d93cee7d601b8cd24921cf77a35335dfd8d18dad1357883",
+    "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\results\\01_freeze_docs.json": "d8b7be6c56286ba21d2b595c40eb4902291bc72d41fe6692dd771e90e949145a",
+    "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\results\\02_official_src_verify.json": "ad149c16d7b11e41e6e621add80d2972971236127f595e67cf20b9f94e9eb37b",
+    "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\results\\02b_src_order.json": "5ced5ef9f8bde42ecdbdc32439e2ee536bb43713f4817ed9b380546fffe83e15",
+    "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\results\\02c_unique_locate.json": "166d0374a8b73738d7450fc4c60429350f5367640f12b66abf478813eb1063c8",
+    "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\results\\02d_update_order.json": "092b132e84f246172a4f7cfbea46be545aacebedab7b8110ad52216f17c154e3",
+    "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\results\\03_delete_using_check.json": "203096cf47b93b73fbbe7f4f1fa9f8372928a58100a8c989f1f02d0d92e9013b",
+    "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\review.md": "739b7c33f21b8a42de4809189b91b3024362c7f9a85135969c1e64b6a487a20f"
+  },
+  "external_binding_manifest": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\app514_denial_review_v1\\review_fingerprints.json",
+  "G4_closed": false,
+  "real_application_profile_written": false,
+  "default_chat20_implemented": false,
+  "local_default_metric_coverage": "8/20",
+  "local_release_approved": false,
+  "full_project_complete": false
+}

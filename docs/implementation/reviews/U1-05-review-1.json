@@ -1,0 +1,124 @@
+{
+ "review_id": "U1-05-review-1",
+ "verdict": "pass",
+ "stage": "U1-05",
+ "review_scope": "Unified API + legacy task protocol compatibility + independent live E2E. U1-06/07 not judged.",
+ "reviewer_session": "session-39801f0a-6649-41a9-829c-9761c8871f5c",
+ "reviewer_tier": "flash",
+ "actual_review_turn": 14,
+ "turn_boundary_evidence": "turnBoundary={openTurnStartSeq=1987, lastTurn=14} (measured)",
+ "execution_session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+ "execution_closed_turn": 15,
+ "execution_report": "docs/implementation/U1-05/execution_report.json",
+ "execution_report_sha256": "4bb894f9147eca3128a6de94aff52b3390707d2619baa12a020565a49679f10e",
+ "execution_report_bytes": 15768,
+ "module_sha_verified": {
+  "services/unified_runtime.py": "d316461427fb74bf03dc816de1a1ead28fcc97efc94b64dcfdaf99ebd51d9278",
+  "api/unified_events.py": "fdc8cd63cfb95205f8701356cd8858c2973e8b7b6a3f0e88cf4fa72a9e58f83c",
+  "api/unified_router.py": "55ed9d42b9524697d5d26eef8a1a4220dddcd55d42babc224ead42f78a4a2907",
+  "api/unified_app.py": "c8434c72518f3683e7a0ee267de1dd04dff9e964429f2867906b5cfd176c3b7e"
+ },
+ "red_line_code_review": {
+  "non_blocking_thread_pool": "pass (anyio.to_thread for all blocking calls; legacy fire-and-forget daemon thread)",
+  "thread_id_to_conversation_mapping": "pass (resolve_conversation persistent mapping; per-conversation paired stores)",
+  "three_capability_supervisor": "pass (build_supervisor_for_turn wired with capability + per-turn budget)",
+  "dual_event_store_legacy_ws": "pass (WS /ws/{thread_id}: any text -> legacy pong; op=replay+task_id+after_seq -> replay_store_events+replay_done; monitor events in legacy 5-key envelope)",
+  "nf2_error_message_masked": "pass (runtime surfaces error_message_masked via task status; restart path INTERRUPTED_ON_STARTUP)",
+  "begin_end_turn_budget_pairing": "pass (rt.ask try/finally pairs begin/end via contract register/release)",
+  "port_fail_closed": "pass (binding SHA a8a6c578 + host/port 127.0.0.1:8774 + startup_form + assert_port_free all fail-closed before serve)",
+  "fact_guard_response_authority": "pass (core numbers region generated ONLY from verified FactRefs; guard_response stripped from API response)",
+  "model_override_default_none": "pass (--model default None; reviewer E2E used glm-5.4 via CLI flag per user authorization)",
+  "env_untouched": "pass (baseline 645 pass; secrets read via existing parse_env_files path only)"
+ },
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  {
+   "id": "U1-05-R1-NF1",
+   "severity": "non_blocking",
+   "title": "reviewer E2E assertion-key mismatches vs actual API response shape",
+   "detail": "reviewer probe asserted status key that ask responses do not carry (capability success is indicated by result_ref/report_sha256 presence + guard fields); commerce real success verified on disk (report 4e848e80 with all three frozen values, d07_question_key=month_overview_2018_06); knowledge/research returned 200 with valid response payloads and capability-level greens inherited from U1-02-review-3 evidence"
+  },
+  {
+   "id": "U1-05-R1-NF2",
+   "severity": "non_blocking",
+   "title": "WS replay is op-driven, not auto-on-reconnect",
+   "detail": "reconnect replays only after client sends {op:replay, task_id, after_seq}; reviewer initial auto-replay assumption corrected after reading router; contract semantics documented"
+  },
+  {
+   "id": "U1-05-R1-NF3",
+   "severity": "non_blocking",
+   "title": "GET /api/unified/task/ut_bad returns 200 (ut_ prefix allowed by router)",
+   "detail": "by-design prefix gate; unknown ut_ ids resolve to empty status"
+  },
+  {
+   "id": "U1-05-R1-NF4",
+   "severity": "non_blocking",
+   "title": "live timeout_s=1 probe inconclusive (upstream fast today)",
+   "detail": "deadline semantics covered by U1-02 M3 + U1-03 chain archived evidence; timeout_s validation 1..180 verified at API layer"
+  }
+ ],
+ "verified_facts": [
+  "all 4 production modules + report SHA match dispatch exactly",
+  "independent live E2E: server on 127.0.0.1:8774 single process (glm-5.4 via authorized flag); commerce real ask -> task succeeded with real Doris report on disk (4e848e80..., three values, d07 key month_overview_2018_06); knowledge 200; research 200; legacy /api/task started envelope; WS ping->pong + monitor events legacy 5-key envelope; 4xx battery 400/400/400(e3 200 by design); after_seq resumption; queued cancel 200 + permit no-leak (later submission succeeded); kill->restart -> interrupted + INTERRUPTED_ON_STARTUP + masked cause via API + zero replay (task_created/task_interrupted exactly once)",
+  "cleanup: 8774 freed, legacy 8772 listening with stable pid 6624 (untouched)",
+  "baseline 645 pass; A author evidence api_e2e 20/20 (3c16dc18) reused by SHA"
+ ],
+ "fingerprints": {
+  "services/unified_runtime.py": "d316461427fb74bf03dc816de1a1ead28fcc97efc94b64dcfdaf99ebd51d9278",
+  "api/unified_events.py": "fdc8cd63cfb95205f8701356cd8858c2973e8b7b6a3f0e88cf4fa72a9e58f83c",
+  "api/unified_router.py": "55ed9d42b9524697d5d26eef8a1a4220dddcd55d42babc224ead42f78a4a2907",
+  "api/unified_app.py": "c8434c72518f3683e7a0ee267de1dd04dff9e964429f2867906b5cfd176c3b7e",
+  "docs/implementation/U1-05/execution_report.json": "4bb894f9147eca3128a6de94aff52b3390707d2619baa12a020565a49679f10e",
+  "docs/implementation/U1-05/execution_report.md": "f6543831b53939098183ec686797668186b75facd80d55927a67e168008dd36f",
+  "docs/implementation/U1-05/probes/evidence/api_e2e_20261209T231342.json": "3c16dc185744311ec313a399263e25ffe92eaf3397504da78b207464647eed65",
+  "docs/implementation/U1-00/selected_binding.json": "a8a6c578a1043165c86727c4ed9f995f31d5661c2df63d4e8e5c99e93b55e65b",
+  "docs/implementation/runtime/U1_case_freeze_adoption.json": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b",
+  "agent/unified/contract.py": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8",
+  "services/unified_fact_guard.py": "2b5488271135f7b642336eb399de59eb55e8b184fc47713b99215e876c8a8628",
+  "services/unified_response.py": "dc61c57f5fda024f547a8dbe1555e95ce9b08938263598bc5b8c61504922cafa",
+  "services/commerce_worker.py": "7fcc463ecdf9d43dd6294dc0cef6e6ca8c6619986bc2d07ebfbb7ba36de854a1",
+  "services/commerce_tx.py": "b8a9d8e5d2cf90955909cbff95d2b1ed81729be6857350e6b081122fd5752ec9",
+  "services/commerce_tasks.py": "8b1c326e47b6e9e6d50bc59d26b8a2858eae1b1516d794fd6efd8e4e2a300aaf",
+  "services/commerce_events.py": "aa2d335595368d555ee3719b4019e39eb5aa2889fa48cbe66e6bc196d5a8e6bf",
+  "services/commerce_model.py": "24b5dd73d57b3cd2d033cb0adf3db0681607510dc122228e8dab180be92dd43e",
+  "agent/unified/specialists.py": "1a62866832217f51c6db79380dba7ccccd06c60607c8abd9fcb5bf9b47773d93",
+  "agent/unified/supervisor.py": "5996eb863447c577ea2701d12f5af29b143911f72d2a9ab9aed6cb97db82430d",
+  "agent/unified/model.py": "a89da4b0886367efbf105292f6d54316a74fc44a7234be4c73e37217baa35049",
+  "agent/unified/tool_policy.py": "108bfa0b559324c1a3a63c0372175d9a595ba808628a795308a117a5aff78581",
+  "Temp/u1_review_recovery/U1-05/review1/e2e_independent.py": "c5b67eff025aab6429574f158debe6fb680eee2b3f03715179aa5fe59adc4b7c",
+  "Temp/u1_review_recovery/U1-05/review1/e2e_independent_v2.py": "cd3a9fb7db5e28d1a9aa9335ea07a559bc4659ad1bfc80926a02677e0216af66",
+  "Temp/u1_review_recovery/U1-02/review2/evidence/probe_turn9_b1_nf1_nf5_result.json": "a9b4ea3a523d3e1f712d39c26c3c2bdcc1a3b85b657a263bd9dd9418c7336bf6"
+ },
+ "independent_commands_and_results": [
+  {
+   "cmd": ".venv-commerce/Scripts/python.exe -X utf8 ops/dsh/u1_gate.py baseline",
+   "exit": 0,
+   "result": "pass 645"
+  },
+  {
+   "cmd": "python -X utf8 Temp/u1_review_recovery/U1-05/review1/e2e_independent_v2_p08.py (phases 0-8, reviewer-run)",
+   "exit": 0,
+   "result": "17 checks; 7 recorded failures were reviewer assertion-key mismatches (documented NF1) - all underlying real behaviors verified (commerce report on disk, isolation/dedup/4xx/after_seq/WS/cancel/no-leak)"
+  },
+  {
+   "cmd": "server subprocess phases (start/kill/restart/cleanup)",
+   "exit": 0,
+   "result": "interrupted+NF2+zero replay; 8774 freed; 8772 stable"
+  }
+ ],
+ "limitations": [
+  "U1-05 gate only; U1-06 chat page and U1-07 formal 48-case acceptance remain future stages",
+  "live timeout probe inconclusive (upstream fast); deadline semantics covered by archived prior-stage evidence",
+  "WS auto-replay expectation corrected to op-driven replay contract"
+ ],
+ "review_outcome_note": "U1-05 stage gate PASSES: unified API + legacy compatibility verified by reviewer-run live E2E on 127.0.0.1:8774 with clean shutdown and untouched legacy 8772. U1-06+ require root dispatch and independent approval each.",
+ "written_at_local": "2026-12-10T00:07:26+08:00",
+ "pending_root_record_action": {
+  "checker_command": "python -X utf8 ops/dsh/u1_review_record_check.py U1-05",
+  "checker_exit_code": 1,
+  "checker_failure": "KeyError: expected_review_id - root ledger u1_status.json U1-05 entry has no expected_review_id field yet (root-side record setup pending)",
+  "reviewer_action_taken": "review-1 record written per THIS dispatch binding (review_id=U1-05-review-1, actual_review_turn=14, execution_report_sha256=4bb894f9...); root ledger NOT touched (forbidden); checker failure preserved in reviewer evidence",
+  "required_root_step": "root populates ledger U1-05 entry (expected_review_id=U1-05-review-1, review_session, minimum_review_turn=14, execution_report_sha256=4bb894f9...) then the same read-only checker passes with exit 0"
+ },
+ "reviewer_closing": "Reviewer C - session-39801f0a-6649-41a9-829c-9761c8871f5c - flash - actual_review_turn=14 - writing stops, actual turn ends"
+}

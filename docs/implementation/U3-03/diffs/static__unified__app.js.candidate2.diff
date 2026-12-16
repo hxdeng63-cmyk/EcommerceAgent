@@ -1,0 +1,21 @@
+--- candidate1/static/unified/app.js
++++ static/unified/app.js
+@@ -505,5 +505,6 @@
+     const tbl = el("table", "data-table");
+     const hd = el("tr");
+-    for (const h of ["指标", "数值", "单位", "品类集合", "时期"]) hd.appendChild(el("th", "", h));
++    // U3-03：行身份品类（Top-N 每行 category）与 cohort 筛选集合分列展示
++    for (const h of ["指标", "数值", "单位", "品类（行）", "品类集合（筛选）", "州/时期"]) hd.appendChild(el("th", "", h));
+     tbl.appendChild(hd);
+     for (const r of t.core_numbers) {
+@@ -517,6 +518,8 @@
+       tr.appendChild(el("td", "", String(r.value) + pct));
+       tr.appendChild(el("td", "", r.unit === "count" ? "订单数" : r.unit));
+-      tr.appendChild(el("td", "", cats));
+-      tr.appendChild(el("td", "", r.period === "full_period" ? "全期" : String(r.period || "")));
++      tr.appendChild(el("td", "", r.category ? String(r.category) : "—"));
++      tr.appendChild(el("td", "", cats || "—"));
++      const states = r.filters && r.filters.states ? r.filters.states.join(",") + " · " : "";
++      tr.appendChild(el("td", "", states + (r.period === "full_period" ? "全期" : String(r.period || ""))));
+       tbl.appendChild(tr);
+     }

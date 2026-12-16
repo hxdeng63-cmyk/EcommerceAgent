@@ -1,0 +1,117 @@
+{
+ "stage": "MC-07B1",
+ "review_id": "MC-07B1-review-1",
+ "verdict": "fail",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 36,
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_actual_turn": 27,
+ "report_sha256": "e25961a5ae317042bb4f9ddfff8443fe4cc5d7e4658d7ca12ac49610d851e5ce",
+ "stopped_manifest_sha256": "6526233720eee71c46803a839ebaba4ad39ebd5cda9607e65ece79061dde7fd4",
+ "m19_query_implemented": true,
+ "candidate_metrics_if_adopted": 12,
+ "local_default_metric_coverage": "8/20",
+ "local_release_approved": false,
+ "production_deployment_required": false,
+ "full_project_complete": false,
+ "scope_note": "首次独立审原 Pro27 的 M19 只读查询实现（actual36；作者 CLOSED27）。root 仅授权两全新源（m19_query.py/test_m19_query.py）。产品数值/守卫/负向全部我方独立实测成立；fail 仅因 root 送审前两项（ROOT-TEST-SCOPE/ROOT-JOURNAL-EXACT）独立复验坐实——不以恢复原字节或数值正确豁免。零 DDL/DML/execute/服务/KB 发布/写 READY 或 canonical 目录/git；真实 canonical journal 未触碰；探针全合成隔离副本。",
+ "checks": [
+  {
+   "id": "V1_bindings_and_14_manifest",
+   "action": "重算报告/清单/scope（c292506d…）/binding（67078697…）/limited adoption（491f13c2…）SHA；逐项实算 14 项；pre_review findings（98293c8e…）冻结核对",
+   "result": "pass——14/14 相符 0 缺漏；producer CLOSED27、reviewer CLOSED35→actual_turn=36",
+   "evidence": "本轮 pwsh 哈希输出"
+  },
+  {
+   "id": "V2_independent_fact_recount",
+   "action": "独立读原批准父/派生事实（非抄作者 JSON）：8 主题/classified/eligible/June/行级绑定 tuple",
+   "result": "pass——8 主题 3279/1196/344/149/114/42/199/68 ✓、classified=5,079 ✓、eligible=40,968 ✓、June 139/1,428/147 对 ✓；绑定 distinct=1（rules_sha 2127d8d5…/source rules_v2/run 0b5eedc0ffee）✓",
+   "evidence": "Temp/mc_review/MC-07B1/review1/independent_verify.py + independent_verify.json (269b3546…) facts 段"
+  },
+  {
+   "id": "V3_product_query_four_shapes_real",
+   "action": "产品 query_m19 实际调用四形状（full/June/跨月/空窗）并比对真实返回与 provenance/SQL——非抄作者 JSON",
+   "result": "pass——full share 8 主题精确（分母 distinct_denominators=['5079']）；full coverage 5,079/40,968=0.123974…；June 139/1,428=0.097339…；跨月 2017-05/06/07 各月独立分母（169/1536、139/1428、140/1504——非全窗分母）+右开边界；空窗 coverage NULL；theme 过滤不缩分母（embalagem 149/5079）；provenance 完整（binding_sha 67078697…/rules 2127d8d5…/run 0b5eedc0ffee/父 DV/manifest/READY 路径/sql+sql_sha256/lineage_checks 双守卫/empty_conventions/非 gold 声明）；签名 query_m19(measure,start,end,group,theme,source,connect_fn) 实读",
+   "evidence": "independent_verify.json query_calls 段 + 签名实读"
+  },
+  {
+   "id": "V4_negatives_factory_zero",
+   "action": "负向 8 case 独立实测（wrong measure/group/window/calendar/source rules_v1|human_gold/unknown theme/注入）+connect_fn 计数器",
+   "result": "pass——8/8 具体错误码拒绝（measure_invalid/group_invalid/calendar_invalid/window_invalid/source_unavailable×2/theme_invalid/window_invalid）且 **factory_calls_total=0**（连接前拒绝）；不借 AttributeError",
+   "evidence": "independent_verify.json negatives 段"
+  },
+  {
+   "id": "V5_BLOCK_root_test_scope",
+   "action": "独立核 ROOT-TEST-SCOPE：TestBindingGuards 源码（tests/commerce_metric_expansion/test_m19_query.py）是否直接 write_bytes 生产 config/metrics/m19_complaint_rules_v2.json",
+   "result": "确认阻断——**类内直接写生产规则文件后 tearDown 恢复**（源码实核 writes_production_rules_file=true）；当前规则 SHA 已恢复（2127d8d5… 与 expected 一致）但期间请求影响不明；未来 discovery 会再次污染受保护规则。root 仅授权两新文件——写受保护 config 超出权限边界",
+   "evidence": "Temp/mc_root/MC-07B1_pre_review_findings.json (98293c8e…) + 我方源码核验 ROOT-TEST-SCOPE.writes_production_rules_file=true"
+  },
+  {
+   "id": "V6_BLOCK_root_journal_prefix",
+   "action": "独立核 ROOT-JOURNAL-EXACT：_verify_chain journal 延伸核验逐行前缀哈希逻辑（源码实读）+ 我目录合成隔离副本前缀攻击探针（真实 canonical journal 未触碰）",
+   "result": "确认阻断——**产品逻辑=逐行前缀哈希==journal_sha256_at_adoption 即接受**；我方合成探针实证：adoption 前缀命中后追加 TAMPERED_INJECTION 行，前缀仍命中（prefix_matched_in_tampered_file=true）而全文 sha != adopted sha——任意后缀被接受，违反 root binding 精确哈希要求；本批未授权 journal 延伸兼容。源码级确认（startswith 语义以行边界循环实现）+行为级探针双证",
+   "evidence": "services/commerce_metric_expansion/m19_query.py _verify_chain 实读 + Temp/mc_review/MC-07B1/review1/journal_prefix_probe.py + journal_prefix_probe.json (76fa0ca5…)"
+  },
+  {
+   "id": "V7_output_consumable_and_semantics",
+   "action": "核输出可供 engine/graph 消费：公开签名/CLI/数值/provenance 字段（source/规则SHA/run/parentDV/manifest/SQL+locator/单位/窗口/filters/grain）/coverage 单列/非 gold 声明/未命中≠无投诉；fixture 负例独立隔离标明合成（R1{a,b}/R2{a}/R3 未分类→a 1.0/b 0.5/sum 1.5/coverage 2/3 作者报告引用）",
+   "result": "pass（除两阻断外）——provenance 含 statement=非人工 gold/未命中≠无投诉/不归一化不饼图；合成分层测试声明合成非金标；engine/bridge 接线未做如实（本轮范围外）",
+   "evidence": "independent_verify.json query_calls provenance + execution_report validation"
+  }
+ ],
+ "blocking_findings": [
+  {
+   "id": "MC-07B1-BLOCK-1",
+   "component": "tests",
+   "title": "TestBindingGuards 直接 write_bytes 生产规则文件（ROOT-TEST-SCOPE）",
+   "required_fix": "改为自身隔离副本或受控 patch（mock/临时目录），绝不写 config/metrics/m19_complaint_rules_v2.json 真实文件；保留原版本与自报历史（17/17 报告原件）；修复后以新测试文件版本重审"
+  },
+  {
+   "id": "MC-07B1-BLOCK-2",
+   "component": "query/_verify_chain",
+   "title": "journal 延伸核验接受任意后缀（ROOT-JOURNAL-EXACT）",
+   "required_fix": "改为 journal 全文精确 sha256==journal_sha256_at_adoption（root binding 精确要求）；如需延伸兼容须 root 显式授权并定义可检验延伸协议（逐行链式 hash 等）——本批未授权，默认拒绝延伸；作者修后以新查询版本重审"
+  }
+ ],
+ "non_blocking_findings": [
+  "产品数值/四形状/负向/provenance 全部独立成立——数值正确不豁免两阻断（如实分列）。",
+  "CREATE 前缀探针为合成隔离副本（scratch 在我 review1 目录），真实 canonical journal/READY/journal 身份指纹未触碰。",
+  "作者 process_defects（sqlite 方言/None-safe/CLI 参数笔误）修复如实。",
+  "作者 17/17 自报保留原件不重跑（因 TestBindingGuards 会写生产 config——按 root 指示禁止直接运行）。"
+ ],
+ "limitations": [
+  "本 pass 不签：默认 20/20、KB 兼容已批准、engine/bridge 接线（本轮范围外）；m19_query_implemented=true 仅指作者交付了实现并经我方数值/负向独立验证成立——采纳待两阻断修复+重审。",
+  "candidate_metrics_if_adopted=12（若 pass）；本 fail 时实际 adopted 仍 11。",
+  "旧 32/67/48 未跑；已签事实不复算全部 5391 行集（抽样/聚合+行级绑定核）；旧源指纹按签名复用。",
+  "实库仅 SELECT/SHOW 目标派生表与父候选；无凭据/原评论输出（仅聚合+provenance）。",
+  "写入仅 docs/implementation/reviews/MC-07B1-review-1.{json,md} 与 Temp/mc_review/MC-07B1/review1/**；JSON 程序生成、严格无重复键、指纹键为真实相对路径、值全实算纯 64 hex。"
+ ],
+ "fingerprints": {
+  "docs/implementation/MC-07B1/execution_report.json": "e25961a5ae317042bb4f9ddfff8443fe4cc5d7e4658d7ca12ac49610d851e5ce",
+  "docs/implementation/MC-07B1/execution_report.md": "0c459bed4ca55699f62345040be2f2cfca420e3e68b21b245d5ad1c5cd9023a1",
+  "docs/implementation/MC-07B1/evidence_manifest.json": "40937736e5be01279626e9bbf3ed35475a565aeaca93b8ed304b45f7191c2b2b",
+  "docs/implementation/MC-07B1/evidence_manifest_post_check.json": "062dd93013100b800c7a308ca8b6d6faa8fedfb7ce2afd0d4625fa3015bb0097",
+  "docs/implementation/runtime/MC-07B1_stopped_manifest.json": "6526233720eee71c46803a839ebaba4ad39ebd5cda9607e65ece79061dde7fd4",
+  "docs/implementation/runtime/MC-07B1_scope_and_ownership.json": "c292506d410c18637033a043d0c5afab55e3fab27abd811a974786513d76ff53",
+  "docs/implementation/runtime/M19_ADOPTED_FACT_BINDING_V1.json": "67078697857974f39598932fb77834e507d11fbf6c79ead06ceb2e9efd595b32",
+  "docs/implementation/runtime/MC-07A_limited_root_adoption.json": "491f13c28189fcdd1bdf58e9a5a58375003a1517f0bfd01909f2493f16a8c936",
+  "Temp/mc_root/MC-07B1_pre_review_findings.json": "98293c8ef4e942ecae75cc8746525e02478b993c6e652997dddb2c76c624d3a2",
+  "services/commerce_metric_expansion/m19_query.py": "f8fcd601db2365c091a29bed7c33710a14350d0497238d37d20150f415d27544",
+  "tests/commerce_metric_expansion/test_m19_query.py": "3d534175ebbb00f5eb678961101b7c2d9a1b9c1b717933dff9248a750ad72ff4",
+  "services/commerce_metric_expansion/m19_rules.py": "0c7604cf55b1fe407fc30bda0feb30cb278d3187296bf2edf1601808e0ce37eb",
+  "services/commerce_metric_expansion/m19_rules_build.py": "e94465288a50f53a30a97f6af8100043a4d0bdfcc7f9bffdb34ee379a66d7087",
+  "services/commerce_metric_expansion/m19_bootstrap.py": "a1df3ccea3622c5e5515d728945fb1f0fe4aa5ea7512e45168f59de934361bd6",
+  "config/metrics/m19_complaint_rules_v2.json": "2127d8d5a6d0a9893a720a095d1b65bb327496a21e35a7903e510aa2dfee3250",
+  "Temp/mc_author/MC-07B1/real_probe.py": "eb382198dd84cec7b119c5cf1312cb742e1ef9e4b9f1770cb6f05b29a43dc8a3",
+  "Temp/mc_author/MC-07B1/real_probe_results.json": "5279ded8fc8e32bc5eba80747f0a807d4b8a449ab0d4c09aaaf6259190268358",
+  "docs/implementation/MC-01/revision3/metric_contracts_v2.json": "eb25ee54343a0cea13e21d3fe404951f2db4ab9f1e69273297b410c4d1daafdd",
+  "docs/implementation/DV-02/revision2/warehouse_runs/b_8f61fb4d2d721259_69d11b9c/run_3bafae84d0fb/manifest.json": "bba39105016521ce3846fc10e0b9511dc76942710bb7c6075ebe7dbad98533b2",
+  "技术文档/CommerceAgent_V1.0.0_开发机交付与验收约定_2026-12-14.md": "fb907d8ec5e00bafa424a4592ec365062ea9c110555f39de81f558ea6fec7d1b",
+  "Temp/mc_review/MC-05/review2/independent_semantics_recount.json": "84e3f37fc42def1a588342f754feca622fe2e442f0bbec1f1ac5da2ef7cc30b9",
+  "Temp/mc_review/MC-06B/review3/independent_fact_verify.json": "ddfa605ee805c773d70aa87c34846e5c9848a128207f1e5c82c037ac5323a3cf",
+  "Temp/mc_review/MC-07B1/review1/independent_verify.py": "32de97374b57bd6c3cc55c1a10dd9c313af09712012a9c75e3c341099c0101e0",
+  "Temp/mc_review/MC-07B1/review1/independent_verify.json": "269b354668a830804d9e5d281712f52201da125f65051b0fa82b733828a6fbe3",
+  "Temp/mc_review/MC-07B1/review1/journal_prefix_probe.py": "c7d526098253fd5d7b1fa31fa5acd51c1478667a3cd178d411968d330ade680e",
+  "Temp/mc_review/MC-07B1/review1/journal_prefix_probe.json": "76fa0ca53cd0c95690a82b7f57e4b12a83d1dffec344017822dfe0fbba196086"
+ }
+}

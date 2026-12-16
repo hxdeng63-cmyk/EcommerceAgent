@@ -1,0 +1,67 @@
+{
+ "stage": "MC-05",
+ "revision": 1,
+ "title": "MC-05：①M18 支付方式金额占比可执行候选（profile v4）②M19 分类事实建设可审批方案（未执行）",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 15,
+  "basis": "本会话第 15 个实际回合（…MC-04=13-14；本轮=15）。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "gate": {
+  "mc04_final_adoption": "docs/implementation/runtime/MC-04_final_root_adoption.json（df3fe167… 复验一致）",
+  "mc04_review2": "docs/implementation/reviews/MC-04-review-2.json（deab7890… 复验一致）",
+  "pre_dispatch": "docs/implementation/runtime/MC-05_pre_dispatch_source/manifest.json（8c0d0489… 复验一致——4 源旧字节见证）",
+  "dev_scope": "DEV_V1_RELEASE_SCOPE_20261214.json（d41056c6…——开发机 v1.0.0 目标；生产部署/DNS 长期韧性不作前置）",
+  "originals_unchanged": "v1/v2/v3 catalog、旧 A/B/C 全部测试、前阶段报告/脚本/证据字节保持（清单复验）"
+ },
+ "part1_m18": {
+  "catalog": "config/metrics/commerce_metric_expansion_v4.json（由 v3 机械派生生成器产出+M18 条目——A3+B3+C4+M18=11；身份绑定不变；m18_status_scope 枚举=delivered/all_status）",
+  "engine": "M18 显式分支 _build_payment_share_sql——pay/tot 双 CTE：分母=tot 同窗口/同 scope 全量总额（scalar 无 GROUP BY；month 仅按月 GROUP BY——**不按 payment_type partition**，单测正则断言 tot 子句无 payment_type）；scalar **全行保留**（共享 [:1] 截断对 M18 显式豁免——旧指标行为不变）；_share_row 装配（金额 Decimal 不预舍入、fraction 全精度、总分 0→value NULL）；空窗 rows=[]+empty_window_no_rows=true（不返回 100%/伪 0 占比）；provenance 增加 share_denominator_semantics",
+  "guards": "不接明细/品类/商家桥（SQL 断言无 dwd_fact_order_item/bridge/dim_customer）；展示筛选参数本批不提供（payment_type 参数拒绝——先全分母再筛的语义未启用）；五表限定/日历/身份/注入守卫全保持",
+  "real_verification": {
+    "full_delivered": "4 类型全行；分母=15422461.77；**Σ分子==分母（Decimal 精确）**；占比和≈1（≤1e-24）",
+    "full_all_status": "5 类型（含 not_defined）；分母=16008872.12；Σ分子==分母",
+    "jun_vs_m05": "M18 June 分母==同窗同 scope M05 标量（交叉对照通过）",
+    "month": "每行配同月总额；每月 Σ分子==月分母 且 每月占比和≈1；跨月重聚合 Σ月分子==15422461.77",
+    "empty_window": "rows=[]+flag=true（真实空窗）",
+    "not_defined_placement": "实测：not_defined 3 行 0 金额**仅在 all_status 总体**（5 类型行）；delivered 总体无该类型（4 行）——两总体分别核验不混",
+    "cli_negatives": "5/5（v3 请求 M18/非法 scope 'all'/跨指标参数/维度/注入日期）先于连接；单测另有零连接矩阵（factory 调用数实测断言）",
+    "old_invariance": "对 MC-04 revision2 末轮历史原文 SQL 逐条比较全等（含 M12 rev2 版）；1 旧 smoke M03=3489 ✓"
+  },
+  "unit": "unittest 67/67（旧 54 零改动 + M18 新 13：profile 隔离/参数与跨参/维度/身份篡改/SQL 形状（tot 无类型分区、无桥、无展示筛选面）/装配（scalar 多行保留、Σ==分母、空窗零行、零分母 NULL、月和=1））"
+ },
+ "part2_m19": {
+  "status": "PLAN_REVIEW_PENDING_NOT_EXECUTED——M19 保持未实现；零 DDL/DML/分类入库",
+  "plan": "docs/implementation/MC-05/m19_construction_plan.json（独立派生命名空间 commerce_dw_cand_g514423729791_m19v1 + 全 DDL（UNIQUE KEY review_key/theme/source，未执行）+ build 命令/输入输出/journal/幂等/精确回退（仅 DROP 派生表）+ join 契约 + M19 未来 share/coverage 语义 + 局限与证据限度 + 三道审批门）",
+  "readonly_trial": "Temp/mc_author/MC-05/m19_readonly_trial.json（只读盘点+8 主题命中——零文本输出；eligible=40968 与 M20 primary 一致；labelled 8783；**预计 coverage 21.44%**；主题分布 atraso 3896/frete 1466/embalagem 1346/defeituoso 892/…；rules sha256 在档）",
+  "classification_source": "rules_v1 版本化受控关键词规则（可追溯可复算）——不称人工金标/客观真值；human_gold 另列待真实人员；无准确率主张"
+ },
+ "coverage": {
+  "new_candidate_metrics": ["m18_payment_type_value_share"],
+  "cumulative_candidate_metrics": "A3+B3+C4+M18=11 项独立候选（v4 profile）",
+  "m19_status": "plan_review_pending（不计完成——不伪造 20/20）",
+  "local_default_metric_coverage": "8/20（整合前）",
+  "legacy_production_metric_coverage": "8/20",
+  "production_deployment_required": false,
+  "integration_pending": true,
+  "local_release_approved": false,
+  "activation_approved": false,
+  "candidate_activated": false,
+  "full_project_complete": false
+ },
+ "scope_compliance": {
+  "changed": ["services/commerce_metric_expansion/{catalog,engine,cli}.py（4 源归档内演进；__init__.py 未动）", "config/metrics/commerce_metric_expansion_v4.json（新生成器产出）", "tests/commerce_metric_expansion/test_payment_share.py（新）", "docs/implementation/MC-05/**", "Temp/mc_author/MC-05/**"],
+  "not_changed": ["v1/v2/v3 catalog 与旧 A/B/C/rev2 全部测试（字节复验）", "protected645/旧注册表/Planner/API/默认入口", "Doris/KB/active/GRANT/网络（零写零重启零重嵌）", "未 git commit/push；未重放全历史探针（旧证据按同 SQL+绑定+DV 复用）"],
+  "others_changes_untouched": true
+ },
+ "blocking_findings": [],
+ "evidence_manifest": "docs/implementation/MC-05/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停；交同 Flash 下一实际回合（actual25）独立审批（M18 实现+M19 方案两件）。"
+}

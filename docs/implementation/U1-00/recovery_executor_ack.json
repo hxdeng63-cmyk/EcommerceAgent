@@ -1,0 +1,109 @@
+{
+  "record_type": "U1-00 recovery executor handover acknowledgment; not self-approval, not stage approval, not case adoption",
+  "phase": "U1-00",
+  "written_at_local": "2026-12-06T23:25:21+08:00",
+  "executor": {
+    "role": "实施A接替者（recovery executor A'，fresh spawn 且显式挂载 preset）",
+    "session_id_self_observed": null,
+    "session_binding_note": "本会话环境不自见 DSH sessionId；由 root 派发收据+公开 turnBoundary 绑定，本文件不自造 sessionId（待 root 回填）",
+    "host_agent_name": "lead",
+    "actual_turn": 1,
+    "succession": "接替已退役 A（session-68b51077-d8a0-4481-8e25-6f7715e7ea3e，最后已核 CLOSED 第2回合）成为唯一生产代码写入者；旧退役 actor（A/B/C 旧会话）不再接任务（见 U1_native_role_transfer.json）"
+  },
+  "tool_selfcheck": {
+    "result": "pass",
+    "checked_tools": {
+      "pwsh": "pass（Get-Location/Test-Path/Get-FileHash/目录列举正常）",
+      "read": "pass",
+      "write": "pass",
+      "glob": "pass"
+    },
+    "probe_file": "Temp/u1_recovery_A/tool_selfcheck_probe.txt",
+    "probe_verify": "write→read 逐行内容一致；全部仅写入自有目录 Temp/u1_recovery_A/",
+    "no_toolless_loop": "工具齐全，未进入空资源死循环"
+  },
+  "inputs_read": [
+    "技术文档/CommerceAgent_U1_统一主Agent与多轮编排推进方案_V1.0.md（批准方案，全文148行）",
+    "技术文档/DSH执行任务/U1/U1-00_execute.txt（U1-00阶段任务全文）",
+    "docs/implementation/U1-00/execution_report.rev2.json（A第2回合修复交付，全文）",
+    "docs/implementation/runtime/u1_status.json（root U1台账）",
+    "docs/implementation/runtime/U1-00_execution_settled_contract_supplement.json（ROOT-U1-00-CLARIFY-PERMIT must_fix 令）",
+    "docs/implementation/runtime/U1_native_role_transfer.json",
+    "docs/implementation/runtime/M4_cold_resume_tools_diagnosis.json",
+    "docs/implementation/runtime/U1-00_A_final_contract_ready.json",
+    "ops/dsh/u1_gate.py（先读后跑，确认 baseline 子命令只做哈希校验无写操作）"
+  ],
+  "sha_verification": {
+    "method": "pwsh Get-FileHash -Algorithm SHA256 逐文件实测，逐项与台账/报告声明比对",
+    "verified": [
+      {"path": "agent/unified/contract.py", "actual": "7e4b807816d81e39b0061b54d6110a24c3686958ca0f9efc9d0f879e70fbc8a8", "expected_sources": ["U1_native_role_transfer.json A.code_source_sha256", "U1-00_A_final_contract_ready.json contract_sha256", "execution_report.rev2.json changed_files[0].sha256"], "match": true},
+      {"path": "agent/unified/contract_legacy_compat.py", "actual": "abf325e8ba00fcdcbbd54f1cd4f8cc6ee5a0e89bc7b94e5c854452d8223593d0", "expected_sources": ["U1-00_A_final_contract_ready.json legacy_contract_sha256"], "match": true},
+      {"path": "docs/implementation/runtime/u1_source_revisions/U1-00/technical_pre_review_turn1/agent/unified/contract.py", "actual": "6678f19c310c8e0777279d70b148471a623cb06420b7bc285e39d7255cd06f80", "expected_sources": ["execution_report.rev2.json counterexample rev1_contract_sha256", "U1-00_execution_settled_contract_supplement.json source_contract_sha256"], "match": true},
+      {"path": "agent/unified/__init__.py", "actual": "2aab9914290ba6051dca06f766401dcc8d23ff6d9ce5c39dc1bec5f08c028cc2", "expected_sources": ["execution_report.rev2.json changed_files[1].sha256"], "match": true},
+      {"path": "docs/implementation/U1-00/execution_report.json", "actual": "b92a069945a874b53f05d8f4fa71dce419fc75a6109e5094a17361bbb778d0e5", "expected_sources": ["execution_report.rev2.json predecessor.turn1_report_sha256", "u1_status.json U1-00.first_delivery_report_sha256"], "match": true},
+      {"path": "docs/implementation/U1-00/execution_report.rev2.json", "actual": "1bc5eef77e68e50076a825f4eacc6e9ee6eae4e003fd640d4c74d35a8f56f431", "expected_sources": ["u1_status.json U1-00.repair_report_sha256", "U1-00_A_final_contract_ready.json execution_report_sha256"], "match": true},
+      {"path": "技术文档/CommerceAgent_U1_统一主Agent与多轮编排推进方案_V1.0.md", "actual": "1d57e59c8fdeac5a8b3807801a328b3f8e81f200fda566c9f3ee34ae1d01f515", "expected_sources": ["u1_status.json plan_sha256"], "match": true},
+      {"path": "docs/implementation/runtime/U1_pre_dispatch_snapshot/manifest.json", "actual": "4966030349bb292df76c1750782f447e4ae14350c1ad00dabdee49fa9ea73da6", "expected_sources": ["u1_status.json baseline_manifest_sha256"], "match": true},
+      {"path": "docs/implementation/U1-00/probes/evidence/seams_probe_result.rev2.json", "actual": "abf627df3cc825e8ed746ff44e99cc157033bd3fec9d02cf2b159ec1ed309596", "expected_sources": ["execution_report.rev2.json new_evidence_files[0].sha256"], "match": true},
+      {"path": "docs/implementation/U1-00/probes/evidence/contract_selfcheck_result.rev2.json", "actual": "b3933979d0346b5420e484be66c347072c50c68eb1e5938a250f8b65038f750f", "expected_sources": ["execution_report.rev2.json new_evidence_files[1].sha256"], "match": true},
+      {"path": "docs/implementation/U1-00/probes/evidence/worker_lifecycle_permit_result.json", "actual": "54495feea367b55cb32fa030acbd448264a6ca7039dd22de13d37d0b320742ff", "expected_sources": ["execution_report.rev2.json new_evidence_files[2].sha256"], "match": true},
+      {"path": "docs/implementation/U1-00/probes/probe_seams.py", "actual": "2c02b08dd8f1cdbdb470d387fd75b8e9de3939fc5e6f1615bdd41d626439834b", "expected_sources": ["execution_report.rev2.json changed_files[2].sha256"], "match": true},
+      {"path": "docs/implementation/U1-00/probes/probe_contract_selfcheck.py", "actual": "30fc042772031982bb7ec5216589a0a85eb87417d695f4179a0bcd8d9ea78958", "expected_sources": ["execution_report.rev2.json changed_files[3].sha256"], "match": true},
+      {"path": "docs/implementation/U1-00/probes/probe_worker_lifecycle_permit.py", "actual": "f53329b44176fb989fef2fd20f2b7956b694dc97096ec48039e20482a7263b4f", "expected_sources": ["execution_report.rev2.json changed_files[4].sha256"], "match": true}
+    ],
+    "conclusion": "A 终态契约 7e4 与 legacy 兼容源 abf325e8、rev1 封存契约 6678f19c 及 rev1/rev2 两份报告、方案、645 manifest 全部无漂移；本回合对上述文件零修改"
+  },
+  "gate_baseline_run": {
+    "command": "python -X utf8 ops/dsh/u1_gate.py baseline",
+    "cwd": "E:\\python\\code\\MultiAgent",
+    "exit_code": 0,
+    "stdout": "{\"baseline\": \"pass\", \"protected_files\": 645}",
+    "read_only": true,
+    "read_only_evidence": "运行前已通读 ops/dsh/u1_gate.py：baseline 路径仅做 SHA 校验（645 保护件+封存档+m5_gate.baseline），不调用 save()/write；frozen_cases 段因台账暂无 case_adoption 键而跳过——机制上同时证实正式48例采用尚未发生",
+    "meaning": "645保护清单（docs/implementation/runtime/U1_pre_dispatch_snapshot/manifest.json，实测 files=645）连同封存档全部逐字节未变；旧8阶段指纹/冻结179/五dirty/main_agent 无漂移"
+  },
+  "ack_former_A_round2": {
+    "ack": true,
+    "rev2_scope": "U1-00-PRE-B1（TurnBudget 角色分桶强制扣账）+ ROOT-U1-00-CLARIFY-PERMIT（EXECUTION_SETTLED=四终态∪awaiting_clarification、PermitReleaseRule 执行收口 predicate、TurnFifoRule 澄清挂起不锁会话）",
+    "evidence_reverified_by_successor": "rev2 声明的 3 个证据文件与 3 个探针脚本 SHA 全部逐字节吻合（见 sha_verification.verified）",
+    "counterexample_chain_acked": "root 真实冻结 Worker counterexample（awaiting_clarification+future 完成→rev1 may_release=False 容量泄漏）→ rev2 修复正负矩阵（awaiting+已退出释放/awaiting+未退出不释放/queued,running 拒/cancelled 分支/挂起不改写无伪成功）",
+    "carry_forward": "C 预审 N1..N6 结转至 U1-01/U1-02（ownership_and_budget_seams.md §6）；fixture/real/not_called 分类与 rev2 报告一致，本阶段业务 LLM/SQL/RAG/外网=0 的边界 ack"
+  },
+  "legacy_source_ownership": {
+    "final_contract_7e4": "agent/unified/contract.py 属 retired A（session-68b51077…，closed turn2）交付物；接替者本回合未改一字节",
+    "legacy_compat_abf325e8": "agent/unified/contract_legacy_compat.py（旧契约兼容层，72行）",
+    "rev1_archive_6678f19c": "docs/implementation/runtime/u1_source_revisions/U1-00/technical_pre_review_turn1/agent/unified/contract.py（root 封存 rev1 源）",
+    "old_source_rule_acked": "原V1/旧5dirty（agent/llm.py、api/server.py、prompt/prompts.yml、tools/db_tools.py、tools/ragflow_tools.py）/main_agent.py/冻结179/全部旧M5审批绑定件/已批准计划任务包：字节不改；645保护清单已实测无漂移",
+    "retired_sessions": {"A": "session-68b51077-d8a0-4481-8e25-6f7715e7ea3e", "B": "session-a8ce6509-8933-459b-9de3-fd83699f41ef", "C_pre_review": "session-c9f00221-a892-4dc0-9c4c-2a682e7aa76b", "temporary_process_43596": "已按 role_transfer 停止，不再使用；共享原生 pid 14068 与业务 8772 pid 6624 未动"}
+  },
+  "recovery_context_acked": {
+    "diagnosis": "M4_cold_resume_tools_diagnosis.json：冷恢复会话 preset 未挂载导致 builtin 工具缺失；fresh spawn 显式解析并挂载 preset 正常",
+    "transfer": "U1_native_role_transfer.json：同因退役 A/B/C 旧会话，替换策略=全新 pro A/B + 独立 flash C，作者不审自身",
+    "transport": "active_hub_url=http://127.0.0.1:3080，entry=ops/dsh/call.mjs，本回合自检证明 pwsh/read/write/glob 真实可用"
+  },
+  "report_status_ack": {
+    "execution_report.json": "仍为 rev1 首交付（sha256=b92a0699…，ready_for_review=false），字节未动",
+    "execution_report.rev2.json": "两项必修修复的修复报告（sha256=1bc5eef7…）；rev1 证据全部原字节封存保留",
+    "ready_for_review": false,
+    "ready_for_review_reason": "与 rev2 报告一致：正式48例/判据仍待 B 冻结前修订完成并由 root 采用落盘（u1_status.stages.U1-00.status=awaiting_case_adoption；gate frozen_cases 因无 case_adoption 被跳过即机制证据）；本接替回合不改变该状态"
+  },
+  "not_done_by_this_turn": [
+    "未替 B 采集/编造任何案例；未读取 Temp/u1_support 为正式依据",
+    "未写 root 正式 case/adoption（未创建 evaluation/unified/cases/ 或 U1_case_freeze_adoption.json）",
+    "未审批自己（无 review 文件、无 pass 宣称）",
+    "未改契约/生产代码/rev1、rev2 报告/任何保护件",
+    "未推进 U1-01；未写 u1_status.json 等 root 台账",
+    "无 git commit/push、无全局模型/权限/插件配置修改、无依赖变更、无服务重启/终止、无密钥或私有思维链读取输出",
+    "本回合业务 LLM/SQL/RAG/外网调用=0"
+  ],
+  "owned_paths_this_turn": [
+    "docs/implementation/U1-00/recovery_executor_ack.json（本文件）",
+    "Temp/u1_recovery_A/（tool_selfcheck_probe.txt）"
+  ],
+  "next_awaits_root": [
+    "root 经派发收据绑定本会话 sessionId 并回填台账（executor_session 由退役 A 切换至本会话）",
+    "正式48例采用落盘后，root 派发本会话把正式 freeze/adoption 引用补进当前 execution_report.json 并保留 rev1/rev2 版本字节",
+    "随后独立 flash 审查（作者不审自身）；U1-01..07 沿用本 live 会话，阶段门禁通过才派发"
+  ],
+  "stop_state": "本回合 ack 完成即停写结束实际回合，等待 root 派发，不自动继续"
+}

@@ -1,0 +1,18 @@
+身份：原生 DSH-pro 实施者 A。该任务文件仅为待派发计划；收到 root 明确派发后才能实施当前阶段，不能自行推进下一阶段。
+你不是唯一在仓库工作的 Agent；不得回滚、覆盖他人的修改，需兼容既有成果。本阶段只拥有下述新增模块与阶段报告；原始技术方案、旧5dirty、冻结179、M5已批指纹一律不改。
+旧5dirty=agent/llm.py、api/server.py、prompt/prompts.yml、tools/db_tools.py、tools/ragflow_tools.py。agent/main_agent.py不属这五件，但本批同样不改。不得修改全局模型配置、依赖版本、密钥、旧服务8772及共享Doris/RAGFlow。
+复用现有已验证Commerce生产组合v3与持久TaskStore/Worker，不复制统计结果、不允许自由SQL、不按turn换namespace/nonce绕过同题去重。
+范围：当前U1阶段；新增U1文件可以后续合法演进，但须归档变更前后SHA、影响和新审查覆盖；历史审批不得被默默失效。冻结旧件需要改时先报告具体必要性，当前任务不能直接改。
+交付 docs/implementation/<阶段>/execution_report.json 和同目录说明：实际session/turn、changed_files、具体命令、退出码、证据原始路径及SHA、真实/fixture/历史复用分类、失败、未完成项、所有权、ready_for_review。
+不能仅靠成功截图/手写dict/自报pass；执行真实集成边界并保留失败分母。没有实际调用就写未调用；不读取/输出密钥与私有思维链，不把DSH施工会话当产品Agent。
+完成后停止写入并结束实际回合，等不同会话独立审批；失败仅按原审查者发现定点修复。不得提交git/push、清空数据、重启旧服务或在本阶段之外施工。
+
+U1-00正式用例采用后，本阶段报告须回填 docs/implementation/runtime/U1_case_freeze_adoption.json 与 evaluation/unified/cases/freeze_manifest.json 的SHA及文件/逐例比对；正式48例/判据不可因结果修改，dev单列。
+当前阶段：U1-03 多轮继承、澄清与会话持久化
+所有权：新增 agent/unified/context.py、conversation.py；扩展本批新增工厂/适配文件需归档SHA；docs/implementation/U1-03/
+任务：
+保存原话、完整问题、显式/继承过滤条件及来源turn、pending_clarification、已验证结果引用。已明确的条件覆盖继承；缺年份/月/州/品类或有冲突就澄清；识别不支持过滤条件并明确返回，不得丢弃后成功。
+同会话先月报再“只看SP州”“换七月呢”“这个指标怎么算”必须绑定正确基线。同一conversation先前turn任务只能与本轮resolved_question匹配复用；不跨conversation复用，不借用M5遗留任务行，不把上轮旧数当新结果。
+持久化完成turn上下文，实测进程/服务关闭重开后的追问与两会话交错；不宣称checkpoint自动恢复未完成任务。queued/running启动标记interrupted，不自动重放。
+每次修改先归档本批已批文件旧SHA，记录新版SHA/影响，独立审批覆盖当前组合。
+验收门槛：多轮12例按冻结规则通过；条件来源可审计；完成会话重启后可继续；没有静默猜条件/串会话/自动重放。

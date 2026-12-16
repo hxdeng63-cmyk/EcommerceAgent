@@ -1,0 +1,82 @@
+{
+ "stage": "DV-04",
+ "revision": 8,
+ "title": "DV-04 revision8：原范围最终交付（scoped acceptance）+ Plan A 单一可证伪修正执行与证伪记录",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 6,
+  "basis": "本会话第 6 个实际回合（rev3=1…rev7=5）。"
+ },
+ "scope": {
+  "boundary": "docs/implementation/runtime/DV-04_scoped_acceptance_boundary.json（root 划定）",
+  "pass_requested_for": [
+   "P1 M4/KB 绑定公式 + 新旧态真实查询（首审 C3 独立实证）",
+   "P2 D06 journal/读者协议兼容 + 故障恢复/回退证据（首审 C5 独立实证）",
+   "P3 可执行 CLI + 写边界/命名空间/版本/计划守卫（首审 C2/C4 独立实证）"
+  ],
+  "not_in_scope": ["生产激活", "容器重建/IP 轮换下的 DNS 韧性", "完整 V1.0"],
+  "activation_authorized": false,
+  "not_claiming_production_ready": true
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "activation_approved": false,
+ "candidate_activated": false,
+ "full_project_complete": false,
+ "production_switch_executed": false,
+ "first_review_preserved": {
+  "review": "docs/implementation/reviews/DV-04-review-1.json（SHA256=74e024240d9c13be9195deee219082b263dcba1eb20b3648834d2f07bb41326f，verdict=fail，按当时完整就绪范围——事实不改、不重签）",
+  "root_rejection": "docs/implementation/runtime/DV-04_review1_root_rejection.json（保留）"
+ },
+ "aggregated_evidence_reused_original_shas": {
+  "regression_53": "tests.etl.test_dv03_release_ext + test_dv04_binding + test_dv04_cli_production = 53/53 OK（rev4 轮执行；首审 C2 复跑 53/53 OK，log 18dc12df…；本轮未重跑——源码零变更）",
+  "dual_binding_real_queries": "Temp/dv_author/DV-04/revision4/dual_binding_drill.json（7857da63…，首审 C3 核）：新绑定 seq=5/514423…/index 132d8670 + kb_query 5 entries + 评论检索 3 chunks；身份锁定回退后旧绑定 seq=4/b1bc516f…/b80e9cc0 同套全绿；index map 生产↔候选内容 sha 相等（800:b1122c09…）",
+  "cli_and_guards": "dv04_cli.py（dce9bdb8…，首审 C4 核）：--mode production 固定常量、默认只读+--execute、expected-active/plan-hash 写边界、expected-epoch/target ABA 守卫、操作锁；受控演练 production_mode_drill.json（78963c90…）：错 hash 零残留拒绝/正确发布 released/错 epoch 拒绝/身份回退",
+  "journal_compat": "首审 C5 pass：旧 D06 读者兼容 + state_pre 写前取证 + 生产只读 preflight 消费已发布态（plan_hash=9edc73b6…）",
+  "identity_correction": "rev4 identity_correction（rev3 头部 deepseek 系复制错误→本会话原生 yijing/glm-5.3，DSH 会话存储收据）——首审 C1 已核"
+ },
+ "plan_a_execution_and_falsification": {
+  "authorization": "本回合任务书①：唯一可证伪最小修正；不再扩容",
+  "executed": "fake-ip-filter/nameserver-policy 追加 +.api.siliconflow.cn（仅本域子域通配）：runtime 5ecbe3f2…→2586adc2…、Merge 58105cd3…→52651e03…（原字节备份 .dv04bak2，私有位置）；pyyaml 校验通过（filter=[精确,.lan,+.子域]、全局 nameserver/default-nameserver 缺席保持）；单次 PUT /configs?force=true 热加载 204；无任何服务重启（mihomo PID 53580 全程未变）",
+  "host_sanity_pass": "定向 198.18.0.2：api→真实公网（47.238.75.100/47.83.139.152）；baidu→fake；wildcard-probe.api.siliconflow.cn→NXDOMAIN（真实路径）",
+  "container_verdict": "FALSIFIED——移除 ALB hosts 条目（hosts sha=83365360…）后容器原生路径 api.siliconflow.cn→198.18.0.16（fake，同池分配）；es01→172.24.0.2 正常；baidu/google 对照 fake 保持",
+  "conclusion": "filter 形态不完备假说（rev7 Plan A）被证伪；容器路径 fake 产出者维持未定论（中间层嫌疑=rev7 C1，未取证）。未做且不再做：A2/rule 模式/升级/Docker 系统变更/重启试验。",
+  "rollback_executed": "两配置恢复 .dv04bak2 原字节（runtime=5ecbe3f2…、Merge=58105cd3…）+热加载 204+对照域复核；ALB hosts 回落重应用（sha=35441afd…）；回落态真实检索复验全绿（verify_final_retrieval.json：M4 3 chunks assert_pass=true、KB 3 entries provenance=commerce-m5-kb-v1/seq4/b1bc516f… assert_pass=true）",
+  "records": ["Temp/dv_author/DV-04/revision8/plan_a.py", "plan_a_patch.json", "plan_a_rollback.py", "plan_a_rollback.json", "plan_a_falsification.json", "verify_final.py", "verify_final_retrieval.json"]
+ },
+ "blocking_findings": [],
+ "blocking_findings_note": "本次工件范围（P1/P2/P3）内无未闭合事项——三前提均有首审独立实证且源码/证据未变；此栏不留激活级事项（见 release_blockers 单列）。",
+ "release_blockers": [
+  {
+   "id": "DV-04-RB-1",
+   "finding": "生产激活前：容器侧 embedding DNS 不得依赖静态可轮换 ALB hosts 条目",
+   "status": "未闭合——Plan A 已按授权执行并被证伪（本报告 plan_a_execution_and_falsification）；当前可用态=已验证 ALB 回落（容器 hosts sha=35441afd…），真实检索全绿但依赖该条目",
+   "evidence_chain": "rev7 源码研究（21 源）排除 mihomo dns 服务为复合 fake 应答产出者；产出者未定论（中间层嫌疑）；本轮证伪 filter 形态假说",
+   "candidate_resolution_paths": "①中间层（Docker Desktop backend/VM 解析器）取证后针对性处置（可能涉 Docker 服务面变更，须 root 单独授权）②root 显式重划前提边界接受回落态（boundary 文件预留裁量）",
+   "activation_gate": "激活前必须闭合或 root 显式接受；activation_approved=false / candidate_activated=false"
+  }
+ ],
+ "incidents_and_corrections_incorporated": {
+  "rev5_resolv_incident": {
+   "record": "Temp/dv_author/DV-04/revision6/incident_resolv_conf_2026-12-14.json",
+   "summary": "rev5 切容器 resolv.conf→198.18.0.2 致内部服务名解析失效约 90 秒（04:08:25–04:09:55+08），4 次只读 /retrieval ES EOF；**事故期其它请求影响未确证**（无审计线索，如实保留，不称全程无影响）；无数据变异证据（dataset 800/800、KB 28 不变）；根因=作者操作；已原生化恢复"
+  },
+  "rev6_single_core_restart": {
+   "record": "Temp/dv_author/DV-04/revision6/core_restart_result.json",
+   "summary": "唯一一次授权内代理内核受控重启：POST /restart（原生入口）@2026-12-14T04:19:53+08，PID 4456→53580，2 秒恢复（TUN/global/代理 204）；对劫持路径现象无效；如实记录**确已重启**，不称从未重启；clash-verge 应用/DSH/Doris/RAGFlow/ES/old8772/整机零触碰"
+  },
+  "rev5_signature_wording_corrections": "『revision2 已签模块』3 处更正为『冻结未签收模块（SHA ff671e98… 冻结+独立核验）』（rev5 addendum；首审 C9 确认）",
+  "rev7_attribution_retraction": "rev6『版本级缺陷/劫持应答器不消费 filter/需升级』撤回——v1.19.15 源码证明单一 Service 同链且 mihomo 不能产出实测复合应答（rev7 findings B1-B4，21 官方源 SHA 在案）；真实未定论点=中间层产出者（C1）"
+ },
+ "scope_compliance": {
+  "changed_this_round": ["Mihomo runtime yaml + Merge.yaml（Plan A 追加后已完整回滚至原字节）", "容器 hosts（A/B 移除后已恢复回落条目）", "Temp/dv_author/DV-04/revision8/**", "docs/implementation/DV-04/revision8/**"],
+  "unchanged": ["应用/数仓源码（dv04_*/release_ext/tests 零变更——未重跑 53/48/双绑定）", "生产 Doris/active/GRANT/KB 零写入；候选未激活", "rev7 归档（d7242b96… 复验一致）、199 冻结、全部旧报告与审批原件", "他人 5 件未提交变更零触碰"]
+ },
+ "evidence_manifest": "docs/implementation/DV-04/revision8/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停；交原 Flash（actual15）对本工件范围（P1/P2/P3）独立判断——不保证通过。指标新任务（剩余 12 项至 20/20）待本范围审批+root 签收后另派。"
+}

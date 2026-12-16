@@ -1,0 +1,11 @@
+继续同一原生Pro，预期actual11（yijing/glm-5.3）。MC-02首轮交付已停写，尚未发正式Flash审查；root预检捕获真实版本/日期守卫缺口，见docs/implementation/runtime/MC-02_pre_review_findings.json与Temp/mc_root/MC-02_preflight/findings.json（3个明确标controlled的离线探针，零真实DB连接）。
+
+你与他人共享仓库，不回滚他人修改。只允许修本阶段新增services/commerce_metric_expansion/**、独立catalog、tests/commerce_metric_expansion/**；旧protected645/应用入口/注册表/MC01合同不动，不SQL写库/active/GRANT/KB/网络，不重启。首轮源码/目录已完整归档末尾；首轮MC-02报告/manifest/Temp脚本/真实证据保持当前原字节。新报告docs/implementation/MC-02/revision2/**，新修复/验证证据Temp/mc_author/MC-02/revision2/**。
+
+1. 版本缺口：catalog._verify_bindings现在只查引用文件SHA，没有将catalog里physical_db/data_version与真实已签manifest内容及已批上游契约交叉核对。root控制fixture把data_version改为全0仍accepted；physical_db改commerce_dw仍accepted，且_build_sql成功生成主库查询（未执行）。修复：先读实际manifest/上游结构，再校验完整不可变warehouse identity元组；可信已批上游路径/hash不可由任意catalog文件自由改指，manifest SHA/dataVersion/物理库必须与该已签上下文一致，且参数/标识符结构合法。不能只把catalog值拿来与自己比。期望仍固定cand_g514423…/dv514423…/manifest bba391…，不放开新库/新版本。wrong db/data_version/manifest/upstream或非法元数据均在建连接前受控拒绝，补覆盖root三case。runtime enum集合还须与已批支持集合一致，不能只查字符格式后让新增任意enum落入else分支。
+2. 日期缺口：正则只查YYYY-MM-DD，2017-02-30到达factory。增加真实日历解析（非法日/月/非闰年、非字符串都受控Refused），start<end按有效日期校验；保留严格格式及参数绑定。测试非法日历与零factory调用，不是把数据库拒绝当执行前拒绝。
+3. 仅受影响验证：源修复冻结后跑本模块相关单测/新增负向；比较新编译SQL与首轮正向evidence.sql_sha256，合法主SQL未变则复用首轮真实全窗/月度/空窗结果，明确源码已变但SQL和数据版本一致。只补1次真实M03 smoke验证新装载/合法绑定链；不要再重跑整组CLI或53/48/旧8。source/catalog本次更改范围/hash记录清楚。
+4. 首轮runs_note称3次收集轮但“非重试业务查询”易误读：据verify_real.py和实际日志说明是否因收集器错误重复执行CLI/数据库查询、共几轮，不把重复当新增独立覆盖。已有失败原件保留；若首两轮stderr/文件未持久化，就如实说只在原会话工具结果可见/未持久化，不能重构伪造原始日志。原首轮报告不改，以revision2更正说明补充；后续本轮只做定点验证。
+
+JSON仍真实session/actual11、ready_for_review/blocking_findings，candidate_metrics_implemented如实、production_metric_coverage=8/20、integration_pending=true、activation_approved=false。保留收益真实数值不改业务定义，增加版本与日历的真正约束，不擅自扩维。最后evidence_manifest逐项实算后停写，交原Flash actual20首次正式审查。
+docs/implementation/runtime/MC-02_first_delivery_snapshot/manifest.json SHA256=117699e5129dde60493e409db5b4e3da040ea51487381d3cf7a796c0174d8858

@@ -1,0 +1,103 @@
+{
+  "stage": "KB514B",
+  "verdict": "fail",
+  "verified_at": "2026-12-15T08:08:43+08:00",
+  "producer_session": "session-d86e7fc2-a459-49f8-b118-5dc2ad5d6869",
+  "producer_actual_closed_turn": 4,
+  "producer_native_model": {
+    "provider": "yijing",
+    "model": "glm-5.4"
+  },
+  "reviewer_session": "session-f52127e1-da7c-4943-83d0-507080af42eb",
+  "reviewer_actual_closed_turn": 5,
+  "reviewer_native_model": {
+    "provider": "yijing",
+    "model": "glm-5.3-flash"
+  },
+  "reviewer_tier": "flash",
+  "review": "C:\\Users\\Administrator\\.codex\\visualizations\\2026\\12\\02\\01a234d9-68b8-72f3-9b26-3458367cb12e\\kb514b_review_v1\\review.json",
+  "review_sha256": "f5455959ae81c51f553a05c77b0d146ed835ee066a43a1b2199c087b9ab829ee",
+  "stopped_manifest": "docs/implementation/runtime/KB514B_stopped_manifest.json",
+  "stopped_manifest_sha256": "07d835c8188c8d55c231d3ef83218ccaee37ef533c6b1ac98bc0c161467ca4c5",
+  "verified_stopped_files": 10,
+  "verified_immutable_source_witnesses": 65,
+  "verified_direct_fingerprints": 32,
+  "independent_blocking_findings": [
+    {
+      "id": "BLK-PIN-VERIFY-TUPLE",
+      "severity": "BLOCKED",
+      "finding": "pin_kb514 的 verify 未满足 root 明确要求『检查传入 pin 与真正 reader 已验证 DW/KB/index tuple 逐项相符；不能任意成功回调就接受错库/错DV/错dataset』。实证：CLI _verify_kb514 仅比对 pin.kb.manifest_sha256==磁盘 manifest；构造 manifest_sha 正确但 index.dataset_id='ds-wrong' 且 dw.db='commerce_dw_WRONG' 的 pin → verify 放行（o/selector_result.json S6 wrong_index_and_dw_accepted_by_cli_verify=true）。selector 层仅校验 verify 为 callable，任意 no-op 回调即可通过首 pin/switch/rollback 门。",
+      "evidence": [
+        "services/knowledge_bundle_selector.py pin_kb514/switch/rollback verify 调用点（verify 返回值被忽略）",
+        "scripts/knowledge/kb514_publish.py _verify_kb514 仅 manifest_sha256 比对",
+        "审阅者探针 S6 + 强校验对照实现（逐项比对 index_reference/dataset/dv 全部拒绝错pin）"
+      ],
+      "consequence": "错库/错DV/错dataset 的 pin 可被持久化并在会话 provenance 显示错误身份；当前无 managed 消费者接线（G 门未开），无运行时数据破坏，但该门是后续接线的前置正确性条件，不修复不得接线。",
+      "minimal_fix": "精确小修 _verify_kb514：load_bundle 后逐项比对 pointer.dataset_id/index_reference(index_version,corpus_version,dataset_id) 与 registry20 已签 dw 常量（审阅方已用同形 strong_verify 实证可行性，selector 15/16 中的 15 项全过）；selector 可选：verify 返回值并入比对。"
+    }
+  ],
+  "independent_non_blocking_findings": [
+    {
+      "id": "NB-HEADER-SEAM",
+      "finding": "KB514A 冻结 draft 的 chunks.json 头行为无标签『entry_id: …』式（旧构建器格式），而 KB514B publisher/reader 按签收计划要求『[commerce_kb] k=v』头——审阅者构造的获批 candidate（真draft内容）在 CHUNK_VERIFY_FAILED 被正确拒绝（fail-closed 行为正确），但意味着真实内容进入发布前必须一次头格式重建/适配（现无该桥接代码）。作者报告未披露此缝。",
+      "note": "draft 本就 publish_ready=false + 11 pending，属后续发布批的必做项；新组件拒绝行为正确。"
+    },
+    {
+      "id": "NB-MOCK-SCOPE",
+      "finding": "全部发布/检索验证基于忠实内存 mock（对照真实 SDK/transport 公开面逐项核对）；真实 RAGFlow 网络未连通、真实 embedding/检索未测（本批无权限），mock 中断不冒充真实网络/断电。"
+    },
+    {
+      "id": "NB-CREDENTIAL-G4",
+      "finding": "本轮零真实 SQL/HTTP；G4 应用只读凭据与 managed 会话接线仍未闭门。"
+    },
+    {
+      "id": "NB-DRAFT-UNPUBLISHED",
+      "finding": "原 49 draft 复制件按协议走 preflight/publish 流程（拒绝为正确行为）；原件 publish_ready=false 未改；发布仍需后续批 + root 授权。"
+    }
+  ],
+  "approval_scope": "new versioned KB reader/publisher/persistent bundle selector/CLI code only; no real HTTP/publish/consumer assembly",
+  "default_chat20_implemented": false,
+  "runtime_compatibility_approved": false,
+  "local_default_metric_coverage": "8/20",
+  "local_release_approved": false,
+  "production_deployment_required": false,
+  "full_project_complete": false,
+  "native_resumed_turn_proof": "dsh_session_prompt delivery + exact public closed turn + modelSelection; old initial hub result does not prove resumed turns",
+  "root_business_adoption": false,
+  "archived_byte_identical_review_files": {
+    "docs/implementation/KB514B/independent_review_initial/review.json": "f5455959ae81c51f553a05c77b0d146ed835ee066a43a1b2199c087b9ab829ee",
+    "docs/implementation/KB514B/independent_review_initial/review.md": "cf71052c207c93e3b03468b15df9a17865f0d7b0d64f99f16b572fe7bb25d658",
+    "docs/implementation/KB514B/independent_review_initial/verify_cli.py": "9b6324dcc6bb8ce28669578aca09b54a4bd3de1032ae323ad81c8fa84ca8111d",
+    "docs/implementation/KB514B/independent_review_initial/verify_consolidate.py": "ce54f4bb5ebdd13158edd3ab5e2289bd3128dfef0ae638e252be1c8a64ac754a",
+    "docs/implementation/KB514B/independent_review_initial/verify_flow.py": "419fc7e2b69662d1ef35d64eca1f168a8acb86a6ac831ff7d20501f1a6c9fb42",
+    "docs/implementation/KB514B/independent_review_initial/verify_reader_publisher.py": "24f353cbacc892a1aff798d721ac33bf7ae079e496107fe1dcce535d4bc71a1f",
+    "docs/implementation/KB514B/independent_review_initial/verify_result.json": "8f9faac8264d961ee8a07f100cf9c56a8b2d4048a660546f2c3943a25d52730c",
+    "docs/implementation/KB514B/independent_review_initial/verify_selector.py": "a8e3abfe0bcf93cd33f60e1ae813f0583f31c0121bc21710d2a79241b7590068",
+    "docs/implementation/KB514B/independent_review_initial/o/cli_result.json": "579b91a17342a47d26f3abe162532a7a4e6768e71c6619fb34a0ae2d986668d2",
+    "docs/implementation/KB514B/independent_review_initial/o/flow_result.json": "c06e7f5d778805d080817a83be344d91e7a679c15816445187b24fc5f5ca5f4a",
+    "docs/implementation/KB514B/independent_review_initial/o/reader_publisher_result.json": "a73a0a2a748d76f47f79dbb1102b2160441b2d9dd63069c2bb812bf424a9e8f2",
+    "docs/implementation/KB514B/independent_review_initial/o/selector_result.json": "4815c8fd4c12d477431df677fa849def3b245b07f9c6274d666bc904d1510379",
+    "docs/implementation/KB514B/independent_review_initial/o/unittest_out.txt": "4f1ebd2ec6fc25b0f4f629fdeccdb534eb384e0026dc33b1633a07fb461d985e"
+  },
+  "source_manifest": "docs/implementation/runtime/KB514B_revision2_source/manifest.json",
+  "source_manifest_sha256": "9947d512b8972c1df7938fcd7343ea51b88b9c8e69c3dc06c4457d36441ddcd1",
+  "root_additional_repair_requirements": [
+    {
+      "id": "ROOT-LIVE-SOURCE",
+      "evidence": "load_bundle compares manifest.index_reference only with current.index_reference; no independent fixed M4 pointer/backend/parent authority verification in reader.",
+      "required": "Validate actual pinned parent/registry/backend and live approved M4 index pointer/binding bytes at load/query; self-consistency of two editable files is insufficient."
+    },
+    {
+      "id": "ROOT-CAS-ATOMIC",
+      "evidence": "switch and rollback read expected identity in BEGIN then ROLLBACK before _insert starts another transaction; process-local _LOCK does not cover another process.",
+      "required": "CAS check and update/history append under the same SQLite write transaction; deterministic cross-process race test."
+    },
+    {
+      "id": "ROOT-CANDIDATE-APPROVAL",
+      "evidence": "preflight source pins and readiness flags are supplied by candidate provenance and not bound to a separately root-controlled approved candidate artifact.",
+      "required": "Require explicit trusted candidate approval binding exact content/source/DW/index; arbitrary hash recomputation/readiness flags alone cannot authorize release."
+    }
+  ],
+  "header_format_bridge_pending": "KB514A49 draft header differs from release component format. Preserve draft; later complete candidate conversion batch must regenerate headers, resolve11pending and obtain independent approval before actual publish.",
+  "allow_runtime_activation": false
+}

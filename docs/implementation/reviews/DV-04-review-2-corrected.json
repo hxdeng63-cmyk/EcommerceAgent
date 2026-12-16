@@ -1,0 +1,145 @@
+{
+ "stage": "DV-04",
+ "review_id": "DV-04-review-2-corrected",
+ "verdict": "pass",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 16,
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_actual_turn": 6,
+ "report_sha256": "ee59ec98c39b3f6cb4fc3ef838eb27c9f87fa4bb119d4d11368b24d711bba560",
+ "stopped_manifest_sha256": "d6c818e2a627c5d1d99a036280e913c85f0aac4b8ffda8642f7251bf2678bddd",
+ "approval_scope": "original_interface_binding_and_rehearsal_deliverables",
+ "activation_approved": false,
+ "candidate_activated": false,
+ "corrects": {
+  "original": "docs/implementation/reviews/DV-04-review-2.json",
+  "original_json_sha256": "c8fbe5f67f58a662265033ef2e65e23994b8caaae45ed1eb72f859e11fff308b",
+  "original_md_sha256": "7b0727f9667b5dbdf078d8b9edda207d764e86cba133955025fd3e49a538f9c0",
+  "root_format_rejection": "docs/implementation/runtime/DV-04_review2_root_format_rejection.json",
+  "root_format_rejection_sha256": "d47136ecd0080e5be6c7179da2a2e64a8e9e6af997417014ef374619f592d827",
+  "original_untouched": true,
+  "items": [
+   "顶层 release_blockers 键重复（严格解析失败，default 解析静默覆盖）→ 本 corrected 仅用唯一键，并经 object_pairs_hook 严格解析验证",
+   "MD/JSON 末尾『root 绑定 CLOSED21』错误 → 更正为 producer session-5cb03aa6… 实际 CLOSED6、reviewer session-a736fbed… 实际 CLOSED15、本补正 actual_turn=16",
+   "第二处重复列表中 RB-2/RB-3 旧模板文字（发布器联调未演练/CLI 包装未完成）与已验证证据矛盾 → 按 root 要求逐条据证据重列：release_blockers 仅保留确切未闭合项，已验证实现移出阻断清单，真实生产切换/最终48例列为后续集成工作"
+  ]
+ },
+ "scope_note": "按 root 划定的 DV-04 原任务工件范围（P1 绑定公式+双态真实查询 / P2 journal·读者协议兼容+故障恢复/回退 / P3 CLI+写边界·命名空间·版本·计划守卫）独立验收。生产激活/DNS 持久就绪不在 pass 授权内；首审 fail（74e02424…）原样保留不重签。Release hold clarification（93842c23…）：无静态 ALB hosts 豁免，DNS 阻断保持激活前必闭合，不得凭作者措辞推断豁免。",
+ "prior_negative_preserved": {
+  "first_review": "docs/implementation/reviews/DV-04-review-1.json=74e024240d9c13be9195deee219082b263dcba1eb20b3648834d2f07bb41326f（fail，原样保留）",
+  "root_rejection": "docs/implementation/runtime/DV-04_review1_root_rejection.json 在档",
+  "failed_candidate20_source": "docs/implementation/runtime/DV-03_failed_candidate20_source/manifest.json=f75e9ba9b06b4674af62a964637d89ef87c8dad167c8f56536fd2a1e340ed7c4"
+ },
+ "verification_receipt": "Temp/dv_review/DV-04/review2/correction/verification_receipt.json（真实 session/turn/reportSHA/224 manifest SHA/关键源 hash/原2 双 SHA/首审 SHA/root 范围与 hold 文件 SHA/更正列表）",
+ "checks": [
+  {
+   "id": "K1_bindings_reverified",
+   "action": "重算 rev8 报告 SHA、224 项停写清单逐项实算、scope/hold/拒收件/首审/原2（json+md）SHA",
+   "result": "pass——报告 ee59ec98…、清单 d6c818e2…（224/224 相符 0 缺漏）、首审 74e02424…、原2 c8fbe5f6…（未动）、拒收 d47136ec…、范围 6234ec5f…、澄清 93842c23… 全部一致",
+   "evidence": "Temp/dv_review/DV-04/review2/correction/verification_receipt.json"
+  },
+  {
+   "id": "K2_source_zero_change_reuse_confirmed",
+   "action": "实算 5 个实现/测试文件与关键证据（drill/mode_drill/plan_a_falsification/verify_final_retrieval/事故与重启记录/首审回归 log/独立当前态）当前 SHA",
+   "result": "pass——与首审核验值逐一相等；首审 53/53 回归（log 18dc12df…）、双绑定真实查询（drill 7857da63…）、CLI/守卫核验按 SHA 绑定复用成立，本轮不重跑",
+   "evidence": "Temp/dv_review/DV-04/review2/correction/verification_receipt.json key_source_hashes_reverified"
+  },
+  {
+   "id": "K3_duplicate_key_diagnosis_and_fix",
+   "action": "以 object_pairs_hook 严格解析原 review-2 JSON 复现 root 发现",
+   "result": "确认——顶层 release_blockers 出现 2 次（严格解析报 duplicate keys；default 解析静默覆盖）；corrected 仅含唯一键并同样通过严格解析",
+   "evidence": "Temp/dv_review/DV-04/review2/correction/check_duplicate_keys.py 输出"
+  },
+  {
+   "id": "K4_blocker_list_correction",
+   "action": "据实际证据重列阻断清单：删除与 C3/C4/C5/V3 矛盾的旧模板文字（『发布器联调未演练/CLI 包装与守卫未完成』作为 P1/P2/P3 工件缺失的表述），区分『当前工件已验证实现』与『后续真实生产集成/激活步骤』",
+   "result": "pass——release_blockers 仅保留：RB-1 DNS 静态 ALB hosts 依赖（确切未闭合，Plan A 证伪后产出者未定论）；RB-2 生产 M4/KB 发布器 gate/journal 联调未演练（真实组合集成阻断，DV-01-review-3 §G 沿革+作者 still_open 清单一致）。真实生产切换执行与最终 48 例列入 pending_post_activation_or_integration_work（后续工作，非当前工件缺失）",
+   "evidence": "docs/implementation/DV-03/revision2/execution_report.json still_open_before_activation + 本报告 release_blockers/pending 列表"
+  },
+  {
+   "id": "K5_p1p2p3_artifacts_standing",
+   "action": "复核 P1/P2/P3 三项在本轮源码零变更下结论维持：P1 双绑定真实读取（drill 7857da63…）、P2 journal 兼容+故障恢复/回退（production_mode_drill 78963c90…+首审 C5）、P3 CLI+守卫（dv04_cli dce9bdb8…+受控 15 项）",
+   "result": "pass——维持；本轮无新增范围内缺陷，无未证保留旧文字",
+   "evidence": "Temp/dv_review/DV-04/review2/correction/verification_receipt.json"
+  },
+  {
+   "id": "K6_dns_blocker_and_hold_clarification",
+   "action": "维持 DNS-RB1 为唯一确切未闭合 release blocker；核对 hold 澄清（无静态 ALB 豁免）与 Plan A 证伪记录（runtime/Merge 回滚字节实算相符、容器 hosts 回落条目在位、Plan A 后容器原生路径 fake 实测在档）",
+   "result": "pass——DNS 阻断保持激活前必闭合；作者『boundary 预留裁量』推断已被 root 澄清否定，本审批不采信",
+   "evidence": "docs/implementation/runtime/DV-04_release_hold_clarification.json + Temp/dv_author/DV-04/revision8/plan_a_falsification.json (d50cc77a…)"
+  }
+ ],
+ "blocking_findings": [],
+ "release_blockers": [
+  {
+   "id": "DV-04-RB-1",
+   "title": "容器侧 embedding DNS 静态 ALB hosts 依赖——激活前必闭合",
+   "status": "未闭合；Plan A（filter/nameserver-policy +.api.siliconflow.cn）已执行并被证伪（容器原生路径→198.18.0.16 fake）；产出者未定论（中间层嫌疑，rev7 已排除 mihomo dns 服务）",
+   "closure_paths": "①中间层取证后针对性处置（可能涉 Docker 服务面变更，须 root 单独授权）②root 显式重划前提边界——须 root 单独决定+独立证据，不得凭作者措辞推断（hold 澄清 93842c23…）"
+  },
+  {
+   "id": "DV-04-RB-2",
+   "title": "生产 M4/KB 发布器 gate/journal 联调未演练——真实组合集成阻断",
+   "status": "未演练；属激活前真实集成步骤（DV-01-review-3 §G 沿革+作者 still_open_before_activation 清单一致），非 P1/P2/P3 工件缺失；须与 RB-1 一并在激活前完成"
+  }
+ ],
+ "pending_post_activation_or_integration_work": [
+  "真实生产切换执行（命令与参数见 docs/implementation/DV-04/revision4/switch_objects.md §1；须 root 已审计划/执行许可）",
+  "最终 48 例（按精简约定集中于集成发布候选节点）",
+  "生产 CLI 包装实现与 --state-dir 守卫生产目录联调（入口函数已实现并受控演练；生产目录写入属激活阶段本身）"
+ ],
+ "author_blocker_dispositions": [
+  {
+   "id": "DV-04-R4-BLOCK-1",
+   "author_claim": "容器侧 embedding DNS 依赖仍为运行时 hosts 条目；『不阻塞 DV-04 本轮验收』",
+   "disposition": "agree_non_blocking_for_acceptance__blocking_for_activation",
+   "rationale": "本轮双绑定真实读取证据不依赖 embedding API（corpus/index 内容身份复用经内容 SHA+doc_id_map 逐行相等证明；回落态真实检索 code=0；审批者独立只读核验演练库 99,224/800/800、生产 99,441/98,673/14,494 正常）→ 对 DV-04 scoped 验收非阻断；但激活阶段若触发重嵌入/KB 重生成则必需 → 保持为激活前必闭合（作者将其置于 blocking_findings 而称不阻断：验收非阻断与激活阻断两个表述均成立，结构上应列 release_blockers）",
+   "evidence": "审批者只读实测（host 真实 IP×4 / 容器 hosts 回落 47.83.139.152）+ Temp/dv_author/DV-04/revision4/ab_restored_state.json (76140786…: HTTP 200/body_code=0/m4r_rk_012b…)"
+  }
+ ],
+ "non_blocking_findings": [
+  "当前态独立复核（首审文件保持+本轮实查）：演练库 commerce_dw_dv04_rehearsal 9 视图、m4_v_review_evidence 99,224/800/800；生产 m4_v_order_scope 99,441/98,673/14,494、99,224 行；KB manifest/corpus/index pointer/gate 回旧绑定（seq4/seq1/seq2、open）。",
+  "Plan A 证伪后容器原生 DNS 路径仍产出 fake-ip（hosts 移除态实测）；产出者未定论——归因审查：flush 后新轮换支持 mihomo 分配侧归因，Docker/OS 缓存会回旧 IP、TTL 仅适用真实 ALB IP；容器 A 路径现被 hosts 掩蔽，终局确认须内核重启后复核。",
+  "Mihomo 补丁含全局 nameserver 变更超出精确域最小范围（nameserver-policy 按域方案未尝试）——可逆、备份完备（.dv04bak 166cd818…/.dv04bak2 与当前 5ecbe3f2… 实算在档），治理定稿时须补评估或书面说明。",
+  "『revision2 已签模块』表述已在 rev5 更正为『冻结未签收模块』，本报告沿用更正口径。"
+ ],
+ "limitations": [
+  "本 pass 仅覆盖 scoped 工件范围（P1/P2/P3 接口·绑定·演练交付）；生产激活/DNS 持久就绪/完整 V1.0 不在授权内，activation_approved=false、candidate_activated=false。",
+  "本轮未重跑源码零变更的 53 项回归与双绑定查询（SHA 绑定复用）；未重放任何会写库命令；实库仅只读 SELECT/SHOW/getent。",
+  "rev3 归档 manifest b40fd486… 为用户给定值未复验（沿用 rev4 报告申报）。",
+  "写入仅 docs/implementation/reviews/DV-04-review-2-corrected.{json,md} 与 Temp/dv_review/DV-04/review2/correction/**；原 review-2 与全部历史工件未动；无写 SQL、无服务启停、无 commit、无凭据输出。"
+ ],
+ "fingerprints": {
+  "docs/implementation/DV-04/revision8/execution_report.json": "ee59ec98c39b3f6cb4fc3ef838eb27c9f87fa4bb119d4d11368b24d711bba560",
+  "docs/implementation/runtime/DV-04_stopped_manifest_r2.json": "d6c818e2a627c5d1d99a036280e913c85f0aac4b8ffda8642f7251bf2678bddd",
+  "docs/implementation/runtime/DV-04_scoped_acceptance_boundary.json": "6234ec5fb6074ec4e7d3d2fb1a2f82b2657c2f289cfc43ff98d9a9d5c29bb48c",
+  "docs/implementation/runtime/DV-04_release_hold_clarification.json": "93842c232fd17cfe559d89db62ab10b02d51f8f67c32c8811d709f1c903f551f",
+  "docs/implementation/runtime/DV-04_review2_root_format_rejection.json": "d47136ecd0080e5be6c7179da2a2e64a8e9e6af997417014ef374619f592d827",
+  "docs/implementation/runtime/DV-04_review1_root_rejection.json": "cc62e940cba45275b7471e9ce13363a2b4e78357a06083d5249c41a5f75eaec6",
+  "docs/implementation/runtime/DV-03_failed_candidate20_source/manifest.json": "f75e9ba9b06b4674af62a964637d89ef87c8dad167c8f56536fd2a1e340ed7c4",
+  "docs/implementation/reviews/DV-04-review-1.json": "74e024240d9c13be9195deee219082b263dcba1eb20b3648834d2f07bb41326f",
+  "docs/implementation/reviews/DV-04-review-2.json": "c8fbe5f67f58a662265033ef2e65e23994b8caaae45ed1eb72f859e11fff308b",
+  "docs/implementation/reviews/DV-04-review-2.md": "7b0727f9667b5dbdf078d8b9edda207d764e86cba133955025fd3e49a538f9c0",
+  "etl/dwd_rep_d04/dv04_cli.py": "dce9bdb87bc59d24723ae40a7a40b80c0772ccc7c2c1566f66da9a478e07d327",
+  "etl/dwd_rep_d04/release_ext.py": "4850ee9b2185a16584bba464f8c61fef321dac6901ff4c9f76717c5178e68741",
+  "etl/dwd_rep_d04/dv04_binding.py": "d9fd8ca25e048bf3fe5890d1bb8219b349c12f3c87f27a81b7b2dc278b986106",
+  "etl/dwd_rep_d04/dv04_read_adapter.py": "ff671e985c6c9b9f9dc9aa75dda1b169486b5ac1b4cc69004f3d7b60960f5e6c",
+  "etl/dwd_rep_d04/dq10_ext.py": "363bb389260105e6e39fb2f30d1bd72e70269b99c94d739b7574e7e22573d76e",
+  "tests/etl/test_dv04_cli_production.py": "73e3a6d956283a15be3ef9212abadcb50971b584add7432c575276152e258d6b",
+  "Temp/dv_author/DV-04/revision4/dual_binding_drill.json": "7857da6398c9385b8fbc5101db696fe848b8678c6dc54e7e28e71a7eb509c16a",
+  "Temp/dv_author/DV-04/revision4/production_mode_drill.json": "78963c902de5bd81534fc117817f2216f772c000adf984c5b157c0b1c0decf18",
+  "Temp/dv_author/DV-04/revision8/plan_a_falsification.json": "d50cc77aa331417e5f2be1ea2926349591af5ac5d6481e1fbc3caeddd802a58c",
+  "Temp/dv_author/DV-04/revision8/plan_a_patch.json": "041cd8a6104fca5863b73c818f305b4daae2fd8f94f0e55e39dd62a863897104",
+  "Temp/dv_author/DV-04/revision8/plan_a_rollback.py": "122c46bef82855c577b79a728739028d50e94e8a607986dab4df900f370d7df1",
+  "Temp/dv_author/DV-04/revision8/plan_a_rollback.json": "eb4f3b96504006d9daf672741d74bdc75ba562a61183c53329704b1cbd5653dc",
+  "Temp/dv_author/DV-04/revision8/verify_final.py": "ec95afc0eb5c91a4a41f1dd0253b7f1ca0751eb9b7c79e28287a7941f334fcba",
+  "Temp/dv_author/DV-04/revision8/verify_final_retrieval.json": "188f92441037d865f4faa312e6d0a0ff1c59f94d9f98eb7b756ba7a0983ac017",
+  "Temp/dv_author/DV-04/revision8/plan_a.py": "3de88c102599a902cb13a5130e3656f823187fd247e1572ac6275886955c1ae1",
+  "Temp/dv_author/DV-04/revision6/incident_resolv_conf_2026-12-14.json": "c99d8ac263b9b860bcf16540d8b0dd85e50b1c202b60713647cbf8c549ac1e6e",
+  "Temp/dv_author/DV-04/revision6/core_restart_result.json": "19c87e0b2256aa28f5c07ef382b13e32d8cc2594387b4b2b1b1f4360b60a65ee",
+  "Temp/dv_review/DV-04/review1/unittest_dv04.log": "18dc12df76affdb394819d57aa355ba7c66b966f8195404a9edc2179ac6419b5",
+  "Temp/dv_review/DV-04/review1/independent_current_state.json": "8f0cd1fd5a3e7bf4813ae925172bcd51a76bba3b8e641452d1b8c75c1f8218c0",
+  "Temp/dv_review/DV-02/review1/independent_dv02_recompute.json": "2d4f93a20219c599341cb59b8df8279992a9fc863dcb1edae54a08b99433a79c",
+  "Temp/dv_review/DV-04/review2/correction/verification_receipt.json": "72264b1e80243063be1f183856d8c8989ed932f702470a2ee532f507fc7b16e6"
+ }
+}

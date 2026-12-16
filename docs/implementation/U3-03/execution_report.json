@@ -1,0 +1,336 @@
+{
+ "stage": "U3-03",
+ "candidate": 3,
+ "title": "RT-03 / RT-10 数字投影和与真实交付一致的最终文案（候选2：正式审批三项阻断修复 + root 补充验收）",
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer": {
+  "name": "lead",
+  "tier": "pro",
+  "model": "glm-5.4",
+  "provider": "yijing"
+ },
+ "actual_turn": {
+  "value": 9,
+  "basis": "会话公开时间采样「Time sampled while preparing turn 9」；上一候选 root 核验 CLOSED8；正式 Flash 仍 CLOSED5（尚未派 actual6 复审，本轮不存在新的正式 fail）。以 root 公开回合核验为准。"
+ },
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "formal_review_addressed": "docs/implementation/reviews/U3-03-review-1.json（同一 Flash actual5，verdict fail，3 项阻断；sha256 9b650bc1…e32e0）。本轮逐项修复；未更换评审、未改旧审批。",
+ "retained_candidate1": {
+  "actual_turn": 7,
+  "status": "superseded_after_formal_review_fail",
+  "report_sha256_root_binding": "25bf8227c08e5a56d8fd61e332de47f27ee38b0cfa24868d7e97127035b6c84a",
+  "stopped_manifest": "docs/implementation/runtime/U3-03_review_stopped_candidate1/manifest.json",
+  "stopped_manifest_sha256": "1b7ad53a0d57e40d0e9cb7b85783869f6c6bda55a7d254326f7a345671d1d72a",
+  "originals": "docs/implementation/U3-03/real_attempt1/**、output/u3_03/real|conversations|offline/**（未覆盖）"
+ },
+ "blocking_fixes": [
+  {
+   "id": "U3-03-BLOCK-1",
+   "title": "M13 无 component 的非 monthly 来源旁路",
+   "fix": "新增 _verify_identity_domain：在任何定位器解析之前按身份做来源域静态核验（只看 metric_id/component/unit/source_field 字符串，不依赖目标字段是否存在或数值是否匹配）。M13 身份无论 component、无论指向何处都必须是 stats.monthly.executions[i].rows[r].<白名字段>，否则 M13_SOURCE_DOMAIN_TAMPERED；组件/单位错配 M13_BINDING_TAMPERED。cohort 专属身份同样前置（COHORT_SOURCE_DOMAIN_TAMPERED / COHORT_BINDING_TAMPERED）。删除原「非 monthly 或无组件声明则回落通用校验」的分支。",
+   "proof": "root check_u3_03_source_scope：stats.decoy.rate 与 stats.cohort.m16_overall.rate_4dp（同值）均拒绝，合法 M13 通过；回归 test_m13_identity_rejects_decoy_and_cohort_even_with_equal_value（含组件改指 cohort.rated_orders）；合法 M16 的 cohort 引用仍通过"
+  },
+  {
+   "id": "U3-03-BLOCK-2",
+   "title": "全期判定不排除额外过滤/日期范围",
+   "fix": "is_full_period_category_block 收窄：fixed_params 的键必须恰为 {n}（n 为正整数），任何其它键（states/window/months/嵌套月份/品类）即不判全期；并新增正向 SQL 身份：execution.sql_sha256 必须等于受控全期模板 SQL_CATEGORY_FULL 按 n 重建的语句指纹，且报告 sql_refs 包含该指纹；身份缺失/篡改/矛盾不判全期。未读 plan.json/用户措辞，未改 SQL/模板/旧报表。",
+   "proof": "root check：window/months/states 三种变体均不判全期；回归 test_full_period_requires_exact_params_and_sql_identity 覆盖 13 种变体（含 n 缺失/字符串、fixed_params 缺失、token 缺失/篡改、sql_refs 缺失/矛盾/不符），全部不出行且伪造 full_period 引用被拒"
+  },
+  {
+   "id": "U3-03-BLOCK-3",
+   "title": "执行报告把品类月行数写成品类数",
+   "fix": "订正本报告表述：ads_v_category_monthly_d07 上 COUNT(DISTINCT category)=74，COUNT(*)=1273 是品类×月份行数。独立 SQL 已分列两列（见 independent_sql）。候选1报告原文未改（已归档），此处为订正。",
+   "proof": "v2 verify 的 independent_derived：n_categories_distinct=74、category_month_rows=1273"
+  }
+ ],
+ "root_additions_addressed": [
+  {
+   "item": "正向 SQL 身份",
+   "where": "U3-03-BLOCK-2 修复 + 报告内 sql_refs 一致性；真实 v2 报告 token 7c6601e3…（Top10）/1d771672…（M13）与重建指纹相等"
+  },
+  {
+   "item": "可读研究事实（root 补充验收；Flash 初审列为非阻断）",
+   "where": "unified_runtime._research_facts_section：由研究子层已验证的结构化来源确定性生成背景事实段（发布方、URL 或本地 doc_id、event_period、发布时间、事实值、limitations）；回顾性资料标「非同期」，无日期网页标「不作同期依据」，公开资料标「非平台数据口径」，与经营数字相互独立、不作因果结论；无来源/分部失败如实写明。不发布父模型草稿，不扩大经营数字白名单。"
+  },
+  {
+   "item": "页面品类身份",
+   "where": "static/unified/app.js 核心数字表新增「品类（行）」列（与「品类集合（筛选）」分列）；真实页面 Top10 每行显示 health_beauty 等身份"
+  },
+  {
+   "item": "1273 订正",
+   "where": "U3-03-BLOCK-3"
+  },
+  {
+   "item": "恒真子式",
+   "where": "evaluation/unified/u3_03_real_e2e.py 的 all(k[3] != 'BRL' or True …) 已移除，替换为「全部行 full_period 且带 category 身份」「10 个不同品类」两项实际检查"
+  }
+ ],
+ "changed_files": [
+  {
+   "path": "agent/unified/catalog_ext.py",
+   "candidate2_sha256": "5ea0c8e1de13c5782c320ead7c6a92f9981a9ebb1233f05638aa3d2614595995",
+   "sha256": "5ea0c8e1de13c5782c320ead7c6a92f9981a9ebb1233f05638aa3d2614595995",
+   "changed_vs_candidate2": false
+  },
+  {
+   "path": "services/unified_commerce_adapter.py",
+   "candidate2_sha256": "aef17efc910debbf9ff9eff7b33be40e2db99ad1cc497b504bb6ad464f164599",
+   "sha256": "aef17efc910debbf9ff9eff7b33be40e2db99ad1cc497b504bb6ad464f164599",
+   "changed_vs_candidate2": false
+  },
+  {
+   "path": "services/unified_report_projection.py",
+   "candidate2_sha256": "0e4989c630b394a2f50c9dde5b57f9713fb243e212a1a45676c987fd835f00ec",
+   "sha256": "0e4989c630b394a2f50c9dde5b57f9713fb243e212a1a45676c987fd835f00ec",
+   "changed_vs_candidate2": false
+  },
+  {
+   "path": "services/unified_fact_guard.py",
+   "candidate2_sha256": "38a2ebb6f04fc154038ef55a12bb9d37241c4c3cf984d1e2cd9c98d92caf4db6",
+   "sha256": "38a2ebb6f04fc154038ef55a12bb9d37241c4c3cf984d1e2cd9c98d92caf4db6",
+   "changed_vs_candidate2": false
+  },
+  {
+   "path": "services/unified_runtime.py",
+   "candidate2_sha256": "36f73a70e71229f1a1a975d1b5e7dd3c3f43fd97928db3bb7ff7dc99c9575640",
+   "sha256": "796e0f64849e029b38f0300711b8add277213a12b58367931fcd53a021a21a30",
+   "changed_vs_candidate2": true,
+   "added": 8,
+   "removed": 3
+  },
+  {
+   "path": "services/unified_response.py",
+   "candidate2_sha256": "8688ca4919e440a18d4130e163fcba7efb78561785dcabfad3486be194cf0d5a",
+   "sha256": "4263885cb91a2574b2f9c0ce5b4ecf684c0a6f35907e4ffbc5d2f55cb9a42927",
+   "changed_vs_candidate2": true,
+   "added": 3,
+   "removed": 2
+  },
+  {
+   "path": "static/unified/app.js",
+   "candidate2_sha256": "dfd8288742775faa0493263395e06ded729cd15712f465a5178691a6d4c58c53",
+   "sha256": "dfd8288742775faa0493263395e06ded729cd15712f465a5178691a6d4c58c53",
+   "changed_vs_candidate2": false
+  },
+  {
+   "path": "tests/test_u3_03_rt03_rt10.py",
+   "sha256": "b4482be8eca831efb20d82774246b7dce9457c33f3ee1e025a2c0ff2ce9ba590",
+   "status": "U3-03 新文件；候选3 更新/新增"
+  },
+  {
+   "path": "evaluation/unified/u3_03_real_e2e.py",
+   "sha256": "3b95d3f1389d33fa66c211e41a0fc1d59904fe60406333e338a6fabc45e8c298",
+   "status": "U3-03 新文件；候选3 更新/新增"
+  },
+  {
+   "path": "evaluation/unified/u3_03_format_revalidation.py",
+   "sha256": "db7c78a8795864200ef7925776b972e576acaecf6f08f2bde5a3df70c69ff985",
+   "status": "U3-03 新文件；候选3 更新/新增"
+  }
+ ],
+ "sha256_authority": "docs/implementation/U3-03/evidence_manifest.json",
+ "diffs": "docs/implementation/U3-03/diffs/*.candidate2.diff（相对候选1停写快照）",
+ "files_outside_authorization_modified": [],
+ "integrity_gate": {
+  "command": ".venv/Scripts/python.exe -B -X utf8 ops/dsh/u3_gate.py",
+  "pass": true,
+  "protected_files": 645,
+  "strict_legacy_bindings": 11342,
+  "current_stage": "U3-03"
+ },
+ "test_results": {
+  "controlled_offline": {
+   "unittest": {
+    "u3_03": "15 通过",
+    "regression": "U3-01 20 + U3-02 15 通过（合跑 50）",
+    "log": "docs/implementation/U3-03/v3/unittest_all.log（候选3）；候选2 记录见 v2/unittest_all.log"
+   },
+   "new_regressions": [
+    "M13 无 component 改指同值 decoy/cohort → M13_SOURCE_DOMAIN_TAMPERED；组件改指 cohort.rated_orders 同拒；合法 M13 与真实 M16 cohort 引用通过",
+    "全期：真实正例 (True,20 行,OK)；13 种元数据/SQL 身份变体全部不出行且伪造 full_period 引用被拒（含月参数者为 PERIOD_TAMPERED，其余 PERIOD_UNVERIFIABLE）",
+    "研究事实段：URL/doc 标识、event_period、发布时间、事实值、limitations；回顾性标非同期；无日期网页标不作同期依据；非平台口径；无因果词；无来源/分部失败如实",
+    "页面保留行品类身份列",
+    "混合轮主答复含可读研究事实段"
+   ],
+   "root_checks": {
+    "u3_03_source_scope": "all pass（v2/root_scope_after_fix.json）",
+    "u3_02_noncohort_source": "all pass",
+    "u3_02_boundaries": "all pass",
+    "u3_01_known_risks": "all pass"
+   }
+  },
+  "candidate1_real_artifacts_revalidated_under_current_guard": {
+   "rows": 69,
+   "all_pass": true,
+   "file": "docs/implementation/U3-03/v2/revalidation_candidate1_under_current_guard.json",
+   "statement": "候选1的真实请求运行于候选1代码；此处只证明同批真实报告工件（原 report.json 与 SHA，未 mock load_report）在当前 guard 下逐项通过，不是旧请求已运行新代码。"
+  },
+  "real_end_to_end_v2": {
+   "data_plane": "output/u3_03/v2/**（独立于候选1）",
+   "service": {
+    "pid": 8228,
+    "port": 8774,
+    "model": "glm-5.4（进程参数）",
+    "fresh_process_loading_candidate2_source": true,
+    "start": "docs/implementation/U3-03/v2/start_receipt.json",
+    "stop": "docs/implementation/U3-03/v2/stop_receipt.json",
+    "active_business_at_stop": 0,
+    "legacy_8772_pid_untouched": "33352"
+   },
+   "thread": {
+    "conversation_id": "conv_672babe857d945bfb97329d05bcfe160"
+   },
+   "api": {
+    "A1_top10": {
+     "task": "ct_5baefef344e74613",
+     "state": "succeeded",
+     "guard": "published",
+     "numbers_rows": 20,
+     "note": "全部行 full_period 且带 category 身份；top1 health_beauty 1233131.72 / 0.0933",
+     "latency_s": 6.157
+    },
+    "A2_late": {
+     "task": "ct_8d597434b3c4491e",
+     "state": "succeeded",
+     "guard": "published",
+     "m13": "904 / 7288 / 0.1240",
+     "latency_s": 6.868
+    },
+    "A3_mixed": {
+     "task": "ct_8d597434b3c4491e（同题复用）",
+     "state": "succeeded",
+     "guard": "published",
+     "latency_s": 44.733,
+     "answer": "确定性经营摘要 + 【背景与研究事实】段：ABIN 罢工起始（回顾性资料，非同期，附局限）、IBGE PMS 2018-05/06（URL、事件期、发布时间、事实值、limitations 含「全国口径≠Olist」）、无日期网页标「不作同期依据」；无父模型草稿、无因果词"
+    },
+    "A4_repeat": {
+     "outcome": "dedup_existing",
+     "task": "ct_5baefef344e74613",
+     "latency_s": 0.053
+    }
+   },
+   "default_page": {
+    "defaults": {
+     "capability": "auto",
+     "mode": "conversation"
+    },
+    "selects_touched": false,
+    "new_conv_clicked": true,
+    "run_a": {
+     "conversation_id": "conv_58d8f9eabf0e4a3a91e638ab9d1c95e6",
+     "tasks": [
+      "ct_9fe45b328ba740f0",
+      "ct_23d9df81d86d40b2"
+     ]
+    },
+    "run_b": {
+     "conversation_id": "conv_b4090df2666142f69932796f4a020dff",
+     "tasks": [
+      "ct_fad87712e5894631",
+      "ct_b23943611f5845249"
+     ],
+     "note": "第二次页面运行（见 disclosed_mistake）；attempt1/page 目录内为此次结果"
+    },
+    "shown": "M13 904 / 7288 / 0.1240（约 12.40%）；Top10 每行「品类（行）」= health_beauty、watches_gifts…，金额与占比，时期「全期」",
+    "screenshot": "v2/real_attempt1/page/page.after.png",
+    "disclosure_corrected": "见 page_attempt_disclosure_corrected：run_a 的页面原始字节已不可恢复；run_b 为当前真实页面证据。"
+   },
+   "independent_sql": {
+    "entry": "doris_client.execute_approved（D07 视图白名单，只读 app 账户；写法与生产模板不同）",
+    "top10": "GROUP BY category ORDER BY SUM(amount) DESC LIMIT 10，与 API 20 行逐一相等",
+    "totals": "COUNT(DISTINCT category)=74；COUNT(*)=1273（品类×月份行数）；SUM(amount)=13221498.11",
+    "m13": "dws_logistics_monthly 2017-11：late_orders=904、base_orders=7288；4dp 率 0.1240",
+    "statements": "v2 verify.result.json statements_actually_sent（cur.execute 处记录，无绑定参数）"
+   },
+   "sql_fingerprints": {
+    "report_token": "Top10 7c6601e321057a97…；M13 1d771672ef2ead65…",
+    "template_sha256": "SQL_CATEGORY_FULL e08fe9568dc555bd…；SQL_LATE_MONTH 95f42dcd53038cdc…",
+    "rebuilt_statement_sha256": "与报告 token 逐一相等（重建非恢复旧字节）",
+    "no_double_hash": true
+   },
+   "recomputed_checks": {
+    "file": "docs/implementation/U3-03/v2/real_attempt1/verify2/verify.result.json",
+    "count": 22,
+    "all_ok": true
+   },
+   "disclosed_mistake": "收集证据时我漏设 v2 会话根环境变量，导致首轮 api/page 的报告收集失败；续采时页面阶段被真实重跑了第二次并覆盖了 attempt1/page 内的首轮页面文件。两次页面运行均为真实默认页面请求（服务端 ui_submissions 库与会话目录可恢复，见 v2/page_attempts_recovery.json：4 次提交全部 published）。verify（首轮）因收集失败留有 1 项 false，verify2 为补齐收集后的全真结果；原 meta 件的 HTTP 状态、时延与响应 SHA 保留在 evidence_manifest.real_request_meta_original。",
+   "model_calls": "约 8 次 Planner + 2 次 Supervisor 父模型，串行"
+  }
+ },
+ "evidence_manifest": {
+  "index": "docs/implementation/U3-03/evidence_manifest.json",
+  "candidate2_dir": "docs/implementation/U3-03/v2/**",
+  "production_source_unchanged_during_real_runs": true,
+  "tool_unchanged_since_bind": true
+ },
+ "limitations": [
+  "研究事实段来自研究子层已验证的结构化来源字段，是确定性呈现而非模型撰写的连贯叙述；event_period/limitations 原样带入，个别文本较长。它附在 guard 之后（与既有来源脚注同位置），不进入经营数字的越界扫描，也不含经营数字。",
+  "页面只显示答复前 400 字符（UI 路由既有截断），较长的混合答复在页面上只显示摘要与首条研究事实；完整答复见 API 原始响应。",
+  "摘要里「背景与研究来源：见下方研究事实段与文末来源引用」与研究事实段标题紧邻，措辞略重复（候选3 已改为中性表述，未重跑页面）。",
+  "知识/研究单独轮次不经经营摘要，保持原行为。",
+  "Top-N 占比分母=全部品类总额来自受控模板定义，报告自身无法单独验证（conservation_ok=null）。",
+  "零分母、部分交付等分支只有控制性验证；小样本，未跑 full48；冻结 RT-03 fact_binding 的 unit 字面与值类型不一致仍 fail 保留。"
+ ],
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  "混合轮部分 web 来源无发布日期（已在事实段标注不作同期依据）。",
+  "候选1 执行报告中的「1273 个品类」表述错误已在本报告订正，原件按 root 归档保留。"
+ ],
+ "handoff": "本轮未启动任何服务（8774 无监听），未调用模型/SQL，8772/Doris/RAG/DSH 未触碰。未自批，未推进 U3-04，未改 root 台账与原审批。",
+ "retained_candidate2": {
+  "actual_turn": 8,
+  "status": "stopped_and_archived_by_root; business/SQL/page real results come from this candidate",
+  "report_sha256_root_binding": "6d87a4584b04bbb8f6af13bb90a46371cc157e37ff32b0a8c63249f85d873c0a",
+  "stopped_manifest": "docs/implementation/runtime/U3-03_candidate2_stopped_snapshot/manifest.json",
+  "stopped_manifest_sha256": "99c152750c169fab3a8f798183fe29ba01ce3119ae4dc49801cfc234517029f3",
+  "originals": "docs/implementation/U3-03/v2/**、output/u3_03/v2/**（未覆盖）"
+ },
+ "candidate3_format_followup": {
+  "root_finding": "候选2 真实 A3 主答复的总标题/总引导仍写「研究子层已核来源…仅作同期背景」「见文末『已核来源引用』…仅作同期背景」，统称了 2024 回顾文档与无日期网页；取证脚本的 contemporaneous 检查只看标题前 40 字符，真正的「同期背景」在截断之后，因而错误返回 true。",
+  "fix": [
+   "services/unified_runtime.py：研究事实总标题改为中性「背景与研究事实（研究子层返回的来源：本地已核文档与网页片段分列标注；公开资料，非平台数据口径；与上述经营数字相互独立，不作因果结论）」；来源脚注总标题改为「来源引用（…local_verified=已核本地文档，web=网页片段）」，不再把全部 web 称「已核」。条目标注不变：本地已核 doc 标识、URL、事件期、发布时间、事实值、limitations（含全国≠Olist）、回顾性资料「非同期」、无日期网页「不作同期依据」。",
+   "services/unified_response.py：总引导改为「背景与研究来源：见下方研究事实段与文末来源引用（研究子层交付；与经营数字相互独立，是否同期及时效见各条目标注，不作因果结论）」。",
+   "evaluation/unified/u3_03_real_e2e.py：移除 40 字截断，改为 heading_lines/headings_are_neutral——取全部来源总标题/总引导整行验收；禁词只针对这些行，条目里的「非同期/不作同期依据」不会误拒。",
+   "tests/test_u3_03_rt03_rt10.py：新增 test_source_headings_are_neutral_not_truncated（旧标题、旧引导、以及统称出现在 40 字之后的超长标题均被判失败；新标题通过且条目标注不误拒），混合轮集成断言主答复标题中性。"
+  ],
+  "controlled_revalidation": {
+   "file": "docs/implementation/U3-03/v3/format_revalidation/format_revalidation.json",
+   "statement": "当前格式代码对候选2 真实 A3 工件（原始 HTTP 响应中的已核 FactRef、commerce_summary、sources；真实 report.json）沿同一生产拼装路径 UnifiedRuntime._with_guard 重新生成主答复。未调用模型/SQL/浏览器。不是过去实测已使用本版。",
+   "result": "10 项检查全真：候选2 旧标题被新检查命中；重验后标题中性；研究事实标题在场；条目标签（非同期/不作同期依据/非平台口径/全国≠Olist/不作因果）保留且不被误拒；来源 URL 保留；经营数字与 guard 状态不变；父模型草稿未发布",
+   "inputs": {
+    "a3_raw_response": "output/u3_03/v2/real/attempt1/api/api.A3_mixed.response.raw.json",
+    "a3_raw_sha256": "49c601b0e71a7d6fcc395d3d9abd68e99a31e0eb4dd13d040cc1fbe8c0c357f5",
+    "report_path": "output\\u3_03\\v2\\conversations\\conv_672babe857d945bfb97329d05bcfe160\\tasks\\ct_8d597434b3c4491e\\report.json",
+    "report_sha256": "79842afdf632f87f9094a80870d4f30433f47c15172b73b292969b00753ec128"
+   },
+   "production_source_sha256": {
+    "services/unified_runtime.py": "796e0f64849e029b38f0300711b8add277213a12b58367931fcd53a021a21a30",
+    "services/unified_response.py": "4263885cb91a2574b2f9c0ce5b4ecf684c0a6f35907e4ffbc5d2f55cb9a42927",
+    "services/unified_fact_guard.py": "38a2ebb6f04fc154038ef55a12bb9d37241c4c3cf984d1e2cd9c98d92caf4db6",
+    "services/unified_report_projection.py": "0e4989c630b394a2f50c9dde5b57f9713fb243e212a1a45676c987fd835f00ec"
+   }
+  },
+  "not_rerun": [
+   "真实模型请求",
+   "真实 SQL/独立复算",
+   "默认页面"
+  ],
+  "business_sql_page_results_from": "actual8（候选2）"
+ },
+ "page_attempt_disclosure_corrected": {
+  "what_happened": "候选2 取证时我漏设 v2 会话根环境变量，首轮 api/page 的报告收集失败；续采时页面阶段被真实重跑并覆盖了 attempt1/page 内的首轮页面文件。两次运行与首轮 verify 的 1 项 false 均计入披露，不改旧 verify 结果。",
+  "recoverable_from_server_state": [
+   "ui_submissions.sqlite 中 4 条提交记录（query/conversation/thread/task/state/guard/时间）——输出于 v2/page_attempts_recovery.json",
+   "两次运行各自会话目录中的任务行、report.json、links、turns、events（run_a: ct_9fe45b328ba740f0、ct_23d9df81d86d40b2；run_b: ct_fad87712e5894631、ct_b23943611f584524，均 succeeded）"
+  ],
+  "not_recoverable": [
+   "run_a 的页面截图",
+   "run_a 的页面 DOM 文本（facts_text/answer_text）",
+   "run_a 的 REST 轮询原件 page.turn*.submission.json"
+  ],
+  "current_page_evidence": "run_b（docs/implementation/U3-03/v2/real_attempt1/page/**）",
+  "claim": "不声称首轮所有原件完整保留；详见 v3/page_attempt_recoverability.json"
+ }
+}

@@ -1,0 +1,293 @@
+# -*- coding: utf-8 -*-
+"""U1-01 commerce_analysis 能力适配层（所有权：services/unified_commerce_adapter.py，新文件）。
+
+职责（U1-01 阶段任务书）：
+- 把现有 production_runner_v3 经 TaskStore/CommerceWorker 封装为
+  commerce_analysis_agent 能力：submit/get/cancel/verified_result_ref；
+- 不在调用方线程（含 API 事件循环）运行 Graph：重活全部在冻结 CommerceWorker
+  的有界池线程内（本模块 submit 仅入队即返回）；
+- 父层存 user_utterance 与 resolved_question；resolved_question 作为旧 Graph
+  question_raw 传入（worker.submit(task_id, question_raw) 原通道）；
+- 父子映射五类ID持久（unified_tasks.UnifiedTaskSpace.links）；子结果保留原
+  task_id 与 Report（result_ref=冻结 Worker 落盘文件；report_sha256 实算）；
+- 去重唯一权威=TaskStore.create_or_reuse（三步语义零改动）；复用路径不占许可、
+  不提交、不执行新 SQL；同会话全状态复用，跨会话同题必然不同 task_id；
+- U1-02 接缝预留：runner/planner 可注入（默认=production_runner_v3，
+  经 build_v3_planner(model=...) 与 production_runner_v3(planner=...) 既有公开
+  **kw 接缝；不新增未计费 Commerce 聊天代理；本阶段不实现 Supervisor/预算）。
+
+不改冻结件；零 git/全局配置/依赖变更；旧 8772 服务不动。
+"""
+from __future__ import annotations
+
+import sys
+import threading
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+for _p in (str(REPO / "services"), str(REPO)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from commerce_tasks import norm_hash, now_utc as _now_str  # noqa: F401
+from unified_dispatcher import GlobalExecutionDispatcher  # noqa: E402
+from unified_tasks import (  # noqa: E402
+    TaskNotInConversation,
+    UnifiedTaskSpace,
+    canonical_request_hash,
+)
+
+from agent.unified.contract import (  # noqa: E402
+    AgentCapability,
+    conversation_dedup_key,
+    new_capability_call_id,
+    new_parent_task_id,
+    normalize_resolved_question,
+    validate_id,
+)
+
+_DEFAULT_DISPATCHER: GlobalExecutionDispatcher | None = None
+_DEFAULT_LOCK = threading.Lock()
+
+
+def default_dispatcher(**kw) -> GlobalExecutionDispatcher:
+    """进程级默认调度器（容量固定=GLOBAL_GRAPH_CAPACITY）。"""
+    global _DEFAULT_DISPATCHER
+    with _DEFAULT_LOCK:
+        if _DEFAULT_DISPATCHER is None:
+            _DEFAULT_DISPATCHER = GlobalExecutionDispatcher(**kw)
+        return _DEFAULT_DISPATCHER
+
+
+class CommerceAnalysisCapability:
+    """commerce_analysis_agent 能力：submit/get/cancel/verified_result_ref。"""
+
+    CAPABILITY = AgentCapability.COMMERCE_ANALYSIS
+
+    def __init__(self, conversations_root: str | Path = "output/unified/conversations",
+                 *, dispatcher: GlobalExecutionDispatcher | None = None,
+                 runner=None, planner_factory=None, recover_on_open: bool = True,
+                 require_turn_budget: bool = False,
+                 turn_budget_provider: object = None,
+                 model_override: str | None = None):
+        self.root = Path(conversations_root)
+        self.dispatcher = dispatcher or default_dispatcher()
+        self.runner = runner            # None → 真实 production_runner_v3（懒加载）
+        self.planner_factory = planner_factory  # 显式 planner 覆盖（优先级最高）
+        # turn10（用户授权）：可选模型名透传（默认 None=既有默认行为 100% 不变）；
+        # 仅经 BoundedChargedCommerceModel(model_override=…) 作用于 commerce Planner
+        # 单次传输；不改 .env/冻结源/全局配置。
+        self.model_override = model_override
+        # B1 rev2：预算/截止绑定到实际提交的 execution owner（task 维度、首个提交者
+        # 即 owner、不可变——同会话复用 alias/并行调用/后续 turn 均不改写已执行
+        # task 的归属）。
+        self._owner_bindings: dict[str, dict] = {}
+        self._binding_lock = threading.Lock()
+        # require_turn_budget=True（Supervisor 装配路径）：缺预算 fail-closed 于
+        # 入队前（零 HTTP 零排程）；False（U1-01 旧独立入口显式兼容边界）：无绑定时
+        # 落回冻结默认 planner——旧入口行为保留并在报告中明示，不冒充已修。
+        self.require_turn_budget = require_turn_budget
+        # turn_budget_provider 自 rev2 起弃用（全局闭包会跨 turn/线程误记账——
+        # C8 probe_b 实证）；参数仅保留签名兼容，值被忽略。
+        self.turn_budget_provider = None
+        self._spaces: dict[str, UnifiedTaskSpace] = {}
+        self._lock = threading.Lock()
+        self.recover_on_open = recover_on_open
+
+    # ---- 空间（每会话惰性创建；构造期固定路径+重启恢复） ----
+    def space(self, conversation_id: str) -> UnifiedTaskSpace:
+        with self._lock:
+            sp = self._spaces.get(conversation_id)
+            if sp is None:
+                sp = UnifiedTaskSpace(self.root, conversation_id,
+                                       recover=self.recover_on_open)
+                sp.runner = self._effective_runner  # dispatcher 包装层按此调用
+                self._spaces[conversation_id] = sp
+            return sp
+
+    # ---- U1-07（用户方案 A 授权，MT-01）：metrics_monthly 枚举别名确定性别名映射 ----
+    _METRIC_ENUM_ALIAS_FIX = {
+        "revenue": "revenue_month", "orders": "orders_month", "aov": "aov_month"}
+
+    def _effective_runner(self, question_raw: str, task_id: str, **kw):
+        """真实桥接：production_runner_v3(planner=...) 公开接缝。
+        B1 rev2：planner 预算取自该 task 的 execution owner 绑定（首个提交者、
+        不可变）——真实 Planner 每笔 HTTP 前（BoundedChargedCommerceModel 内部）
+        原子预扣 owner 的 TurnBudget；缺绑定且 require=True → fail-closed（零 HTTP）；
+        require=False 且无绑定 → U1-01 旧独立入口显式兼容边界（冻结默认 planner，
+        无界，报告中明示不冒充已修）。
+        U1-07（用户方案 A 授权，MT-01）：若首次执行 decision 为 GATE_REJECTED 且
+        错误含 SCHEMA_CONFORMANCE.*metrics_monthly.*not in enum，用确定性别名映射
+        （revenue→revenue_month、orders→orders_month、aov→aov_month）改写后同
+        task_id 重试最多 1 次（不新增任务行；repair 元数据随返回如实透出）。"""
+        def _run(planner_obj):
+            if self.runner is not None:
+                return self.runner(question_raw, task_id, **kw)
+            from commerce_production_v3 import production_runner_v3
+            return production_runner_v3(question_raw, task_id,
+                                         planner=planner_obj, **kw)
+
+        def _build_planner():
+            if self.planner_factory is not None:
+                return self.planner_factory()
+            with self._binding_lock:
+                binding = self._owner_bindings.get(task_id)
+            if binding is not None and binding.get("budget") is not None:
+                from commerce_planner_policy_v3 import build_v3_planner
+                from agent.unified.model import BoundedChargedCommerceModel
+                knowledge = None
+                try:
+                    import commerce_knowledge as _ck
+                    knowledge = _ck.CommerceKnowledge()
+                except Exception:  # noqa: BLE001 — KB 未就绪同已批语义
+                    knowledge = None
+                return build_v3_planner(
+                    model=BoundedChargedCommerceModel(
+                        budget=binding["budget"], child_task_id=task_id,
+                        deadline=binding.get("deadline"),
+                        model_override=self.model_override),
+                    knowledge=knowledge)
+            if self.require_turn_budget:
+                raise ValueError(
+                    f"budget binding missing for task {task_id} "
+                    "(require_turn_budget=True; fail-closed before any HTTP)")
+            return None   # U1-01 旧独立入口兼容边界（冻结默认 planner）
+
+        planner = _build_planner()
+        res = _run(planner)
+        # ---- 枚举别名有界 repair（≤1 次；同 task_id；不新增任务行） ----
+        try:
+            pe = ((res or {}).get("decision") or {}).get("planner_error") or {}
+            det = f"{pe.get('code', '')}: {pe.get('detail_masked', '')}"
+            if pe.get("code") == "GATE_REJECTED" and "metrics_monthly" in det \
+                    and "not in enum" in det:
+                fixed = _build_planner()
+                if fixed is not None:
+                    orig_assemble = fixed._assemble
+
+                    def _assemble_alias_fixed(draft, question, _orig=orig_assemble,
+                                               _pl=fixed):
+                        plan = _orig(draft, question)
+                        mm = ((plan.get("params") or {})
+                               .get("metrics_monthly"))
+                        if isinstance(mm, list):
+                            mapped = [self._METRIC_ENUM_ALIAS_FIX.get(x, x) for x in mm]
+                            if mapped != mm:
+                                plan["params"]["metrics_monthly"] = mapped
+                                _pl._alias_repair_meta = {"from": list(mm),
+                                                           "to": mapped}
+                        return plan
+
+                    fixed._assemble = _assemble_alias_fixed
+                    res2 = _run(fixed)
+                    if isinstance(res2, dict):
+                        res2["enum_alias_repair"] = {
+                            "applied": True,
+                            "first_error_masked": det[:200],
+                            "alias_map": dict(self._METRIC_ENUM_ALIAS_FIX),
+                            "plan_rewritten": bool(
+                                getattr(fixed, "_alias_repair_meta", None))}
+                    return res2
+        except (AttributeError, TypeError, KeyError):
+            pass   # 返回面形态不符预期时如实使用首次结果（不掩盖）
+        return res
+
+    # ---- submit（幂等；created 才占许可入队；复用路径零执行；owner 绑定不可变） ----
+    def submit(self, *, conversation_id: str, turn_id: str, user_utterance: str,
+               resolved_question: str, client_request_id: str | None = None,
+               body_extra: dict | None = None, parent_task_id: str | None = None,
+               capability_call_id: str | None = None,
+               turn_budget=None, turn_deadline=None):
+        validate_id("turn_id", turn_id)
+        rq = normalize_resolved_question(resolved_question)
+        if not rq:
+            raise ValueError("resolved_question empty")
+        parent = validate_id("parent_task_id", parent_task_id or new_parent_task_id())
+        cap_id = validate_id("capability_call_id",
+                              capability_call_id or new_capability_call_id())
+        space = self.space(conversation_id)
+        body_hash = canonical_request_hash(rq, body_extra)
+        dedup_key = conversation_dedup_key(space.tasks_db, rq)
+        # 去重唯一权威：冻结 TaskStore.create_or_reuse（crid别名→旧列→规范化问句三步）
+        res = space.tasks.create_or_reuse(rq, body_hash=body_hash,
+                                           client_request_id=client_request_id)
+        child = res["row"]["task_id"]
+        outcome = res["outcome"]
+        # B1：execution owner 绑定——首个提交者即 owner，不可变（NF5/NF1；
+        # 复用 alias 不改写归属；并行/后续 turn 均不偷账）
+        with self._binding_lock:
+            if child not in self._owner_bindings:
+                self._owner_bindings[child] = {
+                    "budget": turn_budget, "deadline": turn_deadline,
+                    "owner_call_id": cap_id, "owner_turn_id": turn_id,
+                    "conversation_id": conversation_id, "outcome_first": outcome}
+        space.register_capability_call(
+            turn_id=turn_id, parent_task_id=parent, capability_call_id=cap_id,
+            capability=self.CAPABILITY, user_utterance=user_utterance or "",
+            resolved_question=rq, body_hash=body_hash, dedup_key=dedup_key,
+            child_task_id=child, store_outcome=outcome)
+        if outcome == "created":
+            if self.require_turn_budget and \
+                    self._owner_bindings[child]["budget"] is None:
+                # fail-closed 于入队前：行 queued → interrupted（显式落定），零 HTTP 零排程
+                import hashlib as _h
+                space.atomic.mark_interrupted(
+                    child,
+                    {"contract": "commerce_m5/task_event@1",
+                      "event_id": "ce_" + _h.sha256(
+                          f"{child}:task_interrupted:budget_missing".encode()).hexdigest()[:16],
+                      "task_id": child, "ts_utc": _now_str(), "node": "lifecycle",
+                      "type": "task_interrupted"},
+                    note_masked="budget binding required but missing (fail-closed)")
+                raise ValueError(
+                    "turn budget binding required (require_turn_budget=True) but missing")
+            self.dispatcher.enqueue(space, child, rq)
+        # 复用（client_request_id_replay/dedup_existing）：不占许可、不 worker.submit、
+        # 不执行新 SQL；owner 绑定保持原值（alias 经返回的 outcome/call_id 追溯）。
+        return {"task_id": child, "outcome": outcome,
+                "conversation_id": conversation_id, "turn_id": turn_id,
+                "parent_task_id": parent, "capability_call_id": cap_id,
+                "capability": self.CAPABILITY,
+                "state": res["row"]["state"], "question_norm_hash": norm_hash(rq),
+                "dedup_key": dedup_key,
+                "budget_owner_bound": self._owner_bindings[child]["budget"] is not None,
+                "owner_turn_id": self._owner_bindings[child]["owner_turn_id"],
+                "owner_call_id": self._owner_bindings[child]["owner_call_id"]}
+
+    # ---- get / cancel / verified_result_ref（全部先过会话归属守卫） ----
+    def get(self, conversation_id: str, task_id: str) -> dict:
+        space = self.space(conversation_id)
+        call, row = space.require_owned(task_id)
+        return {"task_id": task_id, "conversation_id": conversation_id,
+                "state": row["state"], "chain": row["chain"],
+                "question_raw": row["question_raw"],
+                "user_utterance": call["user_utterance"],
+                "resolved_question": call["resolved_question"],
+                "parent_task_id": call["parent_task_id"], "turn_id": call["turn_id"],
+                "capability_call_id": call["capability_call_id"],
+                "result_ref": row["result_ref"], "error_code": row["error_code"],
+                "cancel_requested": bool(row["cancel_requested"]),
+                "created_at_utc": row["created_at_utc"],
+                "updated_at_utc": row["updated_at_utc"]}
+
+    def verified_result_ref(self, conversation_id: str, task_id: str) -> dict:
+        return self.space(conversation_id).verified_result_ref(task_id)
+
+    def cancel(self, conversation_id: str, task_id: str) -> dict:
+        return self.dispatcher.cancel(self.space(conversation_id), task_id)
+
+    def wait_settled(self, conversation_id: str, task_id: str, *,
+                      timeout_s: float = 120.0, poll_s: float = 0.05) -> str:
+        return self.dispatcher.wait_settled(self.space(conversation_id), task_id,
+                                             timeout_s=timeout_s, poll_s=poll_s)
+
+    def may_admit_next_reply(self, conversation_id: str, task_id: str) -> bool:
+        return self.dispatcher.may_admit_next_reply(self.space(conversation_id), task_id)
+
+    def shutdown(self) -> None:
+        with self._lock:
+            self._spaces.clear()
+
+
+__all__ = ["CommerceAnalysisCapability", "TaskNotInConversation", "default_dispatcher",
+           "UnifiedTaskSpace", "canonical_request_hash"]

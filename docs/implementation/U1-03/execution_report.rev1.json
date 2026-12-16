@@ -1,0 +1,92 @@
+{
+  "record_type": "U1-03 execution report rev1 (multi-turn inheritance/clarification/conversation persistence; turn11 delivery; infrastructure fully green; frozen 12-case numeric verification blocked for 5 cases by local fake-ip DNS rejecting embedding egress at frozen M5 SSRF guard — ready_for_review=false honestly reported to root; not self-approved)",
+  "phase": "U1-03",
+  "phase_title": "多轮继承、澄清与会话持久化",
+  "revision": "rev1",
+  "executor": {
+    "role": "实施A（同一 live 接替会话）",
+    "session": "session-0ff5c6be-7ba1-4503-8ac2-d1902f162c07",
+    "actual_turn": 11,
+    "prior": "U1-02 由同一独立 C 于 turn10 经 U1-02-review-3 正式 PASS（SHA e6d99366e8796496cb9788bd66561ee95d86eb2b96591bcff351ecd07a980abd 实核一致）",
+    "self_approval": false
+  },
+  "frozen_source_registration": {
+    "U1_case_freeze_adoption.json": "1e506be26f64fc320baddb7453988226012e67c9619a8dd508a0cedba1a0603b（未改）",
+    "freeze_manifest.json": "55def0f67d34be1d596fc33af032d860885cd0892e215cf2e446eea4861b22d3（未改）",
+    "cases.json": "8fa0cedea3a71e642a630877172c9ff81d43622469d0fcc47fb5d6b76f5c3add（未改；12例判据逐条只读比对）"
+  },
+  "changed_files": [
+    {"path": "agent/unified/context.py", "sha256": "ac7c4a17e2c012a133cb7dacf7e370f2bb65e560b86abcce1d11bef7a2f88605", "bytes": 12995, "kind": "new", "summary": "确定性多轮解析器：月份覆盖（全年/相对）/品类覆盖与并集/coref pair/澄清跟进/不支持维度显式拒答/知识路由/新基线显式条件提取（period/category 入档）；条件来源可审计（raw/explicit/inherited+source_turn）"},
+    {"path": "agent/unified/conversation.py", "sha256": "cad7e293299dcf8fd72e7312f42d5025eff2bf082a8120664ced765e5a3a697c", "bytes": 12763, "kind": "new", "summary": "ConversationSession：每会话独占 UnifiedTaskSpace（paired stores+构造期 recover queued/running→interrupted 不重放）+自有 unified_turns.sqlite（原话/完整问题/显式与继承条件/源turn/pending_clarification/已验证结果引用逐 turn 持久化）；knowledge 每轮以本轮 owner 预算重建工厂；commerce 经桥提交（owner 绑定）；awaiting_clarification settled 即释放许可（ROOT-U1-00-CLARIFY-PERMIT）"},
+    {"path": "agent/unified/model.py", "sha256": "a89da4b0886367efbf105292f6d54316a74fc44a7234be4c73e37217baa35049", "kind": "unchanged_from_U1-02_rev3"},
+    {"path": "agent/unified/tool_policy.py", "sha256": "108bfa0b559324c1a3a63c0372175d9a595ba808628a795308a117a5aff78581", "kind": "unchanged_from_U1-02_rev3"},
+    {"path": "agent/unified/specialists.py", "sha256": "1a62866832217f51c6db79380dba7ccccd06c60607c8abd9fcb5bf9b47773d93", "kind": "unchanged_from_U1-02_rev3"},
+    {"path": "agent/unified/supervisor.py", "sha256": "adf25db1fded729fe96676e8619f61b8557ad00e9a3d44dd9ae8e4280e2bc1d9", "kind": "unchanged_from_U1-02_rev3"},
+    {"path": "agent/unified/budget.py", "sha256": "50fac867aa023e55825ad5a4512446f3077af596eb85a0bdcc9414920da4179e", "kind": "unchanged"},
+    {"path": "services/unified_tasks.py", "sha256": "fa153479677370c70e2b6a605d2b5dd12908cd12b714f06af2d03d73d8558e4a", "kind": "unchanged"},
+    {"path": "services/unified_dispatcher.py", "sha256": "1d876f7e2caaf40211be192f7f554f3ff889f3d5d3370578b49f72a7a1ab2c73", "kind": "unchanged"},
+    {"path": "services/unified_commerce_adapter.py", "sha256": "7630e371e48ec1f3d6703f0354b6a8868ef9b98ab35e5152aea4255845ce7aa6", "kind": "unchanged_from_U1-02_rev3"},
+    {"path": "docs/implementation/U1-03/probes/probe_u1_03_mechanism.py", "sha256": "90c433e3e85698a9afc0eec65699fd65480b3d2d178001cd723642455e34fb85", "kind": "new_probe_fixture", "summary": "17 checks 全过（C1 解析矩阵/C2 持久化重启/C3 跨会话隔离/C4 CLARIFY-PERMIT/C5 recover interrupted 零重放）"},
+    {"path": "docs/implementation/U1-03/probes/probe_u1_03_worker.py", "sha256": "d2a2604bd00f804ad2dcb229cfafa7976b5f0e68bbf42383bbb0fa2eef2aafbf", "kind": "new_probe_real", "summary": "真实子进程单 turn 执行器（commerce=glm-5.4 授权透传+真实 Doris；knowledge=真实编译子层；recovery 模式=fixture 分类如实）"},
+    {"path": "docs/implementation/U1-03/probes/probe_u1_03_multiturn_cases.py", "sha256": "67751f26da0e8ea362d503351cce1f566389a85c8b4e45d66a1e0ddc28b57f36", "kind": "new_probe_real", "summary": "冻结 12 例父验收（逐 turn 真实子进程/状态语义/路由/过滤条件来源/数值绑定真实工件校验（含 ×100 打印形态同源校准）/MT11 dedup/交错/恢复段）"},
+    {"path": "docs/implementation/U1-03/probes/evidence/mechanism_result.json", "sha256": "f551899815e6888847cc92363b3f3fb37ddcb25e61ca772578395a7b782a4c1c", "kind": "evidence", "summary": "17 checks 0 failures"},
+    {"path": "docs/implementation/U1-03/probes/evidence/multiturn/20261209T145845/multiturn_result.json", "sha256": "3c46415ccdfa2e84f3e23cd86d422e1cf75bc47552f3d844355312b178d98434", "kind": "evidence_real_run2", "summary": "第二次全量（91 checks）：MT-01/07/08/09/11+交错+恢复全过；探针时序缺陷暴露"},
+    {"path": "docs/implementation/U1-03/probes/evidence/multiturn/20261209T150704/multiturn_result.json", "sha256": "1b572855611603a5c0ecf7c28ab546bb8dc30ab9979d7ce49de31b690fd36f96", "kind": "evidence_real_run3_binding", "summary": "第三次全量（91 checks）：失败收敛为 fake-ip retrieve 阻塞×5例+MT-10继承记录（已修）+MT-12 planner 非确定性澄清"},
+    {"path": "docs/implementation/U1-03/probes/evidence/multiturn/20261209T151305/multiturn_result.json", "sha256": "090929c8e0c7a53d8a680ae9621d42e19ee34c5e9ebd58511c0ca29df050c65b", "kind": "evidence_real_run4_mt10_targeted", "summary": "MT-10 定向复验 11/11 全过（继承条件修复后）"},
+    {"path": "docs/implementation/U1-03/probes/evidence/multiturn/20261209T145226、20261209T145332、20261209T151241（目录）", "kind": "evidence_interrupted_runs", "summary": "早期探针缺陷中断运行目录，保留作失败史（无 result JSON）"},
+    {"path": "docs/implementation/U1-03/execution_report.json", "sha256": "SELF(当前报告path-only)", "kind": "current_report"},
+    {"path": "docs/implementation/U1-03/execution_report.md", "sha256": "SELF_PAIR", "kind": "current_report"}
+  ],
+  "commands": [
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-03/probes/probe_u1_03_mechanism.py", "exit_code": 0, "checks": 17, "evidence": "probes/evidence/mechanism_result.json"},
+    {"cmd": ".venv\\Scripts\\python.exe -X utf8 docs/implementation/U1-03/probes/probe_u1_03_multiturn_cases.py", "exit_code": 1, "runs": 3, "evidence": "probes/evidence/multiturn/20261209T145845|20261209T150704（全量）+20261209T151305（MT-10 定向，exit 0）", "note": "三次真实运行全部保留；失败明细见 12 例结果"},
+    {"cmd": "U1-01/U1-02 回归（core 27 / closure 11 / U1-02 mechanism 20）", "exit_code": 0, "result": "全部 0 failures（U1-03 生产面零退化）"},
+    {"cmd": "python -X utf8 ops/dsh/u1_gate.py baseline", "exit_code": 1, "stderr": "AssertionError: Source revision belongs to another stage", "root_cause": "root 台账 docs/implementation/runtime/u1_status.json（645 保护，本方不可改）：current_stage 已推进 U1-03，但三项 services 的 source_evolution_authorizations 条目仍 target_stage=U1-02 且 adopted_in_review=None（root 于 U1-02 PASS 后未 adopt）→ gate 对已演进的 adapter（7630e371≠旧 binding 16237db3）按未放行处理。**需 root 在台账面处置**（将 U1-02 三条授权标 adopted 或签发 U1-03 阶段授权）；其余 baseline 检查（645 manifest/冻结 cases/48 指纹）在本断言前均已通过", "classification": "root-owned-state 维护项，非本阶段产物缺陷"}
+  ],
+  "frozen_12case_results": {
+    "pass_full": {
+      "U1B-MT-01": "✅（T1 pair 05→06=-0.1243 real Doris 核验；T2 覆盖 06→07 新 task，binding 0.0139 经 ×100 打印形态同源校准核验=0.0001394083）",
+      "U1B-MT-07": "✅（T2 coref 绑定 T1 基线 2018-06→pair 05→06=-0.1243 comparable=true）",
+      "U1B-MT-08": "✅（T2 knowledge 路由真实聊天；kb_manifest 6fc93719… 文件 SHA 实核一致；answer 含 KB provenance；无新 commerce 任务）",
+      "U1B-MT-09": "✅（真实子进程重启：T1/T2 不同 pid，T2 自持久 turns 载入基线→pair -0.1243；上下文持久化+重启续接实证）",
+      "U1B-MT-10": "✅（定向 11/11：T2 卖家州=unsupported 显式拒答（非锚位维度，绝不静默丢条件）；继承 2018-06 来源=T1 可审计）",
+      "U1B-MT-11": "✅（同题 T2=reused 同 task 同 report_sha 零新 SQL；T3 不同 resolved→新 task；同会话内复用边界实证）",
+      "交错段": "✅（A/B 两会话同题各自 created 不同 task；A 二次复用自身 task——不跨会话复用、不借用他人行）",
+      "恢复段（fixture 分类）": "✅（真实子进程死亡→reopen queued→interrupted、零自动重放）"
+    },
+    "pass_partial_env_blocked": {
+      "U1B-MT-05": "T1 ✅（真实 planner awaiting_clarification，不猜月份不执行 SQL）+T2 跟进解析 ✅；T2 任务被 fake-ip 阻塞",
+      "U1B-MT-12": "T1 ✅（856077.86/6099/140.36 real）；T2 解析正确（2018-07）但 planner 真实输出 awaiting_clarification（KB 降级语境下的非确定性症状，如实保留）"
+    },
+    "env_blocked": {
+      "cases": ["U1B-MT-02", "U1B-MT-03", "U1B-MT-04", "U1B-MT-05(T2)", "U1B-MT-06"],
+      "root_cause": "本机 DNS（TUN fake-ip）持续将 api.siliconflow.cn 解析为 198.18.0.63（15:07 实测复现；与用户 turn7『已恢复』判断不符）→ M5 冻结 SSRF 守卫按 IP 拒发 embedding 请求 → KB 语义检索（retrieve 节点）失败 → logistics/cohort 链任务 failed（planner/SQL 节点均正常，plan ready+SQL 已过）",
+      "evidence": "各失败任务 decision.json（error.node=retrieve，detail=URL resolves to a non-public address (198.18.0.63)）",
+      "not_fixable_within_my_permissions": "改 M5 冻结守卫/全局 DNS/代理配置均越权（645 保护/禁全局配置）；代码侧零缺陷",
+      "unblock_paths_for_root": "①关闭本机 TUN fake-ip DNS 或为该域名配置真实解析后，**零代码改动**重跑同一探针即可补绿；②或裁决临时豁免方案",
+      "MT-12_T2_note": "同一阻塞的次生非确定性（planner 缺 KB 语境），真实澄清如实保留，不重跑不伪装"
+    }
+  },
+  "statistical_scope": {
+    "real": "3 次全量 12 例真实运行（26 turn/次×3，commerce 真实 glm-5.4 Planner+真实 Doris；knowledge 真实聊天）+MT-10 定向真实复验+交错真实+机制面 fixture（如实分类）",
+    "fixture": "恢复段注入 runner（进程死亡/重启语义本身真实）",
+    "failures_retained": "全部三次运行目录+早期中断目录持久保留，无覆写",
+    "dev_vs_formal": "12 例=冻结规则验收（判据只读比对）；正式 48 例验收仍在 U1-07"
+  },
+  "constraints_respected": {
+    "no_git_commit_push": true, "no_dependency_or_global_config_change": true,
+    "no_service_restart_or_stop": true, "no_frozen_source_or_645_or_cases_or_review_edit": true,
+    "HANDOFF_COMMANDER_U1checklist_u1status_untouched": true,
+    "U1-00..U1-02_bytes_irreversible": true, "no_advance_to_U1_04": true,
+    "no_secrets_output": true, "no_forced_retries": "三次全量后停止；MT-12 澄清如实保留"
+  },
+  "unfinished_and_blockers": [
+    "BLOCKER-1（环境）：fake-ip DNS → 5 例冻结数值不可核（零代码可解，待 root/用户环境处置后重跑同一探针）",
+    "BLOCKER-2（root 台账）：u1_status.json source_evolution_authorizations 未随 U1-02 PASS 更新 → gate baseline GATE_EXIT=1（root 处置后即可过；其余 baseline 断言全部通过）",
+    "MT-12 T2：planner 真实澄清（非确定性，KB 降级症状）如实保留"
+  ],
+  "ready_for_review": false,
+  "ready_for_review_reason": "多轮基础设施（条件继承/澄清/持久化/重启/交错/复用边界/不支持拒答/CLARIFY-PERMIT）全部真实验证通过且 U1-01/U1-02 零退化；但冻结 12 例数值核验被外部 fake-ip DNS 阻塞 5 例（+MT-12 T2 非确定澄清）、gate baseline 需 root 台账处置——按『不造成功』如实 false 并报 root",
+  "report_written_at_local": "2026-12-09T15:16:00+08:00",
+  "report_written_at_utc": "2026-12-09T07:16:00Z"
+}

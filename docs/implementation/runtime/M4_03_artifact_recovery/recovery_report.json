@@ -1,0 +1,48 @@
+{
+  "record_type": "M4-03 m4_corpus_verify.json 历史字节取证报告（只读；not_recovered）",
+  "recovery_id": "M4-03-artifact-recovery-1",
+  "status": "not_recovered",
+  "created_at_utc": "2026-12-04T07:52:00Z",
+  "clock_note": "系统 UTC 时钟实读",
+  "target": {
+    "path": "docs/implementation/M4-03/m4_corpus_verify.json",
+    "expected_sha256": "7c9c74e480ac70ea0305ee8c544012d99543cb46b817143206cb9d3460de71db",
+    "expected_bytes": 2113,
+    "context": "03 review 绑定该 SHA；04 复跑后现文件已覆写为 c0c60a19254a0a49f49e0794ece956fb9459453a25c023d2f814114e53e6b392；本取证仅服务 B01 注释，不作审批"
+  },
+  "allowed_sources_checked": [
+    {"session_file": "C:/Users/Administrator/.dsh/sessions/--E-python-code-MultiAgent--/session-da2c37a1-8b36-4e57-91d3-f82b45f0edfc/session.v4.jsonl.zstd", "label": "03_exec_turn1", "seq_range": [5, 595], "records_in_range": 591, "tool_results_seen": 117},
+    {"session_file": "C:/Users/Administrator/.dsh/sessions/--E-python-code-MultiAgent--/session-f3cb5fad-b52d-4c6a-a401-b98b3971c369/session.v4.jsonl.zstd", "label": "03_review_turn1", "seq_range": [5, 276], "records_in_range": 272, "tool_results_seen": 57}
+  ],
+  "method": {
+    "filters": "严格 seq 范围；仅处理 type=tool/result 的公开返回（tool/call 仅查看名称/目标文件指示以定位）；assistant/message、analysis、compaction、auth、私有 analysis 一律未读未输出",
+    "decoder": "miniconda python 3 zstandard 0.25.0 只读流式解码（venv 无该包，未安装任何东西）",
+    "transformations_allowed_and_tried": ["原文直取", "行号包装剥离（多种编号形态）", "LF/CRLF 与尾换行组合", "BOM 前缀", "字面 \\\\n/\\\\\"/\\\\t 还原", "\\uXXXX 解码", "含 corpus_version 常量的内嵌平铺 JSON 子串抽取"],
+    "strings_attempted_sha": "pass2 全公开 tool/result 字符串 ≥300 字符穷举 227 条 + pass3 以 corpus_version 常量锚定 13 条 + pass1 含文件名候选 30 条；全部变体无一与目标 SHA 全等",
+    "scripts": "Temp/m4_03_recovery/scan_sessions.py / scan2_sessions.py / scan3_sessions.py（原始记录未改写）"
+  },
+  "evidence_classification": {
+    "tool_call_refs_to_filename": [
+      {"session": "03_exec_turn1", "seqs": [295, 340, 527, 534, 541, 546, 568]},
+      {"session": "03_review_turn1", "seqs": [90, 105, 229, 234]}
+    ],
+    "results_referencing_target_or_constant_were": [
+      {"session": "03_exec_turn1", "seq": 296, "len": 134, "was": "读取 scripts/data_collection/m4_corpus_verify.py 脚本源码（非目标 JSON）"},
+      {"session": "03_exec_turn1", "seq": 436, "len": 451, "was": "build 摘要 JSON 行"},
+      {"session": "03_exec_turn1", "seq": 441, "len": 2855, "was": "selection_stats.json 读取"},
+      {"session": "03_exec_turn1", "seq": 523, "len": 256, "was": "corpus load 摘要"},
+      {"session": "03_exec_turn1", "seq": 530, "len": 1216, "was": "m4_dml_probe.json 摘要"},
+      {"session": "03_exec_turn1", "seq": 542, "len": 1310, "was": "SHOW GRANTS 脚本片段"},
+      {"session": "03_exec_turn1", "seq": 564, "len": 998, "was": "m4-corpus-pointer-v1 JSON"},
+      {"session": "03_review_turn1", "seq": 25, "len": 2143, "was": "M4-03 目录列表（非目标文件）"},
+      {"session": "03_review_turn1", "seq": 136, "len": 1359, "was": "sanitized_version/source_data_version 预期行"},
+      {"session": "03_review_turn1", "seq": 178, "len": 1910, "was": "保护哈希清单"},
+      {"session": "03_review_turn1", "seq": 183, "len": 2040, "was": "secret 扫描输出"}
+    ],
+    "conclusion_from_classification": "限定公开记录内，目标 JSON 只出现脚本名引用与摘要/清单类返回；未发现其逐字全文返回"
+  },
+  "not_recovered_reason": "两个限定档案的公开 tool/result 全量字符串经允许变换组合后，无一与目标 SHA256 字节级全等；亦无任何内嵌逐字副本候选。因此不出具 original_bytes 文件，不把任何候选冒称恢复",
+  "scope_statement": "结论仅覆盖本报告列出的两个档案与 seq 范围的 type=tool/result 公开返回；不构成『全机绝对不存在』断言",
+  "no_files_written_to_target": "未写 m4_corpus_verify.original_bytes.json（无全等字节）；未触碰 docs/implementation/M4-03/ 现文件与任何阶段产物",
+  "state": "forensic_not_recovered（取证状态，非审批结论；B01 注释由 root 与原 flash 依 hash 决定）"
+}

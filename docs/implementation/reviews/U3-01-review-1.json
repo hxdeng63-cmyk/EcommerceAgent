@@ -1,0 +1,128 @@
+{
+ "stage": "U3-01",
+ "review_id": "U3-01-review-1",
+ "verdict": "pass",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 2,
+ "producer_session": "session-417bdda1-37df-4c0c-a0fb-7da141c99185",
+ "producer_actual_turn": 2,
+ "report_sha256": "205b5bc5b6f1eb6576653db777f457da32be0812abbfe208df5a5be3c9f0c6f0",
+ "binding_check": {
+  "report_sha256_match": true,
+  "stopped_manifest_sha256_match": true,
+  "stopped_manifest": "docs/implementation/runtime/U3-01_review_stopped_source_v2/manifest.json",
+  "current_source_matches_stopped_manifest": true,
+  "root_check_script_sha256_match": "Temp/u3_root/check_known_risks.py == 532dad3f18672336245a069dc95bcda20b4055307dcdab40585f938b972bb68a"
+ },
+ "checks": [
+  {
+   "id": "C1_bindings_and_scope",
+   "action": "独立重算 root 绑定（报告/停写清单 SHA）与 7 个演进源+4 个新增工具/测试文件 SHA，逐一比对停写清单与 root scope preflight；git status 复核保护面（root preflight 645 protected unchanged）",
+   "result": "pass",
+   "evidence": "Temp/u3_review/U3-01/unittest_rerun.log 同目录 pwsh 哈希输出；fingerprints 内 C1 段"
+  },
+  {
+   "id": "C2_offline_regression_rerun",
+   "action": "用 .venv 解释器复跑 tests.test_u3_01_default_entry 全套",
+   "result": "pass — Ran 20 tests, OK（含 test_11/12/13 与 test_near_term_boundaries）",
+   "evidence": "Temp/u3_review/U3-01/unittest_rerun.log"
+  },
+  {
+   "id": "C3_root_three_checks_rerun",
+   "action": "复跑 Temp/u3_root/check_known_risks.py 三项边界检查（PRE-01 纯研究不误拦+近况混合缺月澄清；PRE-02 澄清态持久化+补月恢复 mixed；PRE-03 编排后落库故障 orchestrator_calls=1 不重试）",
+   "result": "pass — 3/3 all_pass, real_sql_or_model_requests=0, 源码指纹与当前一致",
+   "evidence": "Temp/u3_root/known_risks_20261212T232334.json（本次复跑新文件；旧文件未改）"
+  },
+  {
+   "id": "C4_independent_edge_checks",
+   "action": "新增作者离线套件未直接覆盖的 5 项边界：E1 口径+统计同句→mixed(knowledge+commerce)；E2 混合基线间插纯 research 轮后换月仍继承基线月份(source_turn=1)；E3 全期(period_free)统计不缺月澄清；E4 纯研究「近况」措辞不被统计月份误拦（PRE-01 反向复核）；E5 显式 capability=commerce 不因背景词改走研究",
+   "result": "pass — 5/5（E2 首轮为检查脚本自身断言笔误，修正后通过；生产源码未因审批而改动）",
+   "evidence": "Temp/u3_review/U3-01/check_review_edges.py + Temp/u3_review/U3-01/review_edge_checks.json"
+  },
+  {
+   "id": "C5_real_sqlite_independent_read",
+   "action": "只读打开 3 个真实会话的 unified_turns/commerce_tasks/unified_capability_calls + runtime alias/ui_submissions，逐条核对（不信作者 summary）",
+   "result": "pass — 线程A：turn1 awaiting_clarification/task_id=null/pending 含 deferred_question 原话与 needs[commerce,research]；turn2 补月恢复 mixed、恰 1 个新任务 ct_a9f836…（resolved=2018年6月经营概况）；turn3 换月 ct_cd10c1…、inherited.period=2018-06/source_turn=2；links user_utterance（原话「2018年6月。」「换成7月呢」）与 resolved_question（补全问题）分别保真；A 线程 commerce 任务总数=2；页面轮 conv_e3911… capability=auto/mode=conversation、guard published、routed=[commerce_analysis_agent,web_research_agent]；alias d2088182→conv_b64a… 与 A1 回显 thread_id 一致（续接同会话）；线程B 独立 conversation、显式 commerce",
+   "evidence": "Temp/u3_review/U3-01/sqlite_observation.json"
+  },
+  {
+   "id": "C6_report_and_sql_recompute",
+   "action": "独立重算 4 份真实 report.json SHA256；核对 report 内 SQL 绑定语义（/stats/monthly/executions[0]/sql_sha256 指针值的 SHA256）与核心数字",
+   "result": "pass — 4 份 report SHA 与申报逐一相同（62a0bfec…/0ccc368b…/eeea3022…/03c6bba3…）；sql 申报 hash de8795b7…/def78537… = 对 report 内指针值 5114eb39…/88d92a7d… 的 SHA256（语义可复算）；June row revenue=856077.86000000/orders=6099，July row revenue=867953.46000000/orders=6159 与申报 m01/m02 一致",
+   "evidence": "Temp/u3_review/U3-01/report_recompute.json + Temp/u3_review/U3-01/sql_pointer_recompute.json"
+  },
+  {
+   "id": "C7_behavioral_requirements",
+   "action": "按审批要求 1-7 逐条审读 diff 与真实证据：默认入口 auto+conversation 真实混合路由（页面原件 non-selects、POST /api/unified/ask/async、真实 commerce 报告+IBGE 来源 URL/日期）；上下文准备与持久化覆盖新路由（resolve_turn 不绕过、clarify 挂起、换月继承）；纯研究/口径不误拦（PRE-01、E1/E4）；显式 capability/mode 向后兼容（E5、线B、resolver_compat 冻结通道差异仅显式通道 10 run）；无 thread_id 回显真实绑定 alias；预算/deadline/原子门禁沿用（diff 无预算/重试放宽，orchestrated_turn 禁整轮重试，PRE-03 双故障 orchestrator_calls=1）；恢复语义（test_09，queued/running→interrupted 不自动重放）",
+   "result": "pass",
+   "evidence": "docs/implementation/U3-01/diffs/*.diff + fingerprints 段 C7 引用的原始 HTTP/page/evidence 文件"
+  },
+  {
+   "id": "C8_test_assertion_quality",
+   "action": "审读 tests/test_u3_01_default_entry.py 断言是否覆盖行为而非复述实现",
+   "result": "pass — 断言落到真实 TaskStore/dispatcher、受控 planner、持久历史与回执字段（task 数、clarify pending、orchestrator 调用计数、错误透出），非仅复读内部状态",
+   "evidence": "tests/test_u3_01_default_entry.py (e68e0c63…) + C2/C4 复跑"
+  }
+ ],
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  "execution_report.json 两处证据指针笔误：start/stop receipt 实际在 output/u3_01/v2/（非 docs/implementation/U3-01/v2/）；evidence_manifest 副本与 root_known_risks.json 声称的 docs/implementation/U3-01/v2/ 路径不存在（原件分别在 output/u3_01/v2/ 与 output/u3_01/v2/offline/）。内容均已独立核实一致，不影响判定。",
+  "作者 sql_sha256 申报值为 report 内 SQL 指针值（模板 hash 字符串）的 SHA256 而非 SQL 文本本身；语义已在审批中独立复算确认，建议后续报告标注语义。",
+  "作者已如实申报的局限（Supervisor 合成正文缺口、纯经营缺月走真实 planner 澄清、真实序列未覆盖子任务级澄清恢复）维持非阻断。"
+ ],
+ "limitations": [
+  "审批回合未启动自有 8774 复核：作者页面/API 原件、ui_submissions 实库、SQLite/alias 与数字均可独立复算且相互一致，按任务条款未触发「原件不足或不一致」分支。",
+  "真实 SQL 文本不在任务目录内（report 仅存模板 hash），无法对 SQL 文本本身重算 hash；以 report 内模板 hash+fixed_params+行数值为数字来源复核。",
+  "本审批只覆盖 U3-01 候选2；不改写 U2 完成状态，不修 MT04/RT03/RT10/全48。",
+  "审批写入范围：docs/implementation/reviews/U3-01-review-1.{json,md} 与 Temp/u3_review/U3-01/**；复跑 root 脚本按其自身逻辑在 Temp/u3_root/ 新增时间戳文件并刷新 latest 指针（未指纹绑定该指针，未改动任何历史文件）。"
+ ],
+ "fingerprints": {
+  "docs/implementation/U3-01/execution_report.json": "205b5bc5b6f1eb6576653db777f457da32be0812abbfe208df5a5be3c9f0c6f0",
+  "docs/implementation/runtime/U3-01_review_stopped_source_v2/manifest.json": "6da575eaec5c40a08c887f7ba71fd37d5b4f9677cd0fb7cde7b4974cb22bb272",
+  "agent/unified/context.py": "d740a524128dc47a59f480098f1a3e2b078a2bece580b60ac7ebb537f9abfd9f",
+  "agent/unified/conversation.py": "f96ff520f9c78ed6f517f3290f50ef1a1354623ba3d89fd3b50152714b022b30",
+  "agent/unified/specialists.py": "2836066fe9524192d14fc190fc17bd5ddca709ea2a7a732057de2ab8033299c1",
+  "api/unified_router.py": "ab6450d6f248b0f289c64c429685ac981c36b66811141afb5f0b91e541e91c5f",
+  "services/unified_runtime.py": "c985fa0cbbb8a4f00ce23ed6fea85bcbc32b15ff3268a75757cbf57232db4af5",
+  "static/unified/app.js": "10dc336298df73ab4bd18f0f977e8b9597636c5eb81d248848013540e70355ea",
+  "static/unified/index.html": "729ab57f41cbd423088ad2826e5695f29f0737646f0a7d7059c1c1998353f843",
+  "tests/test_u3_01_default_entry.py": "e68e0c639ef157f0b12457b26038d6fb5b54f5e5a6109ea323918dc07c35e8b0",
+  "evaluation/unified/u3_01_real_e2e.py": "e819f380f084e4dde7dc9c7eb85cb006de6758ea08a24a7f5a94790a95d8d8b9",
+  "evaluation/unified/u3_01_evidence_manifest.py": "1f77a3ff7bdad662e0e21c3b69b7ca10fc6641dfec7ed4a9cd50dafae21c4ebc",
+  "evaluation/unified/u3_01_resolver_compat.py": "6efbc7ece357c304c852fb2396342bae0d86a53326788f35077987cb95b5e5c5",
+  "evaluation/unified/u3_01_source_manifest.py": "bba2d049e6c567abb07576e701528e8315bebabda45e7c54c7a6f182fdf036fa",
+  "Temp/u3_root/check_known_risks.py": "532dad3f18672336245a069dc95bcda20b4055307dcdab40585f938b972bb68a",
+  "Temp/u3_root/known_risks_20261212T232114.json": "8731da23e23aa987e3da0bb9181931afe492e35e4970c8ed1037289bc6a1e767",
+  "Temp/u3_root/known_risks_20261212T232334.json": "6595adb34a99f9efdffac02a9fc9fa46b3fe9f680e3008843bdbdb009966fa9c",
+  "docs/implementation/U3-01/v2/unittest_run.log": "a9de0bfaded56f00968a1f0c9625eca0cab67056af48cdb0e883dc58e00f5898",
+  "docs/implementation/U3-01/v2/resolver_compat.json": "96685f8d9158e2bcb711453d552f8fcbfa1ad9ab62d26614497cee080d98a300",
+  "output/u3_01/v2/evidence_manifest.json": "dffef387bfd169bfa4a9687ce873b6b924941339667d62f7935e0f100ff08287",
+  "output/u3_01/v2/start_receipt.json": "4dd31b8650445c8029f827695343bd38d7870940239f8a718e1f882eb49af008",
+  "output/u3_01/v2/stop_receipt.json": "172146ff3dd8bbe30e36254e393af120ce10b2be65c519df8514a39c708db168",
+  "output/u3_01/v2/real/run1/api.result.json": "4922cd91dacd4aeb1547a22af97a2780fe48950e9f8dfc05014bd3510254d94b",
+  "output/u3_01/v2/real/run1/page.result.json": "8c6b704309ae0dac21221f45c0679d293b43e00faaed4157f8f33eaca03d4965",
+  "output/u3_01/v2/real/run1/page.submission.json": "34908607ee3454e2c74c9023b91a3f3f4d2f82958889d9563f0d6be1cf00eedf",
+  "output/u3_01/v2/real/run1/api.A1.response.raw.json": "00ade17ae125ab2d42b6371ad3631476fc01edac08f45d323ad13dc000db507c",
+  "output/u3_01/v2/real/run1/api.A2.response.raw.json": "89e00c9c5ee7a8c54e75e5c5d26105244b46cf2f8e714f95b5210618fc848639",
+  "output/u3_01/v2/real/run1/api.A3.response.raw.json": "a8fb3a76445177f156b3dbdf130590ea41ac7b6a3215dec34322f37350980cd0",
+  "output/u3_01/v2/real/run1/api.B1.response.raw.json": "88d10cf0a5a746620e3444a504eef4bef23d03135fe4082d18bac2ca469d35c7",
+  "output/u3_01/v2/conversations/conv_e3911df7a4db4e2685293c81c7e644dc/tasks/ct_cd725401acf34982/report.json": "62a0bfec35d5b511ea516c6ad903e4dc64b49181fa96048b2b3cb9332fcecfec",
+  "output/u3_01/v2/conversations/conv_b64a5644d8d6493fa35b41fa059bef77/tasks/ct_a9f8361449a14f8e/report.json": "0ccc368b02a884d3664e84ff64d8dc695a59155d03a26e1e2a180d1331869489",
+  "output/u3_01/v2/conversations/conv_b64a5644d8d6493fa35b41fa059bef77/tasks/ct_cd10c115d9f148d5/report.json": "eeea30220a202940ddcb9acb670664cff870222c3963c8ae8244e880dedcfd2a",
+  "output/u3_01/v2/conversations/conv_59bb3d04d51b4ec3944746e619ff1dd2/tasks/ct_d3fe2e128e684f62/report.json": "03c6bba3a78c628fb1dd586501ee878219c4b82602f54a55409560cf4ef6e91b",
+  "Temp/u3_review/U3-01/check_review_edges.py": "d76e283ad6c69d28f87f6b89648a51ee8c624b796ad35fe0f8dc7921de9893c0",
+  "Temp/u3_review/U3-01/review_edge_checks.json": "efe07a00308ccd4c70f7ba78a1219711b05b57f6cd0ec9f0261b092ecd9568fb",
+  "Temp/u3_review/U3-01/unittest_rerun.log": "91212821ef1382a6bb107fbd2d147d13b49ad0aa9c52d0baa556421febfa8b47",
+  "Temp/u3_review/U3-01/read_sqlite_observation.py": "aa92375950c28f2eff34d26c75e4dd2af75138b54d32c58144ad8b908ab751be",
+  "Temp/u3_review/U3-01/sqlite_observation.json": "642ae60c84b1a9a50feaf665dff02de085939b54d066a17948d3ec6abd321039",
+  "Temp/u3_review/U3-01/recompute_report_evidence.py": "32a08ee566c637aea7aed051e0f48f77d875ca8da2a127a2f1769c390101210a",
+  "Temp/u3_review/U3-01/report_recompute.json": "b6199c21ff33c918668a61abbe47dd8edd1cce3ad09beadc44d4ce54fd281290",
+  "Temp/u3_review/U3-01/recompute_sql_from_checkpoint.py": "cb3eea0aa7f9cb85b93ee7e96dd44911343cfb749f9b93bf5858fda858160f1b",
+  "Temp/u3_review/U3-01/sql_recompute.json": "65aa16d5f444d6685bc81871a2f9ed2669bcc43636a42ab0843fc44f451bd4c8",
+  "Temp/u3_review/U3-01/recompute_sql_pointer.py": "add643659ef0d1b910acb3995db868856e5d3f0b565b62a6abf37dc0aeeb22c1",
+  "Temp/u3_review/U3-01/sql_pointer_recompute.json": "0fde92336320414284b734e3633a1dd7493289761a59028279b9fffb986270e5",
+  "Temp/u3_review/U3-01/inspect_tables.py": "99a18ec5016989b22e36039f6501a4fbfe127551d38bc6d99dbd173c8be1e2bc"
+ },
+ "closed": true,
+ "closed_at": "2026-12-12T23:40:00+08:00"
+}

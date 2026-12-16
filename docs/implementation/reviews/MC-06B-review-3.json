@@ -1,0 +1,121 @@
+{
+ "stage": "MC-06B",
+ "review_id": "MC-06B-review-3",
+ "verdict": "pass",
+ "reviewer_session": "session-a736fbed-11fa-490d-840c-f36d37b3afa3",
+ "actual_turn": 33,
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_actual_turn": 23,
+ "report_sha256": "ea9f1d4dfb5e3ae7128a126bfeeb23844bfb4944aa469e8acd5620d1e11b3631",
+ "stopped_manifest_sha256": "e6645d9dda2290e5b2a01501c429cd7df6d70017f2c4cd84d534fd484b575423",
+ "database_write_grant_issued": true,
+ "m19_ddl_executed": true,
+ "m19_facts_materialized": true,
+ "recovery_tested": true,
+ "m19_implemented": false,
+ "local_default_metric_coverage": "8/20",
+ "local_release_approved": false,
+ "production_deployment_required": false,
+ "scope_note": "审 MC-06B revision3 第二次真实建设及恢复（actual33；作者 actual23 CLOSED23）。只读 SELECT/SHOW 当前新派生表与固定父候选；零 DDL/DML/execute/改 READY 或 canonical 目录。模拟污染 19 件与旧失败 run0dd/空表/journal 保持（df32a067… 实测不变），不从它们取当前可用性。通过=签事实与限定恢复；M19 查询未实现、默认入口 8/20、候选 11 不变、规则标签非人工 gold/客观投诉率、未识别≠无投诉。",
+ "checks": [
+  {
+   "id": "V1_bindings_and_31_manifest",
+   "action": "重算 revision3 报告/清单/grant_r2（683e6513…）/scope（c7735d70…）SHA；逐项实算 31 项；code adoption（27779fb2…）/plan（1b18deb8… 物理+canonical 分列）/三模块 SHA 核对",
+   "result": "pass——31/31 相符 0 缺漏；producer CLOSED23、reviewer CLOSED32→actual_turn=33；真实默认连接（非 FakeDb）执行声明与 attempt1 wrapper_scope 记录一致",
+   "evidence": "本轮 pwsh 哈希输出"
+  },
+  {
+   "id": "V2_execution_reality",
+   "action": "核三条已批语句按序各一次（attempt1_record writes_summary：CREATE DATABASE IF NOT EXISTS 暖库幂等/CREATE TABLE/INSERT）；journal 事件链（grant_accepted→label_txn_confirmed_not_found→txn_precheck→execute_start→statement_executed×3→execute_error[注入]→verify_start→ready_published→verify_result→grant_accepted[READY 后拒]）",
+   "result": "pass——真实 INSERT 成功一次（5,391 行落表，我方独立实测）；旧失败对象（run0dd 空表/journal df32a067…）未改、实测保持；作者未自改源/SQL/目标/自签 grant（grant_r2 由 root 签发绑定 plan/代码/输出目录）",
+   "evidence": "Temp/mc_author/MC-06B/revision3/attempt1/attempt1_record.json (b12a309a…) + journal.jsonl 事件链 + 旧 journal SHA 实测"
+  },
+  {
+   "id": "V3_independent_fact_verification",
+   "action": "独立查新事实自身（零写）：行数/DISTINCT 键/8 主题/rowset 规范排序 sha256/行级绑定唯一/无 invalid/June/full 资格/真实 SHOW TRANSACTION",
+   "result": "pass——**5,391 行 / 5,079 DISTINCT 键；8 主题 3279/1196/344/149/114/42/199/68 全符；rowset sorted(key\\ttheme\\tsource\\n) sha256=17979475d27d…（逐位命中）**；绑定 distinct=1（rules_sha 2127d8d5…+build_run_id 0b5eedc0ffee+父 DV/manifest bba39105…+source rules_v2——无额外版本/孤儿，orphans=0）；invalid 行=0；June 1,428/139/147；full 40,968；**真实 SHOW TRANSACTION=VISIBLE**（不凭文件/行数判 READY）",
+   "evidence": "Temp/mc_review/MC-06B/review3/independent_fact_verify.py + independent_fact_verify.json (ddfa605e…)"
+  },
+  {
+   "id": "V4_recovery_chain",
+   "action": "核恢复证据：真实 INSERT 后本地事务观测注入异常一次（MC06B_INJECTED_POST_INSERT_OBSERVATION_INTERRUPTION，非网络/服务崩溃/中途原子性实测）；未发布 READY（attempt1 ready_published=false）；恢复=原始未改 CLI verify 实际 VISIBLE+全部数据核验后发布 READY；READY 后再次 execute 拒绝（execution_report post_ready_refusal=ready_immutable_no_rewrite rc2/零写/journal 追加 grant_accepted）",
+   "result": "pass——注入一次（observation_calls=2=precheck+注入位；wrapper_scope 本地、restored_original_function=true）；恢复链完整且无再次 INSERT；READY manifest（status=READY/run 0b5eedc0ffee/rowset hash 在档）与 verify 输出（VISIBLE+ok true）字节保存",
+   "evidence": "attempt1_record.json + recovery/verify_output_byte_preserved.json (43664934…) + recovery/ready_manifest_byte_preserved.json (f2a872cc…) + execution_report post_ready_refusal"
+  },
+  {
+   "id": "V5_materialized_fact_binding",
+   "action": "核 materialized_fact_binding.json（事实绑定工件：statement/materialized_target/rowset/sources/authorization/ready_and_recovery/not_claimed/next_stage）",
+   "result": "pass——绑定工件 rowset hash 在档；not_claimed 如实（不称客观投诉率/准确率/人工 gold）；next_stage=M19 查询实现另批",
+   "evidence": "docs/implementation/MC-06B/revision3/materialized_fact_binding.json (2db41055…)"
+  },
+  {
+   "id": "V6_boundaries_and_history",
+   "action": "核边界：本轮写面仅 canonical 目录（grant_r2 绑定）+新派生对象；模拟污染 19 件/两 mock 旧字节事件保留；stage22/32 已过 35/46 与保护链按原签名复用（未全量哈希 11342）",
+   "result": "pass——边界成立；旧 run0dd（df32a067…）与隔离 19 件实测保持",
+   "evidence": "本轮哈希输出 + MC-06B_revision3_scope_and_ownership.json (c7735d70…)"
+  }
+ ],
+ "blocking_findings": [],
+ "non_blocking_findings": [
+  "CREATE DATABASE 为暖库幂等 no-op——作者如实申报（派生库 attempt1 已建）。",
+  "恢复注入为本地观测中断（作者明确 not_claimed：非真实网络断线/服务崩溃/中途导入原子性实测）——限定恢复语义如实。",
+  "June pair=147 已为本轮真实事实实测（139 键/147 对/1,428 资格）——MC-03 supplement 前提关闭。",
+  "READY 后拒绝证据在 execution_report post_ready_refusal 字段（journal 尾 grant_accepted 为该次拒绝的追加记录，零写）。",
+  "M19 查询实现/本机默认入口 20/20 为下一阶段（m19_implemented=false）。"
+ ],
+ "data_construction_prerequisites": [
+  {
+   "metric": "M19 投诉主题占比",
+   "status": "事实已建成并 READY（5,391 行/rules_v2 绑定/限定的恢复验证过）——M19 指标查询尚未实现（m19_implemented=false）",
+   "remaining": "root 采纳本事实+限定恢复 → M19 指标实现批（复用 canonical SQL 形状/join 契约）→ 默认入口/真实检索等整合路径仍须完成"
+  }
+ ],
+ "limitations": [
+  "本审批签事实与限定恢复；不签 M19 查询实现、默认入口（仍 8/20）、真实网络断线/服务崩溃/中途导入原子性实测（未发生也不宣称）。",
+  "规则标签=rules_v2 受控规则输出，非人工 gold/客观投诉真值/准确率；未识别≠无投诉；覆盖率非客观投诉发生率。",
+  "模拟污染 19 件与旧失败对象保留（不伪造恢复）；本轮直接文件/日志/真实事实实核，更早保护链按原签名与源见证复用。",
+  "实库仅新派生表与固定父候选 SELECT/SHOW；无凭据/原评论输出（仅计数/哈希/摘要）。",
+  "写入仅 docs/implementation/reviews/MC-06B-review-3.{json,md} 与 Temp/mc_review/MC-06B/review3/**；JSON 程序生成、严格无重复键、指纹键为真实相对路径、值全实算纯 64 hex。"
+ ],
+ "fingerprints": {
+  "docs/implementation/MC-06B/revision3/execution_report.json": "ea9f1d4dfb5e3ae7128a126bfeeb23844bfb4944aa469e8acd5620d1e11b3631",
+  "docs/implementation/MC-06B/revision3/execution_report.md": "2819cfa247eb3bda3946afb9d966713d49191a7c6b7c7d7f8fb144eef271714b",
+  "docs/implementation/MC-06B/revision3/evidence_manifest.json": "9055c66daca23f1f0a7e9b552005354f654302ba64474f8f0ad219c1cc6f073c",
+  "docs/implementation/MC-06B/revision3/evidence_manifest_post_check.json": "abe09831d42cd4af9f9fa29b410951b97303cc680572f73173d047d348b68037",
+  "docs/implementation/MC-06B/revision3/materialized_fact_binding.json": "2db410559900636d22897ce22fe7de8823921f19bc8dab1a07433289570b2164",
+  "docs/implementation/runtime/MC-06B_stopped_manifest_r3.json": "e6645d9dda2290e5b2a01501c429cd7df6d70017f2c4cd84d534fd484b575423",
+  "docs/implementation/runtime/MC-06B_exact_execution_grant_r2.json": "683e6513f43cbc25a4c26d37a364a320bdd4bf6fe6e906581d30d5e2dba3bb6c",
+  "docs/implementation/runtime/MC-06B_revision3_scope_and_ownership.json": "c7735d7083f934a6fbecf7386a8288a337319aa8c9b8eec63be7a13d908842fb",
+  "docs/implementation/runtime/MC-06B_revision2_code_root_adoption.json": "27779fb269890192f196eff9d963f3369358c079d4ca9a029a4e7e5fddb477dc",
+  "docs/implementation/runtime/MC-06B_stopped_manifest_r2.json": "c208d2d709e629e5fefbe8b048ad535aee44c3c1aa81a25046ce9112e0197d60",
+  "docs/implementation/reviews/MC-06B-review-2.json": "8d79fc02eb632b359a18cff1cbcb8bdf2bc3facb6f6d3a8678150aa39a6e5b56",
+  "docs/implementation/reviews/MC-06B-review-1.json": "a764949b2577a183aecb951bcbba905254699143aa31a829a463e8773e33ba07",
+  "Temp/mc_author/MC-06B/revision2/m19_execution_plan_0b5eedc0ffee.json": "1b18deb8b9d207e98695a7e8bcbe779cafa93ad3171c4a40ea3de3c76b8374ae",
+  "config/metrics/m19_complaint_rules_v2.json": "2127d8d5a6d0a9893a720a095d1b65bb327496a21e35a7903e510aa2dfee3250",
+  "config/metrics/m19_implementation_contract_v1.json": "2729b705bdfc06688c856ee5e0941604bf6515a7ce6cfb842e72bcdc8aaf8972",
+  "services/commerce_metric_expansion/m19_rules.py": "0c7604cf55b1fe407fc30bda0feb30cb278d3187296bf2edf1601808e0ce37eb",
+  "services/commerce_metric_expansion/m19_rules_build.py": "e94465288a50f53a30a97f6af8100043a4d0bdfcc7f9bffdb34ee379a66d7087",
+  "services/commerce_metric_expansion/m19_bootstrap.py": "a1df3ccea3622c5e5515d728945fb1f0fe4aa5ea7512e45168f59de934361bd6",
+  "Temp/mc_author/MC-06B/revision3/preflight.json": "03cc8b1ee8bdc415c221dab75b1d346cc44f497f7f9829c2ad45fd9c3f90502f",
+  "Temp/mc_author/MC-06B/revision3/attempt1_execute.py": "e31e8df1c41d568529fa02c704a8bc738be96bcef30cbd7b6b646daaeee9f1d3",
+  "Temp/mc_author/MC-06B/revision3/attempt1/attempt1_record.json": "b12a309aad74dcf2d500d0670c057dc6e767d4e9fdbe5a96538bfb9827cc21df",
+  "Temp/mc_author/MC-06B/revision3/attempt1/journal_attempt1_copy.jsonl": "ba48fa3b21639732d750559a75eb12c1bde2832d1dab25d7c957ec0b1b0a2274",
+  "Temp/mc_author/MC-06B/revision3/attempt1/journal_at_stop_freeze.jsonl": "0ae8a9a70ff1083307edef42d471fc784eda7052d77f50a0ef351cbf91de604b",
+  "Temp/mc_author/MC-06B/revision3/attempt1/actual_statement_log.json": "4a2dff66df852c7316899f721679de949595ff0c3a5965f07e2be518633609cd",
+  "Temp/mc_author/MC-06B/revision3/recovery/verify_output_byte_preserved.json": "43664934dd6a66370c42bc28ce92d505c6da610d015e71330daacdcb974af437",
+  "Temp/mc_author/MC-06B/revision3/recovery/ready_manifest_byte_preserved.json": "f2a872cc154e442cee0a62f71e835d241e3685a3de7f7e9f72bc1dc08177e9b0",
+  "Temp/mc_author/MC-06B/revision3/recovery/journal_at_ready_copy.jsonl": "0f80e7ad0d2445ed6a5573469142d18d9a5f51bf766c5ba1d390b7643c1e59eb",
+  "Temp/mc_author/MC-06B/revision3/post_build_measurements.py": "957cbb683bd062c8ac29df794855c2de3121d233d876ba1cd648cb785e84507d",
+  "Temp/mc_author/MC-06B/revision3/post_build_measurements.json": "8937523e788c6fd92b0d637fa7cad8e6ad9bd608e2cd6b733fde73ec497902be",
+  "Temp/mc_author/MC-06A/exec/run_0b5eedc0ffee/journal.jsonl": "0ae8a9a70ff1083307edef42d471fc784eda7052d77f50a0ef351cbf91de604b",
+  "Temp/mc_author/MC-06A/exec/run_0b5eedc0ffee/verify_0b5eedc0ffee.json": "43664934dd6a66370c42bc28ce92d505c6da610d015e71330daacdcb974af437",
+  "Temp/mc_author/MC-06A/exec/run_0b5eedc0ffee/ready_0b5eedc0ffee.json": "f2a872cc154e442cee0a62f71e835d241e3685a3de7f7e9f72bc1dc08177e9b0",
+  "Temp/mc_author/MC-06A/exec/run_0dd06a6c0f0f/journal.jsonl": "df32a067aa51ef85115cae72344ad55fcf7955f7f9d7e1e1197b56c91277ecac",
+  "Temp/mc_root/MC-06A_review3_simulation_pollution/incident.json": "a9ae550e6674695769338add7290fe5294762dc5c8bab5a79c1fb39f51c1e54f",
+  "Temp/mc_review/MC-05/review2/independent_semantics_recount.json": "84e3f37fc42def1a588342f754feca622fe2e442f0bbec1f1ac5da2ef7cc30b9",
+  "Temp/mc_review/MC-06B/review2/independent_r2_verify.json": "e08490ecb0237c244ed830675e2b8de8c5fe56092db3617bd6df198e9342b85d",
+  "Temp/mc_review/MC-06B/review3/independent_fact_verify.py": "017202a8e0efe676d89adeebee46b9d16af4b99ed5841c86b69e6f9015578d00",
+  "Temp/mc_review/MC-06B/review3/independent_fact_verify.json": "ddfa605ee805c773d70aa87c34846e5c9848a128207f1e5c82c037ac5323a3cf",
+  "Temp/mc_review/MC-06B/review3/check_recovery_evidence.py": "58813687ba9fe4aa22c32fe1bd8f1a5ec181aac5dc6a29a5685416aee49e6b89"
+ }
+}

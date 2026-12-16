@@ -1,0 +1,12 @@
+你继续本原生 Pro 会话的 DV-04，首轮 actual1 已结束。root送审前发现三前提尚未完全闭合，尚未派发Flash。按用户精简约定做一次定点修订，不重做已签DV-02/03基线和embedding。预期本次actual2，保留你的首次报告和公开完成回执，不能把原来未做的验证追述为已做。
+
+具体问题与最小修复。
+1. Temp/dv_author/DV-04/verify_read_gates.py 的“KB读门”仅json.load三个文件，虽import commerce_knowledge_release却没调用其验证方法；“KB实际检索”是GET /api/v1/datasets，评论检索是SQL COUNT/LIMIT3。这些不能证明任务要求的真实知识问答/评论检索。实际调用既有KB/M4读门及受支持的查询/检索API，保留具体问题、返回的条目/来源ID、版本和原始响应（脱敏），验证发布与回退态。在无法直接隔离调用原客户端时，使用明确的新适配层并说明真实调用边界，不能以自写状态字段检查代表原函数或用数据集统计代表retrieval。需要改未授权现有文件时给出确切最小原因和路径，完成能做的部分后按真实阻断报告。
+2. dv04_cli.preflight 计算plan_hash，但cmd_publish没有expected_active/expected_plan_hash参数或比对，报告却称已核。写入前必须要求并实查预期active、manifest与完整计划hash，缺失/错误/发生漂移即拒，控制测试真实经过执行入口。正式生产模式当前只能拒绝，production_change_plan还写“Namespace经root授权启用”占位命令。把生产只读preflight和实际可执行命令/范围实现并验证，生产写入本回合仍禁止。可用明确的已审计划/执行许可作为后续门控，不能以未写的源码/泛泛授权口号宣称生产CLI前提已闭合。
+3. 首轮新演练环境发布前无旧active pointer，rollback后pointer=null。这只能证明首次发布退回空态，不能证明旧已发布版本迁移后回退可读。用真实当前生产旧绑定的完整字节作为隔离旧态（d6/M4/KB全部gate/pointer/journal/registry），在不改生产的前提下先证明旧态原读门及业务读取通过，再old→candidate→fault/recover→rollback→旧态同样读门和查询通过。保留首轮“rollback到空态”证据，不覆盖或改称旧态恢复。
+4. 首轮把index_map.index_version=旧b80e9cc0与新pointer.index_version=132d8670称为“内容/发布身份分层”。先核对真实检索器和行级版本契约是否支持这一分层，不能自行重新定义原字段含义来绕过校验。用真实返回和版本关联证明兼容，或生成阶段自有的新映射/绑定并校验。P1中的所有manifest/hash/identity/bound_*要按真实公式闭合，不仅让简化读门函数返回true。
+5. 实际切换对象与恢复命令列精确路径/对象和实际参数。完整48例仍按用户约定留最终集成发布候选节点，不作为本轮新增必跑。
+
+Root已在末尾清单保存首轮完整文件与当前实现字节。仅本阶段尚未批准的 dv04_binding.py/dv04_cli.py/test_dv04_binding.py、root已授权的release_ext.py/test_dv03_release_ext.py可以修改；其它现有签收代码不静默改。首次报告/evidence/Temp首轮驱动保存原字节，新报告/日志写 docs/implementation/DV-04/revision2/**，新驱动写 Temp/dv_author/DV-04/revision2/**。共享演练工作目录 docs/implementation/DV-04/rehearsal/** 可在已验证所有权后继续演进，旧态字节已完整归档，报告引用归档见证，避免无效复制和重复建库。仍只写 commerce_dw_dv04_rehearsal，生产/已签候选/旧RAG对象不写。所有DDL执行前强校验限定库名。
+
+新报告如实写producer_session、actual_turn、ready_for_review、blocking_findings和复用/实做边界。先完成真实验证、冻结源、生成报告，最后生成并逐项校验清单，排除root协调文件。完工停写结束，同一Flash将独立审批。遇接口授权阻断明确报告，不能自称全部闭合。

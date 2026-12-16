@@ -1,0 +1,296 @@
+{
+  "stage": "MC-07C",
+  "artifact": "execution_report",
+  "authority": "producer (native DSH-pro recovery author; same session as MC-07B2)",
+  "producer_session": "session-b99909a4-f626-4589-ad20-0b92c54829a8",
+  "actual_turn": 3,
+  "producer_route": {
+    "provider": "yijing",
+    "model": "glm-5.4",
+    "tier": null,
+    "source": "provider/model as recorded by root in docs/implementation/runtime/MC-07B2_recovery_review_root_rejection.json producer_native_model; not verifiable in-kernel; tier left null for root native job/modelSelection"
+  },
+  "self_approved": false,
+  "ready_for_review": true,
+  "stopped_writing": true,
+  "registry20_count": 20,
+  "query20_implemented": true,
+  "signing_scope": "仅称 registry20（版本化 20 指标注册表）与统一只读 query20；不称默认聊天 20 / KB 新版本发布 / 全 V1",
+  "scope_verified": [
+    {
+      "path": "docs/implementation/runtime/MC-07B2_root_adoption.json",
+      "sha256": "b874b19f096e1f315709c2e45e574ae1352d983ada3040848d4c5b5d637a412a",
+      "match": true
+    },
+    {
+      "path": "docs/implementation/runtime/MC-07C_scope_and_ownership.json",
+      "sha256": "7a289a502930da86df38e05b2fc09c171eb3f08d584feb5a9aa887545c36152c",
+      "match": true
+    },
+    {
+      "path": "docs/implementation/runtime/MC-07B1_root_adoption.json",
+      "sha256": "4762e854c94bc1cedf95b1533ee3cc6a4f9d70965d0384902eeb24edbe1a8080",
+      "match": true
+    }
+  ],
+  "write_scope": {
+    "new_files_only": [
+      "services/commerce_metric_expansion/registry20.py",
+      "services/commerce_metric_expansion/query20.py",
+      "config/metrics/commerce_metric_registry20_v1.json",
+      "tests/commerce_metric_expansion/test_registry20.py",
+      "tests/commerce_metric_expansion/test_query20.py"
+    ],
+    "new_dirs": [
+      "docs/implementation/MC-07C/",
+      "Temp/mc_author/MC-07C/"
+    ],
+    "immutable_witnesses_verified": 76,
+    "immutable_witnesses_all_unchanged": true,
+    "existing_source_modifications": [],
+    "untouched": [
+      "engine.py",
+      "catalog.py",
+      "cli.py",
+      "__init__.py",
+      "core8_cand_adapter.py",
+      "m19_query.py",
+      "all old configs/tests/reports/READY/journal/KB/root ledgers"
+    ],
+    "forbidden_actions_taken": "none (no DB write/service/network/activation/git; no self-dispatched review; no MC_ROOT_NEXT read; omd panel/memory untouched)",
+    "fixtures": "Temp/mc_author/MC-07C/testfixture_registry（隔离副本，tearDown 删除，实测无残留）"
+  },
+  "verified_backend_signatures_before_assembly": {
+    "core8": "query_core8(metric, start, end, group='scalar', category=None, connect_fn=None) -> dict @ services/commerce_metric_expansion/core8_cand_adapter.py (bc70c72d…)",
+    "engine_v4": "MetricEngine(catalog_path=None, connection_factory=default_connection_factory, profile='v4').query(metric_id, *, start, end, grouping='scalar', params=None) -> dict；构造仅装载已签 catalog（不连库），_factory() 在 query 内逐调用 @ engine.py (a2ffcb7e…) / catalog.py (3e7fd7b5…)",
+    "m19": "query_m19(measure, start, end, group='scalar', theme=None, source='rules_v2', connect_fn=None) -> dict @ services/commerce_metric_expansion/m19_query.py (3b13988d…)（不存在 services/m19_query.py）",
+    "note": "M19 coverage scalar 的值在后端 coverage 键（rows=[]）；M18 scalar 为 payment_type 固有多行——信封不切第一行"
+  },
+  "new_files_sha256": {
+    "services/commerce_metric_expansion/registry20.py": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
+    "services/commerce_metric_expansion/query20.py": "aec991fbbff8223ab9c6934b2539eed8314d0068fa6ae8955ba3579681b88d86",
+    "config/metrics/commerce_metric_registry20_v1.json": "c5828d11e498d56bd114b0ae9bbe70058030e39a71a500685866a927e12a7e8b",
+    "tests/commerce_metric_expansion/test_registry20.py": "3f986f2eeddd6e8b45dcfc6cf3bc4bcfda02feee2e96a037107bd4e9c00246ba",
+    "tests/commerce_metric_expansion/test_query20.py": "54afa48750f60e0f3c2412b9c95fe2c759dbbc89e4b553d5ca1a347910c6811a"
+  },
+  "design": {
+    "registry20": {
+      "count": 20,
+      "composition": {
+        "core8_cand_adapter": 8,
+        "engine_v4": 11,
+        "m19_query": 1
+      },
+      "trust_root": "代码常量 ROOT_ADOPTED（scope 7a289a50…；core8 bc70c72d…/engine a2ffcb7e…/catalog 3e7fd7b5…/m19_query 3b13988d…；MC-07B2 adoption b874b19f…；MC-07B1 adoption 4762e854…；M19 fact binding 67078697…；父 514 manifest bba39105…）。装载时三方一致：JSON 自称 == 常量 == 实际字节；后端 SHA 必须同时出现在 root scope immutable_source_witnesses；父 manifest 内容 db/DV 与绑定一致。MC_ROOT_NEXT 不读。",
+      "cross_checks_vs_signed_constants": "core8.METRICS/GROUP_OK/UNIT；catalog.PROFILE_METRIC_SETS['v4'] 与 EXPECTED_ENUM_SETS[f'{code}_{param}']；m19 MEASURES/ALLOWED_SOURCE/UNAVAILABLE_SOURCES/GROUPS 与绑定 themes",
+      "per_entry": "code/metric_id/name/backend/public signature（在 root_adopted）/groups_allowed/default_group/unit/value_kind/multi_row/params(enum,default,unavailable)/time_attribution/window_contract/null_conventions/caliber_refs(path+真实 SHA)",
+      "semantics_fixed": [
+        "M07=m07_order_cancel_rate（取消率，非 state 分布）",
+        "M11=品类月贡献（category 仅筛行不缩分母）",
+        "M18=payment_type 固有多行（scalar 亦多行）",
+        "M19=m19_complaint_theme_share；measure∈{theme_share,coverage}，coverage 另报；source 仅 rules_v2，rules_v1/human_gold 不可用；theme 8 主题白名单",
+        "默认 group 逐项明确：M10/M11=month；M15/M16=scalar（仅 scalar）",
+        "core8 8 项不要求出现在 MC-01 的 12 份新合同中（依据 D07/M4 口径与 MC-07B2 签收）"
+      ],
+      "no_db_at_import_or_listing": "test_load_and_list_do_not_touch_db_driver 实证（mysql/socket/requests/http 导入即失败）"
+    },
+    "query20": {
+      "public_signature": "query_metric(metric_code, start, end, grouping=None, params=None, connection_factory=None) -> dict",
+      "cli": "python -m services.commerce_metric_expansion.query20 --metric-code M19 --start 2018-06-01 --end 2018-07-01 [--group month] [--param measure=coverage] [--param theme=atraso_entrega] [--param source=rules_v2] [--list]",
+      "order": "load_registry20（零 DB）→ get_entry（code 或精确 metric_id）→ 结构预校验（group/窗口 ASCII+真实日历/参数名/枚举/工厂必须显式）→ 后端调用（工厂逐调用透传）→ 信封",
+      "dispatch": {
+        "core8_cand_adapter": "query_core8(metric,start,end,group,category=None,connect_fn=factory)",
+        "engine_v4": "MetricEngine(profile='v4', connection_factory=factory).query(metric_id,*,start,end,grouping,params)",
+        "m19_query": "query_m19(measure,start,end,group,theme,source,connect_fn=factory)"
+      },
+      "envelope": [
+        "metric_code",
+        "metric_id",
+        "name",
+        "backend",
+        "registry_version",
+        "registry_sha256",
+        "grain",
+        "window{start,end,right_open,contract}",
+        "params",
+        "unit",
+        "value_kind",
+        "multi_row",
+        "rows（后端原行形状）",
+        "row_count",
+        "summary{row_count,unit,value_kind,multi_row,backend_summary,backend_coverage(M19)}",
+        "raw_backend_result（完整保留）",
+        "provenance{dispatch,backend_source,backend_adoption,root_scope,time_attribution,window_contract,caliber_refs}"
+      ],
+      "no_fabrication": "不伪造统一 value；Decimal/str/float 精度与 ratio（非 percent）单位原样；M18/M19 scalar 多行不切第一行；M19 coverage scalar 值在 summary.backend_coverage",
+      "refusals": "Query20Refused(code,detail) 全部先于连接（factory0）：registry:* / metric_code_invalid / group_not_supported_for_metric / window_invalid / calendar_invalid / parameter_not_allowed / params_invalid / {enum}_illegal / source_unavailable / category_invalid / connection_factory_required；后端 Refused 映射为 '<backend>:<原码>'（engine_v4:status_scope_illegal、m19_query:theme_invalid…）；非受控异常原样传播（不吞成空成功）",
+      "no_bypass": "connection_factory 必须显式且逐调用透传到三后端；不在 import/装载/列表时连库；不开放 SQL/db/table/path"
+    }
+  },
+  "tests": {
+    "static_check_before_run": "新测试零 live 文件写（唯一写路径 Temp/mc_author/MC-07C/testfixture_registry 隔离副本）、零网络/零 DB（合成 DB-API 替身；import 守卫测试证明装载/列表不触驱动）",
+    "command": ".venv\\Scripts\\python.exe -B -m unittest tests.commerce_metric_expansion.test_registry20 tests.commerce_metric_expansion.test_query20 -v",
+    "total": 24,
+    "registry20_tests": 11,
+    "query20_tests": 13,
+    "result": "OK",
+    "coverage": [
+      "恰 20 唯一 code M01..M20 与 8/11/1",
+      "逐项形状/默认 group/枚举/来源合同",
+      "root 常量==实际字节",
+      "隔离副本篡改：自称 SHA/19 项/M07 改标/M19 放宽 human_gold/M15 放宽 month/后端字节漂移（隔离仓）→ 全部拒绝",
+      "路由三后端 + 工厂恰一次透传",
+      "engine Decimal 字符串守恒",
+      "M18 scalar 多行不切",
+      "M19 theme_share 多行 / coverage scalar 另报 / lineage 同连接 3 条",
+      "grouping=None 取默认、显式非法拒绝",
+      "16 类负向 factory0",
+      "后端拒绝映射带前缀且工厂 0",
+      "无关异常不吞",
+      "CLI --list exit 0 / 拒绝 exit 2",
+      "CLI 默认工厂返回已签函数本身（CLI 层不连库），拒绝发生在任何连接之前"
+    ],
+    "evidence": "Temp/mc_author/MC-07C/unittest_run.txt",
+    "old_suite_regression": "tests.commerce_metric_expansion.test_core8_cand_equivalence 29/29 OK（未改）",
+    "evidence_sha256": "8df0fec55cf5e7716e6eca86d1e98a8c22b8ffcd8d014d7c9eac2c46d1a918b0"
+  },
+  "new_real_measurements": {
+    "probe": {
+      "script": "Temp/mc_author/MC-07C/real_query20_probe.py",
+      "sha256": "714ac3b2dec8db971350a15d1c99bf7cd98d636b930bedf63ad3c201794bfcea",
+      "result": "Temp/mc_author/MC-07C/real_query20_probe.json",
+      "result_sha256": "36c9e33e6975010a1e9c77ad62304b39a40f694a22a1bd9f9181fd9cd6847f29",
+      "connection": "ok（engine.default_connection_factory，root 只读；父库 commerce_dw_cand_g514423729791 / DV 514423729791…）",
+      "facade_code_sha256_at_run": {
+        "services/commerce_metric_expansion/query20.py": "aec991fbbff8223a…",
+        "services/commerce_metric_expansion/registry20.py": "a62ce028c0ae2860…",
+        "config/metrics/commerce_metric_registry20_v1.json": "c5828d11e498d56b…"
+      },
+      "lines": 176
+    },
+    "20_june_via_facade_eq_direct_backend": {
+      "positives": 20,
+      "equal": 20,
+      "method": "每项经 query_metric 调原后端，与同参直接调用后端比对 raw（剔除 engine elapsed_ms/generated_at）"
+    },
+    "june_values_minimal": {
+      "M01": "856077.86 (BRL, core8 float)",
+      "M02": "6099",
+      "M03": "7010 units",
+      "M04": "140.36364322020003",
+      "M05": "'1012090.68' (Decimal str)",
+      "M06": "'155900.43000000'",
+      "M07": "'0.002918761148046051564780282147' ratio",
+      "M08": "6061",
+      "M09": "'0.006104603200791948523345982511'",
+      "M10": "2018-06 mom -0.12425706082041116（month；基期五月）",
+      "M11": "65 行 share（month；UNKNOWN 0.0027884496）",
+      "M12": "'9.239216293167347' days",
+      "M13": "0.011646981627296589 (71/6096)",
+      "M14": "'0.9883530183727034120734908136'",
+      "M15": "4.2774792379091355 (scalar)",
+      "M16": "0.10734554888924923 (662/6167, scalar)",
+      "M17": "'0.1225614296351451973194341028'",
+      "M18": "4 行 payment_type（scalar 多行保留）",
+      "M19": "8 主题行 theme_share（scalar 多行保留）",
+      "M20": "'0.3979151154132539091586001489'"
+    },
+    "negatives_16_factory0": [
+      "M99 → registry:metric_code_invalid",
+      "M10 scalar / M15 month → group_not_supported_for_metric",
+      "M01 param sql → parameter_not_allowed",
+      "2018-W23 → window_invalid",
+      "M19 human_gold / rules_v1 → source_unavailable",
+      "M19 measure bogus → measure_illegal",
+      "M11 category 注入 → category_invalid",
+      "factory None → connection_factory_required",
+      "M05 枚举 → status_scope_illegal（facade）",
+      "M19 theme → theme_illegal（facade）",
+      "直抵后端映射：engine_v4:status_scope_illegal / m19_query:theme_invalid / engine_v4:duration_caliber_illegal（工厂 0）",
+      "注册表篡改隔离副本 → backend_declaration_mismatch"
+    ],
+    "variants_12": {
+      "equal": 12,
+      "list": [
+        "M19 coverage scalar → rows 0, backend_coverage 0.10404191616766467",
+        "M19 month theme=atraso_entrega → ratio 0.5899280575539568",
+        "M03 month",
+        "M01 month",
+        "M11 category=UNKNOWN → 1 行（仅筛行）",
+        "M05 status_scope=all_status → '1023880.50'",
+        "M12 natural_day → '9.164534120734908'",
+        "M18 month → 4 行",
+        "M13 month",
+        "M19 theme_share 显式 source=rules_v2",
+        "M19 2017-06（已签 June 基线窗口）coverage 139/1428 精确匹配",
+        "M19 2017-06 theme_share 分母 ['139']（当月 7 主题有标注行；8 主题为全窗口径）"
+      ]
+    },
+    "cli_smoke": {
+      "command": "python -B -m services.commerce_metric_expansion.query20 …",
+      "M19_coverage_2018-06": {
+        "rc": 0,
+        "labelled": 278,
+        "eligible": 2672,
+        "coverage": 0.10404191616766467,
+        "rows": 0,
+        "file": "Temp/mc_author/MC-07C/cli_smoke_m19_coverage.txt",
+        "sha256": "0cdd56cb015b760f79f901be716383307ad23f2b6fa5c84b8794dee02fed9cb9"
+      },
+      "M10_june_2018-06": {
+        "rc": 0,
+        "ym": "2018-06",
+        "mom_pct": -0.12425706082041116,
+        "prev_ym": "2018-05",
+        "comparability": "comparable",
+        "file": "Temp/mc_author/MC-07C/cli_smoke_m10_june.txt",
+        "sha256": "5ee5e3bb5290adf7af4f3a262cd4308dc2f2fe711161b7a394d5d790e49f50e7"
+      },
+      "M15_month_refused": {
+        "rc": 2,
+        "code": "group_not_supported_for_metric",
+        "file": "Temp/mc_author/MC-07C/cli_smoke_refused.txt",
+        "sha256": "537c771e8df9dd64501185ea03493cfcdc2f8680ff298d9bcf9c7482d7c881c2"
+      }
+    },
+    "defect_found_and_fixed_this_batch": "CLI 默认工厂曾误把 engine.default_connection_factory() 调用成连接对象传入（不可调用→connection_factory_required，且违反拒绝前不连库）；修为返回已签工厂函数本身并补单测 test_cli_default_factory_is_function_and_connects_only_in_backend；修复后 CLI 两个真实正向 rc=0、拒绝 rc=2",
+    "m19_window_note": "20 项统一窗口为 2018-06（M19 六月 labelled 278/eligible 2672）；已签 M19 \"June\" 基线为 2017-06（139/1428），另以同参变体精确比对"
+  },
+  "reuse_basis": {
+    "principle": "三后端源 SHA 未变（scope 不可变见证 76/76）→ 各自已签数值证据复用，本轮不重跑旧 67/32/48 与 9CSV/M19 全行 hash；本轮新实测仅为 facade==直接后端同参（20/20 + 10 变体）",
+    "core8": "MC-07B2-review-recovery（e3676371…）125 项真实业务证据 + MC-07B2_root_adoption（b874b19f…）",
+    "m19_query": "MC-07B1_root_adoption（4762e854…）+ M19_ADOPTED_FACT_BINDING_V1（67078697…）：full 5391/5079/8 主题、June 1428-139-147、rowset 17979475…",
+    "engine_v4": "engine a2ffcb7e…/catalog 3e7fd7b5… 未变（MC-01..MC-04 已签测试与数值证据按 SHA 复用；本轮未重跑）",
+    "semantics_honest": [
+      "M19 多标签和可 >100%、coverage=规则识别覆盖率非投诉率、human_gold/rules_v1 不可用",
+      "M11 category 仅筛行，分母=同月全类",
+      "M10 基期=首月前一自然月、非可比 mom_pct=NULL、三态 coverage 不变",
+      "engine Decimal 字符串与 ratio（非 percent）单位原样"
+    ]
+  },
+  "blocking_findings": [],
+  "pending": "独立新 Flash 会话审（不可用时按用户授权由不同 Pro 备审）；root 核身份/指纹/保护链再签",
+  "default_entry_state": {
+    "local_default_metric_coverage": "8/20",
+    "catalog_registered_metrics_old": 11,
+    "m19_new_queries_signed": 12,
+    "registry20_registered": 20,
+    "registry20_is_default_entry": false,
+    "default_chat20_implemented": false,
+    "kb_new_version_published": false,
+    "local_release_approved": false,
+    "production_deployment_required": false,
+    "full_project_complete": false,
+    "core8_candidate_adapter_independent_approval_pending": false
+  },
+  "not_done_by_design": [
+    "不改旧 engine/catalog/cli/__init__",
+    "不建通用 SQL 引擎",
+    "不新增 metric 契约/独立 graph app（原 route_sql 只收双链）",
+    "不做 owner 预算模型/FactRef+guard/会话版本钉住/KB 映射（后续批依隔离 inventory 实证）",
+    "不称默认聊天 20/KB 兼容/全 V1"
+  ],
+  "evidence_manifest": "docs/implementation/MC-07C/evidence_manifest.json",
+  "evidence_manifest_post_check": "docs/implementation/MC-07C/evidence_manifest_post_check.json",
+  "generated_at": "2026-12-14T23:56:51+08:00"
+}

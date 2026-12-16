@@ -1,0 +1,40 @@
+继续同一原生 DSH-pro session-417bdda1-37df-4c0c-a0fb-7da141c99185，上一回合已实际 CLOSED3，本任务预计第4回合。U3-01 已由 root 在功能审批和 SQL 附审均pass后正式签收，U3进度1/4。现在只实施 U3-02 MT-04，多品类并集、类型正确的报告/API和幂等。你不是唯一Agent，不回滚他人修改，不能自批或推进下一项。
+
+先读 docs/implementation/runtime/u3_status.json、U3-01_root_adoption.json 和 U3-02_pre_dispatch_snapshot/manifest.json。完整性命令现在用 .venv/Scripts/python.exe -B -X utf8 ops/dsh/u3_gate.py；它严格保留旧645/冻结48/审批，并显式校验U3新版本演进。旧U1裸baseline针对旧版当前源码，不应当绕过或改写旧台账来让它变绿。
+
+已只读定位的事实（请据实使用，不重复广泛扫描历史）
+- 冻结 evaluation/unified/cases/cases.json 的 U1B-MT-04 原题：T1“钟表礼品类（watches_gifts）的订单差评率是多少？” T2“把美妆健康类（health_beauty）也加进来一起算。” 范围full_period，没有两日窗口。
+- docs/implementation/runtime/M4_independent_oracles/oracles.json 的 cases.C08_multicategory_set_dedup：delivered_valid订单 population，单类5495/8647、交集3、并集14139。14139不是M16 rated_orders分母，不能相加为14142。
+- U2真实case evaluation/unified/results/formal_20261212T131922/case_U1B-MT-04.json 中，T2任务ct_73d8125eb41e414c 的plan已有两categories，但Planner声称多品类必须分列，输出 unsupported/METRIC_NOT_AVAILABLE；decision只有planner，无SQL。scorer的failed_model_unavailable不是原始原因。
+- 现有 QueryPlan/EvidenceFilterSpec 已支持1–8合法categories。services/sql/m4_stats_cohort.sql 在一订单一行m4_v_order_scope上COUNT(*)，用CATEGORY_LIST→EXISTS m4_v_category_member筛选，已经正确去重。不要新增SQL或改底层视图/数仓来解决已支持的能力。
+- report.stats.cohort 已有 delivered_valid_orders/rated_orders/unrated_orders/bad_1_2_orders/m16_overall，现API主要只投影monthly，物流cohort核心数字为空。
+
+实施目标
+1. 通过现有 _effective_runner 的 planner=/fns= 接缝，给原有有界Planner准确的通用集合能力描述/适配，消除“多品类只能分列”的错误拒绝。仍运行真实六节点Graph、现有SQL/候选过滤/校验，不硬编码题面、品类对、14139或测试答案，不新增隐藏LLM重试/预算。
+2. 泛化 context 的品类追加：从既有经营基线提取合法品类集合，合并去重/稳定顺序，保留period/其它筛选/source_turn和原话。支持其它合法类别、交换顺序、重复追加；相同语义的重复请求复用原task，不新增SQL/worker。最多8类，非法/超限明确拒绝，不静默截断或忽略。
+3. 将现有cohort真实结果加入报告/API FactRef/core_numbers，显示“品类并集订单样本（已送达）”、有评分订单数、差评率等正确语义。M16仍是bad_1_2_orders/rated_orders，ratio单位不能放宽为count。14139只能作为明确的统计组件/内部计数指标，不可借用M02（定义另含has_valid_items）或冻结fact_binding里的M16/ratio混合形状。新内部组件不增加原20编码覆盖进度，仍8/20。
+4. 数值必须从实际报告字段绑定，并强验数值/单位/源字段/分类集合/期间/报告SHA。若用M16组件，必须明确component类型且只允许具体source字段；也可用独立内部count ID。不得全局放宽ratio单位、任意字段定位或来源校验。页面用清楚中文标签表达population与rated分母区别。
+
+允许演进的7个现有文件（旧字节已在本阶段快照）
+agent/unified/catalog_ext.py
+services/unified_commerce_adapter.py
+agent/unified/context.py
+services/unified_report_projection.py
+services/unified_fact_guard.py
+services/unified_runtime.py
+static/unified/app.js（仅本项新组件/指标中文标签与必要展示适配）
+允许新增 docs/implementation/U3-02/**、tests/test_u3_02*.py、evaluation/unified/u3_02*.py 或 u3_02/**、agent/unified/u3_02_*.py、config/metrics/commerce_metrics_u3_02*.json、Temp/u3_impl/U3-02/**、output/u3_02/**。其它既有文件如真有必要，列精确原因停写待root授权。
+
+不能改：保护645及其归档、原48/case/oracle/scorer/runner与正式结果、原Planner/schema/contract/SQL模板/底层视图、旧报告/审批/root台账、预算/安全策略/全局provider和模型、8772/Doris/RAG/DSH服务。不commit/push。原Report若设计正确，只从本项新Graph/fns包装扩展，不修改已批准Graph或SQL。
+
+验收与证据
+A. meaningful离线集成覆盖规划能力适配、通用分类集合/重复追加/顺序/超限、报告与FactRef真实字段绑定、M16 numerator/denominator守恒、count/ratio错误形状拒绝、不同会话隔离及缺月/换月兼容。原U3-01 20项受context/runtime影响，应回归。控制性fixture与真实成绩分列。
+B. 固定新版本后，通过默认API跑冻结两轮原题，复核第一类5495、两类并集14139、交集3；M16率按真实rated_orders算，不把14139当分母。读取原任务/报告/links/SQL和API原始响应，成功状态与guard/卡片一致。再次同语义请求，task ID相同，实际submit/worker/SQL无新增。
+C. 至少一个其它合法分类组合或第三类别的检查，证明不是硬编码。全部正确数字用独立SQL/源CSV集合计算核验，不以mock/旧oracle复制替代当前实测。
+D. 真实UI至少展示一次两类合并后的正确中文计数和率，可复用系统Python312/Playwright现成环境。不手动改成supervisor。截图、页面请求、原始API、报告与实际SQL指纹关联。
+E. 原48与原scorer保持原样，可做原MT04诊断和本项新增正确类型回归；若冻结fact_binding静态形状不合理，保留原fail并解释，不为过旧分数放宽验证。不能提前称full48通过。
+F. 每次真实运行前保存实际运行源及新模块/测试工具清单和SHA，运行期间不写代码，修复换新namespace并重启本轮服务。全部成功/失败/部分原件保留。SQL指纹必须区分实际SQL文本、模板指纹、旧hash token，参考已批准的 evaluation/unified/u3_01_sql_evidence.py 捕获真实只读发送语句的方法；不要再对sql_sha256 token做二次哈希当语句指纹。
+
+可用既有8774启动器测试，使用 output/u3_02/** conversations/runtime，只起停自己的8774，模型仅进程参数glm-5.4。少量串行实测控制RPM，不跑full48。末尾停止本轮8774，确认真实future收尾、旧8772继续运行。
+
+执行报告 docs/implementation/U3-02/execution_report.json/.md，至少stage、producer_session、actual_turn、ready_for_review、changed_files、test_results（控制/真实分列）、evidence_manifest、limitations、blocking_findings。实际回合按root派发及公开采样如实记录，不能假写。报告准备好后停写CLOSED，root再派同一Flash独立审批。

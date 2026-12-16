@@ -1,0 +1,543 @@
+{
+ "stage": "M4-05 物流差评联合分析CLI",
+ "report_version": 1,
+ "generated_at_utc": "2026-12-04T14:03:32+00:00",
+ "executor": {
+  "role": "原生 DSH pro 执行者（同附着 session 续办；origin receipt=hub-2-mx8hm9eq/session-da2c37a1…；无新 spawn job——本轮派发为 root 对同 session 的继续指令）",
+  "identity_source": "docs/implementation/runtime/M4-03_pro_dispatch.json（origin 收据；session 沿用）",
+  "dispatch": {
+   "origin_id": "hub-2-mx8hm9eq",
+   "session_id": "session-da2c37a1-8b36-4e57-91d3-f82b45f0edfc",
+   "tier": "pro",
+   "model": "glm-5.3-flash",
+   "provider": "yijing",
+   "origin_started_at": "2026-12-04T04:32:28.706Z"
+  }
+ },
+ "ready_for_review": true,
+ "review_status": "awaiting root 派不同会话 flash 独立审批；NOT self-approved；不自开 M4-06；root hold 释放（M4-04）已由 root 完成（见 preconditions），M4-06/G4 完整收口仍 gated",
+ "preconditions": {
+  "m4_01_to_04": "checklist 4/6 独立 pass（M4-04-review-3 pass 0 blocking）",
+  "m4_04_review3": {
+   "review_id": "M4-04-review-3",
+   "verdict": "pass",
+   "binding_sha256": "6892dd0d803e2023012edf314aa88094b8ae396f33de1ece3a02000304122a95",
+   "bound_execution_report_sha256": "5405018a84c4fb5d15b211cd021bc0d24b4d4961832f7578c1f7464c7803e6af"
+  },
+  "gate_release": {
+   "path": "docs/implementation/runtime/M4-04_root_gate_release.json",
+   "finding_id": "ROOT-M4-04-POST-UNKNOWN",
+   "independent_review_id": "M4-04-review-3",
+   "sha256_of_release_file": "3758fdc7f5afb98c1f2f283373a3229ad3706a46ad03b627497c93885480c74d"
+  },
+  "g4_basis": "G4 关键过滤/ID 映射/版本校验由 M4-04 review-1..3 真实核证（含 review-2 单请求 64 窗口实测）；本阶段按该已核证面生成带评论结论，M4-06/G4 完整收口仍属后续阶段"
+ },
+ "provenance": {
+  "index_version_source": "当前 M4 index_pointer 实读（pointer_version=m4-release-pointer-v1，release_seq 由文件现值决定；非硬编码、非 02 静态 not-loaded）",
+  "index": {
+   "release_seq": 2,
+   "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+   "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+   "binding_sha256": "57ab2c07305f604a5bc7bfdbe92cdaef7a7423e898e32353b0b1c3b1158d3b73",
+   "d6_data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+   "d6_physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+   "expected_counts": {
+    "index_map_rows": 800,
+    "document_count": 800,
+    "dataset_chunk_count": 800
+   }
+  },
+  "corpus": {
+   "release_seq": 1,
+   "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+   "manifest_sha256": "575822ec5910f8496dba510985e3dfd17e4a8d33e83946e67713540f7782f6ad"
+  },
+  "dataset_id": "162c16d3d4de4b49b5b2ac6491170773（自 load_index_mapping 状态读出）",
+  "snapshot_policy": "业务报告开始/结束各取一次 D6+corpus+index 三方快照并要求全等（m4_05_analysis_report.snapshot_consistency.all_equal=true）；检索内部另有逐次前后快照"
+ },
+ "counts_legend": {
+  "order_m16": "订单级：全量当前 Doris delivered_valid cohort；D04 代表评分（rep_review_score_d04）；rated=有代表评分订单；bad=代表评分 1-2；rate=bad/rated（0 分母=NULL）",
+  "candidate_reviews": "全量候选评论 COUNT（同业务过滤；total 明确包含空正文；nonempty/indexed 分列）",
+  "indexed_coverage": "≤800 当前激活索引内候选 / 全量候选（search.coverage 仅已给入候选口径，不冒充全量数仓覆盖）",
+  "separation": "raw score_band 仅过滤评论证据；M16 恒按订单 D04 代表评分；other=m13_eligible=0 检索对照，不充当 M13 合格 late/on_time"
+ },
+ "deliverables": {
+  "new_modules_v1": {
+   "services/m4_query_filters.py": {
+    "path": "E:\\python\\code\\MultiAgent\\services\\m4_query_filters.py",
+    "sha256": "caad60985b73f4745e913df0cabf93c5a8bb28c0cd805c2a57d4e562809d6e80"
+   },
+   "services/logistics_review_analysis.py": {
+    "path": "E:\\python\\code\\MultiAgent\\services\\logistics_review_analysis.py",
+    "sha256": "96ab3c2e7bb613e1d04b2e144bb80e1a93411c78fd25f965a312df093c0f8168"
+   },
+   "scripts/smoke/logistics_review_query.py": {
+    "path": "E:\\python\\code\\MultiAgent\\scripts\\smoke\\logistics_review_query.py",
+    "sha256": "940f8dd1269a1bd9400c0ea0ea0c9548b3a5ca20624b482becc4519a3384104d"
+   },
+   "tests/m4/test_logistics_filters.py": {
+    "path": "E:\\python\\code\\MultiAgent\\tests\\m4\\test_logistics_filters.py",
+    "sha256": "3b74edf4087b621f37c1b756b3f2972df7f979af13e7b2b18435e9f007f68efb"
+   },
+   "tests/m4/test_logistics_report.py": {
+    "path": "E:\\python\\code\\MultiAgent\\tests\\m4\\test_logistics_report.py",
+    "sha256": "2480a19df1eacaa0a4da22b450ff4ff3a8a3115e6dae5f588146d5ae21ac244c"
+   }
+  },
+  "business_report": {
+   "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-05\\m4_05_analysis_report.json",
+   "sha256": "0217142e3fa88f55b26307d46bfd5343ef78e551fc5811c348ea1a8bbdbcffba",
+   "bytes": 138368,
+   "md_sha256": "85366d0419e86d4cc42cfabc025bb0fc6559ca2d807892b285cd8a8a4f9ff329",
+   "note": "≥1 份真实业务报告，可由 --run-report 独立重跑（10 case + 全量交叉核对 + late/on_time 对比）"
+  },
+  "tests": {
+   "suite": "tests/m4 全套 125 项 = 既有 102 + logistics_filters(13) + logistics_report(10)",
+   "result": "125/125 OK（本回合实跑）",
+   "files": {
+    "test_corpus_client.py": "611b05e73887e5428ae056e09b00542e845192a9c5ade08c462759c3e4a6dcfd",
+    "test_corpus_manifest.py": "97b44750d48bea5cdfed03a686287a63bd5083ec3733afe432448977954dfacb",
+    "test_corpus_release.py": "df5e0e3d37764d60060a7b9adc3f12d9b644aafcf5faa6559a76762976bb674f",
+    "test_corpus_selection.py": "8ea741d16ed2688a9083edc9e89dc86366b039a4f1e5c81bbdc5f78c3aefe055",
+    "test_index_unknown_outcome.py": "53c28addf7508e77765d839bde405791cc815bfad90928992d8c346a5996ffa9",
+    "test_logistics_filters.py": "3b74edf4087b621f37c1b756b3f2972df7f979af13e7b2b18435e9f007f68efb",
+    "test_logistics_report.py": "2480a19df1eacaa0a4da22b450ff4ff3a8a3115e6dae5f588146d5ae21ac244c",
+    "test_readonly_contract.py": "58242006a41c6dd95a004c576dc2670393d626f435661fa374b5dd073e0c9658",
+    "test_readonly_guard.py": "73bc55f1ae085b756a2c0b9fc7e54f12290a33cb4f8b1ccf7ac8757d6f61374a",
+    "test_readonly_registry.py": "82de693abfe5e9914e56fda95a79ab8cb514f8b7ef3b31a02ba58192b2c863bc",
+    "test_retrieval_mapping.py": "d250e2979805088d23eda680235de0ae460048311fcb596f4842533e4538d6fd",
+    "test_retrieval_release.py": "1a6e114458bb6e229240a46bf69d1d0e0a0e88a5e68b343a6f85f9812509fe55",
+    "test_transport_fake.py": "9df4d2f41b489ce7401c81d823d96a7e249648456dcc84f0bd1bdbcea0138676",
+    "test_transport_unit.py": "f27a5c94f3e23711c19028a412816f8dcc4c6ce80d6ca77f0798dd3379ad391d"
+   }
+  },
+  "frozen_cases_binding": {
+   "path": "docs/implementation/runtime/M4_semantic_label_support/cases.json",
+   "sha256": "f3d58527509e9ac67c54262d339267be8073e01a1ffd8c21df477690405439a8",
+   "n_cases": 10,
+   "policy_version": "m4-semantic-label-policy-v1",
+   "candidate_universe": "800 语料内切片（index_ready=1 ∧ 业务过滤）",
+   "consumed_not_modified": true
+  }
+ },
+ "cases_summary": [
+  {
+   "pair_id": "P1",
+   "filter": {
+    "score_band": [
+     "bad"
+    ],
+    "logistics": [
+     "late"
+    ],
+    "purchase_ym": [
+     "2018-03"
+    ]
+   },
+   "corpus_slice_candidates": 16,
+   "frozen_candidates": 16,
+   "counts_full": {
+    "candidate_reviews_total": 881,
+    "candidate_reviews_nonempty_text": 16,
+    "candidate_reviews_indexed": 16
+   },
+   "m16_overall_rate_4dp": "0.2117",
+   "exploratory_groups": [],
+   "citations": 8
+  },
+  {
+   "pair_id": "P10",
+   "filter": {
+    "score_band": [
+     "good"
+    ],
+    "logistics": [
+     "on_time"
+    ],
+    "purchase_ym": [
+     "2018-04"
+    ]
+   },
+   "corpus_slice_candidates": 41,
+   "frozen_candidates": 41,
+   "counts_full": {
+    "candidate_reviews_total": 5385,
+    "candidate_reviews_nonempty_text": 41,
+    "candidate_reviews_indexed": 41
+   },
+   "m16_overall_rate_4dp": "0.1179",
+   "exploratory_groups": [],
+   "citations": 8
+  },
+  {
+   "pair_id": "P2",
+   "filter": {
+    "score_band": [
+     "bad"
+    ],
+    "logistics": [
+     "on_time"
+    ],
+    "purchase_ym": [
+     "2018-07"
+    ]
+   },
+   "corpus_slice_candidates": 13,
+   "frozen_candidates": 13,
+   "counts_full": {
+    "candidate_reviews_total": 492,
+    "candidate_reviews_nonempty_text": 13,
+    "candidate_reviews_indexed": 13
+   },
+   "m16_overall_rate_4dp": "0.0967",
+   "exploratory_groups": [],
+   "citations": 8
+  },
+  {
+   "pair_id": "P3",
+   "filter": {
+    "score_band": [
+     "bad"
+    ],
+    "logistics": [
+     "on_time"
+    ],
+    "purchase_ym": [
+     "2018-02"
+    ]
+   },
+   "corpus_slice_candidates": 7,
+   "frozen_candidates": 7,
+   "counts_full": {
+    "candidate_reviews_total": 607,
+    "candidate_reviews_nonempty_text": 7,
+    "candidate_reviews_indexed": 7
+   },
+   "m16_overall_rate_4dp": "0.1938",
+   "exploratory_groups": [],
+   "citations": 7
+  },
+  {
+   "pair_id": "P4",
+   "filter": {
+    "score_band": [
+     "bad"
+    ],
+    "logistics": [
+     "on_time"
+    ],
+    "purchase_ym": [
+     "2017-11"
+    ]
+   },
+   "corpus_slice_candidates": 10,
+   "frozen_candidates": 10,
+   "counts_full": {
+    "candidate_reviews_total": 630,
+    "candidate_reviews_nonempty_text": 10,
+    "candidate_reviews_indexed": 10
+   },
+   "m16_overall_rate_4dp": "0.1657",
+   "exploratory_groups": [],
+   "citations": 8
+  },
+  {
+   "pair_id": "P5",
+   "filter": {
+    "score_band": [
+     "bad"
+    ],
+    "logistics": [
+     "other"
+    ],
+    "customer_state": [
+     "RJ"
+    ]
+   },
+   "corpus_slice_candidates": 8,
+   "frozen_candidates": 8,
+   "counts_full": {
+    "candidate_reviews_total": 392,
+    "candidate_reviews_nonempty_text": 8,
+    "candidate_reviews_indexed": 8
+   },
+   "m16_overall_rate_4dp": "0.1833",
+   "exploratory_groups": [],
+   "citations": 8
+  },
+  {
+   "pair_id": "P6",
+   "filter": {
+    "score_band": [
+     "mid"
+    ],
+    "logistics": [
+     "late"
+    ],
+    "customer_state": [
+     "SP"
+    ]
+   },
+   "corpus_slice_candidates": 11,
+   "frozen_candidates": 11,
+   "counts_full": {
+    "candidate_reviews_total": 201,
+    "candidate_reviews_nonempty_text": 11,
+    "candidate_reviews_indexed": 11
+   },
+   "m16_overall_rate_4dp": "0.1069",
+   "exploratory_groups": [],
+   "citations": 8
+  },
+  {
+   "pair_id": "P7",
+   "filter": {
+    "score_band": [
+     "good"
+    ],
+    "logistics": [
+     "on_time"
+    ],
+    "purchase_ym": [
+     "2017-06"
+    ],
+    "customer_state": [
+     "SP"
+    ]
+   },
+   "corpus_slice_candidates": 9,
+   "frozen_candidates": 9,
+   "counts_full": {
+    "candidate_reviews_total": 1019,
+    "candidate_reviews_nonempty_text": 9,
+    "candidate_reviews_indexed": 9
+   },
+   "m16_overall_rate_4dp": "0.1140",
+   "exploratory_groups": [],
+   "citations": 8
+  },
+  {
+   "pair_id": "P8",
+   "filter": {
+    "score_band": [
+     "good"
+    ],
+    "logistics": [
+     "late"
+    ]
+   },
+   "corpus_slice_candidates": 25,
+   "frozen_candidates": 25,
+   "counts_full": {
+    "candidate_reviews_total": 1712,
+    "candidate_reviews_nonempty_text": 25,
+    "candidate_reviews_indexed": 25
+   },
+   "m16_overall_rate_4dp": "0.1281",
+   "exploratory_groups": [],
+   "citations": 8
+  },
+  {
+   "pair_id": "P9",
+   "filter": {
+    "score_band": [
+     "bad"
+    ],
+    "logistics": [
+     "on_time"
+    ],
+    "purchase_ym": [
+     "2018-08"
+    ]
+   },
+   "corpus_slice_candidates": 7,
+   "frozen_candidates": 7,
+   "counts_full": {
+    "candidate_reviews_total": 440,
+    "candidate_reviews_nonempty_text": 7,
+    "candidate_reviews_indexed": 7
+   },
+   "m16_overall_rate_4dp": "0.0954",
+   "exploratory_groups": [],
+   "citations": 7
+  }
+ ],
+ "business_report_summary": {
+  "late_vs_on_time": {
+   "late": {
+    "rated": 6381,
+    "bad": 3983,
+    "rate_4dp": "0.6242"
+   },
+   "on_time": {
+    "rated": 89443,
+    "bad": 8289,
+    "rate_4dp": "0.0927"
+   },
+   "pp_diff": "53.1523",
+   "interpretation": "观察关联非因果；rated/unrated 分列；全部数字由受控 SQL（m4_stats_cohort 模板）直出"
+  },
+  "oracle_crosschecks": {
+   "sql_sources": [
+    "m4_stats_global_all.sql",
+    "m4_m15_global.sql",
+    "m4_m13_global.sql"
+   ],
+   "got": {
+    "m16_global_bad": 14494,
+    "m16_global_rated": 98673,
+    "m15_orders_with_representative": 98673,
+    "m15_avg_4dp": "4.0864",
+    "m13_delivered_total": 96478,
+    "m13_base": 96470,
+    "m13_late": 6534,
+    "m13_missing_estimated": 0,
+    "m13_missing_delivered": 8,
+    "m13_time_anomaly": 0
+   },
+   "oracle_expected": {
+    "m13_delivered_total": 96478,
+    "m13_base": 96470,
+    "m13_late": 6534,
+    "m13_missing_estimated": 0,
+    "m13_missing_delivered": 8,
+    "m13_time_anomaly": 0,
+    "m15_orders_with_representative": 98673,
+    "m15_avg_4dp": "4.0864",
+    "m16_global_bad": 14494,
+    "m16_global_rated": 98673
+   },
+   "all_match": true
+  },
+  "text_evidence_note": "文本典型证据（PT 原文+引用链）在各 case citations 与业务报告 JSON；78 条引用逐条通过六重审计"
+ },
+ "citation_audit": {
+  "total": 78,
+  "failures": 0,
+  "checks_per_citation": [
+   "key∈corpus",
+   "order/score 与 manifest 一致",
+   "doc/chunk==可信映射",
+   "dataset 一致",
+   "key∈case 候选",
+   "正文 sha==manifest"
+  ]
+ },
+ "llm": {
+  "used": false,
+  "note": "本阶段全部用例未调用 LLM（如实分列；无模板化伪造响应）"
+ },
+ "filter_upgrade": {
+  "route": "新模块 services/m4_query_filters.py（root 预授权的最小补齐路线；未改 04 已批模块）",
+  "capabilities": [
+   "score_band(bad=1-2/mid=3/good=4-5)→raw review_score IN 白名单（仅证据面）",
+   "logistics other→m13_eligible=0（检索对照；非 M13 合格 late/on_time）",
+   "purchase_ym 单值/数组严格解析",
+   "半开窗口校验",
+   "州/品类白名单"
+  ],
+  "m4_04_modules_unchanged": {
+   "services/review_retrieval.py": {
+    "path": "E:\\python\\code\\MultiAgent\\services\\review_retrieval.py",
+    "sha256": "b05859fe0cf7db6061f6286bc210e688fd24077be3c24ab09ab42a0d5e151a1a",
+    "bytes": 14082
+   },
+   "scripts/indexing/m4_build_index.py": {
+    "path": "E:\\python\\code\\MultiAgent\\scripts\\indexing\\m4_build_index.py",
+    "sha256": "4c9ffd2e9488e61893894cbe2b9776c08c172f69894fa0e6e5ed09a2b4729aa9",
+    "bytes": 29510
+   },
+   "note": "零改动 → 无需 superseded_M4-04 归档（root 条件：仅当确需改 04 模块时归档）"
+  }
+ },
+ "executed_real_commands": {
+  "this_round_new": [
+   {
+    "cmd": "py_compile（5 个新文件）+ unittest logistics 两件",
+    "exit_code": "初跑 1F+3E（测试自身 3 处错误：Temp 路径键/pp 断言值/重复 band 预期；生产代码 build_artifact_index Temp 路径 fallback 修正）→ 23/23 OK"
+   },
+   {
+    "cmd": "全套 unittest discover tests/m4",
+    "exit_code": "125/125 OK"
+   },
+   {
+    "cmd": "logistics_review_query.py --validate",
+    "exit_code": "首跑 exit4（两处测试性缺陷：白名单漏传 M4_VIEWS_V2、ok 聚合比较 dict vs str）→ 修正后 10/10 case guard ok"
+   },
+   {
+    "cmd": "--list-cases",
+    "exit_code": 0
+   },
+   {
+    "cmd": "--run-case P1",
+    "exit_code": "三次迭代：CANDIDATE_UNIVERSE_MISMATCH（881 vs 16——冻结宇宙=800 语料内切片，按 cases.json candidate_universe_note 修正为 index_ready=1 切片）→ CITATION_DATASET_MISMATCH（search 证据无 dataset_id 字段，改对照 retriever dataset 状态）→ CITATION_TEXT key（manifest identity records 为平铺键）→ ok（16=16、8 citations）"
+   },
+   {
+    "cmd": "--run-report",
+    "exit_code": 0,
+    "result": {
+     "cases": 10,
+     "citations": 78,
+     "business_report_sha256": "0217142e3fa88f55b26307d46bfd5343ef78e551fc5811c348ea1a8bbdbcffba"
+    }
+   }
+  ],
+  "reused_not_rerun": [
+   {
+    "evidence": "root 故障注入探针 3case",
+    "path": "docs/implementation/runtime/M4_unknown_post_probe_after_fix_root.json",
+    "sha256": "08b0b00c9e7fccfc1337f39f9231540cbcd6dcad918db9a05e0b49d1ff455cc3",
+    "original_at": "release4 记录（07:5x UTC 时段）"
+   },
+   {
+    "evidence": "800 幂等构建/ES 1024 维/G4 64 窗口实测",
+    "binding": "M4-04-review-3 pass（sha 6892dd0d…）+ v5 报告 5405018a…（review3 绑定）",
+    "note": "沿用，不重跑不重嵌"
+   }
+  ]
+ },
+ "boundaries_not_executed": [
+  "不改 04 已批模块（review_retrieval/build_candidates_sql/builder/transport 零改动→无需 05/superseded_M4-04 归档）",
+  "不重嵌 800/不重建 KB/不改 corpus/index identity/dataset/doc/chunk",
+  "不改 03/02/D6/D7 保护面；不写 reviews/global；不开始 M4-06",
+  "LLM 未调用（不伪造响应）；不开放自然语言 SQL",
+  "任一比较组 rated<30 → exploratory 标注（本批 10 case 无；R1 两组均 ≥30）；不生成因果/行业外推结论",
+  "凭据零打印零 argv；RAGFlow/HTTP ≤30s 有界（实例级 transport）"
+ ],
+ "pinned_byte_identity": {
+  "index_pointer_sha256": "1dd2efcd2bcba47293c0b4ed420a7903ab7cc7f727c7e1235705b13913c284f1",
+  "index_version": "b80e9cc017a539b45734acf30163d13e4d8b812d4ec2e9da2fdb76eda8341cbe",
+  "corpus_pointer_sha256": "041e9616f379593d5a9af231942708b5b5eff84aa75211e06f489fbcf328efd0",
+  "corpus_version": "9b660bc6b0aaac22e0c532d2acc8e2077842c4d235c8469fa204d35e43f90b9f",
+  "d6_dv": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+  "frozen_cases_sha256": "f3d58527509e9ac67c54262d339267be8073e01a1ffd8c21df477690405439a8",
+  "business_report_sha256": "0217142e3fa88f55b26307d46bfd5343ef78e551fc5811c348ea1a8bbdbcffba",
+  "note": "当前值生成期实算；历史 old→new 绑定一律指向 superseded/ 归档路径（M4-04 各轮已归档，此处不复制旧指纹）"
+ },
+ "security_scan_chain": {
+  "step1_pre_scan": {
+   "file": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-05\\security_scan.json",
+    "sha256": "ab1b52e87fba08d509d3aa8cf8b8c9cc8aea1efd00658e37e7749386d5cafad9",
+    "bytes": 280
+   },
+   "phase": "pre_publication_fixed_set",
+   "files_scanned": 30,
+   "findings_count": 0,
+   "covers_final_report": false
+  },
+  "step2_report": "本报告内嵌 step1 真实 sha256/files_scanned/findings（单一来源，无自指）",
+  "step3_post_scan": {
+   "file_path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\M4-05\\publication_scan.json",
+   "status": "报告生成后立即独立执行；hash 不回写报告"
+  }
+ },
+ "artifacts": {
+  "report_generator_v1": {
+   "path": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\m4_05_gen_report_v1.py",
+   "sha256": "abc5cbfe7f04e2b4e50be9b26c08daad7c1441bbb48d952643b3fd0d2aa1452f",
+   "bytes": 24667
+  },
+  "output_rule": "公开 artifact 白名单：真实 ID/状态/数值/hash；无凭据/原文溢出（正文仅入受控业务报告 JSON）/raw error 落盘"
+ }
+}

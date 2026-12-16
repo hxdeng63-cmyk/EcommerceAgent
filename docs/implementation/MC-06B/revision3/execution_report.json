@@ -1,0 +1,98 @@
+{
+ "stage": "MC-06B",
+ "revision": 3,
+ "title": "MC-06B revision3：M19 派生事实二次真实建设——成功（注入中断+恢复 READY+实测全绿）",
+ "producer_session": "session-5cb03aa6-a334-4544-8668-8f3db16b5a6b",
+ "producer_name": "lead",
+ "tier": "pro",
+ "provider": "yijing",
+ "model": "glm-5.3",
+ "actual_turn": {
+  "value": 23,
+  "basis": "本会话第 23 个实际回合（…MC-06B=21-22；本轮=23）。"
+ },
+ "verdict": "SUCCESS_STOPPED_FOR_REVIEW",
+ "ready_for_review": true,
+ "self_approved": false,
+ "stopped_writing": true,
+ "gate": {
+  "code_adoption": "docs/implementation/runtime/MC-06B_revision2_code_root_adoption.json（27779fb2… 复验一致）",
+  "execution_grant_r2": "docs/implementation/runtime/MC-06B_exact_execution_grant_r2.json（683e6513… 复验一致——max_insert_invocations=1）",
+  "scope_r3": "docs/implementation/runtime/MC-06B_revision3_scope_and_ownership.json（c7735d70… 复验一致）",
+  "plan": "Temp/mc_author/MC-06B/revision2/m19_execution_plan_0b5eedc0ffee.json（物理 1b18deb8…/canonical a63e6fd1… 复验一致）",
+  "code_map": "三模块 SHA 与 grant 逐项一致（build e9446528… 实测）",
+  "preflight": "暖库（仅旧 0dd 空表）/新表 absent/新 label label-not-found/canonical 目录 absent/无 READY——first_time_clean=true（revision3/preflight.json）"
+ },
+ "attempt1": {
+  "driver": "Temp/mc_author/MC-06B/revision3/attempt1_execute.py（原 cmd_execute+真实默认连接+grant r2 绑定参数）",
+  "outcome": "三条已批语句各一次成功 → 注入如期触发（observation_calls=2：第 2 次事务观测抛 MC06B_INJECTED_POST_INSERT_OBSERVATION_INTERRUPTION）→ journal execute_error → 无 READY（正确）",
+  "journal_events": ["grant_accepted", "label_txn_confirmed_not_found（暖 bootstrap 路径——BLOCK-4 修复实战生效）", "txn_precheck", "execute_start", "statement_executed×3", "execute_error"],
+  "injection_statement": "真实 INSERT 成功后的本地事务观测中断——非实际网络中断/服务崩溃/中途提交原子性实测",
+  "wrapper_restored": true,
+  "post_injection_state": "表已建+5391 行/5079 键/事务 VISIBLE（txnId 23487）/READY 不存在",
+  "evidence": "attempt1/attempt1_record.json + journal_attempt1_copy.jsonl（逐字节）"
+ },
+ "recovery": {
+  "method": "完全未改 CLI verify + 同 grant r2 + 同 canonical 目录（subprocess 实调）",
+  "result": "READY（rc0）——实际 SHOW TRANSACTION VISIBLE+行数 5391+8 主题精确+绑定 distinct=1+rowset hash 17979475…+June 139/147 全绿",
+  "verify_output_preserved": "recovery/verify_output_byte_preserved.json（43664934…；唯一一次 verify——无旧输出被覆盖）",
+  "ready_manifest_preserved": "recovery/ready_manifest_byte_preserved.json（f2a872cc…）",
+  "post_ready_refusal": "再次 execute → refused ready_immutable_no_rewrite（rc2/零写/journal 追加 grant_accepted 一条如实记录）"
+ },
+ "post_build_measurements": {
+  "file": "Temp/mc_author/MC-06B/revision3/post_build_measurements.py→post_build_measurements.json（只读）",
+  "rowset": "实际 SELECT（key,theme,source）5391 行/5079 键/独立重算 hash=17979475…（=Flash29 独立行集=预期）",
+  "themes": "3279/1196/344/149/114/42/199/68 精确匹配（8 主题全）",
+  "binding": "source/rules_version/rules_sha256/build_run_id/upstream_data_version/upstream_manifest_sha256 每列 DISTINCT=1 且值精确；invalid/null 绑定行=0",
+  "orphans": "事实键不在父资格集（反连接）=0",
+  "eligibility": "父库全量 40968/June 1428（计数查询——未重扫正文）",
+  "june": "labelled 139/pairs 147（实际 JOIN 计数）",
+  "txn": "SHOW TRANSACTION label → VISIBLE（txnId 23487）",
+  "all_ok": true
+ },
+ "materialized_fact_binding": "docs/implementation/MC-06B/revision3/materialized_fact_binding.json（READY_AWAITING_INDEPENDENT_REVIEW——独立于旧 PLANNED 合同；查询接口/默认入口未接入）",
+ "real_ddl_dml_record": {
+  "ddl_executed": true,
+  "ddl_statement_count": 2,
+  "insert_executed": 1,
+  "insert_statement_count": 1,
+  "rows_loaded": 5391,
+  "max_insert_invocations_respected": 1,
+  "other_writes": "无（无 DROP/DELETE/UPDATE/GRANT/任意 SQL/原库视图/active/KB/网络/重启/重嵌；未 git commit/push）",
+  "parent_candidate_access": "只读"
+ },
+ "journal_final": {
+  "events": ["grant_accepted", "label_txn_confirmed_not_found", "txn_precheck", "execute_start",
+              "statement_executed", "statement_executed", "statement_executed", "execute_error",
+              "verify_start", "ready_published", "verify_result", "grant_accepted"],
+  "sha256_at_stop": "0ae8a9a70ff10833…（全文=attempt1/actual_statement_log.json+journal_at_stop_freeze.jsonl）"
+ },
+ "coverage": {
+  "m19_implemented": false,
+  "m19_facts_materialized": true,
+  "recovery_tested": true,
+  "m19_ddl_executed": true,
+  "database_write_grant_issued": true,
+  "signed_candidate_metrics_unchanged": 11,
+  "local_default_metric_coverage": "8/20",
+  "legacy_production_metric_coverage": "8/20",
+  "production_deployment_required": false,
+  "local_release_approved": false,
+  "activation_approved": false,
+  "full_project_complete": false
+ },
+ "honest_boundaries": [
+  "source=rules_v2 是规则投诉信号非人工 gold；未识别≠无投诉；无 precision 主张",
+  "恢复实测=本地观测中断（注入）；非实际网络中断/服务崩溃/中途提交原子性",
+  "父仓/旧入口未切换；M19 查询接口未实现（m19_implemented=false）",
+  "代码 32 例审批不当作事实通过——事实由本轮实测证据独立支撑"
+ ],
+ "scope_compliance": {
+  "changed": ["docs/implementation/MC-06B/revision3/**（新）", "Temp/mc_author/MC-06B/revision3/**（新）", "Temp/mc_author/MC-06A/exec/run_0b5eedc0ffee/**（grant 绑定 canonical 目录——首次创建）"],
+  "not_changed": ["services 任何文件/三模块构建器/旧测试/config/全部既有 MC/DV/原始 manifest/reviews/冻日志（零源演进）", "revision1/2 已冻件（旧 0dd 空表/失败 journal/报告/隔离 19 件全保留）", "MC06A 已冻 dryrun 日志（未触碰）"],
+  "others_changes_untouched": true
+ },
+ "blocking_findings": [],
+ "evidence_manifest": "docs/implementation/MC-06B/revision3/evidence_manifest.json（逐项实算核对）",
+ "handoff": "写完即停（journal 停写冻结 0ae8a9a7…）。交同 Flash actual33 独立只读审批；root 签收后下一批 M19 查询+默认入口 20/20 组合联调。"
+}

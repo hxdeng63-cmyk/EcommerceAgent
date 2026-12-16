@@ -1,0 +1,130 @@
+{
+ "kind": "dv01_revision2_design_proposal_NOT_EXECUTED",
+ "status": "proposal_only — 未构建候选、未发布、未写库、未改任何既有源/SQL/视图/active 版本/GRANT；设计修订不执行写 SQL",
+ "supersedes": "docs/implementation/DV-01/design_proposal.json（首版；原字节保留）",
+ "closes_review": "docs/implementation/reviews/DV-01-review-1.json（verdict fail，3 阻断）+ docs/implementation/runtime/DV-01_review1_root_rejection.json",
+ "reuses_real_baseline": "首版 13 条真实只读 SQL 基线与独立复算（review C2 22/22）结论原样复用；本修订只做只读补证（M13 分列 + live DDL），不重跑基线",
+
+ "0_confirmed_numbers": {
+  "orders": {"total": "99,441", "rated": "98,673（=所有有评分订单，非多评论数）", "unrated": "768", "sum_check": "98,673+768=99,441 ✓"},
+  "multi_review_orders": "547（最多 3 条/单；共 1,098 条）——由 GROUP BY+HAVING 分组计数得出；首版 tie-break 查询的 COUNT(*) 别名 multi_orders 实为 98,673（已更名 rated_orders_with_recompute，见 review C3）",
+  "rep_vs_max": {"differ": "113", "direction": "全部 rep<MAX（Δ −1:45 / −2:25 / −3:21 / −4:22）", "bad_d04": "14,494", "bad_max": "14,437", "bad_d04_good_max": "57 — MAX 把这 57 笔 D04 差评划为非差评（D04 更严）", "bad_max_good_d04": "0 — 反方向为 0", "denominator": "98,673（两口径相同）", "rate_d04": "0.1469", "rate_max": "0.1463"},
+  "m13_supplement": {"m4_eligible_total": "96,470 / late 6,534 / on_time 89,936 / null 0", "dws_sum_23_months": "96,470 / 6,534", "month_level_diffs": "0（23 个月逐一相等）", "2017_11": "7,288 / 904", "conclusion": "本数据上 DWS 与 M4 资格一致；权威查询仍用 M4 资格（批准口径），DWS 不作替代"}
+ },
+
+ "1_versioned_adaptation_path": {
+  "actual_identity_rule": "etl/identity_d06.py：data_version = sha256(json{semantic_inputs 12 键, sort_keys, separators=(',',':')})；semantic_inputs 按固定路径哈希（L31–43）：metrics_contract / coverage_status / oracle_map / m13_guidance / ddl_template=warehouse/sql/doris/ddl_commerce_dw.sql / loader=etl/d06_load_doris.py / transform=etl/d06_transform_dq.py / transport / identity_module(_sha_self) / release / dq10；raw_snapshot_hash = sha256(json{九源 actual sha})（L78–80）",
+  "candidate_db_rule": "dv[:12]：base=commerce_dw_cand_g{dv12}；GENERATIONS=('primary','rehearsal_b') 枚举 → primary=base，rehearsal_b=base+'_r01'（derive_generation_db L165–170）；release 侧 CAND_DB_RE=^commerce_dw_cand_g[0-9a-f]{12}(_r01)?$（etl/d06_release.py L90）。首版误写 dv16/任意 _rNN，已订正。",
+  "binding": {
+   "same_nine_sources": "raw_snapshot_hash 不变（九源 CSV 不动；precheck_sources 逐文件 sha 与 data/manifests/table_manifests.json 一致）",
+   "inherited_semantics": "metrics_contract / coverage_status / oracle_map / m13_guidance / loader / transport / release（若不改）/ dq10（若不改）字节 SHA 不变——继承版语义原样进入新 dv",
+   "new_transform_implementation": "新增版本化实现文件，其真实字节 SHA 进入新 dv 的 identity（见下）；旧 etl/d06_transform_dq.py、warehouse/sql/doris/ddl_commerce_dw.sql、config/metrics/*、D04 契约零改动（冻结，受历史完整性门禁）"
+  },
+  "why_fixed_path_functions_cannot_recognize_new_impl": "compute_data_version / resolve_loaded_target / bind_manifest 均调用 semantic_inputs(repo) 对固定路径取哈希：若新实现在新文件，固定路径哈希不变 → 新 dv == 旧 dv（或 loader manifest 的 identity_inputs 与新实现无关）→ release 的逐键强校验看似通过却未绑定新实现。首版规则 A/B 未说明此点，属阻断（DV-01-BLOCK-2）。",
+  "explicit_adaptation": {
+   "principle": "不改 etl/identity_d06.py / etl/d06_release.py 的固定路径语义与校验强度；新增一个显式『identity 适配层』文件，由新实现链路显式调用；旧链路不感知、行为不变",
+   "new_files": [
+    {"path": "etl/dwd_rep_d04/transform_dwd_rep_d04.py", "role": "版本化 DWD 修正实现：rep_review_score 改为 D04 代表评分（score_valid=1 → NULL-answer-last → answer DESC → review_key DESC）；新增 rep_review_score_max（原 MAX 口径显式诊断列）；产出 dwd_fact_order 候选表。不复用/不猴补 d06_transform_dq 的函数。"},
+    {"path": "etl/dwd_rep_d04/ddl_dwd_fact_order_rep_d04.sql", "role": "候选 DDL 片段：仅 dwd_fact_order 两列定义与列注释；其余 22 物理对象沿用 warehouse/sql/doris/ddl_commerce_dw.sql（字节 SHA 作 inherited 输入）"},
+    {"path": "etl/dwd_rep_d04/identity_ext.py", "role": "显式 identity 适配：compute_data_version_ext(repo, precheck, ext_inputs) = 调用 identity_d06.semantic_inputs(repo)（继承 11 键）+ 追加键 dwd_rep_d04_transform_sha256 / dwd_rep_d04_ddl_sha256 / dwd_rep_d04_identity_ext_sha256（本文件 _sha_self）；raw_snapshot_hash 同 identity_d06 规则；dv = sha256(json{全部键, sort_keys, separators 同})。键集 ⊃ 旧键集 → 同源同继承语义下新 dv 必 != 旧 dv。"},
+    {"path": "etl/dwd_rep_d04/load_manifest_ext.py", "role": "装载 manifest 生成：复用 etl/d06_load_doris.py 的装载（不改），但在 manifest.identity_inputs 中写入 identity_ext 的全部键（含 3 新键）与 physical_generation_id；loader 本身不改——manifest 由适配层在 loader 产出后显式补键并重算 manifest sha"},
+    {"path": "etl/dwd_rep_d04/verify_manifest_ext.py", "role": "transform/DQ10/release 前的统一校验入口：resolve_loaded_target_ext(manifest) = (a) identity_d06.resolve_loaded_target（继承键强校验，原强度）+ (b) 逐键校验 3 个新键 == identity_ext 当前计算值 + (c) 九源 sha 复核 + (d) db == derive_generation_db(dv_ext, gen)。任一不符 SystemExit。"},
+    {"path": "etl/dwd_rep_d04/dq10_ext.py", "role": "DQ10 适配：调用 identity_d06 原 DQ10 实现（不改）并传入 verify_manifest_ext 的结果；额外新增 DQ-DWD-REP 两项（见 §4 对账）"},
+    {"path": "etl/dwd_rep_d04/release_ext.py", "role": "发布适配：复用 d06_release 的状态机/视图切换/journal/回退实现（不改），仅替换 bind_manifest → verify_manifest_ext 与 candidate 校验 → derive_generation_db(dv_ext, gen)；见 §3"},
+    {"path": "etl/dwd_rep_d04/README.md", "role": "调用契约与不变量：旧 D06 函数不得被宣称可无改造识别新实现；所有入口显式走 *_ext"}
+   ],
+   "single_candidate_recognition": "loader（经 manifest 补键）/ transform_ext / dq10_ext / verify_manifest_ext / release_ext 全部以同一 manifest 为唯一输入，其中 identity_inputs 同时含 11 继承键 + 3 新键，data_version 为 dv_ext；physical_generation_id ∈ {primary, rehearsal_b}；db = derive_generation_db(dv_ext, gen)。任何一环发现 manifest 缺新键 → 拒绝（旧代次 manifest 不得混用）。",
+   "no_monkeypatch_no_relabel": "不修改旧模块全局、不替换函数指针、不改旧 manifest 的标签；新链路是独立模块 + 独立 manifest 键；旧链路对旧 manifest 行为逐字节不变。"
+  }
+ },
+
+ "2_isolated_candidate_build": {
+  "creates_only": ["候选物理库 commerce_dw_cand_g{dv_ext12}（primary）或 …_r01（rehearsal_b）", "候选专用验证命名空间（见下）"],
+  "must_not_change": ["主库 commerce_dw 的表/视图/GRANT", "旧物理库（18 个历史候选库，含 active）", "active pointer / gate / journal（docs/implementation/D06/*.json）", "主库 M4 元数据表 m4_review_index_map / m4_review_sanitized_text"],
+  "candidate_validation_namespace": {
+   "problem": "M4 查询模板硬编码 commerce_dw.m4_v_order_scope（13 个模板各 1 处）；m4_doris_client APP_DB='commerce_dw' 固定、M4_VIEWS 为裸视图名、load_m4_registries 强校验 registry.data_version == active pointer dv 且 captured_physical_db == active physical_db。候选视图若落候选库，现有客户端读不到；若伪装 active 则破坏 fail-closed。",
+   "solution": [
+    "候选视图安装：按 {TARGET_DB} 渲染 services/sql/m4_order_scope.sql / m4_category_member.sql / m4_review_evidence.sql 到候选库（新建候选专用安装器 etl/dwd_rep_d04/install_m4_views_cand.py，仅连候选库、仅 CREATE VIEW、仅 ALLOWED_DB=候选库；不复用 etl/d06_release.py 的 M4 安装路径——该路径直接写 commerce_dw）。",
+    "候选专用验证客户端：新建 services/m4_doris_client_cand.py（独立模块，不改 m4_doris_client.py）：APP_DB=候选库（由 --cand-db 显式传入，且必须匹配 CAND_DB_RE 与 derive_generation_db(dv_ext, gen)）；allowlist=同三视图名但限定在候选库；validate_sql(allowed_views=M4_VIEWS, app_db=候选库)；注册表目录由 --registry-dir 显式指向候选副本（见下）；查询前后快照：对 active pointer 不漂移 + 对候选 manifest sha 不漂移双校验。",
+    "查询模板参数化：新建 services/sql/cand/m4_stats_*.sql（13 个模板的候选副本，把 commerce_dw. 替换为 {CAND_DB}.，其余逐字不变；模板 sha 记录）；生产模板 services/sql/m4_*.sql 零改动。",
+    "候选注册表副本：knowledge/generated/m4_cand/{dv_ext12}/m4_schema_registry.json 等（data_version=dv_ext，captured_physical_db=候选库，endpoint_policy 标 'candidate_validation_only'）；active 侧 knowledge/generated/m4/* 不动。",
+    "运维只读核对：root/operator 账户对候选库执行 SHOW CREATE VIEW（经既有 d06_release.cfg_read 路径，只 SHOW），确认候选视图引用全部落在候选库（m4_v_review_evidence 的主库元数据表引用除外，见 §3）；再用候选验证客户端跑 M16/M15/M13 权威查询与 DWD-vs-D04 对账。",
+    "生产不变量：services/doris_client.py 与 services/m4_doris_client.py 的 APP_DB/allowlist/active 校验零改动；候选不冒充 active（gate/pointer 不动）。"
+   ]
+  },
+  "rerun_same_version": "同 dv_ext 重跑：loader label 配方 {batch_id}_{table}_{chunk} 幂等（Label Already Exists(FINISHED) 跳过）；manifest run_id 每次独立、batch_id 不变；若候选库已存在且 manifest sha 一致 → 跳过重建（no-op）；若存在但 manifest 不一致 → 拒绝（不 TRUNCATE 非 active 候选以外对象；候选库重建走显式流程并留 superseded 记录）。可测试：同输入跑两次 → 第二次 label 跳过计数 == 表数、manifest.run_id 不同、dv_ext 相同。",
+  "short_prefix_collision": "dv12 前 12 位碰撞（理论 2^-48；现存 18 候选库无碰撞）：verify_manifest_ext 在 derive 后追加显式检查——若候选库已存在且其 manifest.data_version != dv_ext → SystemExit('dv12 collision')，不覆盖；需 root 扩展 GENERATIONS 才能换代次名。可测试：伪造已有库 manifest 为不同 dv → 断言拒绝。",
+  "half_built_crash": "装载中断 → manifest 标 INTERRUPTED + chunk/label 留存（ADR-002 第 4 条既有）；transform 中断 → 候选库保留半成品、manifest 状态 interrupted、verify_manifest_ext 拒绝后续；重跑按 label 幂等续装。active 不受影响（候选库隔离）。可测试：fail_after 注入（loader 第 k 表 / transform 第 n 步）→ 断言 active pointer/gate 零变化、候选 manifest 状态、重跑收敛且 dv_ext 不变。"
+ },
+
+ "3_activation_switch_separate_section": {
+  "status": "未执行；须 DV-02 且独立审批通过后",
+  "pre_generate_before_any_switch": [
+   "D07：ads_v_category_monthly_d07 新定义（指向新候选库）+ d07_metrics_registry 新版本文件（data_version=dv_ext）——先落候选副本目录，不覆盖 active 侧",
+   "M4 v1/v2 视图：m4_v_order_scope / m4_v_category_member / m4_v_review_evidence(/_v2) 指向新候选库的新定义（m4_v_review_evidence 的主库元数据表引用保持 commerce_dw.m4_review_index_map / m4_review_sanitized_text 不变）+ m4_schema_registry 新版本（data_version=dv_ext, captured_physical_db=新候选库）",
+   "M4 corpus/index 与 KB：m4_index_version 当前 'm4-index-not-loaded'（index_ready/text_ready=0，NOT READY）——切换时若仍 NOT READY 则新 dv 的 index 字段保持同值，不伪造就绪；kb_manifest（data_version=dv_ext, kb_version 不变）与 d07 registry 重生成；任何 corpus/index 的 data_version 若绑定旧 dv 而无法重生成 → 明确阻断切换（不得只改指针）"
+  ],
+  "objects_beyond_d06_five_views": ["m4_v_order_scope / m4_v_category_member / m4_v_review_evidence(/_v2)（主库视图，定义引用候选库）", "ads_v_category_monthly_d07（主库视图）", "knowledge/generated/m4/m4_schema_registry.json（active 侧注册表）", "knowledge/generated/d07/d07_metrics_registry.json", "knowledge/generated/commerce_m5/kb_manifest.json", "主库 M4 元数据表 m4_review_index_map / m4_review_sanitized_text（内容不随 dv 变；仅核对其存在与引用）"],
+  "cross_process_read_before_after": "每个客户端（doris_client / m4_doris_client / unified runtime 的 MT-04 路径）在查询前后各取快照：active pointer sha + gate sha + journal sha；切换期间 gate=closed → 全部 GATE_NOT_OPEN 拒绝；切换后 pointer 变 → 旧进程的下一次查询因 data_version != 注册表而 fail-closed（注册表尚未重生成时拒绝而非错读）。因此注册表重生成必须在 gate 打开前完成。",
+  "installer_dependency_on_open_gate": "既有 M4 客户端 load_m4_registries 调 assert_queryable（要求 gate=open）；候选阶段用候选验证客户端绕开 active 依赖（显式候选 db + 候选注册表副本），不要求候选冒充 active；切换阶段的 active 侧重生成在 gate=closed 下由运维脚本直接写文件（不经客户端），gate 打开后客户端校验才生效。",
+  "switch_steps_keeping_gate_closed": [
+   "S0 前置：verify_manifest_ext 通过；DQ10_ext 全通过（含 DQ-DWD-REP 两项）；候选验证客户端对账通过（§4）；三份候选注册表副本已生成并校验；旧 5 视图/3 M4 视图/d07 视图 live 定义已 SHOW 记录 → 写入 journal 预备段（old_view_defs 扩展为 9 视图 + old_pointer + old_registry_sha）",
+   "S1 gate_close（release_ext 复用 d06_release 状态机；此后所有生产客户端 GATE_NOT_OPEN）",
+   "S2 journal_write：old_view_defs(9) + old_pointer + old_registry_sha + 计划新定义（9）+ 计划新注册表内容 sha",
+   "S3 逐视图切换 4 个直接引用视图（d06_release.switch 既有实现）；FOLLOW 的 ads_v_sales_overview 不改定义；graph_verify 传递解析",
+   "S4 切换 D06 五视图之外的对象：m4 三视图（+v2）与 ads_v_category_monthly_d07 按新定义 OR REPLACE（由 release_ext 新增步骤；每步 DDL 成功后立即持久 journal）",
+   "S5 重生成 active 侧注册表：knowledge/generated/m4/m4_schema_registry.json、d07/d07_metrics_registry.json、commerce_m5/kb_manifest.json 写入 data_version=dv_ext（temp+os.replace 原子写；旧文件 sha 已在 journal）",
+   "S6 真查询验证（gate 仍 closed，用运维只读直连而非生产客户端）：对 9 视图各跑一条 COUNT/聚合；跑 §4 八项指标权威查询；DWD-vs-D04 diff == 0；全部通过才进 S7，否则 → rollback",
+   "S7 pointer_write（active_data_version.json → dv_ext / 新候选库）→ journal released → gate_open",
+   "S8 gate 打开后：生产客户端（doris_client / m4_doris_client）按新注册表校验通过；U3 抽样回归（MT-04/RT-03/RT-10）数字不变"
+  ],
+  "rollback_restores_full_readable_state": [
+   "R1 gate 保持/置 closed",
+   "R2 按 journal.old_view_defs 恢复 9 视图 live 定义（逐视图；live 定义分类 old/new/unknown，unknown 拒绝覆盖）",
+   "R3 按 journal.old_registry_sha 恢复三份 active 侧注册表文件（原子写回旧字节）",
+   "R4 按 old_pointer 恢复 active_data_version.json",
+   "R5 journal → rolled_back；gate_open",
+   "R6 可测试检查：恢复后 (a) 9 视图 SHOW CREATE 的 sha == journal.old_view_defs[*].sha256；(b) 三注册表文件 sha == old_registry_sha；(c) pointer sha == old_pointer；(d) 生产客户端 §4 八项查询结果 == 切换前基线（99,441/98,673/768、14,494、96,470/6,534 等）；(e) m4/d07/KB 客户端 data_version 校验通过。全部相等才算『整套可读状态已还原』，否则 exit 5（未知状态拒绝收敛）"
+  ],
+  "evidence_separation": "数据内容指纹（identity_inputs + dv_ext）、查询版本（每次查询 versions.before/after 的 pointer/gate sha）、历史证据（U3 报告的 report_sha 绑定旧 dv b1bc516f…）分开存档；旧业务产物不重写指针冒充新版证据——切换后的新证据必须来自 S6/S8 的新查询。",
+  "do_not_open_gate_before": "所有绑定（manifest/注册表/视图定义/journal）与 S6 真查询全部通过前，gate 保持 closed。"
+ },
+
+ "4_eight_metrics_authority_and_reconciliation": {
+  "DWD_fix_and_candidate_ddl": {
+   "dwd_fact_order（候选）": "`rep_review_score` double NULL — D04 代表评分（score_valid=1 → NULL-answer-last → answer DESC → review_key DESC）；新增 `rep_review_score_max` double NULL — 原 MAX 口径，仅诊断；两列均加列注释（live DDL 现无注释，属语义陷阱来源）",
+   "diagnostics_kept": "m4_v_order_scope.rep_review_score_dwd_max 改读 rep_review_score_max（语义不变）；其余 22 物理对象沿用原 DDL",
+   "repo_vs_live": "live dwd_fact_order（active 候选库）`rep_review_score double NULL` 与 warehouse/sql/doris/ddl_commerce_dw.sql 一致（本回合只读 SHOW 核对）；候选 DDL 为新增片段文件，不改原文件"
+  },
+  "metrics": [
+   {"id": "M01", "authority": "commerce_dw.dws_sales_monthly.revenue（D07 端点）", "grain": "ym", "num_den": "商品金额（未舍入）", "error_bound": "0（DWD 修正不涉及）", "expected": "不变"},
+   {"id": "M02", "authority": "commerce_dw.dws_sales_monthly.orders", "grain": "ym", "num_den": "订单计数", "error_bound": "0", "expected": "不变"},
+   {"id": "M04", "authority": "ads_v_sales_overview.avg_order_value（经 dws_sales_monthly）", "grain": "ym", "num_den": "M01/M02", "error_bound": "随 M01/M02；展示精度 2dp", "expected": "不变"},
+   {"id": "M10", "authority": "dws_sales_monthly.mom_pct + coverage_status/comparable（policy-v2-conservative-tail）", "grain": "ym 对", "num_den": "(m01_t − m01_{t−1})/m01_{t−1}", "error_bound": "2018-08 NULL（tail 未验证）；2017-01 不可比", "expected": "不变"},
+   {"id": "M11", "authority": "ads_v_category_monthly_d07 / ads_v_category_ranking（含 UNKNOWN；share=cat/total）", "grain": "ym×category", "num_den": "类别金额 / 当月总金额", "error_bound": "share 6dp；类别和=总额（0 差）", "expected": "不变"},
+   {"id": "M13", "authority": "commerce_dw.m4_v_order_scope WHERE m13_eligible=1（订单资格：is_delivered=1 且 delivered/estimated/purchase 时间非空且 delivered>=purchase）→ late_group；统计模板 services/sql/m4_stats_m13_split.sql", "grain": "order → late/on_time", "num_den": "late=6,534 / eligible=96,470（on_time 89,936）；率 0.0677", "error_bound": "DWS dws_logistics_monthly 23 个月合计 96,470/6,534 与 M4 逐月一致（本回合只读实证），但权威口径仍为 M4 资格，不以 DWS 替代", "expected": "不变"},
+   {"id": "M15", "authority": "m4_v_order_scope WHERE score_rated=1 → AVG(rep_review_score_d04)（services/sql/m4_m15_global.sql）", "grain": "order", "num_den": "98,673 / 均分 4.0864", "error_bound": "4dp", "expected": "不变"},
+   {"id": "M16", "authority": "m4_v_order_scope（services/sql/m4_stats_global_all.sql / m4_stats_cohort.sql）", "grain": "order（全局/月/品类 cohort）", "num_den": "bad 1–2 = 14,494 / rated = 98,673 → 0.1469", "error_bound": "若误用 DWD MAX 则 14,437/0.1463（差 57）——候选 DDL 修正后 DWD 列与 D04 一致，此误差来源消除", "expected": "不变"}
+  ],
+  "metric_coverage": "保持 8/20；不扩大",
+  "reconciliation_after_candidate": {
+   "must_equal": {"M16": "98,673 / 14,494 / 0.1469", "M15": "98,673 / 4.0864", "M13": "96,470 / 6,534 / 89,936", "M01/M02/M04/M10/M11": "逐值不变（对账 DWS/ADS 全表 sha 或逐行）", "orders": "99,441 / 98,673 / 768", "multi_review_orders": "547"},
+   "must_change_exactly": {"candidate dwd_fact_order.rep_review_score vs m4_v_order_scope.rep_review_score_d04": "diff_count = 0（旧版 113）", "candidate dwd_fact_order.rep_review_score_max vs 旧 dwd_fact_order.rep_review_score": "diff_count = 0（MAX 原样保留）"},
+   "reject_if": ["任一 must_equal 不等", "must_change 未恰好发生", "dv_ext == active dv", "manifest 缺任一新键", "候选库 dv12 与已有库 manifest 冲突", "候选注册表 dv/physical_db != 候选", "DQ10 任一项不通过", "corpus/index 版本无法重生成而阻断条件成立"]
+  }
+ },
+
+ "5_branches_not_actually_covered": [
+  "NULL-answer-last 分支：当前数据 reviews_with_null_answer=0，该分支未被实际数据触发；正确性仅由代码审查与已批实现保证",
+  "score_valid 列：m4_v_review_evidence 无该列，有效分以 review_score BETWEEN 1 AND 5 表示；若 DWD score_valid 另有语义（如排除非整数/越界）需 root 确认",
+  "tie-break 复算在视图列（review_key 唯一）上进行，非 DWD 原表；DWD 候选修正后需在候选库对 DWD 原表复算一次（DV-02 范围）",
+  "M4 corpus/index：m4-index-not-loaded，index_ready/text_ready=0；切换对 NOT READY 状态的兼容性未实测",
+  "dv12 碰撞、半成品停机、同版本重跑：均为设计中的可测试处理，未实际发生与演练",
+  "切换与回退：未执行；R6 检查为设计"
+ ],
+ "open_questions_for_root": [
+  "GENERATIONS 是否需要扩展（如 _r02）以支持 rehearsal 之外的代次——本设计不自行放宽",
+  "候选验证客户端 services/m4_doris_client_cand.py 与 services/sql/cand/* 是否可接受为新增生产旁路文件（不影响生产客户端）",
+  "d07/KB 注册表重生成是否属 DV-02"
+ ]
+}

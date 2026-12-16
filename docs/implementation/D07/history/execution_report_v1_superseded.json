@@ -1,0 +1,298 @@
+{
+ "stage": "D07",
+ "generated_at": "2026-12-04T03:56:00+08:00",
+ "executor": {
+  "role": "native DSH pro（D07 唯一源码执行者）",
+  "session_note": "root 会话内派发（D07 dispatch 全文见 root 消息；未另有收据文件）"
+ },
+ "ready_for_review": true,
+ "review_status": "awaiting independent reviewer（root 派 fresh flash）；NOT self-approved",
+ "final_state": {
+  "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+  "physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+  "gate_state": "open",
+  "endpoint_policy": "仅当前发布态 5 个批准稳定 ADS/DWS 视图（commerce_dw.*）；app 账户已收窄为逐视图 SELECT",
+  "schema_registry": {
+   "version": "d07-schema-registry-v1",
+   "sha256": "cf74b0a8b3665b3e82fdc9afc2990b92892e665f4ddb61f0f294a0514d2068de",
+   "data_version": "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37",
+   "captured_physical_db": "commerce_dw_cand_gb1bc516f5a49_r01",
+   "views": [
+    "commerce_dw.ads_v_category_ranking",
+    "commerce_dw.ads_v_sales_overview",
+    "commerce_dw.dws_logistics_monthly",
+    "commerce_dw.dws_sales_monthly",
+    "commerce_dw.v_order_logistics"
+   ]
+  },
+  "metrics_registry": {
+   "version": "d07-metrics-registry-v1",
+   "sha256": "5c51082de117f6019eb071b744f732c6dfd2e1c67fea31055bb679f319c5354a",
+   "metrics_config_sha256": "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4",
+   "metric_ids": [
+    "m01_goods_revenue_delivered_brl",
+    "m01_monthly_goods_revenue_delivered_brl",
+    "m02_valid_delivered_orders",
+    "m04_avg_order_value_delivered_brl",
+    "m10_sales_mom_pct_goods_revenue",
+    "m11_category_sales_contribution",
+    "m13_delivery_late_rate_naturaldays"
+   ]
+  },
+  "parser_pin": {
+   "file": "requirements-d07.lock.txt",
+   "sha256": "c3994e5f99fa140dffd645404d1781c179f52f68f99d4b8fc7fca40ac87982e3",
+   "sqlglot": "30.37.0（本机实装并实测；版本不符 fail-closed 由 guard 强制）"
+  },
+  "current_authority_note": "当前唯一权威指针=D06 active_data_version.json/release_gate.json + 本报告所列 d07 注册表；D07 无旧版 current 残留（首批即当前版）"
+ },
+ "executed_real_commands": [
+  {
+   "cmd": ".venv/Scripts/python.exe -m pip install sqlglot==30.37.0",
+   "exit_code": 0,
+   "purpose": "固定解析器依赖（精确版本；MINOR=破坏性变更）"
+  },
+  {
+   "cmd": ".venv/Scripts/python.exe -X utf8 services/doris_client.py --capture-schema",
+   "exit_code": 0,
+   "purpose": "管理侧捕获 5 批准视图 live DDL/列元数据 → Schema 注册表（绑定当时 DV/物理库）"
+  },
+  {
+   "cmd": ".venv/Scripts/python.exe -X utf8 services/doris_client.py --capture-metrics",
+   "exit_code": 0,
+   "purpose": "从批准指标契约提取 7 条目 + 视图映射（原样口径，不改写）"
+  },
+  {
+   "cmd": ".venv/Scripts/python.exe -X utf8 services/doris_client.py --gen-docs",
+   "exit_code": 0,
+   "result": {
+    "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\d07\\schema_metrics_doc.md",
+    "sha256": "3e1318356e7ac3db21808070f12bcdfee826241ce64f1a5343d1217efec015e8",
+    "bytes": 2987
+   }
+  },
+  {
+   "cmd": "Temp/d07_narrow_grants2.py（root 明确授权的收窄操作）",
+   "exit_code": 0,
+   "purpose": "REVOKE commerce_dw.* SELECT_PRIV → GRANT 5 视图逐对象 SELECT_PRIV；SHOW GRANTS 前后 hash 留证",
+   "result": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D07\\readonly_grant_probes.json",
+    "sha256": "06b7f3ee7b4022f06bb5c9ec7997830a4afc129073ce6e259fd76cdd2ca5aef3",
+    "bytes": 3509
+   }
+  },
+  {
+   "cmd": ".venv/Scripts/python.exe -X utf8 scripts/smoke/monthly_query.py --all --out-dir docs/implementation/D07/reports",
+   "exit_code": 0,
+   "purpose": "10 个受控经营问题经 guard→版本治理→app 账户真实执行；md+json 证据",
+   "result_dir": "docs/implementation/D07/reports（10×2 件）"
+  },
+  {
+   "cmd": ".venv/Scripts/python.exe -X utf8 tests/sql_guard/test_sql_guard.py",
+   "exit_code": 0,
+   "result": "30/30 PASS",
+   "log": {
+    "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d07_sqlguard_final.txt",
+    "sha256": "8b49e4a670983a3ce1e65e6b0563051ab50808d228504143d8f4e0e52b93edad",
+    "bytes": 1758
+   }
+  },
+  {
+   "cmd": ".venv/Scripts/python.exe -X utf8 tests/monthly_analysis/test_golden.py",
+   "exit_code": 0,
+   "result": "32/32 PASS（受控经营金标 11 + 治理/安全真实拒绝 11 + 独立 oracle 交叉核对 10）",
+   "log": {
+    "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d07_golden_final.txt",
+    "sha256": "e31ddbb3d8d7c1966d1e90e9e5826b1f459c7aa6ff5e22b2d45a1bf953a023c4",
+    "bytes": 1622
+   }
+  },
+  {
+   "cmd": ".venv/Scripts/python.exe -X utf8 services/doris_client.py --selfcheck",
+   "exit_code": 0,
+   "log": {
+    "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\d07_selfcheck_final.txt",
+    "sha256": "fe162d69764601fb90f5b1d1ff5a4b830485a31ddc139b60cc4ceed75cad4b76",
+    "bytes": 652
+   }
+  },
+  {
+   "cmd": ".venv/Scripts/python.exe -X utf8 scripts/smoke/monthly_query.py --nl-eval --out docs/implementation/D07/nl_intent_eval.json",
+   "exit_code": 4,
+   "purpose": "独立分列：LLM 意图理解测试（不并入金标门禁）",
+   "result": {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D07\\nl_intent_eval.json",
+    "sha256": "81b7c802cef4270e6962241e6b3f6101b112bcffa09384a65e595dd86315358a",
+    "bytes": 423
+   },
+   "outcome": {
+    "status": "failed",
+    "calls": 0,
+    "model_configured": true,
+    "reason": "LLM 端点 URLError（网络不可达；raw 已抑制）——如实记录 failed/0 调用，不冒称模型理解通过"
+   }
+  }
+ ],
+ "golden_gate": {
+  "business_controlled": "11 项（含示例问题月对比较、tail 月金额保留/mom NULL、缺月、稀疏月、零/缺分母 NULL 语义、UNKNOWN+未译 PT、粒度纪律、share 和=1、AOV raw、证据形态）——期望值全部取自已批工件（docs/implementation/D06/d06_results.json / D04 monthly_coverage_status.json），非模板自产；100% 通过",
+  "governance_security": "11 项真实被拒：非白名单基表/候选物理库（guard 层）；gate closed/journal switching（Temp 状态副本 fail-closed）；注册表 DV 不符/指标契约漂移（Temp 注册表副本）；查询前后版本漂移（DI 注入）→ VersionDrift 结果丢弃；非法 ym 参数；未知问题；真实授权探针证据 all_match",
+  "independent_oracle_cross": "10 项：C01/C02/C03/C04/C06（月度 headline 金额分/订单/4dp mom/coverage/comparable）、C05（2016-11 缺行）、C07（全期标量）、C08（m13 合计）、C13（口径边界断言）、C14（可比链 18 月逐项）、C15（23 月 coverage 状态逐月）",
+  "oracle_source": {
+   "files": [
+    {
+     "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D07\\independent_oracles\\source_oracles.py",
+     "sha256": "34cad05c9542edfd4dec65253f3269cb8f76542361c565459f1d4a28f885a72e",
+     "bytes": 24535
+    },
+    {
+     "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D07\\independent_oracles\\oracles.json",
+     "sha256": "31b8d595e27f8bfeef3254d6dd332afb111694ad4b2420cb10df66aed184e77c",
+     "bytes": 27243
+    },
+    {
+     "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D07\\independent_oracles\\brief.md",
+     "sha256": "a35a0708a4b5d066d4a7e9c07e3d06c5cc31cd2c15eafbb11e23eb2d97b5941c",
+     "bytes": 3901
+    }
+   ],
+   "provenance": "root 核验收据 docs/implementation/runtime/D07_oracle_ready.json（producer session-86b6899c… turn8 closed；3 文件 SHA 与本目录副本逐一相符已复核）",
+   "origin_dir": "Temp/codex-collection-workflow/D07_independent_oracles（纯源计算，无 DB/D07 模板导入；crosscheck_vs_d04 diff=0）",
+   "reproducibility": "本执行者于 D07 证据目录内重跑 source_oracles.py：source9_ok=true、16 case、crosscheck_diff_count=0；重算产物与 root 核验版 16 case 内容逐字节相同（仅 metadata.started_at/finished_at 运行时间戳不同）——持久可复现",
+   "expected_independence": "expected 全部为独立源计算，未调用 D07 SQL/模板/被测实现；金标消费仅取数值字段，未照抄 fixture 文字字段",
+   "oracle_uncovered_cases": "C09/C10（M15/x01 两粒度——reviews 未由批准视图暴露）、C11/C12（逐月×delivered 品类贡献）、C16（源行级防放大）不在批准端点可表达范围——如实列边界（X10 断言其存在并声明未核对）"
+  },
+  "model_vs_template": {
+   "template_tests": "本报告全部金标/CLI 均固定模板（model_invoked=false，调用链显式）",
+   "model_understanding_tests": "独立 --nl-eval：status=failed（端点不可达，calls=0）——未通过也未冒称通过；不并入门禁；待网络可用后可重跑"
+  }
+ },
+ "real_findings_and_fixes_this_session": [
+  {
+   "finding": "本机 sqlglot 30.37.0 实测与静态调研差异：WITH RECURSIVE 解析为普通 Select 且 with.recursive 标志在 with_ 节点（静态结论照抄会漏检）；SHOW 解析为 Show 节点而非 Command；table_argument_sources 返回生成器",
+   "resolution": "guard 全部按本机实测实现（with_.recursive 显式拒 + CTE 自引用双检测 + Show/Describe/Use/Set/Kill/Command 全拒）；30/30 隔离回归"
+  },
+  {
+   "finding": "ads_v_sales_overview 将环比列重命名为 m10_mom_pct（首次模板列名错误 EXECUTE_FAILED，受控失败非静默）",
+   "resolution": "模板修正并重跑"
+  },
+  {
+   "finding": "ads_v_category_ranking 实为全期×全状态聚合（合计=DQ03 full 13591643.70 已证），与 oracle C13 的 m11 delivered 口径（UNKNOWN 170726.63）数值不等（视图 UNKNOWN 179535.28，差=非 delivered 订单）",
+   "resolution": "金标改为口径边界断言（不等性+范围证明）；metrics 注册表 scope_note 记录真实口径；逐月/delivered 品类贡献列未执行边界"
+  },
+  {
+   "finding": "mysql-connector 对 'SELECT 1; SELECT 2' 仅执行首条——同库探针的 app 层多语句测试不构成 Doris 级证据",
+   "resolution": "该探针如实 reframed（verdict=reframed_connector_semantics，保留原文）；多语句拒绝权威=sql_guard parse 长度>1/Block（30/30）+客户端单语句发送契约"
+  }
+ ],
+ "readonly_grant_narrowing": {
+  "authorized_by_root": "本阶段明确授权操作（真实 GRANT 收窄 + 自有探针）",
+  "before": "grants_before_count=(首脚本段已撤销；续脚本记录撤销后状态)",
+  "operation": "REVOKE SELECT_PRIV ON commerce_dw.* → GRANT SELECT_PRIV ON 5 视图逐对象（app=%s 角色引用保留原样）",
+  "after": {
+   "grants_final_count": 1,
+   "grants_final_sha256": "2ef5f80ff26282fd7158c872e67c413a7b4d5088e30aae47ad26ab901b583659"
+  },
+  "probe_results": "9/9 meaningful all_match：5 视图 SELECT 放行；主库基表/候选物理库/INSERT/CREATE TABLE/SHOW CREATE VIEW 拒绝；SHOW FULL COLUMNS（元数据面）放行",
+  "principles_kept": "未授 Show_view_priv/Load/Alter/Create/Drop；未给候选物理库/管理权；metadata 走 SHOW FULL COLUMNS（app 可用）"
+ },
+ "deliverables": {
+  "services": [
+   {
+    "path": "E:\\python\\code\\MultiAgent\\services\\sql_guard.py",
+    "sha256": "31ad47a82d8074314954c91ed7ed5ab1400652f3d9f1d2992fe875303c7c925c",
+    "bytes": 10122
+   },
+   {
+    "path": "E:\\python\\code\\MultiAgent\\services\\doris_client.py",
+    "sha256": "49893e36dbf21c0e8a5c38feecdb8a384dc935141395b35b7a9c2f8c45eea789",
+    "bytes": 21490
+   },
+   {
+    "path": "E:\\python\\code\\MultiAgent\\services\\monthly_analysis.py",
+    "sha256": "a2f5d3d6b7d9065f1798ca8205ea17d8b472c7ce055e23457250f636431769df",
+    "bytes": 14220
+   }
+  ],
+  "cli": {
+   "path": "E:\\python\\code\\MultiAgent\\scripts\\smoke\\monthly_query.py",
+   "sha256": "d104c99e40e5f414c0cb19c605dc05157e88a01086f9a86cefdd20dd6ba44cb3",
+   "bytes": 8020
+  },
+  "knowledge": [
+   {
+    "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\d07\\d07_schema_registry.json",
+    "sha256": "cf74b0a8b3665b3e82fdc9afc2990b92892e665f4ddb61f0f294a0514d2068de",
+    "bytes": 3680
+   },
+   {
+    "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\d07\\d07_metrics_registry.json",
+    "sha256": "5c51082de117f6019eb071b744f732c6dfd2e1c67fea31055bb679f319c5354a",
+    "bytes": 5319
+   },
+   {
+    "path": "E:\\python\\code\\MultiAgent\\knowledge\\generated\\d07\\schema_metrics_doc.md",
+    "sha256": "3e1318356e7ac3db21808070f12bcdfee826241ce64f1a5343d1217efec015e8",
+    "bytes": 2987
+   }
+  ],
+  "tests": [
+   {
+    "path": "E:\\python\\code\\MultiAgent\\tests\\sql_guard\\test_sql_guard.py",
+    "sha256": "69c38804fb5c8d47fb58a07957ec86e6766aa1591f7a6054fe931f0f93eef32c",
+    "bytes": 8240
+   },
+   {
+    "path": "E:\\python\\code\\MultiAgent\\tests\\monthly_analysis\\test_golden.py",
+    "sha256": "cd536beb77998c88da0043f26443fae92c6d725873b42aa6952ac8bd1f49cdb9",
+    "bytes": 24874
+   }
+  ],
+  "lock": {
+   "path": "E:\\python\\code\\MultiAgent\\requirements-d07.lock.txt",
+   "sha256": "c3994e5f99fa140dffd645404d1781c179f52f68f99d4b8fc7fca40ac87982e3",
+   "bytes": 129
+  },
+  "evidence": [
+   {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D07\\readonly_grant_probes.json",
+    "sha256": "06b7f3ee7b4022f06bb5c9ec7997830a4afc129073ce6e259fd76cdd2ca5aef3",
+    "bytes": 3509
+   },
+   {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D07\\nl_intent_eval.json",
+    "sha256": "81b7c802cef4270e6962241e6b3f6101b112bcffa09384a65e595dd86315358a",
+    "bytes": 423
+   },
+   {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D07\\independent_oracles\\source_oracles.py",
+    "sha256": "34cad05c9542edfd4dec65253f3269cb8f76542361c565459f1d4a28f885a72e",
+    "bytes": 24535
+   },
+   {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D07\\independent_oracles\\oracles.json",
+    "sha256": "31b8d595e27f8bfeef3254d6dd332afb111694ad4b2420cb10df66aed184e77c",
+    "bytes": 27243
+   },
+   {
+    "path": "E:\\python\\code\\MultiAgent\\docs\\implementation\\D07\\independent_oracles\\brief.md",
+    "sha256": "a35a0708a4b5d066d4a7e9c07e3d06c5cc31cd2c15eafbb11e23eb2d97b5941c",
+    "bytes": 3901
+   }
+  ]
+ },
+ "not_executed_not_claimed": {
+  "ragflow_upload_vector": "未做 RAGFlow 上传/向量检索——本轮=「本地注册表/Schema 接入的受控闭环」；完整 M3 知识检索未完成（D01 小型检索 smoke 不冒充）",
+  "natural_language_sql": "未开放任意自然语言 SQL；模型未接入查询生成链（nl-eval 失败且与链路解耦）",
+  "full_agent_chain": "未重构完整前端/任务系统；未接线现有数据库 Agent（若后续接线须核对执行/列表/预览三入口与仍写 MySQL 的提示词——本轮未触碰，无旧入口绕过风险被引入）",
+  "m4_items": "物流差评与 500-1000 条评论硬过滤属 M4，未冒称",
+  "monthly_category_contribution": "逐月/delivered 品类贡献需未来批准 ADS 视图（当前端点不可表达）——示例问题中品类贡献以全期视图口径提供并显式声明",
+  "nl_eval": "LLM 意图理解测试端点不可达 failed（calls=0）——分列记录，未并入门禁",
+  "minimum_grant_reverification": "收窄后视图查询/基表拒绝已实测（探针 9/9）；information_schema/SHOW TABLES/SHOW VIEWS 形态未在收窄后逐项实测（前置调研亦标注未验证）",
+  "six_kb_rebuild": "未全量重建六库（按派发为小规模接入）"
+ },
+ "protection": {
+  "untouched": "D01-D06 已批源码/执行证据/manifest/pointer/gate 零编辑（本轮仅消费）；D06 28 指纹开工前核验零漂移；原 CSV/原 MySQL/RAGFlow/Dify/17 服务/5 个用户 M 文件/reviews-global-HANDOFF-catalog/模型绑定零改动",
+  "etl_not_rerun": "未重跑任何 ETL/装载/发布",
+  "real_gate_untouched_by_tests": "治理金标的故障注入全部使用 Temp 状态副本/依赖注入，真实 gate/pointer 零改动"
+ }
+}

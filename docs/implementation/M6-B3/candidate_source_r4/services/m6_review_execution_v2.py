@@ -1,0 +1,640 @@
+# -*- coding: utf-8 -*-
+"""M6-B3 candidate r4: services/m6_review_execution_v2.py — bounded REAL executor primitives (plan binding, load apply+readback, RF pagination, mutation gate, post-GET release). REVIEW CODE ONLY.
+
+所有权：M6-B3 候选源 r4（producer session-97d04c99-5270-4a8a-b1b7-a1de45995953 / actual_turn 2）。live app 不导入；本阶段**绝不**调用任何真实 DB/RF/profile 写连接
+（operator 的 fixture 适配器注入同一执行面；生产适配器只在精确 root 许可下懒构造）。
+
+r4 修订（在 r3 IC2/IC3/IC4/IC6 之上）：
+  * 计划绑定：grant 绑定 **顶层 execution_plan.json 的精确文件字节 SHA**；子计划（load / index_actions / index_identity / planned_statements / **inputs** / **probe**）
+    在装载时**独立重算 canonical digest** 并与计划内记录比对；任何可变 `plan_sha` 字段都不作为期望值。期望 CV/IV 来自**已批准的调用方计划**，不取 grant 自值。
+  * 输入见证：`verify_plan_inputs(plan, corpus_dir)` 在任何连接之前重算 corpus_manifest / accepted_keys / sanitized_reviews / 每个批文件的字节 SHA，并与计划比对；
+    批文件内容（keys/entries/batch_sha256）重核；records 集合必须恰为批 keys 并集。
+  * 装载：批内精确 keys 全部携带；缺记录 → 拒绝（绝不静默跳过）；统一 mysql.connector `%s` 占位；源/脱敏/父/批字段正确；
+    每批装完后 **reader** 回读精确 keys/计数/去重/版本/textSHA，全部相等才标 loaded；**幂等恢复**（resume=True）：先 reader 读已存在行并逐字段核等（不等 → resume_mismatch，
+    绝不 DELETE/替换/跳过未核实行），只对缺失 keys INSERT；回读失败/批失败 → 停止、不发布、receipt 保留真实尝试状态；`batch_guard` **必填**（无 None 旁路）。
+  * RF 分页：枚举**唯一实际 document/chunk ID**；同名不同 ID = 冲突（拒绝，不是去重）；稳定排序 + 短页完成 + 重复/矛盾页检测 + cap 显式；保留 ID/name/content 映射；
+    核每批 name/key/ID 子集 vs 累计 owned 并集；一评一 chunk + 精确 header/body/source SHA；不从 list-only SDK 猜总数。
+  * 每个 mutation RPC（含 async_parse_documents）调用前都核**精确 grant 动作 + 真实时钟 expiry**（MutationGate 缺省 now_fn = 系统 UTC）；过期后可轮询/读记录结果，但不能再发起 mutation。
+  * 发布授权（post-GET）与预索引执行许可分离：最终 root 批准绑定**不可变 release PAYLOAD 摘要**（实际 dataset/doc/chunk ID + metadata/source binding + parent/CV/IV）；
+    auth envelope 字段被排除出 payload 以避免 hash 环；pointer.binding_sha / manifest / binding 内容 hash 对 root 批准 payload 校验；`reconstruct_release_payload`
+    从版本目录文件重建 payload（读者侧同样核：被替换的 dataset/binding 即使本地 hash 自洽也拒绝）；缺 binding → 拒绝。
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+
+EXEC_RULE = "m6-execution-v4"
+RELEASE_PAYLOAD_RULE = "m6-release-payload@1"
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
+KEY_RE = re.compile(r"^rk_[0-9a-f]{16}_[0-9]{6}$")
+DOC_PAGE_SIZE = 100
+CHUNK_PAGE_SIZE = 30
+UPLOAD_DOCS_PER_CALL = 40
+PARSE_DOCS_PER_CALL = 100
+MAX_PAGES = 10000
+POLL_CAP_S = 2700
+POLL_INTERVAL_S = 5
+PROBE_KEYS_MAX = 3
+PROBE_RULE = "sha256('m6-probe-v1|' + review_key) ascending over batch 0 keys; reused in batch 0 (never re-uploaded)"
+DOC_NAMING = "m6r_<review_key>.txt"
+# auth envelope：这些字段**不**进入 release payload digest（避免 hash 环）
+AUTH_ENVELOPE_FIELDS = ("auth_sha256", "record_sha256", "sha256", "issued_at", "approved_at", "signature", "pointer_version", "released_at")
+
+
+class ExecutionRefused(Exception):
+    def __init__(self, code: str, detail: str = "", context: dict | None = None):
+        super().__init__(f"{code}: {detail}"[:400])
+        self.code, self.detail, self.context = code, str(detail)[:240], context or {}
+
+
+def _canon(obj) -> bytes:
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+
+
+def digest(obj) -> str:
+    return hashlib.sha256(_canon(obj)).hexdigest()
+
+
+def file_sha256(p: Path) -> str:
+    return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+
+
+def _utcnow(now: datetime | None) -> datetime:
+    cur = now if now is not None else datetime.now(timezone.utc)
+    if not isinstance(cur, datetime) or cur.tzinfo is None or cur.utcoffset() is None:
+        raise ExecutionRefused("clock_naive", "clock must be timezone-aware")
+    return cur.astimezone(timezone.utc)
+
+
+# ======================================================================================
+# IC2：计划装载与绑定（顶层文件 SHA 由 grant 绑定；子计划独立重算）
+# ======================================================================================
+REQUIRED_PLAN_SECTIONS = ("corpus_version", "index_version", "dataset_name", "new_db", "tables", "load", "index_actions", "index_identity", "planned_statements", "inputs", "probe")
+SUBPLAN_SECTIONS = ("load", "index_actions", "index_identity", "planned_statements", "inputs", "probe")
+
+
+def subplan_digests(plan: dict) -> dict:
+    """独立重算各子计划 canonical digest（以计划文件内容为准；load 内的可变 plan_sha256 字段排除）。"""
+    return {"load": digest({k: v for k, v in plan["load"].items() if k != "plan_sha256"}), "index_actions": digest(plan["index_actions"]),
+            "index_identity": digest(plan["index_identity"]), "planned_statements": digest(plan["planned_statements"]),
+            "inputs": digest(plan["inputs"]), "probe": digest(plan["probe"])}
+
+
+def load_execution_plan(path: Path, *, expected_file_sha256: str) -> dict:
+    """读顶层 execution_plan.json；**文件字节 SHA 必须等于 grant 绑定的 expected_file_sha256**；然后独立重算各子计划 canonical digest，
+    与计划内 digests 比对（计划文件内含 subplan_digests；任何不一致 → plan_subplan_drift）。不使用计划内任何 `plan_sha` 字段作为期望值。
+    额外形状核：SQL 模板只含 %s（无 '?'）、不含 DELETE、目标库/表 = 计划 new_db/tables；版本 64hex。"""
+    p = Path(path)
+    if not p.is_file():
+        raise ExecutionRefused("plan_missing", p.name)
+    raw = p.read_bytes()
+    got = hashlib.sha256(raw).hexdigest()
+    if not HEX64.fullmatch(expected_file_sha256 or ""):
+        raise ExecutionRefused("grant_plan_sha_invalid", "expected plan file sha must be 64hex")
+    if got != expected_file_sha256:
+        raise ExecutionRefused("plan_file_sha_mismatch", f"file {got[:12]} != grant-bound {expected_file_sha256[:12]}")
+    try:
+        plan = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as e:
+        raise ExecutionRefused("plan_corrupt", type(e).__name__) from None
+    if not isinstance(plan, dict):
+        raise ExecutionRefused("plan_invalid", "top level must be an object")
+    missing = [k for k in REQUIRED_PLAN_SECTIONS if k not in plan]
+    if missing:
+        raise ExecutionRefused("plan_invalid", "missing sections: " + ",".join(missing))
+    cv, iv = plan.get("corpus_version"), plan.get("index_version")
+    if not HEX64.fullmatch(cv or "") or not HEX64.fullmatch(iv or ""):
+        raise ExecutionRefused("plan_invalid", "corpus_version/index_version must be 64hex")
+    if plan.get("dataset_name") != plan.get("index_identity", {}).get("dataset_name_planned"):
+        raise ExecutionRefused("plan_invalid", "dataset_name != index_identity.dataset_name_planned")
+    if plan["index_identity"].get("corpus_version") != cv:
+        raise ExecutionRefused("plan_invalid", "index_identity.corpus_version drift")
+    for st in plan["planned_statements"]:
+        sql = str(st.get("sql") or "")
+        if "?" in sql:
+            raise ExecutionRefused("plan_invalid", f"statement {st.get('id')} uses '?' placeholders (mysql.connector needs %s)")
+        if any(v in sql.upper() for v in ("DELETE", "TRUNCATE", "DROP")):
+            raise ExecutionRefused("plan_invalid", f"statement {st.get('id')} contains a forbidden verb (rollback bounds are documentary, never planned statements)")
+    if plan["inputs"].get("corpus_version") != cv:
+        raise ExecutionRefused("plan_invalid", "inputs.corpus_version drift")
+    # 子计划独立重算（以文件内容为准）
+    sub = plan.get("subplan_digests") or {}
+    recomputed = subplan_digests(plan)
+    for name, d in recomputed.items():
+        want = sub.get(name)
+        if want is None or want != d:
+            raise ExecutionRefused("plan_subplan_drift", f"{name}: recomputed {d[:12]} != recorded {str(want)[:12]}")
+    if set(sub) != set(recomputed):
+        raise ExecutionRefused("plan_subplan_drift", f"unexpected/missing subplan digest keys: {sorted(set(sub) ^ set(recomputed))}")
+    return {"plan": plan, "plan_file_sha256": got, "subplan_digests": recomputed, "corpus_version": cv, "index_version": iv, "dataset_name": plan["dataset_name"]}
+
+
+# ======================================================================================
+# 输入见证（连接前重算）
+# ======================================================================================
+def describe_corpus_inputs(corpus_dir: Path, *, raw_source_data_version: str) -> dict:
+    """从冻结接受语料目录构造 inputs 见证（只读）：manifest 文件 sha + 内容 sha + accepted_keys/sanitized_reviews 文件 sha + 每批文件 sha/n_keys/batch_sha256。"""
+    cd = Path(corpus_dir)
+    man_p, keys_p, rows_p = cd / "corpus_manifest.json", cd / "accepted_keys.txt", cd / "sanitized_reviews.jsonl"
+    for q in (man_p, keys_p, rows_p):
+        if not q.is_file():
+            raise ExecutionRefused("corpus_input_missing", q.name)
+    man = json.loads(man_p.read_text(encoding="utf-8"))
+    recomputed = digest({k: v for k, v in man.items() if k != "manifest_sha256"})
+    if recomputed != man.get("manifest_sha256"):
+        raise ExecutionRefused("corpus_manifest_corrupt", "manifest content sha mismatch")
+    keys_sha, rows_sha = file_sha256(keys_p), file_sha256(rows_p)
+    if keys_sha != man.get("accepted_keys_sha256") or rows_sha != man.get("sanitized_reviews_sha256"):
+        raise ExecutionRefused("corpus_input_mismatch", "accepted_keys/sanitized_reviews file sha != manifest-recorded sha")
+    if man.get("raw_source_data_version") != raw_source_data_version:
+        raise ExecutionRefused("corpus_input_mismatch", "raw_source_data_version")
+    batches = []
+    for bp in sorted((cd / "batches").glob("batch_[0-9][0-9][0-9][0-9].json")):
+        b = json.loads(bp.read_text(encoding="utf-8"))
+        if digest(b["entries"]) != b["batch_sha256"]:
+            raise ExecutionRefused("corpus_input_mismatch", f"batch {b['batch_index']} batch_sha256")
+        batches.append({"batch_index": b["batch_index"], "file": f"batches/{bp.name}", "file_sha256": file_sha256(bp), "n_keys": b["n_keys"],
+                        "key_first": b["key_first"], "key_last": b["key_last"], "batch_sha256": b["batch_sha256"]})
+    if len(batches) != man["batches"]["n_batches"]:
+        raise ExecutionRefused("corpus_input_mismatch", "n_batches")
+    return {"corpus_version": man["corpus_version"], "corpus_manifest_sha256": man["manifest_sha256"], "corpus_manifest_file_sha256": file_sha256(man_p),
+            "accepted_keys_sha256": keys_sha, "sanitized_reviews_sha256": rows_sha, "raw_source_data_version": man["raw_source_data_version"],
+            "n_accepted": man["n_accepted"], "n_batches": len(batches), "batches": batches}
+
+
+def verify_plan_inputs(plan: dict, corpus_dir: Path) -> dict:
+    """连接前：重算实际文件字节 SHA，与计划 inputs 逐项比对（任何漂移 → input_drift）。返回 {n_records, n_batches}。"""
+    want = plan["inputs"]
+    got = describe_corpus_inputs(corpus_dir, raw_source_data_version=want["raw_source_data_version"])
+    keys_cmp = ("corpus_version", "corpus_manifest_sha256", "corpus_manifest_file_sha256", "accepted_keys_sha256", "sanitized_reviews_sha256", "raw_source_data_version", "n_accepted", "n_batches")
+    drift = [k for k in keys_cmp if want.get(k) != got[k]]
+    if not drift and [ {k: v for k, v in b.items() if k != "file"} for b in want["batches"] ] != [ {k: v for k, v in b.items() if k != "file"} for b in got["batches"] ]:
+        drift.append("batches")
+    if not drift and [b["file"] for b in want["batches"]] != [b["file"] for b in got["batches"]]:
+        drift.append("batch_files")
+    if drift:
+        raise ExecutionRefused("input_drift", ",".join(drift))
+    return {"n_records": got["n_accepted"], "n_batches": got["n_batches"]}
+
+
+def load_corpus_records(corpus_dir: Path) -> tuple[dict, list]:
+    """只读装载：records_by_key（sanitized_reviews.jsonl）+ batches（批文件，按 index）。不改任何文件。"""
+    cd = Path(corpus_dir)
+    rows_p = cd / "sanitized_reviews.jsonl"
+    if not rows_p.is_file():
+        raise ExecutionRefused("corpus_input_missing", "sanitized_reviews.jsonl")
+    records = {}
+    with rows_p.open("r", encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                r = json.loads(line); records[r["review_key"]] = r
+    batches = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((cd / "batches").glob("batch_[0-9][0-9][0-9][0-9].json"))]
+    for b in batches:
+        if [e["review_key"] for e in b["entries"]] != b["keys"]:
+            raise ExecutionRefused("corpus_input_mismatch", f"batch {b['batch_index']} entries/keys order")
+    return records, batches
+
+
+# ---------------------------------------------------------------- 探针 keys（确定性；<=3；来自实际 batch 0；复用）
+def select_probe_keys(batches: list, n: int = PROBE_KEYS_MAX) -> list:
+    """确定性：batch 0 的 keys 按 sha256('m6-probe-v1|' + key) 升序取前 n（<=3）。"""
+    if not batches or batches[0].get("batch_index") != 0:
+        raise ExecutionRefused("probe_batch_missing", "batch 0")
+    if not 1 <= int(n) <= PROBE_KEYS_MAX:
+        raise ExecutionRefused("probe_size_invalid", str(n))
+    keys = sorted(batches[0]["keys"], key=lambda k: hashlib.sha256(("m6-probe-v1|" + k).encode("utf-8")).hexdigest())
+    return keys[:int(n)]
+
+
+def probe_batch(batches: list, probe_keys: list) -> dict:
+    """probe 子批 = batch 0 的子集（batch_index 0；entries 仅含 probe keys）；batch_sha256 = 子集 entries 的 canonical digest（与 corpus 规则同）。"""
+    b0 = batches[0]
+    by_key = {e["review_key"]: e for e in b0["entries"]}
+    missing = [k for k in probe_keys if k not in by_key]
+    if missing:
+        raise ExecutionRefused("probe_keys_not_in_batch0", f"{len(missing)}")
+    keys = sorted(probe_keys)
+    entries = [by_key[k] for k in keys]
+    return {"batch_index": 0, "n_keys": len(keys), "key_first": keys[0], "key_last": keys[-1], "keys": keys, "entries": entries, "batch_sha256": digest(entries), "probe_subset": True}
+
+
+def require_grant_for_plan(grant, trust, *, plan_state: dict, action: str, now: datetime | None = None) -> str:
+    """grant.require 绑定：plan **文件** SHA + 期望 CV/IV **来自已批准计划**（不取 grant 自值）+ 精确动作 + expiry（连接前；now 缺省 = 真实时钟）。
+    grant/trust 都**必填**（None → 受控拒绝；无旁路）。"""
+    if grant is None:
+        raise ExecutionRefused("grant_required", "execution defaults to dry-run")
+    if trust is None:
+        raise ExecutionRefused("trusted_root_required", "the anchored root trust view is mandatory at every execution entry")
+    return grant.require(plan_sha256=plan_state["plan_file_sha256"], corpus_version=plan_state["corpus_version"], index_version=plan_state["index_version"],
+                         action=action, trust=trust, now=_utcnow(now))
+
+
+# ======================================================================================
+# IC3：装载计划（精确 keys）与 apply（writer INSERT + reader 回读；幂等恢复）
+# ======================================================================================
+def build_load_plan(plan: dict, batches: list, records_by_key: dict, *, stage: str = "full", batch0_keys: list | None = None) -> dict:
+    """从顶层计划 + 批文件 + 记录构造完整 load plan：每批携带**精确 keys 列表**（apply 直接消费）；统一 %s 占位；
+    源数据版本 = raw CSV sha（raw source identity），父 = DW parent，批字段 = batch_index。
+    stage='probe'：batches 必须恰为 batch 0 的 probe 子集且 keys == plan['probe']['keys']；若给出 batch0_keys（实际 batch 0 全部 keys）则同时核确定性选取；
+    stage='full'：计数必须等于计划 load 计数，records 必须恰为批 keys 并集。"""
+    cv = plan["corpus_version"]
+    new_db = plan["new_db"]; text_table = next(t for t in plan["tables"] if "text" in t)
+    parent = plan["index_identity"]["dw_parent"]
+    raw_src = plan["inputs"]["raw_source_data_version"]
+    if not HEX64.fullmatch(raw_src or ""):
+        raise ExecutionRefused("plan_invalid", "raw_source_data_version missing/invalid")
+    if stage == "probe":
+        want = list(plan["probe"]["keys"])
+        if len(batches) != 1 or batches[0].get("batch_index") != 0 or sorted(batches[0]["keys"]) != sorted(want) or not 1 <= len(want) <= PROBE_KEYS_MAX:
+            raise ExecutionRefused("probe_plan_mismatch", "probe stage must load exactly the plan's deterministic probe keys of batch 0")
+        if batch0_keys is not None and select_probe_keys([{"batch_index": 0, "keys": list(batch0_keys)}], len(want)) != want:
+            raise ExecutionRefused("probe_plan_mismatch", "probe keys are not the deterministic selection from the actual batch 0")
+    elif stage != "full":
+        raise ExecutionRefused("stage_invalid", stage)
+    out_batches, all_keys = [], []
+    for b in sorted(batches, key=lambda x: x["batch_index"]):
+        keys = list(b["keys"])
+        if not keys or len(keys) != b["n_keys"] or len(set(keys)) != len(keys) or not all(KEY_RE.fullmatch(k) for k in keys):
+            raise ExecutionRefused("batch_keys_invalid", f"batch {b['batch_index']}")
+        if keys != sorted(keys):
+            raise ExecutionRefused("batch_keys_unsorted", f"batch {b['batch_index']}")
+        missing = [k for k in keys if k not in records_by_key]
+        if missing:
+            raise ExecutionRefused("batch_records_missing", f"batch {b['batch_index']}: {len(missing)} keys without sanitized record")
+        all_keys.extend(keys)
+        out_batches.append({"batch_index": b["batch_index"], "n_keys": b["n_keys"], "keys": keys, "key_first": keys[0], "key_last": keys[-1], "batch_sha256": b["batch_sha256"],
+                            "insert_sql": (f"INSERT INTO `{new_db}`.`{text_table}` (corpus_version, review_key, sanitized_text, sanitized_version, text_sha256, "
+                                           f"source_data_version, dw_parent_data_version, batch_index, updated_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())"),
+                            "readback_sql": (f"SELECT review_key, corpus_version, sanitized_text, sanitized_version, text_sha256, source_data_version, dw_parent_data_version, batch_index "
+                                             f"FROM `{new_db}`.`{text_table}` WHERE corpus_version = %s AND review_key IN ({', '.join(['%s'] * len(keys))}) ORDER BY review_key")})
+    if len(set(all_keys)) != len(all_keys):
+        raise ExecutionRefused("plan_duplicate_keys", "a review_key appears in more than one batch")
+    if stage == "full":
+        if set(all_keys) != set(records_by_key):
+            raise ExecutionRefused("plan_records_mismatch", "records_by_key must equal the union of batch keys exactly")
+    lp = {"rule": EXEC_RULE, "stage": stage, "corpus_version": cv, "target": {"db": new_db, "table": text_table}, "raw_source_data_version": raw_src, "dw_parent": parent,
+          "batch_size": plan["load"]["batch_size"], "n_batches": len(out_batches), "n_rows": len(all_keys), "batches": out_batches, "delete_statements": []}
+    if stage == "full" and (plan["load"].get("n_batches") != len(out_batches) or plan["load"].get("n_rows") != len(all_keys)):
+        raise ExecutionRefused("plan_load_drift", "plan load counts != batches")
+    if stage == "probe" and plan["probe"].get("n") != len(all_keys):
+        raise ExecutionRefused("probe_plan_mismatch", "probe n != plan probe n")
+    lp["load_plan_digest"] = digest({k: v for k, v in lp.items() if k != "load_plan_digest"})
+    return lp
+
+
+def _rows(executor, sql, args):
+    """通过注入的 executor 执行（真实实现由 mysql.connector cursor 提供；测试注入 fake）。"""
+    return executor(sql, list(args))
+
+
+def _row_matches(r: dict, rec: dict, *, cv: str, raw_src: str, parent_dv: str, batch_index=None) -> bool:
+    ok = str(r["corpus_version"]) == cv and str(r["sanitized_text"]) == rec["sanitized_text"] and str(r["text_sha256"]) == rec["hashes"]["sanitized_text_sha256"] \
+        and str(r["sanitized_version"]) == rec["sanitized_version"] and str(r["source_data_version"]) == raw_src and str(r["dw_parent_data_version"]) == parent_dv
+    return ok and (batch_index is None or str(r.get("batch_index")) == str(batch_index))
+
+
+def apply_load(lp: dict, records_by_key: dict, *, writer_exec, reader_exec, batch_guard, now: datetime | None = None, resume: bool = True) -> dict:
+    """受控装载（IC3）。writer_exec(sql, rows)/reader_exec(sql, args) 为注入的执行面（真实：writer/reader 身份的 cursor.executemany/execute+fetchall(dictionary)）。
+    batch_guard(now) **必填**：每批 mutation 前核 grant 动作 + 真实时钟 expiry（None → batch_guard_required）。
+    每批：（resume）reader 预读已存在行并逐字段核等（不等 → resume_mismatch，不 DELETE/不替换/不跳过）→ 只对缺失 keys INSERT（executemany, %s）→
+    reader 回读精确 keys/计数/去重/版本/textSHA/源/父/批 → 全部相等才标 loaded_unpublished；缺记录/回读不符 → 停止（failed_readback），不发布。"""
+    if not callable(batch_guard):
+        raise ExecutionRefused("batch_guard_required", "every mutation needs the grant action + real-clock expiry guard (no None bypass)")
+    cv, raw_src, parent = lp["corpus_version"], lp["raw_source_data_version"], lp["dw_parent"]
+    receipts, state = [], {"status": "running", "loaded_batches": [], "failed": None, "published": False, "pointer_moved": False, "stage": lp.get("stage", "full")}
+    for b in lp["batches"]:
+        args_rb = [cv] + b["keys"]
+        cur = _utcnow(now)
+        rec_ = {"batch_index": b["batch_index"], "n_keys": b["n_keys"], "preexisting_verified": 0, "rows_inserted": 0, "rows_readback": 0, "status": "started", "problems": [], "at": cur.isoformat()}
+        to_insert, existing_rows, mutated = list(b["keys"]), [], False
+        try:
+            existing_rows = _rows(reader_exec, b["readback_sql"], args_rb) if resume else []      # (B-5) every adapter call is inside the guarded block
+            by = {str(r["review_key"]): r for r in existing_rows}
+            for k, r in by.items():
+                if k not in b["keys"] or not _row_matches(r, records_by_key[k], cv=cv, raw_src=raw_src, parent_dv=parent["data_version"], batch_index=b["batch_index"]):
+                    raise ExecutionRefused("resume_mismatch", f"batch {b['batch_index']} key …{k[-6:]}: pre-existing row differs; never DELETE/replace/skip unverified")
+            if len(by) != len(existing_rows):
+                raise ExecutionRefused("resume_duplicate_rows", f"batch {b['batch_index']}")
+            rec_["preexisting_verified"] = len(existing_rows)
+            to_insert = [k for k in b["keys"] if k not in by]
+            if to_insert:
+                batch_guard(cur)                                       # 每批 mutation 前：grant action + 真实时钟 expiry 再核（唯一 guard；在受控块内）
+                rows = []
+                for k in to_insert:
+                    r = records_by_key[k]
+                    rows.append((cv, k, r["sanitized_text"], r["sanitized_version"], r["hashes"]["sanitized_text_sha256"], raw_src, parent["data_version"], b["batch_index"]))
+                mutated = True
+                rec_["rows_inserted"] = int(writer_exec(b["insert_sql"], rows) or 0)   # executemany 语义：返回影响行数
+            got = _rows(reader_exec, b["readback_sql"], args_rb)      # reader 回读（精确 keys）
+        except Exception as e:  # noqa: BLE001 — (B-5) guard refusal / adapter exception → controlled state WITH receipts (already-loaded batches retained, unpublished)
+            code = getattr(e, "code", None)
+            if code in ("resume_mismatch", "resume_duplicate_rows"):
+                raise ExecutionRefused(code, getattr(e, "detail", ""), context={"batch_index": b["batch_index"], "receipts": receipts}) from None
+            rec_.update({"status": ("stopped_" + str(code)) if code else "failed_batch", "code": str(code) if code else None, "error_type": type(e).__name__, "mutation_attempted": mutated})
+            receipts.append(rec_); state["status"] = rec_["status"]; state["failed"] = rec_; break
+        by = {str(r["review_key"]): r for r in got}
+        problems = []
+        if len(got) != b["n_keys"] or len(by) != b["n_keys"]:
+            problems.append(f"count {len(got)}/{len(by)} != {b['n_keys']}")
+        for k in b["keys"]:
+            r = by.get(k)
+            if r is None:
+                problems.append(f"missing {k[-6:]}"); continue
+            if not _row_matches(r, records_by_key[k], cv=cv, raw_src=raw_src, parent_dv=parent["data_version"], batch_index=b["batch_index"]):
+                problems.append(f"content {k[-6:]}")
+        rec_.update({"rows_readback": len(got), "status": ("resumed_verified" if not to_insert else "loaded_unpublished") if not problems else "failed_readback", "problems": problems[:20]})
+        receipts.append(rec_)
+        if problems:
+            state["status"] = "failed_readback"; state["failed"] = rec_; break
+        state["loaded_batches"].append(b["batch_index"])
+    else:
+        state["status"] = "all_loaded_unpublished"
+    state["receipts"] = receipts
+    return state
+
+
+def verify_resume_rows(lp: dict, records_by_key: dict, reader_exec, *, cv_rows: list) -> dict:
+    """幂等恢复（独立校验入口）：对已存在的 corpus_version 行逐字段核等（content/version/sha/source/parent/batch）。任何不等 → mismatch（拒绝；不 DELETE/不替换）。
+    返回 {verified: n, mismatch: [...], by_batch}；调用方只对**已核等**的批跳过 INSERT。"""
+    cv, raw_src, parent = lp["corpus_version"], lp["raw_source_data_version"], lp["dw_parent"]
+    by_batch, mism = {}, []
+    for r in cv_rows:
+        k = str(r["review_key"]); rec = records_by_key.get(k)
+        if rec is None or not _row_matches(r, rec, cv=cv, raw_src=raw_src, parent_dv=parent["data_version"]):
+            mism.append(k); continue
+        by_batch.setdefault(int(r["batch_index"]), set()).add(k)
+    return {"verified": sum(len(v) for v in by_batch.values()), "mismatch": mism, "by_batch": {b: sorted(v) for b, v in by_batch.items()}}
+
+
+# ---------------------------------------------------------------- index map 装载（版本键；writer INSERT %s；reader 回读）
+def build_index_map_plan(plan: dict, mapping_rows: list) -> dict:
+    """mapping_rows: [{review_key, order_id, doc_id, chunk_id, dataset_id}]（全部来自公开 GET 回执）；INSERT 模板只含 %s；回读 = 精确 keys 行 + COUNT/DISTINCT。"""
+    cv, iv = plan["corpus_version"], plan["index_version"]
+    map_table = next(t for t in plan["tables"] if "map" in t)
+    if not mapping_rows or len({m["review_key"] for m in mapping_rows}) != len(mapping_rows):
+        raise ExecutionRefused("index_map_invalid", "mapping rows must be non-empty with unique review keys")
+    for m in mapping_rows:
+        if not (m.get("doc_id") and m.get("chunk_id") and m.get("dataset_id")):
+            raise ExecutionRefused("index_map_invalid", f"…{m['review_key'][-6:]}: server-assigned ids missing (never fabricated)")
+        if str(m.get("dataset_id")) != str(mapping_rows[0]["dataset_id"]):
+            raise ExecutionRefused("index_map_invalid", "all rows must bind one dataset_id")
+    keys = sorted(m["review_key"] for m in mapping_rows)
+    sql = (f"INSERT INTO `{plan['new_db']}`.`{map_table}` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) "
+           f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())")
+    readback = (f"SELECT review_key, order_id, doc_id, chunk_id, dataset_id, status FROM `{plan['new_db']}`.`{map_table}` WHERE index_version = %s AND corpus_version = %s "
+                f"AND review_key IN ({', '.join(['%s'] * len(keys))}) ORDER BY review_key")
+    counts = f"SELECT COUNT(*) AS n, COUNT(DISTINCT review_key) AS nd FROM `{plan['new_db']}`.`{map_table}` WHERE index_version = %s AND corpus_version = %s AND review_key IN ({', '.join(['%s'] * len(keys))})"
+    return {"rule": EXEC_RULE, "index_version": iv, "corpus_version": cv, "target": {"db": plan["new_db"], "table": map_table}, "n_rows": len(mapping_rows),
+            "rows": [(iv, cv, m["review_key"], m["order_id"], m["doc_id"], m["chunk_id"], m["dataset_id"], "indexed") for m in sorted(mapping_rows, key=lambda x: x["review_key"])],
+            "insert_sql": sql, "readback_sql": readback, "counts_sql": counts, "readback_args": [iv, cv] + keys, "counts_args": [iv, cv] + keys,
+            "expected": {m["review_key"]: (str(m["order_id"]), str(m["doc_id"]), str(m["chunk_id"]), str(m["dataset_id"])) for m in mapping_rows}}
+
+
+def verify_index_map_readback(mp: dict, reader_exec) -> dict:
+    """reader 回读：COUNT == n_rows、DISTINCT == n_rows、每行 (order_id, doc_id, chunk_id, dataset_id, status) == 回执；否则 index_map_readback_mismatch。"""
+    cnt = _rows(reader_exec, mp["counts_sql"], mp["counts_args"])
+    c = cnt[0] if cnt else {}
+    if int(c.get("n", -1)) != mp["n_rows"] or int(c.get("nd", -1)) != mp["n_rows"]:
+        raise ExecutionRefused("index_map_readback_mismatch", f"count {c.get('n')}/{c.get('nd')} != {mp['n_rows']}")
+    got = _rows(reader_exec, mp["readback_sql"], mp["readback_args"])
+    if len(got) != mp["n_rows"]:
+        raise ExecutionRefused("index_map_readback_mismatch", f"rows {len(got)} != {mp['n_rows']}")
+    for r in got:
+        k = str(r["review_key"])
+        if mp["expected"].get(k) != (str(r["order_id"]), str(r["doc_id"]), str(r["chunk_id"]), str(r["dataset_id"])) or str(r["status"]) != "indexed":
+            raise ExecutionRefused("index_map_readback_mismatch", f"…{k[-6:]} row differs from receipts")
+    return {"n_rows": mp["n_rows"], "count": int(c["n"]), "distinct": int(c["nd"]), "verified": True}
+
+
+def apply_index_map(mp: dict, *, writer_exec, reader_exec, guard) -> dict:
+    """index map 受控装载（幂等恢复）：reader 预读已存在行并逐字段核等（不等 → resume_mismatch，绝不 DELETE/替换/跳过）→ 只对缺失 keys INSERT（executemany, %s）；
+    guard(now) **必填**（mutation 前核 grant 动作 load_index_map + 真实时钟 expiry）→ reader 回读 COUNT/DISTINCT/逐行 == 回执。"""
+    if not callable(guard):
+        raise ExecutionRefused("batch_guard_required", "index map mutation needs the grant action + real-clock expiry guard")
+    existing = _rows(reader_exec, mp["readback_sql"], mp["readback_args"])
+    have = {}
+    for r in existing:
+        k = str(r["review_key"])
+        if k not in mp["expected"] or mp["expected"][k] != (str(r["order_id"]), str(r["doc_id"]), str(r["chunk_id"]), str(r["dataset_id"])) or str(r["status"]) != "indexed":
+            raise ExecutionRefused("resume_mismatch", f"index map …{k[-6:]}: pre-existing row differs; never DELETE/replace/skip unverified")
+        have[k] = r
+    rows = [row for row in mp["rows"] if str(row[2]) not in have]
+    n_ins, mutated = 0, False
+    try:
+        if rows:
+            guard(_utcnow(None)); mutated = True
+            n_ins = int(writer_exec(mp["insert_sql"], rows) or 0)
+        verify = verify_index_map_readback(mp, reader_exec)
+    except Exception as e:  # noqa: BLE001 — (B-5) guard refusal / adapter exception → controlled refusal with the attempt state
+        code = getattr(e, "code", None)
+        raise ExecutionRefused(("stopped_" + str(code)) if code else "index_map_failed", getattr(e, "detail", type(e).__name__),
+                               context={"preexisting_verified": len(existing), "rows_inserted": n_ins, "mutation_attempted": mutated, "error_type": type(e).__name__, "n_rows": mp["n_rows"]}) from None
+    return {"preexisting_verified": len(existing), "rows_inserted": n_ins, **verify, "status": "resumed_verified" if not rows else "loaded_unpublished"}
+
+
+# ======================================================================================
+# IC4：RF 分页（唯一实际 ID；同名不同 ID = 冲突）
+# ======================================================================================
+def paginate_unique(list_page, *, page_size: int, id_of, name_of, sort_key, max_pages: int = MAX_PAGES, label: str = "") -> dict:
+    """list-only 分页 → 唯一实际 ID 集合；稳定排序（本地按 sort_key 排序后比对相邻页）；重复/矛盾页检测；cap 显式。
+    返回 {ids: {id: item}, names: {name: id}, n, pages, complete}。同名不同 ID → duplicate_name_collision 拒绝（不是去重）。"""
+    seen_ids, by_name, pages, prev_sig = {}, {}, 0, None
+    while True:
+        items = list_page(page=pages + 1, page_size=page_size)
+        pages += 1
+        if not isinstance(items, list):
+            raise ExecutionRefused("pagination_shape", f"{label}: expected list")
+        if items:
+            sig = digest(sorted(id_of(it) for it in items))
+            if sig == prev_sig:
+                raise ExecutionRefused("pagination_stalled", f"{label}: page {pages} identical to previous")
+            prev_sig = sig
+        for it in items:
+            iid, name = str(id_of(it)), str(name_of(it))
+            if iid in seen_ids:
+                if name != str(name_of(seen_ids[iid])):
+                    raise ExecutionRefused("pagination_conflicting_page", f"{label}: id {iid[:8]} reappears with a different name")
+                continue                                            # 同一 ID 重复出现（页间重叠）→ 幂等
+            seen_ids[iid] = it
+            if name in by_name and by_name[name] != iid:
+                raise ExecutionRefused("duplicate_name_collision", f"{label}: display_name {name[:40]} maps to {by_name[name][:8]} and {iid[:8]}")
+            by_name[name] = iid
+        if len(items) < page_size:
+            return {"ids": seen_ids, "names": by_name, "n": len(seen_ids), "pages": pages, "complete": True}
+        if pages >= max_pages:
+            raise ExecutionRefused("pagination_cap", f"{label}: {max_pages}")
+
+
+def verify_batch_subset(all_docs: dict, batch_keys: list, *, doc_name_of_key) -> dict:
+    """每批子集：batch 的 doc_name 集合中每个都必须映射到**唯一**实际 ID；observed 子集数 == n_keys；与累计 owned 并集不重叠。"""
+    want = {doc_name_of_key(k) for k in batch_keys}
+    got = {n: all_docs["names"].get(n) for n in want}
+    missing = sorted(n for n, i in got.items() if i is None)
+    if missing:
+        raise ExecutionRefused("batch_docs_missing", f"{len(missing)} of {len(want)}")
+    ids = {i for i in got.values()}
+    if len(ids) != len(want):
+        raise ExecutionRefused("batch_doc_id_collision", "two batch docs map to one ID")
+    return {"n_keys": len(batch_keys), "n_docs": len(ids), "ids": sorted(ids)}
+
+
+def prove_one_chunk(doc_item, list_chunks_page, *, expected_content_sha256: str, content_of, id_of=None, max_pages: int = MAX_PAGES) -> dict:
+    """一评一 chunk：枚举该 doc 的实际 chunk ID（分页至短页）；要求恰 1 个 chunk 且 content sha == 计划 content_sha256。
+    id_of：chunk → id（缺省 dict 取 ['id']；SDK Chunk 对象传 attrgetter('id')）。"""
+    id_of = id_of or (lambda c: c["id"])
+    seen = {}
+    pages = 0
+    while True:
+        items = list_chunks_page(doc_item, page=pages + 1, page_size=CHUNK_PAGE_SIZE)
+        pages += 1
+        for c in items:
+            seen[str(id_of(c))] = c
+        if len(items) < CHUNK_PAGE_SIZE:
+            break
+        if pages >= max_pages:
+            raise ExecutionRefused("pagination_cap", "chunks")
+    if len(seen) != 1:
+        raise ExecutionRefused("chunk_count_mismatch", f"n_chunks={len(seen)} (expect 1)")
+    c = next(iter(seen.values()))
+    got = hashlib.sha256(content_of(c).encode("utf-8")).hexdigest()
+    if got != expected_content_sha256:
+        raise ExecutionRefused("chunk_content_sha_mismatch", f"{got[:12]} != {expected_content_sha256[:12]}")
+    return {"chunk_id": next(iter(seen)), "content_sha256": got, "pages": pages}
+
+
+def run_state(doc) -> tuple[str, str]:
+    """RF doc 解析状态（live m4_build_index 既有语义）：run=='DONE' 或 progress>=1.0 → done；run∈{FAIL,CANCEL} → failed；其它 → pending。
+    服务端实际 run 取值**未验证**（待未来 <=3 探针）；原始值随 receipt 记录。"""
+    run = str(getattr(doc, "run", "") or "").upper()
+    try:
+        prog = float(getattr(doc, "progress", 0) or 0)
+    except (TypeError, ValueError):
+        prog = 0.0
+    if run == "DONE" or prog >= 1.0:
+        return "done", run
+    if run in ("FAIL", "CANCEL"):
+        return "failed", run
+    return "pending", run
+
+
+class MutationGate:
+    """每个 mutation RPC 调用前：精确 grant 动作 + 真实时钟 expiry。now_fn 缺省 = 系统 UTC（生产）；测试可注入时钟（仅经构造参数；生产 CLI 不暴露）。"""
+
+    def __init__(self, grant, trust, plan_state: dict, now_fn=None):
+        if grant is None or trust is None:
+            raise ExecutionRefused("gate_untrusted", "MutationGate needs the grant record and the anchored trust view (no None)")
+        self.grant, self.trust, self.plan_state, self.now_fn = grant, trust, plan_state, now_fn
+        self.log = []
+
+    def allow(self, action: str) -> datetime:
+        cur = _utcnow(self.now_fn() if self.now_fn else None)
+        require_grant_for_plan(self.grant, self.trust, plan_state=self.plan_state, action=action, now=cur)   # 过期/动作不符 → ExecutionRefused（经 MetadataRefused）
+        self.log.append({"action": action, "at": cur.isoformat()})
+        return cur
+
+    def readonly(self, action: str = "poll") -> datetime:
+        """过期后仍可轮询/读记录结果（不 mutation）；只记录时间，不核 expiry。"""
+        cur = _utcnow(self.now_fn() if self.now_fn else None)
+        self.log.append({"action": action, "at": cur.isoformat(), "readonly": True})
+        return cur
+
+
+# ======================================================================================
+# IC6：post-GET 发布授权（payload 摘要；auth envelope 排除；无自引用环）
+# ======================================================================================
+def release_payload(*, corpus_version: str, index_version: str, dw_parent: dict, dataset_id: str, doc_map: dict, chunk_map: dict, metadata_binding: dict, source_binding: dict) -> dict:
+    """不可变 release PAYLOAD：实际 dataset/doc/chunk ID + metadata/source binding + parent/CV/IV。**不含**任何 auth 字段（避免 hash 环）。"""
+    if not (HEX64.fullmatch(corpus_version) and HEX64.fullmatch(index_version)):
+        raise ExecutionRefused("release_invalid", "cv/iv")
+    if not dataset_id:
+        raise ExecutionRefused("release_invalid", "dataset_id missing (actual ID required)")
+    if not doc_map or not chunk_map or set(doc_map) != set(chunk_map):
+        raise ExecutionRefused("release_invalid", "doc/chunk maps must be non-empty with the same keys")
+    if any(not v for v in doc_map.values()) or any(not v for v in chunk_map.values()):
+        raise ExecutionRefused("release_invalid", "every review needs an actual doc_id and chunk_id")
+    return {"rule": RELEASE_PAYLOAD_RULE, "corpus_version": corpus_version, "index_version": index_version, "dw_parent": dict(sorted(dw_parent.items())),
+            "dataset_id": str(dataset_id), "docs": {k: str(v) for k, v in sorted(doc_map.items())}, "chunks": {k: str(v) for k, v in sorted(chunk_map.items())},
+            "metadata_binding": dict(sorted(metadata_binding.items())), "source_binding": dict(sorted(source_binding.items()))}
+
+
+def release_payload_digest(payload: dict) -> str:
+    return digest({k: v for k, v in payload.items() if k not in AUTH_ENVELOPE_FIELDS})
+
+
+def reconstruct_release_payload(manifest: dict, binding: dict | None) -> dict:
+    """读者侧：从版本目录的 manifest + binding **重建** payload（docs/chunks/dataset/metadata/source/parent/CV/IV）。
+    binding 缺失 → binding_required；任何被替换的 dataset/binding 内容都会改变 payload 摘要 → 与 root 批准值不符。"""
+    if not isinstance(binding, dict) or not binding:
+        raise ExecutionRefused("binding_required", "release needs the binding manifest (actual IDs)")
+    cv = manifest.get("corpus_version", binding.get("corpus_version")); iv = manifest.get("index_version", binding.get("index_version"))
+    if not (cv and iv):
+        raise ExecutionRefused("release_invalid", "manifest/binding lack corpus_version/index_version")
+    return {"rule": RELEASE_PAYLOAD_RULE, "corpus_version": str(cv), "index_version": str(iv),
+            "dw_parent": dict(sorted((manifest.get("dw_parent") or binding.get("dw_parent") or {}).items())), "dataset_id": str(binding["dataset_id"]),
+            "docs": {str(k): str(v) for k, v in (binding.get("docs") or {}).items()}, "chunks": {str(k): str(v) for k, v in (binding.get("chunks") or {}).items()},
+            "metadata_binding": dict(sorted((binding.get("metadata_binding") or {}).items())), "source_binding": dict(sorted((binding.get("source_binding") or {}).items()))}
+
+
+def verify_release_against_authority(payload: dict, *, authority: dict, trust, binding: dict, pointer: dict, manifest: dict, now: datetime | None = None) -> dict:
+    """post-GET 最终校验：root 批准的 authority（锚定 registry 记录）必须绑定 **payload digest**；binding/pointer/manifest 的 hash 必须与批准 payload 一致；
+    binding 缺失 → 拒绝；dataset/binding 被替换（即使本地 pointer/manifest 自洽）→ payload digest 变 → 拒绝。trust 必填（RegistryTrustView / FixtureTrust）。"""
+    if not isinstance(binding, dict) or not binding:
+        raise ExecutionRefused("binding_required", "release needs the binding manifest (actual IDs)")
+    pd = release_payload_digest(payload)
+    # authority 记录内含 release_payload_sha256（由 root 批准时写入，属于批准内容）
+    if authority.get("release_payload_sha256") != pd:
+        raise ExecutionRefused("release_payload_mismatch", f"payload digest {pd[:12]} not bound by authority")
+    if trust is None:
+        raise ExecutionRefused("trusted_root_required", "release verification needs the anchored trust view")
+    try:
+        trust.approve_authority(authority, now=_utcnow(now))
+    except Exception as e:  # noqa: BLE001
+        if type(e).__name__ in ("TrustRefused", "ProvisioningRefused"):
+            raise ExecutionRefused(e.code, e.detail) from None
+        raise
+    b_digest = digest({k: v for k, v in binding.items() if k not in AUTH_ENVELOPE_FIELDS and k != "binding_sha256"})
+    if binding.get("binding_sha256") != b_digest:
+        raise ExecutionRefused("binding_corrupt", "binding content hash != recorded")
+    if pointer.get("binding_sha256") != b_digest:
+        raise ExecutionRefused("pointer_binding_mismatch", "pointer.binding_sha256 != binding content hash")
+    if binding.get("release_payload_sha256") != pd or manifest.get("release_payload_sha256") != pd:
+        raise ExecutionRefused("binding_payload_mismatch", "binding/manifest must carry the approved payload digest")
+    # binding **内容**必须等于批准 payload 的实际 ID 绑定（不只是携带同一 digest 字段）：docs/chunks/dataset 逐项比对（root replay probe: swapped binding）
+    if str(binding.get("dataset_id")) != payload["dataset_id"] or manifest.get("dataset_id") != payload["dataset_id"]:
+        raise ExecutionRefused("dataset_substituted", "dataset id differs from approved payload")
+    if {str(k): str(v) for k, v in (binding.get("docs") or {}).items()} != payload["docs"] or {str(k): str(v) for k, v in (binding.get("chunks") or {}).items()} != payload["chunks"]:
+        raise ExecutionRefused("binding_payload_mismatch", "binding docs/chunks differ from the approved payload (self-consistent hashes are not approval)")
+    for k in ("metadata_binding", "source_binding"):
+        if binding.get(k) is not None and {str(a): str(b) for a, b in binding[k].items()} != {str(a): str(b) for a, b in payload[k].items()}:
+            raise ExecutionRefused("binding_payload_mismatch", f"binding {k} differs from the approved payload")
+    if pointer.get("manifest_sha256") != manifest.get("manifest_sha256"):
+        raise ExecutionRefused("pointer_manifest_mismatch", "pointer/manifest drift")
+    # 读者侧重放：从 manifest+binding 重建 payload 必须与批准 payload 完全一致（替换 dataset/binding → 摘要变）
+    if release_payload_digest(reconstruct_release_payload(manifest, binding)) != pd:
+        raise ExecutionRefused("release_payload_mismatch", "payload reconstructed from manifest/binding != approved payload")
+    return {"release_payload_sha256": pd, "binding_sha256": b_digest, "verified": True}
+
+
+def release_version(*, index_version: str, release_payload_sha256: str, auth_sha256: str) -> str:
+    """发布版本身份（full64）：{rule, kind=index, index_version, release_payload_sha256, auth_sha256} 的 canonical digest。
+    目录名不进入任何文件 → 无自引用；同 payload+同 authority → 同目录同字节（幂等）；不同 payload 或不同 authority → 不同目录（旧版本保留，绝不覆盖）。"""
+    if not (HEX64.fullmatch(index_version) and HEX64.fullmatch(release_payload_sha256) and HEX64.fullmatch(auth_sha256)):
+        raise ExecutionRefused("release_invalid", "index_version/payload/auth sha must be 64hex")
+    return digest({"rule": "m6-release-version@1", "kind": "index", "index_version": index_version, "release_payload_sha256": release_payload_sha256, "auth_sha256": auth_sha256})
+
+
+def spot_check_keys(all_keys: list, *, seed: str, fraction: float = 0.02, minimum: int = 40) -> list:
+    """确定性抽样（854 post-index 审计的选 key 规则；审计本身是后续独立步骤）：按 sha256(seed|review_key) 升序，n = max(minimum, ceil(fraction·N))。"""
+    import math
+    n = max(int(minimum), int(math.ceil(float(fraction) * len(all_keys))))
+    return sorted(all_keys, key=lambda k: hashlib.sha256((seed + "|" + k).encode("utf-8")).hexdigest())[:n]
+
+
+__all__ = ["EXEC_RULE", "RELEASE_PAYLOAD_RULE", "AUTH_ENVELOPE_FIELDS", "ExecutionRefused", "load_execution_plan", "subplan_digests", "describe_corpus_inputs", "verify_plan_inputs",
+           "load_corpus_records", "select_probe_keys", "probe_batch", "require_grant_for_plan", "build_load_plan", "apply_load", "verify_resume_rows", "build_index_map_plan",
+           "verify_index_map_readback", "apply_index_map", "paginate_unique", "verify_batch_subset", "prove_one_chunk", "run_state", "MutationGate", "release_payload", "release_payload_digest",
+           "reconstruct_release_payload", "verify_release_against_authority", "release_version", "spot_check_keys", "digest", "file_sha256", "PROBE_KEYS_MAX", "PROBE_RULE", "DOC_NAMING"]

@@ -1,0 +1,12 @@
+你是独立DSH审批子Agent，仅审D04 统一指标与清洗契约；未参与执行，不是主root。你不是唯一参与者，不修改执行产物。
+工作目录E:/python/code/MultiAgent。读E:/python/code/MultiAgent/技术文档/CommerceAgent_DSH推进方案_V1.0.md以及docs/implementation/D04/execution_report.json/.md。
+原生身份以root保存的docs/implementation/runtime/D04_flash_review_dispatch.json或D04_pro_review_dispatch.json为准，写真实job/session/tier/provider/model，不猜测、不把原生pro通道名当底层模型名。
+只写docs/implementation/reviews/D04_review.json/.md；临时核验脚本放系统临时目录。两个文件同步当前判定，完整保留历次fail/pass及修正历史。禁止自己修执行产物后通过。
+按本阶段验收逐条独立重算、重跑必要命令；不能只读执行者总结。schema/源数据/业务表原则上只读；D02/D07的写权限拒绝测试只在明确专用验收探针表进行，DDL/重启复查只作用本项目专用测试对象/自有服务，不碰原MySQL/RAGFlow/Dify或业务事实。
+阶段验收：核心指标每项都有可执行定义及真实结果；数量和金额对账成立；口径变化有定量说明；完整月份与评价排序无隐式假设；结合D03粒度/字典确定后通过G1。
+需要核验的具体工作和产物：
+以V1.0第7章业务定义为目标，建立commerce_metrics_v1命名空间的指标注册表与生成文档。DS08旧编号并不等同V1.0：旧M01_delivered_orders是交付订单数，而V1.0 M01是商品销售额；保留legacy_mysql_validation_v0并写显式业务映射，禁止仅按编号对齐或覆盖旧快照。至少覆盖商品金额、有效订单量、客单价、月度金额及可比环比、配送超时、代表订单评分与全记录评分的粒度区别。记录source_tables实际依赖而非null、日期字段、状态、has_items、自然日规则、单位/精度、分子分母、未知类别、缺失及排除规则、可加性、观察月份与data_version。代表评分采用完整确定性排序，核对DS08的review_id并列规则与V1.0/source review_key规则差异，给受影响订单/指标差异，不静默替换。用实际MySQL只读SQL和源文件独立计算建立参照结果；同定义才要求一致，过滤或排序改动则保存差异和理由。修复旧基线source_tables空字段、自引用/重复清单等问题应体现在新版本，旧已批文件留作历史。不得编造成本/库存/曝光/退款指标。
+版本化指标注册表、旧新编号/口径映射、清洗契约、MySQL只读参照SQL/真实结果、差异报告、自动生成指标文档。
+把期望、实际、结果和证据路径分列。关键数值、文件/来源缺失、实际执行与声称不符或必要门禁失败必须fail/blocked；格式和非关键工程改进列non_blocking_findings，不把未执行项写pass。
+JSON至少有item_id=D04,review_id（逐轮递增）,verdict=pass/fail/blocked,reviewer,reviewed_artifact_version,fingerprints,checks,blocking_findings,non_blocking_findings,history。与本轮实际文件hash绑定，文件变更后旧pass不自动沿用。
+最终简短返回判定/记录路径/阻断项，结束回合，不启动下一阶段，不自行宣告整个项目上线。
