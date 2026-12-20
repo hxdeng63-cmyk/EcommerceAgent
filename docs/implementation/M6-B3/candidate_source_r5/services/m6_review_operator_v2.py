@@ -311,12 +311,25 @@ class FileReceiptStore:
         for s, fs in seqs.items():
             p = d / fs[0]; self._digest_check(name, p)
             try:                                   # (source30) 启动校验同时确认正文是 JSON 对象：digest 对得上但正文不是 JSON（外部工具写入 / 编码错误）同样是 unreadable，fail closed
-                ok = isinstance(json.loads(p.read_text(encoding="utf-8")), dict)
+                raw = p.read_bytes()
+                ok = isinstance(json.loads(raw.decode("utf-8"), object_pairs_hook=self._unique_fields), dict)
             except (ValueError, UnicodeDecodeError):
                 ok = False
             if not ok:
                 raise OperatorRefused("receipt_store_unreadable", f"{name}/{p.name}: receipt file is not valid JSON; nothing is adopted from the store")
         return n
+
+    @staticmethod
+    def _unique_fields(pairs):
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ValueError("duplicate receipt key")
+        return fields
+
+    def begin_operation(self) -> None:
+        """Claim the writer before reading receipts or reaching remote callbacks."""
+        self._writer_lock()
+        self.verify_restart()
 
     def _writer_lock(self) -> None:
         if self._lock is not None:
@@ -373,7 +386,7 @@ class FileReceiptStore:
         out = []
         for p in sorted(d.glob("*.json")) if d.is_dir() else []:
             try:
-                out.append(json.loads(p.read_text(encoding="utf-8")))
+                out.append(json.loads(p.read_text(encoding="utf-8"), object_pairs_hook=self._unique_fields))
             except (ValueError, UnicodeDecodeError):      # json.JSONDecodeError is a ValueError
                 # (source28, R4) a receipt file that is not valid UTF-8 JSON fails CLOSED with a controlled public code; the raw parser error (which echoes
                 # positions of the receipt body) is never surfaced and the unreadable file is never skipped — nothing is adopted from the store
@@ -691,6 +704,11 @@ class Operator:
         except Exception as e:  # noqa: BLE001
             raise _refuse(e, where="permit") from None
 
+    def _prepare_receipt_store(self) -> None:
+        begin = getattr(self.A.receipt_store, "begin_operation", None)
+        if begin is not None:
+            begin()
+
     def _persisted_receipt_facts(self) -> dict:
         """已持久化的公开 partial receipt 事实（名称 -> 数量）；只读 store 的 calls/items，不读任何文件内容。"""
         store = self.A.receipt_store
@@ -905,6 +923,7 @@ class Operator:
         n_keys = sum(b["n_keys"] for b in stage_batches)
         gate, creation_plan_sha256 = self._permit(plan_state, permit, action, stage=stage, n_keys=n_keys)
         self.A.require("writer_exec", "reader_exec", "receipt_store")
+        self._prepare_receipt_store()
         writer_exec, reader_exec = self.A.metadata_executors(creation_plan_sha256)
         try:
             lp = EXEC.build_load_plan(plan_state["plan"], stage_batches, records_by_key, stage=stage, batch0_keys=batches[0]["keys"] if batches else None)
@@ -952,6 +971,8 @@ class Operator:
             raise OperatorRefused("owned_partial_probe_docs_mismatch", f"the owned dataset must hold exactly the three owned documents (listed {len(docs['ids'])})")
         for d in owned:
             k = d["review_key"]; doc_obj = docs["ids"][d["doc_id"]]
+            if rf.doc_name(doc_obj) != d["name"] or EXEC.run_state(doc_obj)[0] != "done":
+                raise OperatorRefused("owned_partial_probe_docs_mismatch", f"…{k[-6:]}: name or completed state differs")
             if k in want and want[k].get("content_sha256") != d["content_sha256"]:
                 raise OperatorRefused("owned_partial_probe_chunk_mismatch", f"…{k[-6:]}: planned entry content sha != root owned document")
             proof = EXEC.prove_one_chunk(doc_obj, lambda doc, page, page_size: rf.list_chunks(doc, page=page, page_size=page_size),
@@ -985,13 +1006,36 @@ class Operator:
             raise OperatorRefused("created_receipt_conflict", "a current dataset_created receipt coexists with an authenticated resumed continuation (created_this_attempt=false); a fabricated create event can neither replace nor pollute the resume eligibility")
         ds_receipts = created_cur + resumed_cur
         ds_receipts.sort(key=lambda r: r.get("recorded_at") or "")
+        create_request = {"name": ds_name, "embedding_model": plan["index_identity"]["embedding_model"], "chunk_method": "naive", "permission": "me",
+                          "parser_config": EXEC.scoped_parser_config(plan), "wire_contract": EXEC.rf_create_wire_contract(plan)}
+        create_sha = EXEC.digest(create_request)
+        create_intents = self._current_receipts(plan_state, "dataset_create_intent")
+        create_results = self._current_receipts(plan_state, "dataset_create_accepted")
+        accepted = None
+        create_unknown = False
+        if create_intents or create_results:
+            if len(create_intents) != 1 or create_intents[0].get("request") != create_request or create_intents[0].get("request_sha256") != create_sha:
+                raise OperatorRefused("dataset_create_intent_mismatch", "the durable create reservation differs from this exact request; no create or adoption is allowed")
+            if not create_results:
+                create_unknown = True
+            elif len(create_results) != 1 or create_results[0].get("request_sha256") != create_sha or create_results[0].get("name") != ds_name or not create_results[0].get("dataset_id"):
+                raise OperatorRefused("dataset_create_result_mismatch", "the accepted create response is missing, duplicated or inconsistent with its reservation")
+            else:
+                accepted = create_results[0]
         datasets = EXEC.paginate_unique(lambda page, page_size: rf.list_datasets(page=page, page_size=EXEC.DOC_PAGE_SIZE), page_size=EXEC.DOC_PAGE_SIZE,
                                         id_of=rf.ds_id, name_of=rf.ds_name, sort_key=rf.ds_id, label="datasets")
+        if create_unknown:
+            code = "foreign_existing_dataset" if ds_name in datasets["names"] else "dataset_create_outcome_unknown"
+            raise OperatorRefused(code, "a reserved dataset create has no confirmed response; neither an empty listing nor a matching name proves absence or ownership")
         ds = None; created = None; resumed_v2 = None
         if ds_name in datasets["names"]:
             ds_id = datasets["names"][ds_name]
+            if accepted is not None and accepted["dataset_id"] != ds_id:
+                raise OperatorRefused("dataset_create_result_mismatch", "listed dataset id differs from the accepted create response; never adopt by name")
             if v3 is not None:
                 pass                                                           # typed @3 path: live verification happens after the readback (even with allowlisted origin receipts)
+            elif accepted is not None and not ds_receipts:
+                pass                                                           # exact accepted response ID permits fresh-create readback; a name alone never does
             elif not ds_receipts or ds_receipts[-1].get("dataset_id") != ds_id:
                 # (revision18, ROOT-R17) authenticated cross-plan resume: ONLY when the approved record carries the typed v2 pair, the v2 doc binds THIS exact
                 # dataset id, and there is no current owned receipt. Never adopt by name; never create a replacement; verify the live object first.
@@ -1028,11 +1072,16 @@ class Operator:
                 raise OperatorRefused("owned_partial_probe_dataset_missing", "root ownership doc binds an existing dataset but it is not listed; never create a replacement")
             if ds_receipts:
                 raise OperatorRefused("owned_dataset_missing", "owned receipt exists but the dataset is not listed")
+            if accepted is not None:
+                raise OperatorRefused("dataset_create_outcome_unknown", "the accepted dataset is not currently visible; never create a replacement")
             gate.allow("create_dataset")
-            created = rf.create_dataset(name=ds_name, embedding_model=plan["index_identity"]["embedding_model"], chunk_method="naive", permission="me",
-                                        parser_config=EXEC.scoped_parser_config(plan), wire_contract=EXEC.rf_create_wire_contract(plan))
+            self._receipt(plan_state, "dataset_create_intent", {"request": create_request, "request_sha256": create_sha, "outcome": "unknown"})
+            gate.allow("create_dataset")
+            created = rf.create_dataset(**create_request)
             if rf.ds_name(created) != ds_name or not rf.ds_id(created):
                 raise OperatorRefused("dataset_create_mismatch", "created dataset name/id not echoed")
+            accepted = {"dataset_id": rf.ds_id(created), "name": ds_name, "request_sha256": create_sha}
+            self._receipt(plan_state, "dataset_create_accepted", accepted)
         # readback：恰一个同名 dataset，ID 一致；embedding 与计划一致
         again = EXEC.paginate_unique(lambda page, page_size: rf.list_datasets(page=page, page_size=EXEC.DOC_PAGE_SIZE), page_size=EXEC.DOC_PAGE_SIZE,
                                      id_of=rf.ds_id, name_of=rf.ds_name, sort_key=rf.ds_id, label="datasets.readback")
@@ -1040,6 +1089,8 @@ class Operator:
             raise OperatorRefused("dataset_readback_mismatch", "planned dataset name must appear exactly once")
         ds_obj = again["ids"][again["names"][ds_name]]
         ds_id = rf.ds_id(ds_obj)
+        if accepted is not None and accepted["dataset_id"] != ds_id:
+            raise OperatorRefused("dataset_create_result_mismatch", "readback dataset id differs from the accepted create response")
         if ds is not None and rf.ds_id(ds) != ds_id:
             raise OperatorRefused("dataset_readback_mismatch", "dataset id changed between enumeration and readback")
         emb = rf.ds_embedding(ds_obj)
@@ -1074,6 +1125,36 @@ class Operator:
             ds_receipts = ds_receipts + [self._verify_owned_three_resume(plan_state, gate, rf, ds, ds_id, ds_name, v3, permit, want)]
         return ds, ds_id
 
+    def _verify_owned_chunk_readback(self, rf, ds, entries, chunked, *, docs):
+        """Re-read owned content before consuming cached completion facts; this issues no mutation or new authority."""
+        try:
+            ds_id = rf.ds_id(ds)
+            seen_docs, seen_chunks = set(), set()
+            for k, entry in sorted(entries.items()):
+                rec = chunked.get(k) or {}
+                doc_id, chunk_id = rec.get("doc_id"), rec.get("chunk_id")
+                if not doc_id or not chunk_id or doc_id in seen_docs or chunk_id in seen_chunks or rec.get("dataset_id") != ds_id:
+                    raise OperatorRefused("chunk_ownership_mismatch", "completed receipts have missing, duplicate or mismatched physical identities")
+                seen_docs.add(doc_id); seen_chunks.add(chunk_id)
+                if any(rec.get(f) != entry.get(f) for f in ("content_sha256", "header_sha256", "body_sha256")):
+                    raise OperatorRefused("chunk_ownership_mismatch", "completed receipt digests differ from the planned entry")
+                item = docs["ids"].get(doc_id)
+                # RfPort scopes this enumeration to the exact dataset handle. Some supported document shapes omit dataset_id; an explicit conflicting ID still refuses.
+                if item is None or rf.doc_name(item) != doc_display_name(k) or str(getattr(item, "dataset_id", ds_id)) != ds_id:
+                    raise OperatorRefused("chunk_ownership_mismatch", "the current document id, name or dataset differs from its owned receipt")
+                if EXEC.run_state(item)[0] != "done":
+                    raise OperatorRefused("parse_failed", "a previously completed document has an inconsistent current state")
+                proof = EXEC.prove_one_chunk(item, lambda doc, page, page_size: rf.list_chunks(doc, page=page, page_size=page_size),
+                                             expected_content_sha256=entry["content_sha256"], content_of=rf.chunk_content, id_of=rf.chunk_id)
+                if proof["chunk_id"] != chunk_id:
+                    raise OperatorRefused("chunk_ownership_mismatch", "the current chunk id differs from its owned receipt")
+        except OperatorRefused:
+            raise
+        except EXEC.ExecutionRefused as e:
+            raise _refuse(e, where="chunk_readback") from None
+        except Exception as e:  # noqa: BLE001 — never expose remote content or adapter exception text
+            raise OperatorRefused("chunk_readback_failed", type(e).__name__) from None
+
 
     def index(self, *, plan_state: dict, permit, stage: str, batches: list, records_by_key: dict, window: dict | None = None) -> dict:
         """IC4：RF 编排（dataset 预检 → create → upload → parse → 轮询 → 一评一 chunk 证明 → 批子集/累计 → index map），每个 mutation 前 gate。
@@ -1092,6 +1173,7 @@ class Operator:
             if a not in (permit.get("allowed_actions") or []):
                 raise OperatorRefused("permit_action_forbidden", f"index needs action {a}")
         self.A.require("rf", "writer_exec", "reader_exec", "receipt_store")
+        self._prepare_receipt_store()
         writer_exec, reader_exec = self.A.metadata_executors(creation_plan_sha256)
         rf = self.A.rf
         want = {e["review_key"]: e for b in stage_batches for e in b["entries"]}
@@ -1117,27 +1199,32 @@ class Operator:
             foreign = [i for i in docs["ids"] if i not in owned_ids]
             if foreign:
                 raise OperatorRefused("foreign_existing_document", f"{len(foreign)} documents in the owned dataset have no upload receipt; never adopted")
+            self._verify_owned_chunk_readback(rf, ds, {k: want[k] for k in want.keys() & chunked.keys()}, chunked, docs=docs)
             # 3) 上传缺失文档（每次 RPC 前 gate；display_name = m6r_<key>.txt；返回对象 .name 对比记录）
             todo_upload = [k for k in sorted(want) if k not in uploaded]
+            self._require_known_uploads(plan_state, todo_upload)
             for i in range(0, len(todo_upload), EXEC.UPLOAD_DOCS_PER_CALL):
                 group = todo_upload[i:i + EXEC.UPLOAD_DOCS_PER_CALL]
-                gate.allow("upload")
-                items = [{"display_name": doc_display_name(k), "blob": doc_bytes(want[k], records_by_key[k])} for k in group]
-                returned = rf.upload(ds, items)
-                if len(returned) != len(group):
-                    raise OperatorRefused("upload_count_mismatch", f"{len(returned)} != {len(group)}")
-                for k, d in zip(group, returned):
-                    rid, rname = rf.doc_id(d), rf.doc_name(d)
-                    if not rid or rid in owned_ids or rid in docs["ids"]:
-                        raise OperatorRefused("upload_id_invalid", f"…{k[-6:]}")
-                    owned_ids.add(rid)
-                    rec = {"review_key": k, "doc_id": rid, "display_name": doc_display_name(k), "returned_name": rname, "name_differs": rname != doc_display_name(k),
-                           "content_sha256": want[k]["content_sha256"], "content_bytes": want[k]["content_bytes"]}
-                    uploaded[k] = rec; self._receipt(plan_state, "doc_uploaded", rec)
+                returned = self._upload_group(plan_state, gate, rf, ds, group, want, records_by_key, owned_ids | set(docs["ids"]))
+                for k, rec in returned.items():
+                    owned_ids.add(rec["doc_id"])
+                    uploaded[k] = rec
+                    self._receipt(plan_state, "doc_uploaded", rec)
             # 4) 解析（每次 RPC 前 gate）
-            todo_parse = [k for k in sorted(uploaded) if k not in parsed and k not in chunked]
+            intended = {r["review_key"] for r in self._current_receipts(plan_state, "doc_parse_intent")}
+            for k in sorted(uploaded.keys() - parsed - chunked.keys()):
+                if uploaded[k]["doc_id"] in docs["ids"]:
+                    state, raw = EXEC.run_state(docs["ids"][uploaded[k]["doc_id"]])
+                    if state in ("failed", "conflict"):
+                        raise OperatorRefused("parse_failed", f"…{k[-6:]}: {raw} on resume")
+                    if state != "pending" or raw not in ("UNSTART", "", "0"):
+                        intended.add(k)
+            todo_parse = [k for k in sorted(uploaded) if k not in parsed and k not in chunked and k not in intended]
             for i in range(0, len(todo_parse), EXEC.PARSE_DOCS_PER_CALL):
                 group = todo_parse[i:i + EXEC.PARSE_DOCS_PER_CALL]
+                gate.allow("parse")
+                for k in group:
+                    self._receipt(plan_state, "doc_parse_intent", {"review_key": k, "doc_id": uploaded[k]["doc_id"], "stage": stage, "status": "intent"})
                 gate.allow("parse")
                 rf.async_parse(ds, [uploaded[k]["doc_id"] for k in group])
                 for k in group:
@@ -1162,7 +1249,7 @@ class Operator:
                         rec = {"review_key": k, "doc_id": uploaded[k]["doc_id"], "chunk_id": proof["chunk_id"], "dataset_id": rf.ds_id(ds), "content_sha256": proof["content_sha256"],
                                "header_sha256": want[k]["header_sha256"], "body_sha256": want[k]["body_sha256"], "run_raw": raw, "chunk_pages": proof["pages"]}
                         chunked[k] = rec; self._receipt(plan_state, "doc_chunked", rec)
-                    elif st == "failed":
+                    elif st in ("failed", "conflict"):
                         failed.append(k); self._receipt(plan_state, "doc_parse_failed", {"review_key": k, "doc_id": uploaded[k]["doc_id"], "run_raw": raw})
                     else:
                         still.append(k)
@@ -1183,6 +1270,7 @@ class Operator:
                 subsets.append({"batch_index": b["batch_index"], **s})
             if docs["n"] != len(uploaded) or len(uploaded) != len(chunked):
                 raise OperatorRefused("cumulative_count_mismatch", f"docs={docs['n']} uploaded={len(uploaded)} chunked={len(chunked)}")
+            self._verify_owned_chunk_readback(rf, ds, want, chunked, docs=docs)
             # 7) index map（幂等 + 有界子批 ≤ 2000 keys/rows + 逐 key 回读；每个子批 mutation 前 gate；full 阶段再核整体 COUNT/DISTINCT == n）
             rows = [{"review_key": k, "order_id": want[k]["order_id"], "doc_id": chunked[k]["doc_id"], "chunk_id": chunked[k]["chunk_id"], "dataset_id": rf.ds_id(ds)} for k in sorted(want)]
             mp = EXEC.build_index_map_plan(plan, rows)
@@ -1222,6 +1310,43 @@ class Operator:
             raise OperatorRefused(code, det) from None
 
     # ---------------------------------------------------------------- window stage（source30, R2 第 5–7 页）
+    def _require_known_uploads(self, plan_state: dict, keys: list) -> None:
+        intents = self._current_receipts(plan_state, "doc_upload_intent")
+        pending = {key for receipt in intents for key in receipt["keys"]}
+        if pending.intersection(keys):
+            raise OperatorRefused("upload_outcome_unknown", "a prior upload could still be present; incomplete visibility cannot authorize resending")
+
+    def _upload_group(self, plan_state, gate, rf, ds, keys, entries, records, existing_ids, *, attempt=None):
+        items = [{"display_name": doc_display_name(k), "blob": doc_bytes(entries[k], records[k])} for k in keys]
+        intent = {
+            "dataset_id": rf.ds_id(ds), "keys": list(keys), "attempt": attempt,
+            "content_sha256": {k: entries[k]["content_sha256"] for k in keys},
+        }
+        gate.allow("upload")
+        self._receipt(plan_state, "doc_upload_intent", {**intent, "request_sha256": EXEC.digest(intent)})
+        gate.allow("upload")
+        returned = rf.upload(ds, items)
+        if len(returned) != len(keys):
+            raise OperatorRefused("upload_count_mismatch", f"{len(returned)} != {len(keys)}")
+        by_name, returned_ids = {}, set()
+        for doc in returned:
+            doc_id, name = rf.doc_id(doc), rf.doc_name(doc)
+            if not doc_id or doc_id in returned_ids or doc_id in existing_ids or not name or name in by_name:
+                raise OperatorRefused("upload_id_invalid", "upload returned duplicate or conflicting document IDs or display names")
+            returned_ids.add(doc_id)
+            by_name[name] = doc_id
+        if set(by_name) != {doc_display_name(k) for k in keys}:
+            raise OperatorRefused("upload_response_unverified", "returned document names differ from the requested group")
+        receipts = {}
+        for key in keys:
+            name = doc_display_name(key)
+            receipts[key] = {
+                "review_key": key, "doc_id": by_name[name], "display_name": name, "returned_name": name,
+                "name_differs": False, "content_sha256": entries[key]["content_sha256"],
+                "content_bytes": entries[key]["content_bytes"], "association": "display_name_exact", "attempt": attempt,
+            }
+        return receipts
+
     def _window_proven_keys(self, plan_state: dict, batches: list) -> dict:
         """(source30) 累计归属集合（与"当前准许窗口"分开）：{window_id: {review_key}} —— 来自 CURRENT 身份、身份一致、verified 的 **window 阶段** index_map_loaded
         回执的 keys。每条回执的 keys 必须自洽（n_rows / keys_sha256）且是所属窗口键集的子集（越窗 → window_receipt_out_of_window）。只读回执，不读 DB。"""
@@ -1235,13 +1360,15 @@ class Operator:
             if wid not in out:
                 raise OperatorRefused("window_receipt_unknown", f"window-stage receipt names window {wid!r} which is not in the plan")
             keys = m.get("keys")
-            if not isinstance(keys, list) or not keys or len(keys) != int(m.get("n_rows") or -1) or EXEC.digest(sorted(keys)) != m.get("keys_sha256"):
+            if not isinstance(keys, list) or not keys or not all(isinstance(key, str) for key in keys) or len(keys) != len(set(keys)) or type(m.get("n_rows")) is not int or len(keys) != m["n_rows"] or EXEC.digest(sorted(keys)) != m.get("keys_sha256"):
                 raise OperatorRefused("window_receipt_invalid", f"window {wid}: receipt keys / n_rows / keys_sha256 are inconsistent")
             if not set(keys) <= wkeys[wid]:
                 raise OperatorRefused("window_receipt_out_of_window", f"window {wid}: receipt carries keys outside the window")
             if m.get("status") not in ("loaded_unpublished", "resumed_verified") or m.get("verified") is not True or m.get("count") != len(keys) or m.get("distinct") != len(keys):
                 raise OperatorRefused("window_receipt_invalid", f"window {wid}: receipt is not a verified complete-and-unique readback")
-            out[wid] |= set(keys)
+            if out[wid].intersection(keys):
+                raise OperatorRefused("window_receipt_invalid", f"window {wid}: successful slice receipts overlap")
+            out[wid].update(keys)
         return out
 
     @staticmethod
@@ -1294,6 +1421,15 @@ class Operator:
             # (R2 第 5 页"窗口执行") a re-run of the same window only handles gaps confirmed by reconciliation: a slice whose every key is already proven has no gap —
             # nothing is re-uploaded, re-parsed or re-mapped (no second receipt for the same keys)
             raise OperatorRefused("window_already_complete", f"window {sl['window_id']} (offset {sl['offset']}, {sl['n_keys']} keys) is already fully proven; a re-run only handles reconciled gaps")
+        remaining = [key for key in self._window_slice(plan, batches, sl["window_id"])["keys"] if key not in proven[sl["window_id"]]]
+        prefix = int(sl["spec"]["n_keys"]) - len(remaining)
+        if sl["offset"] != int(sl["spec"]["offset"]) + prefix:
+            raise OperatorRefused("window_slice_not_contiguous", "a slice must start at the first unproven key of its window")
+        opened_in_window = [o for o in opened if o.get("window_id") == sl["window_id"]]
+        if len(opened_in_window) >= permit["scope_window_max_attempts"]:
+            raise OperatorRefused("window_attempt_budget_exhausted", "changing the slice does not reset the window attempt budget")
+        if any(max(sl["offset"], o["offset"]) < min(sl["offset"] + sl["n_keys"], o["offset"] + o["n_keys"]) and o not in same for o in opened_in_window):
+            raise OperatorRefused("window_slice_overlap", "the slice overlaps an earlier attempt with different bounds")
         attempt = 1 + len(same)
         if int(permit.get("scope_window_attempt", -1)) != attempt:
             raise OperatorRefused("window_attempt_mismatch", f"permit attempt {permit.get('scope_window_attempt')} != expected {attempt} (1 + {len(same)} opened attempt(s) for this slice)")
@@ -1322,6 +1458,8 @@ class Operator:
                 raise OperatorRefused("permit_action_forbidden", f"window index needs action {a}")
         gate, _ = self._permit(plan_state, permit, "create_dataset", stage="window", n_keys=sl["n_keys"])   # scope gate BEFORE adapters: window scope only, cap == slice
         self.A.require("rf", "writer_exec", "reader_exec", "receipt_store")
+        self._prepare_receipt_store()
+        sl = self._window_control(plan_state, permit, batches, window)
         if self.A.preflight_profiles is not None:
             try:
                 gate.allow("create_dataset")
@@ -1348,8 +1486,9 @@ class Operator:
             uploaded = {r["review_key"]: r for r in self._receipts(plan_state, "doc_uploaded")}
             parsed = {r["review_key"] for r in self._receipts(plan_state, "doc_parse_requested")}
             chunked = {r["review_key"]: r for r in self._receipts(plan_state, "doc_chunked")}
-            failed_prev = {r["review_key"]: r for r in self._receipts(plan_state, "doc_parse_failed")}
-            retried = {r["review_key"] for r in self._receipts(plan_state, "doc_parse_retried")}
+            prior_intents = self._receipts(plan_state, "doc_parse_intent")
+            reserved = {r["review_key"] for r in prior_intents if r.get("reason") == "confirmed_recoverable_parse_failure"}
+            reserved.update(r["review_key"] for r in self._receipts(plan_state, "doc_parse_retried"))
 
             def _enumerate():
                 return EXEC.paginate_unique(lambda page, page_size: rf.list_documents(ds, page=page, page_size=EXEC.DOC_PAGE_SIZE), page_size=EXEC.DOC_PAGE_SIZE,
@@ -1385,29 +1524,7 @@ class Operator:
                 self._receipt(plan_state, "doc_uploaded", rec)
                 self._receipt(plan_state, "doc_chunked", crec)
                 self._receipt(plan_state, "quarantined_document", {"review_key": k, "doc_id": i, "display_name": name, "action": "adopted_content_proven", "chunk_id": proven["chunk_id"], "content_sha256": proven["content_sha256"], **base})
-            # upload the missing documents of THIS slice: returned objects are associated by display_name (set equality + uniqueness), never by response order
-            todo_upload = [k for k in sl["keys"] if k not in uploaded]
-            for i in range(0, len(todo_upload), EXEC.UPLOAD_DOCS_PER_CALL):
-                group = todo_upload[i:i + EXEC.UPLOAD_DOCS_PER_CALL]
-                _tick(); gate.allow("upload")
-                items = [{"display_name": doc_display_name(k), "blob": doc_bytes(want[k], records_by_key[k])} for k in group]
-                returned = rf.upload(ds, items)
-                if len(returned) != len(group):
-                    raise OperatorRefused("upload_count_mismatch", f"{len(returned)} != {len(group)}")
-                by_name = {}
-                for d in returned:
-                    rid, rname = rf.doc_id(d), rf.doc_name(d)
-                    if not rid or rid in owned_ids or rid in docs["ids"] or not rname or rname in by_name:
-                        raise OperatorRefused("upload_id_invalid", "a returned object has no unique new id / unique display name")
-                    by_name[rname] = rid
-                names = {doc_display_name(k) for k in group}
-                if set(by_name) != names:
-                    raise OperatorRefused("upload_response_unverified", f"returned display names {sorted(by_name)[:3]}… != requested group ({len(names - set(by_name))} missing, {len(set(by_name) - names)} unexpected); never associated by response order")
-                for k in group:
-                    rid = by_name[doc_display_name(k)]; owned_ids.add(rid)
-                    rec = {"review_key": k, "doc_id": rid, "display_name": doc_display_name(k), "returned_name": doc_display_name(k), "name_differs": False, "content_sha256": want[k]["content_sha256"],
-                           "content_bytes": want[k]["content_bytes"], "association": "display_name_exact", "attempt": sl["attempt"]}
-                    uploaded[k] = rec; state["n_uploaded"] += 1; self._receipt(plan_state, "doc_uploaded", rec)
+            self._verify_owned_chunk_readback(rf, ds, {k: want[k] for k in want.keys() & chunked.keys()}, chunked, docs=docs)
             # parse (source32, W-PARSE-02): a parse request is an INTENT whose outcome is unknown until the remote confirms it. Before any re-request the remote
             # run state of every uploaded-but-unconfirmed document of THIS slice is read (read-only; the enumeration above already lists it): a document requested
             # by an earlier attempt (intent or confirmation receipt of another attempt) is NEVER re-requested — RUNNING / WAITING / unknown / DONE -> bounded
@@ -1415,49 +1532,72 @@ class Operator:
             # re-parse budget (doc_parse_retried); CANCEL is never re-submitted. Only a document with no request of any attempt behind it is submitted normally
             # (fresh upload of this attempt, or an idle UNSTART document of an earlier attempt with no intent). The intent receipt is written BEFORE the POST,
             # the confirmation AFTER it returns: a timeout / crash in between leaves an unknown outcome, never a silent re-request.
-            intents_prev = {r["review_key"] for r in self._receipts(plan_state, "doc_parse_intent")}
-            todo_parse, await_remote, failed_recorded = [], [], set()
+            intents_prev = {r["review_key"] for r in prior_intents}
+            todo_parse, await_remote, failed_recorded, retry, blocked = [], [], set(), [], set()
             for k in sl["keys"]:
-                if k not in uploaded or k in parsed or k in chunked:
+                if k not in uploaded:
                     continue
                 rec = uploaded[k]
-                if k not in intents_prev and rec.get("attempt") == sl["attempt"]:
-                    todo_parse.append(k)                                      # fresh upload of THIS attempt: the normal path
+                if k in chunked:
+                    item = docs["ids"].get(rec["doc_id"])
+                    if item is None or EXEC.run_state(item)[0] != "done":
+                        raise OperatorRefused("parse_failed", f"…{k[-6:]}: a previously completed document has an inconsistent current state")
                     continue
                 item = docs["ids"].get(rec["doc_id"])
-                st, raw = EXEC.run_state(item) if item is not None else ("unknown", "missing")
-                if st == "failed":
-                    failed_recorded.add(k)                                   # confirmed remote failure of an earlier attempt: recorded now, budgeted below
-                    failed_prev[k] = {"review_key": k, "run_raw": raw}
+                if item is None:
+                    raise OperatorRefused("doc_missing_after_upload", f"…{k[-6:]}")
+                st, raw = EXEC.run_state(item)
+                if st in ("failed", "conflict"):
+                    failed_recorded.add(k)
                     self._receipt(plan_state, "doc_parse_failed", {"review_key": k, "doc_id": rec["doc_id"], "run_raw": raw, "attempt": sl["attempt"], "observed": "before_any_parse_request_of_this_attempt"})
-                elif st == "pending" and raw in ("UNSTART", "", "0") and k not in intents_prev:
-                    todo_parse.append(k)                                      # idle document an earlier attempt uploaded without ever requesting its parse (no intent receipt of any attempt)
-                else:
-                    await_remote.append((k, raw))                              # RUNNING / WAITING / DONE / unknown: never re-requested
+                    progress = EXEC.parse_progress(item)
+                    if st == "failed" and raw == "FAIL" and progress is not None and progress < 1 and budget and k not in reserved and (k in parsed or k in intents_prev):
+                        retry.append(k)
+                    else:
+                        blocked.add(k)
+                elif st == "pending" and raw in ("UNSTART", "", "0") and k not in parsed and k not in intents_prev:
+                    todo_parse.append(k)
+                elif k not in parsed:
+                    await_remote.append((k, raw))
                     self._receipt(plan_state, "doc_parse_intent", {"review_key": k, "doc_id": rec["doc_id"], "attempt": sl["attempt"], "status": "awaiting_remote", "outcome": "unknown",
                                                                     "remote_run": raw, "action": "no_resubmit_bounded_readonly_wait", "requested_by_attempt": rec.get("attempt")})
-            # budget = re-parse requests PER DOCUMENT allowed by this permit (0 = none; the plan / AUTH cap it at WINDOW_REPARSE_BUDGET_MAX): every confirmed-FAIL
-            # document of the slice may be requested once here (the key enters `retried` with its request), never a second time in this attempt
-            retry = [k for k in sl["keys"] if k in uploaded and k in failed_prev and k not in chunked and k not in retried and str(failed_prev[k].get("run_raw") or "").upper() == "FAIL"] if budget else []
+            if blocked:
+                raise OperatorRefused("parse_failed", f"{len(blocked)} docs have failed, cancelled or conflicting states; no new parse request sent")
+            # upload the missing documents of THIS slice: returned objects are associated by display_name (set equality + uniqueness), never by response order
+            todo_upload = [k for k in sl["keys"] if k not in uploaded]
+            self._require_known_uploads(plan_state, todo_upload)
+            for i in range(0, len(todo_upload), EXEC.UPLOAD_DOCS_PER_CALL):
+                group = todo_upload[i:i + EXEC.UPLOAD_DOCS_PER_CALL]
+                _tick()
+                returned = self._upload_group(plan_state, gate, rf, ds, group, want, records_by_key, owned_ids | set(docs["ids"]), attempt=sl["attempt"])
+                for k, rec in returned.items():
+                    todo_parse.append(k)
+                    owned_ids.add(rec["doc_id"])
+                    uploaded[k] = rec
+                    state["n_uploaded"] += 1
+                    self._receipt(plan_state, "doc_uploaded", rec)
             for i in range(0, len(todo_parse), EXEC.PARSE_DOCS_PER_CALL):
                 group = todo_parse[i:i + EXEC.PARSE_DOCS_PER_CALL]
                 _tick(); gate.allow("parse")
                 for k in group:                                               # intent BEFORE the request: a crash / timeout after this line leaves an unknown outcome
                     self._receipt(plan_state, "doc_parse_intent", {"review_key": k, "doc_id": uploaded[k]["doc_id"], "attempt": sl["attempt"], "status": "intent", "outcome": "unknown", "action": "async_parse"})
                 state["unknowns"] = list(group)
+                _tick(); gate.allow("parse")
                 rf.async_parse(ds, [uploaded[k]["doc_id"] for k in group])
                 for k in group:
                     parsed.add(k); self._receipt(plan_state, "doc_parse_requested", {"review_key": k, "doc_id": uploaded[k]["doc_id"], "attempt": sl["attempt"], "confirmation": "remote_accepted"})
                 state["unknowns"] = []
-            if retry:
+            for i in range(0, len(retry), EXEC.PARSE_DOCS_PER_CALL):
+                group = retry[i:i + EXEC.PARSE_DOCS_PER_CALL]
                 _tick(); gate.allow("parse")
-                for k in retry:
+                for k in group:
                     self._receipt(plan_state, "doc_parse_intent", {"review_key": k, "doc_id": uploaded[k]["doc_id"], "attempt": sl["attempt"], "status": "intent", "outcome": "unknown", "action": "async_parse",
                                                                    "reason": "confirmed_recoverable_parse_failure", "budget": budget})
-                state["unknowns"] = list(retry)
-                rf.async_parse(ds, [uploaded[k]["doc_id"] for k in retry])
-                for k in retry:
-                    retried.add(k); self._receipt(plan_state, "doc_parse_retried", {"review_key": k, "doc_id": uploaded[k]["doc_id"], "attempt": sl["attempt"], "previous_run_raw": failed_prev[k].get("run_raw"), "budget": budget, "reason": "confirmed_recoverable_parse_failure", "confirmation": "remote_accepted"})
+                state["unknowns"] = list(group)
+                _tick(); gate.allow("parse")
+                rf.async_parse(ds, [uploaded[k]["doc_id"] for k in group])
+                for k in group:
+                    self._receipt(plan_state, "doc_parse_retried", {"review_key": k, "doc_id": uploaded[k]["doc_id"], "attempt": sl["attempt"], "previous_run_raw": "FAIL", "budget": budget, "reason": "confirmed_recoverable_parse_failure", "confirmation": "remote_accepted"})
                 state["unknowns"] = []
             state["n_awaiting_remote"] = len(await_remote)                   # reconciled by the bounded read-only poll below, never re-requested
             # poll (read-only) within min(whole-window deadline, POLL_CAP_S); FAIL/CANCEL never counts as success even with progress >= 1.0 (EXEC.run_state order)
@@ -1476,7 +1616,7 @@ class Operator:
                         rec = {"review_key": k, "doc_id": uploaded[k]["doc_id"], "chunk_id": proof["chunk_id"], "dataset_id": rf.ds_id(ds), "content_sha256": proof["content_sha256"],
                                "header_sha256": want[k]["header_sha256"], "body_sha256": want[k]["body_sha256"], "run_raw": raw, "chunk_pages": proof["pages"], "attempt": sl["attempt"]}
                         chunked[k] = rec; state["n_chunked"] += 1; self._receipt(plan_state, "doc_chunked", rec)
-                    elif st == "failed":
+                    elif st in ("failed", "conflict"):
                         if k not in failed_recorded:                          # one failure receipt per key per attempt (never a success by progress >= 1.0)
                             failed_recorded.add(k); self._receipt(plan_state, "doc_parse_failed", {"review_key": k, "doc_id": uploaded[k]["doc_id"], "run_raw": raw, "attempt": sl["attempt"]})
                         if k not in failed:
@@ -1499,6 +1639,7 @@ class Operator:
                 raise OperatorRefused("batch_docs_unowned", f"window {sl['window_id']} slice")
             if docs["n"] != len(uploaded) or len(uploaded) != len(chunked):
                 raise OperatorRefused("cumulative_count_mismatch", f"docs={docs['n']} uploaded={len(uploaded)} chunked={len(chunked)}")
+            self._verify_owned_chunk_readback(rf, ds, want, chunked, docs=docs)
             rows = [{"review_key": k, "order_id": want[k]["order_id"], "doc_id": chunked[k]["doc_id"], "chunk_id": chunked[k]["chunk_id"], "dataset_id": rf.ds_id(ds)} for k in sl["keys"]]
             mp = EXEC.build_index_map_plan(plan, rows)
             try:
@@ -1554,7 +1695,9 @@ class Operator:
         all_keys = sorted({k for b in batches for k in b["keys"]}); W = plan["windows"]
         # the full proof reads EVERY key of the plan: only a record whose approved scope admits the full stage may run it (a window permit covers its slice only)
         gate, creation_plan_sha256 = self._permit(plan_state, permit, "load_index_map", stage="full", n_keys=len(all_keys))
-        self.A.require("reader_exec", "receipt_store"); gate.readonly("prove_full")
+        self.A.require("reader_exec", "receipt_store")
+        self._prepare_receipt_store()
+        gate.readonly("prove_full")
         _, reader_exec = self.A.metadata_executors(creation_plan_sha256)
         if len(all_keys) != int(W["total_keys"]) or EXEC.digest(all_keys) != W["all_keys_sha256"]:
             raise OperatorRefused("window_plan_mismatch", "batch keys do not match the plan's frozen window union")
@@ -1564,7 +1707,10 @@ class Operator:
                 raise OperatorRefused("release_incomplete", f"window {w['window_id']} has {len(proven[w['window_id']])}/{w['n_keys']} proven keys; the full proof is never partial")
         if set().union(*proven.values()) != set(all_keys):
             raise OperatorRefused("release_incomplete", "the proven window union differs from the plan keys")
-        chunked = {r["review_key"]: r for r in self._receipts(plan_state, "doc_chunked")}
+        chunks = self._receipts(plan_state, "doc_chunked")
+        chunked = {r["review_key"]: r for r in chunks}
+        if len(chunks) != len(chunked) or len({r.get("doc_id") for r in chunks}) != len(chunks) or len({r.get("chunk_id") for r in chunks}) != len(chunks):
+            raise OperatorRefused("release_incomplete", "duplicate review, document or chunk identity in proof receipts")
         entries = {e["review_key"]: e for b in batches for e in b["entries"]}
         if set(chunked) != set(all_keys):
             raise OperatorRefused("release_incomplete", f"chunk receipts {len(chunked)} != plan keys {len(all_keys)}")
@@ -1599,6 +1745,7 @@ class Operator:
             raise OperatorRefused("authority_required", "post-GET release needs an anchored release authority record")
         if not getattr(self, "_entries", None):
             raise OperatorRefused("entries_unbound", "call bind_entries(batches) with the frozen batch files before release")
+        self._prepare_receipt_store()
         ds = self._dataset_receipts(plan_state); chunked = self._receipts(plan_state, "doc_chunked")   # created ∪ authenticated resumed (same id + complete origin lineage)
         maps = self._receipts(plan_state, "index_map_loaded"); loaded = self._receipts(plan_state, "load_batch")
         if not ds or not chunked:

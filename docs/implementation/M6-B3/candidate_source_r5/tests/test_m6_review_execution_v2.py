@@ -711,8 +711,9 @@ class WindowPlanTests(unittest.TestCase):
         self.assertEqual(E.run_state(_Doc(run="FAIL", progress=1.0)), ("failed", "FAIL"))                 # the R2 page-6 conflict: never a success
         self.assertEqual(E.run_state(_Doc(run="CANCEL", progress=1.0)), ("failed", "CANCEL"))
         self.assertEqual(E.run_state(_Doc(run="cancel", progress=1.0)), ("failed", "CANCEL"))
-        self.assertEqual(E.run_state(_Doc(run="DONE", progress=0.5)), ("done", "DONE"))
-        self.assertEqual(E.run_state(_Doc(run="", progress=1.0)), ("done", ""))
+        self.assertEqual(E.run_state(_Doc(run="DONE", progress=1.0)), ("done", "DONE"))
+        self.assertEqual(E.run_state(_Doc(run="DONE", progress=0.5)), ("conflict", "DONE"))
+        self.assertEqual(E.run_state(_Doc(run="", progress=1.0)), ("conflict", ""))
         self.assertEqual(E.run_state(_Doc(run="RUNNING", progress=0.3)), ("pending", "RUNNING"))
         self.assertEqual(E.run_state(_Doc(progress="x")), ("pending", ""))
         self.assertEqual(E.run_state(_Doc()), ("pending", ""))

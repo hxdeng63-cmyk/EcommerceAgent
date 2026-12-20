@@ -636,6 +636,8 @@ def apply_index_map(mp: dict, *, writer_exec, reader_exec, guard, require_exact_
             have = {}
             for r in existing:
                 k = str(r["review_key"])
+                if k in have:
+                    raise ExecutionRefused("resume_duplicate_rows", f"index map sub-batch {s['index']} returned a duplicate key")
                 if k not in mp["expected"] or k not in s["keys"] or mp["expected"][k] != (str(r["order_id"]), str(r["doc_id"]), str(r["chunk_id"]), str(r["dataset_id"])) or str(r["status"]) != "indexed":
                     raise ExecutionRefused("resume_mismatch", f"index map …{k[-6:]}: pre-existing row differs; never DELETE/replace/skip unverified")
                 have[k] = r
@@ -818,21 +820,25 @@ def prove_one_chunk(doc_item, list_chunks_page, *, expected_content_sha256: str,
     return {"chunk_id": next(iter(seen)), "content_sha256": got, "pages": pages}
 
 
-def run_state(doc) -> tuple[str, str]:
-    """RF doc 解析状态（live m4_build_index 既有语义，source30 次序修正）：run∈{FAIL,CANCEL} → failed **先于** progress 判定（服务端 FAIL/CANCEL 与
-    progress>=1.0 并存时是状态冲突，绝不当成功——R2 第 6 页）；run=='DONE' 或 progress>=1.0 → done；其它 → pending。
-    服务端实际 run 取值**未验证**（待未来 <=3 探针）；原始值随 receipt 记录。"""
-    run = str(getattr(doc, "run", "") or "").upper()
+def parse_progress(doc) -> float | None:
     try:
-        prog = float(getattr(doc, "progress", 0) or 0)
+        progress = float(getattr(doc, "progress", None))
     except (TypeError, ValueError):
-        prog = 0.0
+        return None
+    return progress if 0 <= progress <= 1 else None
+
+
+def run_state(doc) -> tuple[str, str]:
+    """An explicit DONE and complete progress are required before verifying the chunk."""
+    run = str(getattr(doc, "run", "") or "").upper()
+    progress = parse_progress(doc)
     if run in ("FAIL", "CANCEL"):
         return "failed", run
-    if run == "DONE" or prog >= 1.0:
-        return "done", run
+    if run == "DONE":
+        return ("done" if progress == 1 else "conflict"), run
+    if progress == 1:
+        return "conflict", run
     return "pending", run
-
 
 class MutationGate:
     """每个 mutation RPC 调用前：精确 grant 动作 + 真实时钟 expiry。now_fn 缺省 = 系统 UTC（生产）；测试可注入时钟（仅经构造参数；生产 CLI 不暴露）。"""

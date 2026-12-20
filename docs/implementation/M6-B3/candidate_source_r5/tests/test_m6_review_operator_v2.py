@@ -333,7 +333,8 @@ class CanonicalAndSdkShapeTests(unittest.TestCase):
     def test_installed_sdk_shapes_match_operator_assumptions(self):
         d = Document(None, {"id": "d1", "name": "m6r_x.txt", "run": "0", "progress": 0.0, "chunk_count": 0, "dataset_id": "ds"})
         self.assertEqual(OP.RfPort.doc_name(d), "m6r_x.txt"); self.assertFalse(hasattr(d, "display_name"))                   # returned object exposes .name, NOT display_name
-        self.assertEqual(E.run_state(Document(None, {"run": "DONE"})), ("done", "DONE")); self.assertEqual(E.run_state(Document(None, {"run": "1", "progress": 1.0}))[0], "done")
+        self.assertEqual(E.run_state(Document(None, {"run": "DONE", "progress": 1.0})), ("done", "DONE"))
+        self.assertEqual(E.run_state(Document(None, {"run": "1", "progress": 1.0})), ("conflict", "1"))
         self.assertEqual(E.run_state(Document(None, {"run": "FAIL"}))[0], "failed"); self.assertEqual(E.run_state(Document(None, {"run": "0"}))[0], "pending")
         self.assertEqual(OP.RfPort.chunk_content(Chunk(None, {"id": "c", "content": "x"})), "x")
         pc = DataSet.ParserConfig(None, {"chunk_token_num": 512, "raptor": {"use_raptor": False}}).to_json()
@@ -514,7 +515,7 @@ class IndexViaOperatorTests(unittest.TestCase):
             clock = [NOW]; n = {"c": 0}
             def tick():
                 n["c"] += 1
-                if n["c"] >= 3: clock[0] = NOW + timedelta(seconds=2)                                           # #1 permit, #2 create_dataset gate, #3 upload gate
+                if n["c"] >= 4: clock[0] = NOW + timedelta(seconds=2)                                           # permit, create reservation, create dispatch, then upload reservation
                 return clock[0]
             rf = FakeRfPort(); A = _adapters(rf=rf, clock=tick)
             with self.assertRaises(OP.OperatorRefused) as cm: OP.Operator(adapters=A, anchor=an_exp).index(plan_state=st, permit=p_exp, stage="full", batches=batches, records_by_key=recs)
@@ -1635,7 +1636,8 @@ class ParserWireTranslationTests(unittest.TestCase):
             with self.assertRaises(E.ExecutionRefused) as cm: E.verify_parser_readback({**applied, "parser_id": "general"})
             self.assertEqual(cm.exception.code, "parser_readback_mismatch"); self.assertIn("delimiters", cm.exception.detail)
             # (b) scoped translation -> full chain success with readback witness
-            A = T._prod_adapters(d, st); server = _FakeRfServer(content_of=want); state = {"map": [], "map_rows": 0}
+            clean = d / "scoped-control"; clean.mkdir()
+            A = T._prod_adapters(clean, st); server = _FakeRfServer(content_of=want); state = {"map": [], "map_rows": 0}  # independent store: the failed flat request keeps its consumed reservation
             orig_post = server.post
             def post_and_seed(url, json=None, **kw):
                 r = orig_post(url, json=json, **kw)
@@ -3147,7 +3149,7 @@ class OwnedThreeTypedResumeTests(unittest.TestCase):
         """the fake server holding the EXACT historical state: the owned dataset + the three owned documents, each with ONE chunk of the owned content."""
         server = _FakeRfServer(content_of=content_of or {}); server.seed_dataset(ds_id, st["dataset_name"], st["plan"]["index_identity"]["embedding_model"], applied)
         for o in owned:
-            server.docs[o["doc_id"]] = {"id": o["doc_id"], "name": o["name"], "dataset_id": ds_id, "chunk_count": 1, "run": "DONE"}
+            server.docs[o["doc_id"]] = {"id": o["doc_id"], "name": o["name"], "dataset_id": ds_id, "chunk_count": 1, "run": "DONE", "progress": 1.0}
             server.chunks[o["doc_id"]] = [{"id": o["chunk_id"], "content": o["content"]}]
         return server
 
@@ -3537,7 +3539,9 @@ class OwnedThreeTypedResumeTests(unittest.TestCase):
                     a, root = _copy_store(f"c{n}"); f = next(p for p in sorted((root / "dataset_resumed_verified").glob("*.json")) if json.loads(p.read_text(encoding="utf-8"))["plan_sha256"] == st["plan_file_sha256"])
                     forged = json.loads(saved.decode("utf-8")); self.assertIn(field, forged)
                     forged[field] = bad if bad is not None else {k: v for k, v in forged[field].items() if k != next(iter(forged[field]))}   # drop ONE leaf
-                    self.assertNotEqual(forged[field], json.loads(saved.decode("utf-8"))[field], "the drift really happened"); f.write_bytes(self._dump(forged))
+                    self.assertNotEqual(forged[field], json.loads(saved.decode("utf-8"))[field], "the drift really happened")
+                    forged_raw = self._dump(forged)
+                    f.rename(f.with_name(f"{f.name.split('-')[0]}-{self._sha_b(forged_raw)[:12]}.json")).write_bytes(forged_raw)
                     op_x = OP.Operator(adapters=a, anchor=anchor_full); op_x.trust = op.trust; op_x.bind_entries(batches); rel_x = Path(d) / f"rel_c{n}"
                     with self.assertRaises(OP.OperatorRefused) as cm: op_x.release(plan_state=st, authority=auth, release_root=rel_x)
                     self.assertEqual(cm.exception.code, "resumed_config_drift", (label, cm.exception.code, cm.exception.detail)); self.assertFalse(rel_x.exists(), "no release pointer written")
@@ -3587,7 +3591,12 @@ class OwnedThreeTypedResumeTests(unittest.TestCase):
             # ---- (source28, R4) a receipt file that is NOT valid JSON fails CLOSED with the controlled public code at the real release entry: no raw
             #      parser error, no receipt body in the detail, no pointer written; the unreadable file is never skipped (its kind stays short -> never
             #      "silently complete"). The same controlled code comes from the one read path and from the production store itself.
-            a, root = _copy_store("g"); bad = root / "doc_chunked" / "000000-deadbeef0001.json"; bad.write_bytes(b'{"plan_sha256": "SECRET-BODY-MARKER", ')
+            a, root = _copy_store("g")
+            invalid = b'{"plan_sha256": "SECRET-BODY-MARKER", '
+            chunks_dir = root / "doc_chunked"
+            tail = len(list(chunks_dir.glob("*.json")))
+            bad = chunks_dir / f"{tail:06d}-{self._sha_b(invalid)[:12]}.json"
+            bad.write_bytes(invalid)
             op_g = OP.Operator(adapters=a, anchor=anchor_full); op_g.trust = op.trust; op_g.bind_entries(batches)
             with self.assertRaises(OP.OperatorRefused) as cm: op_g.release(plan_state=st, authority=auth, release_root=Path(d) / "rel_g")
             self.assertEqual(cm.exception.code, "receipt_store_unreadable"); self.assertNotIn("SECRET-BODY-MARKER", cm.exception.detail); self.assertNotIn("JSONDecodeError", cm.exception.detail)
@@ -3595,7 +3604,7 @@ class OwnedThreeTypedResumeTests(unittest.TestCase):
             with self.assertRaises(OP.OperatorRefused) as cm2: op_g._receipts(st, "doc_chunked")
             self.assertEqual(cm2.exception.code, "receipt_store_unreadable")
             with self.assertRaises(OP.OperatorRefused) as cm3: a.receipt_store.list("doc_chunked")
-            self.assertEqual((cm3.exception.code, cm3.exception.detail), ("receipt_store_unreadable", "doc_chunked/000000-deadbeef0001.json: receipt file is not valid JSON; nothing is adopted from the store"))
+            self.assertEqual((cm3.exception.code, cm3.exception.detail), ("receipt_store_unreadable", f"doc_chunked/{bad.name}: receipt file is not valid JSON; nothing is adopted from the store"))
             # ---- negative 2: a hand-built resumed receipt (well-formed allowlist) whose origin sha EQUALS the current plan (not a resume) -> refused
             st, permit, A, op = self._staged(Path(d) / "n2", recs, batches)
             ds_id = A.receipt_store.list("dataset_created")[0]["dataset_id"]; A.receipt_store.items["dataset_created"] = []; A.receipt_store.items["dataset_resumed_verified"] = [self._resumed(st, ds_id, origin_sha=st["plan_file_sha256"], allow=allow)]
@@ -3682,7 +3691,9 @@ class _SelFailRf(FakeRfPort):
     def list_documents(self, ds, *, page, page_size):
         items = super().list_documents(ds, page=page, page_size=page_size)
         for d in items:
-            if self.mode and d.id in self.uploaded_ids[:1] and d.run == "DONE": d.run = self.mode; d.progress = 1.0
+            if self.mode and d.id in self.uploaded_ids[:1] and d.run == "DONE":
+                d.run = self.mode
+                d.progress = 0.25 if self.mode == "FAIL" else 1.0
         return items
 
     def async_parse(self, ds, ids):
@@ -3738,7 +3749,10 @@ class _AcceptThenTimeoutRf(FakeRfPort):
                 st = self.chunks[d.id]
                 if st["parsed"] and st["items"] is None and not st.get("retried"):
                     st["polls"] = st.get("polls", 0) + 1
-                    if st["polls"] >= self.polls_to_done: d.run = self.remote_outcome; d.progress = 1.0; st["items"] = []
+                    if st["polls"] >= self.polls_to_done:
+                        d.run = self.remote_outcome
+                        d.progress = 0.25 if self.remote_outcome == "FAIL" else 1.0
+                        st["items"] = []
         return super().list_documents(ds, page=page, page_size=page_size)
 
 
@@ -3910,7 +3924,7 @@ class WindowExecutionTests(unittest.TestCase):
             st = _plan_state(Path(d), self._wplan(recs, batches)); rf = _SelFailRf()
             p1 = self._wpermit(st, batches, "w000"); p2 = self._wpermit(st, batches, "w000", attempt=2, **over)
             anchor = _synthetic_anchor(Path(d), permits=[p1, p2]); A = _adapters(rf=rf); return st, rf, p1, p2, A, OP.Operator(adapters=A, anchor=anchor)
-        with _tmp() as d:                                                                                    # (a) FAIL with progress 1.0 → parse_failed; attempt 2 re-parses exactly that doc inside budget 1 → completed
+        with _tmp() as d:                                                                                    # (a) FAIL with partial progress → parse_failed; attempt 2 re-parses exactly that doc inside budget 1 → completed
             st, rf, p1, p2, A, op = setup(d); rf.mode = "FAIL"
             self._refusal(op, st, p1, recs, batches, "w000", "parse_failed")
             self.assertEqual([f["run_raw"] for f in A.receipt_store.list("doc_parse_failed")], ["FAIL"]); self.assertEqual(len(A.receipt_store.list("doc_chunked")), 3)
@@ -3985,15 +3999,17 @@ class WindowExecutionTests(unittest.TestCase):
             anchor = _synthetic_anchor(Path(d), permits=[p1, p2]); A = _adapters(); op = OP.Operator(adapters=A, anchor=anchor); A.monotonic = _clock_after_create(A)
             self._refusal(op, st, p1, recs, batches, "w000", "window_deadline_exceeded")
             self.assertEqual(([c[0] for c in A.rf_port.calls if c[0] == "create_dataset"], A.receipt_store.list("dataset_created")), (["create_dataset"], []))
-            self._refusal(op, st, p2, recs, batches, "w000", "foreign_existing_dataset")                   # created remotely, receipt never written: root decision, never a by-name adoption
+            self._refusal(op, st, p2, recs, batches, "w000", "foreign_existing_dataset")                   # durable reservation has no accepted ID; a visible name never proves ownership
             self.assertEqual((A.db.map, A.receipt_store.list("doc_uploaded"), len([c for c in A.rf_port.calls if c[0] == "create_dataset"])), ({}, [], 1))
-        with _tmp() as d:                                                                                    # (b) 429 → window_rate_limited (recorded separately), no receipt claims the group, attempt 2 completes
+        with _tmp() as d:                                                                                    # (b) 429 is recorded, but without authoritative negative evidence the upload stays suspended
             rf = _RateLimitedRf(); st = _plan_state(Path(d), self._wplan(recs, batches)); p1 = self._wpermit(st, batches, "w000"); p2 = self._wpermit(st, batches, "w000", attempt=2)
             anchor = _synthetic_anchor(Path(d), permits=[p1, p2]); A = _adapters(rf=rf); op = OP.Operator(adapters=A, anchor=anchor)
             self._refusal(op, st, p1, recs, batches, "w000", "window_rate_limited")
             prog = A.receipt_store.list("window_progress")[-1]; self.assertEqual((prog["status"], prog["code"]), ("rate_limited_429", "window_rate_limited"))
             self.assertEqual((A.receipt_store.list("doc_uploaded"), A.db.map), ([], {})); self.assertEqual(A.receipt_store.list("index_attempt_failed"), [])
-            rf.upload = FakeRfPort.upload.__get__(rf); r = self._run(op, st, p2, recs, batches, "w000"); self.assertEqual((r["status"], r["n_mapped"]), ("indexed_unpublished", 4))
+            rf.upload = FakeRfPort.upload.__get__(rf)
+            self._refusal(op, st, p2, recs, batches, "w000", "upload_outcome_unknown")
+            self.assertEqual([call for call in rf.calls if call[0] == "upload"], [])
         with _tmp() as d:                                                                                    # (c) per-window poll cap → window_parse_timeout with the pending keys as unknowns; in-flight docs are never re-requested
             rf = FakeRfPort(); rf.polls_to_done = 10 ** 9; st = _plan_state(Path(d), self._wplan(recs, batches))
             ps = [self._wpermit(st, batches, "w000", attempt=i) for i in (1, 2, 3)]
@@ -4143,7 +4159,7 @@ class WindowExecutionTests(unittest.TestCase):
             self.assertEqual((rf.calls, snap()), (calls_before, before))                                                      # zero IO, zero new receipt: the unknown outcome is left for the next valid attempt
 
     def test_parse_accepted_then_terminal_failure_follows_the_explicit_reparse_budget_and_cancel_is_never_retried(self):
-        """远端终态 FAIL（progress 1.0）：预算 0 → 只记录 doc_parse_failed + parse_failed，0 重提、0 映射；预算 1 → 恰一次有界重提（同 doc）后正常完成；
+        """远端终态 FAIL（progress 0.25）：预算 0 → 只记录 doc_parse_failed + parse_failed，0 重提、0 映射；预算 1 → 恰一次有界重提（同 doc）后正常完成；
         远端终态 CANCEL：预算 1 也绝不重提；所有情形 attempt 1 的原始回执不变。"""
         for outcome, budget, expect_posts, expect_retried, expect_map in (("FAIL", 0, 1, 0, 0), ("FAIL", 1, 2, 4, 4), ("CANCEL", 1, 1, 0, 0)):
             with self.subTest(remote=outcome, budget=budget), _tmp() as d:
@@ -4306,6 +4322,379 @@ class FileReceiptStoreRecoveryTests(unittest.TestCase):
             self._write(Path(d) / "receipts" / "index_map_loaded", 1, {"m": 2})
             self.assertEqual(s1.verify_restart(), {"dataset_created": 2, "doc_chunked": 2, "index_map_loaded": 2}); self.assertEqual(s1._next["index_map_loaded"], 2)
             s1.close(); self.assertFalse(lock.exists()); s3 = OP.FileReceiptStore(Path(d) / "receipts"); self.assertEqual(s3.append("index_map_loaded", {"m": 4}), 2); s3.close()
+
+
+class C02RecoveryBoundaryTests(unittest.TestCase):
+    harness = WindowExecutionTests()
+
+    def setUp(self):
+        self.temp = self.enterContext(_tmp())
+        self.path = Path(self.temp)
+        self.records = _records(4)
+        self.batches = _batches(self.records)
+        self.state = _plan_state(self.path, self.harness._wplan(self.records, self.batches))
+        self.permits = [self.harness._wpermit(self.state, self.batches, "w000", attempt=n) for n in (1, 2, 3)]
+        self.anchor = _synthetic_anchor(self.path, permits=self.permits)
+
+    def start(self, **kwargs):
+        self.adapters = _adapters(**kwargs)
+        self.store = self.path / "receipts"
+
+    def run_attempt(self, attempt, code=None):
+        store = OP.FileReceiptStore(self.store)
+        self.adapters.receipt_store = store
+        operator = OP.Operator(adapters=self.adapters, anchor=self.anchor)
+        try:
+            if code is not None:
+                return self.harness._refusal(operator, self.state, self.permits[attempt-1], self.records, self.batches, "w000", code)
+            return self.harness._run(operator, self.state, self.permits[attempt-1], self.records, self.batches, "w000")
+        finally:
+            store.close()
+
+    def test_lost_dataset_create_never_reposts_with_delayed_or_matching_listing(self):
+        class LostCreate(FakeRfPort):
+            visible = False
+
+            def create_dataset(self, **kwargs):
+                super().create_dataset(**kwargs)
+                raise TimeoutError("synthetic response lost")
+
+            def list_datasets(self, *, page, page_size):
+                return super().list_datasets(page=page, page_size=page_size) if self.visible else []
+
+        rf = LostCreate()
+        self.start(rf=rf)
+        self.run_attempt(1, "window_attempt_failed")
+        self.run_attempt(2, "dataset_create_outcome_unknown")
+        rf.visible = True
+        self.run_attempt(3, "foreign_existing_dataset")
+        self.assertEqual([c for c in rf.calls if c[0] == "create_dataset"], [("create_dataset", self.state["dataset_name"])])
+        store = OP.FileReceiptStore(self.store)
+        self.assertEqual((len(store.list("dataset_create_intent")), store.list("dataset_create_accepted"), store.list("dataset_created")), (1, [], []))
+        self.assertEqual((len(rf.datasets), rf.docs, self.adapters.db.map), (1, {}, {}))
+
+    def test_accepted_dataset_create_reconciles_only_exact_response_id_after_readback_outage(self):
+        class DelayedReadback(FakeRfPort):
+            visibility = "outage"
+
+            def list_datasets(self, *, page, page_size):
+                if self.datasets and self.visibility == "outage":
+                    raise TimeoutError("synthetic listing unavailable")
+                if self.datasets and self.visibility == "empty":
+                    return []
+                return super().list_datasets(page=page, page_size=page_size)
+
+        rf = DelayedReadback()
+        self.start(rf=rf)
+        self.run_attempt(1, "window_attempt_failed")
+        store = OP.FileReceiptStore(self.store)
+        self.assertEqual((len(store.list("dataset_create_intent")), len(store.list("dataset_create_accepted")), store.list("dataset_created")), (1, 1, []))
+        rf.visibility = "empty"
+        self.run_attempt(2, "dataset_create_outcome_unknown")
+        self.assertEqual((rf.docs, self.adapters.db.map), ({}, {}))
+        rf.visibility = "complete"
+        self.assertEqual(self.run_attempt(3)["status"], "indexed_unpublished")
+        self.assertEqual(len([c for c in rf.calls if c[0] == "create_dataset"]), 1)
+
+    def test_create_readback_cannot_substitute_another_id_with_the_same_name(self):
+        class SwappedReadback(FakeRfPort):
+            def create_dataset(self, **kwargs):
+                result = super().create_dataset(**kwargs)
+                other = DataSet(None, {"id": "other-synthetic-dataset", "name": result.name, "embedding_model": result.embedding_model})
+                self.datasets = {other.id: other}
+                return result
+
+        rf = SwappedReadback()
+        self.start(rf=rf)
+        self.run_attempt(1, "dataset_create_result_mismatch")
+        self.run_attempt(2, "dataset_create_result_mismatch")
+        self.assertEqual(len([c for c in rf.calls if c[0] == "create_dataset"]), 1)
+        self.assertEqual((rf.docs, self.adapters.db.map), ({}, {}))
+
+    def test_expiry_after_dataset_intent_stops_dispatch_and_keeps_reservation(self):
+        self.start()
+        expiry = NOW + timedelta(seconds=20)
+        self.permits = [dict(p, expires_at=expiry.isoformat()) for p in self.permits]
+        self.anchor = _synthetic_anchor(self.path, permits=self.permits)
+        self.adapters.clock = lambda: expiry if any((self.store / "dataset_create_intent").glob("*.json")) else NOW
+        self.run_attempt(1, "expired")
+        self.assertEqual([c for c in self.adapters.rf_port.calls if c[0] == "create_dataset"], [])
+        self.adapters.clock = lambda: NOW
+        self.run_attempt(2, "dataset_create_outcome_unknown")
+        self.assertEqual((self.adapters.rf_port.datasets, self.adapters.rf_port.docs, self.adapters.db.map), ({}, {}, {}))
+
+    def test_completed_content_identity_cancel_and_ambiguous_state_block_restart_before_writes(self):
+        for mutation, code in (("content", "chunk_content_sha_mismatch"), ("chunk_id", "chunk_ownership_mismatch"),
+                               ("name", "chunk_ownership_mismatch"), ("dataset", "chunk_ownership_mismatch"),
+                               ("cancel", "parse_failed"), ("ambiguous", "parse_failed")):
+            with self.subTest(mutation=mutation):
+                self.start()
+                self.store = self.path / ("receipts_" + mutation)
+                rf, db = self.adapters.rf_port, self.adapters.db
+
+                def unavailable(sql, rows):
+                    raise TimeoutError("synthetic database unavailable before any map commit")
+
+                self.adapters.writer_exec = unavailable
+                self.run_attempt(1, "index_map_failed")
+                doc_id = sorted(rf.docs)[0]
+                doc, chunk = rf.docs[doc_id], rf.chunks[doc_id]["items"][0]
+                if mutation == "content": chunk.content = "changed synthetic text"
+                elif mutation == "chunk_id": chunk.id = "substituted-synthetic-chunk"
+                elif mutation == "name": doc.name = "substituted-synthetic-name.txt"
+                elif mutation == "dataset": doc.dataset_id = "substituted-synthetic-dataset"
+                elif mutation == "cancel": doc.run = "CANCEL"
+                else: doc.run = "0"; doc.progress = 1.0
+                before = [c for c in rf.calls if c[0] in ("create_dataset", "upload", "async_parse")]
+                self.adapters.writer_exec = db.writer
+                self.run_attempt(2, code)
+                self.assertEqual([c for c in rf.calls if c[0] in ("create_dataset", "upload", "async_parse")], before)
+                self.assertEqual((db.map, db.writer_rows), ({}, []))
+                self.assertEqual(OP.FileReceiptStore(self.store).list("index_map_loaded"), [])
+
+    def test_cached_completed_content_is_reverified_for_probe_and_full_mapping(self):
+        self.state = _plan_state(self.path, _plan(self.records, self.batches))
+        full, probe = _permit(self.state), _probe_permit(self.state)
+        anchor = _synthetic_anchor(self.path, permits=[full, probe])
+        for stage, permit in (("probe", probe), ("full", full)):
+            with self.subTest(stage=stage):
+                self.start()
+                self.store = self.path / ("receipts_" + stage)
+                rf, db = self.adapters.rf_port, self.adapters.db
+
+                def unavailable(sql, rows):
+                    raise TimeoutError("synthetic map outage")
+
+                self.adapters.writer_exec = unavailable
+                store = OP.FileReceiptStore(self.store)
+                self.adapters.receipt_store = store
+                try:
+                    with self.assertRaises(OP.OperatorRefused) as cm:
+                        OP.Operator(adapters=self.adapters, anchor=anchor).index(plan_state=self.state, permit=full, stage="full", batches=self.batches, records_by_key=self.records)
+                    self.assertEqual(cm.exception.code, "index_map_failed")
+                finally:
+                    store.close()
+                changed_key = sorted(self.state["plan"]["probe"]["keys"])[0] if stage == "probe" else sorted(self.records)[0]
+                changed_id = next(doc_id for doc_id, doc in rf.docs.items() if doc.name == OP.doc_display_name(changed_key))
+                rf.chunks[changed_id]["items"][0].content = "changed synthetic completed content"
+                before = len(rf.calls)
+                self.adapters.writer_exec = db.writer
+                store = OP.FileReceiptStore(self.store)
+                self.adapters.receipt_store = store
+                try:
+                    with self.assertRaises(OP.OperatorRefused) as cm:
+                        OP.Operator(adapters=self.adapters, anchor=anchor).index(plan_state=self.state, permit=permit, stage=stage, batches=self.batches, records_by_key=self.records)
+                    self.assertEqual(cm.exception.code, "chunk_content_sha_mismatch")
+                    self.assertEqual(rf.calls[before:], [("list_datasets", 1), ("list_datasets", 1), ("list_documents", 1), ("list_chunks", changed_id)])
+                    self.assertEqual((db.map, db.writer_rows, store.list("index_map_loaded")), ({}, [], []))
+                finally:
+                    store.close()
+
+    def test_upload_accepted_but_delayed_visibility_never_reposts(self):
+        class LostUpload(FakeRfPort):
+            def upload(self, ds, items):
+                result = super().upload(ds, items)
+                if sum(c[0] == "upload" for c in self.calls) == 1:
+                    raise TimeoutError("lost response")
+                return result
+
+            def list_documents(self, ds, *, page, page_size):
+                return []  # current cache offers no evidence of non-acceptance
+
+        rf = LostUpload()
+        self.start(rf=rf)
+        self.run_attempt(1, "window_attempt_failed")
+        for n in (2, 3):
+            self.run_attempt(n, "upload_outcome_unknown")
+        self.assertEqual([c for c in rf.calls if c[0] == "upload"], [("upload", 4)])
+        self.assertEqual(len(rf.docs), 4)
+        self.assertEqual(self.adapters.db.map, {})
+
+    def test_prior_fail_followed_by_cancel_never_reposts_parse(self):
+        rf = _SelFailRf()
+        rf.mode = "FAIL"
+        self.start(rf=rf)
+        self.run_attempt(1, "parse_failed")
+        rf.docs[rf.uploaded_ids[0]].run = "CANCEL"
+        self.run_attempt(2, "parse_failed")
+        self.run_attempt(3, "parse_failed")
+        self.assertEqual([c for c in rf.calls if c[0] == "async_parse"], [("async_parse", 4)])
+        self.assertEqual(self.adapters.db.map, {})
+
+    def test_lost_confirmed_retry_consumes_budget_and_is_not_reposted(self):
+        class LostRetry(FakeRfPort):
+            def __init__(self):
+                super().__init__()
+                self.posts = 0
+
+            def async_parse(self, ds, ids):
+                super().async_parse(ds, ids)
+                self.posts += 1
+                for document_id in ids:
+                    self.docs[document_id].run = "FAIL"
+                    self.docs[document_id].progress = 0.25
+                    self.chunks[document_id]["items"] = []
+                if self.posts == 2:
+                    raise TimeoutError("lost retry response")
+
+        rf = LostRetry()
+        self.start(rf=rf)
+        self.run_attempt(1, "parse_failed")
+        self.run_attempt(2, "window_attempt_failed")
+        self.run_attempt(3, "parse_failed")
+        self.assertEqual(rf.posts, 2)
+        self.assertEqual(self.adapters.db.map, {})
+
+    def test_duplicate_pre_read_blocks_all_mapping_writes(self):
+        class DuplicatePreRead(FakeDb):
+            def reader(self, sql, args):
+                rows = super().reader(sql, args)
+                if "m6_review_index_map_v2" in sql and "COUNT(*)" not in sql:
+                    return rows + rows
+                return rows
+
+        db = DuplicatePreRead()
+        self.start(db=db)
+        original = self.adapters.writer_exec
+
+        def partial(sql, rows):
+            original(sql, rows[:1])
+            raise TimeoutError("lost partial commit response")
+
+        self.adapters.writer_exec = partial
+        self.run_attempt(1, "index_map_failed")
+        self.adapters.writer_exec = original
+        self.run_attempt(2, "stopped_resume_duplicate_rows")
+        self.assertEqual(db.writer_rows, [1])
+
+    def test_partial_mapping_commit_and_readback_lost_are_idempotent(self):
+        self.start()
+        db = self.adapters.db
+
+        def partial(sql, rows):
+            db.writer(sql, rows[:2])
+            raise TimeoutError("lost partial commit response")
+
+        def blind_readback(sql, args):
+            if "COUNT(*)" in sql:
+                raise TimeoutError("lost readback response")
+            return db.reader(sql, args)
+
+        self.adapters.writer_exec = partial
+        self.run_attempt(1, "index_map_failed")
+        self.adapters.writer_exec = db.writer
+        self.adapters.reader_exec = blind_readback
+        self.run_attempt(2, "index_map_failed")
+        self.adapters.reader_exec = db.reader
+        result = self.run_attempt(3)
+        self.assertEqual(result["index_map"]["preexisting_verified"], 4)
+        self.assertEqual(result["index_map"]["rows_inserted"], 0)
+        self.assertEqual(db.writer_rows, [2, 2])
+
+    def test_expiry_at_equality_after_upload_stops_before_parse(self):
+        rf = FakeRfPort()
+        expiration = NOW + timedelta(seconds=15)
+        permits = [dict(p, expires_at=expiration.isoformat()) for p in self.permits]
+        self.permits = permits
+        self.anchor = _synthetic_anchor(self.path, permits=permits)
+        self.start(rf=rf, clock=lambda: expiration if any(c[0] == "upload" for c in rf.calls) else NOW)
+        self.run_attempt(1, "expired")
+        self.assertEqual([c for c in rf.calls if c[0] == "async_parse"], [])
+        self.assertEqual(self.adapters.db.map, {})
+
+    def test_torn_receipt_and_stale_writer_stop_before_remote_calls(self):
+        self.start()
+        interrupted = self.store / "doc_uploaded" / ".000000-abcdef012345.tmp"
+        interrupted.parent.mkdir(parents=True)
+        interrupted.write_bytes(b'{"partial":')
+        self.run_attempt(1, "receipt_store_temp_pending")
+        self.assertEqual(interrupted.read_bytes(), b'{"partial":')
+        self.assertEqual(self.adapters.rf_port.calls, [])
+        interrupted.unlink()
+        lock = self.store / ".writer.lock"
+        lock.write_text('{"pid": 1}', encoding="utf-8")
+        self.run_attempt(1, "receipt_store_locked")
+        self.assertEqual(lock.read_text(encoding="utf-8"), '{"pid": 1}')
+        self.assertEqual(self.adapters.rf_port.calls, [])
+
+
+    def test_conflicting_parse_progress_never_retries_or_maps(self):
+        rf = _SelFailRf()
+        rf.mode = "FAIL"
+        self.start(rf=rf)
+        self.run_attempt(1, "parse_failed")
+        rf.docs[rf.uploaded_ids[0]].progress = 1.0
+        self.run_attempt(2, "parse_failed")
+        self.assertEqual([c for c in rf.calls if c[0] == "async_parse"], [("async_parse", 4)])
+        self.assertEqual(self.adapters.db.writer_rows, [])
+
+    def test_revoked_anchor_after_upload_stops_before_parse(self):
+        rf = FakeRfPort()
+        path = self.anchor.path
+        path.write_text(json.dumps(self.anchor.raw), encoding="utf-8")
+        self.anchor.anchor_file_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+        original = rf.upload
+
+        def revoke(ds, items):
+            response = original(ds, items)
+            path.write_text(json.dumps(dict(self.anchor.raw, execution_registry=None)), encoding="utf-8")
+            return response
+
+        rf.upload = revoke
+        self.start(rf=rf)
+        self.run_attempt(1, "anchor_changed")
+        self.assertEqual([c for c in rf.calls if c[0] == "async_parse"], [])
+        self.assertEqual(self.adapters.db.writer_rows, [])
+
+    def test_duplicate_ids_in_one_upload_response_are_not_associated(self):
+        class DuplicateUpload(FakeRfPort):
+            def upload(self, ds, items):
+                uploaded = super().upload(ds, items)
+                uploaded[-1].id = uploaded[0].id
+                return uploaded
+
+        rf = DuplicateUpload()
+        self.start(rf=rf)
+        self.run_attempt(1, "upload_id_invalid")
+        store = OP.FileReceiptStore(self.store)
+        self.assertEqual(store.list("doc_uploaded"), [])
+        self.assertEqual(len(store.list("doc_upload_intent")), 1)
+        self.assertEqual([c for c in rf.calls if c[0] == "async_parse"], [])
+
+    def test_window_cannot_skip_prefix_or_shorten_an_unresolved_slice(self):
+        rf = _RateLimitedRf()
+        self.start(rf=rf)
+        prefix = self.harness._wpermit(self.state, self.batches, "w000", offset=0, n_keys=2)
+        skipped = self.harness._wpermit(self.state, self.batches, "w000", offset=2, n_keys=2)
+        self.anchor = _synthetic_anchor(self.path, permits=self.permits + [prefix, skipped])
+        store = OP.FileReceiptStore(self.store)
+        self.adapters.receipt_store = store
+        op = OP.Operator(adapters=self.adapters, anchor=self.anchor)
+        try:
+            self.harness._refusal(op, self.state, skipped, self.records, self.batches, "w000", "window_slice_not_contiguous", offset=2, n_keys=2)
+            self.assertEqual(rf.calls, [])
+        finally:
+            store.close()
+        self.run_attempt(1, "window_rate_limited")
+        fresh_store = OP.FileReceiptStore(self.store)
+        self.adapters.receipt_store = fresh_store
+        try:
+            fresh = OP.Operator(adapters=self.adapters, anchor=self.anchor)
+            self.harness._refusal(fresh, self.state, prefix, self.records, self.batches, "w000", "window_slice_overlap", offset=0, n_keys=2)
+        finally:
+            fresh_store.close()
+        self.assertEqual([c for c in rf.calls if c[0] == "create_dataset"], [("create_dataset", self.state["dataset_name"])])
+
+    def test_duplicate_json_receipt_preserved_before_adapter_calls(self):
+        self.start()
+        content = b'{"same": 1, "same": 2}'
+        kind = self.store / "doc_uploaded"
+        kind.mkdir(parents=True)
+        bad = kind / f"000000-{hashlib.sha256(content).hexdigest()[:12]}.json"
+        bad.write_bytes(content)
+        self.run_attempt(1, "receipt_store_unreadable")
+        self.assertEqual(bad.read_bytes(), content)
+        self.assertEqual(self.adapters.rf_port.calls, [])
 
 
 if __name__ == "__main__":

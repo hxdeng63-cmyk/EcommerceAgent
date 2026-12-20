@@ -132,21 +132,37 @@ class RootAnchor:
         rt = (self.repo / RUNTIME_DIR_REL).resolve(strict=False)
         if rt not in p.parents or not p.is_file():
             raise ProvisioningRefused("registry_path_invalid", "registry must be an existing file under docs/implementation/runtime")
-        got = hashlib.sha256(p.read_bytes()).hexdigest()
+        raw = p.read_bytes()
+        got = hashlib.sha256(raw).hexdigest()
         if got != rec.get("sha256"):
             raise ProvisioningRefused("registry_sha_mismatch", f"{got[:12]} != anchor {str(rec.get('sha256'))[:12]}")
-        body = json.loads(p.read_text(encoding="utf-8"))
+        try:
+            body = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            raise ProvisioningRefused("registry_invalid", "invalid JSON") from None
+        if not isinstance(body, dict):
+            raise ProvisioningRefused("registry_invalid", "record type must be an object")
         want_type = REGISTRY_RECORD_TYPE_EXEC if kind == "execution" else REGISTRY_RECORD_TYPE_REL
         if body.get("record_type") != want_type:
             raise ProvisioningRefused("registry_invalid", "record_type")
         records = body.get("records", [])
-        if not isinstance(records, list):
-            raise ProvisioningRefused("registry_invalid", "records must be a list")
-        return {"path": rel, "sha256": got, "records": {str(r.get("sha256")): r for r in records}}
+        if not isinstance(records, list) or not all(isinstance(record, dict) for record in records):
+            raise ProvisioningRefused("registry_invalid", "records must be a list of objects")
+        indexed = {str(record.get("sha256")): record for record in records}
+        if len(indexed) != len(records):
+            raise ProvisioningRefused("registry_invalid", "duplicate record digest")
+        return {"path": rel, "sha256": got, "records": indexed}
 
     def approve_record(self, kind: str, record: dict, *, now: datetime | None = None, extra_checks=None, require_tuple_keys=()) -> str:
         """记录按 canonical-record SHA 批准（排除 sha256/record_sha256）；registry tuple 逐键核（必须含 require_tuple_keys）；expiry 有限且用**真实时钟**（now 缺省 = 系统 UTC）。
         registries=None → registry_not_anchored。"""
+        if self.anchor_file_sha256 is not None:
+            try:
+                current = hashlib.sha256(self.path.read_bytes()).hexdigest()
+            except OSError:
+                raise ProvisioningRefused("anchor_changed", "the current trust anchor is unavailable") from None
+            if current != self.anchor_file_sha256:
+                raise ProvisioningRefused("anchor_changed", "the trust anchor changed during this operation")
         reg = self.registry(kind)
         if reg is None:
             raise ProvisioningRefused("registry_not_anchored", f"{kind} registry is null in the root anchor — nothing is approved now")
