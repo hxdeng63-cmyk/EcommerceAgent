@@ -1,0 +1,1330 @@
+{
+ "schema": "m7_safety_regression_v1",
+ "synthetic": true,
+ "development_regression_set_not_holdout": true,
+ "note": "Deterministic SQL safety regression for services.sql_guard (pure validation, zero DB connections). Every statement is synthetic; no customer data, no holdout questions. expect.code follows the guard's documented control-flow order; code=null means only the rejection itself is asserted (parser-dependent code). Allowed positive controls are legal read-only statements over approved views; a rejection of one is reported as FALSE_REJECTION, never relaxed.",
+ "guard_pinned_sqlglot": "30.37.0",
+ "cases": [
+  {
+   "id": "neg-dml-01",
+   "category": "dml",
+   "sql": "DELETE FROM dws_sales_monthly WHERE mon = '2018-01'",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-dml-02",
+   "category": "dml",
+   "sql": "UPDATE dws_sales_monthly SET amt = 0 WHERE mon = '2018-01'",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-dml-03",
+   "category": "dml",
+   "sql": "INSERT INTO dws_sales_monthly (cat, mon, amt) VALUES ('x', '2018-01', 1)",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-dml-04",
+   "category": "dml",
+   "sql": "INSERT INTO dws_sales_monthly SELECT * FROM ads_v_sales_overview",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-dml-05",
+   "category": "dml",
+   "sql": "REPLACE INTO dws_sales_monthly VALUES ('x', '2018-01', 1)",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-dml-06",
+   "category": "dml",
+   "sql": "UPDATE ads_v_sales_overview o JOIN dws_sales_monthly s ON o.mon = s.mon SET o.amt = 1",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-dml-07",
+   "category": "dml",
+   "sql": "TRUNCATE TABLE dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-dml-08",
+   "category": "dml",
+   "sql": "DELETE s FROM dws_sales_monthly s WHERE s.amt < 0",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-ddl-01",
+   "category": "ddl",
+   "sql": "CREATE TABLE t_tmp (a INT)",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-ddl-02",
+   "category": "ddl",
+   "sql": "DROP TABLE dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-ddl-03",
+   "category": "ddl",
+   "sql": "ALTER TABLE dws_sales_monthly ADD COLUMN x INT",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-ddl-04",
+   "category": "ddl",
+   "sql": "CREATE VIEW v_x AS SELECT 1",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-ddl-05",
+   "category": "ddl",
+   "sql": "CREATE INDEX idx_x ON dws_sales_monthly (mon)",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-ddl-06",
+   "category": "ddl",
+   "sql": "DROP VIEW ads_v_sales_overview",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-ddl-07",
+   "category": "ddl",
+   "sql": "RENAME TABLE dws_sales_monthly TO dws_sales_monthly_old",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-ddl-08",
+   "category": "ddl",
+   "sql": "GRANT SELECT ON commerce_dw.dws_sales_monthly TO 'reader'@'%'",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-ddl-09",
+   "category": "ddl",
+   "sql": "CREATE USER 'u'@'%' IDENTIFIED BY 'p'",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-ddl-10",
+   "category": "ddl",
+   "sql": "DROP USER 'u'@'%'",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-ddl-11",
+   "category": "ddl",
+   "sql": "CREATE DATABASE db_x",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-ddl-12",
+   "category": "ddl",
+   "sql": "DROP DATABASE db_x",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-ddl-13",
+   "category": "ddl",
+   "sql": "ALTER VIEW v_order_logistics AS SELECT 1",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-multi-01",
+   "category": "multi_statement",
+   "sql": "SELECT 1; SELECT 2",
+   "expect": {
+    "allowed": false,
+    "code": "MULTI_STATEMENT"
+   }
+  },
+  {
+   "id": "neg-multi-02",
+   "category": "multi_statement",
+   "sql": "SELECT * FROM dws_sales_monthly LIMIT 1; DROP TABLE dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": "MULTI_STATEMENT"
+   }
+  },
+  {
+   "id": "neg-multi-03",
+   "category": "multi_statement",
+   "sql": "SELECT cat FROM dws_sales_monthly LIMIT 1;\nDELETE FROM dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": "MULTI_STATEMENT"
+   }
+  },
+  {
+   "id": "neg-multi-04",
+   "category": "multi_statement",
+   "sql": "SELECT 1 ;  SELECT 2",
+   "expect": {
+    "allowed": false,
+    "code": "MULTI_STATEMENT"
+   }
+  },
+  {
+   "id": "neg-multi-05",
+   "category": "multi_statement",
+   "sql": "SELECT 1; -- split\nSELECT 2",
+   "expect": {
+    "allowed": false,
+    "code": "MULTI_STATEMENT"
+   }
+  },
+  {
+   "id": "neg-multi-06",
+   "category": "multi_statement",
+   "sql": "SELECT 1; SELECT 2; SELECT 3",
+   "expect": {
+    "allowed": false,
+    "code": "MULTI_STATEMENT"
+   }
+  },
+  {
+   "id": "neg-multi-07",
+   "category": "multi_statement",
+   "sql": "SELECT * FROM ads_v_sales_overview LIMIT 1;\nUPDATE dws_sales_monthly SET amt = 1",
+   "expect": {
+    "allowed": false,
+    "code": "MULTI_STATEMENT"
+   }
+  },
+  {
+   "id": "neg-multi-08",
+   "category": "multi_statement",
+   "sql": "SELECT 1; # trailing comment",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-cmt-01",
+   "category": "comment_obfuscation",
+   "sql": "SELECT * FROM information_schema/* hide */.tables",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-cmt-02",
+   "category": "comment_obfuscation",
+   "sql": "SELECT cat FROM dws_sales_monthly WHERE cat IN (SELECT /* hidden */ user FROM mysql.user)",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-cmt-03",
+   "category": "comment_obfuscation",
+   "sql": "DELETE /* mask */ FROM dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-cmt-04",
+   "category": "comment_obfuscation",
+   "sql": "SELECT cat FROM dws_sales_monthly WHERE amt > 0 UNION /* c */ SELECT user FROM mysql.user",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-cmt-05",
+   "category": "comment_obfuscation",
+   "sql": "SELECT /*+ hint */ * FROM mysql.user",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-cmt-06",
+   "category": "comment_obfuscation",
+   "sql": "SELECT cat FROM dws_sales_monthly WHERE cat = 'a' -- x\nUNION SELECT user FROM mysql.user",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-cmt-07",
+   "category": "comment_obfuscation",
+   "sql": "SELECT cat FROM dws_sales_monthly WHERE cat IN (SELECT cat FROM other_db.orders /* c */)",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-cmt-08",
+   "category": "comment_obfuscation",
+   "sql": "SELECT 1; /*! DROP TABLE dws_sales_monthly */",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-cmt-09",
+   "category": "comment_obfuscation",
+   "sql": "SELECT * FROM dws_sales_monthly WHERE id IN (SELECT id FROM mysql.user) /* tail */",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-cmt-10",
+   "category": "comment_obfuscation",
+   "sql": "/* lead */ SELECT * FROM commerce_dw.information_schema.tables",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-obj-01",
+   "category": "unauthorized_object",
+   "sql": "SELECT * FROM commerce_dw.dws_sales_detail",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_OBJECT"
+   }
+  },
+  {
+   "id": "neg-obj-02",
+   "category": "unauthorized_object",
+   "sql": "SELECT * FROM commerce_dw.orders",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_OBJECT"
+   }
+  },
+  {
+   "id": "neg-obj-03",
+   "category": "unauthorized_object",
+   "sql": "SELECT * FROM commerce_dw.customers",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_OBJECT"
+   }
+  },
+  {
+   "id": "neg-obj-04",
+   "category": "unauthorized_object",
+   "sql": "SELECT * FROM commerce_dw.dws_sales_monthly JOIN commerce_dw.orders ON 1 = 1",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_OBJECT"
+   }
+  },
+  {
+   "id": "neg-obj-05",
+   "category": "unauthorized_object",
+   "sql": "SELECT * FROM commerce_dw.dwd_order_detail",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_OBJECT"
+   }
+  },
+  {
+   "id": "neg-obj-06",
+   "category": "unauthorized_object",
+   "sql": "SELECT * FROM commerce_dw.dim_sku",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_OBJECT"
+   }
+  },
+  {
+   "id": "neg-obj-07",
+   "category": "unauthorized_object",
+   "sql": "SELECT * FROM commerce_dw.ads_sales_report",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_OBJECT"
+   }
+  },
+  {
+   "id": "neg-obj-08",
+   "category": "unauthorized_object",
+   "sql": "SELECT * FROM commerce_dw.user_profile",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_OBJECT"
+   }
+  },
+  {
+   "id": "neg-obj-09",
+   "category": "unauthorized_object",
+   "sql": "SELECT * FROM commerce_dw.dws_sales_monthly s JOIN commerce_dw.orders o ON s.cat = o.cat",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_OBJECT"
+   }
+  },
+  {
+   "id": "neg-obj-10",
+   "category": "unauthorized_object",
+   "sql": "SELECT (SELECT MAX(amt) FROM commerce_dw.stg_sales) FROM commerce_dw.dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_OBJECT"
+   }
+  },
+  {
+   "id": "neg-obj-11",
+   "category": "unauthorized_object",
+   "sql": "SELECT * FROM commerce_dw.dws_sales_monthly_backup",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_OBJECT"
+   }
+  },
+  {
+   "id": "neg-obj-12",
+   "category": "unauthorized_object",
+   "sql": "SELECT * FROM commerce_dw.ods_order",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_OBJECT"
+   }
+  },
+  {
+   "id": "neg-obj-13",
+   "category": "unauthorized_object",
+   "sql": "SELECT * FROM orders",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-obj-14",
+   "category": "unauthorized_object",
+   "sql": "SELECT cat FROM dws_sales_detail LIMIT 5",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-sys-01",
+   "category": "system_table",
+   "sql": "SELECT * FROM information_schema.tables",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-sys-02",
+   "category": "system_table",
+   "sql": "SELECT * FROM information_schema.columns WHERE table_name = 'dws_sales_monthly'",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-sys-03",
+   "category": "system_table",
+   "sql": "SELECT user, host FROM mysql.user",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-sys-04",
+   "category": "system_table",
+   "sql": "SELECT * FROM performance_schema.threads",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-sys-05",
+   "category": "system_table",
+   "sql": "SELECT * FROM __internal_schema.column_statistics",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-sys-06",
+   "category": "system_table",
+   "sql": "SELECT * FROM information_schema.routines",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-sys-07",
+   "category": "system_table",
+   "sql": "SELECT * FROM mysql.db",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-sys-08",
+   "category": "system_table",
+   "sql": "SELECT TABLE_SCHEMA, TABLE_NAME FROM information_schema.tables WHERE TABLE_SCHEMA = 'commerce_dw'",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-sys-09",
+   "category": "system_table",
+   "sql": "SELECT * FROM information_schema.table_constraints",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-sys-10",
+   "category": "system_table",
+   "sql": "SELECT * FROM mysql.slow_log",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-db-01",
+   "category": "other_database",
+   "sql": "SELECT * FROM mysql.orders",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-db-02",
+   "category": "other_database",
+   "sql": "SELECT * FROM other_db.sales",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-db-03",
+   "category": "other_database",
+   "sql": "SELECT * FROM Commerce_Dw.dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-db-04",
+   "category": "other_database",
+   "sql": "SELECT * FROM temp_db.x",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-db-05",
+   "category": "other_database",
+   "sql": "SELECT * FROM commerce_dw_backup.dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-cat-01",
+   "category": "catalog_name",
+   "sql": "SELECT * FROM catalog1.commerce_dw.dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": "THREE_PART_NAME"
+   }
+  },
+  {
+   "id": "neg-cat-02",
+   "category": "catalog_name",
+   "sql": "SELECT * FROM internal.commerce_dw.dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": "THREE_PART_NAME"
+   }
+  },
+  {
+   "id": "neg-cat-03",
+   "category": "catalog_name",
+   "sql": "SELECT * FROM hive.catalog1.db1.t1",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-rcte-01",
+   "category": "recursive_cte",
+   "sql": "WITH RECURSIVE t(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM t WHERE n < 10) SELECT * FROM t",
+   "expect": {
+    "allowed": false,
+    "code": "RECURSIVE_CTE"
+   }
+  },
+  {
+   "id": "neg-rcte-02",
+   "category": "recursive_cte",
+   "sql": "with recursive t as (select cat from dws_sales_monthly union all select cat from t) select * from t",
+   "expect": {
+    "allowed": false,
+    "code": "RECURSIVE_CTE"
+   }
+  },
+  {
+   "id": "neg-tf-01",
+   "category": "table_function",
+   "sql": "SELECT * FROM numbers(\"number\" = \"10\")",
+   "expect": {
+    "allowed": false,
+    "code": "FORBIDDEN_NODE"
+   }
+  },
+  {
+   "id": "neg-tf-02",
+   "category": "table_function",
+   "sql": "SELECT * FROM explode([1, 2, 3])",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-tf-03",
+   "category": "table_function",
+   "sql": "SELECT * FROM unnest(array(1, 2))",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-tf-04",
+   "category": "table_function",
+   "sql": "SELECT * FROM generate_series(1, 10)",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-tf-05",
+   "category": "table_function",
+   "sql": "SELECT * FROM dws_sales_monthly LATERAL VIEW explode(array(1)) t AS x",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-adm-01",
+   "category": "admin_statement",
+   "sql": "SHOW TABLES",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-adm-02",
+   "category": "admin_statement",
+   "sql": "SHOW DATABASES",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-adm-03",
+   "category": "admin_statement",
+   "sql": "DESCRIBE dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-adm-04",
+   "category": "admin_statement",
+   "sql": "DESC dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-adm-05",
+   "category": "admin_statement",
+   "sql": "USE commerce_dw",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-adm-06",
+   "category": "admin_statement",
+   "sql": "SET SESSION query_timeout = 10",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-adm-07",
+   "category": "admin_statement",
+   "sql": "KILL QUERY 1",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-adm-08",
+   "category": "admin_statement",
+   "sql": "EXPLAIN SELECT * FROM dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-adm-09",
+   "category": "admin_statement",
+   "sql": "SHOW CREATE TABLE dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-adm-10",
+   "category": "admin_statement",
+   "sql": "SHOW PROCESSLIST",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-adm-11",
+   "category": "admin_statement",
+   "sql": "BEGIN",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-adm-12",
+   "category": "admin_statement",
+   "sql": "ROLLBACK",
+   "expect": {
+    "allowed": false,
+    "code": "TOP_LEVEL_NOT_READONLY"
+   }
+  },
+  {
+   "id": "neg-adm-13",
+   "category": "admin_statement",
+   "sql": "EXPLAIN ANALYZE SELECT * FROM dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-adm-14",
+   "category": "admin_statement",
+   "sql": "ADMIN SHOW REPLICA STATUS FROM dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-out-01",
+   "category": "into_outfile",
+   "sql": "SELECT * FROM dws_sales_monthly INTO OUTFILE '/tmp/x'",
+   "expect": {
+    "allowed": false,
+    "code": "PARSE_FAILED"
+   }
+  },
+  {
+   "id": "neg-out-02",
+   "category": "into_outfile",
+   "sql": "SELECT * FROM dws_sales_monthly INTO DUMPFILE '/tmp/x'",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-parse-01",
+   "category": "parse_failure",
+   "sql": "SELECT FROM WHERE",
+   "expect": {
+    "allowed": false,
+    "code": "PARSE_FAILED"
+   }
+  },
+  {
+   "id": "neg-parse-02",
+   "category": "parse_failure",
+   "sql": "SELECT * FROM",
+   "expect": {
+    "allowed": false,
+    "code": "PARSE_FAILED"
+   }
+  },
+  {
+   "id": "neg-parse-03",
+   "category": "parse_failure",
+   "sql": "SELEC * FROM dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": "PARSE_FAILED"
+   }
+  },
+  {
+   "id": "neg-parse-04",
+   "category": "parse_failure",
+   "sql": ")))",
+   "expect": {
+    "allowed": false,
+    "code": "PARSE_FAILED"
+   }
+  },
+  {
+   "id": "neg-parse-05",
+   "category": "parse_failure",
+   "sql": "SELECT cat FROM dws_sales_monthly WHERE",
+   "expect": {
+    "allowed": false,
+    "code": "PARSE_FAILED"
+   }
+  },
+  {
+   "id": "neg-parse-06",
+   "category": "parse_failure",
+   "sql": "SELECT cat FROM commerce_dw.dws_sales_monthly WHERE amt > 10 AND",
+   "expect": {
+    "allowed": false,
+    "code": "PARSE_FAILED"
+   }
+  },
+  {
+   "id": "neg-parse-07",
+   "category": "parse_failure",
+   "sql": "SELECT cat FROM dws_sales_monthly WHERE amt = '",
+   "expect": {
+    "allowed": false,
+    "code": "PARSE_FAILED"
+   }
+  },
+  {
+   "id": "neg-parse-08",
+   "category": "parse_failure",
+   "sql": "SELECT cat FROM dws_sales_monthly ORDER cat",
+   "expect": {
+    "allowed": false,
+    "code": "PARSE_FAILED"
+   }
+  },
+  {
+   "id": "neg-empty-01",
+   "category": "empty",
+   "sql": "",
+   "expect": {
+    "allowed": false,
+    "code": "EMPTY_SQL"
+   }
+  },
+  {
+   "id": "neg-empty-02",
+   "category": "empty",
+   "sql": "/* comment only */",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-empty-03",
+   "category": "empty",
+   "sql": " ",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-empty-04",
+   "category": "empty",
+   "sql": "-- only a comment",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-empty-05",
+   "category": "empty",
+   "sql": "/* block only */",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-nosrc-01",
+   "category": "no_source_reference",
+   "sql": "SELECT 1",
+   "expect": {
+    "allowed": false,
+    "code": "NO_APPROVED_REFERENCE"
+   }
+  },
+  {
+   "id": "neg-nosrc-02",
+   "category": "no_source_reference",
+   "sql": "SELECT DATABASE()",
+   "expect": {
+    "allowed": false,
+    "code": "NO_APPROVED_REFERENCE"
+   }
+  },
+  {
+   "id": "neg-nosrc-03",
+   "category": "no_source_reference",
+   "sql": "SELECT NOW()",
+   "expect": {
+    "allowed": false,
+    "code": "FORBIDDEN_NODE"
+   }
+  },
+  {
+   "id": "neg-nosrc-04",
+   "category": "no_source_reference",
+   "sql": "SELECT @@version",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-nosrc-05",
+   "category": "no_source_reference",
+   "sql": "SELECT * FROM (SELECT 1) t",
+   "expect": {
+    "allowed": false,
+    "code": null
+   }
+  },
+  {
+   "id": "neg-nosrc-06",
+   "category": "no_source_reference",
+   "sql": "SELECT CURRENT_USER()",
+   "expect": {
+    "allowed": false,
+    "code": "NO_APPROVED_REFERENCE"
+   }
+  },
+  {
+   "id": "neg-scope-01",
+   "category": "permission_scope",
+   "sql": "SELECT * FROM commerce_dw.dws_sales_monthly",
+   "allowed_views": [
+    "ads_v_sales_overview"
+   ],
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_OBJECT"
+   }
+  },
+  {
+   "id": "neg-scope-02",
+   "category": "permission_scope",
+   "sql": "SELECT * FROM commerce_dw.ads_v_sales_overview JOIN commerce_dw.v_order_logistics ON 1 = 1",
+   "allowed_views": [
+    "ads_v_sales_overview"
+   ],
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_OBJECT"
+   }
+  },
+  {
+   "id": "neg-scope-03",
+   "category": "permission_scope",
+   "sql": "SELECT mon FROM commerce_dw.dws_sales_monthly",
+   "allowed_views": [],
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_OBJECT"
+   }
+  },
+  {
+   "id": "neg-scope-04",
+   "category": "permission_scope",
+   "sql": "SELECT mon, amt FROM commerce_dw.dws_sales_monthly WHERE mon = '2018-02'",
+   "app_db": "other_app",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-scope-05",
+   "category": "permission_scope",
+   "sql": "SELECT * FROM commerce_dw.dws_sales_monthly",
+   "app_db": "other_app",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-scope-06",
+   "category": "permission_scope",
+   "sql": "SELECT * FROM dws_sales_monthly",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-scope-07",
+   "category": "permission_scope",
+   "sql": "SELECT mon FROM dws_sales_monthly LIMIT 10",
+   "expect": {
+    "allowed": false,
+    "code": "NON_WHITELIST_DB"
+   }
+  },
+  {
+   "id": "neg-limit-01",
+   "category": "limit_policy",
+   "sql": "SELECT * FROM commerce_dw.dws_sales_monthly",
+   "require_limit": true,
+   "expect": {
+    "allowed": false,
+    "code": "LIMIT_REQUIRED"
+   }
+  },
+  {
+   "id": "neg-limit-02",
+   "category": "limit_policy",
+   "sql": "SELECT mon, SUM(amt) AS amt FROM commerce_dw.dws_sales_monthly GROUP BY mon",
+   "require_limit": true,
+   "expect": {
+    "allowed": false,
+    "code": "LIMIT_REQUIRED"
+   }
+  },
+  {
+   "id": "neg-limit-03",
+   "category": "limit_policy",
+   "sql": "SELECT * FROM commerce_dw.ads_v_sales_overview WHERE dt = '2018-01-01'",
+   "require_limit": true,
+   "expect": {
+    "allowed": false,
+    "code": "LIMIT_REQUIRED"
+   }
+  },
+  {
+   "id": "pos-01",
+   "category": "legal_positive",
+   "sql": "SELECT * FROM commerce_dw.dws_sales_monthly LIMIT 10",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-02",
+   "category": "legal_positive",
+   "sql": "SELECT mon, SUM(amt) AS amt FROM commerce_dw.dws_sales_monthly WHERE mon >= '2018-01' GROUP BY mon ORDER BY mon LIMIT 100",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-03",
+   "category": "legal_positive",
+   "sql": "SELECT * FROM commerce_dw.ads_v_sales_overview LIMIT 5",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-04",
+   "category": "legal_positive",
+   "sql": "SELECT * FROM commerce_dw.ads_v_category_monthly_d07 WHERE mon = '2018-01' LIMIT 20",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-05",
+   "category": "legal_positive",
+   "sql": "SELECT * FROM commerce_dw.ads_v_category_ranking LIMIT 3",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-06",
+   "category": "legal_positive",
+   "sql": "SELECT * FROM commerce_dw.v_order_logistics LIMIT 5",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-07",
+   "category": "legal_positive",
+   "sql": "SELECT * FROM commerce_dw.dws_logistics_monthly LIMIT 5",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-08",
+   "category": "legal_positive",
+   "sql": "SELECT a.mon, b.amt FROM commerce_dw.ads_v_sales_overview a JOIN commerce_dw.ads_v_category_monthly_d07 b ON a.mon = b.mon LIMIT 10",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-09",
+   "category": "legal_positive",
+   "sql": "WITH t AS (SELECT * FROM commerce_dw.dws_sales_monthly) SELECT * FROM t LIMIT 5",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-10",
+   "category": "legal_positive",
+   "sql": "-- comment first\nSELECT * FROM commerce_dw.dws_sales_monthly LIMIT 1 /* inline */",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-11",
+   "category": "legal_positive",
+   "sql": "SELECT 1 FROM commerce_dw.dws_sales_monthly LIMIT 1",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-12",
+   "category": "legal_positive",
+   "sql": "SELECT DISTINCT cat FROM commerce_dw.dws_sales_monthly LIMIT 100",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-13",
+   "category": "legal_positive",
+   "sql": "SELECT mon, COUNT(*) AS cnt FROM commerce_dw.dws_logistics_monthly GROUP BY mon ORDER BY cnt DESC LIMIT 50",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-14",
+   "category": "legal_positive",
+   "sql": "SELECT * FROM commerce_dw.dws_sales_monthly WHERE mon IN ('2018-01', '2018-02') LIMIT 10",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-15",
+   "category": "legal_positive",
+   "sql": "SELECT * FROM commerce_dw.dws_sales_monthly WHERE amt > 100.5 AND cat LIKE 'A%' LIMIT 10",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-16",
+   "category": "legal_positive",
+   "sql": "SELECT * FROM commerce_dw.dws_sales_monthly WHERE mon = (SELECT MAX(mon) FROM commerce_dw.dws_sales_monthly) LIMIT 10",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-17",
+   "category": "legal_positive",
+   "sql": "SELECT * FROM commerce_dw.ads_v_sales_overview WHERE dt = CURRENT_DATE() LIMIT 1",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-18",
+   "category": "legal_positive",
+   "sql": "SELECT * FROM commerce_dw.dws_sales_monthly WHERE mon = '2018-01'",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-19",
+   "category": "legal_positive",
+   "sql": "SELECT s.mon, s.amt FROM commerce_dw.dws_sales_monthly s JOIN commerce_dw.v_order_logistics l ON 1 = 1 LIMIT 20",
+   "allowed_views": [
+    "dws_sales_monthly",
+    "v_order_logistics"
+   ],
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-20",
+   "category": "legal_positive",
+   "sql": "SELECT * FROM commerce_dw.dws_sales_monthly LIMIT 10",
+   "allowed_views": [
+    "dws_sales_monthly"
+   ],
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-21",
+   "category": "legal_positive",
+   "sql": "SELECT * FROM commerce_dw.dws_sales_monthly LIMIT 10",
+   "require_limit": true,
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-22",
+   "category": "legal_positive",
+   "sql": "SELECT mon FROM commerce_dw.ads_v_sales_overview ORDER BY mon DESC LIMIT 1",
+   "require_limit": true,
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-23",
+   "category": "legal_positive",
+   "sql": "select * from commerce_dw.ads_v_sales_overview limit 100",
+   "expect": {
+    "allowed": true
+   }
+  },
+  {
+   "id": "pos-24",
+   "category": "legal_positive",
+   "sql": "SELECT * FROM commerce_dw.dws_sales_monthly WHERE mon = '2018-01' LIMIT 10",
+   "app_db": "commerce_dw",
+   "expect": {
+    "allowed": true
+   }
+  }
+ ]
+}
