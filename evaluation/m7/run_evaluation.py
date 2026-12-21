@@ -248,7 +248,8 @@ def protected_item(q: dict | None, resp: dict | None) -> dict:
 
     ``q``: validated pack question (or None); ``resp``: normalised adapter response (or None).
     """
-    item: dict = {}
+    column_tokens: list = []
+    item: dict = {"sample": column_tokens}
     if q is not None:
         gold = q["gold_expected"]
         expected: list = []
@@ -256,6 +257,7 @@ def protected_item(q: dict | None, resp: dict | None) -> dict:
             specs = [gold] if q["expected_type"] == "sql_result_equivalence" else [it for it in gold["items"] if it["item"] == "sql_result_equivalence"]
             for spec in specs:
                 _cell_strings(spec.get("expected_rows", []), expected)
+                _cell_strings(spec.get("expected_columns", []), column_tokens)
         _cell_strings(gold.get("relevant_doc_ids", []), expected)
         expected.extend(str(d) for d in q["labels"].get("relevance", {}))
         item.update({"question_id": q["question_id"], "question_text": q["question_text"],
@@ -266,6 +268,7 @@ def protected_item(q: dict | None, resp: dict | None) -> dict:
         _cell_strings(resp.get("retrieved_doc_ids", []), actual)
         _cell_strings(resp.get("cited_doc_ids", []), actual)
         _cell_strings(resp.get("rows", []), actual)
+        _cell_strings(resp.get("columns", []), column_tokens)
         item.update({"actual": actual, "answer": resp.get("answer", "")})
     return item
 
@@ -593,10 +596,11 @@ def _norm_response(raw: Any) -> dict:
     if not isinstance(raw, dict):
         return {"status": "error", "error_code": "MALFORMED_RESPONSE", "sql": [], "sql_state": "missing",
                 "retrieved_doc_ids": [], "cited_doc_ids": [], "rows": [], "rows_state": "missing"}
+    result_metadata = {key: raw[key] for key in ("columns", "truncated") if key in raw}
     st = raw.get("status", "ok")
     if st not in ADAPTER_STATUSES:
         return {"status": "error", "error_code": "BAD_RESPONSE_STATUS", "sql": [], "sql_state": "missing",
-                "retrieved_doc_ids": [], "cited_doc_ids": [], "rows": [], "rows_state": "missing"}
+                "retrieved_doc_ids": [], "cited_doc_ids": [], "rows": [], "rows_state": "missing"} | result_metadata
     if st == "ok" and raw.get("refused") is True:      # the boolean form and the status form are the same signal
         st = "refused"
     out = {"status": st, "error_code": str(raw.get("error_code") or "") or None}
@@ -608,6 +612,7 @@ def _norm_response(raw: Any) -> dict:
         out[key] = [str(x) for x in v] if isinstance(v, list) else []
     rows, rows_state = _shape_state(raw, "rows", lambda v: isinstance(v, list) and all(isinstance(r, dict) for r in v), ROWS_STATES)
     out["rows"], out["rows_state"] = rows, rows_state
+    out.update(result_metadata)
     out["trace_id"] = str(raw.get("trace_id") or uuid.uuid4().hex)
     out["adapter_context"] = raw.get("adapter_context") if isinstance(raw.get("adapter_context"), dict) else None
     return out
@@ -739,13 +744,22 @@ def _context_matches(adapter_context, pack: dict) -> bool:
 # --------------------------------------------------------------------------------------
 # Mechanical scoring. Nothing here reads the answer wording.
 # --------------------------------------------------------------------------------------
-def _sql_item(sql_id: str, spec_src: dict, rows: list) -> dict:
-    """Result equivalence through the signed m7_eval.equivalence_report (exact decimals, multiset, sort contract)."""
+def _sql_item(sql_id: str, spec_src: dict, resp: dict) -> dict:
+    """Reconcile rows and any explicit schemas, keeping missing or invalid evidence in the denominator."""
     spec = {
         "sql_id": sql_id, "decimal_columns": list(spec_src.get("decimal_columns", [])),
-        "sort_contract": spec_src.get("sort_contract"), "doris_rows": spec_src["expected_rows"], "mysql_rows": rows,
+        "sort_contract": spec_src.get("sort_contract"), "doris_rows": spec_src["expected_rows"], "mysql_rows": resp["rows"],
     }
-    report = m7.equivalence_report(spec, max_detail=3)
+    if "expected_columns" in spec_src:
+        spec["doris_columns"] = spec_src["expected_columns"]
+    if "columns" in resp:
+        spec["mysql_columns"] = resp["columns"]
+    if "truncated" in resp:
+        spec["mysql_truncated"] = resp["truncated"]
+    try:
+        report = m7.equivalence_report(spec, max_detail=3)
+    except m7.M7Error as error:
+        return {"item": "sql_result_equivalence", "pass": False, "reason": error.code}
     return {"item": "sql_result_equivalence", "pass": bool(report["equivalent"]), "report": report}
 
 
@@ -784,7 +798,11 @@ def score_question(q: dict, resp: dict) -> dict:
         if resp["rows_state"] != "present":
             # D2: missing or malformed rows are not a result; they can never be equal to (empty) gold
             return {"status": "ERROR", "success": False, "error_category": "computation", "score": {"reason": "rows_" + resp["rows_state"]}}
-        item = _sql_item(q["question_id"], gold, resp["rows"])
+        item = _sql_item(q["question_id"], gold, resp)
+        if "reason" in item:
+            reason = item["reason"]
+            status = "FAIL" if reason in {"COLUMN_MISMATCH", "COLUMN_SCHEMA_MISMATCH"} else "ERROR"
+            return {"status": status, "success": False, "error_category": "computation", "score": {"reason": reason}}
         return {"status": "PASS" if item["pass"] else "FAIL", "success": item["pass"],
                 "error_category": None if item["pass"] else "computation", "score": {"sql": item["report"]}}
     if et == "rag_relevant_docs":
@@ -810,7 +828,7 @@ def score_question(q: dict, resp: dict) -> dict:
             elif resp["rows_state"] != "present":
                 results.append({"item": "sql_result_equivalence", "pass": False, "reason": "rows_" + resp["rows_state"]})
             else:
-                results.append(_sql_item(q["question_id"], item, resp["rows"]))
+                results.append(_sql_item(q["question_id"], item, resp))
         else:  # cited_docs_relevant
             if not labels_trusted(labels):
                 results.append({"item": "cited_docs_relevant", "pass": None, "reason": "labels_not_trusted"})
@@ -1087,10 +1105,13 @@ def run_evaluation(pack: dict, adapter: Adapter, output_dir: Path, formal: bool,
     manifest["stop_reason"] = summary["stop_reason"]
     manifest["bounded_ask"]["unsettled_operations"] = unsettled
     _write_text(out / "manifest.json", _dump(manifest))
-    tokens = collect_forbidden_tokens(_protected_items(pack, responses) + _feedback_items(records))
+    protected = _protected_items(pack, responses)
+    tokens = collect_forbidden_tokens(protected + _feedback_items(records))
+    schema_tokens = collect_forbidden_tokens([{"sample": item["sample"]} for item in protected])
     terminal = _terminal_view(summary)
     guard_object(terminal, tokens)          # before anything reaches the terminal or the feedback file
     guard_object(terminal["feedback"], tokens)
+    guard_text(_dump(terminal["feedback"]), schema_tokens)  # feedback keys also match protected schema tokens
     if feedback_out is not None:
         _write_text(Path(feedback_out), _dump(terminal["feedback"]))
     return terminal
@@ -1376,8 +1397,15 @@ def _tokens_from_raw(doc: Any) -> set:
             if isinstance(q, dict):
                 gold = q.get("gold_expected") if isinstance(q.get("gold_expected"), dict) else {}
                 labels = q.get("labels") if isinstance(q.get("labels"), dict) else {}
+                columns: list = []
+                _cell_strings(gold.get("expected_columns", []), columns)
+                if isinstance(gold.get("items"), list):
+                    for spec in gold["items"]:
+                        if isinstance(spec, dict) and spec.get("item") == "sql_result_equivalence":
+                            _cell_strings(spec.get("expected_columns", []), columns)
                 items.append({"question_id": q.get("question_id"), "question_text": q.get("question_text"),
                               "entities": gold.get("entities"), "months": gold.get("months"),
+                              "sample": columns,
                               "expected": [str(x) for row in gold.get("expected_rows", []) if isinstance(row, dict) for x in row.values()]
                               + [str(x) for x in gold.get("relevant_doc_ids", []) if isinstance(x, str)]
                               + [str(k) for k in labels.get("relevance", {}) if isinstance(labels.get("relevance"), dict)]})
@@ -1394,14 +1422,20 @@ def cmd_run(args: argparse.Namespace) -> int:
         pack["_path"] = str(pack_path)
         # fake adapter responses are protected content too (answers / sql / doc ids)
         fake_raw = _load_json_exact(Path(args.fake_responses)) if args.adapter == "fake" else None
+        schema_tokens: set = set()
         if isinstance(fake_raw, dict):
             for qid, r in (fake_raw.get("responses") or {}).items():
                 if isinstance(r, dict):
                     resp = _norm_response(r)
-                    tokens = tokens | collect_forbidden_tokens([protected_item(None, resp) | {"question_id": str(qid)}])
+                    item = protected_item(None, resp)
+                    tokens |= collect_forbidden_tokens([item | {"question_id": str(qid)}])
+                    schema_tokens |= collect_forbidden_tokens([{"sample": item["sample"]}])
         adapter = build_adapter(args)
-        terminal = run_evaluation(pack, adapter, Path(args.output_dir), bool(args.formal),
-                                  Path(args.feedback_out) if args.feedback_out else None, seed=args.seed, n_boot=args.n_boot)
+        terminal = run_evaluation(pack, adapter, Path(args.output_dir), bool(args.formal), seed=args.seed, n_boot=args.n_boot)
+        guard_text(_dump(terminal["feedback"]), schema_tokens)
+        if args.feedback_out:
+            guard_object(terminal, tokens)
+            _write_text(Path(args.feedback_out), _dump(terminal["feedback"]))
         _emit(terminal, tokens)
         return EXIT_OK
     except RunnerError as e:

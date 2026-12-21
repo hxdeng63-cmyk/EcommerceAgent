@@ -2,8 +2,8 @@
 
 Standard library only. This batch ships the **orchestration entry point** for the next stage:
 `development pack → injected adapter → versioned raw results (restricted dir) + terminal aggregates +
-error-bucket feedback`. It reuses the signed statistics of `evaluation/m7/m7_eval.py` (untouched, see
-`docs/implementation/runtime/M7_R2_offline_tools_root_adoption.json`) and the trace / result conventions of
+error-bucket feedback`. It uses the statistics and SQL reconciliation in `evaluation/m7/m7_eval.py`
+and the trace / result conventions of
 `evaluation/unified` (per-case JSON files, 32-hex `thread_id`, `completed` flag). It does **not** contain the old
 48 scorers, does **not** call a model, HTTP, DB, RAGFlow or any service, and has **no real adapter**.
 
@@ -64,6 +64,13 @@ Exit codes: `0` ok · `2` refused input (nothing executed; JSON error on stderr)
   `rows` missing (`rows_missing`) or malformed (`rows_malformed`) → `ERROR`, never normalised to `[]`. A legal empty
   gold (`expected_rows: []`) passes only against an explicit `"rows": []`. A SQL item inside a joint task fails the
   item with the same reasons.
+  For typed empty SQL results, supply `expected_columns` in the gold item and `columns` in the adapter response.
+  Both must be the same ordered list of unique `{"name": "…", "type": "…"}` objects. Supported types are
+  `BIGINT`, `BOOLEAN`, `DATE`, `DATETIME`, `DECIMAL`, and `VARCHAR`. A declared decimal column must have type
+  `DECIMAL`, and sort keys must name declared columns. Empty results with a decimal or sort contract require
+  both schemas. Incomplete results, including a response with `truncated: true`, cannot pass. Legacy explicit
+  empty rows without schemas or decimal/sort contracts remain valid. Column metadata belongs in restricted
+  output and its tokens are guarded in terminal and feedback output.
 * `rag_relevant_docs` – hits@k over `retrieved_doc_ids` vs `gold_expected.relevant_doc_ids`; needs `min_recall`
   (default 1.0). **One `k` per pack**: the pack is refused (`PACK_SCHEMA_INVALID`) when RAG questions declare
   different `k` values. The question-level recall of a question that ended in `TIMEOUT` / `ERROR` / `CANCELLED` /

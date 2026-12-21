@@ -39,8 +39,9 @@ PACK = M7_DIR / "samples" / "runner_dev_pack.json"
 FAKE = M7_DIR / "samples" / "runner_dev_fake_adapter.json"
 SAFETY = M7_DIR / "samples" / "safety_dev_sql_guard.json"
 PY = sys.executable
-# root-adoption record (docs/implementation/runtime/M7_R2_offline_tools_root_adoption.json): signed bytes of m7_eval.py
-SIGNED_M7_EVAL_SHA256 = "09940afcffbbbffb4c5048d55f5b48f6900b0ebfe9f480c589cda15f356f9532"
+# Historical root-adoption pin: 09940afcffbbbffb4c5048d55f5b48f6900b0ebfe9f480c589cda15f356f9532
+# Exact successor pin for the C10 typed empty SQL result contract.
+SIGNED_M7_EVAL_SHA256 = "52dde4f15ededb6ce39818421b318aaad231c7eabb33645fe6dfdcfbee5c9034"
 LEAK_MARKERS = ("D-SQL-01", "演示品类甲", "DEVDOC-1", "演示回答甲", "2018-01", "tr-dev-01", "dws_sales_monthly", "D-RAG-02")
 DEV_STATUS_COUNTS = {"PASS": 3, "FAIL": 3, "NOT_COMPLETE": 5, "TIMEOUT": 1, "CANCELLED": 1, "ERROR": 1, "REFUSED": 0,
                     "SKIPPED_STOP_CONDITION": 0}

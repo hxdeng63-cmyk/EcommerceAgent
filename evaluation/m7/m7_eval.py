@@ -810,12 +810,39 @@ def _columns_of(rows: Any, side: str) -> list[str]:
     for r in rows:
         if not isinstance(r, dict):
             raise M7Error("NOT_AN_OBJECT", f"{side}_rows entries must be objects")
+        if not all(isinstance(key, str) for key in r):
+            raise M7Error("BAD_ROW_COLUMNS", f"{side}_rows column names must be strings")
         ks = frozenset(r)
         if cols is None:
             cols = ks
         elif ks != cols:
             raise M7Error("INCONSISTENT_COLUMNS", f"{side}_rows entries have differing column sets")
     return sorted(cols) if cols else []
+
+
+SQL_COLUMN_TYPES = frozenset({"BIGINT", "BOOLEAN", "DATE", "DATETIME", "DECIMAL", "VARCHAR"})
+
+
+def _column_schema(spec: dict, side: str) -> list[tuple[str, str]] | None:
+    field = f"{side}_columns"
+    if field not in spec:
+        return None
+    columns = spec[field]
+    if not isinstance(columns, list) or not columns:
+        raise M7Error("BAD_COLUMN_SCHEMA", f"{field} must be a non-empty list of name/type objects")
+    schema = []
+    names = set()
+    for column in columns:
+        if not isinstance(column, dict) or column.keys() != {"name", "type"}:
+            raise M7Error("BAD_COLUMN_SCHEMA", f"{field} entries must contain name and type")
+        name, kind = column["name"], column["type"]
+        if not isinstance(name, str) or not name or name != name.strip() or name.casefold() in names:
+            raise M7Error("BAD_COLUMN_SCHEMA", f"{field} names must be non-empty, unpadded and unique")
+        if not isinstance(kind, str) or kind not in SQL_COLUMN_TYPES:
+            raise M7Error("BAD_COLUMN_SCHEMA", f"{field} entries must have a supported SQL type")
+        names.add(name.casefold())
+        schema.append((name, kind))
+    return schema
 
 
 def _cmp_cell(a: Any, b: Any, col: str, decimal_cols: set[str]) -> int:
@@ -853,6 +880,8 @@ def equivalence_report(spec: dict, max_detail: int = 5) -> dict:
     Rows are an unordered multiset (multiplicity must match). ``decimal_columns`` compare by exact Decimal
     equality (123.450 == 123.45; 100.00 != 100.01); NULL equals NULL only; other columns are type-strict.
     With a ``sort_contract`` each side must additionally satisfy the contract; tie order stays free.
+    ``doris_columns`` and ``mysql_columns`` carry ordered name/type metadata. Matching schemas are required
+    for two empty results when either schema or a decimal/sort contract is supplied.
     ``equivalent`` requires multiset equality AND (no contract OR both sides sorted).
     """
     if not isinstance(spec, dict):
@@ -861,18 +890,35 @@ def equivalence_report(spec: dict, max_detail: int = 5) -> dict:
     md = _require_int(max_detail, "max_detail")
     if md < 0:
         raise M7Error("BAD_MAX_DETAIL", "max_detail must be >= 0")
+    if any(side in spec and spec[side] is not False for side in ("doris_truncated", "mysql_truncated")):
+        raise M7Error("INCOMPLETE_SQL_RESULT", "result completion must be verified before comparison")
     cols_a, cols_b = _columns_of(rows_a, "doris"), _columns_of(rows_b, "mysql")
-    if cols_a and cols_b and cols_a != cols_b:
+    if rows_a and rows_b and cols_a != cols_b:
         raise M7Error("COLUMN_MISMATCH", "doris_rows and mysql_rows have different column sets")
-    columns = cols_a or cols_b
-    raw_dec = spec.get("decimal_columns") or []
+    schema_a, schema_b = _column_schema(spec, "doris"), _column_schema(spec, "mysql")
+    schema = schema_a or schema_b
+    raw_dec = spec.get("decimal_columns")
+    if raw_dec is None:
+        raw_dec = []
     if not isinstance(raw_dec, list) or not all(isinstance(c, str) for c in raw_dec):
         raise M7Error("BAD_DECIMAL_COLUMNS", "decimal_columns must be a list of column names")
+    contract = spec.get("sort_contract")
+    if not rows_a and not rows_b and (schema or raw_dec or contract is not None) and (schema_a is None or schema_b is None):
+        raise M7Error("MISSING_COLUMN_SCHEMA", "typed empty results require explicit column schemas on both sides")
+    if schema_a is not None and schema_b is not None and schema_a != schema_b:
+        raise M7Error("COLUMN_SCHEMA_MISMATCH", "column schema names, types or order differ")
+    columns = cols_a or cols_b
+    if schema is not None:
+        declared = sorted(name for name, _ in schema)
+        if (rows_a or rows_b) and columns != declared:
+            raise M7Error("COLUMN_SCHEMA_MISMATCH", "declared columns do not match the row columns")
+        columns = declared
     decimal_cols = set(raw_dec)
     unknown = sorted(decimal_cols - set(columns))
     if unknown:
         raise M7Error("BAD_DECIMAL_COLUMNS", f"decimal_columns not present in rows: {unknown}")
-    contract = spec.get("sort_contract")
+    if schema is not None and any(name in decimal_cols and kind != "DECIMAL" for name, kind in schema):
+        raise M7Error("BAD_DECIMAL_COLUMNS", "decimal_columns must have the declared type DECIMAL")
     if contract is not None:
         if not isinstance(contract, list) or not contract:
             raise M7Error("BAD_SORT_CONTRACT", "sort_contract must be a non-empty list of [column, asc|desc]")
