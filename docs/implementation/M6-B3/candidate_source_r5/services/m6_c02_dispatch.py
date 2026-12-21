@@ -1,10 +1,9 @@
 """Durable single-attempt dispatch for isolated C02 transports."""
 
-from contextlib import contextmanager
 import hashlib
 import os
 import stat
-
+from contextlib import contextmanager
 
 REQUEST_FIELDS = ("action", "role", "statement", "arguments", "keys", "content_sha256")
 MUTATIONS = frozenset({"insert_text", "insert_map", "upload", "parse", "reparse"})
@@ -34,7 +33,9 @@ def validate_schedule(lease, requests):
         c.require(type(request["arguments"]) is list, "c02_arguments_shape")
         keys = request["keys"]
         limit = GROUP_LIMITS.get(action, c.WINDOW_SIZE)
-        c.require(type(keys) is list and len(keys) <= limit and (keys or action not in MUTATIONS), "c02_request_key_limit")
+        c.require(
+            type(keys) is list and len(keys) <= limit and (keys or action not in MUTATIONS), "c02_request_key_limit"
+        )
         for key in keys:
             c.token(key, "key")
         c.require(keys == sorted(set(keys)), "c02_request_key_order")
@@ -68,8 +69,10 @@ class Journal:
     def _admit(self, row, raw):
         c = self.contract
         c.exact_fields(row, ("sequence", "previous", "event"), "journal")
-        c.require(type(row["sequence"]) is int and row["sequence"] == self.sequence and row["previous"] == self.head,
-                  "c02_journal_lineage")
+        c.require(
+            type(row["sequence"]) is int and row["sequence"] == self.sequence and row["previous"] == self.head,
+            "c02_journal_lineage",
+        )
         event = row["event"]
         c.require(type(event) is dict, "c02_journal_event")
         c.require(raw == c.canonical(row) + b"\n", "c02_journal_canonical")
@@ -126,7 +129,9 @@ def _exclusive_store(lease):
     c = lease.contract
     relative = c.relative_path(lease.record["c02_physical"]["store"], "store")
     store = lease.root.joinpath(*relative.parts)
-    c.require(store.is_dir() and store.resolve(strict=True) == store and _regular(store, stat.S_ISDIR), "c02_store_path")
+    c.require(
+        store.is_dir() and store.resolve(strict=True) == store and _regular(store, stat.S_ISDIR), "c02_store_path"
+    )
     lock = store / ".c02-writer.lock"
     try:
         with lock.open("xb") as out:
@@ -159,8 +164,10 @@ def _checkpoint(lease, store, journal):
     c.require(observed <= lease.check(), "c02_checkpoint_in_future")
     if lease.route is c.Route.WINDOW:
         c.require(scope["checkpoint_sequence"] == seq, "c02_checkpoint_sequence")
-        c.require(scope["attempt"] == 1 and scope["window_id"] == "w000" and scope["offset"] == 0,
-                  "c02_predecessor_unavailable")
+        c.require(
+            scope["attempt"] == 1 and scope["window_id"] == "w000" and scope["offset"] == 0,
+            "c02_predecessor_unavailable",
+        )
     return raw, cp_path
 
 
@@ -178,9 +185,16 @@ class Dispatch:
     def _check(self, action=None):
         self.lease.check(action)
         record = self.lease.record
-        self.contract.require(self.contract.canonical(self._identity()) == self.contract.canonical({
-            "plan": record["c02_plan"], "physical": record["c02_physical"],
-        }), "c02_current_identity")
+        self.contract.require(
+            self.contract.canonical(self._identity())
+            == self.contract.canonical(
+                {
+                    "plan": record["c02_plan"],
+                    "physical": record["c02_physical"],
+                }
+            ),
+            "c02_current_identity",
+        )
         return self.lease.check(action)
 
     def _check_boundary(self, journal, cp_path, checkpoint, action=None):
@@ -214,8 +228,15 @@ class Dispatch:
                 action = request["action"]
                 at = self._check_boundary(journal, cp_path, checkpoint, action)
                 stamp = at.isoformat().replace("+00:00", "Z")
-                reservation = journal.append({"type": "reserve", "record_sha256": lease.record_sha,
-                                              "request_sha256": c.raw_sha256(packed), "request_ordinal": ordinal, "at": stamp})
+                reservation = journal.append(
+                    {
+                        "type": "reserve",
+                        "record_sha256": lease.record_sha,
+                        "request_sha256": c.raw_sha256(packed),
+                        "request_ordinal": ordinal,
+                        "at": stamp,
+                    }
+                )
                 sent = False
                 try:
                     self._check_boundary(journal, cp_path, checkpoint, action)
@@ -228,14 +249,26 @@ class Dispatch:
                     c.require(c.canonical(request) == packed, "c02_dispatch_arguments_changed")
                     confirmed = self._accept(request, observed)
                     self._check_boundary(journal, cp_path, checkpoint, action)
-                    journal.append({"type": "result", "reservation_sha256": reservation, "state": "observed",
-                                    "response_sha256": c.object_sha256(confirmed)})
+                    journal.append(
+                        {
+                            "type": "result",
+                            "reservation_sha256": reservation,
+                            "state": "observed",
+                            "response_sha256": c.object_sha256(confirmed),
+                        }
+                    )
                     responses.append(confirmed)
                 except Exception as error:
                     if sent:
                         raise c.Refused("c02_outcome_unknown", getattr(error, "code", "transport_error")) from None
-                    journal.append({"type": "result", "reservation_sha256": reservation, "state": "refused_before_dispatch",
-                                    "response_sha256": None})
+                    journal.append(
+                        {
+                            "type": "result",
+                            "reservation_sha256": reservation,
+                            "state": "refused_before_dispatch",
+                            "response_sha256": None,
+                        }
+                    )
                     if isinstance(error, c.Refused):
                         raise
                     raise c.Refused("c02_connection_unavailable") from None

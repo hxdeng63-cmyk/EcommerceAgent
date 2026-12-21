@@ -1,16 +1,25 @@
 """C02 trust over the repository's fixed public anchor and its governing registry."""
 
-from datetime import datetime, timedelta
 import math
-from pathlib import Path
 import stat
-
+from datetime import datetime, timedelta
+from pathlib import Path
 
 ANCHOR_PATH = "docs/implementation/runtime/M6-B3_ROOT_TRUST_ANCHOR.json"
 RUNTIME_REL = "docs/implementation/runtime"
 ANCHOR_KEYS = (
-    "schema", "issuer", "stage", "revision", "issued_at", "trusted_repository_root", "execution_registry",
-    "release_registry", "legacy_nonexpiring_release_records", "ownership", "registry_rule", "no_approval_now",
+    "schema",
+    "issuer",
+    "stage",
+    "revision",
+    "issued_at",
+    "trusted_repository_root",
+    "execution_registry",
+    "release_registry",
+    "legacy_nonexpiring_release_records",
+    "ownership",
+    "registry_rule",
+    "no_approval_now",
     "fixture_trust_allowed_in_production",
 )
 REGISTRY_TYPE = {"execution": "m6-c02-execution-registry@1", "release": "m6-c02-release-registry@1"}
@@ -25,9 +34,11 @@ def read_exact_path(contract, root, relative):
         for part in contract.relative_path(relative, "path").parts:
             path /= part
             status = path.lstat()
-            contract.require(not stat.S_ISLNK(status.st_mode)
-                             and not (getattr(status, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT),
-                             "c02_path_redirected")
+            contract.require(
+                not stat.S_ISLNK(status.st_mode)
+                and not (getattr(status, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT),
+                "c02_path_redirected",
+            )
         contract.require(stat.S_ISREG(status.st_mode), "c02_file_invalid")
         return path.read_bytes()
     except OSError:
@@ -41,8 +52,10 @@ def read_anchor(contract, root, *, requested_repo=None):
     raw = read_exact_path(contract, root, ANCHOR_PATH)
     anchor = contract.strict_json(raw)
     contract.exact_fields(anchor, ANCHOR_KEYS, "anchor")
-    contract.require(anchor["schema"] == "m6-root-trust-anchor@1" and anchor["issuer"] == "root"
-                     and anchor["stage"] == "M6-B3", "c02_anchor_identity")
+    contract.require(
+        anchor["schema"] == "m6-root-trust-anchor@1" and anchor["issuer"] == "root" and anchor["stage"] == "M6-B3",
+        "c02_anchor_identity",
+    )
     contract.integer(anchor["revision"], 1, 2**31 - 1, "anchor_revision")
     for key in ("issued_at", "trusted_repository_root", "ownership", "registry_rule"):
         contract.require(type(anchor[key]) is str and anchor[key], "c02_anchor_field", key)
@@ -52,8 +65,10 @@ def read_anchor(contract, root, *, requested_repo=None):
     except ValueError:
         raise contract.Refused("c02_anchor_time") from None
     contract.require(anchor["trusted_repository_root"] == root.as_posix(), "c02_anchor_repo_mismatch")
-    contract.require(anchor["fixture_trust_allowed_in_production"] is False
-                     and type(anchor["no_approval_now"]) is bool, "c02_anchor_policy")
+    contract.require(
+        anchor["fixture_trust_allowed_in_production"] is False and type(anchor["no_approval_now"]) is bool,
+        "c02_anchor_policy",
+    )
     legacy = anchor["legacy_nonexpiring_release_records"]
     contract.require(type(legacy) is list and all(type(item) is str for item in legacy), "c02_anchor_legacy_records")
     for key in ("execution_registry", "release_registry"):
@@ -64,7 +79,9 @@ def read_anchor(contract, root, *, requested_repo=None):
             contract.require(rel.is_relative_to(RUNTIME_REL) and rel.as_posix() != ANCHOR_PATH, "c02_registry_path")
             contract.hash_value(pointer["sha256"], key)
     if anchor["execution_registry"] is not None and anchor["release_registry"] is not None:
-        contract.require(anchor["execution_registry"]["path"] != anchor["release_registry"]["path"], "c02_cross_registry_path")
+        contract.require(
+            anchor["execution_registry"]["path"] != anchor["release_registry"]["path"], "c02_cross_registry_path"
+        )
     return anchor, contract.raw_sha256(raw)
 
 
@@ -122,7 +139,9 @@ class SyntheticLease:
         self._membership(rows)
         self._start, self._start_tick = self._observe()
         self._latest, self._latest_tick = self._start, self._start_tick
-        self._end = min(contract.instant(record["c02_timeline"][key]) for key in ("expires_at", "run_expires_at", "deadline_at"))
+        self._end = min(
+            contract.instant(record["c02_timeline"][key]) for key in ("expires_at", "run_expires_at", "deadline_at")
+        )
         self._constrained = self._end
         contract.require_current(route, record, self._start)
 
@@ -140,13 +159,17 @@ class SyntheticLease:
         row = rows.get(self.record_sha)
         self.contract.require(row is not None, "c02_record_not_approved")
         self.contract.require(row["revoked"] is False, "c02_record_revoked")
-        self.contract.require(self.contract.canonical(row["tuple"]) ==
-                              self.contract.canonical(self.contract.record_tuple(self.record)), "c02_registry_tuple_mismatch")
+        self.contract.require(
+            self.contract.canonical(row["tuple"]) == self.contract.canonical(self.contract.record_tuple(self.record)),
+            "c02_registry_tuple_mismatch",
+        )
 
     def constrain(self, *, observed_at, maximum_age):
         now = self.check()
         self.contract.require(type(maximum_age) is int and maximum_age > 0, "c02_proof_age_bounds")
-        self.contract.require(observed_at <= now and now - observed_at < timedelta(seconds=maximum_age), "c02_proof_stale")
+        self.contract.require(
+            observed_at <= now and now - observed_at < timedelta(seconds=maximum_age), "c02_proof_stale"
+        )
         self._constrained = min(self._constrained, observed_at + timedelta(seconds=maximum_age))
         self.check()
 
@@ -165,7 +188,9 @@ class SyntheticLease:
         current, tick = self._observe()
         c.require(current >= self._latest and tick >= self._latest_tick, "c02_clock_rollback")
         c.require_current(self.route, record, current)
-        c.require(current < self._constrained and tick - self._start_tick < (self._constrained - self._start).total_seconds(),
-                  "c02_elapsed_or_proof_expired")
+        c.require(
+            current < self._constrained and tick - self._start_tick < (self._constrained - self._start).total_seconds(),
+            "c02_elapsed_or_proof_expired",
+        )
         self._latest, self._latest_tick = current, tick
         return current
