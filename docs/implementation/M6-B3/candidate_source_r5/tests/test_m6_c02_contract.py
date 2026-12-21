@@ -184,8 +184,13 @@ class ContractTests(unittest.TestCase):
                     with self.subTest(route=route, args=args), redirect_stdout(StringIO()) as response:
                         self.assertEqual(CLI.main([route.value, "--out-dir", "unused", *args]), 2)
                         result = json.loads(response.getvalue())
-                        self.assertEqual((result["code"], result["adapters_built"], result["connections_opened"]),
-                                         (expected, 0, 0))
+                        if expected == "c02_file_unavailable":
+                            # A detached export lacks the anchor; a full clone retains the original root binding.
+                            self.assertIn(result["code"], (expected, "c02_anchor_repo_mismatch", "registry_not_anchored"))
+                        else:
+                            self.assertEqual(result["code"], expected)
+                        self.assertEqual([result[name] for name in ("adapters_built", "private_loads", "connections_opened",
+                                                                    "requests_sent", "writes")], [0] * 5)
 
 
 if __name__ == "__main__":
