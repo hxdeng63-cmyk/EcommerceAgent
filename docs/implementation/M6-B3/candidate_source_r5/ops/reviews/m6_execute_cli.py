@@ -51,6 +51,7 @@ CODE_PRODUCER_ACTUAL_TURN = 9
 LEGACY_PARTS = ("knowledge/generated/m4/release", "knowledge/generated/commerce_kb_514", "output/unified", "m4_review_corpus_v1", "data/processed")
 FORBIDDEN_DIR_NAMES = frozenset({"execution_implementation", "preparation", "preparation_r2", "m6-b1", "m6-b2", "output", "unified", "candidate_source"})   # whole path components only (candidate_source_r4/_r5 dirs end with a suffix)
 REFUSAL_TYPE_NAMES = frozenset({"OperatorRefused", "ExecutionRefused", "MetadataRefused", "ProvisioningRefused", "ReleaseRefused", "TrustRefused"})   # controlled refusals of the sibling modules (same file loaded twice = same refusal type)
+C02_COMMANDS = ("c02-window", "c02-prove-full", "c02-release")
 
 
 def _load(name: str, path: _P):
@@ -92,11 +93,20 @@ def AUTCLOCK():
 
 
 def main(argv=None, *, _anchor=None, _adapters_factory=None) -> int:
+    return _main(argv, _anchor=_anchor, _adapters_factory=_adapters_factory)
+
+
+def replay_c02(argv, *, root, clock, ticker, factory) -> int:
+    """Invoke the same parser and C02 route selection in a marked synthetic repository."""
+    return _main(argv, _c02_replay={"root": root, "clock": clock, "ticker": ticker, "factory": factory})
+
+
+def _main(argv=None, *, _anchor=None, _adapters_factory=None, _c02_replay=None) -> int:
     """生产入口。`_anchor` / `_adapters_factory` 是**仅供测试**的关键字依赖缝（argv/env 永远无法设置；生产调用方不传）：
     注入合成 anchor + fake 适配器时，main 仍完整经过 registry → permit/plan 绑定 → 输入见证 → 共享 operator 的同一代码路径（正向可达性证明）；
     不传时 = 生产路径（受保护 anchor + 懒构造真实适配器），校验一个不少。"""
     ap = argparse.ArgumentParser(prog=f"m6_execute_cli (M6-B3 candidate r{REVISION})")
-    ap.add_argument("cmd", choices=["plan", "provision", "load", "index", "prove-full", "release", "spotcheck", "recover-initialize"])   # (revision12) owned-partial recovery entry; (source30) prove-full read-only exact proof
+    ap.add_argument("cmd", choices=["plan", "provision", "load", "index", "prove-full", "release", "spotcheck", "recover-initialize", *C02_COMMANDS])
     ap.add_argument("--repo", default=None, help="optional; must equal the derived repository root (redirection refused)")
     ap.add_argument("--plan", default=None, help="top-level execution_plan.json")
     ap.add_argument("--grant", default=None, help="anchored execution permit record JSON (approved only via the anchored execution registry)")
@@ -109,6 +119,34 @@ def main(argv=None, *, _anchor=None, _adapters_factory=None) -> int:
     ap.add_argument("--window-n-keys", type=int, default=None, help="index --stage window: optional shrink — number of keys from the offset (<= remaining keys of the window)")
     ap.add_argument("--expected-plan-sha", default=None, help="optional extra check: plan file sha (must equal the grant-bound value when --grant is given)")
     a = ap.parse_args(argv)
+    if a.cmd in C02_COMMANDS:
+        contract = _load("m6_c02_contract_cli", _SVC / "m6_c02_contract.py")
+        trust = _load("m6_c02_trust_cli", _SVC / "m6_c02_trust.py")
+        operator = _load("m6_c02_operator_cli", _SVC / "m6_c02_operator.py")
+        counters = {"adapters_built": 0, "private_loads": 0, "connections_opened": 0, "requests_sent": 0, "writes": 0}
+        try:
+            credential = contract.select_credential(a.cmd, grant=a.grant, authority=a.authority)
+            if any(value is not None for value in (a.stage, a.window_id, a.window_offset, a.window_n_keys)):
+                raise contract.Refused("c02_legacy_selection")
+            if _c02_replay is None:
+                operator.production_entry(contract, trust, a.cmd, requested_repo=a.repo)
+            contract.require(a.repo is None, "c02_repo_redirection")
+            contract.require(a.plan is not None, "c02_plan_required")
+            contract.require(a.expected_plan_sha is None and a.corpus_dir is None and a.release_dir is None,
+                             "c02_legacy_selection")
+            execution = _load("m6_c02_execution_cli", _SVC / "m6_review_execution_v2.py")
+            dispatch = _load("m6_c02_dispatch_cli", _SVC / "m6_c02_dispatch.py")
+            data = operator.replay_entry(contract, trust, dispatch, execution, a.cmd, record_path=credential,
+                                         plan_path=a.plan, **_c02_replay)
+            print(_json.dumps(data))
+            return 0
+        except contract.Refused as refusal:
+            print(_json.dumps({"cmd": a.cmd, "status": "REFUSED", "code": refusal.code, "detail": refusal.field,
+                               **(counters if _c02_replay is None else {})}))
+            return 2
+    if _c02_replay is not None:
+        print(_json.dumps({"status": "REFUSED", "code": "c02_route_required"}))
+        return 2
     try:
         out_dir = _guard_path(a.out_dir, "out_dir")
     except SystemExit as e:
@@ -119,6 +157,10 @@ def main(argv=None, *, _anchor=None, _adapters_factory=None) -> int:
 
     def emit(obj, code):
         print(_json.dumps({**base, **obj}, ensure_ascii=False, default=str)); return code
+    if (a.cmd in ("plan", "spotcheck") and (a.grant is not None or a.authority is not None)
+            or a.cmd == "release" and a.grant is not None
+            or a.cmd != "release" and a.authority is not None):
+        return emit({"status": "REFUSED", "code": "stray_credential", "connections_opened": 0, "adapters_built": 0}, 2)
     M = modules(); OP, E, P = M["op"], M["exec"], M["prov"]
     try:
         anchor = _anchor if _anchor is not None else P.load_root_anchor(a.repo)   # 生产信任根：受保护 anchor；--repo 重定向拒绝；schema/issuer/仓库根核（不比较文件 SHA：无 hash 环）

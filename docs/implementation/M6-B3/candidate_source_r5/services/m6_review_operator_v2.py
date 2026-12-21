@@ -367,6 +367,8 @@ class FileReceiptStore:
         """(source30) 重启校验：对 root 下每个回执类目录重新执行一次启动校验（含本进程从未写过的类），返回 {kind: n_receipts}；任何异常只报告，不修复。"""
         out = {}
         for p in (sorted(self.root.iterdir()) if self.root.is_dir() else []):
+            if p.name in ("c02-checkpoint.json", "dispatch.journal", ".c02-writer.lock"):
+                raise OperatorRefused("c02_legacy_route", "C02 stores require an explicit C02 route")
             if p.is_dir() and _KIND_RE.fullmatch(p.name):
                 out[p.name] = self._scan(p.name)
         self._next.update(out)
@@ -386,7 +388,11 @@ class FileReceiptStore:
         out = []
         for p in sorted(d.glob("*.json")) if d.is_dir() else []:
             try:
-                out.append(json.loads(p.read_text(encoding="utf-8"), object_pairs_hook=self._unique_fields))
+                row = json.loads(p.read_text(encoding="utf-8"), object_pairs_hook=self._unique_fields)
+                AUTH.reject_c02_legacy(row)
+                out.append(row)
+            except AUTH.TrustRefused as e:
+                raise OperatorRefused(e.code, e.detail) from None
             except (ValueError, UnicodeDecodeError):      # json.JSONDecodeError is a ValueError
                 # (source28, R4) a receipt file that is not valid UTF-8 JSON fails CLOSED with a controlled public code; the raw parser error (which echoes
                 # positions of the receipt body) is never surfaced and the unreadable file is never skipped — nothing is adopted from the store
@@ -631,10 +637,18 @@ class Operator:
     def _identity(self, plan_state: dict) -> dict:
         return {"plan_sha256": plan_state["plan_file_sha256"], "corpus_version": plan_state["corpus_version"], "index_version": plan_state["index_version"]}
 
+    def _require_legacy_route(self, plan_state, credential=None):
+        try:
+            for record in (plan_state, plan_state.get("plan"), credential):
+                AUTH.reject_c02_legacy(record)
+        except AUTH.TrustRefused as e:
+            raise OperatorRefused(e.code, e.detail) from None
+
     def _permit(self, plan_state: dict, permit, action: str, *, stage: str | None = None, n_keys: int | None = None):
         """公共执行入口的强制门禁（无 None 旁路）：permit 形状 → 期望值来自**已批准计划**（plan sha/CV/IV/dataset/target）→ 动作允许 →
         **执行范围**（ROOT-R8-PROBE-CAP：stage/cap 来自已批准记录的 execution_scope，经 registry tuple 绑定；不是 caller 的 stage 标签）→
         锚定 registry 成员资格 + registry allowed_actions + **真实时钟** expiry → MutationGate（每次 mutation 再核动作 + expiry + 范围）。"""
+        self._require_legacy_route(plan_state, permit)
         if not isinstance(permit, dict) or permit.get("record_type") != CANONICAL["permit_record_type"]:
             raise OperatorRefused("permit_required", "an anchored execution permit record is mandatory (record_type " + CANONICAL["permit_record_type"] + ")")
         if action not in ACTIONS:
@@ -742,6 +756,11 @@ class Operator:
             raise OperatorRefused("receipt_store_unreadable", f"{name}: a receipt file is not valid JSON; nothing is adopted from the store") from None
         if not isinstance(rows, list):
             raise OperatorRefused("receipt_store_unreadable", f"{name}: the receipt store returned no list; nothing is adopted")
+        try:
+            for row in rows:
+                AUTH.reject_c02_legacy(row)
+        except AUTH.TrustRefused as e:
+            raise OperatorRefused(e.code, e.detail) from None
         return rows
 
     def _bound_rows(self, plan_state: dict, name: str):
@@ -1739,6 +1758,7 @@ class Operator:
         """IC6：receipts → payload（实际 ID）→ 锚定 release authority（tuple 绑定 payload 摘要）→ binding/manifest/pointer → full64 版本目录（原子、不可覆盖）→ 读者侧重放校验。
         (source32, W-PROOF-01) 窗口计划：自洽的 full_index_proof 回执只是本地声明；写任何版本/指针之前 release 自己经 reader_exec 逐键 + 无 IN 精确总量重读整表
         （同 prove_full），实测记录冻结进 binding；authority 在读前批准（无效/过期/未锚定 → 零适配器 IO 拒绝）并在写前重验。旧非窗口协议不变。"""
+        self._require_legacy_route(plan_state, authority)
         plan = plan_state["plan"]; cv, iv = plan_state["corpus_version"], plan_state["index_version"]
         self.A.require("receipt_store", "publish_version")
         if not isinstance(authority, dict) or authority.get("record_type") != CANONICAL["authority_record_type"]:
@@ -1893,6 +1913,7 @@ class Operator:
 
     # ---------------------------------------------------------------- spot check（854；只读；后续独立步骤）
     def spot_check(self, *, plan_state: dict, batches: list, records_by_key: dict, keys: list | None = None) -> dict:
+        self._require_legacy_route(plan_state)
         plan = plan_state["plan"]
         self.A.require("receipt_store")
         chunked = {r["review_key"]: r for r in self._receipts(plan_state, "doc_chunked")}

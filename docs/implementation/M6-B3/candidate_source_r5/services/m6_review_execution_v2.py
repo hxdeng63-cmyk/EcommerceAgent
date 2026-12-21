@@ -22,6 +22,7 @@ r4 修订（在 r3 IC2/IC3/IC4/IC6 之上）：
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import re
 from datetime import datetime, timezone
@@ -256,6 +257,14 @@ def load_execution_plan(path: Path, *, expected_file_sha256: str) -> dict:
         raise ExecutionRefused("plan_corrupt", type(e).__name__) from None
     if not isinstance(plan, dict):
         raise ExecutionRefused("plan_invalid", "top level must be an object")
+    # Load the same predicate used by the direct operator from this candidate's own sibling.
+    spec = importlib.util.spec_from_file_location("m6_execution_legacy_authority", Path(__file__).with_name("m6_authority_v2.py"))
+    authority = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(authority)
+    try:
+        authority.reject_c02_legacy(plan)
+    except authority.TrustRefused as error:
+        raise ExecutionRefused("c02_legacy_route", "C02 plan requires an explicit C02 route") from error
     missing = [k for k in REQUIRED_PLAN_SECTIONS if k not in plan]
     if missing:
         raise ExecutionRefused("plan_invalid", "missing sections: " + ",".join(missing))

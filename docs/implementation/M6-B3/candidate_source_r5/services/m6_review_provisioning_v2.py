@@ -148,6 +148,9 @@ class RootAnchor:
         records = body.get("records", [])
         if not isinstance(records, list) or not all(isinstance(record, dict) for record in records):
             raise ProvisioningRefused("registry_invalid", "records must be a list of objects")
+        nodes = [body, *records, *(row.get("tuple") for row in records)]
+        if any(isinstance(node, dict) and any(key.startswith("c02_") for key in node) for node in nodes):
+            raise ProvisioningRefused("c02_legacy_route", "C02 registry fields require an explicit C02 route")
         indexed = {str(record.get("sha256")): record for record in records}
         if len(indexed) != len(records):
             raise ProvisioningRefused("registry_invalid", "duplicate record digest")
@@ -156,6 +159,9 @@ class RootAnchor:
     def approve_record(self, kind: str, record: dict, *, now: datetime | None = None, extra_checks=None, require_tuple_keys=()) -> str:
         """记录按 canonical-record SHA 批准（排除 sha256/record_sha256）；registry tuple 逐键核（必须含 require_tuple_keys）；expiry 有限且用**真实时钟**（now 缺省 = 系统 UTC）。
         registries=None → registry_not_anchored。"""
+        if isinstance(record, dict) and (any(isinstance(key, str) and key.startswith("c02_") for key in record)
+                                         or str(record.get("record_type", "")).startswith("m6-c02-")):
+            raise ProvisioningRefused("c02_legacy_route", "C02 credentials require an explicit C02 route")
         if self.anchor_file_sha256 is not None:
             try:
                 current = hashlib.sha256(self.path.read_bytes()).hexdigest()

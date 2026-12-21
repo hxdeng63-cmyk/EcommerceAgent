@@ -91,10 +91,18 @@ READER_USER, WRITER_USER, ACCOUNT_HOST = "commerce_kb514_m6ro", "commerce_kb514_
 COMPAT_REQUIRED = ("authority", "status", "profile_creation_plan_sha256", "execution_plan_sha256", "owned_initialization_adoption_path", "owned_initialization_adoption_sha256", "corpus_version", "index_version", "target", "dw_parent", "corpus_manifest_sha256", "accepted_keys_sha256", "sanitized_reviews_sha256", "index_identity_sha256")
 
 
+def reject_c02_legacy(record):
+    if isinstance(record, dict) and (any(isinstance(key, str) and key.startswith("c02_") for key in record)
+                                    or any(isinstance(record.get(key), str) and record[key].startswith("m6-c02-")
+                                           for key in ("record_type", "type", "generation"))):
+        raise TrustRefused("c02_legacy_route", "C02 values require an explicit C02 route")
+
+
 def scope_of(record: dict) -> dict:
     """许可记录声明的执行范围（形状层；信任层由 registry tuple 逐键核）。缺失/未知/自相矛盾 → TrustRefused（fail-closed）。"""
     if not isinstance(record, dict):
         raise TrustRefused("grant_invalid", "record")
+    reject_c02_legacy(record)
     scope = record.get("execution_scope")
     if scope not in EXECUTION_SCOPES:
         raise TrustRefused("execution_scope_missing" if scope is None else "execution_scope_unknown", str(scope)[:40])
@@ -292,6 +300,7 @@ class TrustPolicy:
 
     # ---- execution grant ----
     def approve_grant(self, grant: dict, *, plan_sha256: str, corpus_version: str, index_version: str, action: str, now: datetime | None = None) -> str:
+        reject_c02_legacy(grant)
         if not isinstance(grant, dict) or grant.get("record_type") != GRANT_RECORD_TYPE:
             raise TrustRefused("grant_invalid", "record_type")
         sha = record_sha256({k: v for k, v in grant.items() if k != "record_sha256"})
@@ -1151,6 +1160,7 @@ class RegistryTrustView:
             raise TrustRefused(getattr(e, "code", type(e).__name__), getattr(e, "detail", "")) from None
 
     def approve_authority(self, authority: dict, *, now: datetime | None = None, require_payload_sha256: bool = True) -> str:
+        reject_c02_legacy(authority)
         if not isinstance(authority, dict) or authority.get("record_type") != AUTHORITY_RECORD_TYPE:
             raise TrustRefused("authority_invalid", "record_type")
 
