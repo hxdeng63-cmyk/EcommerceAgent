@@ -74,12 +74,12 @@ def project_category_factrefs(
         cols = ex.get("columns") or []
         if "ym" in cols and "revenue" in cols:
             for ri, row in enumerate(ex.get("rows") or []):
-                rd = dict(zip(cols, row))
+                rd = dict(zip(cols, row, strict=False))
                 ym = rd.get("ym")
                 if _month_like(ym):
                     overview_rows.setdefault(ym, (ei, ri, rd))
         elif {"category", "amount", "share", "month_total"} <= set(cols):
-            rows = [dict(zip(cols, r)) for r in (ex.get("rows") or [])]
+            rows = [dict(zip(cols, r, strict=False)) for r in (ex.get("rows") or [])]
             cat_execs.append({"exec_idx": ei, "cols": cols, "ci": {c: i for i, c in enumerate(cols)}, "rows": rows})
 
     # ---- U3-03：全期品类 Top-N（报告 SHA 绑定元数据：fixed_params 含 n 且无月份参数；
@@ -200,7 +200,7 @@ def project_category_factrefs(
             month_ok = month_ok and n_rows > 0
             if mt_dec is not None and parts_sum != mt_dec and abs(parts_sum - mt_dec) > _TOL:
                 month_ok = False
-            if rev_ok := (m01_val is not None and m01_val == mt_dec):
+            if m01_val is not None and m01_val == mt_dec:
                 pass
             else:
                 month_ok = False
@@ -387,7 +387,7 @@ def _project_full_period_topn(
     core: list = []
     n_rows = 0
     for ri, row in enumerate(ex.get("rows") or []):
-        rd = dict(zip(cols, row))
+        rd = dict(zip(cols, row, strict=False))
         amt = _dec(rd.get("amount"))
         sh = _dec(rd.get("share"))
         if amt is None:
@@ -475,7 +475,7 @@ def project_m13_factrefs(rep: dict, *, child_task_id: str, report_sha: str, repo
         if not {"ym", "late_orders", "base_orders", "late_rate_raw"} <= set(cols):
             continue
         for ri, row in enumerate(ex.get("rows") or []):
-            rd = dict(zip(cols, row))
+            rd = dict(zip(cols, row, strict=False))
             ym = rd.get("ym")
             late, base, rate = _dec(rd.get("late_orders")), _dec(rd.get("base_orders")), _dec(rd.get("late_rate_raw"))
             if not (_month_like(ym) and late is not None and base is not None and rate is not None):
@@ -497,15 +497,15 @@ def project_m13_factrefs(rep: dict, *, child_task_id: str, report_sha: str, repo
                 report_path=report_path,
             )
 
-            def _ref(component, value, unit, field, display="raw"):
+            def _ref(component, value, unit, field, display="raw", _loc=loc, _common=common):
                 return FactRef(
                     metric_id=_M13,
                     value=value,
                     unit=unit,
-                    source_field=f"{loc}.{field}",
+                    source_field=f"{_loc}.{field}",
                     component=component,
                     display=display,
-                    **common,
+                    **_common,
                 )
 
             mp.core.extend(

@@ -340,8 +340,8 @@ class TestB_FactoryRefusesBeforeClient(_Base):
         for scope, over, code in cases:
             ap = self._approval(**(over or {})) if over is not None and code != "APPROVAL_REQUIRED" else {}
             self._refused(
-                lambda: ad.build_sdk_port(
-                    scope, ap, repo=REPO, namespace_dir=self.ns, client_factory=factory, now=lambda: NOW_VALID
+                lambda _scope=scope, _ap=ap: ad.build_sdk_port(
+                    _scope, _ap, repo=REPO, namespace_dir=self.ns, client_factory=factory, now=lambda: NOW_VALID
                 ),
                 code,
             )
@@ -569,10 +569,16 @@ class TestApprovalAtDispatch(_Base):
         if operation == "slice":
             doc = port.upload_document(dataset_id, name, blob)
             path = f"{path}/{doc['id']}/chunks"
-            invoke = lambda: port.add_chunk(dataset_id, doc["id"], content, [])
+
+            def invoke():
+                return port.add_chunk(dataset_id, doc["id"], content, [])
+
             item = self.fake.datasets[dataset_id]["docs"][doc["id"]]["chunks"]
         else:
-            invoke = lambda: port.upload_document(dataset_id, name, blob)
+
+            def invoke():
+                return port.upload_document(dataset_id, name, blob)
+
             item = self.fake.datasets[dataset_id]["docs"]
 
         order = []
@@ -658,7 +664,7 @@ class TestF_TransportAndBodies(_Base):
             self._new_fake()
             port = self._port()
             self.fake.hooks.append((r"^GET /datasets$", (lambda b, s: lambda p, kw: _Resp(b, status=s))(body, status)))
-            self._refused(lambda: port.get("/datasets", params={}), code)
+            self._refused(lambda _port=port: _port.get("/datasets", params={}), code)
         for answer, code in (
             (_Raw(b"not json"), "BAD_BODY"),
             (_Resp({"code": 0, "data": {"unexpected": "shape"}}), "BAD_BODY"),
@@ -668,7 +674,7 @@ class TestF_TransportAndBodies(_Base):
             self._new_fake()
             port = self._port()
             self.fake.hooks.append((r"^GET /datasets$", (lambda a: lambda p, kw: a)(answer)))
-            self._refused(lambda: port.get("/datasets", params={}), code)
+            self._refused(lambda _port=port: _port.get("/datasets", params={}), code)
         # an error body on a list is a refusal, never an empty list
         self._new_fake()
         port = self._port()
@@ -884,7 +890,7 @@ class TestI_ReaderPort(_Base):
             ({"page_size": "5"}, "RETRIEVAL_PARAM_INVALID"),
         ):
             kw = {"dataset_ids": ["ds_k"], "question": "q", **over}
-            self._not_ready(lambda: reader.retrieve(**kw), code)
+            self._not_ready(lambda _kw=kw: reader.retrieve(**_kw), code)
         self.assertEqual(len(self.fake.calls), n, "refused before the client was called")
         reader.retrieve(dataset_ids=["ds_k"], question="q", page_size=500, top_k=3)
         self.assertEqual((sent[-1]["page_size"], sent[-1]["top_k"]), (100, 3))
@@ -1209,7 +1215,10 @@ class TestK_SdkChunkAndReadback(_Base):
             [{"content": content, "important_keywords": ["commerce_kb_514", "metric"], "tag_kwd": [], "questions": []}],
         )
         self.assertEqual(port.enumerate_chunks(ds, doc["id"]), [{"id": ch["id"], "content": content}])
-        name_of = lambda p: self.fake.datasets[ds]["docs"][p.rsplit("/", 1)[1]]["name"]
+
+        def name_of(p):
+            return self.fake.datasets[ds]["docs"][p.rsplit("/", 1)[1]]["name"]
+
         self.fake.hooks.append((r"^GET /datasets/[^/]+/documents/[^/]+$", lambda p, kw: _Raw(b"other")))
         self._refused(lambda: port.verify_document_readback(ds, doc["id"], blobs[name]), "DOCUMENT_READBACK_MISMATCH")
         self._refused(lambda: port.download_document(ds, doc["id"], max_bytes=2), "DOCUMENT_TOO_LARGE")
@@ -1245,7 +1254,12 @@ class TestK_SdkChunkAndReadback(_Base):
             ds = legacy.ensure_dataset(port, port.dataset_name)
             _entry, name, blob, _content = self._owned()
             self.fake.hooks.append((r"^POST /datasets/[^/]+/documents$", (lambda a: lambda p, kw: a)(answer)))
-            self._refused(lambda: port.post(f"/datasets/{ds}/documents", files=[("file", (name, blob))]), code)
+            self._refused(
+                lambda _port=port, _ds=ds, _name=name, _blob=blob: _port.post(
+                    f"/datasets/{_ds}/documents", files=[("file", (_name, _blob))]
+                ),
+                code,
+            )
         for answer, code in (
             (_Resp({"code": 0, "data": {"chunk": {}}}), "CHUNK_CREATE_NO_ID"),
             (_Resp({"code": 0, "data": []}), "CHUNK_CREATE_NO_ID"),
@@ -1260,7 +1274,10 @@ class TestK_SdkChunkAndReadback(_Base):
                 (r"^POST /datasets/[^/]+/documents/[^/]+/chunks$", (lambda a: lambda p, kw: a)(answer))
             )
             self._refused(
-                lambda: port.post(f"/datasets/{ds}/documents/{doc['id']}/chunks", json={"content": content}), code
+                lambda _port=port, _ds=ds, _doc=doc, _content=content: _port.post(
+                    f"/datasets/{_ds}/documents/{_doc['id']}/chunks", json={"content": _content}
+                ),
+                code,
             )
 
 
@@ -1316,7 +1333,9 @@ class TestL_Fix2RootDefects(_Fix2Base):
             ({"dataset_id": "ds_k", "doc_id": "d"}, "BINDINGS_INVALID"),
             ({"dataset_id": "ds_other", "doc_id": "d", "chunk_id": "c"}, "BINDINGS_DATASET_MISMATCH"),
         ):
-            self._not_ready(lambda: ad.reader_port_from_bindings(self.rf, {**payload, "bindings": {"a": bad}}), code)
+            self._not_ready(
+                lambda _bad=bad: ad.reader_port_from_bindings(self.rf, {**payload, "bindings": {"a": _bad}}), code
+            )
         first = entries[0]["entry_id"]
         self._not_ready(
             lambda: ad.reader_port_from_bindings(
@@ -1374,7 +1393,7 @@ class TestL_Fix2RootDefects(_Fix2Base):
             ({"document_ids": {metrics[0]: True}}, "DOCUMENT_SCOPE_INVALID"),
             ({"page_size": True}, "RETRIEVAL_PARAM_INVALID"),
         ):
-            self._not_ready(lambda: reader.retrieve(dataset_ids=["ds_k"], question="q", **over), code)
+            self._not_ready(lambda _over=over: reader.retrieve(dataset_ids=["ds_k"], question="q", **_over), code)
         self._not_ready(lambda: reader.retrieve(dataset_ids=["ds_other"], question="q"), "DATASET_IDENTITY_MISMATCH")
         self.assertEqual(len(self.fake.calls), n, "a refused scope never reaches the client")
 
@@ -1390,7 +1409,7 @@ class TestL_Fix2RootDefects(_Fix2Base):
         )
         self.assertEqual(ad.chunk_record_total({"a": [{"x": 1}, {"x": 2}]}), 2)  # a list counts by length
         for bad in (True, False, "abc", 5, None, [1, 2], [{"x": 1}, "y"]):
-            self._refused(lambda: ad.chunk_record_total({"a": bad}), "SCOPE_INVALID")  # never coerced
+            self._refused(lambda _bad=bad: ad.chunk_record_total({"a": _bad}), "SCOPE_INVALID")  # never coerced
         self._refused(
             lambda: ad.validate_scope(
                 self._scope(max_chunks=93),
@@ -1401,7 +1420,7 @@ class TestL_Fix2RootDefects(_Fix2Base):
             "SCOPE_INVALID",
         )
         for malformed in (None, [], True):
-            self._refused(lambda: ad.chunk_record_total(malformed), "SCOPE_INVALID")
+            self._refused(lambda _m=malformed: ad.chunk_record_total(_m), "SCOPE_INVALID")
         port = self._port(scope=self._scope(max_documents=93, max_chunks=93))
         self.assertEqual((port._max_documents, port._max_chunks), (93, 93))  # the exact quota is kept
 
@@ -1409,7 +1428,7 @@ class TestL_Fix2RootDefects(_Fix2Base):
         port = self._port()
         n = len(self.fake.calls)
         for body in ({"name": "foreign_dataset"}, {"name": port.dataset_name + "_x"}, {}, None, {"name": 5}, []):
-            self._refused(lambda: port.post("/datasets", json=body), "DATASET_NAME_NOT_AUTHORIZED")
+            self._refused(lambda _body=body: port.post("/datasets", json=_body), "DATASET_NAME_NOT_AUTHORIZED")
         self.assertEqual(len(self.fake.calls), n, "the refusal precedes the POST")
         self.assertEqual(port.mutations, 0)
         ds = legacy.ensure_dataset(port, port.dataset_name)  # the authorised candidate name still creates
@@ -1471,7 +1490,7 @@ class TestL_Fix2RootDefects(_Fix2Base):
         path = f"/datasets/{ds}/documents"
         n = len(self.fake.calls)
         for files in (upload * 2, [("unexpected", (name, blob))], [("file", (name,))]):
-            self._refused(lambda: port.post(path, files=files), "DOCUMENT_NOT_AUTHORIZED")
+            self._refused(lambda _files=files: port.post(path, files=_files), "DOCUMENT_NOT_AUTHORIZED")
         self.assertEqual(len(self.fake.calls), n)
         self.fake.datasets[ds]["docs"] = {
             f"f_{i:03d}": {"name": f"foreign_{i:03d}.txt", "bytes": 1, "chunks": {}} for i in range(93)
@@ -1619,7 +1638,7 @@ class TestBundleContract(_Base):
             ({**entry, "body": "Changed body"}, "BODY_SHA_MISMATCH"),
             ({**entry, "ktype": "review"}, "ENTRY_KTYPE_UNSUPPORTED"),
         ):
-            self._not_ready(lambda: v3.validate_entries([bad]), code)
+            self._not_ready(lambda _bad=bad: v3.validate_entries([_bad]), code)
 
         chunks_path = self.bundle / "chunks.json"
         chunks = json.loads(chunks_path.read_bytes())

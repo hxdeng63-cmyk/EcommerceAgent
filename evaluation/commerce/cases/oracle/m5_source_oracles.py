@@ -492,7 +492,7 @@ def main() -> int:
 
     # 诊断口径：全期×全状态（独立诊断，不得冒充 M11）
     diag_amounts = {}
-    for oid, pr, cat in item_rows:  # 全部有效明细行（订单不限状态）
+    for _oid, pr, cat in item_rows:  # 全部有效明细行（订单不限状态）
         diag_amounts[cat] = diag_amounts.get(cat, Decimal("0")) + pr
     diag_total = sum(diag_amounts.values(), Decimal("0"))
     diagnostic_all_status = {

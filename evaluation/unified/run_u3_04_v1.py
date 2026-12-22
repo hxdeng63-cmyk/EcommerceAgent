@@ -322,7 +322,7 @@ def main() -> int:
         },
     )
     after = bind_sources()
-    drift = [b["path"] for b, a_ in zip(before, after) if b["sha256"] != a_["sha256"]]
+    drift = [b["path"] for b, a_ in zip(before, after, strict=False) if b["sha256"] != a_["sha256"]]
     ctx.store.save("source_bind_after.json", {"taken_utc": L.now_utc(), "files": after, "drift": drift})
     manifest = {
         "record_type": "U3-04 formal run manifest",

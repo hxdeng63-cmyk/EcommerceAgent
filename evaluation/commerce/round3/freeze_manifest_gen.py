@@ -163,7 +163,7 @@ def main() -> int:
     # adopted 130 基线层（生成时逐 path 实算复核）
     adopted_layer = {}
     drift = []
-    for layer, entries in adopted["layers"].items():
+    for _layer, entries in adopted["layers"].items():
         for rel, spec in entries.items():
             p = REPO / rel
             if not p.exists():

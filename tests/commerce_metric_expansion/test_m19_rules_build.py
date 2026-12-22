@@ -401,7 +401,7 @@ class TestBlock2AuthoritativeDir(ScratchBase):
         self.assertEqual(out["code"], "execution_dir_frozen_area")
 
     def test_grant_output_dir_mismatch(self):
-        gp = self._make_grant(execution_output_dir="Temp/other/place")
+        self._make_grant(execution_output_dir="Temp/other/place")
         db = FakeDb(ROWS, JUNE)
         rc, out = self._exec(db)
         self.assertEqual(rc, 2)
@@ -417,7 +417,7 @@ class TestBlock2AuthoritativeDir(ScratchBase):
     def test_sql_sha_map_tamper_refused(self):
         m = dict(self.plan["statements"]["sql_sha256"])
         m["insert_select"] = "0" * 64
-        gp = self._make_grant(statement_sql_sha256_map=m)
+        self._make_grant(statement_sql_sha256_map=m)
         db = FakeDb(ROWS, JUNE)
         rc, out = self._exec(db)
         self.assertEqual(rc, 2)

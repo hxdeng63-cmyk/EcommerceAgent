@@ -236,7 +236,7 @@ class TestGuardComposition(unittest.TestCase):
         parts = [{"part_id": "part_knowledge", "kind": "kb", "required": True, "evidence_ok": kd_ok}]
         tmp = Path(tempfile.mkdtemp()) / "report.json"
         tmp.write_text("{}", encoding="utf-8")
-        sha = hashlib.sha256(tmp.read_bytes()).hexdigest()
+        hashlib.sha256(tmp.read_bytes()).hexdigest()
         resp = compose_response(
             request_id="t",
             core_factrefs=[],

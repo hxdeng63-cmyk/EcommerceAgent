@@ -410,7 +410,7 @@ def prefix_task(seed: str) -> str:
 
 def load_task_contract() -> dict:
     """00 task_event/report_chart 契约原文（只读引用，用于 JSON 契约一致性说明）。"""
-    p00 = REPO / "docs/implementation/M5-00"
+    REPO / "docs/implementation/M5-00"
     # 00 目录不持契约副本；契约在 config/contracts/commerce_m5/
     cdir = REPO / "config/contracts/commerce_m5"
     out = {}

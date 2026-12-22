@@ -136,11 +136,11 @@ def generate_docs(reg: dict | None = None) -> dict:
         )
     lm = []
     for m in reg["metrics"]:
-        l = m.get("legacy_mapping") or {}
-        if l.get("legacy_metric"):
+        lm_entry = m.get("legacy_mapping") or {}
+        if lm_entry.get("legacy_metric"):
             lm.append(
-                f"| 本命名空间 `{m['metric_id']}` ({m.get('spec_code')}) | {l['legacy_metric']} | "
-                f"{'同定义' if l.get('same_definition') else '**不同口径**'} | {l.get('note', '')} |"
+                f"| 本命名空间 `{m['metric_id']}` ({m.get('spec_code')}) | {lm_entry['legacy_metric']} | "
+                f"{'同定义' if lm_entry.get('same_definition') else '**不同口径**'} | {lm_entry.get('note', '')} |"
             )
     ch7 = reg.get("v1_0_chapter7_mapping", {}).get("mapping", {})
     ch7rows = []

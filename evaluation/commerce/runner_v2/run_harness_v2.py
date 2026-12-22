@@ -204,7 +204,7 @@ def main(argv: list[str]) -> int:
         run["shared_evidence_after"] = fh.shared_evidence()
         before = run["shared_evidence_before"]
         run["shared_unchanged"] = bool(before) and before == run["shared_evidence_after"]
-        for cid, rec in run["harness"].items():
+        for _cid, rec in run["harness"].items():
             if isinstance(rec, dict) and isinstance(rec.get("observation"), dict):
                 inj = rec["observation"].get("injection_isolation")
                 if isinstance(inj, dict) and inj.get("shared_unchanged", "x") is None:
@@ -213,14 +213,14 @@ def main(argv: list[str]) -> int:
             if isinstance(chk, dict) and "shared_pointer_unchanged" in chk and chk["shared_pointer_unchanged"] is None:
                 chk["shared_pointer_unchanged"] = run["shared_unchanged"]
         # 共享填充后重写各案例记录文件（保持 record 与 manifest 一致）
-        for cid, rec in run["harness"].items():
+        for _cid, rec in run["harness"].items():
             if isinstance(rec, dict):
                 (run_dir / f"harness_record_{cid}.json").write_text(
                     json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8"
                 )
         # score 兼容面（仅布尔 check 参与判定；None=unverified；非布尔值=注记不判定）
         score = {}
-        for cid, rec in run["harness"].items():
+        for _cid, rec in run["harness"].items():
             if not isinstance(rec, dict):
                 continue
             chk = rec.get("checks") or {}

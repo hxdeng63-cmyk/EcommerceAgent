@@ -166,7 +166,7 @@ def render_template(name: str, params: dict | None = None) -> str:
         raise ClientRefused("TEMPLATE_MISSING", name)
     text = tpl_p.read_text(encoding="utf-8")
     # 先剥离注释行：注释可能提及槽位名（说明文字），且守卫解析只需纯 SQL
-    text = "\n".join(l for l in text.splitlines() if not l.strip().startswith("--"))
+    text = "\n".join(line for line in text.splitlines() if not line.strip().startswith("--"))
     slots = set(re.findall(r"\{([A-Z_]+)\}", text))
     unknown = sorted(set(params) - INPUT_KEYS)
     if unknown:

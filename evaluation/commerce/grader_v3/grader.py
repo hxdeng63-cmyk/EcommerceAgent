@@ -167,7 +167,7 @@ class Grader:
 
     def _verify_frozen_inputs(self):
         fi = self.binding.get("frozen_inputs", {})
-        for key, spec in fi.items():
+        for _key, spec in fi.items():
             path = spec.get("path")
             want = spec.get("sha256")
             if not path or not want:
@@ -1071,7 +1071,7 @@ class Grader:
         want_sha = ex.get("sql_sha256")
         if str(m.get("sql_sha256") or "") != str(want_sha or ""):
             bad.append(f"exec{i} meta.sql_sha256 与 stats 不一致")
-        lower = [str(x).lower() for x in (ex.get("columns") or [])]
+        [str(x).lower() for x in (ex.get("columns") or [])]
         want_vc = next(
             (str(cn) for cn in (ex.get("columns") or []) if str(cn).lower() in ("revenue", "month_total", "amount")),
             None,
@@ -1204,7 +1204,7 @@ class Grader:
             v["notes"].append(
                 f"ref_not_exposed: {m['field']} → {m['position']}（补齐面落地前不可核；该例不判 correct）"
             )
-        for w in wrong_refs:
+        for _w in wrong_refs:
             pass  # 失败明细已由 _compare_pinned 写入 dims
         if missing_refs:
             entry = v["dims"]["sql_numbers"]

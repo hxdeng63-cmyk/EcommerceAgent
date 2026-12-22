@@ -96,7 +96,7 @@ def main() -> int:
     ck(got["sha256"] == ADOPTED_SHA, f"adopted manifest SHA 漂移 {got['sha256'][:12]}")
     adopted = load(adopted_path)
     adopted_specs = {}
-    for layer, entries in adopted["layers"].items():
+    for _layer, entries in adopted["layers"].items():
         for rel, spec in entries.items():
             adopted_specs[rel] = spec
     a_layer = fm["layers"].get("adopted_130_layer") or {}
@@ -125,7 +125,7 @@ def main() -> int:
                 g = sha_bytes(p)
                 ck(g["sha256"] == spec["sha256"] and g["bytes"] == spec["bytes"], f"{layer} 漂移 {rel}")
     for rel in REQUIRED_REFERENCES:
-        found = any(rel in (fm["layers"].get(l) or {}) for l in fm["layers"])
+        found = any(rel in (fm["layers"].get(layer_name) or {}) for layer_name in fm["layers"])
         ck(found, f"必需引用不在任何层: {rel}")
 
     # C. 反例

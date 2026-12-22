@@ -45,7 +45,7 @@ class _Fixture:
         self.idx = json.loads((self.rel / "index_pointer.json").read_text(encoding="utf-8"))
         bind = json.loads((self.rel / "binding" / "index__b80e9cc0.binding.json").read_text(encoding="utf-8"))
         self.dataset = bind["ragflow_dataset_id"]
-        self.text = {k: "synthetic sanitized body %d" % i for i, k in enumerate(sorted(self.records))}
+        self.text = {k: f"synthetic sanitized body {i}" for i, k in enumerate(sorted(self.records))}
         for k, t in self.text.items():  # 让 sha(text) == manifest 记录（判据⑤成立）
             self.records[k] = dict(self.records[k], sanitized_text_sha256=_sha(t))
         self.cand_rows = None
@@ -99,7 +99,7 @@ class _Fixture:
                 "sql": sql,
                 "columns": cols,
                 "rows": [[r.get(c) for c in cols] for r in rows],
-                "guard": {"referenced_views": ["%s.%s" % (db, view)]},
+                "guard": {"referenced_views": [f"{db}.{view}"]},
             }
 
         return f
@@ -124,7 +124,7 @@ class TestProvider(unittest.TestCase):
         man["corpus_version"] = cv
         arch.write_bytes(json.dumps(man, ensure_ascii=False).encode("utf-8"))
         msha = hashlib.sha256(arch.read_bytes()).hexdigest()
-        newname = self.fx.rel / "manifests" / ("corpus__%s.json" % cv[:8])
+        newname = self.fx.rel / "manifests" / (f"corpus__{cv[:8]}.json")
         arch.rename(newname)
         for name, kind in (
             ("corpus_pointer.json", "corpus"),
@@ -151,7 +151,7 @@ class TestProvider(unittest.TestCase):
         iman["index_version"] = iv
         iarch.write_bytes(json.dumps(iman, ensure_ascii=False).encode("utf-8"))
         imsha = hashlib.sha256(iarch.read_bytes()).hexdigest()
-        iarch.rename(self.fx.rel / "manifests" / ("index__%s.json" % iv[:8]))
+        iarch.rename(self.fx.rel / "manifests" / (f"index__{iv[:8]}.json"))
         ip = json.loads((self.fx.rel / "index_pointer.json").read_text(encoding="utf-8"))
         ip.update(index_version=iv, manifest_sha256=imsha)
         (self.fx.rel / "index_pointer.json").write_bytes(json.dumps(ip, ensure_ascii=False).encode("utf-8"))
@@ -162,7 +162,7 @@ class TestProvider(unittest.TestCase):
         for r in self.fx.cand_rows:
             r["index_version"] = iv
             r["index_data_version"] = cv
-        b = self.fx.rel / "binding" / ("index__%s.binding.json" % iv[:8])
+        b = self.fx.rel / "binding" / (f"index__{iv[:8]}.binding.json")
         bd = json.loads((self.fx.rel / "binding" / "index__b80e9cc0.binding.json").read_text(encoding="utf-8"))
         bd.update(index_version=iv, corpus_version=cv)
         b.write_bytes(json.dumps(bd, ensure_ascii=False).encode("utf-8"))
@@ -226,7 +226,9 @@ class TestProvider(unittest.TestCase):
             self.assertIn(c.exception.code, ("ROW_CAP_INVALID", "TIMEOUT_INVALID"))
 
     def test_refuse_sql_echo_mismatch_arbitrary_sql(self):
-        bad = lambda sql, **kw: {"sql": "SELECT 1", "columns": ["x"], "rows": []}
+        def bad(sql, **kw):
+            return {"sql": "SELECT 1", "columns": ["x"], "rows": []}
+
         with self.assertRaises(P.EvidenceRefused) as c:
             P.load_verified_corpus_514(cand=bad, corpus=self.fx.facet("legacy"), release_dir=self.fx.rel)
         self.assertEqual(c.exception.code, "EXEC_RESULT_INVALID")
@@ -342,7 +344,7 @@ class TestProvider(unittest.TestCase):
 
         def f(sql, *, row_cap, timeout_s):
             r = self.fx.facet("cand")(sql, row_cap=row_cap, timeout_s=timeout_s)
-            r["guard"]["referenced_views"] = ["%s.%s" % (wrong, P.CAND_VIEW)]
+            r["guard"]["referenced_views"] = [f"{wrong}.{P.CAND_VIEW}"]
             return r
 
         with self.assertRaises(P.EvidenceRefused) as c:
@@ -360,7 +362,7 @@ class TestProvider(unittest.TestCase):
         P.load_verified_corpus_514(cand=spy, corpus=self.fx.facet("legacy"), release_dir=self.fx.rel)
         s = seen["cand"]
         self.assertTrue(s.startswith("SELECT "))
-        self.assertIn("%s.%s" % (CAND_DB, P.CAND_VIEW), s)
+        self.assertIn(f"{CAND_DB}.{P.CAND_VIEW}", s)
         self.assertIn("WHERE review_key IN (", s)
         self.assertIn("LIMIT 2000", s)
         self.assertNotIn("review_comment_message", s)  # 不读取 D6 原文列

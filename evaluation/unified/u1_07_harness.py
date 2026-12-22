@@ -213,7 +213,7 @@ def phase_fl05(roots: dict, params: dict) -> dict:
             )
         rec["budget_ledgers"] = ledgers
         rec["knowledge_bucket_exhausted_by_injection"] = any(
-            l["chat_role_used"].get("business_knowledge", 0) >= 2 for l in ledgers
+            ledger["chat_role_used"].get("business_knowledge", 0) >= 2 for ledger in ledgers
         )
         rec["error_is_budget_exhausted"] = str((out.get("error") or {}).get("code"))
         rt.shutdown()
@@ -583,9 +583,11 @@ def phase_ci06(roots: dict, params: dict) -> dict:
         t7_state_seen = {"awaiting_while_running": None, "may_release_while_running": None}
 
         def slow_observe_runner(question_raw, task_id, **kw):
+            from agent.unified.contract import PermitReleaseRule
+
             time.sleep(2.0)
             space = cap.space(conv_id)
-            ok = space.tasks.transition(task_id, "awaiting_clarification")
+            space.tasks.transition(task_id, "awaiting_clarification")
             time.sleep(2.5)
             row = space.tasks.get(task_id)
             row = dict(row) if row is not None else None

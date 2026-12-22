@@ -189,7 +189,8 @@ def resolve_capabilities(plan_dict: dict, runtime: CommerceRuntime) -> dict:
                 "evidence_policy": dict(cc.EVIDENCE_POLICY),
             },
         }
-    except Exception:  # noqa: BLE001  B5: unexpected input errors unified safe refusal
+    except Exception:  # noqa: BLE001
+        # B5: unexpected input errors unified safe refusal
         q_raw = plan_dict.get("question_raw")
         return {
             "status": "unsupported",
@@ -249,12 +250,12 @@ def monthly_execute(plan: dict, runtime: CommerceRuntime, ctx: FacadeContext) ->
         if intent_of(runtime, key) != plan["intent"]:
             raise CommerceRefused("KEY_INTENT_MISMATCH", key)
     # 用户 metrics_monthly 必须为该 intent 指标子集（01/00 白名单；未知即拒）
-    used = set(
+    set(
         runtime.analyzer.metrics_used
         if False
         else __import__("monthly_analysis", fromlist=["METRIC_BY_INTENT"]).METRIC_BY_INTENT.get(plan["intent"], [])
     )
-    for m in params.get("metrics_monthly") or []:
+    for _m in params.get("metrics_monthly") or []:
         # metrics_monthly 白名单值是口径别名（revenue_month 等），键 intent 决定产出；
         # 与 METRIC_BY_INTENT 一致性在报告 stats 层体现（不全等也允许，因为白名单是上层口径名）
         pass
@@ -613,7 +614,7 @@ def run_plan(
     ctx.emit("lifecycle", "task_created")
     if status != "ready":
         node = "clarify" if status == "clarify" else "rejected"
-        ev = ctx.emit(node, "plan_clarify" if status == "clarify" else "plan_rejected", {"status": status})
+        ctx.emit(node, "plan_clarify" if status == "clarify" else "plan_rejected", {"status": status})
         (out_dir / "decision.json").write_text(
             json.dumps({"status": status, "plan": plan, "events": events}, ensure_ascii=False, indent=1),
             encoding="utf-8",

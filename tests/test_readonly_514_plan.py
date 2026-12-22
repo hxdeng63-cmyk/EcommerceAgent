@@ -89,7 +89,7 @@ class TestPlanner(unittest.TestCase):
         self.assertEqual(plan["privileges"]["select_objects_count"], 10)
         sql = P.render_sql(plan)
         self.assertEqual(sql.count("GRANT SELECT ON"), 10)
-        stmt_lines = [l for l in sql.splitlines() if l.strip() and not l.strip().startswith("--")]
+        stmt_lines = [line for line in sql.splitlines() if line.strip() and not line.strip().startswith("--")]
         stmt_text = "\n".join(stmt_lines)
         for bad in (
             "GRANT ALL",
@@ -276,9 +276,9 @@ class TestPlanner(unittest.TestCase):
     def test_module_no_execution_verbs(self):
         src = (REPO / "ops/doris/prepare_readonly_514.py").read_text(encoding="utf-8")
         exec_calls = [
-            l
-            for l in src.splitlines()
-            if "cur.execute" in l and re.search(r'execute\(\s*f?"(CREATE|GRANT|REVOKE|ALTER|DROP|SET )', l)
+            line
+            for line in src.splitlines()
+            if "cur.execute" in line and re.search(r'execute\(\s*f?"(CREATE|GRANT|REVOKE|ALTER|DROP|SET )', line)
         ]
         self.assertEqual(exec_calls, [])
         self.assertIn("APPLY_DISABLED_THIS_BATCH", src)

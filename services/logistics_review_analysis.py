@@ -114,7 +114,7 @@ def _require_same_snapshots(start: dict, end: dict) -> None:
 
 
 def _rows(res) -> list[dict]:
-    return [dict(zip(res["columns"], row)) for row in res["rows"]]
+    return [dict(zip(res["columns"], row, strict=False)) for row in res["rows"]]
 
 
 def _ints(d: dict, keys) -> dict:
@@ -978,7 +978,7 @@ def _render_md(report: dict, out_md: Path) -> None:
         "",
     ]
     late, on = b["late"], b["on_time"]
-    co = b["cohort_scope_frame"] if "cohort_scope_frame" in b else {}
+    b["cohort_scope_frame"] if "cohort_scope_frame" in b else {}
     lines += [
         f"- cohort 范围：{b.get('cohort_scope', 'delivered_valid（WHERE is_delivered=1，含 M13 日期排除；排除数分列于 JSON）')}",
         f"- late：rated={late['rated']} bad={late['bad']} unrated={late['unrated']} rate={late['rate_4dp']}",

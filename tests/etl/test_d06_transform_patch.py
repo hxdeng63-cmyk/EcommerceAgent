@@ -249,7 +249,7 @@ check("T3b 旧版 2018-08 comparable=true/19月链 → match=False（排除+NULL
 swallow = base_dor()
 # 模拟 A6 旧实现：按 category 吞并月份（每类只剩最后一月）
 last = {}
-for (ym, cat), v in base_dor()["m11"].items():
+for (_ym, cat), v in base_dor()["m11"].items():
     last[cat] = v
 swallow["m11"] = last
 c_sw = d06t.build_metric_checks(swallow, base_docs())["m11_category_sales_contribution"]

@@ -307,7 +307,7 @@ class MonthlyAnalyzer:
             f"`{(ru.get('metrics_registry_sha256') or '')[:16]}…`；指标契约 sha："
             f"`{(ru.get('metrics_config_sha256') or '')[:16]}…`；解析器：sqlglot "
             f"{res.executions[0]['guard']['guard_version']}",
-            f"- 使用指标：{', '.join('`%s`' % m for m in res.metrics_used)}",
+            f"- 使用指标：{', '.join(f'`{m}`' for m in res.metrics_used)}",
             "",
             "## SQL 与结果",
             "",

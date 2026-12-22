@@ -46,7 +46,7 @@ def _live_rows(sql: str):
         A.guard(sql, DB)
         cur.execute(sql)
         cols = [d[0] for d in cur.description]
-        return [dict(zip(cols, r)) for r in cur.fetchall()]
+        return [dict(zip(cols, r, strict=False)) for r in cur.fetchall()]
     finally:
         conn.close()
 
@@ -247,7 +247,7 @@ class RealDorisCustomerToolsTests(unittest.TestCase):
         self.assertEqual(e["populations"]["n_customers_full_history"], e["conservation"]["n_customers_full_history"])
         self.assertEqual(e["conservation"]["sum_cohort_sizes"], e["populations"]["n_customers_full_history"])
         for row in e["rows"]:
-            cs = _dt.date.fromisoformat(row["cohort_month"])
+            _dt.date.fromisoformat(row["cohort_month"])
             for c in row["cells"]:
                 complete = A._month_add(row["cohort_month"], c["k"] + 1) <= _dt.date.fromisoformat(COH_AS_OF)
                 self.assertEqual(c["observable"], complete, (row["cohort_month"], c["k"]))
@@ -270,10 +270,10 @@ class RealDorisCustomerToolsTests(unittest.TestCase):
     def test_cohort_monthly_vs_cumulative_both_exposed_and_distinct(self):
         self.assertEqual(self.coh["activity"], "cumulative_repeat")
         self.assertEqual(self.coh_monthly["activity"], "monthly_active")
-        for rc, rm in zip(self.coh["rows"], self.coh_monthly["rows"]):
+        for rc, rm in zip(self.coh["rows"], self.coh_monthly["rows"], strict=False):
             self.assertEqual(rc["cohort_month"], rm["cohort_month"])
             self.assertEqual(rc["cohort_size"], rm["cohort_size"])
-            for a, b in zip(rc["cells"], rm["cells"]):
+            for a, b in zip(rc["cells"], rm["cells"], strict=False):
                 self.assertEqual(a["k"], b["k"])
                 self.assertEqual(a["monthly_active"], b["monthly_active"])
                 self.assertEqual(a["ratio"], a["ratio_cumulative_repeat"])  # ratio 跟随所选 activity

@@ -83,7 +83,7 @@ def main() -> int:
     ck(got["sha256"] == R3_SHA, f"round3 adopted manifest SHA 漂移 {got['sha256'][:12]}")
     r3fm = load(r3_path)
     r3_specs = {}
-    for layer, entries in r3fm["layers"].items():
+    for _layer, entries in r3fm["layers"].items():
         for rel, spec in entries.items():
             r3_specs[rel] = spec
     a_layer = fm["layers"].get("adopted_159_layer") or {}
@@ -112,7 +112,7 @@ def main() -> int:
                 g = sha_bytes(p)
                 ck(g["sha256"] == spec["sha256"] and g["bytes"] == spec["bytes"], f"{layer} 漂移 {rel}")
     for rel in REQUIRED_REFERENCES:
-        found = any(rel in (fm["layers"].get(l) or {}) for l in fm["layers"])
+        found = any(rel in (fm["layers"].get(layer_name) or {}) for layer_name in fm["layers"])
         ck(found, f"必需引用不在任何层: {rel}")
 
     # B2. runner_v4 实质修复语句与顺序（ending 采集先于 finalize；缺失即 fail）
@@ -162,7 +162,7 @@ def main() -> int:
         if not rel.endswith("run_formal40_v4.py"):
             ck(not __import__("re").search(r"cases/acceptance", joined), f"C 运行时 cases 读取: {rel}")
     adopted_specs = {}
-    for layer, entries in r3fm["layers"].items():
+    for _layer, entries in r3fm["layers"].items():
         adopted_specs.update(entries)
     grader = sha_bytes(REPO / "evaluation/commerce/grader_v3/grader.py")
     binding = sha_bytes(REPO / "evaluation/commerce/grader_v3/binding.json")

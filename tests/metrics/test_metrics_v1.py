@@ -7,7 +7,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
-from services.metrics_registry import load_registry, validate
+from services.metrics_registry import load_registry, validate  # noqa: E402
 
 OUTD = REPO / "docs/implementation/D04"
 reg = load_registry()

@@ -155,7 +155,6 @@ class CommerceWorker:
         task_dir = self.output_root / task_id
         ckpt_path = task_dir / "checkpoint.sqlite"
         conn = None
-        status = "failed"
         try:
             # SqliteSaver 连接：本 worker 线程生命周期内创建/关闭（不跨线程共享）
             import sqlite3 as _s3
@@ -181,7 +180,7 @@ class CommerceWorker:
                 cancel_check=cancel_check,
                 out_dir=task_dir,
             )
-            status = str(res.get("status") or "failed")
+            str(res.get("status") or "failed")
             self._finish(task_id, res, task_dir, ckpt_path, saver)
         except Exception as e:  # noqa: BLE001 — worker 意外异常：结构化失败（掩码；原子）
             from m4_llm_client import mask_secrets

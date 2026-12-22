@@ -501,7 +501,7 @@ def _v00_full_check(plan) -> list:
 
 
 def _00_example(name):
-    p = REPO / "config/contracts/commerce_m5/examples" / ("query_plan.%s.example.json" % name)
+    p = REPO / "config/contracts/commerce_m5/examples" / (f"query_plan.{name}.example.json")
     return json.loads(p.read_text(encoding="utf-8"))
 
 

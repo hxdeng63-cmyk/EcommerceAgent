@@ -26,7 +26,7 @@ import time
 _STATE = {"path": None, "lock": threading.Lock(), "installed": False, "inst": []}
 _ORIG_OPEN = builtins.open  # 写日志用原始 open，避免自触发递归
 _EMITTING = threading.local()
-import contextvars
+import contextvars  # noqa: E402
 
 _CTX = contextvars.ContextVar("u3_04_io_ctx", default=None)
 
@@ -244,7 +244,7 @@ def _patch_http():
 
         httpx.AsyncClient.send = asend
     except Exception as e:  # noqa: BLE001
-        raise RuntimeError(f"httpx patch: {e}")
+        raise RuntimeError(f"httpx patch: {e}") from e
     try:
         import requests
 

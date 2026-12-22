@@ -45,7 +45,7 @@ def _live_rows(sql: str):
         A.guard(sql, DB)
         cur.execute(sql)
         cols = [d[0] for d in cur.description]
-        return [dict(zip(cols, r)) for r in cur.fetchall()]
+        return [dict(zip(cols, r, strict=False)) for r in cur.fetchall()]
     finally:
         conn.close()
 

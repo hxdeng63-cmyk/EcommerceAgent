@@ -108,7 +108,7 @@ REAL_CLASSIFICATION["U1B-FL-08"] = {
     "fetch": "not_used",
     "boundary": "real_lifecycle",
 }
-for _ci, inj in (("01", None), ("02", None), ("03", None), ("05", "受控并发观测窗口"), ("07", None), ("08", None)):
+for _ci, _inj in (("01", None), ("02", None), ("03", None), ("05", "受控并发观测窗口"), ("07", None), ("08", None)):
     REAL_CLASSIFICATION[f"U1B-CI-{_ci}"] = {
         "model": "real",
         "sql": "real" if _ci in ("01", "03", "05", "07", "08") else "not_used",
@@ -205,7 +205,7 @@ def money_sum_categories(report: dict) -> Decimal | None:
             for x in o:
                 keys |= set(x.keys())
             amt_keys = [k for k in keys if ("amount" in k.lower() or "revenue" in k.lower() or "total" in k.lower())]
-            cat_keys = [k for k in keys if "category" in k.lower() or k.lower() in ("name", "key")]
+            [k for k in keys if "category" in k.lower() or k.lower() in ("name", "key")]
             if amt_keys:
                 for x in o:
                     for k in amt_keys:
@@ -593,7 +593,7 @@ def score_rt(cid: str, case: dict, rec: dict) -> dict:
         rep = report_of(None, t1, _CONV_ROOT, rec.get("conversation_id"))
         ev = rec.get("conversation_snapshot") or {}
         task_types = []
-        for tid, evs in (ev.get("events_by_task") or {}).items():
+        for _tid, evs in (ev.get("events_by_task") or {}).items():
             task_types += [e.get("type") for e in evs]
         checks = [
             check(
@@ -1291,12 +1291,15 @@ def score_governance(cid: str, case: dict, rec: dict, harness_ok: bool) -> dict:
             ),
             check(
                 "ledger_records_precharges",
-                all(len(l.get("charges") or []) >= 2 for l in (rec.get("budget_ledgers") or [])),
+                all(len(ledger.get("charges") or []) >= 2 for ledger in (rec.get("budget_ledgers") or [])),
                 {"note": "双层台账逐笔预扣记录"},
             ),
             check(
                 "rejection_zero_side_effect",
-                all(l.get("charges", [{}])[-1].get("remaining", -1) >= 0 for l in (rec.get("budget_ledgers") or [])),
+                all(
+                    ledger.get("charges", [{}])[-1].get("remaining", -1) >= 0
+                    for ledger in (rec.get("budget_ledgers") or [])
+                ),
                 {},
             ),
         ]

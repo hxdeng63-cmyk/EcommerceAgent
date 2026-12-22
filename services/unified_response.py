@@ -170,7 +170,6 @@ def compose_response(
 
     # ④ 混合请求分部
     failed_required = [p for p in parts if not p.ok]
-    severity = {"published": 0, "partial_failure": 1, "verification_failed": 2}
     status = "published"
     available_parts: list[str] = []
     if mixed_parts:

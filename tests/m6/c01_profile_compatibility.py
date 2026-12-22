@@ -691,7 +691,9 @@ def main():
         db, rf = Db(st["plan"]), Rf()
         with adapters(st, CASE / label, db, origin, rf=rf) as (adapter, profiles):
             op = OP.Operator(adapters=adapter, anchor=fixture_anchor)
-            result = observe(lambda: load_full(op, permit) if window is None else run_window(op, permit, window))
+            result = observe(
+                lambda _op=op, _p=permit, _w=window: load_full(_op, _p) if _w is None else run_window(_op, _p, _w)
+            )
             report(label, result, profiles, db.events, rf.events)
             assert result.get("code", result.get("status")) == expected, (label, expected, result)
             if expected in {
@@ -744,7 +746,7 @@ def main():
         db, rf = Db(st["plan"]), Rf()
         with adapters(st, CASE / label, db, origin, rf=rf) as (adapter, profiles):
             op = OP.Operator(adapters=adapter, anchor=fixture_anchor)
-            result = observe(lambda: load_full(op, first))
+            result = observe(lambda _op=op, _first=first: load_full(_op, _first))
             report(label, result, profiles, db.events, rf.events)
             if first is full:
                 assert result["status"] == "all_loaded_unpublished"
@@ -753,12 +755,16 @@ def main():
                 assert not profiles and not db.events
             shared = OP.Operator(adapters=adapter, anchor=fixture_anchor)
             checks = (
-                ("same_operator_full", lambda: load_full(op, plain_full), "stopped_PLAN_SHA_MISMATCH"),
-                ("shared_adapter_full", lambda: load_full(shared, plain_full), "stopped_PLAN_SHA_MISMATCH"),
-                ("same_operator_window", lambda: run_window(op, window_grants[0], windows[0]), "PLAN_SHA_MISMATCH"),
+                ("same_operator_full", lambda _op=op: load_full(_op, plain_full), "stopped_PLAN_SHA_MISMATCH"),
+                ("shared_adapter_full", lambda _s=shared: load_full(_s, plain_full), "stopped_PLAN_SHA_MISMATCH"),
+                (
+                    "same_operator_window",
+                    lambda _op=op: run_window(_op, window_grants[0], windows[0]),
+                    "PLAN_SHA_MISMATCH",
+                ),
                 (
                     "shared_adapter_window",
-                    lambda: run_window(shared, window_grants[0], windows[0]),
+                    lambda _s=shared: run_window(_s, window_grants[0], windows[0]),
                     "PLAN_SHA_MISMATCH",
                 ),
             )
@@ -815,14 +821,16 @@ def main():
         db = Db(st["plan"], read(CASE / "snapshot.json"))
         with adapters(st, CASE / "chain", db, profile) as (adapter, profiles):
             op = OP.Operator(adapters=adapter, anchor=release_anchor)
-            proof = observe(lambda: op.prove_full(plan_state=st, permit=permit, batches=batches))
+            proof = observe(lambda _op=op, _p=permit: _op.prove_full(plan_state=st, permit=_p, batches=batches))
             report(f"prove_full_{mode}", proof, profiles, db.events)
             assert proof == {"status": "proved_unpublished", "n_rows": 4, "verified": True}
             op.bind_entries(batches)
             profiles.clear()
             db.events.clear()
             published = observe(
-                lambda: op.release(plan_state=st, authority=authority, release_root=CASE / f"same-{mode}")
+                lambda _op=op, _m=mode: _op.release(
+                    plan_state=st, authority=authority, release_root=CASE / f"same-{_m}"
+                )
             )
             report(f"same_adapter_release_{mode}", published, profiles, db.events)
             if mode == "current":

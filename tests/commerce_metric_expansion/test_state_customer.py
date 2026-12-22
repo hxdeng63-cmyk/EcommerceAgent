@@ -147,7 +147,7 @@ class TestRatioAssembly(unittest.TestCase):
     """纯装配逻辑：零分母 NULL、fraction 精度（受控 fixture 行，非真实数据）。"""
 
     def _assemble(self, raw_rows, grouping="scalar"):
-        e = engine_v2()
+        engine_v2()
         # 复用 query 的装配分支：构造最小 ctx
         rows, zero = [], False
         for r in raw_rows:

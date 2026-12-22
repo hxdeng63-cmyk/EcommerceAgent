@@ -493,7 +493,7 @@ def io_section(recs: dict, io_log: Path | None, pc: dict | None, conv_root: Path
             "http_cases": len(http_cases),
         }
     wins = []
-    for cid, rec in recs.items():
+    for _cid, rec in recs.items():
         wins += turn_windows(rec)
     research = {w["key"] for w in wins if "research" in str(w.get("role")).lower()}
     roots = [str(Path(x).resolve()) for x in (conv_root, rt_dir, run_dir)] + [

@@ -476,7 +476,6 @@ def _render_md(report: dict, out_md: Path) -> None:
     for r in report["pairs"]:
         qz = next((q for q in r["queries"] if q["lang"] == "zh"), {})
         qp = next((q for q in r["queries"] if q["lang"] == "pt"), {})
-        md.append if False else None
         lines.append(
             f"| {r['pair_id']} | `{json.dumps(r['filter'], ensure_ascii=False)}` "
             f"| {r['candidate_count']} ✓ | {qz.get('recall_at_k')} | {qz.get('mrr')} "

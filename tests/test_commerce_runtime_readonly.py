@@ -132,7 +132,7 @@ class TestProfileValidation(unittest.TestCase):
             path, repo=REPO, expected_plan_sha256=PLAN_SHA, connect=lambda **c: calls.append(c) or _FakeConn(**c)
         )
         self.assertEqual(calls, [])  # 惰性：构造工厂不连接
-        conn = f()
+        f()
         self.assertEqual(calls[0]["host"], "127.0.0.1")
         self.assertEqual(calls[0]["port"], 9030)
         self.assertEqual(calls[0]["user"], "commerce_dev514_ro")
@@ -293,7 +293,7 @@ class TestExpectedPlanMandatory(unittest.TestCase):
         import random
 
         path = FIXTURE / "selfclaim.json"
-        rnd = "%064x" % random.getrandbits(256)  # 任意随机自称 plan SHA
+        rnd = f"{random.getrandbits(256):064x}"  # 任意随机自称 plan SHA
         path.write_text(json.dumps(valid_profile(plan={"sha256": rnd, "authority": "root"})), encoding="utf-8")
         with self.assertRaises(R.ReadonlyRefused) as ei:
             R.make_connection_factory(

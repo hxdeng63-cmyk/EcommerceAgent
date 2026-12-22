@@ -57,7 +57,7 @@ def _live_rows(sql: str):
         A.guard(sql, DB)
         cur.execute(sql)
         cols = [d[0] for d in cur.description]
-        return [dict(zip(cols, r)) for r in cur.fetchall()]
+        return [dict(zip(cols, r, strict=False)) for r in cur.fetchall()]
     finally:
         conn.close()
 
@@ -364,7 +364,7 @@ class ParamTemplateProvenanceTests(unittest.TestCase):
             ),
         ):
             stmts, rel, sha = _render_all(tool, **p)
-            for name, sql in stmts.items():
+            for _name, sql in stmts.items():
                 g = A.guard(sql, DB)
                 for v in g.referenced_views:
                     db_, obj = v.split(".")
@@ -583,7 +583,7 @@ class RealDworisOpsR2Tests(unittest.TestCase):
             by.setdefault((str(r["order_id"]), str(r["grp"])), []).append(r)
         as_of_ts = _dt.datetime(2016, 12, 15)
         agg = {"on_time": [0, 0, 0], "late": [0, 0, 0]}
-        for (oid, grp), rs in by.items():
+        for (_oid, grp), rs in by.items():
             sel = A.select_representative(rs, as_of_ts)
             agg[grp][0] += 1
             if sel["score"] is not None:
@@ -636,7 +636,7 @@ class RealDworisOpsR2Tests(unittest.TestCase):
             e["exclusions"]["review_event_exclusions"].get("future_event/valid_score", {}).get("n_orders", 0), 0
         )
         self.assertGreater(e["review_boundary"]["n_creation_eq_asof"], 0)  # 真实精确午夜创建事件（2017-06-01 00:00:00）
-        for m, r in e["metrics"].items():
+        for _m, r in e["metrics"].items():
             self.assertIn(
                 r["status"], ("evaluated", "constant_or_zero_scale", "undefined_denominator", "baseline_unavailable")
             )

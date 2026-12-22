@@ -317,7 +317,7 @@ check(
 # ads_v_sales_overview 定义引用主库视图 dws_sales_monthly，经传递依赖跟随候选，
 # 不单独切换（依赖图校验做传递解析）；journal 记录全部 5 视图旧定义+sha。
 sys.path.insert(0, str(REPO / "etl"))
-import d06_release as R
+import d06_release as R  # noqa: E402
 
 _t11_base = {
     "dws_sales_monthly": "dws_sales_monthly_v1",
@@ -381,9 +381,9 @@ check(
 check("T11d_journal_persists_old_defs_sha", all("sha256" in m for m in journal["old_view_defs"].values()))
 
 # ---- T12：identity 三项 fixture（Temp 假文件；明确非业务数据） ----
-import tempfile
+import tempfile  # noqa: E402
 
-import identity_d06 as I
+import identity_d06 as I  # noqa: E402
 
 with tempfile.TemporaryDirectory() as td3:
     repo_f = Path(td3)
@@ -413,7 +413,10 @@ with tempfile.TemporaryDirectory() as td3:
     }
     for n, c in _content.items():
         (repo_f / "big_data" / n).write_bytes(c.encode())
-    _sf = lambda pp: hashlib.sha256(Path(pp).read_bytes()).hexdigest()
+
+    def _sf(pp):
+        return hashlib.sha256(Path(pp).read_bytes()).hexdigest()
+
     _sel = {lg: _sf(repo_f / "big_data" / n) for n, lg in _logical.items() if lg != "geolocation"}
     _tbl = {lg: {"sha256": _sf(repo_f / "big_data" / n)} for n, lg in _logical.items()}
     (repo_f / "data/manifests/table_manifests.json").write_text(

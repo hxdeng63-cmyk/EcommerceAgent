@@ -82,7 +82,7 @@ class TestBuilder(unittest.TestCase):
         m = self._build(out=B.DRAFT_PREFIX + "/_t")
         ents = json.loads((Path(m["out_dir"]) / "entries.json").read_text(encoding="utf-8"))
         docs = [e for e in ents if e["ktype"] == "metric"]
-        self.assertEqual(sorted(d["code"] for d in docs), ["M%02d" % i for i in range(1, 21)])
+        self.assertEqual(sorted(d["code"] for d in docs), [f"M{i:02d}" for i in range(1, 21)])
         self.assertEqual(len({d["entry_id"] for d in docs}), 20)
         for d in docs:  # 每项真实接口来源可审：路径+已签 SHA
             self.assertEqual(hashlib.sha256((REPO / d["backend_path"]).read_bytes()).hexdigest(), d["backend_sha256"])

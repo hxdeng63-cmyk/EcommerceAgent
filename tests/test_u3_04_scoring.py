@@ -62,11 +62,11 @@ class TestDeliveries(unittest.TestCase):
         specs = self.c["U1B-RT-10"]["new"]["deliveries"]
         good = [
             _row(s, v, sha, src="stats.monthly.executions[0].rows[0]" + s["source_field_suffix"])
-            for s, v in zip(specs, ("904", "7288", "0.1240"))
+            for s, v in zip(specs, ("904", "7288", "0.1240"), strict=False)
         ]
         r = N.check_deliveries(specs, good, "答文 0.1240 / 904 / 7288", rep, "ct_" + "a" * 16, sha, "d")
         self.assertTrue(r["ok"], r["evidence"])
-        base = {i: row for i, row in enumerate(good)}
+        {i: row for i, row in enumerate(good)}
         cases = {
             "wrong_value": (2, {"value": "0.1241"}),
             "wrong_period": (2, {"period": "2018-06"}),
@@ -257,7 +257,7 @@ class TestCE03Publication(unittest.TestCase):
         d = ov["corrections"][0]["new"]["deliveries"][0]
         if d.get("source_ref"):
             d["source_ref"]["sha256"] = "0" * 64
-        N.OVERLAY_PATH.write_text  # 不改文件；用等价断言
+        # 不改文件；用等价断言 (不调用 N.OVERLAY_PATH.write_text)
         self.assertTrue(
             all(
                 x.get("source_ref") is None or len(x["source_ref"]["sha256"]) == 64

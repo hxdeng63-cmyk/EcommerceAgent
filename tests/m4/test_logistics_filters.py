@@ -10,8 +10,8 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "services"))
 
 import m4_query_filters as qf  # noqa: E402
-from sql_guard import (
-    SqlGuardError,  # noqa: E402,F401
+from sql_guard import (  # noqa: E402
+    SqlGuardError,  # noqa: E402
     validate_sql,  # noqa: E402
 )
 
@@ -114,7 +114,7 @@ class TestGeneratedSql(unittest.TestCase):
         self.assertIn("loaded_sanitized_nonempty", sql)
 
     def test_guard_rejects_nonwhitelist(self):
-        with self.assertRaises(Exception):
+        with self.assertRaises(SqlGuardError):
             validate_sql("SELECT review_key FROM commerce_dw.dwd_fact_review LIMIT 1", allowed_views=VIEWS)
 
 

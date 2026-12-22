@@ -162,9 +162,7 @@ def offline_guard_checks(flavor: str, copies: dict) -> dict:
             return {"ok": False, "code": None, "detail": "guard did not refuse"}
         if flavor == "clean":
             snap = doris_client.assert_queryable(state_dir=Path(copies["copy_d06"]))
-            reg = doris_client.load_registries(
-                registry_dir=Path(copies["copy_d07"]), state_dir=Path(copies["copy_d06"])
-            )
+            doris_client.load_registries(registry_dir=Path(copies["copy_d07"]), state_dir=Path(copies["copy_d06"]))
             return {"ok": True, "code": "QUERYABLE", "detail": snap.active_data_version}
         return {"ok": False, "code": None, "detail": f"unknown flavor {flavor}"}
     except doris_client.ClientRefused as e:
@@ -489,7 +487,7 @@ def run_lifecycle_flow(case_ids: list[str], *, port_f7: int, port_f8: int, workd
             raise RuntimeError(f"F-07 POST outcome != created: {st}")
         tid = body["task"]["task_id"]
         pre_kill_events, reached_sql = _wait_until_sql_phase(cli, tid, timeout_s=600.0)
-        own_pid = h["info"]["pid"]
+        h["info"]["pid"]
         h["proc"].kill()  # 仅本轮自有 commerce 进程
         h["proc"].wait(timeout=15)
         killed_at = _now()
@@ -561,7 +559,7 @@ def run_lifecycle_flow(case_ids: list[str], *, port_f7: int, port_f8: int, workd
         try:
             cli2 = hb2["client"]
             task_after, ev_after = cli2.wait_terminal(tid, timeout_s=60.0)
-            arts_after_list = cli2.list_artifacts(tid)[1]
+            cli2.list_artifacts(tid)[1]
             arts_after = cli2.download_artifacts(tid, Path(workdir) / "artifacts" / "ACC-F-08" / "after")
             ev_before = before["events"].get("events") or []
             ev_equal = ev_before == ev_after

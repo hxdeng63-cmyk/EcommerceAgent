@@ -74,7 +74,7 @@ def main() -> int:
             b = _replay(new, texts, force)
             diffs = [
                 {"turn_index": i + 1, "query": texts[i], "old": x, "new": y}
-                for i, (x, y) in enumerate(zip(a, b))
+                for i, (x, y) in enumerate(zip(a, b, strict=False))
                 if x != y
             ]
             n_diff += len(diffs)

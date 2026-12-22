@@ -629,7 +629,7 @@ class KnowledgeReleaseV2:
         # 不可变历史副本（按 seq+sha 寻址）：rollback 只回指这些已验证字节；后续 release 不覆盖
         hist_dir = rel_dir / "releases"
         hist_dir.mkdir(parents=True, exist_ok=True)
-        hist_prefix = "%04d__%s" % (seq, man_file_sha[:8])
+        hist_prefix = f"{seq:04d}__{man_file_sha[:8]}"
         (hist_dir / (hist_prefix + ".entry_manifest.json")).write_bytes((rel_dir / "entry_manifest.json").read_bytes())
         (hist_dir / (hist_prefix + ".entries.json")).write_bytes((rel_dir / "entries.json").read_bytes())
         (hist_dir / (hist_prefix + ".chunks.json")).write_bytes((rel_dir / "chunks.json").read_bytes())
@@ -640,8 +640,8 @@ class KnowledgeReleaseV2:
             "kb_version": self.spec.kb_version,
             "manifest_version": man["manifest_version"],
             "manifest_sha256": man_file_sha,
-            "manifest_path": "bundles/%s/entry_manifest.json" % self.spec.kb_version,
-            "history_manifest_path": "bundles/%s/releases/%s.entry_manifest.json" % (self.spec.kb_version, hist_prefix),
+            "manifest_path": f"bundles/{self.spec.kb_version}/entry_manifest.json",
+            "history_manifest_path": f"bundles/{self.spec.kb_version}/releases/{hist_prefix}.entry_manifest.json",
             "dataset_id": dataset_id,
             "dataset_name": self.spec.dataset_name,
             "dw514_parent": dict(pre["authority"]["dw514_parent"]),
@@ -760,7 +760,7 @@ class KnowledgeReleaseV2:
                 "release_seq": new_seq,
                 "kb_version": act["kb_version"],
                 "manifest_sha256": act["manifest_sha256"],
-                "manifest_path": "bundles/%s/entry_manifest.json" % self.spec.kb_version,
+                "manifest_path": f"bundles/{self.spec.kb_version}/entry_manifest.json",
                 "history_manifest_path": act["manifest_path"],
                 "content_binding_sha256": act["content_binding_sha256"],
                 "dataset_id": act["dataset_id"],
@@ -779,9 +779,9 @@ class KnowledgeReleaseV2:
         hprefix = Path(act["manifest_path"]).name.split(".entry_manifest.json")[0]
         legacy.atomic_write_json(rel_dir / "entry_manifest.json", hist_man)
         for n in ("entries.json", "chunks.json"):
-            src = rel_dir / "releases" / ("%s.%s" % (hprefix, n))
+            src = rel_dir / "releases" / (f"{hprefix}.{n}")
             if not src.is_file():
-                raise ReleaseRefused("ROLLBACK_TARGET_UNVERIFIED", "历史 %s 缺失" % n)
+                raise ReleaseRefused("ROLLBACK_TARGET_UNVERIFIED", f"历史 {n} 缺失")
             legacy.atomic_write_json(rel_dir / n, json.loads(src.read_text(encoding="utf-8")))
         legacy.atomic_write_json(self.spec.release_dir / "current.json", pointer)
         legacy.atomic_write_json(

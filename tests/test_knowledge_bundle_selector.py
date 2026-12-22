@@ -163,7 +163,10 @@ class TestSelector(unittest.TestCase):
 
     def test_verify_return_value_is_consumed(self):
         """no-op / None / True / 缺字段 / 错 tuple 一律拒；正确 tuple 放行。"""
-        pin_kb514_ok = lambda v: lambda: pin_kb514(CONV, self.root, pin=KB514, verify=v)
+
+        def pin_kb514_ok(v):
+            return lambda: pin_kb514(CONV, self.root, pin=KB514, verify=v)
+
         for bad, why in (
             (lambda p: None, "no-op 返回 None"),
             (lambda p: True, "返回 True"),
@@ -247,7 +250,10 @@ class TestSelector(unittest.TestCase):
         pin_kb514(CONV, self.root, pin=KB514, verify=_Strong())
         s = resolve_bundle_pin(CONV, self.root, requested="kb514", verify=_Strong())
         self.assertEqual(s["pin"]["namespace"], "kb514")
-        drifted = lambda pin: {**_tuple_of(pin), "index": {**_tuple_of(pin)["index"], "dataset_id": "ds-NEW"}}
+
+        def drifted(pin):
+            return {**_tuple_of(pin), "index": {**_tuple_of(pin)["index"], "dataset_id": "ds-NEW"}}
+
         with self.assertRaises(PinRefused) as c:
             resolve_bundle_pin(CONV, self.root, requested="kb514", verify=drifted)
         self.assertEqual(c.exception.code, "PIN_VERIFY_FAILED")
@@ -334,20 +340,23 @@ except PinRefused as e:
         wdir = self.root / "_race"
         wdir.mkdir()
         (wdir / "worker.py").write_text(self._WORKER % {"repo": str(REPO)}, encoding="utf-8")
-        ready = [wdir / ("ready%d" % i) for i in range(2)]
-        cmd = lambda i, pin: [
-            sys.executable,
-            "-B",
-            "-X",
-            "utf8",
-            str(wdir / "worker.py"),
-            str(wdir / "barrier"),
-            str(ready[i]),
-            str(self.root),
-            CONV,
-            s1["pin_sha256"],
-            json.dumps(pin),
-        ]
+        ready = [wdir / f"ready{i}" for i in range(2)]
+
+        def cmd(i, pin):
+            return [
+                sys.executable,
+                "-B",
+                "-X",
+                "utf8",
+                str(wdir / "worker.py"),
+                str(wdir / "barrier"),
+                str(ready[i]),
+                str(self.root),
+                CONV,
+                s1["pin_sha256"],
+                json.dumps(pin),
+            ]
+
         procs = [
             subprocess.Popen(cmd(0, leg), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8"),
             subprocess.Popen(cmd(1, leg2), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8"),
@@ -388,20 +397,23 @@ except PinRefused as e:
             % {"repo": str(REPO)},
             encoding="utf-8",
         )
-        ready = [wdir / ("ready%d" % i) for i in range(2)]
-        cmd = lambda i: [
-            sys.executable,
-            "-B",
-            "-X",
-            "utf8",
-            str(wdir / "worker.py"),
-            str(wdir / "barrier"),
-            str(ready[i]),
-            str(self.root),
-            CONV,
-            "unused",
-            "{}",
-        ]
+        ready = [wdir / f"ready{i}" for i in range(2)]
+
+        def cmd(i):
+            return [
+                sys.executable,
+                "-B",
+                "-X",
+                "utf8",
+                str(wdir / "worker.py"),
+                str(wdir / "barrier"),
+                str(ready[i]),
+                str(self.root),
+                CONV,
+                "unused",
+                "{}",
+            ]
+
         procs = [
             subprocess.Popen(cmd(i), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
             for i in range(2)
@@ -430,20 +442,23 @@ except PinRefused as e:
             "pin_kb514(conv, root, pin=json.loads(newpin), verify=lambda p: {'dw': {k: p['dw'][k] for k in ('db','data_version','parent_manifest_path','parent_manifest_sha256')}, 'kb': {k: p['kb'][k] for k in ('namespace','kb_version','release_seq','manifest_sha256')}, 'index': {k: p['index'][k] for k in ('index_version','corpus_version','dataset_id')}})",
         ) % {"repo": str(REPO)}
         (wdir / "worker.py").write_text(src, encoding="utf-8")
-        ready = [wdir / ("ready%d" % i) for i in range(2)]
-        cmd = lambda i: [
-            sys.executable,
-            "-B",
-            "-X",
-            "utf8",
-            str(wdir / "worker.py"),
-            str(wdir / "barrier"),
-            str(ready[i]),
-            str(self.root),
-            CONV2,
-            "unused",
-            json.dumps(KB514),
-        ]
+        ready = [wdir / f"ready{i}" for i in range(2)]
+
+        def cmd(i):
+            return [
+                sys.executable,
+                "-B",
+                "-X",
+                "utf8",
+                str(wdir / "worker.py"),
+                str(wdir / "barrier"),
+                str(ready[i]),
+                str(self.root),
+                CONV2,
+                "unused",
+                json.dumps(KB514),
+            ]
+
         procs = [
             subprocess.Popen(cmd(i), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
             for i in range(2)

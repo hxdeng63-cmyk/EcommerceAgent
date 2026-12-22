@@ -24,7 +24,7 @@ sys.path.insert(0, str(REPO / "services"))
 import m4_release  # noqa: E402
 from doris_client import ClientRefused, VersionDrift, assert_queryable, snapshot_versions  # noqa: E402,F401
 from m4_doris_client import BASE_CONTRACT, M4_CONTRACT, _sha_file, read_app_config  # noqa: E402
-from m4_doris_client import M4_VIEWS as M4_VIEWS_V1
+from m4_doris_client import M4_VIEWS as M4_VIEWS_V1  # noqa: E402
 from sql_guard import validate_sql  # noqa: E402
 
 APP_DB = "commerce_dw"

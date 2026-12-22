@@ -39,9 +39,18 @@ AUTH = R2.load_authority(REPO)
 DW = {k: AUTH["dw"][k] for k in R2.PIN_DW_KEYS}
 IDX = {k: AUTH["index"][k] for k in R2.PIN_INDEX_KEYS}
 REAL_DRAFT = REPO / "knowledge/generated/commerce_kb_514/bundles/commerce-kb-514-v1/draft"
-sha = lambda s: hashlib.sha256((s or "").encode("utf-8")).hexdigest()
-sha_b = lambda b: hashlib.sha256(b).hexdigest()
-canon = lambda o: json.dumps(o, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def sha(s):
+    return hashlib.sha256((s or "").encode("utf-8")).hexdigest()
+
+
+def sha_b(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def canon(o):
+    return json.dumps(o, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
 def _write_synthetic_approval(nd: Path, kb_version: str, d: dict, *, prov: dict, mutate=None) -> Path:
@@ -139,14 +148,14 @@ class _Rf:
                 self._fail_ds = None
                 raise ConnectionError("dataset create outcome unknown")
             self._seq += 1
-            did = "ds-new-%d" % self._seq
+            did = f"ds-new-{self._seq}"
             self.datasets[did] = {"id": did, "name": json["name"], "document_count": 0, "chunk_count": 0, "docs": {}}
             return _Resp({"code": 0, "data": {"id": did}})
         ds = self._ds(parts[2])
         if path.endswith("/documents"):
             name = files[0][1][0]
             self._seq += 1
-            did = "doc%d" % self._seq
+            did = f"doc{self._seq}"
             ds["docs"][did] = {"name": name, "chunks": {}}
             return _Resp({"code": 0, "data": [{"id": did}]})
         if path.endswith("/chunks"):
@@ -154,12 +163,12 @@ class _Rf:
             if self._fail_chunk_once:
                 # 服务端已提交但回包丢失：先写入再抛
                 self._seq += 1
-                cid = "chk%d" % self._seq
+                cid = f"chk{self._seq}"
                 doc["chunks"][cid] = {"content": json["content"]}
                 self._fail_chunk_once = False
                 raise ConnectionError("chunk add outcome unknown")
             self._seq += 1
-            cid = "chk%d" % self._seq
+            cid = f"chk{self._seq}"
             doc["chunks"][cid] = {"content": json["content"]}
             return _Resp({"code": 0, "data": {"id": cid}})
         raise AssertionError("unexpected POST " + path)
@@ -233,7 +242,7 @@ class _Cand:
         mc = json.loads((REPO / "docs/implementation/runtime/MC-07C_root_adoption.json").read_text(encoding="utf-8"))
         decisions = {
             "old_entries": [
-                {"old_entry_id": "x%d" % i, "ktype": "schema", "decision": "REGENERATE_PENDING_IN_LATER_BATCH"}
+                {"old_entry_id": f"x{i}", "ktype": "schema", "decision": "REGENERATE_PENDING_IN_LATER_BATCH"}
                 for i in range(pending)
             ]
             + [{"old_entry_id": "l1", "ktype": "schema", "decision": "LEGACY_ONLY_STAY_OLD"}],
@@ -599,7 +608,7 @@ class TestPublisher(unittest.TestCase):
 
         def post(path, json=None, files=None):
             if path == "/datasets":
-                r = orig(path, json=json, files=files)
+                orig(path, json=json, files=files)
                 raise ConnectionError("lost")
             return orig(path, json=json, files=files)
 

@@ -35,7 +35,7 @@ def _sha(p: Path) -> str:
 
 def _row1(res: dict) -> dict:
     assert len(res["rows"]) == 1, f"expect 1 row got {len(res['rows'])}"
-    return {k: (None if v is None else str(v)) for k, v in zip(res["columns"], res["rows"][0])}
+    return {k: (None if v is None else str(v)) for k, v in zip(res["columns"], res["rows"][0], strict=False)}
 
 
 def main() -> int:

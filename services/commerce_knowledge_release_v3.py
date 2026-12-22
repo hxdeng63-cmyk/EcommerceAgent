@@ -837,7 +837,9 @@ def cli(argv=None) -> int:
             scope = load_scope(a.scope)
             if a.client_module:
                 check_client_module_path(a.client_module)  # static: no import, no exec, no client
-                client_factory = lambda: load_client_module(a.client_module)()  # exec + construct, last of all
+
+                def client_factory():
+                    return load_client_module(a.client_module)()  # exec + construct, last of all
             elif a.allow_real_client:
                 client_factory = None
             else:

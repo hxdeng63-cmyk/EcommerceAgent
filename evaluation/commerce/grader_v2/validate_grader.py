@@ -82,7 +82,7 @@ def main() -> int:
 
     # A4 frozen_inputs SHA
     fi = binding["frozen_inputs"]
-    for key, spec in fi.items():
+    for _key, spec in fi.items():
         p = spec.get("path")
         want = spec.get("sha256")
         if not (p and want):

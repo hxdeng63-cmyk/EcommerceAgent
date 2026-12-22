@@ -425,7 +425,7 @@ def run_verify(out: Path) -> dict:
     ind_top = [(r[0], Decimal(str(r[1]))) for r in top_rows]
     top1_share = a1.get(("m11_category_sales_contribution", "", "health_beauty", "ratio"))
     a2 = rows("A2")
-    a3 = rows("A3")
+    rows("A3")
     page_facts = [((r.get("submission") or {}).get("core_numbers") or []) for r in pg.get("requests") or []]
     page_m13 = {(r["metric_id"], r.get("component") or ""): r["value"] for r in (page_facts[0] if page_facts else [])}
     ans = {t: (T[t].get("answer") or "") for t in T}
@@ -492,7 +492,7 @@ def run_verify(out: Path) -> dict:
             for r in pg.get("requests") or []
         ),
     }
-    pg_answers = pg.get("answer_text") or []
+    pg.get("answer_text") or []
     return {
         "phase": "verify",
         "independent_sql": ind,

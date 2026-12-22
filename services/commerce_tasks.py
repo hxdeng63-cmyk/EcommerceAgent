@@ -145,7 +145,7 @@ class TaskStore:
         nh = norm_hash(question_raw)
         ts = now_utc()
         tid = task_id or new_task_id()
-        for attempt in range(5):
+        for _attempt in range(5):
             conn = self._conn()
             try:
                 conn.execute("BEGIN IMMEDIATE")

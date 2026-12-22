@@ -405,7 +405,7 @@ def main(argv: list[str]) -> int:
         run["shared_evidence_after"] = fh2.shared_evidence()
         before = run.get("shared_evidence_before") or {}
         run["shared_unchanged"] = (before == run["shared_evidence_after"]) and bool(before)
-        for cid, rec in run["harness"].items():
+        for _cid, rec in run["harness"].items():
             if isinstance(rec, dict) and isinstance(rec.get("observation"), dict):
                 inj = rec["observation"].get("injection_isolation")
                 if isinstance(inj, dict) and inj.get("shared_unchanged", "x") is None:

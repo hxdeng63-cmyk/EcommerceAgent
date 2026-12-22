@@ -57,7 +57,7 @@ def main() -> int:
         conv / "unified_links.sqlite",
         "SELECT capability, user_utterance, resolved_question, child_task_id, created_at_utc FROM unified_capability_calls",
     )
-    turns = rows(
+    rows(
         conv / "unified_turns.sqlite",
         "SELECT turn_index, raw_question, resolved_question, action, state, task_id, clarify_pending, explicit_json, inherited_json, detail_json, pending_json FROM unified_turns ORDER BY turn_index",
     )
@@ -113,7 +113,7 @@ def main() -> int:
         "A2_restores_mixed_one_task": A["A2"]["context"]["resolved_question"]
         == "2018年6月经营概况，并补充同期巴西物流背景",
         "A_two_tasks_total_after_three_turns": len(tasks) == 2 and all(t["state"] == "succeeded" for t in tasks),
-        "A_links_raw_vs_resolved": [(l["user_utterance"], l["resolved_question"]) for l in links]
+        "A_links_raw_vs_resolved": [(lnk["user_utterance"], lnk["resolved_question"]) for lnk in links]
         == [("2018年6月。", "2018年6月经营概况"), ("换成7月呢", "2018年7月经营概况")],
         "A3_month_override_inherit": A["A3"]["context"]["explicit_filters"] == {"period": ["2018-07"]}
         and A["A3"]["context"]["inherited_filters"].get("source_turn") == 2,
@@ -132,9 +132,9 @@ def main() -> int:
         "runtime_source_unchanged_during_real_runs": not runtime_changed,
     }
     # A2 单任务：A2 完成时刻之前只应有 1 个任务行（以任务行创建顺序与 links 顺序核对）
-    checks["A2_single_commerce_task"] = [l["resolved_question"] for l in links][:1] == ["2018年6月经营概况"] and len(
-        links
-    ) == 2
+    checks["A2_single_commerce_task"] = [lnk["resolved_question"] for lnk in links][:1] == [
+        "2018年6月经营概况"
+    ] and len(links) == 2
     man = {
         "kind": "u3_01_evidence_manifest",
         "evidence_root": OUT.relative_to(REPO).as_posix(),

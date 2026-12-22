@@ -35,7 +35,10 @@ DEPS = {
     F.REGISTRY: F.REGISTRY_SHA,
     F.SNAPSHOT: F.SNAPSHOT_SHA,
 }
-sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def sha(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
 def _repo(root: Path) -> Path:
@@ -130,7 +133,7 @@ class TestFinalizer(unittest.TestCase):
     def test_20_metrics_unique_m07_truth_and_semantics_kept(self):
         f = self._files(self._build())
         by = {e.get("code"): e for e in f["entries"] if e["ktype"] == "metric" and e.get("code")}
-        self.assertEqual(sorted(by), ["M%02d" % i for i in range(1, 21)])
+        self.assertEqual(sorted(by), [f"M{i:02d}" for i in range(1, 21)])
         self.assertIn("order_status='canceled'", by["M07"]["body"])
         self.assertIn("全部下单", by["M07"]["body"])
         self.assertIn("min_orders_both_sides=30", by["M10"]["body"])

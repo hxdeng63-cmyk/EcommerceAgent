@@ -144,7 +144,7 @@ def main() -> int:
     }
     adopted_layer = {}
     drift = []
-    for layer, entries in r3fm["layers"].items():
+    for _layer, entries in r3fm["layers"].items():
         for rel, spec in entries.items():
             p = REPO / rel
             if not p.exists():

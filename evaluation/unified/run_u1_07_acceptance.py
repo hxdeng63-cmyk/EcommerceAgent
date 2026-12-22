@@ -382,7 +382,7 @@ def run_case_mt09(ctx: RunContext, case: dict) -> dict:
     conv_id2 = resp2.get("conversation_id")
     rec["store_path_unchanged"] = (conv_id2 == conv_id) and (ctx.conv_root / conv_id / "_system").is_dir()
     rr2 = resp2.get("result_ref")
-    rows = build_core_rows_from_report(str(rr2), resp2) if rr2 and Path(rr2).is_file() else []
+    build_core_rows_from_report(str(rr2), resp2) if rr2 and Path(rr2).is_file() else []
     ev1_after = task_events(ctx.conv_root, conv_id, tid1)
     rec["turn1_events_after_restart"] = len(ev1_after)
     # 零重放：T1 事件流不变；无新 task_created；T1 状态未自动迁移
@@ -523,7 +523,7 @@ def run_case_fl08(ctx: RunContext, case: dict) -> dict:
     resp1 = t1["response"]
     conv_id = resp1.get("conversation_id")
     tid1 = resp1.get("task_id")
-    rr1 = resp1.get("result_ref")
+    resp1.get("result_ref")
     rec["turn1"] = {k: t1[k] for k in ("http_status", "latency_ms", "at")}
     rec["turn1_state"] = resp1.get("state") or (resp1.get("commerce_summary") or {}).get("state")
     rec["turn1_task_id"] = tid1

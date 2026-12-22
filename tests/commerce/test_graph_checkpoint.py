@@ -182,7 +182,7 @@ class TestCheckpointLifecycle(unittest.TestCase):
             conn = sqlite3.connect(str(ck), check_same_thread=False)
             saver = SqliteSaver(conn)
             app = grf.build_graph(checkpointer=saver)
-            res = grf.run_commerce_graph(
+            grf.run_commerce_graph(
                 "q",
                 "ct_ck_pure000001",
                 runtime=_stub_runtime(),

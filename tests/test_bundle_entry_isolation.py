@@ -17,7 +17,7 @@ REPO = Path(__file__).resolve().parents[1]
 for _p in (str(REPO), str(REPO / "services"), str(REPO / "api")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import tests._bundle_testkit as TK  # 正式 helper（MC-07F F-REGRESSION-AND-TESTKIT：不再依赖被忽略的 Temp）
+import tests._bundle_testkit as TK  # noqa: E402  # 正式 helper（MC-07F F-REGRESSION-AND-TESTKIT：不再依赖被忽略的 Temp）
 
 BATCH = TK.BATCH_DIR  # F-N2：受信输出目录（revision2 默认；绝不写冻结 E 原件）
 import commerce_bundle_runtime as B  # noqa: E402

@@ -221,7 +221,7 @@ class TestCohortProjectionAndGuard(unittest.TestCase):
             self.assertEqual(cp.core[0].value, "14139")
             self.assertEqual(cp.core[5].value, _rate(1595, 14061))
             self.assertNotEqual(Decimal(cp.core[5].value), Decimal("1595") / Decimal("14139"))
-            good = {(r.metric_id, r.component): r for r in cp.core}
+            {(r.metric_id, r.component): r for r in cp.core}
             cases = {
                 "rate_as_count": FactRef(
                     "m16_order_bad_review_rate",
@@ -558,7 +558,7 @@ class TestRuntimeIntegration(unittest.TestCase):
         links = self._rows(
             conv, "unified_links.sqlite", "SELECT user_utterance, resolved_question FROM unified_capability_calls"
         )
-        self.assertEqual([l["resolved_question"] for l in links], [T1, T2_RESOLVED, T2_RESOLVED])
+        self.assertEqual([lnk["resolved_question"] for lnk in links], [T1, T2_RESOLVED, T2_RESOLVED])
         self.assertEqual(links[1]["user_utterance"], T2)
         # 第三类与换月/缺月兼容
         e = self.rt.ask("再把家具装饰类（furniture_decor）也加进来一起算。", thread_id=tid)

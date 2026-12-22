@@ -124,7 +124,7 @@ class TestBusinessGoldens(_Base):
         row = rows_of(res)[0]
         ix = {c: col_ix(res, c) for c in res.executions[0]["columns"]}
         self.assertGreater(int(row[ix["base_orders"]]), 0)
-        allm = AN.answer("late_rate_month") if False else None
+        AN.answer("late_rate_month") if False else None
         # 聚合核对：直接以受控模板同源 SQL 汇总（真实执行）比对已批 m13
         agg = doris_client.execute_approved(
             "SELECT COUNT(*) n, SUM(late_orders) l, SUM(base_orders) b FROM commerce_dw.dws_logistics_monthly LIMIT 2"
@@ -144,7 +144,7 @@ class TestBusinessGoldens(_Base):
         ix = {c: col_ix(res, c) for c in res.executions[0]["columns"]}
         amounts = [dec(r[ix["amount"]]) for r in rows_of(res)]
         self.assertNotIn("ads_v_category_ranking", res.executions[0]["sql"])  # 不得借旧全状态诊断
-        top1 = max(zip(amounts, rows_of(res)))[1]
+        top1 = max(zip(amounts, rows_of(res), strict=False))[1]
         self.assertEqual(top[ix["category"]], top1[ix["category"]])
         tot = doris_client.execute_approved(
             "SELECT COUNT(DISTINCT category) n_categories, ROUND(SUM(amount), 2) total, "
@@ -588,7 +588,7 @@ if __name__ == "__main__":
     total = 0
     failed = 0
     failures = []
-    for name, cls in sorted(dict(globals()).items()):
+    for _name, cls in sorted(dict(globals()).items()):
         if isinstance(cls, type) and issubclass(cls, unittest.TestCase):
             res = unittest.defaultTestLoader.loadTestsFromTestCase(cls)
             run = unittest.TextTestRunner(verbosity=0).run(res)

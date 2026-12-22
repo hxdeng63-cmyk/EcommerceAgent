@@ -155,7 +155,7 @@ def load_verified_corpus(row_cap: int = 2000, timeout_s: int = 300, release_dir:
     )
     res = execute_corpus(sql, row_cap=row_cap, timeout_s=timeout_s)
     cols = res["columns"]
-    rows = [dict(zip(cols, r)) for r in res["rows"]]
+    rows = [dict(zip(cols, r, strict=False)) for r in res["rows"]]
 
     if len(rows) != n:
         raise CorpusRefused("ROW_COUNT_MISMATCH", f"rows={len(rows)} manifest_n={n}")
@@ -232,7 +232,7 @@ def load_index_mapping(row_cap: int = 2000, timeout_s: int = 300, release_dir: P
     )
     res = execute_corpus(sql, row_cap=row_cap, timeout_s=timeout_s)
     cols = res["columns"]
-    rows = [dict(zip(cols, r)) for r in res["rows"]]
+    rows = [dict(zip(cols, r, strict=False)) for r in res["rows"]]
     dup = len(rows) != len({r["review_key"] for r in rows})
     if dup:
         raise CorpusRefused("MAPPING_FANOUT", "index_ready 行存在重复 review_key")

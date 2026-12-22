@@ -55,7 +55,7 @@ def main() -> int:
                 )
                 for i, r in enumerate(doc.get("requests") or [], 1)
             ]
-        for tag, conv, rows, task_id in turns:
+        for tag, conv, rows, _task_id in turns:
             for i, r in enumerate(rows or []):
                 rp = V2 / "conversations" / conv / "tasks" / r["child_task_id"] / "report.json"
                 rep_raw = rp.read_bytes()

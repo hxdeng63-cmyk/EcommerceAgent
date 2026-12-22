@@ -209,9 +209,7 @@ def offline_guard_checks(flavor: str, copies: dict) -> dict:
             return {"ok": False, "code": None, "detail": "guard did not refuse"}
         if flavor == "clean":
             snap = doris_client.assert_queryable(state_dir=Path(copies["copy_d06"]))
-            reg = doris_client.load_registries(
-                registry_dir=Path(copies["copy_d07"]), state_dir=Path(copies["copy_d06"])
-            )
+            doris_client.load_registries(registry_dir=Path(copies["copy_d07"]), state_dir=Path(copies["copy_d06"]))
             return {"ok": True, "code": "QUERYABLE", "detail": snap.active_data_version}
         return {"ok": False, "code": None, "detail": f"unknown flavor {flavor}"}
     except doris_client.ClientRefused as e:
@@ -1027,7 +1025,6 @@ def run_f08_case_v2(*, port: int, workdir: Path, crid_a: str, crid_b: str) -> di
             out["a_artifacts"] = arts_fail
             return out
         out["a_precondition"] = {"ok": True, "state": "succeeded"}
-        before_task = task_a
         _, evb = cli.get_events(tid_a, after_seq=0, limit=1000)
         before_events = evb.get("events") or []
         arts_before = cli.download_artifacts(tid_a, wd / "artifacts" / "A" / "before")

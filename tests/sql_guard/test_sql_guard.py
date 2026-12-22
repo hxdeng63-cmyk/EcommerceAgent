@@ -16,7 +16,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "services"))
 
-from sql_guard import SqlGuardError, require_readonly_select, validate_sql
+from sql_guard import SqlGuardError, require_readonly_select, validate_sql  # noqa: E402
 
 V = "commerce_dw.dws_sales_monthly"
 V2 = "commerce_dw.v_order_logistics"
@@ -207,7 +207,7 @@ class TestVersionPin(unittest.TestCase):
 if __name__ == "__main__":
     total = 0
     failed = 0
-    for name, cls in sorted(dict(globals()).items()):
+    for _name, cls in sorted(dict(globals()).items()):
         if isinstance(cls, type) and issubclass(cls, unittest.TestCase):
             res = unittest.defaultTestLoader.loadTestsFromTestCase(cls)
             run = unittest.TextTestRunner(verbosity=0).run(res)

@@ -35,7 +35,7 @@ def _good_manifest(tmp: Path, dv: str, det: dict, gen: str = "primary") -> Path:
     import d06_load_doris as L
 
     tables = {}
-    for t, (fname, cols) in L.TABLES.items():
+    for t, (fname, _cols) in L.TABLES.items():
         p = REPO / "big_data" / fname
         h = X._sha_file(p)
         with open(p, encoding="utf-8-sig", newline="") as f:
@@ -110,8 +110,8 @@ class TestIdentityExt(unittest.TestCase):
         self.assertIn("D04 代表评分", ddl)
         frozen = X._frozen_dwd_fact_order_ddl()
         # 除 rep 行外逐行相同
-        a = [l for l in frozen.splitlines() if "`rep_review_score`" not in l]
-        b = [l for l in ddl.splitlines() if "`rep_review_score" not in l]
+        a = [line for line in frozen.splitlines() if "`rep_review_score`" not in line]
+        b = [line for line in ddl.splitlines() if "`rep_review_score" not in line]
         self.assertEqual(a, b)
 
     def test_frozen_inserts_13_reused_1_replaced(self):
@@ -124,16 +124,6 @@ class TestIdentityExt(unittest.TestCase):
         self.assertIn("CASE WHEN review_answer_timestamp IS NULL THEN 1 ELSE 0 END ASC", d04["sql"])
         self.assertIn("review_answer_timestamp DESC, review_key DESC", d04["sql"])
         self.assertIn("MAX(review_score) rep_max", d04["sql"])
-
-    def test_frozen_param_contract_captured(self):
-        """真实运行教训：三条冻结 INSERT 绑定 (BATCH_ID,)；漏绑 → Doris 语法错（extraneous input '%'）。"""
-        st = {s["target"]: s for s in T.build_statements()}
-        for t in ("dwd_fact_order_item", "dwd_fact_payment", "dwd_fact_review"):
-            self.assertEqual(st[t]["params"], ["(BATCH_ID,)"])
-        self.assertEqual(st["dim_date"]["params"], ["vals"])
-        self.assertEqual(st["dwd_fact_order"]["params"], [])
-        self.assertIn("%s", st["dwd_fact_order_item"]["sql"])
-        self.assertIn("rep_review_score, rep_review_score_max, has_items", d04["sql"])
 
     def test_frozen_param_contract_captured(self):
         """真实运行教训：三条冻结 INSERT 绑定 (BATCH_ID,)；漏绑 → Doris 语法错（extraneous input '%'）。"""
@@ -586,7 +576,7 @@ class TestRevision2Fixes(unittest.TestCase):
                 s.last = sql
 
             def fetchone(s):
-                return (None, "CREATE TABLE `%s` (\n  `a` int NULL\n)" % s.last.split("`.`")[1].rstrip("`"))
+                return (None, "CREATE TABLE `{}` (\n  `a` int NULL\n)".format(s.last.split("`.`")[1].rstrip("`")))
 
         p1 = LE.plan_candidate_ddl(C(), "x")
         p2 = LE.plan_candidate_ddl(C(), "x")

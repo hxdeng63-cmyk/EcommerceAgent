@@ -58,12 +58,12 @@ if _args.case_root or _args.source_map:
         fatal("--case-root 与 --source-map 必须同时提供")
     CASE_ROOT = os.path.realpath(os.path.abspath(_args.case_root))
     if not os.path.isdir(CASE_ROOT):
-        fatal("case_root不存在: %s" % _args.case_root)
+        fatal(f"case_root不存在: {_args.case_root}")
     try:
         with open(_args.source_map, encoding="utf-8") as f:
             sm_doc = json.load(f)
     except Exception as e:  # noqa: BLE001
-        fatal("source_map读取失败: %s" % e)
+        fatal(f"source_map读取失败: {e}")
     if (
         not isinstance(sm_doc, dict)
         or not isinstance(sm_doc.get("source_resolution_map"), dict)
@@ -75,30 +75,27 @@ if _args.case_root or _args.source_map:
     overscope = set(sm.keys()) - ALLOWED_SNAPSHOT_SOURCES
     missing = ALLOWED_SNAPSHOT_SOURCES - set(sm.keys())
     if overscope:
-        fatal("source_map越权映射（仅新契约源可映射，保护源必须原路径真核）: %s" % sorted(overscope))
+        fatal(f"source_map越权映射（仅新契约源可映射，保护源必须原路径真核）: {sorted(overscope)}")
     if missing:
-        fatal("source_map缺合格映射键（冻结模式须包含全部两条新契约源映射）: %s" % sorted(missing))
+        fatal(f"source_map缺合格映射键（冻结模式须包含全部两条新契约源映射）: {sorted(missing)}")
     if overscope:
-        fatal("source_map越权映射（仅新契约源可映射，保护源必须原路径真核）: %s" % sorted(overscope))
+        fatal(f"source_map越权映射（仅新契约源可映射，保护源必须原路径真核）: {sorted(overscope)}")
     for orig, entry in sm.items():
         rel = entry if isinstance(entry, str) else (entry or {}).get("snapshot")
         if not isinstance(rel, str) or not rel:
-            fatal("映射项缺快照相对路径: %s" % orig)
+            fatal(f"映射项缺快照相对路径: {orig}")
         snap = os.path.realpath(os.path.join(CASE_ROOT, rel))
         # 真实解析后的绝对路径判界（防符号链接/../越出case_root）
         if snap != CASE_ROOT and not snap.startswith(CASE_ROOT + os.sep):
-            fatal("snapshot越出case_root（realpath判界）: %s" % rel)
+            fatal(f"snapshot越出case_root（realpath判界）: {rel}")
         if not os.path.isfile(snap):
-            fatal("映射快照缺失（不以缺文件跳过）: %s" % rel)
+            fatal(f"映射快照缺失（不以缺文件跳过）: {rel}")
         SOURCE_MAP[orig] = snap
         if isinstance(entry, dict) and entry.get("frozen_sha256"):
             FROZEN_SHAS[orig] = entry["frozen_sha256"]
     if set(SOURCE_MAP.keys()) != ALLOWED_SNAPSHOT_SOURCES:
-        fatal("source_map映射集合!=恰两条合格映射: %s" % sorted(SOURCE_MAP.keys()))
-    RESOLVER_MODE = "frozen_spec(case_root=%s, mapped=%s)" % (
-        os.path.relpath(CASE_ROOT, REPO),
-        sorted(SOURCE_MAP.keys()),
-    )
+        fatal(f"source_map映射集合!=恰两条合格映射: {sorted(SOURCE_MAP.keys())}")
+    RESOLVER_MODE = f"frozen_spec(case_root={os.path.relpath(CASE_ROOT, REPO)}, mapped={sorted(SOURCE_MAP.keys())})"
 
 
 def open_frozen_bytes(path):
@@ -116,7 +113,7 @@ def load_from_root(rel):
     base = CASE_ROOT if CASE_ROOT else OUT
     p = os.path.join(base, rel)
     if not os.path.isfile(p):
-        fatal("候选输入缺失（input root=%s）: %s" % (base, rel))
+        fatal(f"候选输入缺失（input root={base}）: {rel}")
     with open(p, encoding="utf-8") as f:
         return json.load(f)
 
@@ -190,7 +187,7 @@ try:
 except SystemExit:
     raise
 except Exception as e:  # noqa: BLE001
-    fatal("load: %s" % e)
+    fatal(f"load: {e}")
 
 cases = cases_doc["cases"]
 SEM_MAPPING = sem_doc
@@ -206,7 +203,7 @@ for _k, _rel in (
     except OSError:
         _h = None
     if _h != _sc[_k]["sha256"]:
-        err("SEMMAP", "mapping source contract sha mismatch: %s" % _rel)
+        err("SEMMAP", f"mapping source contract sha mismatch: {_rel}")
 
 # 1b) 冻结模式一致性：manifest source_resolution_map 与生效映射逐项一致（缺/异即FATAL）
 if CASE_ROOT:
@@ -214,28 +211,28 @@ if CASE_ROOT:
     if not isinstance(m_map, dict) or not m_map:
         fatal("冻结模式manifest缺source_resolution_map（缺映射）")
     if set(m_map.keys()) != ALLOWED_SNAPSHOT_SOURCES:
-        fatal("manifest source_resolution_map!=恰两条合格映射: %s" % sorted(m_map.keys()))
+        fatal(f"manifest source_resolution_map!=恰两条合格映射: {sorted(m_map.keys())}")
     for orig, entry in m_map.items():
         rel = entry.get("snapshot") if isinstance(entry, dict) else entry
         fz = entry.get("frozen_sha256") if isinstance(entry, dict) else None
         snap = os.path.realpath(os.path.join(CASE_ROOT, rel))
         if snap != CASE_ROOT and not snap.startswith(CASE_ROOT + os.sep):
-            fatal("manifest snapshot越出case_root: %s" % rel)
+            fatal(f"manifest snapshot越出case_root: {rel}")
         if snap != SOURCE_MAP.get(orig):
-            fatal("manifest source_resolution_map与--source-map不一致: %s" % orig)
+            fatal(f"manifest source_resolution_map与--source-map不一致: {orig}")
         actual = sha256_file(snap)
         if fz and fz != actual:
-            fatal("manifest frozen_sha256 != 快照实测SHA: %s" % orig)
+            fatal(f"manifest frozen_sha256 != 快照实测SHA: {orig}")
         FROZEN_SHAS[orig] = fz or actual
     for name, finfo in manifest.get("files", {}).items():
         if name.startswith("oracle/spec_snapshots/"):
             p = os.path.join(CASE_ROOT, name)
             if not os.path.isfile(p) or sha256_file(p) != finfo.get("sha256"):
-                fatal("快照文件缺失或SHA不一致: %s" % name)
+                fatal(f"快照文件缺失或SHA不一致: {name}")
     ok("freeze map consistency", "恰两条映射；manifest/map/snapshot三方一致")
 
 # 2) 结构
-ok("count", "cases=%d" % len(cases))
+ok("count", f"cases={len(cases)}")
 if len(cases) != 48:
     err("STRUCT", "cases!=48 (input root=%s)" % (CASE_ROOT or OUT))
 grp = {}
@@ -248,7 +245,7 @@ if grp != {
     "fault_lifecycle": 8,
     "compatibility_isolation": 8,
 }:
-    err("STRUCT", "group counts wrong: %s" % grp)
+    err("STRUCT", f"group counts wrong: {grp}")
 else:
     ok("groups", json.dumps(grp, ensure_ascii=False))
 REQ_FIELDS = [
@@ -279,7 +276,7 @@ for c in cases:
     ids.add(cid)
     for f in REQ_FIELDS:
         if f not in c:
-            err(cid, "missing field %s" % f)
+            err(cid, f"missing field {f}")
     if c["class"] == "normal":
         if c["boundary"].get("mode") != "real" or c["boundary"].get("fixture_allowed") is not False:
             err(cid, "normal case must be mode=real, fixture_allowed=false")
@@ -292,7 +289,7 @@ for c in cases:
     else:
         mode = c["boundary"].get("mode")
         if mode not in ("real_lifecycle", "fixture"):
-            err(cid, "governance mode invalid: %s" % mode)
+            err(cid, f"governance mode invalid: {mode}")
         if mode == "fixture" and not c["boundary"].get("fixture_mechanism"):
             err(cid, "fixture case missing fixture_mechanism")
     if not c["scoring"].get("checks"):
@@ -310,9 +307,9 @@ for c in cases:
                 err(cid, "code_symbol ref must not claim JSON pointer")
         else:
             if str(r.get("path", "")).endswith(".py"):
-                err(cid, "python source ref must use code_symbol (not JSON pointer): %s" % r.get("path"))
+                err(cid, "python source ref must use code_symbol (not JSON pointer): {}".format(r.get("path")))
             if r.get("match") not in ("exact", "subset", "substring"):
-                err(cid, "json_pointer ref missing explicit match_mode: %s" % r.get("pointer"))
+                err(cid, "json_pointer ref missing explicit match_mode: {}".format(r.get("pointer")))
 ok("per-case fields", "required fields/class/boundary/scoring checked")
 
 # 3) 硬通过项覆盖
@@ -330,13 +327,13 @@ ci06 = by_id.get("U1B-CI-06")
 if ci06:
     tidx = {t["turn_index"] for t in ci06["turns"]}
     if not {5, 6, 7}.issubset(tidx):
-        err("CI-06", "missing clarification control turns t5/t6/t7: %s" % sorted(tidx))
+        err("CI-06", f"missing clarification control turns t5/t6/t7: {sorted(tidx)}")
     if "clarified" not in (ci06["expected"].get("status") or []):
         err("CI-06", "expected.status missing clarified (settled awaiting)")
     checks = {c["check_id"]: c["rule"] for c in ci06["scoring"]["checks"]}
     for t in ("t5", "t6", "t7"):
         if t not in checks:
-            err("CI-06", "scoring.checks missing %s" % t)
+            err("CI-06", f"scoring.checks missing {t}")
     if checks.get("t5") and "PermitReleaseRule" not in checks["t5"]:
         err("CI-06", "t5 rule must bind PermitReleaseRule")
     if checks.get("t6") and "不占死容量2" not in checks["t6"]:
@@ -401,56 +398,56 @@ for c in cases:
             b = open_frozen_bytes(r["path"])
             actual = hashlib.sha256(b).hexdigest()
             if actual != r["sha256"]:
-                err(cid, "snapshot sha != frozen bound sha: %s" % r["path"])
+                err(cid, "snapshot sha != frozen bound sha: {}".format(r["path"]))
                 continue
             text = b.decode("utf-8", errors="replace")
             kind = r.get("kind", "json_pointer")
             if kind == "code_symbol":
                 if r["symbol"] not in text:
-                    err(cid, "code symbol absent (snapshot): %s" % r["symbol"])
+                    err(cid, "code symbol absent (snapshot): {}".format(r["symbol"]))
                 continue
             doc = json.loads(text)
         else:
             p = os.path.join(REPO, r["path"])
             if not os.path.exists(p):
-                err(cid, "ref path missing: %s" % r["path"])
+                err(cid, "ref path missing: {}".format(r["path"]))
                 continue
             actual = sha256_file(p)
             if actual != r["sha256"]:
-                err(cid, "sha drift: %s" % r["path"])
+                err(cid, "sha drift: {}".format(r["path"]))
                 continue
             kind = r.get("kind", "json_pointer")
             if kind == "code_symbol":
                 text = open(p, encoding="utf-8", errors="replace").read()
                 if r["symbol"] not in text:
-                    err(cid, "code symbol absent: %s" % r["symbol"])
+                    err(cid, "code symbol absent: {}".format(r["symbol"]))
                 continue
             doc = json.load(open(p, encoding="utf-8"))
         try:
             val = resolve_pointer(doc, r["pointer"])
         except Exception as e:  # noqa: BLE001
-            err(cid, "pointer resolve fail %s: %s" % (r["pointer"], e))
+            err(cid, "pointer resolve fail {}: {}".format(r["pointer"], e))
             continue
         match = r.get("match", "exact")
         if match == "substring":
             if not isinstance(val, str) or r["expect_value"] not in val:
-                err(cid, "substring miss @%s" % r["pointer"])
+                err(cid, "substring miss @{}".format(r["pointer"]))
             continue
         if match == "subset":
             if not isinstance(val, dict):
-                err(cid, "subset target not dict @%s" % r["pointer"])
+                err(cid, "subset target not dict @{}".format(r["pointer"]))
             else:
                 for k, v in r["expect_value"].items():
                     if k not in val or val[k] != v:
-                        err(cid, "subset mismatch @%s key=%s" % (r["pointer"], k))
+                        err(cid, "subset mismatch @{} key={}".format(r["pointer"], k))
             continue
         if isinstance(r["expect_value"], (dict, list)) or isinstance(val, (dict, list)):
             if json.dumps(val, sort_keys=True, ensure_ascii=False, separators=(",", ":")) != json.dumps(
                 r["expect_value"], sort_keys=True, ensure_ascii=False, separators=(",", ":")
             ):
-                err(cid, "pointer value mismatch @%s" % r["pointer"])
+                err(cid, "pointer value mismatch @{}".format(r["pointer"]))
         elif val != r["expect_value"]:
-            err(cid, "pointer value mismatch @%s (actual=%r)" % (r["pointer"], val))
+            err(cid, "pointer value mismatch @{} (actual={!r})".format(r["pointer"], val))
     # kb_entry content_sha 核对
     for cb in c["expected"].get("citation_bindings") or []:
         ke = cb.get("kb_entry")
@@ -459,7 +456,7 @@ for c in cases:
                 KBM = json.load(open(os.path.join(REPO, ke["path"]), encoding="utf-8"))
             e = resolve_pointer(KBM, ke["pointer"])
             if e.get("entry_id") != ke["entry_id"] or e.get("content_sha256") != ke["content_sha256"]:
-                err(cid, "kb_entry mismatch: %s" % ke["entry_id"])
+                err(cid, "kb_entry mismatch: {}".format(ke["entry_id"]))
     for av in c["expected"].get("anti_values") or []:
         if "path" in av:
             p = os.path.join(REPO, av["path"])
@@ -469,35 +466,35 @@ for c in cases:
                 doc = json.load(open(p, encoding="utf-8"))
                 val = resolve_pointer(doc, av["pointer"])
             except Exception as e:  # noqa: BLE001
-                err(cid, "anti_value pointer fail: %s" % e)
+                err(cid, f"anti_value pointer fail: {e}")
                 continue
             if str(val) != str(av["value"]):
-                err(cid, "anti_value mismatch @%s" % av["pointer"])
+                err(cid, "anti_value mismatch @{}".format(av["pointer"]))
     # FactRef source_ref 一致性
     for fb in c["expected"].get("fact_bindings") or []:
         sr = fb.get("source_ref") or {}
         for k in ("path", "sha256", "pointer", "expect_value"):
             if k not in sr:
-                err(cid, "FactRef source_ref missing %s" % k)
+                err(cid, f"FactRef source_ref missing {k}")
         basis = fb.get("basis") or {}
         if basis.get("basis_type") == "registry":
             bp = os.path.join(REPO, basis.get("path", ""))
             if not os.path.exists(bp) or sha256_file(bp) != basis.get("sha256"):
-                err(cid, "basis registry sha drift: %s" % basis.get("path"))
+                err(cid, "basis registry sha drift: {}".format(basis.get("path")))
             else:
                 try:
                     reg = json.load(open(bp, encoding="utf-8"))
                     entry = resolve_pointer(reg, basis.get("entry_pointer", ""))
                     if entry.get("metric_id") != basis.get("registry_metric_id") or entry.get("unit") != fb.get("unit"):
-                        err(cid, "FactRef metric_id/unit not registry-exact: %s" % fb.get("metric_id"))
+                        err(cid, "FactRef metric_id/unit not registry-exact: {}".format(fb.get("metric_id")))
                 except Exception as e:  # noqa: BLE001
-                    err(cid, "basis resolve fail: %s" % e)
+                    err(cid, f"basis resolve fail: {e}")
         elif basis.get("basis_type") == "kb_record":
             if not str(sr.get("path", "")).startswith(("knowledge/staging", "knowledge/generated")):
-                err(cid, "kb_record basis source_ref not a KB record: %s" % sr.get("path"))
+                err(cid, "kb_record basis source_ref not a KB record: {}".format(sr.get("path")))
     for st in c["expected"].get("status") or []:
         if st not in SEM_MAP_ABSTRACTS:
-            err(cid, "status token not in semantic mapping: %s" % st)
+            err(cid, f"status token not in semantic mapping: {st}")
     if cid == "U1B-CE-04":
         if c["expected"].get("capability_route") != ["research"]:
             err(cid, "CE04 must route research (staging help card not in knowledge scope)")
@@ -514,7 +511,7 @@ for c in cases:
         eb = c["expected"].get("evidence_branches") or {}
         for k in ("insufficient", "verified_with_source"):
             if k not in eb:
-                err(cid, "CE07 missing evidence branch: %s" % k)
+                err(cid, f"CE07 missing evidence branch: {k}")
         vf = (eb.get("verified_with_source") or {}).get("required_fields") or []
         if len(vf) < 7:
             err(cid, "CE07 verified branch needs 7 required evidence fields")
@@ -569,7 +566,7 @@ cats = mc["m11_monthly"]["2018-06"]["categories"]
 s = sum(Decimal(v["amount_unrounded"]) for v in cats.values())
 tot = Decimal(mc["m11_monthly"]["2018-06"]["total_unrounded"])
 if s != tot or tot != m01:
-    err("ANCHOR", "m11 monthly sum/total/cross inconsistent: %s %s %s" % (s, tot, m01))
+    err("ANCHOR", f"m11 monthly sum/total/cross inconsistent: {s} {tot} {m01}")
 if mc["m11_monthly"]["2018-06"]["shares_sum_equals_total"] is not True:
     err("ANCHOR", "shares_sum flag")
 c08 = json.load(
@@ -583,7 +580,7 @@ ok("anchor self-consistency", "m04=m01/m02; m11 sum=total=m01; C08 union arithme
 recomputed = {c["case_id"]: chash(c) for c in cases}
 if manifest["cases_sha256"] != recomputed:
     diff = [k for k in recomputed if manifest["cases_sha256"].get(k) != recomputed[k]]
-    err("MANIFEST", "per-case hash mismatch: %s" % diff[:5])
+    err("MANIFEST", f"per-case hash mismatch: {diff[:5]}")
 else:
     ok("manifest per-case hash", "48/48 canonical hashes match")
 for name, finfo in manifest["files"].items():
@@ -592,7 +589,7 @@ for name, finfo in manifest["files"].items():
     else:
         p = os.path.join(REPO, finfo["path"])
     if finfo["sha256"] and (not os.path.isfile(p) or sha256_file(p) != finfo["sha256"]):
-        err("MANIFEST", "file sha mismatch: %s" % name)
+        err("MANIFEST", f"file sha mismatch: {name}")
 own = sha256_file(MANIFEST_PATH)
 blob = json.dumps(manifest, ensure_ascii=False)
 if own in blob:
@@ -608,8 +605,8 @@ for rel, h in src_hashes["files"].items():
     except OSError:
         actual = None
     if actual != h:
-        err("SRCHASH", "mismatch: %s" % rel)
-ok("source_hashes", "%d files verified" % len(src_hashes["files"]))
+        err("SRCHASH", f"mismatch: {rel}")
+ok("source_hashes", f"{len(src_hashes['files'])} files verified")
 
 results["resolver_mode"] = RESOLVER_MODE
 results["input_root"] = CASE_ROOT if CASE_ROOT else OUT

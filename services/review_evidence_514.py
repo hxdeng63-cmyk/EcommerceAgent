@@ -84,7 +84,7 @@ def render_review_key_list(keys: list[str]) -> str:
     ks = sorted(set(keys))
     if not ks or not all(isinstance(k, str) and KEY_RE.fullmatch(k) for k in ks):
         raise EvidenceRefused("KEY_SHAPE_INVALID", f"n={len(keys)}")
-    return ",".join("'%s'" % k for k in ks)
+    return ",".join(f"'{k}'" for k in ks)
 
 
 def _check_caps(row_cap: int, timeout_s: int) -> None:
@@ -100,7 +100,7 @@ def _result(res: dict, role: str) -> tuple[list[str], list[dict]]:
     cols = res.get("columns")
     if not isinstance(cols, list) or not cols:
         raise EvidenceRefused("EXEC_RESULT_INVALID", f"{role}: no columns")
-    return [str(c) for c in cols], [dict(zip(cols, r)) for r in res["rows"]]
+    return [str(c) for c in cols], [dict(zip(cols, r, strict=False)) for r in res["rows"]]
 
 
 def _pin_parent(repo: Path) -> dict:
@@ -211,11 +211,11 @@ def _join(cand_rows: list[dict], leg_rows: list[dict], records: dict, n: int) ->
     if len(joined) != n or set(joined) != set(records):
         raise EvidenceRefused("ROW_COUNT_MISMATCH", f"rows={len(joined)} manifest_n={n}")
     for k, r in joined.items():
-        l = leg.get(k)
-        if l is None:
+        leg_row = leg.get(k)
+        if leg_row is None:
             raise EvidenceRefused("LEGACY_VERSION_ROW_MISSING", _masked(k))
         for c in LEGACY_COLS:
-            r[c] = l[c]  # 显式：版本列来自 legacy v2（非原生 514）
+            r[c] = leg_row[c]  # 显式：版本列来自 legacy v2（非原生 514）
         r["_legacy_v2_sourced"] = True  # 消费者可见：3 版本列并非候选库原生
     return joined
 

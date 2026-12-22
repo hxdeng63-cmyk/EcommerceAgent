@@ -353,7 +353,7 @@ def render(stmt_sql: str, *, db: str, literals: dict) -> str:
     if not isinstance(db, str) or re.fullmatch(r"commerce_dw_cand_g[0-9a-f]{12}", db) is None:
         raise SurfaceRefused("db_invalid", str(db)[:40])
     sql = stmt_sql.replace("{CAND_DB}", f"`{db}`")
-    needed = set(PARAM_RE.findall(sql))
+    set(PARAM_RE.findall(sql))
 
     def sub(m):
         k = m.group(1)
@@ -410,7 +410,7 @@ def _run(cur, name: str, sql: str, db: str, log: list):
         raise SurfaceRefused("db_error", f"{name}:{type(e).__name__}") from None
     rec["rows"] = len(rows)
     rec["rows_sha256"] = _sha_text(json.dumps([[str(x) if x is not None else None for x in r] for r in rows]))
-    return [dict(zip(cols, r)) for r in rows]
+    return [dict(zip(cols, r, strict=False)) for r in rows]
 
 
 def _one(rows, name):
@@ -532,7 +532,7 @@ def tercile_assign(values: list, better: str) -> tuple[list, bool]:
 
 def tier_ranges(values: list, tiers: list) -> dict:
     rng = {}
-    for v, t in zip(values, tiers):
+    for v, t in zip(values, tiers, strict=False):
         lo, hi = rng.get(t, (v, v))
         rng[t] = (min(lo, v), max(hi, v))
     return {str(t): [lo, hi] for t, (lo, hi) in sorted(rng.items())}
@@ -1135,7 +1135,7 @@ def _run_tool(tool, env, connection_factory, profile_path, params):
     # 3) 模板渲染 + 守卫（连接前；任一拒绝 → 零连接）
     stmts, trel, tsha = load_template(tool)
     rendered = {n: render(s, db=db, literals=lit) for n, s in stmts.items()}
-    for n, s in rendered.items():
+    for _n, s in rendered.items():
         guard(s, db)
     env["provenance"]["template"] = {"path": trel, "sha256": tsha}
     env["provenance"].update(
@@ -1317,7 +1317,7 @@ def _rfm(cur, R, db, log, as_of, P, window, parent) -> dict:
     degenerate = [n for n, d in (("R", rd), ("F", fd), ("M", md)) if d]
     # 倾斜分布塌缩：多值但全部落同一档（如 F：>1/3 客户同值 F=1 且同值同档 → 全员档 1）；如实标注，不人为拆档
     collapsed = [n for n, t in (("R", Rt), ("F", Ft), ("M", Mt)) if len(set(t)) == 1 and n not in degenerate]
-    for r, a, b, c in zip(rows, Rt, Ft, Mt):
+    for r, a, b, c in zip(rows, Rt, Ft, Mt, strict=False):
         r.update(R_tier=a, F_tier=b, M_tier=c, segment=f"R{a}F{b}M{c}")
     status = "ok" if pop_n else "empty_population"
     out = {

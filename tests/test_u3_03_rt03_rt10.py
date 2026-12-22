@@ -307,9 +307,9 @@ class TestCandidate2Regressions(unittest.TestCase):
                 self.assertTrue(verify_fact(r).ok, (r.metric_id, r.component, verify_fact(r).code))
 
     def test_full_period_requires_exact_params_and_sql_identity(self):
-        tmp = Path(tempfile.mkdtemp(prefix="u303_c2b_"))
+        Path(tempfile.mkdtemp(prefix="u303_c2b_"))
         base = json.loads(RT03.read_text(encoding="utf-8"))
-        ex0 = base["stats"]["monthly"]["executions"][0]
+        base["stats"]["monthly"]["executions"][0]
 
         def check(mutate):
             rep, path, sha = _load(RT03, Path(tempfile.mkdtemp(prefix="u303_fp_")), "ct_" + "2" * 16, mutate)

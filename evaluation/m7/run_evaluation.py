@@ -611,7 +611,7 @@ def gate_mode(pack: dict, formal: bool, adapter: Any = None) -> dict:
     in ``CERTIFIED_FORMAL_ADAPTERS`` — which is empty here. No name, capability flag, subclass or wrapper can
     produce ``counts_toward_m7=true`` or ``formal_ready=true`` from this build.
     """
-    qs = pack["questions"]
+    pack["questions"]
     if not formal:
         if not (pack["synthetic"] or pack["purpose"] == "development"):
             raise RunnerError(
@@ -1262,8 +1262,8 @@ def run_evaluation(
         }
         trace = {"schema": "m7_r2_runner_trace_v1", "thread_id": thread_id, "session_id": session_id, "events": []}
 
-        def ev(name: str, **kw) -> None:
-            trace["events"].append({"at": _now_utc(), "event": name, **kw})
+        def ev(name: str, _trace=trace, **kw) -> None:
+            _trace["events"].append({"at": _now_utc(), "event": name, **kw})
 
         ev("session_open", expected_type=q["expected_type"])
         if stopped_reason:

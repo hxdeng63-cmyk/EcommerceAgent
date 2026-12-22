@@ -163,7 +163,7 @@ def _identity_consistent(pre: list[dict], post: list[dict]) -> tuple[bool | None
         return None, {"reason": "docker_unavailable_or_container_missing"}
     details = []
     ok = True
-    for a, b in zip(pre, post):
+    for a, b in zip(pre, post, strict=False):
         same = (
             a.get("found")
             and b.get("found")

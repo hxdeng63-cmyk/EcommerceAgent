@@ -310,9 +310,9 @@ class SignedToolTests(unittest.TestCase):
     def test_runner_import_does_not_load_sql_guard_or_services(self):
         # checked in a fresh interpreter: in-process tests may legitimately load the guard later (order independence)
         code = (
-            "import sys; sys.path.insert(0, %r); import run_evaluation; "
+            f"import sys; sys.path.insert(0, {str(M7_DIR)!r}); import run_evaluation; "
             "print([m for m in sys.modules if m.startswith('services')])"
-        ) % str(M7_DIR)
+        )
         p = subprocess.run(
             [PY, "-B", "-c", code], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120
         )
@@ -1472,7 +1472,7 @@ class GuardCrashFindingTests(unittest.TestCase):
 
     def test_injected_crash_through_the_cli_path_is_a_finding_exit_and_leaks_nothing(self):
         code = (
-            "import sys; sys.path.insert(0, %r); import run_evaluation as R\n"
+            f"import sys; sys.path.insert(0, {str(M7_DIR)!r}); import run_evaluation as R\n"
             "class Shim:\n"
             "    PINNED_SQLGLOT_VERSION = 'shim'\n"
             "    class SqlGuardError(Exception):\n"
@@ -1481,7 +1481,7 @@ class GuardCrashFindingTests(unittest.TestCase):
             "    def require_readonly_select(self, sql, **kw): raise ValueError('shim crash ' + sql)\n"
             "R._import_guard = lambda: Shim()\n"
             "sys.exit(R.main(['safety-regression', '--cases', sys.argv[1], '--report-dir', sys.argv[2]]))\n"
-        ) % str(M7_DIR)
+        )
         cases_doc = {
             "schema": "m7_safety_regression_v1",
             "synthetic": True,
@@ -1526,7 +1526,7 @@ class GuardCrashFindingTests(unittest.TestCase):
         t = runner.run_safety_regression(cases, self.tmp / "rep")
         rep = json.loads((self.tmp / "rep" / "safety_report.json").read_text(encoding="utf-8"))
         self.assertEqual(t["totals"]["code_mismatch"], 1)
-        for c, src in zip(rep["cases"], cases):
+        for c, src in zip(rep["cases"], cases, strict=False):
             self.assertEqual(
                 {k: c[k] for k in ("id", "sql", "allowed_views", "app_db", "require_limit")},
                 {k: src[k] for k in ("id", "sql", "allowed_views", "app_db", "require_limit")},
@@ -1792,10 +1792,8 @@ class BoundedCancelBoundaryTests(unittest.TestCase):
         )
         (d / "stdout.txt").write_text(out or "", encoding="utf-8")
         (d / "stderr.txt").write_text(err or "", encoding="utf-8")
-        self.assertFalse(
-            timed_out, "%s: the process did not exit within %ss\nSTDERR:\n%s" % (case, self.OUTER_TIMEOUT_S, err)
-        )
-        self.assertEqual(code, 0, "%s: exit %s\nSTDOUT:\n%s\nSTDERR:\n%s" % (case, code, out, err))
+        self.assertFalse(timed_out, f"{case}: the process did not exit within {self.OUTER_TIMEOUT_S}s\nSTDERR:\n{err}")
+        self.assertEqual(code, 0, f"{case}: exit {code}\nSTDOUT:\n{out}\nSTDERR:\n{err}")
         return json.loads(out.strip().splitlines()[-1]), d
 
     def test_fast_and_short_sleep_controls_still_complete(self):

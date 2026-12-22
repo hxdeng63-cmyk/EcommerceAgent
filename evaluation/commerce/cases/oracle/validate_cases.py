@@ -86,7 +86,7 @@ def main() -> int:
     qp_intents = set(qp["properties"]["intent"]["enum"])
     qp_chains = set(qp["properties"]["chain"]["enum"])
     qp_param_keys = set(qp["properties"]["params"]["properties"])
-    mm = set(qp["properties"]["params"]["properties"]["metrics_monthly"]["items"]["enum"])
+    set(qp["properties"]["params"]["properties"]["metrics_monthly"]["items"]["enum"])
     ml = set(qp["properties"]["params"]["properties"]["metrics_logistics"]["items"]["enum"])
     # catalog key→intent（只读文本切片，不执行被测代码）
     cat_text = (REPO / "services/monthly_analysis.py").read_text(encoding="utf-8")

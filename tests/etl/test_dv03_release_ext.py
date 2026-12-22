@@ -20,10 +20,9 @@ CAND = "commerce_dw_cand_g514423729791"
 
 # 真实 live SHOW CREATE 形态（2026-12-13 实查）：FROM `internal`.`db`.`tbl` AS `alias`；列 `internal`.`db`.`alias`.`col`
 LIVE_ORDER_SCOPE = (
-    "CREATE VIEW `m4_v_order_scope` (`order_id`,`customer_state`)\n AS SELECT `internal`.`%s`.`o`.`order_id` AS `order_id`, "
-    "`internal`.`%s`.`c`.`customer_state` AS `customer_state` FROM `internal`.`%s`.`dwd_fact_order` `o` "
+    f"CREATE VIEW `m4_v_order_scope` (`order_id`,`customer_state`)\n AS SELECT `internal`.`{ACTIVE}`.`o`.`order_id` AS `order_id`, "
+    f"`internal`.`{ACTIVE}`.`c`.`customer_state` AS `customer_state` FROM `internal`.`{ACTIVE}`.`dwd_fact_order` `o` "
     "LEFT JOIN `internal`.`commerce_dw`.`m4_review_index_map` `m` ON `m`.`review_key` = `o`.`order_id`"
-    % (ACTIVE, ACTIVE, ACTIVE)
 )
 
 
@@ -45,17 +44,14 @@ class TestRefs(unittest.TestCase):
         bad = "SELECT 1 FROM `internal`.`some_other_db`.`dwd_fact_order`"
         with self.assertRaises(RX.ReleaseExtError):
             RX.rewrite_to_target(bad, CAND)
-        ok = (
-            "SELECT 1 FROM `internal`.`%s`.`dwd_fact_order` JOIN `internal`.`commerce_dw_cand_g000000000000`.`dwd_fact_review`"
-            % ACTIVE
-        )
+        ok = f"SELECT 1 FROM `internal`.`{ACTIVE}`.`dwd_fact_order` JOIN `internal`.`commerce_dw_cand_g000000000000`.`dwd_fact_review`"
         new, st = RX.rewrite_to_target(ok, CAND)
         self.assertEqual(st["old_candidate_refs_left"], 0)
         self.assertNotIn("g000000000000", new)
 
     def test_bare_template_refs(self):
         self.assertEqual(RX._phys_targets("FROM commerce_dw_cand_g514423729791.bridge_order_category b"), {CAND})
-        self.assertEqual(RX._phys_targets("FROM `internal`.`%s`.`dwd_fact_order` `o`" % ACTIVE), {ACTIVE})
+        self.assertEqual(RX._phys_targets(f"FROM `internal`.`{ACTIVE}`.`dwd_fact_order` `o`"), {ACTIVE})
 
 
 class TestSemanticClassify(unittest.TestCase):
@@ -92,9 +88,9 @@ class TestSemanticClassify(unittest.TestCase):
             "MAX→MIN": self.PLAN.replace("MAX(", "MIN("),
             "extra agg SUM": self.PLAN.replace("MAX(", "SUM("),
             "GROUP BY dropped": self.PLAN.rsplit("GROUP BY", 1)[0],
-            "GROUP BY changed": self.PLAN.replace("GROUP BY `internal`.%s.`o`.`a`" % ACTIVE, "GROUP BY 1"),
+            "GROUP BY changed": self.PLAN.replace(f"GROUP BY `internal`.{ACTIVE}.`o`.`a`", "GROUP BY 1"),
             "expression changed": self.PLAN.replace(
-                "MAX(`internal`.%s.`o`.`b`)" % ACTIVE, "MAX(`internal`.%s.`o`.`b`) + 1" % ACTIVE
+                f"MAX(`internal`.{ACTIVE}.`o`.`b`)", f"MAX(`internal`.{ACTIVE}.`o`.`b`) + 1"
             ),
             "target db changed": self.PLAN.replace(ACTIVE, "commerce_dw_cand_g000000000000"),
         }
@@ -104,14 +100,8 @@ class TestSemanticClassify(unittest.TestCase):
 
     def test_old_echo_vs_backup_echo_with_table_quals(self):
         """回显 vs 回显（备份）比较保留表限定：不同列的表别名不能互相顶替。"""
-        a = "CREATE VIEW `v` (`a`) AS SELECT `internal`.%s.`o`.`a` AS `a` FROM `internal`.%s.`dwd_fact_order` `o`" % (
-            ACTIVE,
-            ACTIVE,
-        )
-        b = (
-            "CREATE VIEW `v` (`a`) AS SELECT `internal`.%s.`c`.`a` AS `a` FROM `internal`.%s.`dwd_fact_order` `o` JOIN `internal`.%s.`dim_customer` `c`"
-            % (ACTIVE, ACTIVE, ACTIVE)
-        )
+        a = f"CREATE VIEW `v` (`a`) AS SELECT `internal`.{ACTIVE}.`o`.`a` AS `a` FROM `internal`.{ACTIVE}.`dwd_fact_order` `o`"
+        b = f"CREATE VIEW `v` (`a`) AS SELECT `internal`.{ACTIVE}.`c`.`a` AS `a` FROM `internal`.{ACTIVE}.`dwd_fact_order` `o` JOIN `internal`.{ACTIVE}.`dim_customer` `c`"
         self.assertEqual(RX.semantic_view_state(a, None, a, ACTIVE), "old")
         self.assertEqual(RX.semantic_view_state(b, None, a, ACTIVE), "unknown")
 
@@ -141,15 +131,15 @@ class TestDiagnosticAlias(unittest.TestCase):
     def test_transform_to_candidate_reads_rep_max_only_in_alias(self):
         d = self._def(ACTIVE)
         new, st = RX.transform_diagnostic_alias(d, CAND, True)
-        self.assertIn("`internal`.`%s`.`o`.`rep_review_score_max` AS `rep_review_score_dwd_max`" % CAND, new)
-        self.assertNotIn("`internal`.`%s`.`o`.`rep_review_score` AS `rep_review_score_dwd_max`" % CAND, new)
+        self.assertIn(f"`internal`.`{CAND}`.`o`.`rep_review_score_max` AS `rep_review_score_dwd_max`", new)
+        self.assertNotIn(f"`internal`.`{CAND}`.`o`.`rep_review_score` AS `rep_review_score_dwd_max`", new)
         self.assertEqual(st["rewritten_to"], "rep_review_score_max")
         # 其它 rep_review_score 引用不动（D04 列仍指原库——本函数只变换诊断别名；整体库名改写由 rewrite_to_target 负责）
-        self.assertIn("`internal`.`%s`.`r`.`rep_review_score_d04` AS `rep_review_score_d04`" % ACTIVE, new)
+        self.assertIn(f"`internal`.`{ACTIVE}`.`r`.`rep_review_score_d04` AS `rep_review_score_d04`", new)
 
     def test_transform_keeps_old_column_when_target_lacks_rep_max(self):
         new, st = RX.transform_diagnostic_alias(self._def(ACTIVE), ACTIVE, False)
-        self.assertIn("`internal`.`%s`.`o`.`rep_review_score` AS `rep_review_score_dwd_max`" % ACTIVE, new)
+        self.assertIn(f"`internal`.`{ACTIVE}`.`o`.`rep_review_score` AS `rep_review_score_dwd_max`", new)
         self.assertTrue(st["kept_old_column"])
 
     def test_assert_published_def_candidate(self):
@@ -158,8 +148,8 @@ class TestDiagnosticAlias(unittest.TestCase):
 
     def test_assert_refuses_misbound_alias(self):
         bad = RX.transform_diagnostic_alias(self._def(ACTIVE), CAND, True)[0].replace(
-            "`%s`.`o`.`rep_review_score_max` AS `rep_review_score_dwd_max`" % CAND,
-            "`%s`.`o`.`rep_review_score` AS `rep_review_score_dwd_max`" % CAND,
+            f"`{CAND}`.`o`.`rep_review_score_max` AS `rep_review_score_dwd_max`",
+            f"`{CAND}`.`o`.`rep_review_score` AS `rep_review_score_dwd_max`",
         )
         with self.assertRaises(RX.ReleaseExtError):
             RX.assert_published_def_diag_alias(bad, CAND, True)
@@ -184,11 +174,8 @@ class TestDiagnosticAlias(unittest.TestCase):
 
     def test_ast_normalize_strips_only_echo_artifacts(self):
         # 回显 vs 书写：等价（反引号/自别名/表限定/internal 伪 catalog/视图头库名）
-        e = (
-            "CREATE VIEW `v` (`ym`) AS SELECT `t`.`ym` AS `ym` FROM (SELECT `internal`.`%s`.`o`.`ym` AS `ym` FROM `internal`.`%s`.`dwd_fact_order` `o`) `t` GROUP BY `t`.`ym`"
-            % (CAND, CAND)
-        )
-        w = "CREATE VIEW `db`.`v` (`ym`) AS SELECT ym FROM (SELECT o.ym FROM %s.dwd_fact_order o) t GROUP BY ym" % CAND
+        e = f"CREATE VIEW `v` (`ym`) AS SELECT `t`.`ym` AS `ym` FROM (SELECT `internal`.`{CAND}`.`o`.`ym` AS `ym` FROM `internal`.`{CAND}`.`dwd_fact_order` `o`) `t` GROUP BY `t`.`ym`"
+        w = f"CREATE VIEW `db`.`v` (`ym`) AS SELECT ym FROM (SELECT o.ym FROM {CAND}.dwd_fact_order o) t GROUP BY ym"
         self.assertTrue(RX.ast_equal(e, w, echo_vs_plan=True))
         self.assertFalse(RX.ast_equal(e, w + " HAVING 1=1", echo_vs_plan=True))
 
@@ -293,7 +280,7 @@ class TestPlan(unittest.TestCase):
     def test_plan_view_defs_classes_and_targets(self):
         ns = RX.Namespace.rehearsal(Path("/x"), "commerce_dw_dv03_rehearsal")
         old = {
-            v: "CREATE VIEW `%s` (`a`) AS SELECT `a` FROM `internal`.`%s`.`%s`" % (v, ACTIVE, t)
+            v: f"CREATE VIEW `{v}` (`a`) AS SELECT `a` FROM `internal`.`{ACTIVE}`.`{t}`"
             for v, t in (
                 ("dws_sales_monthly", "dws_sales_monthly_v1"),
                 ("dws_logistics_monthly", "dws_logistics_monthly_v1"),
@@ -337,7 +324,7 @@ class TestPlan(unittest.TestCase):
         self.assertTrue(any("index__" in r and "binding" in r for r in out))
         self.assertIn("knowledge/generated/m4/v2/m4_schema_registry_v2.json", out)
         self.assertIn("knowledge/generated/commerce_m5/release/current.json", out)
-        for rel, p in out.items():
+        for _rel, p in out.items():
             self.assertEqual(RX._sha_bytes(p["content"].encode("utf-8")), p["sha256"])
         reg = json.loads(out["knowledge/generated/m4/m4_schema_registry.json"]["content"])
         self.assertEqual(reg["data_version"], "f" * 64)

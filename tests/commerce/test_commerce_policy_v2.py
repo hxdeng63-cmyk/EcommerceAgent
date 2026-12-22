@@ -35,7 +35,7 @@ class TestPolicyV2RegistryConsistency(unittest.TestCase):
 
     def test_per_intent_aliases_derived_from_live_registry(self):
         table = pol.per_intent_monthly_aliases()
-        self.assertEqual(sorted(table), sorted(ma_keys := __import__("monthly_analysis").METRIC_BY_INTENT.keys()))
+        self.assertEqual(sorted(table), sorted(__import__("monthly_analysis").METRIC_BY_INTENT.keys()))
         for intent, ids in __import__("monthly_analysis").METRIC_BY_INTENT.items():
             want = sorted(a for a, mid in cc.ALIAS_TO_METRIC_ID.items() if mid in set(ids))
             self.assertEqual(sorted(table[intent]), want, intent)

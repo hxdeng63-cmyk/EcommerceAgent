@@ -317,7 +317,7 @@ class TestApiCancelRaceAndRestart(unittest.TestCase):
                 with srv1.client() as c:
                     r_done = c.post("/api/commerce/tasks", json={"question": "重启完成可读 2018年1月"})
                     tid_done = r_done.json()["task"]["task_id"]
-                    done_t = _wait_terminal(c, tid_done)
+                    _wait_terminal(c, tid_done)
                     # 阻塞任务：进入 running 后被进程"死亡"遗留（不完成）
                     r_run = c.post("/api/commerce/tasks", json={"question": "重启中断遗留任务"})
                     tid_run = r_run.json()["task"]["task_id"]

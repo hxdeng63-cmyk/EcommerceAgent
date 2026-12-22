@@ -309,7 +309,7 @@ class FB4r_LineageMarker(unittest.TestCase):
             B.resolve_turn_snapshot(CONV(3), self.root / "conversations", default_policy=True)
         self.assertEqual(c.exception.code, "CUTOVER_LINEAGE_MARKER_MISSING")
         self.assertFalse((self.root / "conversations" / CONV(3)).exists())
-        m = json.loads(json.dumps(inv))
+        json.loads(json.dumps(inv))
         lm = json.loads(lp.read_text()) if lp.exists() else None
         # 重建（inventory 幂等/重建）→ 篡改 roots → 拒
         rc, inv2 = _cli(

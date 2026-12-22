@@ -34,8 +34,14 @@ AUTH = R2.load_authority(REPO)  # 固定受信权威（真实已签文件；逐�
 DW = {k: AUTH["dw"][k] for k in R2.PIN_DW_KEYS}
 IDX = {k: AUTH["index"][k] for k in R2.PIN_INDEX_KEYS}
 DS = "ds-kb514-test"
-sha = lambda s: hashlib.sha256((s or "").encode("utf-8")).hexdigest()
-canon = lambda o: json.dumps(o, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def sha(s):
+    return hashlib.sha256((s or "").encode("utf-8")).hexdigest()
+
+
+def canon(o):
+    return json.dumps(o, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
 def _entry(eid, ktype, body, **extra):
@@ -104,7 +110,7 @@ class _NS:
         cur_dw=None,
     ):
         _NS._n += 1
-        self.nd = root / ("commerce_kb_514_%d" % _NS._n)
+        self.nd = root / f"commerce_kb_514_{_NS._n}"
         b = self.nd / "bundles" / KBV
         (self.nd / "release").mkdir(parents=True, exist_ok=True)
         b.mkdir(parents=True, exist_ok=True)
@@ -127,10 +133,10 @@ class _NS:
         self.table = {}
         bindings = {}
         for i, e in enumerate(self.entries):
-            doc, cid = "doc%d" % i, "chk%d" % i
+            doc, cid = f"doc{i}", f"chk{i}"
             bindings[e["entry_id"]] = {
                 "doc_id": doc,
-                "doc_name": "kb514_%s.md" % e["entry_id"].replace(":", "__"),
+                "doc_name": "kb514_{}.md".format(e["entry_id"].replace(":", "__")),
                 "chunk_id": cid,
                 "content_sha256": e["content_sha256"],
                 "ktype": e["ktype"],
@@ -316,7 +322,7 @@ class TestReader(unittest.TestCase):
     def test_refuse_old_header_tag_and_cross_version_chunk(self):
         ns = _NS(self.root)
         e = ns.entries[0]
-        old = "[commerce_m5_kb] entry_id=%s | ktype=%s | kb_version=commerce-m5-kb-v1 | content_sha256=%s\n%s" % (
+        old = "[commerce_m5_kb] entry_id={} | ktype={} | kb_version=commerce-m5-kb-v1 | content_sha256={}\n{}".format(
             e["entry_id"],
             e["ktype"],
             e["content_sha256"],
@@ -413,7 +419,7 @@ class TestReader(unittest.TestCase):
         """固定受信源字节漂移 → load_authority 拒（用隔离仓副本篡改，真实仓不动）。"""
 
         def repo_copy() -> Path:
-            rp = self.root / ("repo_%d" % _NS._n)
+            rp = self.root / f"repo_{_NS._n}"
             for rel in (
                 R2.MC07C_ADOPTION,
                 "config/metrics/commerce_metric_registry20_v1.json",

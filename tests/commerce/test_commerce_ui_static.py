@@ -22,7 +22,7 @@ def check(name, ok, detail=""):
 def main() -> int:
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     js = (STATIC / "commerce.js").read_text(encoding="utf-8")
-    css = (STATIC / "commerce.css").read_text(encoding="utf-8")
+    (STATIC / "commerce.css").read_text(encoding="utf-8")
 
     check("assets_exist", all((STATIC / f).exists() for f in ("index.html", "commerce.css", "commerce.js")))
 

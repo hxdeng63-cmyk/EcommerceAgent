@@ -61,7 +61,7 @@ class EventStore:
         etype = str(payload.get("type") or "")
         node = str(payload.get("node") or "")
         ts = now_utc or time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime())
-        for attempt in range(_RETRY_MAX):
+        for _attempt in range(_RETRY_MAX):
             conn = self._conn()
             try:
                 conn.execute("BEGIN IMMEDIATE")

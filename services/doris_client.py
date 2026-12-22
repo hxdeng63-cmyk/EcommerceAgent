@@ -28,7 +28,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "etl"))
 sys.path.insert(0, str(REPO / "services"))
 
-import sql_guard
+import sql_guard  # noqa: E402
 from sql_guard import APPROVED_VIEWS, validate_sql  # noqa: E402
 
 D06_DIR = REPO / "docs/implementation/D06"
@@ -107,7 +107,6 @@ def snapshot_versions(state_dir: Path | None = None) -> VersionSnapshot:
     gate = st.get("gate") or {}
     active = st.get("active") or {}
     journal = st.get("journal") or {}
-    p = state_dir or D06_DIR
     return VersionSnapshot(
         gate_state=gate.get("gate_state"),
         journal_state=journal.get("state"),

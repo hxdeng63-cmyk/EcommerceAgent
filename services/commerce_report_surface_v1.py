@@ -72,7 +72,7 @@ def _int(v):
 
 def _plain_row(columns, row) -> dict:
     out = {}
-    for k, v in zip(columns, row):
+    for k, v in zip(columns, row, strict=False):
         if v is None:
             out[k] = None
         elif isinstance(v, (int, float)):

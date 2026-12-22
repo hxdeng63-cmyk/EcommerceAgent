@@ -308,7 +308,6 @@ class TestSyntheticSemantics(unittest.TestCase):
     def test_lineage_mismatch_fail_closed(self):
         b = Q.load_verified_binding()
         cs, mt, par = b["classification_source"], b["materialized_target"], b["parent"]
-        bad = [("R1", "a"), ("R9", "badrun_row")]
         db = sqlite3.connect(":memory:")
         c = db.cursor()
         c.execute(
