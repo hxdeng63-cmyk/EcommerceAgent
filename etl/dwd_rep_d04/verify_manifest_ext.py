@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """DV-02 统一校验入口：loader / transform / DQ10 每个入口在动手前都调用同一函数核对同一目标。
 
 只用允许复用的纯函数：identity_d06.semantic_inputs（经 identity_ext）/ precheck_sources /
@@ -18,6 +17,7 @@ bind_manifest；不猴补。
   （连接后）G10 DDL 计划强校验：manifest.ddl_plan_sha256 == 由当前主库 live DDL + 候选渲染重算的计划 SHA；
             sidecar 文件 SHA == manifest.ddl_sidecar.sha256；候选库每表 SHOW CREATE（规范化）== 计划逐表 SHA（漂移/多表/少表拒）
 """
+
 from __future__ import annotations
 
 import json
@@ -32,19 +32,46 @@ for _p in (str(REPO / "etl"), str(PKG), str(REPO / "services")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import identity_d06 as I  # noqa: E402 — 仅纯函数
 import dwd_rep_d04.identity_ext as X  # noqa: E402
+import identity_d06 as I  # noqa: E402 — 仅纯函数
 
 CAND_DB_RE = re.compile(r"^commerce_dw_cand_g[0-9a-f]{12}(_r01)?$")
-PHYSICAL_23 = ("ods_orders", "ods_order_items", "ods_order_payments", "ods_order_reviews",
-               "ods_customers", "ods_products", "ods_sellers", "ods_geolocation",
-               "ods_category_translation", "dim_date", "dim_category", "dim_product",
-               "dim_customer", "dim_seller", "dim_geo_zip_state", "dwd_fact_order",
-               "dwd_fact_order_item", "dwd_fact_payment", "dwd_fact_review",
-               "bridge_order_category", "bridge_order_seller", "dws_sales_monthly_v1",
-               "dws_logistics_monthly_v1")
-ODS_9 = ("ods_orders", "ods_order_items", "ods_order_payments", "ods_order_reviews",
-         "ods_customers", "ods_products", "ods_sellers", "ods_geolocation", "ods_category_translation")
+PHYSICAL_23 = (
+    "ods_orders",
+    "ods_order_items",
+    "ods_order_payments",
+    "ods_order_reviews",
+    "ods_customers",
+    "ods_products",
+    "ods_sellers",
+    "ods_geolocation",
+    "ods_category_translation",
+    "dim_date",
+    "dim_category",
+    "dim_product",
+    "dim_customer",
+    "dim_seller",
+    "dim_geo_zip_state",
+    "dwd_fact_order",
+    "dwd_fact_order_item",
+    "dwd_fact_payment",
+    "dwd_fact_review",
+    "bridge_order_category",
+    "bridge_order_seller",
+    "dws_sales_monthly_v1",
+    "dws_logistics_monthly_v1",
+)
+ODS_9 = (
+    "ods_orders",
+    "ods_order_items",
+    "ods_order_payments",
+    "ods_order_reviews",
+    "ods_customers",
+    "ods_products",
+    "ods_sellers",
+    "ods_geolocation",
+    "ods_category_translation",
+)
 
 
 class VerifyError(SystemExit):
@@ -73,8 +100,14 @@ def _active_physical_db(repo: Path) -> str | None:
     return None
 
 
-def verify_manifest_ext(repo: Path, manifest_path: str | Path, *, expect_generation: str | None = None,
-                        cur_factory=None, det_precomputed: tuple | None = None) -> VerifiedTarget:
+def verify_manifest_ext(
+    repo: Path,
+    manifest_path: str | Path,
+    *,
+    expect_generation: str | None = None,
+    cur_factory=None,
+    det_precomputed: tuple | None = None,
+) -> VerifiedTarget:
     repo = Path(repo)
     mp = Path(manifest_path)
     if not mp.is_file():
@@ -129,19 +162,29 @@ def verify_manifest_ext(repo: Path, manifest_path: str | Path, *, expect_generat
     src_map = {k: v for k, v in per.items()}
     # precheck 键（customers/geolocation/...）与 ODS 表名映射：按 loader TABLES 的源文件名对齐
     import d06_load_doris as L  # noqa: E402 — 只读 TABLES 常量
-    file_to_precheck = {"olist_customers_dataset.csv": "customers", "olist_geolocation_dataset.csv": "geolocation",
-                        "olist_orders_dataset.csv": "orders", "olist_order_items_dataset.csv": "order_items",
-                        "olist_order_payments_dataset.csv": "order_payments", "olist_order_reviews_dataset.csv": "order_reviews",
-                        "olist_products_dataset.csv": "products", "olist_sellers_dataset.csv": "sellers",
-                        "product_category_name_translation.csv": "category_translation"}
+
+    file_to_precheck = {
+        "olist_customers_dataset.csv": "customers",
+        "olist_geolocation_dataset.csv": "geolocation",
+        "olist_orders_dataset.csv": "orders",
+        "olist_order_items_dataset.csv": "order_items",
+        "olist_order_payments_dataset.csv": "order_payments",
+        "olist_order_reviews_dataset.csv": "order_reviews",
+        "olist_products_dataset.csv": "products",
+        "olist_sellers_dataset.csv": "sellers",
+        "product_category_name_translation.csv": "category_translation",
+    }
     for t, te in tables.items():
         fname = L.TABLES[t][0]
         actual = X._sha_file(repo / "big_data" / fname)
         pk = file_to_precheck[fname]
         if te.get("source_file") != f"big_data/{fname}":
             raise VerifyError("source_path_mismatch", f"{t}:{te.get('source_file')}")
-        if te.get("source_file_sha256") != actual or src_map[pk]["actual"] != actual \
-                or src_map[pk]["expected"] != actual:
+        if (
+            te.get("source_file_sha256") != actual
+            or src_map[pk]["actual"] != actual
+            or src_map[pk]["expected"] != actual
+        ):
             raise VerifyError("source_drift", t)
 
     # G6 实现清单：整套预期键逐项 == 实算
@@ -178,6 +221,7 @@ def verify_manifest_ext(repo: Path, manifest_path: str | Path, *, expect_generat
     if act and m.get("db") == act:
         raise VerifyError("target_is_active", str(act))
     import d06_release as R  # noqa: E402 — assert_target_writable 只读 release state
+
     R.assert_target_writable(repo, str(m.get("db")))
 
     # G9（可选）真实落表
@@ -190,20 +234,28 @@ def verify_manifest_ext(repo: Path, manifest_path: str | Path, *, expect_generat
             raise VerifyError("physical_objects_incomplete", ",".join(miss))
         # G10 DDL 计划强校验（连接后）
         import dwd_rep_d04.load_ext as _LE
+
         plan = _LE.plan_candidate_ddl(cur, str(m["db"]))
         if str(m.get("ddl_plan_sha256")) != plan["plan_sha256"]:
-            raise VerifyError("ddl_plan_mismatch", f"manifest={str(m.get('ddl_plan_sha256'))[:16]} recomputed={plan['plan_sha256'][:16]}（主库 DDL 或候选渲染漂移）")
-        sc = (m.get("ddl_sidecar") or {})
+            raise VerifyError(
+                "ddl_plan_mismatch",
+                f"manifest={str(m.get('ddl_plan_sha256'))[:16]} recomputed={plan['plan_sha256'][:16]}（主库 DDL 或候选渲染漂移）",
+            )
+        sc = m.get("ddl_sidecar") or {}
         scp = Path(str(sc.get("path", "")))
         if not scp.is_file():
             raise VerifyError("ddl_sidecar_missing", str(scp))
         if X._sha_file(scp) != sc.get("sha256"):
             raise VerifyError("ddl_sidecar_sha_mismatch", str(scp))
         sc_doc = json.loads(scp.read_text(encoding="utf-8"))
-        if sc_doc.get("plan_sha256") != plan["plan_sha256"] or {t: e["sha256"] for t, e in sc_doc["tables"].items()} != {t: e["sha256"] for t, e in plan["tables"].items()}:
+        if sc_doc.get("plan_sha256") != plan["plan_sha256"] or {
+            t: e["sha256"] for t, e in sc_doc["tables"].items()
+        } != {t: e["sha256"] for t, e in plan["tables"].items()}:
             raise VerifyError("ddl_sidecar_content_mismatch", "sidecar tables != recomputed plan")
         st = _LE.verify_existing_candidate_structure(cur, str(m["db"]), plan)
         if not st["ok"]:
-            raise VerifyError("candidate_structure_drift", f"extra={st['extra']} missing={st['missing']} drift={st['drift']}")
+            raise VerifyError(
+                "candidate_structure_drift", f"extra={st['extra']} missing={st['missing']} drift={st['drift']}"
+            )
 
     return VerifiedTarget(db=str(m["db"]), dv_ext=dv_ext, generation=str(gen), manifest=m, det=det)

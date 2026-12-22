@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Item 02 — Olist 原始客户评论提取、清洗与订单上下文关联（可重跑）。
 
 职责边界（只做第 02 项）：
@@ -31,21 +30,20 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+
+# ---- 复用第 01 项脚本中经实测与独立审批验证的函数（不改动 01 文件） ----
+import importlib.util
 import json
 import re
 import sys
 import unicodedata
-import zipfile
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 import pandas as pd
 import requests
-
-# ---- 复用第 01 项脚本中经实测与独立审批验证的函数（不改动 01 文件） ----
-import importlib.util
 
 _spec = importlib.util.spec_from_file_location(
     "collect01", str(Path(__file__).resolve().parent / "01_marketing_funnel.py")
@@ -96,10 +94,17 @@ def log(msg: str) -> None:
 
 
 def record_attempt(purpose, url, ok, status=None, detail="", evidence=""):
-    ATTEMPTS.append({
-        "purpose": purpose, "url": url, "ok": bool(ok), "http_status": status,
-        "detail": detail, "evidence_path": evidence, "at": now_cn(),
-    })
+    ATTEMPTS.append(
+        {
+            "purpose": purpose,
+            "url": url,
+            "ok": bool(ok),
+            "http_status": status,
+            "detail": detail,
+            "evidence_path": evidence,
+            "at": now_cn(),
+        }
+    )
     log(f"{'OK ' if ok else 'FAIL'} {purpose}: {url} status={status} {detail}")
 
 
@@ -122,20 +127,35 @@ def fetch_source_metadata() -> bool:
         html_path = META_DIR / "kaggle_page.html"
         html_path.write_text(resp.text, encoding="utf-8")
         artifacts["kaggle_page.html"] = {
-            "fetched_at": now_cn(), "status_code": resp.status_code,
+            "fetched_at": now_cn(),
+            "status_code": resp.status_code,
             "bytes": len(resp.text),
             "final_url": sanitize_url(resp.url),
         }
-        record_attempt("dataset_page_metadata_fetch", SOURCE_PAGE_URL,
-                       resp.status_code == 200, resp.status_code, f"{len(resp.text)} chars",
-                       str(html_path.relative_to(REPO_ROOT)))
+        record_attempt(
+            "dataset_page_metadata_fetch",
+            SOURCE_PAGE_URL,
+            resp.status_code == 200,
+            resp.status_code,
+            f"{len(resp.text)} chars",
+            str(html_path.relative_to(REPO_ROOT)),
+        )
         ok_all &= resp.status_code == 200
     except Exception as exc:
         err = META_DIR / "kaggle_page_fetch_error.txt"
-        err.write_text(f"{now_cn()}\nURL: {SOURCE_PAGE_URL}\nexception_type: {safe_exc_type(exc)}\n"
-                       f"note: 异常详情已舍弃，不持久化。\n", encoding="utf-8")
-        record_attempt("dataset_page_metadata_fetch", SOURCE_PAGE_URL, False, None,
-                       f"exception_type={safe_exc_type(exc)}", str(err.relative_to(REPO_ROOT)))
+        err.write_text(
+            f"{now_cn()}\nURL: {SOURCE_PAGE_URL}\nexception_type: {safe_exc_type(exc)}\n"
+            f"note: 异常详情已舍弃，不持久化。\n",
+            encoding="utf-8",
+        )
+        record_attempt(
+            "dataset_page_metadata_fetch",
+            SOURCE_PAGE_URL,
+            False,
+            None,
+            f"exception_type={safe_exc_type(exc)}",
+            str(err.relative_to(REPO_ROOT)),
+        )
         ok_all = False
 
     try:
@@ -144,24 +164,50 @@ def fetch_source_metadata() -> bool:
             api_path = META_DIR / "kaggle_api_view.json"
             api_path.write_text(resp.text, encoding="utf-8")
             artifacts["kaggle_api_view.json"] = {
-                "fetched_at": now_cn(), "status_code": 200, "bytes": len(resp.text),
+                "fetched_at": now_cn(),
+                "status_code": 200,
+                "bytes": len(resp.text),
                 "final_url": sanitize_url(resp.url),
             }
-            record_attempt("metadata_api_view", SOURCE_API_URL, True, 200,
-                           f"{len(resp.text)} chars", str(api_path.relative_to(REPO_ROOT)))
+            record_attempt(
+                "metadata_api_view",
+                SOURCE_API_URL,
+                True,
+                200,
+                f"{len(resp.text)} chars",
+                str(api_path.relative_to(REPO_ROOT)),
+            )
         else:
             err = META_DIR / "kaggle_api_view_error.txt"
-            err.write_text(f"{now_cn()}\nURL: {SOURCE_API_URL}\nhttp_status: {int(resp.status_code)}\n"
-                           f"error_type: http_non_200\nnote: 响应正文未读取、未持久化。\n", encoding="utf-8")
-            record_attempt("metadata_api_view", SOURCE_API_URL, False, int(resp.status_code),
-                           "error_type=http_non_200", str(err.relative_to(REPO_ROOT)))
+            err.write_text(
+                f"{now_cn()}\nURL: {SOURCE_API_URL}\nhttp_status: {int(resp.status_code)}\n"
+                f"error_type: http_non_200\nnote: 响应正文未读取、未持久化。\n",
+                encoding="utf-8",
+            )
+            record_attempt(
+                "metadata_api_view",
+                SOURCE_API_URL,
+                False,
+                int(resp.status_code),
+                "error_type=http_non_200",
+                str(err.relative_to(REPO_ROOT)),
+            )
             ok_all = False
     except Exception as exc:
         err = META_DIR / "kaggle_api_view_error.txt"
-        err.write_text(f"{now_cn()}\nURL: {SOURCE_API_URL}\nexception_type: {safe_exc_type(exc)}\n"
-                       f"note: 异常详情已舍弃，不持久化。\n", encoding="utf-8")
-        record_attempt("metadata_api_view", SOURCE_API_URL, False, None,
-                       f"exception_type={safe_exc_type(exc)}", str(err.relative_to(REPO_ROOT)))
+        err.write_text(
+            f"{now_cn()}\nURL: {SOURCE_API_URL}\nexception_type: {safe_exc_type(exc)}\n"
+            f"note: 异常详情已舍弃，不持久化。\n",
+            encoding="utf-8",
+        )
+        record_attempt(
+            "metadata_api_view",
+            SOURCE_API_URL,
+            False,
+            None,
+            f"exception_type={safe_exc_type(exc)}",
+            str(err.relative_to(REPO_ROOT)),
+        )
         ok_all = False
 
     save_acquisition_index(artifacts)
@@ -184,9 +230,12 @@ def restore_source_from_evidence() -> dict:
     html_path = META_DIR / "kaggle_page.html"
     if html_path.exists():
         extracted = extract_page_evidence(html_path.read_text(encoding="utf-8"))
-        page_meta = {"extracted_fields": extracted["extracted_fields"],
-                     "jsonld": extracted["jsonld"], "restored_from_snapshot": True,
-                     "acquired_at": acq.get("kaggle_page.html", {}).get("fetched_at")}
+        page_meta = {
+            "extracted_fields": extracted["extracted_fields"],
+            "jsonld": extracted["jsonld"],
+            "restored_from_snapshot": True,
+            "acquired_at": acq.get("kaggle_page.html", {}).get("fetched_at"),
+        }
         jsonld = extracted["jsonld"]
         restored_from.append(str(html_path.relative_to(REPO_ROOT)))
 
@@ -195,13 +244,27 @@ def restore_source_from_evidence() -> dict:
     if api_path.exists():
         try:
             payload = json.loads(api_path.read_text(encoding="utf-8"))
-            api_meta = {"selected_fields": {k: payload[k] for k in
-                        ("title", "id", "ref", "currentVersionNumber", "lastUpdated",
-                         "licenseName", "ownerName", "ownerRef", "creatorName", "totalBytes")
-                        if k in payload},
-                        "restored_from_saved_response": True,
-                        "acquired_at": acq.get("kaggle_api_view.json", {}).get("fetched_at"),
-                        "saved_response_path": str(api_path.relative_to(REPO_ROOT))}
+            api_meta = {
+                "selected_fields": {
+                    k: payload[k]
+                    for k in (
+                        "title",
+                        "id",
+                        "ref",
+                        "currentVersionNumber",
+                        "lastUpdated",
+                        "licenseName",
+                        "ownerName",
+                        "ownerRef",
+                        "creatorName",
+                        "totalBytes",
+                    )
+                    if k in payload
+                },
+                "restored_from_saved_response": True,
+                "acquired_at": acq.get("kaggle_api_view.json", {}).get("fetched_at"),
+                "saved_response_path": str(api_path.relative_to(REPO_ROOT)),
+            }
             restored_from.append(str(api_path.relative_to(REPO_ROOT)))
         except Exception:
             api_meta = {"selected_fields": {}, "restored_failed": True}
@@ -217,13 +280,15 @@ def restore_source_from_evidence() -> dict:
         "jsonld": jsonld,
         "metadata_api": api_meta,
         "network_attempts": [],
-        "download_strategy_used": [{
-            "path": "validate_only_local_evidence_restored",
-            "restored_from": restored_from,
-            "validated_at": now_cn(),
-            "note": "本项未下载数据集（输入为项目既有只读九表）；来源元数据自本地证据恢复，"
-                    "获取时刻取自 acquisition.json，与本次校验时刻分开。",
-        }],
+        "download_strategy_used": [
+            {
+                "path": "validate_only_local_evidence_restored",
+                "restored_from": restored_from,
+                "validated_at": now_cn(),
+                "note": "本项未下载数据集（输入为项目既有只读九表）；来源元数据自本地证据恢复，"
+                "获取时刻取自 acquisition.json，与本次校验时刻分开。",
+            }
+        ],
         "evidence_present": bool(restored_from),
     }
 
@@ -282,8 +347,7 @@ def iso_or_none(ts) -> str | None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Item 02 reviews extract+clean+join")
-    parser.add_argument("--validate-only", action="store_true",
-                        help="不联网；来源元数据自本地已保存证据恢复")
+    parser.add_argument("--validate-only", action="store_true", help="不联网；来源元数据自本地已保存证据恢复")
     parser.add_argument("--json-out", default=str(REPORT_PATH))
     args = parser.parse_args()
 
@@ -309,12 +373,14 @@ def main() -> int:
     for name, path in INPUTS.items():
         if not path.exists():
             log(f"BLOCKED: 缺少只读输入 {path}")
-            report = {"item": "02_reviews", "generated_at": now_cn(),
-                      "verification_date": "2026-12-02 (Asia/Shanghai)",
-                      "status": "blocked",
-                      "blocked_reason": f"缺少只读输入 {path}"}
-            Path(args.json_out).write_text(json.dumps(report, indent=2, ensure_ascii=False),
-                                           encoding="utf-8")
+            report = {
+                "item": "02_reviews",
+                "generated_at": now_cn(),
+                "verification_date": "2026-12-02 (Asia/Shanghai)",
+                "status": "blocked",
+                "blocked_reason": f"缺少只读输入 {path}",
+            }
+            Path(args.json_out).write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
             return 2
         df = load_csv_strict(path)
         frames[name] = df
@@ -342,9 +408,12 @@ def main() -> int:
 
     id_counts = reviews["review_id"].value_counts()
     dup_ids = set(id_counts[id_counts > 1].index)
-    row_sig = reviews.apply(lambda r: hashlib.sha256(
-        "|".join(str(r[c]) for c in reviews.columns if c not in ("_ordinal", "review_key")).encode("utf-8")
-    ).hexdigest(), axis=1)
+    row_sig = reviews.apply(
+        lambda r: hashlib.sha256(
+            "|".join(str(r[c]) for c in reviews.columns if c not in ("_ordinal", "review_key")).encode("utf-8")
+        ).hexdigest(),
+        axis=1,
+    )
     sig_counts = Counter(row_sig)
     full_dup_rows = int(sum(c for s, c in sig_counts.items() if c > 1))
     id_conflict_groups = 0
@@ -364,12 +433,11 @@ def main() -> int:
     title_masked = title_pairs.map(lambda t: t[0])
     msg_masked = msg_pairs.map(lambda t: t[0])
     pii_masked = Counter()
-    for c, in [(t[1],) for t in title_pairs] + [(t[1],) for t in msg_pairs]:
+    for (c,) in [(t[1],) for t in title_pairs] + [(t[1],) for t in msg_pairs]:
         pii_masked.update(c)
-    rows_with_pii_masked = int(sum(
-        1 for tc, mc in zip(title_pairs, msg_pairs)
-        if sum(tc[1].values()) > 0 or sum(mc[1].values()) > 0
-    ))
+    rows_with_pii_masked = int(
+        sum(1 for tc, mc in zip(title_pairs, msg_pairs) if sum(tc[1].values()) > 0 or sum(mc[1].values()) > 0)
+    )
 
     has_title = title_masked.str.len() > 0
     has_msg = msg_masked.str.len() > 0
@@ -398,24 +466,34 @@ def main() -> int:
     o_ts = {}
     o_ts_counts: dict[str, dict] = {}
     o_ts_invalid_orders: dict[str, set] = {}
-    for col in ("order_purchase_timestamp", "order_delivered_carrier_date",
-                "order_delivered_customer_date", "order_estimated_delivery_date"):
+    for col in (
+        "order_purchase_timestamp",
+        "order_delivered_carrier_date",
+        "order_delivered_customer_date",
+        "order_estimated_delivery_date",
+    ):
         p, c = parse_ts(orders[col])
         o_ts[col] = p
         o_ts_counts[col] = c
-        o_ts_invalid_orders[col] = set(
-            orders.loc[p.isna() & (orders[col].str.strip() != ""), "order_id"]
-        )
+        o_ts_invalid_orders[col] = set(orders.loc[p.isna() & (orders[col].str.strip() != ""), "order_id"])
     order_info: dict[str, dict] = {}
     _idx = zip(
-        orders["order_id"], orders["customer_id"], orders["order_status"],
-        o_ts["order_purchase_timestamp"], o_ts["order_delivered_carrier_date"],
-        o_ts["order_delivered_customer_date"], o_ts["order_estimated_delivery_date"],
+        orders["order_id"],
+        orders["customer_id"],
+        orders["order_status"],
+        o_ts["order_purchase_timestamp"],
+        o_ts["order_delivered_carrier_date"],
+        o_ts["order_delivered_customer_date"],
+        o_ts["order_estimated_delivery_date"],
     )
     for oid, cust_id, status_v, p, c_v, d, e in _idx:
         order_info[oid] = {
-            "order_status": status_v, "customer_id": cust_id,
-            "purchase": p, "carrier": c_v, "delivered": d, "estimated": e,
+            "order_status": status_v,
+            "customer_id": cust_id,
+            "purchase": p,
+            "carrier": c_v,
+            "delivered": d,
+            "estimated": e,
         }
     cust_state = dict(zip(customers["customer_id"], customers["customer_state"]))
     cust_city = dict(zip(customers["customer_id"], customers["customer_city"]))
@@ -426,10 +504,17 @@ def main() -> int:
 
     agg: dict[str, dict] = {}
     for r in items.itertuples():
-        a = agg.setdefault(r.order_id, {
-            "sellers": set(), "products": set(), "cats_pt": set(),
-            "item_rows": 0, "price": Decimal("0"), "freight": Decimal("0"),
-        })
+        a = agg.setdefault(
+            r.order_id,
+            {
+                "sellers": set(),
+                "products": set(),
+                "cats_pt": set(),
+                "item_rows": 0,
+                "price": Decimal("0"),
+                "freight": Decimal("0"),
+            },
+        )
         a["sellers"].add(r.seller_id)
         a["products"].add(r.product_id)
         a["item_rows"] += 1
@@ -453,10 +538,11 @@ def main() -> int:
 
     # ---- 逐条构建（每 review_key 一行） ----
     ts_flag_counts = {
-        "creation": creation_counts, "answer": answer_counts,
+        "creation": creation_counts,
+        "answer": answer_counts,
     }
-    ctx_missing = Counter()   # 评论上下文粒度：匹配订单该时间列缺失的评论行数
-    ctx_invalid = Counter()   # 评论上下文粒度：匹配订单该时间列解析非法的评论行数
+    ctx_missing = Counter()  # 评论上下文粒度：匹配订单该时间列缺失的评论行数
+    ctx_invalid = Counter()  # 评论上下文粒度：匹配订单该时间列解析非法的评论行数
     delay_computed = delay_null = 0
     dur_computed = dur_null = 0
     matched_rows = unmatched_rows = 0
@@ -476,10 +562,12 @@ def main() -> int:
         context = None
         timeliness = None
         if matched:
-            for key, col in (("purchase", "order_purchase_timestamp"),
-                             ("carrier", "order_delivered_carrier_date"),
-                             ("delivered", "order_delivered_customer_date"),
-                             ("estimated", "order_estimated_delivery_date")):
+            for key, col in (
+                ("purchase", "order_purchase_timestamp"),
+                ("carrier", "order_delivered_carrier_date"),
+                ("delivered", "order_delivered_customer_date"),
+                ("estimated", "order_estimated_delivery_date"),
+            ):
                 if oid in o_ts_invalid_orders[col]:
                     ctx_invalid[col] += 1
                 elif pd.isna(info[key]):
@@ -555,15 +643,16 @@ def main() -> int:
                 "review_id_duplicated": r.review_id in dup_ids,
                 "full_duplicate_row": bool(sig_counts[row_sig.iloc[i]] > 1),
                 "review_id_conflict_group": (
-                    r.review_id in dup_ids
-                    and row_sig[reviews.index[reviews["review_id"] == r.review_id]].nunique() > 1
+                    r.review_id in dup_ids and row_sig[reviews.index[reviews["review_id"] == r.review_id]].nunique() > 1
                 ),
                 "order_matched": matched,
                 "customer_matched": matched and info["customer_id"] in cust_state,
             },
             "order_context": context,
             "timeliness": timeliness,
-            "processing": {"text_rules": "NFC + 去首尾空白 + \\r 统一 + 连续空格折叠 + PII 脱敏([url]/[email]/[cpf]/[phone])"},
+            "processing": {
+                "text_rules": "NFC + 去首尾空白 + \\r 统一 + 连续空格折叠 + PII 脱敏([url]/[email]/[cpf]/[phone])"
+            },
         }
         out_records.append(rec)
 
@@ -573,35 +662,47 @@ def main() -> int:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     with open(SOURCE_MAP_JSONL, "w", encoding="utf-8") as f:
         for i, r in enumerate(reviews.itertuples()):
-            f.write(json.dumps({
-                "review_key": r.review_key,
-                "source_ordinal": i,
-                "review_id": r.review_id,
-                "order_id": r.order_id,
-                "review_id_duplicated": r.review_id in dup_ids,
-            }, ensure_ascii=False) + "\n")
+            f.write(
+                json.dumps(
+                    {
+                        "review_key": r.review_key,
+                        "source_ordinal": i,
+                        "review_id": r.review_id,
+                        "order_id": r.order_id,
+                        "review_id_duplicated": r.review_id in dup_ids,
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
+            )
 
     # ---- QA 抽样（确定性抽样；样本内长文本截断 200 字符，仅样本文件如此） ----
     def trunc(v, n=200):
         return v[:n] + "…" if isinstance(v, str) and len(v) > n else v
 
     samples = []
-    full_pool = [rec for rec in out_records if rec["flags"]["order_matched"]
-                 and rec["text"]["has_message"] and rec["review_score_flag"] == "valid"
-                 and rec["order_context"]["item_rows"] > 0
-                 and rec["order_context"]["customer_state"] is not None]
+    full_pool = [
+        rec
+        for rec in out_records
+        if rec["flags"]["order_matched"]
+        and rec["text"]["has_message"]
+        and rec["review_score_flag"] == "valid"
+        and rec["order_context"]["item_rows"] > 0
+        and rec["order_context"]["customer_state"] is not None
+    ]
     for rec in full_pool[:6]:
         samples.append({"sample_type": "valid_full_context", "record": _sample(rec, trunc)})
-    multi_keys = [rec for rec in out_records
-                  if rec["flags"]["order_matched"] and rec["order_context"]
-                  and len(rec["order_context"]["seller_ids"]) > 1][:4]
+    multi_keys = [
+        rec
+        for rec in out_records
+        if rec["flags"]["order_matched"] and rec["order_context"] and len(rec["order_context"]["seller_ids"]) > 1
+    ][:4]
     for rec in multi_keys:
         samples.append({"sample_type": "multi_seller_order_no_fanout", "record": _sample(rec, trunc)})
     unmatched_sample = [rec for rec in out_records if not rec["flags"]["order_matched"]][:2]
     for rec in unmatched_sample:
         samples.append({"sample_type": "order_unmatched", "record": _sample(rec, trunc)})
-    empty_text = [rec for rec in out_records if not rec["text"]["has_message"]
-                  and not rec["text"]["has_title"]][:2]
+    empty_text = [rec for rec in out_records if not rec["text"]["has_message"] and not rec["text"]["has_title"]][:2]
     for rec in empty_text:
         samples.append({"sample_type": "empty_text_not_neutral", "record": _sample(rec, trunc)})
     with open(SAMPLES_JSONL, "w", encoding="utf-8") as f:
@@ -610,9 +711,7 @@ def main() -> int:
 
     # ---- 统计 ----
     both_missing = int((~has_title & ~has_msg).sum())
-    overlap_text_missing_and_unmatched = int(
-        ((~has_title & ~has_msg) & (~reviews["order_id"].isin(order_info))).sum()
-    )
+    overlap_text_missing_and_unmatched = int(((~has_title & ~has_msg) & (~reviews["order_id"].isin(order_info))).sum())
     items_consumed_orders = len(agg)
     files_out = [REVIEWS_JSONL, SOURCE_MAP_JSONL, SAMPLES_JSONL]
     inventory = [
@@ -620,7 +719,8 @@ def main() -> int:
         for p in sorted(files_out)
     ] + [
         {"path": str(p.relative_to(REPO_ROOT)), "bytes": p.stat().st_size, "sha256": sha256_of(p)}
-        for p in sorted(META_DIR.glob("*")) if p.is_file()
+        for p in sorted(META_DIR.glob("*"))
+        if p.is_file()
     ]
 
     status = "ready_for_review" if evidence_ok else "blocked"
@@ -645,8 +745,12 @@ def main() -> int:
                 "both_missing_not_neutral_note": "空文本不当中性情感；文本与订单匹配的重叠计数见 overlap",
             },
             "pii": {
-                "regex_rules": {"url": "https?://|www.", "email": "标准email", "cpf": "xxx.xxx.xxx-xx",
-                                "phone": "(+55)?(DDD)?4-5位+4位"},
+                "regex_rules": {
+                    "url": "https?://|www.",
+                    "email": "标准email",
+                    "cpf": "xxx.xxx.xxx-xx",
+                    "phone": "(+55)?(DDD)?4-5位+4位",
+                },
                 "mask_tokens": {"url": "[url]", "email": "[email]", "cpf": "[cpf]", "phone": "[phone]"},
                 "occurrences_masked": dict(pii_masked),
                 "rows_with_any_pii_masked": rows_with_pii_masked,
@@ -678,8 +782,7 @@ def main() -> int:
                 "customer_unmatched_rows": customer_unmatched,
                 "orders_timestamp_parse_counts_orders_granularity_99441": o_ts_counts,
                 "review_context_timestamp_counts_reviews_granularity_99224": {
-                    col: {"missing_rows": ctx_missing[col], "invalid_rows": ctx_invalid[col]}
-                    for col in o_ts_counts
+                    col: {"missing_rows": ctx_missing[col], "invalid_rows": ctx_invalid[col]} for col in o_ts_counts
                 },
                 "granularity_note": "两种粒度分母不同（orders 99,441 行 vs 评论上下文 99,224 行），不互相混用",
             },
@@ -687,20 +790,24 @@ def main() -> int:
                 "orders_with_items": items_consumed_orders,
                 "item_rows_consumed": int(len(items)),
                 "fanout_note": "无扇出证据=每条源评论/review_key 恰一行输出（源行数=输出行数=映射行数），"
-                               "不是『每个订单一条评论』；items 先按 order_id 聚合，输出行数=review行数",
+                "不是『每个订单一条评论』；items 先按 order_id 聚合，输出行数=review行数",
                 "max_item_rows_per_order": int(max((a["item_rows"] for a in agg.values()), default=0)),
                 "multi_seller_orders": len(multi_seller_orders),
-                "reviews_on_multi_seller_orders": int(sum(
-                    1 for rec in out_records
-                    if rec["flags"]["order_matched"] and rec["order_context"]
-                    and len(rec["order_context"]["seller_ids"]) > 1
-                )),
+                "reviews_on_multi_seller_orders": int(
+                    sum(
+                        1
+                        for rec in out_records
+                        if rec["flags"]["order_matched"]
+                        and rec["order_context"]
+                        and len(rec["order_context"]["seller_ids"]) > 1
+                    )
+                ),
                 "multi_seller_review_distribution_from_source": {
                     "reviews_per_order_histogram": {str(k): int(v) for k, v in sorted(ms_review_dist.items())},
                     "multi_seller_orders_with_reviews": int(sum(v for k, v in ms_review_dist.items() if k > 0)),
                     "total_review_rows_on_multi_seller_orders": int(sum(k * v for k, v in ms_review_dist.items())),
                     "coincidence_note": "多商家订单数与其上评论行数数值相同纯属巧合（部分订单无评/部分多评）；"
-                                        "分母不同：订单数 vs 评论行数",
+                    "分母不同：订单数 vs 评论行数",
                 },
             },
             "categories": {
@@ -739,7 +846,9 @@ def main() -> int:
     Path(args.json_out).write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
     log(f"reviews={len(reviews)} 输出行={len(out_records)} 匹配订单行={matched_rows} 未匹配行={unmatched_rows}")
-    log(f"多商家订单={len(multi_seller_orders)} 其上评论={report['joins']['items_aggregation']['reviews_on_multi_seller_orders']}")
+    log(
+        f"多商家订单={len(multi_seller_orders)} 其上评论={report['joins']['items_aggregation']['reviews_on_multi_seller_orders']}"
+    )
     log(f"JSONL -> {REVIEWS_JSONL.name} | map -> {SOURCE_MAP_JSONL.name} | samples -> {SAMPLES_JSONL.name}")
     return 0
 

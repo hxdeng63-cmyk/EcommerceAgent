@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M5-04 commerce 业务图独立 CLI（所有权：scripts/smoke/commerce_graph.py，新文件）。
 
 真实两链问句跑图：真实 Planner（LLM，30s 有界）→ 真实 SQL（受控 Doris）→
@@ -14,6 +13,7 @@
 - checkpoint 为独立 SQLite 文件（不接旧聊天 checkpoint）；跑后自动关闭重开读回并存证；
 - 终端只输出安全摘要（无凭据/env 值/SDK 对象）。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,7 +22,7 @@ import json
 import re
 import sys
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # 先于一切导入（与 preflight 同约束）
@@ -59,24 +59,33 @@ def main() -> int:
     ap.add_argument("--checkpoint", help="独立 SQLite checkpoint 文件路径")
     ap.add_argument("--out", default=None, help="输出目录（默认 Temp/m5_04_runs/<ts>_<slug>）")
     ap.add_argument("--kb-off", action="store_true", help="模拟 KB 不可用（fail-closed 记录）")
-    ap.add_argument("--cancel-after-node", default=None, metavar="NODE",
-                     help="观察到该节点事件后将取消位置 True（节点边界真实取消证据）")
+    ap.add_argument(
+        "--cancel-after-node",
+        default=None,
+        metavar="NODE",
+        help="观察到该节点事件后将取消位置 True（节点边界真实取消证据）",
+    )
     a = ap.parse_args()
 
     if a.inspect_checkpoint:
         from agent.commerce.graph import reopen_checkpoint_state
+
         if not a.thread_id:
             raise SystemExit("--inspect-checkpoint 需要 --thread-id")
         summary = reopen_checkpoint_state(a.inspect_checkpoint, a.thread_id)
-        print(json.dumps({"cli": "ok", "mode": "inspect_checkpoint",
-                           "checkpoint": a.inspect_checkpoint, **summary}, ensure_ascii=False))
+        print(
+            json.dumps(
+                {"cli": "ok", "mode": "inspect_checkpoint", "checkpoint": a.inspect_checkpoint, **summary},
+                ensure_ascii=False,
+            )
+        )
         return 0
 
     question = a.question or _load_dev_question(a.dev_case)
     label = a.dev_case or "adhoc"
     task_id = (a.task_id or "").strip() or ("ct_" + uuid.uuid4().hex[:16])
 
-    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out_dir = Path(a.out) if a.out else OUT_BASE / f"{ts}_{_slug(question)}"
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -84,7 +93,9 @@ def main() -> int:
     ckpt_path = None
     if a.checkpoint:
         import sqlite3 as _s3
+
         from langgraph.checkpoint.sqlite import SqliteSaver
+
         ckpt_path = Path(a.checkpoint)
         ckpt_path.parent.mkdir(parents=True, exist_ok=True)
         conn = _s3.connect(str(ckpt_path), check_same_thread=False)
@@ -94,12 +105,15 @@ def main() -> int:
     planner = None
     if a.kb_off:
         from agent.commerce.planner import CommercePlanner
+
         planner = CommercePlanner(knowledge=None)  # 模拟 KB 未接入（注册表权威面不受影响）
     else:
         from commerce_knowledge import CommerceKnowledge
+
         knowledge = CommerceKnowledge()
 
     from agent.commerce.graph import reopen_checkpoint_state, run_commerce_graph
+
     cancel_check = None
     run_kw = {"knowledge": knowledge, "planner": planner}
     if a.cancel_after_node:
@@ -112,32 +126,48 @@ def main() -> int:
             if ev.get("node") == a.cancel_after_node:
                 state["fired"] = True
 
-        res = run_commerce_graph(question, task_id,
-                                  checkpointer=checkpointer, thread_id=task_id,
-                                  out_dir=out_dir, observer=observing,
-                                  cancel_check=cancel_check, **run_kw)
+        res = run_commerce_graph(
+            question,
+            task_id,
+            checkpointer=checkpointer,
+            thread_id=task_id,
+            out_dir=out_dir,
+            observer=observing,
+            cancel_check=cancel_check,
+            **run_kw,
+        )
     else:
-        res = run_commerce_graph(question, task_id,
-                                  checkpointer=checkpointer, thread_id=task_id,
-                                  out_dir=out_dir, **run_kw)
+        res = run_commerce_graph(
+            question, task_id, checkpointer=checkpointer, thread_id=task_id, out_dir=out_dir, **run_kw
+        )
     if checkpointer is not None:
-        from contextlib import closing
         # 关闭连接后独立重开读回（preflight F1 同流程；不接旧聊天 DB）
         try:
             reopen = reopen_checkpoint_state(ckpt_path, task_id)
             (out_dir / "checkpoint_reopen.json").write_text(
-                json.dumps(reopen, ensure_ascii=False, indent=1), encoding="utf-8")
+                json.dumps(reopen, ensure_ascii=False, indent=1), encoding="utf-8"
+            )
         except Exception as e:  # noqa: BLE001 — 重开失败显式记录，不伪装可读
             (out_dir / "checkpoint_reopen.json").write_text(
-                json.dumps({"reopen": "failed", "error_type": type(e).__name__},
-                            ensure_ascii=False, indent=1), encoding="utf-8")
+                json.dumps({"reopen": "failed", "error_type": type(e).__name__}, ensure_ascii=False, indent=1),
+                encoding="utf-8",
+            )
 
     d = res["decision"]
-    payload = {"cli": "ok", "label": label, "mode": "langgraph_real_chain",
-                "status": d["status"], "task_id": d["task_id"], "plan_id": d["plan_id"],
-                "report_status": d["report_status"], "kb_version": d["kb_version"],
-                "node_sequence": d["node_sequence"], "event_count": d["event_count"],
-                "error": d["error"], "out_dir": str(out_dir)}
+    payload = {
+        "cli": "ok",
+        "label": label,
+        "mode": "langgraph_real_chain",
+        "status": d["status"],
+        "task_id": d["task_id"],
+        "plan_id": d["plan_id"],
+        "report_status": d["report_status"],
+        "kb_version": d["kb_version"],
+        "node_sequence": d["node_sequence"],
+        "event_count": d["event_count"],
+        "error": d["error"],
+        "out_dir": str(out_dir),
+    }
     print(json.dumps(payload, ensure_ascii=False))
     return 0
 

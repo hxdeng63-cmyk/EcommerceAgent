@@ -1,4 +1,5 @@
 """Read-only review-record validation. Does not approve or update any stage."""
+
 from __future__ import annotations
 
 import argparse
@@ -22,15 +23,24 @@ def validate(stage: str, real_tree: str | None = None):
     assert record["execution_report_sha256"] == expected_report_hash == gate.sha(report_path)
     archived = gate.ROOT / f"docs/implementation/reviews/{review_id}.json"
     assert current.read_bytes() == archived.read_bytes(), "Current JSON must equal complete archived review bytes"
-    assert current.with_suffix(".md").read_bytes() == archived.with_suffix(".md").read_bytes(), "Current/archived MD differ"
+    assert current.with_suffix(".md").read_bytes() == archived.with_suffix(".md").read_bytes(), (
+        "Current/archived MD differ"
+    )
     assert record["verdict"] in ("pass", "fail")
     assert isinstance(record["blocking_findings"], list)
     assert isinstance(record["fingerprints"], dict)
     fp = {}
     for name, digest in record["fingerprints"].items():
-        assert isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest), f"fingerprints accepts only path:64hex; move notes outside map: {name}"
+        assert isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest), (
+            f"fingerprints accepts only path:64hex; move notes outside map: {name}"
+        )
         name = gate.name_for(name)
-        assert name.rsplit("/", 1)[-1] not in {"HANDOFF.md", "u1_status.json", "U1_checklist.md", "U1_planning_artifacts.json"}
+        assert name.rsplit("/", 1)[-1] not in {
+            "HANDOFF.md",
+            "u1_status.json",
+            "U1_checklist.md",
+            "U1_planning_artifacts.json",
+        }
         assert gate.sha(gate.path_for(name)) == digest, f"Current byte mismatch: {name}"
         fp[name] = digest
     report = gate.read(report_path)
@@ -53,9 +63,16 @@ def validate(stage: str, real_tree: str | None = None):
             assert fp.get(name) == row["sha256"], f"Real evidence file lacks fingerprint: {name}"
             tree_count += 1
         assert tree_count == tree["file_count"]
-    return {"read_only_record_check": "pass", "stage": stage, "review_id": review_id,
-            "fingerprints": len(fp), "changed_files": len(changed), "real_tree_files": tree_count,
-            "stage_approval_written": False, "reviewer_closed_checked_by_root_later": True}
+    return {
+        "read_only_record_check": "pass",
+        "stage": stage,
+        "review_id": review_id,
+        "fingerprints": len(fp),
+        "changed_files": len(changed),
+        "real_tree_files": tree_count,
+        "stage_approval_written": False,
+        "reviewer_closed_checked_by_root_later": True,
+    }
 
 
 if __name__ == "__main__":

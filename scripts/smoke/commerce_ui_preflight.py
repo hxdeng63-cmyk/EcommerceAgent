@@ -1,6 +1,6 @@
-# -*- coding: utf-8 -*-
 """M5-06 UI 预检（只读 HTTP）：health / 静态页可达 / OpenAPI 存活。
 运行：.venv/Scripts/python.exe scripts/smoke/commerce_ui_preflight.py [--port 8765]"""
+
 from __future__ import annotations
 
 import json
@@ -48,6 +48,7 @@ def main() -> int:
 
 def time_utc():
     import time
+
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 

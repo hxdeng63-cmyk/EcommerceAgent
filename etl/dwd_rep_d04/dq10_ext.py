@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """DV-02 DQ10 扩展入口：复用 d06_dq10 的纯对账子件，把两次装载/两遍转换明确指向新入口。
 
 复用（只读纯函数）：d06_dq10.select_physical_23 / snapshot_all / diff_snapshots / key_metrics /
@@ -7,6 +6,7 @@
 新增：DQ-DWD-REP 两项（候选 DWD vs 候选 M4 视图 D04 差异==0；MAX 列 vs 旧 active DWD 差异==0）。
 产物写 DV-02 目录；不进 identity。
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -23,8 +23,7 @@ for _p in (str(REPO / "etl"), str(PKG), str(REPO / "services")):
         sys.path.insert(0, _p)
 
 import d06_dq10 as Q  # noqa: E402 — 纯子件
-import dwd_rep_d04.identity_ext as X  # noqa: E402
-from dwd_rep_d04.verify_manifest_ext import verify_manifest_ext, PHYSICAL_23  # noqa: E402
+from dwd_rep_d04.verify_manifest_ext import PHYSICAL_23, verify_manifest_ext  # noqa: E402
 
 DV02_ROOT = REPO / "docs/implementation/DV-02"
 OUT_DEFAULT = DV02_ROOT / "dq10_ext_result.json"
@@ -35,26 +34,38 @@ TRANSFORM_TIMEOUT_S = 3600
 
 
 def _connect_real(db: str):
-    import mysql.connector
     import d06_load_doris as L
+    import mysql.connector
+
     cfg = L.cfg_read()
-    conn = mysql.connector.connect(host=cfg["DORIS_HOST"], port=int(cfg["DORIS_QUERY_PORT"]),
-                                   user="root", password=cfg.get("DORIS_ROOT_PASSWORD", ""),
-                                   database=db, connection_timeout=30)
+    conn = mysql.connector.connect(
+        host=cfg["DORIS_HOST"],
+        port=int(cfg["DORIS_QUERY_PORT"]),
+        user="root",
+        password=cfg.get("DORIS_ROOT_PASSWORD", ""),
+        database=db,
+        connection_timeout=30,
+    )
     cur = conn.cursor()
-    cur._dv02_conn = conn          # 保持连接强引用（cursor 仅弱引用连接；否则被 GC → Cursor is not connected）
+    cur._dv02_conn = conn  # 保持连接强引用（cursor 仅弱引用连接；否则被 GC → Cursor is not connected）
     return cur
 
 
 def _connect_main():
-    import mysql.connector
     import d06_load_doris as L
+    import mysql.connector
+
     cfg = L.cfg_read()
-    conn = mysql.connector.connect(host=cfg["DORIS_HOST"], port=int(cfg["DORIS_QUERY_PORT"]),
-                                   user="root", password=cfg.get("DORIS_ROOT_PASSWORD", ""),
-                                   database="commerce_dw", connection_timeout=30)
+    conn = mysql.connector.connect(
+        host=cfg["DORIS_HOST"],
+        port=int(cfg["DORIS_QUERY_PORT"]),
+        user="root",
+        password=cfg.get("DORIS_ROOT_PASSWORD", ""),
+        database="commerce_dw",
+        connection_timeout=30,
+    )
     cur = conn.cursor()
-    cur._dv02_conn = conn          # 保持连接强引用（同 _connect_real；否则 GC → Cursor is not connected）
+    cur._dv02_conn = conn  # 保持连接强引用（同 _connect_real；否则 GC → Cursor is not connected）
     return cur
 
 
@@ -83,11 +94,18 @@ def dq_dwd_rep(cur, db: str, dv_ext: str) -> dict:
                            SUM(CASE WHEN o.rep_review_score > o.rep_review_score_max THEN 1 ELSE 0 END)
                     FROM {db}.dwd_fact_order o WHERE o.rep_review_score IS NOT NULL""")
     r = cur.fetchone()
-    out.update({"bad_1_2_d04": int(r[0]), "bad_1_2_max": int(r[1]),
-                "rep_lower_than_max": int(r[2]), "rep_higher_than_max": int(r[3])})
+    out.update(
+        {
+            "bad_1_2_d04": int(r[0]),
+            "bad_1_2_max": int(r[1]),
+            "rep_lower_than_max": int(r[2]),
+            "rep_higher_than_max": int(r[3]),
+        }
+    )
     # (b) 与旧 active DWD 逐单对比 MAX 列：拉两侧 (order_id, max) 到内存比对（按 order_id 排序，分批）
-    import d06_load_doris as L
-    act = json.loads((REPO / "docs/implementation/D06/active_data_version.json").read_text(encoding="utf-8")).get("physical_db")
+    act = json.loads((REPO / "docs/implementation/D06/active_data_version.json").read_text(encoding="utf-8")).get(
+        "physical_db"
+    )
     cur.execute(f"SELECT order_id, rep_review_score FROM {act}.dwd_fact_order ORDER BY order_id")
     old = {str(a): (None if b is None else float(b)) for a, b in cur.fetchall()}
     cur.execute(f"SELECT order_id, rep_review_score_max FROM {db}.dwd_fact_order ORDER BY order_id")
@@ -95,23 +113,38 @@ def dq_dwd_rep(cur, db: str, dv_ext: str) -> dict:
     diff = sum(1 for k in set(old) | set(new) if old.get(k) != new.get(k))
     out["max_vs_active_dwd_diff_count"] = int(diff)
     out["active_dwd_rows"] = len(old)
-    out["ok"] = (out["rep_vs_d04_diff_count"] == 0 and diff == 0
-                 and out["rep_lower_than_max"] == 113 and out["rep_higher_than_max"] == 0
-                 and out["bad_1_2_d04"] == 14494 and out["bad_1_2_max"] == 14437)
+    out["ok"] = (
+        out["rep_vs_d04_diff_count"] == 0
+        and diff == 0
+        and out["rep_lower_than_max"] == 113
+        and out["rep_higher_than_max"] == 0
+        and out["bad_1_2_d04"] == 14494
+        and out["bad_1_2_max"] == 14437
+    )
     return out
 
 
-def run_dq10_ext(manifest_path: str, *, out_path: Path | None = None, connect=None, runner=None,
-                 skip_rerun: bool = False) -> dict:
+def run_dq10_ext(
+    manifest_path: str, *, out_path: Path | None = None, connect=None, runner=None, skip_rerun: bool = False
+) -> dict:
     out_path = Path(out_path) if out_path else OUT_DEFAULT
     connect = connect or _connect_real
     runner = runner or subprocess.run
     v = verify_manifest_ext(REPO, manifest_path, cur_factory=_connect_main)
-    result = {"generated_at": datetime.now().astimezone().isoformat(timespec="seconds"), "status": "fail",
-              "db": v.db, "data_version": v.dv_ext, "generation": v.generation,
-              "manifest_path": str(manifest_path), "batch_id": v.manifest.get("batch_id"),
-              "dq10_ext_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16],
-              "steps": {}, "diffs": [], "problems": [], "dwd_rep": None}
+    result = {
+        "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "status": "fail",
+        "db": v.db,
+        "data_version": v.dv_ext,
+        "generation": v.generation,
+        "manifest_path": str(manifest_path),
+        "batch_id": v.manifest.get("batch_id"),
+        "dq10_ext_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16],
+        "steps": {},
+        "diffs": [],
+        "problems": [],
+        "dwd_rep": None,
+    }
     cur = connect(v.db)
     sel = Q.select_physical_23(cur, v.db)
     if not sel["ok"]:
@@ -126,7 +159,18 @@ def run_dq10_ext(manifest_path: str, *, out_path: Path | None = None, connect=No
         # 1) 同批 loader 重跑（幂等；指向新入口）
         # loader 重跑与 manifest 同一 revision 根（否则 load_ext 在默认根找不到本目标 manifest → 拒绝，实测 rc=2）
         _rev_root = Path(manifest_path).resolve().parents[3]
-        cmd = [sys.executable, "-X", "utf8", str(LOAD_EXT), "--generation", v.generation, "--rounds", "1", "--revision-root", str(_rev_root)]
+        cmd = [
+            sys.executable,
+            "-X",
+            "utf8",
+            str(LOAD_EXT),
+            "--generation",
+            v.generation,
+            "--rounds",
+            "1",
+            "--revision-root",
+            str(_rev_root),
+        ]
         lp = Q.run_subprocess(cmd, LOADER_TIMEOUT_S, "LOADER_EXT", runner)
         result["steps"]["loader_ext_rerun"] = lp
         if lp.get("returncode") not in (0,):
@@ -176,7 +220,13 @@ def main(argv=None) -> int:
     except SystemExit as e:
         print(str(e), file=sys.stderr)
         return 2
-    print(json.dumps({"status": r["status"], "problems": r["problems"][:5], "dwd_rep": r["dwd_rep"]}, ensure_ascii=False, default=str))
+    print(
+        json.dumps(
+            {"status": r["status"], "problems": r["problems"][:5], "dwd_rep": r["dwd_rep"]},
+            ensure_ascii=False,
+            default=str,
+        )
+    )
     return 0 if r["status"] == "pass" else 4
 
 

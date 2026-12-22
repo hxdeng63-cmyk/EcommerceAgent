@@ -1,22 +1,22 @@
-import sys
 import os
+import sys
 
 # 修复 Windows GBK 编码问题：强制所有输出使用 UTF-8
 os.environ["PYTHONIOENCODING"] = "utf-8"
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-import uuid
 import asyncio
-import uvicorn
+import shutil
+import uuid
 from pathlib import Path
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form
-from fastapi.responses import FileResponse, HTMLResponse
+
+import uvicorn
+from fastapi import FastAPI, File, Form, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles as FastAPIStaticFiles
 from pydantic import BaseModel
-from typing import List
-import shutil
 
 # Add project root to sys.path
 current_dir = Path(__file__).resolve().parent
@@ -47,6 +47,7 @@ app.mount("/static", FastAPIStaticFiles(directory=str(static_dir)), name="static
 # 挂载输出目录 (前端可直接访问生成的文件)
 app.mount("/output", FastAPIStaticFiles(directory=str(output_dir)), name="output")
 
+
 # 首页
 @app.get("/", response_class=HTMLResponse)
 async def root():
@@ -54,6 +55,7 @@ async def root():
     if index_path.exists():
         return index_path.read_text(encoding="utf-8")
     return "<h1>MultiAgent-Search API</h1><p>访问 <a href='/docs'>/docs</a> 查看 API 文档</p>"
+
 
 # 配置 CORS
 app.add_middleware(
@@ -64,9 +66,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 class TaskRequest(BaseModel):
     query: str
     thread_id: str = None
+
 
 @app.on_event("startup")
 async def startup_event():
@@ -93,7 +97,7 @@ async def run_task(request: TaskRequest):
 
 
 @app.post("/api/upload")
-async def upload_files(files: List[UploadFile] = File(...), thread_id: str = Form(...)):
+async def upload_files(files: list[UploadFile] = File(...), thread_id: str = Form(...)):
     """
     文件上传接口 (File Upload)。
 
@@ -199,14 +203,16 @@ async def list_files(path: str = None):
             if file_path.is_file():
                 # 计算相对路径，生成下载 URL
                 stat = file_path.stat()
-                files.append({
-                    "name": file_path.name,
-                    "type": "file",
-                    "path": str(file_path),
-                    # "url": f"/outputs/{url_path}",
-                    "size": stat.st_size,
-                    "mtime": stat.st_mtime
-                })
+                files.append(
+                    {
+                        "name": file_path.name,
+                        "type": "file",
+                        "path": str(file_path),
+                        # "url": f"/outputs/{url_path}",
+                        "size": stat.st_size,
+                        "mtime": stat.st_mtime,
+                    }
+                )
 
     except Exception as e:
         print(f"[ERROR] 遍历文件失败: {e}")
@@ -254,10 +260,7 @@ async def websocket_endpoint(websocket: WebSocket, thread_id: str):
             data = await websocket.receive_text()
 
             # 4. [响应] 回复 pong 消息
-            await websocket.send_json({
-                "type": "pong",
-                "message": f"服务端已收到: {data}"
-            })
+            await websocket.send_json({"type": "pong", "message": f"服务端已收到: {data}"})
 
     except WebSocketDisconnect:
         # 5. [清理] 客户端主动断开
@@ -268,6 +271,7 @@ async def websocket_endpoint(websocket: WebSocket, thread_id: str):
         # 6. [异常] 发生错误时断开
         print(f"[WebSocket] 连接异常: {e}")
         manager.disconnect(websocket, thread_id)
+
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=8001, reload=False)

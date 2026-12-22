@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """DV-02 版本化装载入口：先锁定三元组，再门禁，最后同一三元组贯穿 DDL / 装载 / manifest。
 
 调用顺序（见 revision3 §1 / revision4 §F）：
@@ -18,13 +17,13 @@
      九源 sha / label / chunk sha / events）；不后处理
 不调用 d06_load_doris.main / candidate_target / resolve_loaded_target；不猴补。
 """
+
 from __future__ import annotations
 
 import hashlib
 import json
 import re
 import sys
-import time
 import uuid
 from pathlib import Path
 
@@ -34,9 +33,9 @@ for _p in (str(REPO / "etl"), str(PKG), str(REPO / "services")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import identity_d06 as I  # noqa: E402 — 纯函数
-import dwd_rep_d04.identity_ext as X  # noqa: E402
 import d06_load_doris as L  # noqa: E402 — check_root_hold/cfg_read/convert_chunk/stream_load/label_state/TABLES（只复用函数，不调 main）
+import dwd_rep_d04.identity_ext as X  # noqa: E402
+import identity_d06 as I  # noqa: E402 — 纯函数
 
 DV02_ROOT = REPO / "docs/implementation/DV-02"
 RUNS = DV02_ROOT / "warehouse_runs"
@@ -46,6 +45,8 @@ _ACTIVE_REVISION_ROOT: list = []
 
 def _RUNS_GLOB_ROOT() -> Path:
     return _ACTIVE_REVISION_ROOT[0] if _ACTIVE_REVISION_ROOT else RUNS
+
+
 CAND_DB_RE = re.compile(r"^commerce_dw_cand_g[0-9a-f]{12}(_r01)?$")
 FROZEN_DDL_TABLE_RE = re.compile(r"CREATE TABLE `(\w+)` \(")
 
@@ -66,7 +67,7 @@ def _existing_manifest_for(db: str) -> dict | None:
     if not (root).is_dir():
         return None
         return None
-    for mp in _RUNS_GLOB_ROOT().glob(f"*/*/manifest.json"):
+    for mp in _RUNS_GLOB_ROOT().glob("*/*/manifest.json"):
         try:
             m = json.loads(mp.read_text(encoding="utf-8"))
         except ValueError:
@@ -93,7 +94,7 @@ def _frozen_table_ddls() -> dict[str, str]:
         k = text.find(";;", m.start())
         if k < 0:
             raise LoadExtError(f"frozen DDL: {name} 段尾 ';;' 未找到")
-        out[name] = text[m.start():k + 2]
+        out[name] = text[m.start() : k + 2]
     return out
 
 
@@ -103,10 +104,12 @@ def candidate_ddls() -> tuple[dict[str, str], dict]:
     真实运行证明冻结 ddl_commerce_dw.sql 文件早于 D06（缺 ods_*.source_row_no 等列，22 对象全部与 live 不同），
     用文件建表会使 stream load DATA_QUALITY_ERROR 失败（见 load_ext_run1.log，保留）。"""
     dwd, prov = X.render_candidate_dwd_fact_order_ddl()
-    return {"dwd_fact_order": dwd}, {"versioned_object": "dwd_fact_order",
-                                     "dwd_fact_order_rendered_sha256": prov["rendered_sha256"],
-                                     "frozen_ddl_file_sha256": prov["frozen_ddl_sha256"],
-                                     "other_22_source": "SHOW CREATE TABLE commerce_dw.<t>（live main；冻结 loader 同策略）"}
+    return {"dwd_fact_order": dwd}, {
+        "versioned_object": "dwd_fact_order",
+        "dwd_fact_order_rendered_sha256": prov["rendered_sha256"],
+        "frozen_ddl_file_sha256": prov["frozen_ddl_sha256"],
+        "other_22_source": "SHOW CREATE TABLE commerce_dw.<t>（live main；冻结 loader 同策略）",
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -132,7 +135,8 @@ def pre_connect_gates(repo: Path, target: str, dv_ext: str) -> dict:
     if target == "commerce_dw" or target in L.PROTECTED:
         _refuse(f"target protected: {target}")
     import d06_release as R
-    R.assert_target_writable(repo, target)               # active/主库/半切换/无 release state 全拒
+
+    R.assert_target_writable(repo, target)  # active/主库/半切换/无 release state 全拒
     st = R.read_release_state(repo / "docs/implementation/D06")
     if st.get("blocked"):
         _refuse(f"release state blocked: {st.get('reason')}")
@@ -145,8 +149,15 @@ def pre_connect_gates(repo: Path, target: str, dv_ext: str) -> dict:
     exist = _existing_manifest_for(target)
     if exist and exist.get("data_version") != dv_ext:
         _refuse(f"dv12 collision: {target} 已由 data_version={str(exist.get('data_version'))[:16]} 占用")
-    ev.update({"target": target, "dv_ext": dv_ext, "active_dv": act_dv, "release_state": {k: st.get(k) for k in
-               ("gate_state", "active_exists", "active_physical_db", "blocked")}, "existing_manifest": exist})
+    ev.update(
+        {
+            "target": target,
+            "dv_ext": dv_ext,
+            "active_dv": act_dv,
+            "release_state": {k: st.get(k) for k in ("gate_state", "active_exists", "active_physical_db", "blocked")},
+            "existing_manifest": exist,
+        }
+    )
     return ev
 
 
@@ -171,18 +182,27 @@ def plan_candidate_ddl(cur, cand_db: str) -> dict:
     22 个取主库 live SHOW CREATE TABLE（冻结 loader 同策略；真实运行证明冻结 ddl_commerce_dw.sql 文件
     早于 D06、22 对象全部与 live 不同），dwd_fact_order 取候选渲染。返回 {table: {ddl, sha256, source}}。"""
     from dwd_rep_d04.verify_manifest_ext import PHYSICAL_23
+
     dwd, prov = X.render_candidate_dwd_fact_order_ddl()
     plan = {}
     for t in PHYSICAL_23:
         if t == "dwd_fact_order":
-            ddl = dwd; src = "candidate_rendered"
+            ddl = dwd
+            src = "candidate_rendered"
         else:
             cur.execute(f"SHOW CREATE TABLE `commerce_dw`.`{t}`")
-            ddl = str(cur.fetchone()[1]); src = "main_live_show_create"
+            ddl = str(cur.fetchone()[1])
+            src = "main_live_show_create"
         plan[t] = {"ddl": _norm_ddl(ddl), "sha256": X._sha_bytes(_norm_ddl(ddl).encode("utf-8")), "source": src}
-    return {"tables": plan, "plan_sha256": X._sha_bytes(json.dumps({t: plan[t]["sha256"] for t in sorted(plan)}, sort_keys=True, separators=(",", ":")).encode()),
-            "dwd_fact_order_rendered_sha256": prov["rendered_sha256"], "frozen_ddl_file_sha256": prov["frozen_ddl_sha256"],
-            "norm_rule": "strip + 行尾空白去除 + 去尾 ;/;; + COMMENT 单引号→双引号（Doris 回显形态）；其余字节原样"}
+    return {
+        "tables": plan,
+        "plan_sha256": X._sha_bytes(
+            json.dumps({t: plan[t]["sha256"] for t in sorted(plan)}, sort_keys=True, separators=(",", ":")).encode()
+        ),
+        "dwd_fact_order_rendered_sha256": prov["rendered_sha256"],
+        "frozen_ddl_file_sha256": prov["frozen_ddl_sha256"],
+        "norm_rule": "strip + 行尾空白去除 + 去尾 ;/;; + COMMENT 单引号→双引号（Doris 回显形态）；其余字节原样",
+    }
 
 
 def plan_sha_is_stable(plan: dict) -> bool:
@@ -217,12 +237,20 @@ def ensure_candidate_db(cur, target: str, plan: dict) -> dict:
     if created_db:
         cur.execute(f"CREATE DATABASE {target}")
     try:
-        cur.execute(f"GRANT LOAD_PRIV, SELECT_PRIV, ALTER_PRIV, CREATE_PRIV, DROP_PRIV ON `{target}`.* TO commerce_etl@'%'")
+        cur.execute(
+            f"GRANT LOAD_PRIV, SELECT_PRIV, ALTER_PRIV, CREATE_PRIV, DROP_PRIV ON `{target}`.* TO commerce_etl@'%'"
+        )
     except Exception:
         pass  # 已授权（SHOW GRANTS 可见性问题见报告局限）
-    pre = verify_existing_candidate_structure(cur, target, plan) if not created_db else {"ok": True, "extra": [], "missing": sorted(plan["tables"]), "drift": [], "checked": []}
+    pre = (
+        verify_existing_candidate_structure(cur, target, plan)
+        if not created_db
+        else {"ok": True, "extra": [], "missing": sorted(plan["tables"]), "drift": [], "checked": []}
+    )
     if not pre["ok"]:
-        raise SystemExit(f"REFUSED: 候选库结构与冻结计划不符 extra={pre['extra']} missing={pre['missing']} drift={pre['drift']}——不跳过、不覆盖")
+        raise SystemExit(
+            f"REFUSED: 候选库结构与冻结计划不符 extra={pre['extra']} missing={pre['missing']} drift={pre['drift']}——不跳过、不覆盖"
+        )
     created = []
     for t, ent in plan["tables"].items():
         if t in pre["checked"]:
@@ -234,12 +262,24 @@ def ensure_candidate_db(cur, target: str, plan: dict) -> dict:
     post = verify_existing_candidate_structure(cur, target, plan)
     if not post["ok"]:
         raise SystemExit(f"REFUSED: 建后结构复核不符 {post}——候选库保留现场，不自动修复")
-    return {"created_db": created_db, "created_tables": created, "already_present": pre["checked"],
-            "post_verify": post, "plan_sha256": plan["plan_sha256"]}
+    return {
+        "created_db": created_db,
+        "created_tables": created,
+        "already_present": pre["checked"],
+        "post_verify": post,
+        "plan_sha256": plan["plan_sha256"],
+    }
 
 
-def run(generation: str = "primary", *, rounds: int = 1, fail_at: int | None = None,
-        connect=None, log=print, revision_root=None) -> dict:
+def run(
+    generation: str = "primary",
+    *,
+    rounds: int = 1,
+    fail_at: int | None = None,
+    connect=None,
+    log=print,
+    revision_root=None,
+) -> dict:
     revision_root = Path(revision_root) if revision_root else RUNS.parent
     if not revision_root.is_absolute():
         revision_root = REPO / revision_root
@@ -248,17 +288,24 @@ def run(generation: str = "primary", *, rounds: int = 1, fail_at: int | None = N
         # 不自行构造成功回执：多轮须真实 FE 事务状态；本入口不支持 → 明确拒绝（原 DV-02 首版的
         # rnd>1 分支直接伪造 {"Status":"Label Already Exists","ExistingJobStatus":"FINISHED"}，已删除）
         _refuse(f"rounds={rounds} 不支持：本入口只接受 --rounds 1（幂等重跑由真实 FE label 状态判定）")
-    L.check_root_hold()                                     # S1
-    target, dv_ext, gen, det = lock_target(generation)      # S3/S4/S6 锁定
-    gates = pre_connect_gates(REPO, target, dv_ext)         # S5 连接前
+    L.check_root_hold()  # S1
+    target, dv_ext, gen, det = lock_target(generation)  # S3/S4/S6 锁定
+    gates = pre_connect_gates(REPO, target, dv_ext)  # S5 连接前
     # 写库前：连接主库读取 22 个 live DDL + 候选渲染 DWD → 规范化冻结为计划（sidecar）；plan_sha 入 manifest 并由 verify 强校验
     import mysql.connector
+
     cfg = L.cfg_read()
     if connect is None:
+
         def connect():
-            return mysql.connector.connect(host=cfg["DORIS_HOST"], port=int(cfg["DORIS_QUERY_PORT"]),
-                                           user="root", password=cfg.get("DORIS_ROOT_PASSWORD", ""),
-                                           connection_timeout=20)
+            return mysql.connector.connect(
+                host=cfg["DORIS_HOST"],
+                port=int(cfg["DORIS_QUERY_PORT"]),
+                user="root",
+                password=cfg.get("DORIS_ROOT_PASSWORD", ""),
+                connection_timeout=20,
+            )
+
     conn = connect()
     cur = conn.cursor()
     # 连接后再核一次：目标名未被任何库占用为非候选用途（SHOW DATABASES 中若存在，须是本 target 且可重入）
@@ -270,8 +317,16 @@ def run(generation: str = "primary", *, rounds: int = 1, fail_at: int | None = N
     sidecar_dir = revision_root / "ddl_sidecar"
     sidecar_dir.mkdir(parents=True, exist_ok=True)
     sidecar_path = sidecar_dir / f"ddl_plan_{dv_ext[:12]}.json"
-    sidecar_doc = {"kind": "dv02_candidate_ddl_plan", "dv_ext": dv_ext, "target": target, "plan_sha256": plan["plan_sha256"],
-                   "norm_rule": plan["norm_rule"], "tables": {t: {"sha256": e["sha256"], "source": e["source"], "ddl": e["ddl"]} for t, e in plan["tables"].items()}}
+    sidecar_doc = {
+        "kind": "dv02_candidate_ddl_plan",
+        "dv_ext": dv_ext,
+        "target": target,
+        "plan_sha256": plan["plan_sha256"],
+        "norm_rule": plan["norm_rule"],
+        "tables": {
+            t: {"sha256": e["sha256"], "source": e["source"], "ddl": e["ddl"]} for t, e in plan["tables"].items()
+        },
+    }
     sidecar_path.write_text(json.dumps(sidecar_doc, ensure_ascii=False, indent=1), encoding="utf-8")
     sidecar_sha = X._sha_file(sidecar_path)
     db_res = ensure_candidate_db(cur, target, plan)
@@ -284,17 +339,34 @@ def run(generation: str = "primary", *, rounds: int = 1, fail_at: int | None = N
     chunks_dir = run_dir / "chunks"
     chunks_dir.mkdir(parents=True, exist_ok=True)
     # S9：装载（database=target）
-    conn = mysql.connector.connect(host=cfg["DORIS_HOST"], port=int(cfg["DORIS_QUERY_PORT"]),
-                                   user="root", password=cfg.get("DORIS_ROOT_PASSWORD", ""),
-                                   database=target, connection_timeout=20)
+    conn = mysql.connector.connect(
+        host=cfg["DORIS_HOST"],
+        port=int(cfg["DORIS_QUERY_PORT"]),
+        user="root",
+        password=cfg.get("DORIS_ROOT_PASSWORD", ""),
+        database=target,
+        connection_timeout=20,
+    )
     cur = conn.cursor()
-    manifest = {"batch_id": batch, "run_id": run_id, "round": 0, "generated_at": L.now_iso(),
-                "db": target, "data_version": dv_ext, "physical_generation_id": gen,
-                "raw_snapshot_hash": det["inputs"]["raw_snapshot_hash"],
-                "identity_inputs": det["inputs"],
-                "implementation_inputs": X.implementation_actual_sha(),
-                "ddl_plan_sha256": plan["plan_sha256"], "ddl_sidecar": {"path": str(sidecar_path), "sha256": sidecar_sha}, "pre_connect_gates": gates, "db_setup": db_res,
-                "tables": {}, "events": [], "interrupted": None}
+    manifest = {
+        "batch_id": batch,
+        "run_id": run_id,
+        "round": 0,
+        "generated_at": L.now_iso(),
+        "db": target,
+        "data_version": dv_ext,
+        "physical_generation_id": gen,
+        "raw_snapshot_hash": det["inputs"]["raw_snapshot_hash"],
+        "identity_inputs": det["inputs"],
+        "implementation_inputs": X.implementation_actual_sha(),
+        "ddl_plan_sha256": plan["plan_sha256"],
+        "ddl_sidecar": {"path": str(sidecar_path), "sha256": sidecar_sha},
+        "pre_connect_gates": gates,
+        "db_setup": db_res,
+        "tables": {},
+        "events": [],
+        "interrupted": None,
+    }
     total_rows = 0
     n_events = 0
     try:
@@ -305,10 +377,17 @@ def run(generation: str = "primary", *, rounds: int = 1, fail_at: int | None = N
                 file_hash = L.sha_file(src)
                 with open(src, encoding="utf-8-sig", newline="") as f:
                     import csv as _csv
+
                     total = sum(1 for _ in _csv.reader(f)) - 1
-                t_entry = manifest["tables"].setdefault(table, {
-                    "source_file": f"big_data/{fname}", "source_file_sha256": file_hash,
-                    "source_logical_rows": total, "chunks": []})
+                t_entry = manifest["tables"].setdefault(
+                    table,
+                    {
+                        "source_file": f"big_data/{fname}",
+                        "source_file_sha256": file_hash,
+                        "source_logical_rows": total,
+                        "chunks": [],
+                    },
+                )
                 start = 0
                 ci = 0
                 while start < total:
@@ -319,9 +398,13 @@ def run(generation: str = "primary", *, rounds: int = 1, fail_at: int | None = N
                     label = f"{batch}_{dv_ext[:12]}_{table}_{ci:03d}_{chash[:16]}"
                     if fail_at is not None and n_events == fail_at:
                         manifest["interrupted"] = {"at_table": table, "at_chunk": ci, "at": L.now_iso()}
-                        manifest["events"].append({"table": table, "chunk": ci, "event": "injected_interrupt", "ok": False})
+                        manifest["events"].append(
+                            {"table": table, "chunk": ci, "event": "injected_interrupt", "ok": False}
+                        )
                         run_dir.joinpath("INTERRUPTED").write_text(L.now_iso(), encoding="utf-8")
-                        (run_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+                        (run_dir / "manifest.json").write_text(
+                            json.dumps(manifest, ensure_ascii=False, indent=1, default=str), encoding="utf-8"
+                        )
                         log(f"INJECTED INTERRUPT at {table}#{ci}")
                         return {"status": "interrupted", "run_dir": str(run_dir), "batch": batch, "run_id": run_id}
                     j = L.stream_load(table, csvp, label, cur, cfg, run_dir, db=target)
@@ -343,15 +426,37 @@ def run(generation: str = "primary", *, rounds: int = 1, fail_at: int | None = N
                             j["Status"] = "ROW_COUNT_MISMATCH"
                         elif int(j.get("NumberFilteredRows", 0)) != 0 or int(j.get("NumberUnselectedRows", 0)) != 0:
                             j["Status"] = "FILTERED_REJECTED_ROWS"
-                    manifest["tables"][table]["chunks"].append({"chunk_index": ci, "label": label, "rows_converted": nrows,
-                                                                 "chunk_sha256": chash, "response": j})
+                    manifest["tables"][table]["chunks"].append(
+                        {
+                            "chunk_index": ci,
+                            "label": label,
+                            "rows_converted": nrows,
+                            "chunk_sha256": chash,
+                            "response": j,
+                        }
+                    )
                     st_ok = j.get("Status") == "Success" or str(j.get("resolution", "")).startswith("skip_reload")
-                    manifest["events"].append({"table": table, "chunk": ci, "status": j.get("Status"),
-                                               "loaded": j.get("NumberLoadedRows"), "ok": bool(st_ok)})
+                    manifest["events"].append(
+                        {
+                            "table": table,
+                            "chunk": ci,
+                            "status": j.get("Status"),
+                            "loaded": j.get("NumberLoadedRows"),
+                            "ok": bool(st_ok),
+                        }
+                    )
                     if not st_ok:
                         manifest["interrupted"] = {"at_table": table, "at_chunk": ci, "status": j.get("Status")}
-                        (run_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
-                        return {"status": "load_failed", "run_dir": str(run_dir), "table": table, "chunk": ci, "resp": j}
+                        (run_dir / "manifest.json").write_text(
+                            json.dumps(manifest, ensure_ascii=False, indent=1, default=str), encoding="utf-8"
+                        )
+                        return {
+                            "status": "load_failed",
+                            "run_dir": str(run_dir),
+                            "table": table,
+                            "chunk": ci,
+                            "resp": j,
+                        }
                     total_rows += nrows if rnd == 1 else 0
                     ci += 1
                     start = end
@@ -362,10 +467,19 @@ def run(generation: str = "primary", *, rounds: int = 1, fail_at: int | None = N
         except Exception:
             pass
     # S10
-    (run_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    (run_dir / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=1, default=str), encoding="utf-8"
+    )
     (revision_root / "warehouse_runs" / batch / "latest_run_id.txt").write_text(run_id, encoding="utf-8")
-    return {"status": "ok", "batch": batch, "run_id": run_id, "db": target, "data_version": dv_ext,
-            "manifest": str(run_dir / "manifest.json"), "rows": total_rows}
+    return {
+        "status": "ok",
+        "batch": batch,
+        "run_id": run_id,
+        "db": target,
+        "data_version": dv_ext,
+        "manifest": str(run_dir / "manifest.json"),
+        "rows": total_rows,
+    }
 
 
 def main(argv=None) -> int:
