@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """commerce 通用规划策略 v2（M5-07 整改；所有权：services/commerce_planner_policy_v2.py，新文件）。
 
 授权：docs/implementation/runtime/M5-07_repair_v2_authorization.json
@@ -18,6 +17,7 @@
 
 边界：本模块不含任何 eval case id/问句/oracle；默认策略只声明，不代用户过滤参数。
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -41,8 +41,13 @@ TABLE_BEGIN = "<!-- METRIC_REGISTRY_TABLE_V2 BEGIN -->"
 TABLE_END = "<!-- METRIC_REGISTRY_TABLE_V2 END -->"
 _LINE_RE = re.compile(r"^- intent=([a-z_]+): (?:允许= ?(.+)|必须省略 metrics_monthly)$")
 # logistics ready 缺省完整核心统计集（canonical 名以 00 契约 METRICS_LOGISTICS 为准）
-LOGISTICS_CORE_METRICS = ("bad_review_rate_m16_d04", "rated_orders", "unrated_orders",
-                           "late_orders_full", "on_time_orders_full")
+LOGISTICS_CORE_METRICS = (
+    "bad_review_rate_m16_d04",
+    "rated_orders",
+    "unrated_orders",
+    "late_orders_full",
+    "on_time_orders_full",
+)
 SHA = hashlib.sha256
 
 
@@ -67,8 +72,7 @@ def parse_prompt_metric_table(text: str) -> dict[str, list[str]]:
     try:
         block = text.split(TABLE_BEGIN, 1)[1].split(TABLE_END, 1)[0]
     except IndexError:
-        raise CommerceRefused("PROMPT_TABLE_MISSING",
-                               "prompt v2 内嵌 per-intent 表标记缺失") from None
+        raise CommerceRefused("PROMPT_TABLE_MISSING", "prompt v2 内嵌 per-intent 表标记缺失") from None
     table: dict[str, list[str]] = {}
     seen: set[str] = set()
     for raw in block.strip().splitlines():
@@ -77,8 +81,7 @@ def parse_prompt_metric_table(text: str) -> dict[str, list[str]]:
             continue
         m = _LINE_RE.match(line)
         if not m:
-            raise CommerceRefused("PROMPT_TABLE_MALFORMED",
-                                   f"无法解析内嵌表行: {line[:80]}")
+            raise CommerceRefused("PROMPT_TABLE_MALFORMED", f"无法解析内嵌表行: {line[:80]}")
         intent, aliases = m.group(1), m.group(2)
         if intent in seen:
             raise CommerceRefused("PROMPT_TABLE_DUP", f"intent 重复行: {intent}")
@@ -86,8 +89,7 @@ def parse_prompt_metric_table(text: str) -> dict[str, list[str]]:
         table[intent] = []
         if aliases is not None:
             if not aliases.strip():
-                raise CommerceRefused("PROMPT_TABLE_MALFORMED",
-                                       f"允许行缺别名: {intent}")
+                raise CommerceRefused("PROMPT_TABLE_MALFORMED", f"允许行缺别名: {intent}")
             table[intent] = sorted(x.strip() for x in aliases.split(",") if x.strip())
     if not table:
         raise CommerceRefused("PROMPT_TABLE_EMPTY", "内嵌 per-intent 表为空")
@@ -104,16 +106,19 @@ def verify_prompt_registry_consistency() -> dict:
         problems.append(f"intent 集不一致: prompt={sorted(embedded)} registry={sorted(actual)}")
     for intent in sorted(set(embedded) & set(actual)):
         if set(embedded[intent]) != set(actual[intent]):
-            problems.append(f"{intent}: prompt={sorted(embedded[intent])} "
-                             f"registry={sorted(actual[intent])}")
+            problems.append(f"{intent}: prompt={sorted(embedded[intent])} registry={sorted(actual[intent])}")
     if problems:
-        raise CommerceRefused("PROMPT_REGISTRY_MISMATCH",
-                               "内嵌 per-intent 表与实际注册映射不一致（fail-closed）："
-                               + "；".join(problems)[:400])
-    return {"ok": True, "prompt_rel": PROMPT_V2_REL,
-             "prompt_sha256": _sha_file(PROMPT_V2_PATH),
-             "embedded_table": {k: list(v) for k, v in sorted(embedded.items())},
-             "actual_table": {k: list(v) for k, v in sorted(actual.items())}}
+        raise CommerceRefused(
+            "PROMPT_REGISTRY_MISMATCH",
+            "内嵌 per-intent 表与实际注册映射不一致（fail-closed）：" + "；".join(problems)[:400],
+        )
+    return {
+        "ok": True,
+        "prompt_rel": PROMPT_V2_REL,
+        "prompt_sha256": _sha_file(PROMPT_V2_PATH),
+        "embedded_table": {k: list(v) for k, v in sorted(embedded.items())},
+        "actual_table": {k: list(v) for k, v in sorted(actual.items())},
+    }
 
 
 def verify_logistics_core_metrics() -> dict:
@@ -121,20 +126,20 @@ def verify_logistics_core_metrics() -> dict:
     wl = set(cc.METRICS_LOGISTICS)
     unknown = sorted(set(LOGISTICS_CORE_METRICS) - wl)
     if unknown:
-        raise CommerceRefused("POLICY_CORE_METRICS_INVALID",
-                               f"核心统计集含白名单外名字: {unknown}")
-    return {"ok": True, "core_metrics": list(LOGISTICS_CORE_METRICS),
-             "whitelist": sorted(wl)}
+        raise CommerceRefused("POLICY_CORE_METRICS_INVALID", f"核心统计集含白名单外名字: {unknown}")
+    return {"ok": True, "core_metrics": list(LOGISTICS_CORE_METRICS), "whitelist": sorted(wl)}
 
 
 def policy_metadata() -> dict:
     """当次策略自检（两项核验都通过才返回；任何失败抛 CommerceRefused）。"""
     reg = verify_prompt_registry_consistency()
     core = verify_logistics_core_metrics()
-    return {"policy_id": POLICY_ID, "prompt_registry_check": reg,
-             "logistics_core_check": core,
-             "default_compare_groups": {"group_a": {"logistics": "late"},
-                                          "group_b": {"logistics": "on_time"}}}
+    return {
+        "policy_id": POLICY_ID,
+        "prompt_registry_check": reg,
+        "logistics_core_check": core,
+        "default_compare_groups": {"group_a": {"logistics": "late"}, "group_b": {"logistics": "on_time"}},
+    }
 
 
 def build_v2_planner(*, model=None, knowledge=None):
@@ -144,6 +149,7 @@ def build_v2_planner(*, model=None, knowledge=None):
     .policy_v2 元数据（自检结果；含 prompt SHA），供 runner/报告留痕。"""
     meta = policy_metadata()
     from agent.commerce.planner import CommercePlanner
+
     planner = CommercePlanner(model=model, knowledge=knowledge, prompt_path=PROMPT_V2_PATH)
     planner.policy_v2 = meta
     return planner
@@ -151,6 +157,9 @@ def build_v2_planner(*, model=None, knowledge=None):
 
 def source_fingerprint() -> dict:
     """本模块自身指纹与策略标识（供冻结索引引用；不静态嵌入他源 SHA）。"""
-    return {"policy_id": POLICY_ID, "module": "services/commerce_planner_policy_v2.py",
-             "sha256": _sha_file(Path(__file__)),
-             "prompt_v2_sha256": _sha_file(PROMPT_V2_PATH)}
+    return {
+        "policy_id": POLICY_ID,
+        "module": "services/commerce_planner_policy_v2.py",
+        "sha256": _sha_file(Path(__file__)),
+        "prompt_v2_sha256": _sha_file(PROMPT_V2_PATH),
+    }

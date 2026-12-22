@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M4 自有 corpus/index 发布状态（03/04/05 读者协议 + operator 写侧；不动 D6 release）。
 
 v2（M4-04 所有权升级；v1 原字节已归档 docs/implementation/M4-04/superseded_M4-03/ 并逐件校 SHA）：
@@ -18,6 +17,7 @@ v2（M4-04 所有权升级；v1 原字节已归档 docs/implementation/M4-04/sup
 状态目录独立：knowledge/generated/m4/release/（M4 自有失效域，与 D6 gate 无共享文件）。
 release_seq 单调永不复用；回滚发新 seq tombstone（ABA 防线）。
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -32,10 +32,18 @@ RELEASE_DIR = REPO / "knowledge/generated/m4/release"
 
 KINDS = ("corpus", "index")
 _FILES = {
-    "corpus": {"gate": "corpus_gate.json", "pointer": "corpus_pointer.json",
-                "journal": "corpus_journal.json", "archive_prefix": "corpus"},
-    "index": {"gate": "index_gate.json", "pointer": "index_pointer.json",
-               "journal": "index_journal.json", "archive_prefix": "index"},
+    "corpus": {
+        "gate": "corpus_gate.json",
+        "pointer": "corpus_pointer.json",
+        "journal": "corpus_journal.json",
+        "archive_prefix": "corpus",
+    },
+    "index": {
+        "gate": "index_gate.json",
+        "pointer": "index_pointer.json",
+        "journal": "index_journal.json",
+        "archive_prefix": "index",
+    },
 }
 POINTER_VERSION = "m4-release-pointer-v1"
 # 03 已发布的 corpus pointer 使用 m4-corpus-pointer-v1（读侧兼容，两种版本串均合法）
@@ -59,14 +67,12 @@ def _now_iso() -> str:
 
 
 def _sha_obj(obj) -> str:
-    return hashlib.sha256(json.dumps(obj, ensure_ascii=False, sort_keys=True,
-                                     default=str).encode("utf-8")).hexdigest()
+    return hashlib.sha256(json.dumps(obj, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")).hexdigest()
 
 
 def canonical_content_sha256(obj) -> str:
     """与 scripts/data_collection/m4_corpus_common.canonical_json 完全一致的规范序列化 hash。"""
-    body = json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
-                      default=str).encode("utf-8")
+    body = json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
     return hashlib.sha256(body).hexdigest()
 
 
@@ -126,10 +132,10 @@ def verify_archived_manifest(pointer: dict, release_dir: Path, kind: str = "corp
     if not arch_p.exists():
         raise ReleaseRefused("ARCHIVE_MANIFEST_MISSING", name)
     import hashlib
+
     got = hashlib.sha256(arch_p.read_bytes()).hexdigest()
     if got != sha_p:
-        raise ReleaseRefused("ARCHIVE_MANIFEST_DRIFT",
-                             f"archived_sha={got[:12]}… pointer={sha_p[:12]}…")
+        raise ReleaseRefused("ARCHIVE_MANIFEST_DRIFT", f"archived_sha={got[:12]}… pointer={sha_p[:12]}…")
     archived = _read_json(arch_p)
     identity = archived.get("identity")
     if not isinstance(identity, dict):
@@ -137,23 +143,31 @@ def verify_archived_manifest(pointer: dict, release_dir: Path, kind: str = "corp
     recomputed = canonical_content_sha256(identity)
     if kind == "corpus":
         if archived.get("corpus_version") != cv_p:
-            raise ReleaseRefused("M4_CORPUS_VERSION_DRIFT",
-                                 f"archived={str(archived.get('corpus_version'))[:12]}… "
-                                 f"pointer={cv_p[:12]}…")
+            raise ReleaseRefused(
+                "M4_CORPUS_VERSION_DRIFT", f"archived={str(archived.get('corpus_version'))[:12]}… pointer={cv_p[:12]}…"
+            )
         if recomputed != cv_p:
-            raise ReleaseRefused("ARCHIVE_IDENTITY_HASH_MISMATCH",
-                                 f"identity_sha={recomputed[:12]}… corpus_version={cv_p[:12]}…")
+            raise ReleaseRefused(
+                "ARCHIVE_IDENTITY_HASH_MISMATCH", f"identity_sha={recomputed[:12]}… corpus_version={cv_p[:12]}…"
+            )
     else:
         # index manifest：identity 内容 hash == index_version；identity 内 corpus_version == pointer
         if archived.get("index_version") != name_ver or recomputed != name_ver:
-            raise ReleaseRefused("ARCHIVE_IDENTITY_HASH_MISMATCH",
-                                 f"identity_sha={recomputed[:12]}… index_version={name_ver[:12]}…")
+            raise ReleaseRefused(
+                "ARCHIVE_IDENTITY_HASH_MISMATCH", f"identity_sha={recomputed[:12]}… index_version={name_ver[:12]}…"
+            )
         if identity.get("corpus_version") != cv_p:
-            raise ReleaseRefused("M4_CORPUS_VERSION_DRIFT",
-                                 f"index_identity.corpus_version="
-                                 f"{str(identity.get('corpus_version'))[:12]}… pointer={cv_p[:12]}…")
-    return {"archive_path": str(arch_p), "archive_sha256": got, "corpus_version": cv_p,
-             "version": name_ver, "identity_keys": sorted(identity.keys())}
+            raise ReleaseRefused(
+                "M4_CORPUS_VERSION_DRIFT",
+                f"index_identity.corpus_version={str(identity.get('corpus_version'))[:12]}… pointer={cv_p[:12]}…",
+            )
+    return {
+        "archive_path": str(arch_p),
+        "archive_sha256": got,
+        "corpus_version": cv_p,
+        "version": name_ver,
+        "identity_keys": sorted(identity.keys()),
+    }
 
 
 # ---------------------------------------------------------------- 读侧（读者协议）
@@ -178,25 +192,31 @@ def read_release_state(kind: str = "corpus", release_dir: Path | None = None) ->
     # NB03：gate 显式绑定 corpus_version 时必须与 pointer 一致（03 旧 gate 无此字段 → 经归档链自证）
     gcv = gate.get("bound_corpus_version")
     if gcv is not None and gcv != pointer.get("corpus_version"):
-        raise ReleaseRefused("M4_MIXED_STATE",
-                             f"gate.bound_corpus_version={str(gcv)[:12]}… "
-                             f"pointer.corpus_version={str(pointer.get('corpus_version'))[:12]}…")
+        raise ReleaseRefused(
+            "M4_MIXED_STATE",
+            f"gate.bound_corpus_version={str(gcv)[:12]}… "
+            f"pointer.corpus_version={str(pointer.get('corpus_version'))[:12]}…",
+        )
     # 绑定互核：半旧半新（gate 与 pointer 不同步）→ 拒
     if gate.get("gate_state") == "open":
         if gate.get("bound_release_seq") != seq_p:
-            raise ReleaseRefused("M4_MIXED_STATE",
-                                 f"gate.bound_release_seq={gate.get('bound_release_seq')} "
-                                 f"pointer.release_seq={seq_p}")
+            raise ReleaseRefused(
+                "M4_MIXED_STATE", f"gate.bound_release_seq={gate.get('bound_release_seq')} pointer.release_seq={seq_p}"
+            )
         if gate.get("bound_manifest_sha256") != pointer.get("manifest_sha256"):
             raise ReleaseRefused("M4_MIXED_STATE", "gate.bound_manifest != pointer.manifest_sha256")
         if gate.get("d6_data_version") != pointer.get("d6_data_version"):
             raise ReleaseRefused("M4_MIXED_STATE", "gate.d6_dv != pointer.d6_dv")
     # NB02/NB03：归档 manifest 字节级自证（pointer 单点漂移必拒）
     verify_archived_manifest(pointer, rd, kind)
-    return {"release_dir": str(rd), "kind": kind, "gate": gate, "journal": journal,
-            "pointer": pointer,
-            "sha": {fs["gate"]: _sha_obj(gate), fs["journal"]: _sha_obj(journal),
-                    fs["pointer"]: _sha_obj(pointer)}}
+    return {
+        "release_dir": str(rd),
+        "kind": kind,
+        "gate": gate,
+        "journal": journal,
+        "pointer": pointer,
+        "sha": {fs["gate"]: _sha_obj(gate), fs["journal"]: _sha_obj(journal), fs["pointer"]: _sha_obj(pointer)},
+    }
 
 
 # ---- 兼容 API（03 既有调用面；corpus 语义不变，仅增强归档自证） ----
@@ -210,29 +230,32 @@ def read_corpus_state(release_dir: Path | None = None) -> dict:
 
 def corpus_snapshot(release_dir: Path | None = None) -> dict:
     st = read_corpus_state(release_dir)
-    return {"gate_sha256": st["sha"]["corpus_gate.json"],
-            "journal_sha256": st["sha"]["corpus_journal.json"],
-            "pointer_sha256": st["sha"]["corpus_pointer.json"],
-            "release_seq": st["pointer"]["release_seq"],
-            "corpus_version": st["pointer"].get("corpus_version"),
-            "d6_data_version": st["pointer"].get("d6_data_version")}
+    return {
+        "gate_sha256": st["sha"]["corpus_gate.json"],
+        "journal_sha256": st["sha"]["corpus_journal.json"],
+        "pointer_sha256": st["sha"]["corpus_pointer.json"],
+        "release_seq": st["pointer"]["release_seq"],
+        "corpus_version": st["pointer"].get("corpus_version"),
+        "d6_data_version": st["pointer"].get("d6_data_version"),
+    }
 
 
 def index_snapshot(release_dir: Path | None = None) -> dict:
     st = read_release_state("index", release_dir)
     fs = _FILES["index"]
-    return {"gate_sha256": st["sha"][fs["gate"]],
-            "journal_sha256": st["sha"][fs["journal"]],
-            "pointer_sha256": st["sha"][fs["pointer"]],
-            "release_seq": st["pointer"]["release_seq"],
-            "index_version": st["pointer"].get("index_version"),
-            "corpus_version": st["pointer"].get("corpus_version"),
-            "binding_sha256": st["pointer"].get("binding_sha256"),
-            "d6_data_version": st["pointer"].get("d6_data_version")}
+    return {
+        "gate_sha256": st["sha"][fs["gate"]],
+        "journal_sha256": st["sha"][fs["journal"]],
+        "pointer_sha256": st["sha"][fs["pointer"]],
+        "release_seq": st["pointer"]["release_seq"],
+        "index_version": st["pointer"].get("index_version"),
+        "corpus_version": st["pointer"].get("corpus_version"),
+        "binding_sha256": st["pointer"].get("binding_sha256"),
+        "d6_data_version": st["pointer"].get("d6_data_version"),
+    }
 
 
-def assert_corpus_readable(release_dir: Path | None = None,
-                           d6_snapshot: dict | None = None) -> dict:
+def assert_corpus_readable(release_dir: Path | None = None, d6_snapshot: dict | None = None) -> dict:
     """读者入口：gate=open ∧ journal=released ∧ 绑定互核 ∧ 归档自证 ∧ D6 可查询一致。
 
     d6_snapshot=None 时实时取 D6 断言（import doris_client.assert_queryable）；
@@ -248,27 +271,27 @@ def assert_corpus_readable(release_dir: Path | None = None,
         raise ReleaseRefused("POINTER_TOMBSTONE", f"seq={pointer.get('release_seq')}")
     if d6_snapshot is None:
         import sys
+
         sys.path.insert(0, str(REPO / "services"))
         from doris_client import assert_queryable  # noqa: E402
+
         snap = assert_queryable()
-        d6_snapshot = {"active_data_version": snap.active_data_version,
-                       "physical_db": snap.physical_db}
+        d6_snapshot = {"active_data_version": snap.active_data_version, "physical_db": snap.physical_db}
     if pointer.get("d6_data_version") != d6_snapshot.get("active_data_version"):
-        raise ReleaseRefused("D6_DV_MISMATCH",
-                             f"pointer={pointer.get('d6_data_version')} "
-                             f"d6={d6_snapshot.get('active_data_version')}")
+        raise ReleaseRefused(
+            "D6_DV_MISMATCH", f"pointer={pointer.get('d6_data_version')} d6={d6_snapshot.get('active_data_version')}"
+        )
     if pointer.get("d6_physical_db") != d6_snapshot.get("physical_db"):
-        raise ReleaseRefused("D6_DB_MISMATCH",
-                             f"pointer={pointer.get('d6_physical_db')} "
-                             f"d6={d6_snapshot.get('physical_db')}")
+        raise ReleaseRefused(
+            "D6_DB_MISMATCH", f"pointer={pointer.get('d6_physical_db')} d6={d6_snapshot.get('physical_db')}"
+        )
     out = corpus_snapshot(release_dir)
     out["manifest_sha256"] = pointer.get("manifest_sha256")
     out["expected_counts"] = pointer.get("expected_counts")
     return out
 
 
-def assert_index_readable(release_dir: Path | None = None,
-                          d6_snapshot: dict | None = None) -> dict:
+def assert_index_readable(release_dir: Path | None = None, d6_snapshot: dict | None = None) -> dict:
     """index 读者入口（04/05）：gate=open ∧ journal=released ∧ 绑定互核 ∧ 归档自证 ∧ D6 一致。"""
     st = read_release_state("index", release_dir)
     gate, journal, pointer = st["gate"], st["journal"], st["pointer"]
@@ -280,19 +303,20 @@ def assert_index_readable(release_dir: Path | None = None,
         raise ReleaseRefused("POINTER_TOMBSTONE", f"seq={pointer.get('release_seq')}")
     if d6_snapshot is None:
         import sys
+
         sys.path.insert(0, str(REPO / "services"))
         from doris_client import assert_queryable  # noqa: E402
+
         snap = assert_queryable()
-        d6_snapshot = {"active_data_version": snap.active_data_version,
-                       "physical_db": snap.physical_db}
+        d6_snapshot = {"active_data_version": snap.active_data_version, "physical_db": snap.physical_db}
     if pointer.get("d6_data_version") != d6_snapshot.get("active_data_version"):
-        raise ReleaseRefused("D6_DV_MISMATCH",
-                             f"pointer={pointer.get('d6_data_version')} "
-                             f"d6={d6_snapshot.get('active_data_version')}")
+        raise ReleaseRefused(
+            "D6_DV_MISMATCH", f"pointer={pointer.get('d6_data_version')} d6={d6_snapshot.get('active_data_version')}"
+        )
     if pointer.get("d6_physical_db") != d6_snapshot.get("physical_db"):
-        raise ReleaseRefused("D6_DB_MISMATCH",
-                             f"pointer={pointer.get('d6_physical_db')} "
-                             f"d6={d6_snapshot.get('physical_db')}")
+        raise ReleaseRefused(
+            "D6_DB_MISMATCH", f"pointer={pointer.get('d6_physical_db')} d6={d6_snapshot.get('physical_db')}"
+        )
     out = index_snapshot(release_dir)
     out["manifest_sha256"] = pointer.get("manifest_sha256")
     out["expected_counts"] = pointer.get("expected_counts")
@@ -303,30 +327,47 @@ def before_after_drift(before: dict, after: dict) -> None:
     """查询前后发布态必须全等；否则抛 ReleaseRefused（结果丢弃语义由调用方执行）。"""
     for k in ("gate_sha256", "journal_sha256", "pointer_sha256", "release_seq"):
         if before.get(k) != after.get(k):
-            raise ReleaseRefused("M4_STATE_DRIFT",
-                                 f"{k}: {before.get(k)} != {after.get(k)}")
+            raise ReleaseRefused("M4_STATE_DRIFT", f"{k}: {before.get(k)} != {after.get(k)}")
 
 
 # ---------------------------------------------------------------- 写侧（operator 专用）
 
 
-def gate_write(state: str, *, reason: str, release_dir: Path | None = None,
-               kind: str = "corpus", bound_release_seq=None, bound_manifest_sha256=None,
-               bound_corpus_version=None, d6_data_version=None) -> dict:
+def gate_write(
+    state: str,
+    *,
+    reason: str,
+    release_dir: Path | None = None,
+    kind: str = "corpus",
+    bound_release_seq=None,
+    bound_manifest_sha256=None,
+    bound_corpus_version=None,
+    d6_data_version=None,
+) -> dict:
     if state not in ("open", "closed"):
         raise ReleaseRefused("GATE_STATE_INVALID", state)
-    gate = {"gate_state": state, "bound_release_seq": bound_release_seq,
-            "bound_manifest_sha256": bound_manifest_sha256,
-            "bound_corpus_version": bound_corpus_version,
-            "d6_data_version": d6_data_version, "reason": reason,
-            "updated_at": _now_iso()}
+    gate = {
+        "gate_state": state,
+        "bound_release_seq": bound_release_seq,
+        "bound_manifest_sha256": bound_manifest_sha256,
+        "bound_corpus_version": bound_corpus_version,
+        "d6_data_version": d6_data_version,
+        "reason": reason,
+        "updated_at": _now_iso(),
+    }
     rd = Path(release_dir) if release_dir else RELEASE_DIR
     atomic_write_json(rd / _files_of(kind)["gate"], gate)
     return gate
 
 
-def journal_write(state: str, *, release_dir: Path | None = None, kind: str = "corpus",
-                  steps: list | None = None, extra: dict | None = None) -> dict:
+def journal_write(
+    state: str,
+    *,
+    release_dir: Path | None = None,
+    kind: str = "corpus",
+    steps: list | None = None,
+    extra: dict | None = None,
+) -> dict:
     if state not in ("idle", "switching", "released", "rolled_back", "failed"):
         raise ReleaseRefused("JOURNAL_STATE_INVALID", state)
     fs = _files_of(kind)
@@ -338,32 +379,53 @@ def journal_write(state: str, *, release_dir: Path | None = None, kind: str = "c
             prev = json.loads(jp.read_text(encoding="utf-8"))
         except Exception:
             prev = {}
-    jr = {"state": state, "started_at": prev.get("started_at") or _now_iso(),
-          "updated_at": _now_iso(), "steps": steps if steps is not None else prev.get("steps", [])}
+    jr = {
+        "state": state,
+        "started_at": prev.get("started_at") or _now_iso(),
+        "updated_at": _now_iso(),
+        "steps": steps if steps is not None else prev.get("steps", []),
+    }
     if extra:
         jr.update(extra)
     atomic_write_json(jp, jr)
     return jr
 
 
-def pointer_write(*, release_seq: int, d6_data_version: str, d6_physical_db: str,
-                  manifest_sha256: str, expected_counts: dict, released_at: str,
-                  kind: str = "corpus", corpus_version: str | None = None,
-                  index_version: str | None = None, binding_sha256: str | None = None,
-                  tombstone: bool = False, release_dir: Path | None = None) -> dict:
+def pointer_write(
+    *,
+    release_seq: int,
+    d6_data_version: str,
+    d6_physical_db: str,
+    manifest_sha256: str,
+    expected_counts: dict,
+    released_at: str,
+    kind: str = "corpus",
+    corpus_version: str | None = None,
+    index_version: str | None = None,
+    binding_sha256: str | None = None,
+    tombstone: bool = False,
+    release_dir: Path | None = None,
+) -> dict:
     if not isinstance(release_seq, int) or release_seq < 1:
         raise ReleaseRefused("POINTER_SEQ_INVALID", str(release_seq))
     cv = corpus_version or index_version
     if not cv or not _HEX64_RE.match(cv):
         raise ReleaseRefused("POINTER_CONTENT_VERSION_INVALID", str(cv)[:12] + "…")
-    pointer = {"pointer_version": POINTER_VERSION, "release_seq": release_seq,
-               "kind": kind, "state": "empty" if tombstone else "released",
-               "corpus_version": cv if kind == "corpus" else corpus_version,
-               "index_version": index_version if kind == "index" else None,
-               "binding_sha256": binding_sha256 if kind == "index" else None,
-               "d6_data_version": d6_data_version, "d6_physical_db": d6_physical_db,
-               "manifest_sha256": manifest_sha256, "expected_counts": expected_counts,
-               "released_at": released_at, "journal": _files_of(kind)["journal"]}
+    pointer = {
+        "pointer_version": POINTER_VERSION,
+        "release_seq": release_seq,
+        "kind": kind,
+        "state": "empty" if tombstone else "released",
+        "corpus_version": cv if kind == "corpus" else corpus_version,
+        "index_version": index_version if kind == "index" else None,
+        "binding_sha256": binding_sha256 if kind == "index" else None,
+        "d6_data_version": d6_data_version,
+        "d6_physical_db": d6_physical_db,
+        "manifest_sha256": manifest_sha256,
+        "expected_counts": expected_counts,
+        "released_at": released_at,
+        "journal": _files_of(kind)["journal"],
+    }
     rd = Path(release_dir) if release_dir else RELEASE_DIR
     atomic_write_json(rd / _files_of(kind)["pointer"], pointer)
     return pointer
@@ -383,9 +445,7 @@ def read_pointer_seq(kind: str = "corpus", release_dir: Path | None = None) -> i
     return seq
 
 
-def enforce_seq_monotonic(new_seq: int, release_dir: Path | None = None,
-                          kind: str = "corpus") -> None:
+def enforce_seq_monotonic(new_seq: int, release_dir: Path | None = None, kind: str = "corpus") -> None:
     cur = read_pointer_seq(kind, release_dir)
     if new_seq <= cur:
-        raise ReleaseRefused("SEQ_NOT_MONOTONIC",
-                             f"new={new_seq} current={cur}（发布序号单调增加，世代/seq 不复用）")
+        raise ReleaseRefused("SEQ_NOT_MONOTONIC", f"new={new_seq} current={cur}（发布序号单调增加，世代/seq 不复用）")

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """commerce_knowledge_ragflow_adapter_v3 — RAGFlow SDK port for the commerce-kb-514-v2 candidate (M6-B4 R2, actual8).
 
 Where it sits (what stays authoritative):
@@ -32,6 +31,7 @@ Where it sits (what stays authoritative):
   * Real remote, embedding, retrieval and publication are NOT verified here (remote = 0 this round).  No pointer,
     released flag or B3 review binding is written; Reviews stay on the separate B3 index.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -41,7 +41,7 @@ import importlib.util
 import json
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -49,10 +49,10 @@ for _p in (str(REPO), str(REPO / "services")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import commerce_knowledge_release as legacy  # default client factory (make_client)  # noqa: E402
+import commerce_knowledge_release_v3 as pub  # signed publisher (validate_approval …)  # noqa: E402
+import commerce_knowledge_v3 as v3  # signed reader (load_bundle_v2 …)  # noqa: E402
 from commerce_knowledge_release import KnowledgeReleaseError  # signed v1 wire helpers' error type  # noqa: E402
-import commerce_knowledge_release as legacy                    # default client factory (make_client)  # noqa: E402
-import commerce_knowledge_release_v3 as pub                    # signed publisher (validate_approval …)  # noqa: E402
-import commerce_knowledge_v3 as v3                             # signed reader (load_bundle_v2 …)  # noqa: E402
 
 try:  # optional dependencies: the module stays importable without them and sdk_status() reports what is missing
     import requests
@@ -68,8 +68,17 @@ ADAPTER_ROOT = "Temp/mc_root/M6_B4_R2_adapter_work"
 ISOLATED_ROOTS = (ADAPTER_ROOT, "Temp/mc_root/M6_B4_R2_fix2", "Temp/mc_root/M6_B4_R2_implementation")
 SIGNED_NAMESPACE = "knowledge/generated/commerce_kb_514"
 SCOPE_SCHEMA = "commerce-kb-v3-adapter-scope/1"
-SCOPE_KEYS = ("schema", "kb_version", "stage", "namespace", "dataset_name", "allow_remote_writes",
-              "allow_retrieval", "max_documents", "max_chunks")
+SCOPE_KEYS = (
+    "schema",
+    "kb_version",
+    "stage",
+    "namespace",
+    "dataset_name",
+    "allow_remote_writes",
+    "allow_retrieval",
+    "max_documents",
+    "max_chunks",
+)
 SCOPE_LIMITS = {"max_documents": (1, 1000), "max_chunks": (1, 5000)}
 DOWNLOAD_MAX_BYTES = 4 * 1024 * 1024
 
@@ -109,15 +118,19 @@ def _load_sdk():
 
 def sdk_status() -> dict:
     classes = _load_sdk()
-    return {"sdk_installed": classes is not None, "sdk_version": _SDK["version"], "error": _SDK["error"],
-            "requests_available": requests is not None,
-            "bounded_transport_available": TransportError is not None,
-            "default_client_factory": "commerce_knowledge_release.make_client (constructed only after scope/approval/bundle validation)",
-            "real_remote_verified": False}
+    return {
+        "sdk_installed": classes is not None,
+        "sdk_version": _SDK["version"],
+        "error": _SDK["error"],
+        "requests_available": requests is not None,
+        "bounded_transport_available": TransportError is not None,
+        "default_client_factory": "commerce_knowledge_release.make_client (constructed only after scope/approval/bundle validation)",
+        "real_remote_verified": False,
+    }
 
 
 def _utc_now():
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _mask(text) -> str:
@@ -141,6 +154,7 @@ def _get(obj, name):
 
 # ------------------------------------------------------------------ scope
 
+
 def chunk_record_total(chunks_by_entry) -> int:
     """Cardinality of the REAL slice records behind `chunks_by_entry`.
 
@@ -158,15 +172,18 @@ def chunk_record_total(chunks_by_entry) -> int:
         elif isinstance(value, (list, tuple)) and all(isinstance(v, dict) for v in value):
             total += len(value)
         else:
-            raise AdapterRefused("SCOPE_INVALID",
-                                 f"chunks_by_entry[{entry_id!r}] is neither a slice record nor a list of slice records")
+            raise AdapterRefused(
+                "SCOPE_INVALID", f"chunks_by_entry[{entry_id!r}] is neither a slice record nor a list of slice records"
+            )
     return total
 
 
 def validate_scope(scope, *, bundle, namespace_dir: Path, repo: Path, purpose: str = "publish") -> dict:
     """Refuse (AdapterRefused) any scope that is not exactly 'publish/retrieve THIS candidate into ITS OWN dataset'."""
     if not isinstance(scope, dict):
-        raise AdapterRefused("SCOPE_REQUIRED", "adapter scope (JSON object) is required before any client is constructed")
+        raise AdapterRefused(
+            "SCOPE_REQUIRED", "adapter scope (JSON object) is required before any client is constructed"
+        )
     missing = [k for k in SCOPE_KEYS if k not in scope]
     if missing:
         raise AdapterRefused("SCOPE_INVALID", f"scope missing keys {missing}")
@@ -184,8 +201,13 @@ def validate_scope(scope, *, bundle, namespace_dir: Path, repo: Path, purpose: s
     ns = ns if ns.is_absolute() else repo / ns
     if ns.resolve() != Path(namespace_dir).resolve():
         raise AdapterRefused("SCOPE_INVALID", "scope namespace differs from the namespace handed to the factory")
-    if ns.resolve() != (repo / SIGNED_NAMESPACE).resolve() and not any((repo / r).resolve() in ns.resolve().parents for r in ISOLATED_ROOTS):
-        raise AdapterRefused("SCOPE_INVALID", f"namespace must be the signed knowledge namespace or live under {' or '.join(ISOLATED_ROOTS)}/")
+    if ns.resolve() != (repo / SIGNED_NAMESPACE).resolve() and not any(
+        (repo / r).resolve() in ns.resolve().parents for r in ISOLATED_ROOTS
+    ):
+        raise AdapterRefused(
+            "SCOPE_INVALID",
+            f"namespace must be the signed knowledge namespace or live under {' or '.join(ISOLATED_ROOTS)}/",
+        )
     if scope["allow_remote_writes"] is not True and purpose == "publish":
         raise AdapterRefused("REMOTE_WRITES_NOT_GRANTED", "publishing requires allow_remote_writes=true in the scope")
     if not isinstance(scope["allow_remote_writes"], bool) or not isinstance(scope["allow_retrieval"], bool):
@@ -193,7 +215,9 @@ def validate_scope(scope, *, bundle, namespace_dir: Path, repo: Path, purpose: s
     if purpose == "retrieve" and not scope["allow_retrieval"]:
         raise AdapterRefused("RETRIEVAL_NOT_GRANTED", "allow_retrieval must be true for a reader port")
     if scope.get("allow_parse", False) is not False:
-        raise AdapterRefused("SCOPE_INVALID", "automatic parsing is not granted: chunks are added manually (no double chunks)")
+        raise AdapterRefused(
+            "SCOPE_INVALID", "automatic parsing is not granted: chunks are added manually (no double chunks)"
+        )
     entries = bundle.get("entries") or []
     chunk_total = chunk_record_total(bundle.get("chunks_by_entry"))
     for key, need in (("max_documents", len(entries)), ("max_chunks", chunk_total)):
@@ -243,8 +267,15 @@ def check_client_module_path(arg) -> Path:
     path = Path(arg)
     path = path if path.is_absolute() else REPO / path
     resolved = path.resolve()
-    if not any((REPO / r).resolve() in resolved.parents for r in ISOLATED_ROOTS) or resolved.suffix != ".py" or not resolved.is_file():
-        raise AdapterRefused("CLIENT_MODULE_PATH_FORBIDDEN", f"--client-module must be an existing .py under {' or '.join(ISOLATED_ROOTS)}/")
+    if (
+        not any((REPO / r).resolve() in resolved.parents for r in ISOLATED_ROOTS)
+        or resolved.suffix != ".py"
+        or not resolved.is_file()
+    ):
+        raise AdapterRefused(
+            "CLIENT_MODULE_PATH_FORBIDDEN",
+            f"--client-module must be an existing .py under {' or '.join(ISOLATED_ROOTS)}/",
+        )
     return resolved
 
 
@@ -256,7 +287,9 @@ def load_client_module(arg):
     if not arg:
         return legacy.make_client
     resolved = check_client_module_path(arg)
-    spec = importlib.util.spec_from_file_location("kb_v3_client_module_" + hashlib.sha256(str(resolved).encode()).hexdigest()[:8], resolved)
+    spec = importlib.util.spec_from_file_location(
+        "kb_v3_client_module_" + hashlib.sha256(str(resolved).encode()).hexdigest()[:8], resolved
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     factory = getattr(module, "make_client", None)
@@ -267,23 +300,32 @@ def load_client_module(arg):
 
 # ------------------------------------------------------------------ factories (refuse first, construct last)
 
+
 def _load_checked_bundle(approval, namespace_dir: Path, repo: Path):
     if not isinstance(approval, dict) or not approval.get("manifest_sha256"):
-        raise AdapterRefused("APPROVAL_REQUIRED", "an approval returned by commerce_knowledge_release_v3.load_approval is required")
+        raise AdapterRefused(
+            "APPROVAL_REQUIRED", "an approval returned by commerce_knowledge_release_v3.load_approval is required"
+        )
     namespace_dir = Path(namespace_dir)
     namespace_dir = namespace_dir if namespace_dir.is_absolute() else repo / namespace_dir
     try:
-        bundle = v3.load_bundle_v2(namespace_dir, kb_version=KB_VERSION, stage="candidate",
-                                   expected_manifest_sha256=approval["manifest_sha256"])
+        bundle = v3.load_bundle_v2(
+            namespace_dir,
+            kb_version=KB_VERSION,
+            stage="candidate",
+            expected_manifest_sha256=approval["manifest_sha256"],
+        )
     except v3.KnowledgeNotReady as ex:
         raise AdapterRefused("BUNDLE_NOT_READY", getattr(ex, "detail", str(ex))) from ex
-    prov_path = v3.bundle_paths(bundle["namespace_dir"], bundle["kb_version"], bundle["stage"])["dir"] / "provenance.json"
+    prov_path = (
+        v3.bundle_paths(bundle["namespace_dir"], bundle["kb_version"], bundle["stage"])["dir"] / "provenance.json"
+    )
     if not prov_path.exists():
         raise AdapterRefused("PROVENANCE_MISSING", str(prov_path))
     provenance = json.loads(prov_path.read_bytes().decode("utf-8"))
     if hashlib.sha256(v3.canon(provenance).encode("utf-8")).hexdigest() != bundle["manifest"].get("provenance_sha256"):
         raise AdapterRefused("PROVENANCE_SHA_MISMATCH", "provenance.json differs from the manifest fingerprint")
-    bundle["provenance"] = provenance          # validate_approval reads bundle["provenance"] (same shape as publish_candidate)
+    bundle["provenance"] = provenance  # validate_approval reads bundle["provenance"] (same shape as publish_candidate)
     return bundle
 
 
@@ -302,7 +344,7 @@ def _client_from(factory, label):
     return client
 
 
-def build_sdk_port(scope, approval, *, repo, namespace_dir, client_factory=None, now=None) -> "RAGFlowSDKPort":
+def build_sdk_port(scope, approval, *, repo, namespace_dir, client_factory=None, now=None) -> RAGFlowSDKPort:
     """Publisher port.  Every refusal below happens BEFORE `client_factory()` is called."""
     repo = Path(repo).resolve()
     clock = now or _utc_now
@@ -325,21 +367,27 @@ def binding_document_ids(bindings, dataset_id) -> list:
         if isinstance(value, dict):
             forms.add("object")
             if set(value) != {"dataset_id", "doc_id", "chunk_id"}:
-                raise v3.KnowledgeNotReady("BINDINGS_INVALID",
-                                           f"binding {entry_id!r} must carry exactly dataset_id/doc_id/chunk_id")
+                raise v3.KnowledgeNotReady(
+                    "BINDINGS_INVALID", f"binding {entry_id!r} must carry exactly dataset_id/doc_id/chunk_id"
+                )
             for key in ("dataset_id", "doc_id", "chunk_id"):
                 if not isinstance(value[key], str) or not value[key]:
-                    raise v3.KnowledgeNotReady("BINDINGS_INVALID", f"binding {entry_id!r}.{key} must be a non-empty string")
+                    raise v3.KnowledgeNotReady(
+                        "BINDINGS_INVALID", f"binding {entry_id!r}.{key} must be a non-empty string"
+                    )
             if value["dataset_id"] != dataset_id:
-                raise v3.KnowledgeNotReady("BINDINGS_DATASET_MISMATCH",
-                                           f"binding {entry_id!r} points at dataset {value['dataset_id']!r}, not {dataset_id!r}")
+                raise v3.KnowledgeNotReady(
+                    "BINDINGS_DATASET_MISMATCH",
+                    f"binding {entry_id!r} points at dataset {value['dataset_id']!r}, not {dataset_id!r}",
+                )
             docs.append(value["doc_id"])
         elif isinstance(value, str) and value:
             forms.add("string")
             docs.append(value)
         else:
-            raise v3.KnowledgeNotReady("BINDINGS_INVALID",
-                                       f"binding {entry_id!r} must be an identity object or a document id string")
+            raise v3.KnowledgeNotReady(
+                "BINDINGS_INVALID", f"binding {entry_id!r} must be an identity object or a document id string"
+            )
     if len(forms) > 1:
         raise v3.KnowledgeNotReady("BINDINGS_INVALID", "bindings mix identity objects and bare document ids")
     if len(set(docs)) != len(docs):
@@ -347,7 +395,7 @@ def binding_document_ids(bindings, dataset_id) -> list:
     return sorted(docs)
 
 
-def build_sdk_reader(scope, approval, *, repo, namespace_dir, client_factory=None, now=None) -> "RAGFlowReaderPort":
+def build_sdk_reader(scope, approval, *, repo, namespace_dir, client_factory=None, now=None) -> RAGFlowReaderPort:
     """Reader port for a bundle that already carries a dataset binding (released bundles).  Candidate bundles have no
     dataset_id → NOT_READY before any client construction; use `reader_port_from_bindings` for the bindings file the
     publisher wrote after a committed run."""
@@ -362,14 +410,19 @@ def build_sdk_reader(scope, approval, *, repo, namespace_dir, client_factory=Non
     return RAGFlowReaderPort(client, dataset_id=bundle["dataset_id"], document_ids=docs or None)
 
 
-def reader_port_from_bindings(client, bindings_payload, *, expected_kb_version=KB_VERSION, expected_manifest_sha256=None) -> "RAGFlowReaderPort":
+def reader_port_from_bindings(
+    client, bindings_payload, *, expected_kb_version=KB_VERSION, expected_manifest_sha256=None
+) -> RAGFlowReaderPort:
     """Build the reader port from the bindings file the v3 publisher wrote after a committed run
     ({"kb_version","manifest_sha256","dataset_id","bindings":{entry_id: {"dataset_id","doc_id","chunk_id"}}}).
     The publisher's identity objects are consumed as they are; see `binding_document_ids` for the accepted contract."""
     if not isinstance(bindings_payload, dict):
         raise v3.KnowledgeNotReady("BINDINGS_INVALID", "bindings payload must be an object")
     if bindings_payload.get("kb_version") != expected_kb_version:
-        raise v3.KnowledgeNotReady("BINDINGS_KB_MISMATCH", f"bindings kb_version {bindings_payload.get('kb_version')!r} != {expected_kb_version!r}")
+        raise v3.KnowledgeNotReady(
+            "BINDINGS_KB_MISMATCH",
+            f"bindings kb_version {bindings_payload.get('kb_version')!r} != {expected_kb_version!r}",
+        )
     if expected_manifest_sha256 and bindings_payload.get("manifest_sha256") != expected_manifest_sha256:
         raise v3.KnowledgeNotReady("BINDINGS_MANIFEST_MISMATCH", "bindings were written for another manifest")
     ds = bindings_payload.get("dataset_id")
@@ -396,7 +449,9 @@ def classify_transport_exception(ex, method: str):
         return getattr(ex, "code", None) or "TRANSPORT_ERROR", _mask(ex)
     if (requests is not None and isinstance(ex, requests.Timeout)) or (name == "TimeoutError" and mod == "builtins"):
         return ("UNKNOWN_OUTCOME" if mutation else "TIMEOUT"), f"requests.Timeout: {_mask(ex)}"
-    if (requests is not None and isinstance(ex, requests.ConnectionError)) or (name == "ConnectionError" and mod == "builtins"):
+    if (requests is not None and isinstance(ex, requests.ConnectionError)) or (
+        name == "ConnectionError" and mod == "builtins"
+    ):
         return ("UNKNOWN_OUTCOME" if mutation else "CONNECTION_REFUSED"), f"{name}: {_mask(ex)}"
     if name in _TIMEOUT_NAMES and mod.startswith("httpx"):
         return ("UNKNOWN_OUTCOME" if mutation else "TIMEOUT"), f"{name}: {_mask(ex)}"
@@ -406,6 +461,7 @@ def classify_transport_exception(ex, method: str):
 
 
 # ------------------------------------------------------------------ publisher port (signed wire through the SDK client)
+
 
 class RAGFlowSDKPort:
     """get/post/delete in the ragflow_sdk.RAGFlow call shape, executed by the injected client, with identity pinning,
@@ -438,7 +494,9 @@ class RAGFlowSDKPort:
         self._chunks: dict = {}
         self._max_documents = int(scope["max_documents"])
         self._max_chunks = int(scope["max_chunks"])
-        self._entry_by_doc_name = {pub.OWN_DOC_PREFIX + e["entry_id"] + ".txt": e for e in (bundle.get("entries") or [])}
+        self._entry_by_doc_name = {
+            pub.OWN_DOC_PREFIX + e["entry_id"] + ".txt": e for e in (bundle.get("entries") or [])
+        }
 
     # ---- call surface used by the signed helpers and by ragflow_sdk modules (Base.post/get pass positionally)
     def get(self, path, params=None, json=None):
@@ -460,7 +518,13 @@ class RAGFlowSDKPort:
 
     # ---- refusal bookkeeping
     def _refuse(self, method, path, code, detail, *, latch=False):
-        diag = {"method": method, "path": str(path), "code": code, "detail": detail, "at": self._clock().isoformat(timespec="seconds")}
+        diag = {
+            "method": method,
+            "path": str(path),
+            "code": code,
+            "detail": detail,
+            "at": self._clock().isoformat(timespec="seconds"),
+        }
         self.last_diagnostics = diag
         self.refusals.append(diag)
         if latch:
@@ -471,8 +535,12 @@ class RAGFlowSDKPort:
         """A pinned id is a CONSTRAINT, never a grant: it can only refuse a foreign URI, it never turns a foreign URI
         into an owned dataset (that is `_require_owned`, and only for a proven target)."""
         if self.dataset_id is not None and ds_id != self.dataset_id:
-            raise self._refuse(method, path, "DATASET_IDENTITY_MISMATCH",
-                               f"port is pinned to dataset {self.dataset_id!r}; {ds_id!r} is a different dataset")
+            raise self._refuse(
+                method,
+                path,
+                "DATASET_IDENTITY_MISMATCH",
+                f"port is pinned to dataset {self.dataset_id!r}; {ds_id!r} is a different dataset",
+            )
 
     def _require_owned(self, ds_id, method, path):
         """Require a unique public-list entry that matches both the dataset id and the approved name."""
@@ -482,12 +550,20 @@ class RAGFlowSDKPort:
         self.get("/datasets", params={"page": 1, "page_size": 100})
         rows = self._datasets_seen
         if len(rows) >= 100:
-            raise self._refuse(method, path, "DATASET_IDENTITY_UNVERIFIED",
-                               "the public dataset list page is full; ownership cannot be proven from a partial page")
+            raise self._refuse(
+                method,
+                path,
+                "DATASET_IDENTITY_UNVERIFIED",
+                "the public dataset list page is full; ownership cannot be proven from a partial page",
+            )
         same = [d for d in rows if isinstance(d.get("name"), str) and d["name"] == self.dataset_name]
         if len(same) != 1 or same[0].get("id") != ds_id:
-            raise self._refuse(method, path, "DATASET_IDENTITY_UNVERIFIED",
-                               f"dataset {ds_id!r} is not the authorised target {self.dataset_name!r} in the public dataset list")
+            raise self._refuse(
+                method,
+                path,
+                "DATASET_IDENTITY_UNVERIFIED",
+                f"dataset {ds_id!r} is not the authorised target {self.dataset_name!r} in the public dataset list",
+            )
         self._verified.add(ds_id)
         if self.dataset_id is None:
             self.dataset_id, self._pin_source = ds_id, "verified_same_name"
@@ -496,11 +572,19 @@ class RAGFlowSDKPort:
         """POST /datasets: the target name must be exactly the authorised candidate name, and a port that already owns
         a dataset may not create a second one.  Refused before the request leaves."""
         if self.dataset_id is not None:
-            raise self._refuse(method, path, "DATASET_IDENTITY_MISMATCH",
-                               f"the port already owns dataset {self.dataset_id!r}; creating another dataset is out of scope")
+            raise self._refuse(
+                method,
+                path,
+                "DATASET_IDENTITY_MISMATCH",
+                f"the port already owns dataset {self.dataset_id!r}; creating another dataset is out of scope",
+            )
         if not isinstance(json_body, dict) or json_body.get("name") != self.dataset_name:
-            raise self._refuse(method, path, "DATASET_NAME_NOT_AUTHORIZED",
-                               f"only the authorised dataset name {self.dataset_name!r} may be created")
+            raise self._refuse(
+                method,
+                path,
+                "DATASET_NAME_NOT_AUTHORIZED",
+                f"only the authorised dataset name {self.dataset_name!r} may be created",
+            )
 
     def _doc_snapshot(self, ds_id):
         if ds_id not in self._docs:
@@ -519,25 +603,46 @@ class RAGFlowSDKPort:
         if not isinstance(files, (list, tuple)) or len(files) != 1:
             raise self._refuse(method, path, "DOCUMENT_NOT_AUTHORIZED", "one candidate document is required per upload")
         part = files[0]
-        if (not isinstance(part, (list, tuple)) or len(part) != 2 or part[0] != "file"
-                or not isinstance(part[1], (list, tuple)) or len(part[1]) != 2):
+        if (
+            not isinstance(part, (list, tuple))
+            or len(part) != 2
+            or part[0] != "file"
+            or not isinstance(part[1], (list, tuple))
+            or len(part[1]) != 2
+        ):
             raise self._refuse(method, path, "DOCUMENT_NOT_AUTHORIZED", "invalid candidate document multipart field")
         name, blob = part[1]
         entry = self._entry_by_doc_name.get(name) if isinstance(name, str) else None
         if entry is None:
-            raise self._refuse(method, path, "DOCUMENT_NOT_AUTHORIZED",
-                               f"{name!r} is not a candidate document of {self.dataset_name!r}")
+            raise self._refuse(
+                method,
+                path,
+                "DOCUMENT_NOT_AUTHORIZED",
+                f"{name!r} is not a candidate document of {self.dataset_name!r}",
+            )
         expected = v3.chunk_content(entry, KB_VERSION).encode("utf-8")
         if not isinstance(blob, (bytes, bytearray)) or bytes(blob) != expected:
-            raise self._refuse(method, path, "DOCUMENT_CONTENT_NOT_AUTHORIZED",
-                               f"document {name!r} must carry exactly the authorised slice of {entry['entry_id']}")
+            raise self._refuse(
+                method,
+                path,
+                "DOCUMENT_CONTENT_NOT_AUTHORIZED",
+                f"document {name!r} must carry exactly the authorised slice of {entry['entry_id']}",
+            )
         docs = self._doc_snapshot(ds_id)
         if name in docs.values():
-            raise self._refuse(method, path, "DOCUMENT_ALREADY_EXISTS",
-                               f"document {name!r} already exists in {ds_id!r}; an unknown outcome is recovered read-only, never re-created")
+            raise self._refuse(
+                method,
+                path,
+                "DOCUMENT_ALREADY_EXISTS",
+                f"document {name!r} already exists in {ds_id!r}; an unknown outcome is recovered read-only, never re-created",
+            )
         if len(docs) >= self._max_documents:
-            raise self._refuse(method, path, "DOCUMENT_LIMIT_EXCEEDED",
-                               f"{len(docs)} documents already exist in {ds_id!r}; max_documents={self._max_documents}")
+            raise self._refuse(
+                method,
+                path,
+                "DOCUMENT_LIMIT_EXCEEDED",
+                f"{len(docs)} documents already exist in {ds_id!r}; max_documents={self._max_documents}",
+            )
         return entry
 
     def _guard_chunk(self, method, path, ds_id, doc_id, json_body):
@@ -547,21 +652,37 @@ class RAGFlowSDKPort:
         name = docs.get(doc_id)
         entry = self._entry_by_doc_name.get(name) if isinstance(name, str) else None
         if entry is None:
-            raise self._refuse(method, path, "CHUNK_DOCUMENT_NOT_AUTHORIZED",
-                               f"document {doc_id!r} is not an authorised candidate document of {self.dataset_name!r}")
+            raise self._refuse(
+                method,
+                path,
+                "CHUNK_DOCUMENT_NOT_AUTHORIZED",
+                f"document {doc_id!r} is not an authorised candidate document of {self.dataset_name!r}",
+            )
         expected = v3.chunk_content(entry, KB_VERSION)
         content = json_body.get("content") if isinstance(json_body, dict) else None
         if not isinstance(content, str) or content != expected:
-            raise self._refuse(method, path, "CHUNK_CONTENT_NOT_AUTHORIZED",
-                               f"the chunk content must be exactly the authorised slice of {entry['entry_id']}")
+            raise self._refuse(
+                method,
+                path,
+                "CHUNK_CONTENT_NOT_AUTHORIZED",
+                f"the chunk content must be exactly the authorised slice of {entry['entry_id']}",
+            )
         chunks = self._chunk_snapshot(ds_id, doc_id)
         if expected in chunks.values():
-            raise self._refuse(method, path, "CHUNK_ALREADY_EXISTS",
-                               f"document {doc_id!r} already carries the authorised slice; it is never re-created blindly")
+            raise self._refuse(
+                method,
+                path,
+                "CHUNK_ALREADY_EXISTS",
+                f"document {doc_id!r} already carries the authorised slice; it is never re-created blindly",
+            )
         total = sum(len(self._chunk_snapshot(ds_id, item)) for item in docs)
         if total + 1 > self._max_chunks:
-            raise self._refuse(method, path, "CHUNK_LIMIT_EXCEEDED",
-                               f"{total} chunks already exist in {ds_id!r}; max_chunks={self._max_chunks}")
+            raise self._refuse(
+                method,
+                path,
+                "CHUNK_LIMIT_EXCEEDED",
+                f"{total} chunks already exist in {ds_id!r}; max_chunks={self._max_chunks}",
+            )
         return entry
 
     def _recheck(self, method, path) -> datetime:
@@ -570,15 +691,25 @@ class RAGFlowSDKPort:
         try:
             pub.validate_approval(self._approval, self._bundle, self._repo, now=checked_at)
         except KnowledgeReleaseError as ex:
-            raise self._refuse(method, path, getattr(ex, "code", "APPROVAL_INVALID"),
-                               f"wire recheck before mutation: {getattr(ex, 'detail', ex)}", latch=True) from ex
+            raise self._refuse(
+                method,
+                path,
+                getattr(ex, "code", "APPROVAL_INVALID"),
+                f"wire recheck before mutation: {getattr(ex, 'detail', ex)}",
+                latch=True,
+            ) from ex
         return checked_at
 
     def _route(self, method, path):
         if not isinstance(path, str):
             raise self._refuse(method, path, "ROUTE_FORBIDDEN", "path must be a string")
         if self.PARSE_ROUTE.match(path):
-            raise self._refuse(method, path, "PARSE_FORBIDDEN", "automatic parsing is forbidden: chunks are added manually (no double chunks)")
+            raise self._refuse(
+                method,
+                path,
+                "PARSE_FORBIDDEN",
+                "automatic parsing is forbidden: chunks are added manually (no double chunks)",
+            )
         if method == "POST" and path == "/retrieval":
             if not self._scope["allow_retrieval"]:
                 raise self._refuse(method, path, "ROUTE_FORBIDDEN", "retrieval is not granted by the scope")
@@ -589,9 +720,13 @@ class RAGFlowSDKPort:
         if not m:
             raise self._refuse(method, path, "ROUTE_FORBIDDEN", "route outside the allow-list")
         ds, doc, chunks = m.group("ds"), m.group("doc"), bool(m.group("chunks"))
-        if method == "GET":                                 # read-only: dataset list, document list, chunk list, document download
-            allowed = (ds is None and doc is None) or (ds is not None and doc is None) \
-                or (ds is not None and doc is not None and chunks) or (ds is not None and doc is not None and not chunks)
+        if method == "GET":  # read-only: dataset list, document list, chunk list, document download
+            allowed = (
+                (ds is None and doc is None)
+                or (ds is not None and doc is None)
+                or (ds is not None and doc is not None and chunks)
+                or (ds is not None and doc is not None and not chunks)
+            )
             if not allowed:
                 raise self._refuse(method, path, "ROUTE_FORBIDDEN", "GET route outside the allow-list")
             return {"download": ds is not None and doc is not None and not chunks, "mutation": False}
@@ -617,12 +752,14 @@ class RAGFlowSDKPort:
         ds, doc = (m.group("ds"), m.group("doc")) if m else (None, None)
         if kind.get("mutation"):
             if self.latched:
-                raise self._refuse(method, path, "PORT_REFUSED_LATCHED", "the port stopped writing after an earlier refusal")
+                raise self._refuse(
+                    method, path, "PORT_REFUSED_LATCHED", "the port stopped writing after an earlier refusal"
+                )
             self._recheck(method, path)
             if kind.get("create"):
                 self._guard_create(method, path, json_body)
             else:
-                self._require_owned(ds, method, path)          # ownership first: a URI alone never grants it
+                self._require_owned(ds, method, path)  # ownership first: a URI alone never grants it
                 if kind.get("upload"):
                     self._guard_upload(method, path, ds, files)
                 else:
@@ -639,7 +776,7 @@ class RAGFlowSDKPort:
                 resp = self._client.get(path, params=params)
             else:
                 resp = self._client.post(path, json=json_body, files=files)
-                if kind.get("mutation"):                      # POST /retrieval is a read, not a remote mutation
+                if kind.get("mutation"):  # POST /retrieval is a read, not a remote mutation
                     self.mutations += 1
         except AdapterRefused:
             raise
@@ -654,16 +791,24 @@ class RAGFlowSDKPort:
         try:
             return self._validate(method, path, resp, kind, files, json_body)
         except AdapterRefused:
-            if kind.get("mutation"):                        # the remote may already hold the object
+            if kind.get("mutation"):  # the remote may already hold the object
                 self._invalidate_snapshots()
             raise
 
     def _validate(self, method, path, resp, kind, files, json_body=None):
         status = getattr(resp, "status_code", None)
         if not isinstance(status, int):
-            raise self._refuse(method, path, "BAD_RESPONSE", f"client returned {type(resp).__name__} without an integer status_code")
+            raise self._refuse(
+                method, path, "BAD_RESPONSE", f"client returned {type(resp).__name__} without an integer status_code"
+            )
         if status == 429:
-            raise self._refuse(method, path, "RATE_LIMITED", "HTTP 429: the server refused the request; the port stops writing", latch=True)
+            raise self._refuse(
+                method,
+                path,
+                "RATE_LIMITED",
+                "HTTP 429: the server refused the request; the port stops writing",
+                latch=True,
+            )
         if status >= 500:
             raise self._refuse(method, path, "SERVER_ERROR", f"HTTP {status}")
         if status >= 400:
@@ -672,9 +817,9 @@ class RAGFlowSDKPort:
             try:
                 body = resp.json()
             except ValueError:
-                return resp                                   # raw document bytes: the SDK decides (Document.download)
+                return resp  # raw document bytes: the SDK decides (Document.download)
             if isinstance(body, dict) and "code" in body:
-                self._check_code(method, path, body)   # raises for code != 0; a code-0 JSON body is left to the SDK
+                self._check_code(method, path, body)  # raises for code != 0; a code-0 JSON body is left to the SDK
             return resp
         try:
             body = resp.json()
@@ -695,14 +840,21 @@ class RAGFlowSDKPort:
             self._require_owned(ds_id, method, path)
         elif method == "POST" and kind.get("upload"):
             if not isinstance(data, list) or len(data) != 1 or not isinstance(data[0], dict):
-                raise self._refuse(method, path, "DOC_CREATE_MALFORMED", "upload must return exactly one document object")
+                raise self._refuse(
+                    method, path, "DOC_CREATE_MALFORMED", "upload must return exactly one document object"
+                )
             doc = data[0]
             if not isinstance(doc.get("id"), str) or not doc["id"]:
                 raise self._refuse(method, path, "DOC_CREATE_NO_ID", "upload response carries no document id")
             sent = files[0][1][0] if files else None
             if sent is not None and doc.get("name") != sent:
-                raise self._refuse(method, path, "DOC_CREATE_NAME_MISMATCH", f"uploaded {sent!r} but server returned {doc.get('name')!r}")
-            if ds is not None:                                    # keep the scope snapshot exact for the next write
+                raise self._refuse(
+                    method,
+                    path,
+                    "DOC_CREATE_NAME_MISMATCH",
+                    f"uploaded {sent!r} but server returned {doc.get('name')!r}",
+                )
+            if ds is not None:  # keep the scope snapshot exact for the next write
                 self._docs.setdefault(ds, {})[doc["id"]] = doc.get("name")
         elif method == "POST" and kind.get("mutation") and not kind.get("create"):
             chunk = data.get("chunk") if isinstance(data, dict) else None
@@ -716,16 +868,22 @@ class RAGFlowSDKPort:
                 raise self._refuse(method, path, "BAD_BODY", "retrieval response has no data.chunks list")
         elif method == "GET":
             if path == "/datasets":
-                if not isinstance(data, list) or not all(isinstance(d, dict) and isinstance(d.get("id"), str) for d in data):
+                if not isinstance(data, list) or not all(
+                    isinstance(d, dict) and isinstance(d.get("id"), str) for d in data
+                ):
                     raise self._refuse(method, path, "BAD_BODY", "dataset list is not a list of objects with id")
-                self._datasets_seen = data                       # a public baseline; it pins nothing
+                self._datasets_seen = data  # a public baseline; it pins nothing
             elif kind.get("docs_list", True) and path.endswith("/documents"):
                 items = data.get("docs") if isinstance(data, dict) else data
-                if not isinstance(items, list) or not all(isinstance(d, dict) and isinstance(d.get("id"), str) for d in items):
+                if not isinstance(items, list) or not all(
+                    isinstance(d, dict) and isinstance(d.get("id"), str) for d in items
+                ):
                     raise self._refuse(method, path, "BAD_BODY", "document list is neither a list nor {docs:[…]}")
             elif path.endswith("/chunks"):
                 items = data.get("chunks") if isinstance(data, dict) else data
-                if not isinstance(items, list) or not all(isinstance(c, dict) and isinstance(c.get("id"), str) for c in items):
+                if not isinstance(items, list) or not all(
+                    isinstance(c, dict) and isinstance(c.get("id"), str) for c in items
+                ):
                     raise self._refuse(method, path, "BAD_BODY", "chunk list is neither a list nor {chunks:[…]}")
         return resp
 
@@ -733,8 +891,12 @@ class RAGFlowSDKPort:
         code = body.get("code")
         if code != 0:
             message = _mask(body.get("message", body))
-            raise self._refuse(method, path, "SERVER_ERROR_BODY" if isinstance(code, int) and code >= 500 else "REQUEST_REJECTED",
-                               f"server code {code!r}: {message}")
+            raise self._refuse(
+                method,
+                path,
+                "SERVER_ERROR_BODY" if isinstance(code, int) and code >= 500 else "REQUEST_REJECTED",
+                f"server code {code!r}: {message}",
+            )
 
     # ---- enumeration (signed v1 wire, both documented list shapes, paged, de-duplicated, stable ids)
     def _enumerate(self, dataset_id, suffix, item_key, label_key, codes, *, page_size, max_pages):
@@ -755,7 +917,9 @@ class RAGFlowSDKPort:
                 label = it.get(label_key)
                 if it["id"] in seen:
                     if seen[it["id"]] != label:
-                        raise self._refuse("GET", suffix, codes["conflict"], f"id {it['id']!r} appears with two different payloads")
+                        raise self._refuse(
+                            "GET", suffix, codes["conflict"], f"id {it['id']!r} appears with two different payloads"
+                        )
                     continue
                 seen[it["id"]] = label
                 fresh += 1
@@ -769,18 +933,40 @@ class RAGFlowSDKPort:
 
     def enumerate_documents(self, dataset_id, *, page_size=100, max_pages=10) -> list[dict]:
         """Sorted [{'id','name'}] of the dataset's documents (signed GET /datasets/{id}/documents; list or {docs} shape)."""
-        rows = self._enumerate(dataset_id, "/documents", "docs", "name",
-                               {"malformed": "DOC_LIST_MALFORMED", "conflict": "DOC_IDENTITY_CONFLICT", "stalled": "DOC_PAGE_STALLED", "limit": "DOC_PAGE_LIMIT_EXCEEDED"},
-                               page_size=page_size, max_pages=max_pages)
+        rows = self._enumerate(
+            dataset_id,
+            "/documents",
+            "docs",
+            "name",
+            {
+                "malformed": "DOC_LIST_MALFORMED",
+                "conflict": "DOC_IDENTITY_CONFLICT",
+                "stalled": "DOC_PAGE_STALLED",
+                "limit": "DOC_PAGE_LIMIT_EXCEEDED",
+            },
+            page_size=page_size,
+            max_pages=max_pages,
+        )
         self._docs[dataset_id] = {r["id"]: r["value"] for r in rows}
         return [{"id": r["id"], "name": r["value"]} for r in rows]
 
     def enumerate_chunks(self, dataset_id, doc_id, *, page_size=100, max_pages=20) -> list[dict]:
         """Sorted [{'id','content'}] of one document's chunks (signed GET …/chunks; list or {chunks} shape)."""
         self._check_ds(dataset_id, "GET", f"/datasets/{dataset_id}/documents/{doc_id}/chunks")
-        rows = self._enumerate(dataset_id, f"/documents/{doc_id}/chunks", "chunks", "content",
-                               {"malformed": "CHUNK_LIST_MALFORMED", "conflict": "CHUNK_IDENTITY_CONFLICT", "stalled": "CHUNK_PAGE_STALLED", "limit": "CHUNK_PAGE_LIMIT_EXCEEDED"},
-                               page_size=page_size, max_pages=max_pages)
+        rows = self._enumerate(
+            dataset_id,
+            f"/documents/{doc_id}/chunks",
+            "chunks",
+            "content",
+            {
+                "malformed": "CHUNK_LIST_MALFORMED",
+                "conflict": "CHUNK_IDENTITY_CONFLICT",
+                "stalled": "CHUNK_PAGE_STALLED",
+                "limit": "CHUNK_PAGE_LIMIT_EXCEEDED",
+            },
+            page_size=page_size,
+            max_pages=max_pages,
+        )
         self._chunks[(dataset_id, doc_id)] = {r["id"]: r["value"] for r in rows}
         return [{"id": r["id"], "content": r["value"]} for r in rows]
 
@@ -797,7 +983,10 @@ class RAGFlowSDKPort:
         data_set = self._sdk("DataSet")(self, {"id": dataset_id, "name": self.dataset_name})
         docs = data_set.upload_documents([{"display_name": display_name, "blob": blob}])
         if not isinstance(docs, list) or len(docs) != 1:
-            raise AdapterRefused("DOC_CREATE_MALFORMED", f"SDK returned {len(docs) if isinstance(docs, list) else type(docs).__name__} documents")
+            raise AdapterRefused(
+                "DOC_CREATE_MALFORMED",
+                f"SDK returned {len(docs) if isinstance(docs, list) else type(docs).__name__} documents",
+            )
         doc = docs[0]
         if _get(doc, "name") != display_name or not isinstance(_get(doc, "id"), str):
             raise AdapterRefused("DOC_CREATE_NAME_MISMATCH", "SDK document does not echo the sent display_name")
@@ -825,7 +1014,9 @@ class RAGFlowSDKPort:
             cls = classify_transport_exception(ex, "GET")
             if cls:
                 raise self._refuse("GET", f"/datasets/{dataset_id}/documents/{doc_id}", cls[0], cls[1]) from ex
-            raise self._refuse("GET", f"/datasets/{dataset_id}/documents/{doc_id}", "DOWNLOAD_REJECTED", _mask(ex)) from ex
+            raise self._refuse(
+                "GET", f"/datasets/{dataset_id}/documents/{doc_id}", "DOWNLOAD_REJECTED", _mask(ex)
+            ) from ex
         if not isinstance(content, (bytes, bytearray)):
             raise AdapterRefused("BAD_BODY", f"download returned {type(content).__name__}, not bytes")
         if len(content) > max_bytes:
@@ -844,6 +1035,7 @@ class RAGFlowSDKPort:
 
 # ------------------------------------------------------------------ reader port (retrieval through RAGFlow.retrieve)
 
+
 class RAGFlowReaderPort:
     """Injection object for commerce_knowledge_v3.CommerceKnowledgeV3(rf=…).  Enforces the bound dataset and
     document scope on the request, executes the installed SDK's RAGFlow.retrieve, validates the response shape
@@ -858,9 +1050,12 @@ class RAGFlowReaderPort:
             raise v3.KnowledgeNotReady("DATASET_ID_REQUIRED", "reader port needs the bound dataset id")
         docs = None
         if document_ids is not None:
-            if (not isinstance(document_ids, (list, tuple)) or not document_ids
-                    or not all(isinstance(d, str) and d for d in document_ids)
-                    or len(set(document_ids)) != len(document_ids)):
+            if (
+                not isinstance(document_ids, (list, tuple))
+                or not document_ids
+                or not all(isinstance(d, str) and d for d in document_ids)
+                or len(set(document_ids)) != len(document_ids)
+            ):
                 raise v3.KnowledgeNotReady("DOCUMENT_SCOPE_INVALID", "document_ids must be unique non-empty strings")
             docs = sorted(document_ids)
         self._client = client
@@ -871,23 +1066,44 @@ class RAGFlowReaderPort:
 
     def retrieve(self, dataset_ids, question, document_ids=None, **kw):
         if not isinstance(dataset_ids, (list, tuple)) or tuple(dataset_ids) != (self.dataset_id,):
-            raise v3.KnowledgeNotReady("DATASET_IDENTITY_MISMATCH", f"retrieval asked for {dataset_ids!r}; port is bound to {self.dataset_id!r}")
+            raise v3.KnowledgeNotReady(
+                "DATASET_IDENTITY_MISMATCH",
+                f"retrieval asked for {dataset_ids!r}; port is bound to {self.dataset_id!r}",
+            )
         if document_ids is None:
-            docs = self.document_ids                     # the full binding, sorted
+            docs = self.document_ids  # the full binding, sorted
         else:
-            if (not isinstance(document_ids, (list, tuple)) or not document_ids
-                    or not all(isinstance(d, str) and d for d in document_ids)
-                    or len(set(document_ids)) != len(document_ids)):
-                raise v3.KnowledgeNotReady("DOCUMENT_SCOPE_INVALID", "an explicit document_ids request must be unique non-empty strings")
+            if (
+                not isinstance(document_ids, (list, tuple))
+                or not document_ids
+                or not all(isinstance(d, str) and d for d in document_ids)
+                or len(set(document_ids)) != len(document_ids)
+            ):
+                raise v3.KnowledgeNotReady(
+                    "DOCUMENT_SCOPE_INVALID", "an explicit document_ids request must be unique non-empty strings"
+                )
             docs = sorted(document_ids)
             if self.document_ids is not None and not set(docs) <= set(self.document_ids):
-                raise v3.KnowledgeNotReady("DOCUMENT_SCOPE_MISMATCH", "retrieval asked for documents outside the binding")
+                raise v3.KnowledgeNotReady(
+                    "DOCUMENT_SCOPE_MISMATCH", "retrieval asked for documents outside the binding"
+                )
         page_size = kw.get("page_size", 30)
         if not isinstance(page_size, int) or isinstance(page_size, bool) or page_size < 1:
-            raise v3.KnowledgeNotReady("RETRIEVAL_PARAM_INVALID", f"page_size must be a positive int, got {page_size!r}")
+            raise v3.KnowledgeNotReady(
+                "RETRIEVAL_PARAM_INVALID", f"page_size must be a positive int, got {page_size!r}"
+            )
         if page_size > self.max_page_size:
             kw = {**kw, "page_size": self.max_page_size}
-        self.calls.append({"method": "POST", "path": "/retrieval", "dataset_ids": [self.dataset_id], "document_ids": docs, "top_k": kw.get("top_k"), "page_size": kw.get("page_size")})
+        self.calls.append(
+            {
+                "method": "POST",
+                "path": "/retrieval",
+                "dataset_ids": [self.dataset_id],
+                "document_ids": docs,
+                "top_k": kw.get("top_k"),
+                "page_size": kw.get("page_size"),
+            }
+        )
         try:
             chunks = self._client.retrieve(dataset_ids=[self.dataset_id], question=question, document_ids=docs, **kw)
         except v3.KnowledgeNotReady:
@@ -895,29 +1111,41 @@ class RAGFlowReaderPort:
         except Exception as ex:
             cls = classify_transport_exception(ex, "POST")
             code, detail = cls or ("RETRIEVAL_ADAPTER_ERROR", f"{type(ex).__name__}: {_mask(ex)}")
-            raise v3.KnowledgeNotReady("RETRIEVAL_ADAPTER_ERROR" if code in ("UNKNOWN_OUTCOME",) else code, detail) from ex
+            raise v3.KnowledgeNotReady(
+                "RETRIEVAL_ADAPTER_ERROR" if code in ("UNKNOWN_OUTCOME",) else code, detail
+            ) from ex
         if chunks is None or not isinstance(chunks, (list, tuple)):
-            raise v3.KnowledgeNotReady("RETRIEVAL_ADAPTER_ERROR", f"adapter returned {type(chunks).__name__}, not a list of chunks")
+            raise v3.KnowledgeNotReady(
+                "RETRIEVAL_ADAPTER_ERROR", f"adapter returned {type(chunks).__name__}, not a list of chunks"
+            )
         kept, duplicates, foreign = [], [], []
         seen: dict = {}
         for ch in chunks:
             cid, content = _get(ch, "id"), _get(ch, "content")
             if not isinstance(cid, str) or not cid or not isinstance(content, str):
-                raise v3.KnowledgeNotReady("RETRIEVAL_ADAPTER_ERROR", "chunk without id/content in the retrieval response")
+                raise v3.KnowledgeNotReady(
+                    "RETRIEVAL_ADAPTER_ERROR", "chunk without id/content in the retrieval response"
+                )
             row_ds = _get(ch, "dataset_id") or self.dataset_id
             row_doc = _get(ch, "document_id")
             if cid in seen:
                 if seen[cid] != (content, row_ds, row_doc):
                     raise v3.KnowledgeNotReady(
                         "RETRIEVAL_CHUNK_IDENTITY_CONFLICT",
-                        f"chunk id {cid!r} came back with a contradicting body/dataset/document; the whole result is refused")
-                duplicates.append(cid)                   # same id, same body: an exact repeat is de-duplicated
+                        f"chunk id {cid!r} came back with a contradicting body/dataset/document; the whole result is refused",
+                    )
+                duplicates.append(cid)  # same id, same body: an exact repeat is de-duplicated
                 continue
             seen[cid] = (content, row_ds, row_doc)
             if row_ds != self.dataset_id or (docs is not None and row_doc and row_doc not in docs):
                 foreign.append(cid)
             kept.append(ch)
-        self.last_diagnostics = {"returned": len(chunks), "kept": len(kept), "duplicates": duplicates,
-                                 "foreign_ids_counted_not_dropped": foreign, "page_size": kw.get("page_size"),
-                                 "possibly_truncated": len(chunks) >= kw.get("page_size", 1)}
+        self.last_diagnostics = {
+            "returned": len(chunks),
+            "kept": len(kept),
+            "duplicates": duplicates,
+            "foreign_ids_counted_not_dropped": foreign,
+            "page_size": kw.get("page_size"),
+            "possibly_truncated": len(chunks) >= kw.get("page_size", 1),
+        }
         return kept

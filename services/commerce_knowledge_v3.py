@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """CommerceAgent R2 / M6-B4 — commerce knowledge v3 reader (bundle-scoped, zero connection).
 
 Wire types (what the knowledge dataset carries): schema / metric / method / business / report.
@@ -18,6 +17,7 @@ v1 bundles are never read through this loader (MANIFEST_VERSION_INVALID); use `r
 which delegates to the unchanged v1/v2 contract (commerce_knowledge_v2) and therefore keeps the
 v1 result key set. The v1/v2 modules are imported read-only and never modified.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -58,6 +58,7 @@ class KnowledgeNotReady(v2.KnowledgeNotReady):
 
 # ------------------------------------------------------------------ small helpers
 
+
 def sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
@@ -80,10 +81,13 @@ def kb_class_of(ktype: str):
 
 # ------------------------------------------------------------------ v2 wire format
 
+
 def format_header(entry: dict, kb_version: str = KB_VERSION, header_tag: str = HEADER_TAG) -> str:
-    return (f"{header_tag} entry_id={entry['entry_id']} | ktype={entry['ktype']}"
-            f" | kb_class={kb_class_of(entry['ktype'])} | kb_version={kb_version}"
-            f" | content_sha256={entry['content_sha256']}")
+    return (
+        f"{header_tag} entry_id={entry['entry_id']} | ktype={entry['ktype']}"
+        f" | kb_class={kb_class_of(entry['ktype'])} | kb_version={kb_version}"
+        f" | content_sha256={entry['content_sha256']}"
+    )
 
 
 def parse_header(line: str, header_tag: str = HEADER_TAG):
@@ -92,7 +96,7 @@ def parse_header(line: str, header_tag: str = HEADER_TAG):
     if not first.startswith(header_tag + " "):
         return None
     out = {}
-    for part in first[len(header_tag):].split("|"):
+    for part in first[len(header_tag) :].split("|"):
         if "=" not in part:
             return None
         k, v = part.strip().split("=", 1)
@@ -112,8 +116,10 @@ def content_binding_sha256(entries) -> str:
 
 
 def format_review_header(corpus_version: str, index_version: str, kb_dataset_id: str, content_sha256: str) -> str:
-    return (f"{REVIEW_HEADER_TAG} corpus_version={corpus_version} | index_version={index_version}"
-            f" | kb_dataset_id={kb_dataset_id} | content_sha256={content_sha256}")
+    return (
+        f"{REVIEW_HEADER_TAG} corpus_version={corpus_version} | index_version={index_version}"
+        f" | kb_dataset_id={kb_dataset_id} | content_sha256={content_sha256}"
+    )
 
 
 def parse_review_header(line: str):
@@ -121,7 +127,7 @@ def parse_review_header(line: str):
     if not first.startswith(REVIEW_HEADER_TAG + " "):
         return None
     out = {}
-    for part in first[len(REVIEW_HEADER_TAG):].split("|"):
+    for part in first[len(REVIEW_HEADER_TAG) :].split("|"):
         if "=" not in part:
             return None
         k, v = part.strip().split("=", 1)
@@ -133,6 +139,7 @@ def parse_review_header(line: str):
 
 
 # ------------------------------------------------------------------ entry / chunk contract
+
 
 def validate_entries(entries, *, kb_version: str = KB_VERSION, allow_ktypes=WIRE_KTYPES):
     """Raise KnowledgeNotReady on the first contract violation; return counts by ktype."""
@@ -147,8 +154,10 @@ def validate_entries(entries, *, kb_version: str = KB_VERSION, allow_ktypes=WIRE
             if k not in e:
                 raise KnowledgeNotReady("ENTRY_SHAPE_INVALID", f"{eid}: missing {k}")
         if kt not in allow_ktypes:
-            raise KnowledgeNotReady("ENTRY_KTYPE_UNSUPPORTED",
-                                    f"{eid}: ktype={kt!r} (wire types {list(allow_ktypes)}; review stays on the independent B3 index)")
+            raise KnowledgeNotReady(
+                "ENTRY_KTYPE_UNSUPPORTED",
+                f"{eid}: ktype={kt!r} (wire types {list(allow_ktypes)}; review stays on the independent B3 index)",
+            )
         m = ENTRY_ID_RE.match(eid)
         if not m or m.group(1) != kt:
             raise KnowledgeNotReady("ENTRY_ID_INVALID", f"{eid}: prefix must equal ktype {kt}")
@@ -156,7 +165,9 @@ def validate_entries(entries, *, kb_version: str = KB_VERSION, allow_ktypes=WIRE
             raise KnowledgeNotReady("DUPLICATE_ENTRY_ID", eid)
         seen.add(eid)
         if e.get("kb_class") is not None and e["kb_class"] != kb_class_of(kt):
-            raise KnowledgeNotReady("LOGICAL_CLASS_MISMATCH", f"{eid}: kb_class={e['kb_class']!r} expected {kb_class_of(kt)}")
+            raise KnowledgeNotReady(
+                "LOGICAL_CLASS_MISMATCH", f"{eid}: kb_class={e['kb_class']!r} expected {kb_class_of(kt)}"
+            )
         if not isinstance(e["content_sha256"], str) or not HEX64.match(e["content_sha256"]):
             raise KnowledgeNotReady("CONTENT_SHA_INVALID", eid)
         if sha256_text(e["body"]) != e["content_sha256"]:
@@ -176,7 +187,11 @@ def verify_chunks(entries, chunks, *, kb_version: str = KB_VERSION):
         c = by_id.get(e["entry_id"])
         if c is None:
             raise KnowledgeNotReady("CHUNK_MISSING", e["entry_id"])
-        if c.get("kb_version") != kb_version or c.get("ktype") != e["ktype"] or c.get("content_sha256") != e["content_sha256"]:
+        if (
+            c.get("kb_version") != kb_version
+            or c.get("ktype") != e["ktype"]
+            or c.get("content_sha256") != e["content_sha256"]
+        ):
             raise KnowledgeNotReady("CHUNK_META_MISMATCH", e["entry_id"])
         if c.get("content") != chunk_content(e, kb_version):
             raise KnowledgeNotReady("CHUNK_VERIFY_FAILED", e["entry_id"])
@@ -187,12 +202,19 @@ def verify_chunks(entries, chunks, *, kb_version: str = KB_VERSION):
 
 # ------------------------------------------------------------------ bundle loading (bundle-scoped; no pointer)
 
+
 def bundle_paths(namespace_dir, kb_version: str = KB_VERSION, stage: str = "candidate") -> dict:
     nd = Path(namespace_dir)
     bundle = nd / "bundles" / kb_version
     d = bundle / "candidate" if stage == "candidate" else bundle
-    return {"namespace_dir": nd, "bundle_dir": bundle, "dir": d, "manifest": d / "entry_manifest.json",
-            "entries": d / "entries.json", "chunks": d / "chunks.json"}
+    return {
+        "namespace_dir": nd,
+        "bundle_dir": bundle,
+        "dir": d,
+        "manifest": d / "entry_manifest.json",
+        "entries": d / "entries.json",
+        "chunks": d / "chunks.json",
+    }
 
 
 def _read_bytes(path: Path, code: str) -> bytes:
@@ -204,8 +226,9 @@ def _read_bytes(path: Path, code: str) -> bytes:
         raise KnowledgeNotReady(code, f"{path}: {type(e).__name__}") from None
 
 
-def load_bundle_v2(namespace_dir, *, kb_version: str = KB_VERSION, stage: str = "candidate",
-                   expected_manifest_sha256=None) -> dict:
+def load_bundle_v2(
+    namespace_dir, *, kb_version: str = KB_VERSION, stage: str = "candidate", expected_manifest_sha256=None
+) -> dict:
     """Load and fully verify a commerce-kb-514-manifest-v2 bundle (candidate or promoted). No pointer, no connection."""
     p = bundle_paths(namespace_dir, kb_version, stage)
     mbytes = _read_bytes(p["manifest"], "BUNDLE_MISSING")
@@ -218,8 +241,10 @@ def load_bundle_v2(namespace_dir, *, kb_version: str = KB_VERSION, stage: str = 
         raise KnowledgeNotReady("MANIFEST_CORRUPT", str(p["manifest"])) from None
     version = man.get("manifest_version")
     if version != MANIFEST_VERSION:
-        raise KnowledgeNotReady("MANIFEST_VERSION_INVALID",
-                                f"{version!r} at {p['manifest']} (v3 reads {MANIFEST_VERSION} only; v1 bundles go through the v1/v2 contract)")
+        raise KnowledgeNotReady(
+            "MANIFEST_VERSION_INVALID",
+            f"{version!r} at {p['manifest']} (v3 reads {MANIFEST_VERSION} only; v1 bundles go through the v1/v2 contract)",
+        )
     if man.get("kb_version") != kb_version:
         raise KnowledgeNotReady("KB_VERSION_MISMATCH", f"{man.get('kb_version')!r} != {kb_version!r}")
     if tuple(man.get("wire_ktypes") or ()) != WIRE_KTYPES or man.get("logical_classes") != LOGICAL_CLASSES:
@@ -245,13 +270,24 @@ def load_bundle_v2(namespace_dir, *, kb_version: str = KB_VERSION, stage: str = 
         raise KnowledgeNotReady("CANDIDATE_FLAG_INVALID", "candidate manifest must carry released=false")
     if stage != "candidate" and man.get("released") is not True:
         raise KnowledgeNotReady("BUNDLE_NOT_RELEASED", "promoted bundle must carry released=true")
-    return {"namespace_dir": p["namespace_dir"], "bundle_dir": p["bundle_dir"], "stage": stage, "kb_version": kb_version,
-            "manifest": man, "manifest_sha256": msha, "manifest_path": p["manifest"], "entries": entries,
-            "entry_by_id": {e["entry_id"]: e for e in entries}, "chunks_by_entry": {c["entry_id"]: c for c in chunks},
-            "bindings": man.get("bindings") or {}, "dataset_id": man.get("dataset_id")}
+    return {
+        "namespace_dir": p["namespace_dir"],
+        "bundle_dir": p["bundle_dir"],
+        "stage": stage,
+        "kb_version": kb_version,
+        "manifest": man,
+        "manifest_sha256": msha,
+        "manifest_path": p["manifest"],
+        "entries": entries,
+        "entry_by_id": {e["entry_id"]: e for e in entries},
+        "chunks_by_entry": {c["entry_id"]: c for c in chunks},
+        "bindings": man.get("bindings") or {},
+        "dataset_id": man.get("dataset_id"),
+    }
 
 
 # ------------------------------------------------------------------ reader
+
 
 class CommerceKnowledgeV3:
     """Typed reader over a verified v2 bundle. `rf` and `review_index` are injected adapters (real or fake)."""
@@ -265,23 +301,38 @@ class CommerceKnowledgeV3:
     def capabilities(self) -> dict:
         m = self.b["manifest"]
         rb = m.get("review_binding") or {}
-        return {"kb_version": self.b["kb_version"], "stage": self.b["stage"], "wire_ktypes": list(WIRE_KTYPES),
-                "logical_classes": dict(LOGICAL_CLASSES), "entry_count": len(self.b["entries"]), "counts": m.get("counts"),
-                "retrieval_ready": bool(self.b["dataset_id"]) and self.rf is not None,
-                "typed_filter": "pre: document_ids bound to the ktype; post: header(ktype,kb_class,kb_version,content_sha256) + body sha + dataset",
-                "review_binding_state": rb.get("state", "deferred_to_B3"),
-                "review_index_ready": rb.get("state") == "bound" and self.review_index is not None}
+        return {
+            "kb_version": self.b["kb_version"],
+            "stage": self.b["stage"],
+            "wire_ktypes": list(WIRE_KTYPES),
+            "logical_classes": dict(LOGICAL_CLASSES),
+            "entry_count": len(self.b["entries"]),
+            "counts": m.get("counts"),
+            "retrieval_ready": bool(self.b["dataset_id"]) and self.rf is not None,
+            "typed_filter": "pre: document_ids bound to the ktype; post: header(ktype,kb_class,kb_version,content_sha256) + body sha + dataset",
+            "review_binding_state": rb.get("state", "deferred_to_B3"),
+            "review_index_ready": rb.get("state") == "bound" and self.review_index is not None,
+        }
 
     def _provenance(self) -> dict:
         m = self.b["manifest"]
-        return {"kb_version": self.b["kb_version"], "manifest_sha256": self.b["manifest_sha256"], "stage": self.b["stage"],
-                "namespace": str(self.b["namespace_dir"]), "dataset_id": self.b["dataset_id"], "entry_count": len(self.b["entries"]),
-                "wire_ktypes": list(WIRE_KTYPES), "review_binding_state": (m.get("review_binding") or {}).get("state", "deferred_to_B3")}
+        return {
+            "kb_version": self.b["kb_version"],
+            "manifest_sha256": self.b["manifest_sha256"],
+            "stage": self.b["stage"],
+            "namespace": str(self.b["namespace_dir"]),
+            "dataset_id": self.b["dataset_id"],
+            "entry_count": len(self.b["entries"]),
+            "wire_ktypes": list(WIRE_KTYPES),
+            "review_binding_state": (m.get("review_binding") or {}).get("state", "deferred_to_B3"),
+        }
 
     def _validate_args(self, knowledge_type, question, top_k, similarity_threshold):
         if knowledge_type not in WIRE_KTYPES and knowledge_type not in ("all", "review"):
-            raise KnowledgeNotReady("BAD_KNOWLEDGE_TYPE",
-                                    f"{knowledge_type!r}: wire types {list(WIRE_KTYPES)}, 'review' (B3 index) or 'all'; no fallback")
+            raise KnowledgeNotReady(
+                "BAD_KNOWLEDGE_TYPE",
+                f"{knowledge_type!r}: wire types {list(WIRE_KTYPES)}, 'review' (B3 index) or 'all'; no fallback",
+            )
         if not isinstance(question, str) or not question.strip():
             raise KnowledgeNotReady("EMPTY_QUESTION", "question must be a non-empty string")
         if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= MAX_TOP_K:
@@ -312,8 +363,16 @@ class CommerceKnowledgeV3:
         if knowledge_type == "review":
             return self._query_review(question, top_k=top_k, similarity_threshold=similarity_threshold)
         ds = self.b["dataset_id"]
-        out = {"status": "ok", "knowledge_type": knowledge_type, "kb_version": self.b["kb_version"], "entries": [],
-               "failure": None, "filtered_out": {}, "provenance": self._provenance(), "note": None}
+        out = {
+            "status": "ok",
+            "knowledge_type": knowledge_type,
+            "kb_version": self.b["kb_version"],
+            "entries": [],
+            "failure": None,
+            "filtered_out": {},
+            "provenance": self._provenance(),
+            "note": None,
+        }
         if not ds or self.rf is None:
             out["note"] = "no dataset binding (candidate bundle) or no retrieval adapter: no retrieval attempted"
             return out
@@ -322,9 +381,19 @@ class CommerceKnowledgeV3:
             out["note"] = f"no bound documents for ktype={knowledge_type}"
             return out
         try:
-            chunks = self.rf.retrieve(dataset_ids=[ds], question=question, document_ids=doc_ids, top_k=top_k, page=1,
-                                      page_size=top_k, similarity_threshold=similarity_threshold,
-                                      vector_similarity_weight=0.3) or []
+            chunks = (
+                self.rf.retrieve(
+                    dataset_ids=[ds],
+                    question=question,
+                    document_ids=doc_ids,
+                    top_k=top_k,
+                    page=1,
+                    page_size=top_k,
+                    similarity_threshold=similarity_threshold,
+                    vector_similarity_weight=0.3,
+                )
+                or []
+            )
         except v2.KnowledgeNotReady:
             raise
         except Exception as e:
@@ -362,12 +431,22 @@ class CommerceKnowledgeV3:
             if bound is not None and bound.get("doc_id") != _get(ch, "document_id"):
                 violations.append(("document_mismatch", h["entry_id"]))
                 continue
-            kept.append({"entry_id": e["entry_id"], "ktype": e["ktype"], "kb_class": kb_class_of(e["ktype"]), "title": e["title"],
-                         "content_sha256": e["content_sha256"], "text": body, "chunk_id": _get(ch, "id"),
-                         "similarity": _get(ch, "similarity")})
+            kept.append(
+                {
+                    "entry_id": e["entry_id"],
+                    "ktype": e["ktype"],
+                    "kb_class": kb_class_of(e["ktype"]),
+                    "title": e["title"],
+                    "content_sha256": e["content_sha256"],
+                    "text": body,
+                    "chunk_id": _get(ch, "id"),
+                    "similarity": _get(ch, "similarity"),
+                }
+            )
         if violations:
-            raise KnowledgeNotReady("KNOWLEDGE_EVIDENCE_FAILCLOSED",
-                                    f"{len(violations)} violation(s): {violations[:3]} — results withheld")
+            raise KnowledgeNotReady(
+                "KNOWLEDGE_EVIDENCE_FAILCLOSED", f"{len(violations)} violation(s): {violations[:3]} — results withheld"
+            )
         self._assert_no_drift()
         out["entries"] = kept
         out["filtered_out"] = filtered
@@ -378,21 +457,36 @@ class CommerceKnowledgeV3:
     # ---- logical class Reviews_KB → independent B3 index
     def _query_review(self, question: str, *, top_k: int, similarity_threshold: float) -> dict:
         rb = self.b["manifest"].get("review_binding") or {}
-        out = {"status": "NOT_READY", "knowledge_type": "review", "kb_version": self.b["kb_version"], "entries": [],
-               "failure": {"code": "REVIEW_INDEX_NOT_BOUND",
-                           "detail": f"review_binding.state={rb.get('state', 'deferred_to_B3')!r}; a signed B3 binding "
-                                     f"{list(REVIEW_BINDING_KEYS)} is required — review corpus is never published through the knowledge publisher"},
-               "filtered_out": {}, "provenance": self._provenance(), "note": None}
+        out = {
+            "status": "NOT_READY",
+            "knowledge_type": "review",
+            "kb_version": self.b["kb_version"],
+            "entries": [],
+            "failure": {
+                "code": "REVIEW_INDEX_NOT_BOUND",
+                "detail": f"review_binding.state={rb.get('state', 'deferred_to_B3')!r}; a signed B3 binding "
+                f"{list(REVIEW_BINDING_KEYS)} is required — review corpus is never published through the knowledge publisher",
+            },
+            "filtered_out": {},
+            "provenance": self._provenance(),
+            "note": None,
+        }
         if rb.get("state") != "bound":
             return out
         missing = [k for k in REVIEW_BINDING_KEYS if not rb.get(k)]
         if missing or not HEX64.match(str(rb.get("index_pointer_sha256", ""))):
-            raise KnowledgeNotReady("REVIEW_BINDING_INCOMPLETE", f"missing/invalid {missing or ['index_pointer_sha256']}")
+            raise KnowledgeNotReady(
+                "REVIEW_BINDING_INCOMPLETE", f"missing/invalid {missing or ['index_pointer_sha256']}"
+            )
         if self.review_index is None:
-            raise KnowledgeNotReady("REVIEW_INDEX_ADAPTER_MISSING", "binding is signed but no review-index adapter was injected")
+            raise KnowledgeNotReady(
+                "REVIEW_INDEX_ADAPTER_MISSING", "binding is signed but no review-index adapter was injected"
+            )
         if getattr(self.review_index, "dataset_id", None) != rb["kb_dataset_id"]:
-            raise KnowledgeNotReady("REVIEW_BINDING_MISMATCH",
-                                    f"adapter dataset {getattr(self.review_index, 'dataset_id', None)!r} != bound {rb['kb_dataset_id']!r}")
+            raise KnowledgeNotReady(
+                "REVIEW_BINDING_MISMATCH",
+                f"adapter dataset {getattr(self.review_index, 'dataset_id', None)!r} != bound {rb['kb_dataset_id']!r}",
+            )
         try:
             chunks = self.review_index.retrieve(question, top_k=top_k, similarity_threshold=similarity_threshold) or []
         except Exception as e:
@@ -403,21 +497,41 @@ class CommerceKnowledgeV3:
             h = parse_review_header(content)
             if h is None:
                 raise KnowledgeNotReady("REVIEW_FOREIGN_VERSION", "chunk without [commerce_review] header")
-            if (h["corpus_version"] != rb["corpus_version"] or h["index_version"] != rb["index_version"]
-                    or h["kb_dataset_id"] != rb["kb_dataset_id"]):
-                raise KnowledgeNotReady("REVIEW_FOREIGN_VERSION",
-                                        f"chunk corpus/index={h['corpus_version']}/{h['index_version']} != bound "
-                                        f"{rb['corpus_version']}/{rb['index_version']}")
+            if (
+                h["corpus_version"] != rb["corpus_version"]
+                or h["index_version"] != rb["index_version"]
+                or h["kb_dataset_id"] != rb["kb_dataset_id"]
+            ):
+                raise KnowledgeNotReady(
+                    "REVIEW_FOREIGN_VERSION",
+                    f"chunk corpus/index={h['corpus_version']}/{h['index_version']} != bound "
+                    f"{rb['corpus_version']}/{rb['index_version']}",
+                )
             body = content.split("\n", 1)[1] if "\n" in content else ""
             if sha256_text(body) != h["content_sha256"]:
                 raise KnowledgeNotReady("REVIEW_CONTENT_MISMATCH", str(_get(ch, "id")))
-            kept.append({"review_chunk_id": _get(ch, "id"), "evidence_type": "review", "corpus_version": h["corpus_version"],
-                         "index_version": h["index_version"], "content_sha256": h["content_sha256"], "text": body,
-                         "similarity": _get(ch, "similarity")})
+            kept.append(
+                {
+                    "review_chunk_id": _get(ch, "id"),
+                    "evidence_type": "review",
+                    "corpus_version": h["corpus_version"],
+                    "index_version": h["index_version"],
+                    "content_sha256": h["content_sha256"],
+                    "text": body,
+                    "similarity": _get(ch, "similarity"),
+                }
+            )
         self._assert_no_drift()
-        return {"status": "ok", "knowledge_type": "review", "kb_version": self.b["kb_version"], "entries": kept, "failure": None,
-                "filtered_out": {}, "provenance": {**self._provenance(), "review_binding": {k: rb[k] for k in REVIEW_BINDING_KEYS}},
-                "note": "review evidence read from the independent B3 index; not part of the knowledge dataset"}
+        return {
+            "status": "ok",
+            "knowledge_type": "review",
+            "kb_version": self.b["kb_version"],
+            "entries": kept,
+            "failure": None,
+            "filtered_out": {},
+            "provenance": {**self._provenance(), "review_binding": {k: rb[k] for k in REVIEW_BINDING_KEYS}},
+            "note": "review evidence read from the independent B3 index; not part of the knowledge dataset",
+        }
 
     # ---- v1 compatibility (unchanged v1/v2 contract, same result key set)
     @staticmethod

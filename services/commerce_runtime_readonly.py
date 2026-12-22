@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """APP514-RO-PLAN 应用只读连接器 revision2（所有权：services/commerce_runtime_readonly.py；不改任何既有源）。
 
 目标：为 514 numeric20 + review provider 提供专用最小 SELECT 权限的**本地应用连接器**（新用户固定 commerce_dev514_ro；
@@ -19,6 +18,7 @@ revision2 修正：
 - make_connection_factory(...) → 惰性、逐调用 DB-API 工厂（mysql.connector；connection_timeout/charset 按 9.6.0）；
 - public_status() 只返回无密钥摘要（ready / 拒绝码）；repr/异常脱敏不带 password/DSN；本模块无 CREATE/GRANT/服务启动能力。
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -29,8 +29,8 @@ from pathlib import Path
 
 PROFILE_FILENAME = "doris514-readonly.json"
 PROFILE_SCHEMA = "doris514-readonly-profile@2"
-ALLOWED_HOSTS = ("127.0.0.1", "localhost", "::1")     # 网络 endpoint（socket 连接 host）：仅 loopback
-ACCOUNT_HOST = "172.20.0.1"                             # 数据库账号 identity host（FE 观察来源；revision2 实测）
+ALLOWED_HOSTS = ("127.0.0.1", "localhost", "::1")  # 网络 endpoint（socket 连接 host）：仅 loopback
+ACCOUNT_HOST = "172.20.0.1"  # 数据库账号 identity host（FE 观察来源；revision2 实测）
 ALLOWED_PORT = 9030
 FORBIDDEN_USER_RE = re.compile(r"^(root|admin)$|etl|admin|loader|grant", re.I)
 USER_RE = re.compile(r"^commerce_dev514_ro$")
@@ -65,14 +65,17 @@ def _sha_file(p: Path) -> str:
 def _require_expected_plan_sha(expected_plan_sha256) -> str:
     """计划身份绑定强制：caller 必须显式传入已签 plan SHA（64hex）；profile 自称 plan.sha256 不可信、不得回退。"""
     if expected_plan_sha256 is None:
-        raise ReadonlyRefused("EXPECTED_PLAN_SHA_REQUIRED", "必须显式传入 caller 已签 plan_sha256（profile 自称不可信）")
+        raise ReadonlyRefused(
+            "EXPECTED_PLAN_SHA_REQUIRED", "必须显式传入 caller 已签 plan_sha256（profile 自称不可信）"
+        )
     if not isinstance(expected_plan_sha256, str) or not SHA_RE.fullmatch(expected_plan_sha256):
         raise ReadonlyRefused("EXPECTED_PLAN_SHA_INVALID", "expected_plan_sha256 须为 64hex")
     return expected_plan_sha256
 
 
-def load_profile(profile_path: str | Path | None = None, *, repo: str | Path | None = None,
-                 expected_plan_sha256: str | None = None) -> dict:
+def load_profile(
+    profile_path: str | Path | None = None, *, repo: str | Path | None = None, expected_plan_sha256: str | None = None
+) -> dict:
     """读取并严格校验 profile；任何不符即连接前拒绝。返回校验后的 profile（含密码，仅供连接器内部使用）。
     expected_plan_sha256 必填（caller 已签计划）；profile.plan.sha256 必须与之相等。
     repo：用于核父 manifest 真实字节（默认按本文件位置推导仓根）。"""
@@ -95,15 +98,22 @@ def load_profile(profile_path: str | Path | None = None, *, repo: str | Path | N
         raise ReadonlyRefused("PROFILE_SCHEMA_INVALID", f"missing={missing}")
     user = prof.get("user")
     if not isinstance(user, str) or not USER_RE.fullmatch(user) or FORBIDDEN_USER_RE.search(user):
-        raise ReadonlyRefused("USER_NOT_ALLOWED", f"user={MASK if not isinstance(user, str) else user[:40]!r}（固定 commerce_dev514_ro）")
+        raise ReadonlyRefused(
+            "USER_NOT_ALLOWED", f"user={MASK if not isinstance(user, str) else user[:40]!r}（固定 commerce_dev514_ro）"
+        )
     pw = prof.get("password")
     if not isinstance(pw, str) or not pw or len(pw) < 16 or any(ch in pw for ch in "\"'`\\ \t\r\n"):
         raise ReadonlyRefused("PASSWORD_INVALID", "密码须为 ≥16 字符且不含引号/空白/反斜杠")
     host = prof.get("host")
     if host not in ALLOWED_HOSTS:
-        raise ReadonlyRefused("HOST_NOT_ALLOWED", f"host={str(host)[:40]!r}（网络 endpoint 仅 loopback；账号 host 另由 account_host 声明）")
+        raise ReadonlyRefused(
+            "HOST_NOT_ALLOWED",
+            f"host={str(host)[:40]!r}（网络 endpoint 仅 loopback；账号 host 另由 account_host 声明）",
+        )
     if prof.get("account_host") != ACCOUNT_HOST:
-        raise ReadonlyRefused("ACCOUNT_HOST_MISMATCH", f"account_host={str(prof.get('account_host'))[:40]!r}（须为已观测 {ACCOUNT_HOST}）")
+        raise ReadonlyRefused(
+            "ACCOUNT_HOST_MISMATCH", f"account_host={str(prof.get('account_host'))[:40]!r}（须为已观测 {ACCOUNT_HOST}）"
+        )
     port = prof.get("port")
     if not isinstance(port, int) or isinstance(port, bool) or port != ALLOWED_PORT:
         raise ReadonlyRefused("PORT_NOT_ALLOWED", f"port={port!r}（固定 {ALLOWED_PORT}）")
@@ -126,8 +136,10 @@ def load_profile(profile_path: str | Path | None = None, *, repo: str | Path | N
     psha = plan.get("sha256")
     if not isinstance(psha, str) or not SHA_RE.fullmatch(psha):
         raise ReadonlyRefused("PLAN_SHA_INVALID", "plan.sha256 须为 64hex")
-    if psha != expected:                       # 强制：profile 自称必须等于 caller 已签计划（expected 已在上面强制非空）
-        raise ReadonlyRefused("PLAN_SHA_MISMATCH", f"profile.plan.sha256={psha[:12]}… != caller 已签计划 {expected[:12]}…")
+    if psha != expected:  # 强制：profile 自称必须等于 caller 已签计划（expected 已在上面强制非空）
+        raise ReadonlyRefused(
+            "PLAN_SHA_MISMATCH", f"profile.plan.sha256={psha[:12]}… != caller 已签计划 {expected[:12]}…"
+        )
     # 父 manifest 真实字节（只读仓内文件）
     repo_root = Path(repo) if repo is not None else Path(__file__).resolve().parents[1]
     man_rel = tgt.get("parent_manifest_path")
@@ -147,18 +159,28 @@ def load_profile(profile_path: str | Path | None = None, *, repo: str | Path | N
     return prof
 
 
-def public_status(profile_path: str | Path | None = None, *, repo: str | Path | None = None,
-                  expected_plan_sha256: str | None = None) -> dict:
+def public_status(
+    profile_path: str | Path | None = None, *, repo: str | Path | None = None, expected_plan_sha256: str | None = None
+) -> dict:
     """无密钥摘要：ready 与否 + 拒绝码（永不含密码/DSN）。
     expected_plan_sha256 缺失/非 64hex → ready=False（EXPECTED_PLAN_SHA_REQUIRED/INVALID），绝不因 profile 自称而 ready。"""
     try:
         prof = load_profile(profile_path, repo=repo, expected_plan_sha256=expected_plan_sha256)
     except ReadonlyRefused as e:
         return {"ready": False, "code": e.code, "detail_masked": e.detail}
-    return {"ready": True, "code": "OK", "user": prof["user"], "network_host": prof["host"], "account_host": prof["account_host"],
-            "port": prof["port"], "target": {k: prof["target"][k] for k in ("db", "m19_db", "data_version")},
-            "plan_sha256": prof["plan"]["sha256"], "expected_plan_sha256": expected_plan_sha256,
-            "password_present": True, "password_masked": MASK}
+    return {
+        "ready": True,
+        "code": "OK",
+        "user": prof["user"],
+        "network_host": prof["host"],
+        "account_host": prof["account_host"],
+        "port": prof["port"],
+        "target": {k: prof["target"][k] for k in ("db", "m19_db", "data_version")},
+        "plan_sha256": prof["plan"]["sha256"],
+        "expected_plan_sha256": expected_plan_sha256,
+        "password_present": True,
+        "password_masked": MASK,
+    }
 
 
 def _mask(text: str, secrets: list[str]) -> str:
@@ -169,34 +191,49 @@ def _mask(text: str, secrets: list[str]) -> str:
     return re.sub(r"(\w+://)?[^\s@]+@[^\s:]+:\d+", MASK + "@" + MASK, out)[:240]
 
 
-def make_connection_factory(profile_path: str | Path | None = None, *, repo: str | Path | None = None,
-                            expected_plan_sha256: str | None = None, connect=None):
+def make_connection_factory(
+    profile_path: str | Path | None = None,
+    *,
+    repo: str | Path | None = None,
+    expected_plan_sha256: str | None = None,
+    connect=None,
+):
     """惰性、逐调用 DB-API 工厂。expected_plan_sha256 必填（caller 已签计划）——缺失/非 64hex 在连接前拒绝。
     profile 校验在**调用工厂时**执行（惰性）；每次调用返回新连接（mysql.connector）。
     连接 kwargs 只传网络 host（profile.host ∈ loopback）；account_host 不进入 socket 连接。
     connect 可注入（仅测试用连接替身）；默认 mysql.connector.connect。
     异常脱敏：ReadonlyRefused 零凭据；连接异常只保留类型/掩码 detail。"""
-    expected = _require_expected_plan_sha(expected_plan_sha256)   # 构造即拒绝缺失/非法 expected（零连接）
+    expected = _require_expected_plan_sha(expected_plan_sha256)  # 构造即拒绝缺失/非法 expected（零连接）
     path = Path(profile_path) if profile_path is not None else default_profile_path()
     repo_root = repo
     state = {"profile_checked": False}
 
     def factory():
-        prof = load_profile(path, repo=repo_root, expected_plan_sha256=expected)   # 逐调用复核（profile 漂移即拒绝）
+        prof = load_profile(path, repo=repo_root, expected_plan_sha256=expected)  # 逐调用复核（profile 漂移即拒绝）
         state["profile_checked"] = True
         connector = connect
         if connector is None:
             import mysql.connector  # noqa: WPS433 — 复用既有依赖（9.6.0）
+
             connector = mysql.connector.connect
         try:
-            return connector(host=prof["host"], port=prof["port"], user=prof["user"], password=prof["password"],
-                             connection_timeout=CONNECTION_TIMEOUT_S, charset=CHARSET, use_unicode=True)
+            return connector(
+                host=prof["host"],
+                port=prof["port"],
+                user=prof["user"],
+                password=prof["password"],
+                connection_timeout=CONNECTION_TIMEOUT_S,
+                charset=CHARSET,
+                use_unicode=True,
+            )
         except ReadonlyRefused:
             raise
         except Exception as e:  # noqa: BLE001 — 脱敏：类型 + 掩码 detail；绝不带 password/DSN
-            raise ReadonlyRefused("CONNECT_FAILED", _mask(f"{type(e).__name__}: {str(e)}", [prof["password"], prof["user"]])) from None
+            raise ReadonlyRefused(
+                "CONNECT_FAILED", _mask(f"{type(e).__name__}: {str(e)}", [prof["password"], prof["user"]])
+            ) from None
 
-    factory.profile_path = str(path)       # 公开非密钥信息
+    factory.profile_path = str(path)  # 公开非密钥信息
     factory.public_status = lambda: public_status(path, repo=repo_root, expected_plan_sha256=expected)
     return factory
 
@@ -205,7 +242,12 @@ class ReadonlyConnection:
     """repr 安全的连接门面（测试/探针用）：包裹 DB-API 连接；repr/str 不含凭据。"""
 
     def __init__(self, conn, *, user: str = "", host: str = "", port: int = 0):
-        self._conn, self._user, self._host, self._port = conn, user, host, port   # host=网络 endpoint；不含 account_host/密码
+        self._conn, self._user, self._host, self._port = (
+            conn,
+            user,
+            host,
+            port,
+        )  # host=网络 endpoint；不含 account_host/密码
 
     def cursor(self):
         return self._conn.cursor()
@@ -217,6 +259,18 @@ class ReadonlyConnection:
         return f"ReadonlyConnection(user={self._user!r}, network_host={self._host!r}, port={self._port!r}, password={MASK!r})"
 
 
-__all__ = ["ReadonlyRefused", "ReadonlyConnection", "default_profile_path", "load_profile", "make_connection_factory",
-           "public_status", "PROFILE_FILENAME", "PROFILE_SCHEMA", "ALLOWED_HOSTS", "ACCOUNT_HOST", "ALLOWED_PORT",
-           "CONNECTION_TIMEOUT_S", "CHARSET"]
+__all__ = [
+    "ReadonlyRefused",
+    "ReadonlyConnection",
+    "default_profile_path",
+    "load_profile",
+    "make_connection_factory",
+    "public_status",
+    "PROFILE_FILENAME",
+    "PROFILE_SCHEMA",
+    "ALLOWED_HOSTS",
+    "ACCOUNT_HOST",
+    "ALLOWED_PORT",
+    "CONNECTION_TIMEOUT_S",
+    "CHARSET",
+]

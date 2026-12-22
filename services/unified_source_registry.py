@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """U2-03 只读来源 registry helper（新文件；白名单 doc_id 面）。
 
 仅服务于研究能力的已核原件事实读取：
@@ -7,6 +6,7 @@
 - 事实摘要与指标为自写（短引文纪律）；含 content_sha256/发布/更新/事件期/原URL/
   存档URL/采集时刻；不读 evaluation/oracles；不开放目录遍历。
 """
+
 from __future__ import annotations
 
 import json

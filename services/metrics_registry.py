@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """commerce_metrics_v1 指标注册表：加载、校验与文档生成（v1.1：spec_code + 第7章映射）。
 
 用法：
@@ -7,6 +6,7 @@
 纪律：source_tables 必须实依赖（白名单内、非空）；metric_id 语义化 + spec_code 显式引用第7章编码；
      legacy_mysql_validation_v0 仅作映射不覆写；V1.0 第7章 M01–M20 全枚举映射为唯一事实源对齐面。
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -19,11 +19,30 @@ REPO = Path(__file__).resolve().parents[1]
 CONFIG = REPO / "config" / "metrics" / "commerce_metrics_v1.json"
 GEN = REPO / "knowledge" / "generated" / "commerce_metrics_v1"
 WHITELIST = {
-    "olist_orders", "olist_order_items", "olist_order_payments", "olist_order_reviews",
-    "olist_customers", "olist_products", "olist_sellers", "olist_category_translation",
+    "olist_orders",
+    "olist_order_items",
+    "olist_order_payments",
+    "olist_order_reviews",
+    "olist_customers",
+    "olist_products",
+    "olist_sellers",
+    "olist_category_translation",
 }
-REQUIRED = ("metric_id", "spec_code", "name_zh", "grain", "definition", "source_tables", "date_field",
-             "filters", "numerator", "unit", "precision", "additive", "exclusions")
+REQUIRED = (
+    "metric_id",
+    "spec_code",
+    "name_zh",
+    "grain",
+    "definition",
+    "source_tables",
+    "date_field",
+    "filters",
+    "numerator",
+    "unit",
+    "precision",
+    "additive",
+    "exclusions",
+)
 
 
 def load_registry() -> dict:
@@ -34,7 +53,9 @@ def validate(reg: dict | None = None) -> tuple[bool, list[str]]:
     reg = reg or load_registry()
     issues: list[str] = []
     auth = reg.get("authority", {})
-    if "CommerceAgent_技术方案_V1.0.md" not in auth.get("document", "") or "7.1" not in "".join(auth.get("sections", [])):
+    if "CommerceAgent_技术方案_V1.0.md" not in auth.get("document", "") or "7.1" not in "".join(
+        auth.get("sections", [])
+    ):
         issues.append("authority 必须指向原件 技术文档/CommerceAgent_技术方案_V1.0.md §7.1/7.2/7.3")
     dv = reg.get("data_version", {})
     if len(dv.get("d03_dataset_version_full64", "")) != 64:
@@ -72,8 +93,12 @@ def validate(reg: dict | None = None) -> tuple[bool, list[str]]:
             elif "（" not in sc and mp[code].get("metric_id") != m["metric_id"]:
                 issues.append(f"{mid}: ch7 mapping 指向不一致")
     cc = reg.get("cleaning_contract", {})
-    for k in ("shipping_limit_date_lag_diagnostic", "products_dimension_missing",
-               "review_answer_null_sort", "no_fabrication"):
+    for k in (
+        "shipping_limit_date_lag_diagnostic",
+        "products_dimension_missing",
+        "review_answer_null_sort",
+        "no_fabrication",
+    ):
         if k not in cc:
             issues.append(f"cleaning_contract 缺 {k}")
     two = cc.get("shipping_limit_date_lag_diagnostic", {}).get("two_predicates_declared", {})
@@ -91,10 +116,14 @@ def generate_docs(reg: dict | None = None) -> dict:
     ok, issues = validate(reg)
     GEN.mkdir(parents=True, exist_ok=True)
     out_reg = dict(reg)
-    out_reg["validation"] = {"ok": ok, "issues": issues,
-                              "validated_at": datetime.now().astimezone().isoformat(timespec="seconds")}
+    out_reg["validation"] = {
+        "ok": ok,
+        "issues": issues,
+        "validated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+    }
     out_reg["registry_sha256"] = hashlib.sha256(
-        json.dumps(reg, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+        json.dumps(reg, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()
     (GEN / "registry.json").write_text(json.dumps(out_reg, indent=1, ensure_ascii=False), encoding="utf-8")
 
     rows = []
@@ -103,28 +132,31 @@ def generate_docs(reg: dict | None = None) -> dict:
             f"| `{m['metric_id']}` | {m.get('spec_code')} | {m['name_zh']} | {m['grain']} | {m['numerator']}"
             f" / {m.get('denominator') or '—'} | {m['unit']} | {m['precision']} | "
             f"{'可加' if m['additive'] else '不可加（' + ','.join(m.get('non_additive_dimensions', [])[:2]) + '…）'} | "
-            f"{', '.join(m['source_tables'])} |")
+            f"{', '.join(m['source_tables'])} |"
+        )
     lm = []
     for m in reg["metrics"]:
         l = m.get("legacy_mapping") or {}
         if l.get("legacy_metric"):
-            lm.append(f"| 本命名空间 `{m['metric_id']}` ({m.get('spec_code')}) | {l['legacy_metric']} | "
-                       f"{'同定义' if l.get('same_definition') else '**不同口径**'} | {l.get('note', '')} |")
+            lm.append(
+                f"| 本命名空间 `{m['metric_id']}` ({m.get('spec_code')}) | {l['legacy_metric']} | "
+                f"{'同定义' if l.get('same_definition') else '**不同口径**'} | {l.get('note', '')} |"
+            )
     ch7 = reg.get("v1_0_chapter7_mapping", {}).get("mapping", {})
     ch7rows = []
     for code in sorted(ch7.keys()):
         v = ch7[code]
-        ch7rows.append(f"| {code} | {v['name']} | "
-                        + (f"✓ `{v['metric_id']}`" if v.get("implemented") else "本轮未实现")
-                        + " |")
+        ch7rows.append(
+            f"| {code} | {v['name']} | " + (f"✓ `{v['metric_id']}`" if v.get("implemented") else "本轮未实现") + " |"
+        )
     ext = reg.get("v1_0_chapter7_mapping", {}).get("extensions_not_in_ch7", [])
     extrows = [f"| `{e['metric_id']}` | {e['spec_code']} |" for e in ext]
     doc = f"""# commerce_metrics_v1 指标文档（自动生成）
 
 > 由 `services/metrics_registry.py` 生成于 {datetime.now().astimezone().isoformat(timespec="seconds")}；
-> 校验：{'PASS' if ok else 'FAIL ' + str(issues)}；registry_sha256=`{out_reg['registry_sha256'][:16]}…`；
-> data_version（64 位）=`{reg['data_version']['d03_dataset_version_full64']}`。
-> 权威={reg['authority']['document']} §7.1/§7.2/§7.3；DS08 legacy_mysql_validation_v0 保留为历史（不覆写）。
+> 校验：{"PASS" if ok else "FAIL " + str(issues)}；registry_sha256=`{out_reg["registry_sha256"][:16]}…`；
+> data_version（64 位）=`{reg["data_version"]["d03_dataset_version_full64"]}`。
+> 权威={reg["authority"]["document"]} §7.1/§7.2/§7.3；DS08 legacy_mysql_validation_v0 保留为历史（不覆写）。
 
 ## 指标清单
 
@@ -156,7 +188,7 @@ def generate_docs(reg: dict | None = None) -> dict:
 - 禁止编造成本/库存/曝光/退款指标。
 """
     (GEN / "metrics_doc.md").write_text(doc, encoding="utf-8")
-    return {"ok": ok, "issues": issues, "out": [str(GEN / 'registry.json'), str(GEN / 'metrics_doc.md')]}
+    return {"ok": ok, "issues": issues, "out": [str(GEN / "registry.json"), str(GEN / "metrics_doc.md")]}
 
 
 if __name__ == "__main__":
