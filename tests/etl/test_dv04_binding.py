@@ -1,7 +1,9 @@
-# -*- coding: utf-8 -*-
 """DV-04 新增适配模块测试：M4/KB 派生重绑定身份公式 + CLI 命名空间/路径守卫。"""
+
 from __future__ import annotations
-import json, sys, tempfile, unittest
+
+import sys
+import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -30,10 +32,10 @@ class TestBindingRebind(unittest.TestCase):
     def test_rebind_changes_corpus_version_content_reused(self):
         art = DB4.load_old_artifacts(REPO)
         new_cm, new_cv = DB4.rebind_corpus_manifest(art["corpus_manifest"], NEW_DV, DB4.NEW_DB)
-        self.assertNotEqual(new_cv, OLD_CV)                       # d6 变 → identity 变 → corpus_version 变
+        self.assertNotEqual(new_cv, OLD_CV)  # d6 变 → identity 变 → corpus_version 变
         self.assertEqual(DB4.verify_corpus_identity(new_cm), new_cv)  # 新身份自证
         self.assertEqual(new_cm["identity"]["d6"]["data_version"], NEW_DV)
-        self.assertEqual(len(new_cm["identity"]["records"]), 800)      # 内容复用
+        self.assertEqual(len(new_cm["identity"]["records"]), 800)  # 内容复用
         # 内容 records 逐条不变（除 d6 外 identity 其余键一致）
         old_recs = art["corpus_manifest"]["identity"]["records"]
         self.assertEqual(new_cm["identity"]["records"], old_recs)
@@ -47,7 +49,7 @@ class TestBindingRebind(unittest.TestCase):
         self.assertEqual(new_im["identity"]["corpus_version"], new_cv)
         self.assertEqual(new_im["identity"]["d6"]["physical_db"], DB4.NEW_DB)
         self.assertEqual(new_im["identity"]["dataset_name"], "m4_review_corpus_v1")  # 复用
-        self.assertEqual(new_im["identity"]["expected_doc_count"], 800)              # 复用
+        self.assertEqual(new_im["identity"]["expected_doc_count"], 800)  # 复用
         # binding 复用 doc_id_map + dataset，仅 index_version/bound_at 变
         new_binding = DB4.rebind_binding_manifest(art["binding"], new_cv, new_iv, "2026-12-13T00:00:00+08:00")
         self.assertEqual(new_binding["doc_id_map_sha256"], art["binding"]["doc_id_map_sha256"])
@@ -62,10 +64,16 @@ class TestBindingRebind(unittest.TestCase):
         self.assertEqual(d["reused"]["corpus_records"], 800)
         self.assertEqual(d["reused"]["kb_entries"], 28)
         # KB content_binding 不变（内容复用），manifest_sha 变（data_version 变）
-        self.assertEqual(d["kb_content_binding_sha256"], "00068f186220a956447f881b95673ed8975c7eeb5509e01fec2d91517542af88")
+        self.assertEqual(
+            d["kb_content_binding_sha256"], "00068f186220a956447f881b95673ed8975c7eeb5509e01fec2d91517542af88"
+        )
         # 归档 manifest 文件名前缀与 version 强绑定
-        self.assertIn("knowledge/generated/m4/release/manifests/corpus__" + d["new_corpus_version"][:8] + ".json", r["files"])
-        self.assertIn("knowledge/generated/m4/release/manifests/index__" + d["new_index_version"][:8] + ".json", r["files"])
+        self.assertIn(
+            "knowledge/generated/m4/release/manifests/corpus__" + d["new_corpus_version"][:8] + ".json", r["files"]
+        )
+        self.assertIn(
+            "knowledge/generated/m4/release/manifests/index__" + d["new_index_version"][:8] + ".json", r["files"]
+        )
 
 
 class TestCliGuards(unittest.TestCase):

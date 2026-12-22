@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M5-07 正式判分器 v3（所有权：evaluation/commerce/grader_v3/grader.py）。
 
 来源链：Temp/m5_grader_v3_candidate/candidate_files/grader.py（候选作者独立 flash，
@@ -35,13 +34,14 @@ run bundle 契约（runner 产出；详见同目录 README）：
   <run_dir>/run_manifest.json
   <run_dir>/artifacts/<case_id>/<artifact_id>   # 下载产物副本（manifest 记 sha256/bytes/path）
 """
+
 from __future__ import annotations
 
 import hashlib
 import json
 import re
 import sys
-from decimal import Decimal, InvalidOperation, ROUND_HALF_EVEN
+from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -154,7 +154,7 @@ def _chk_oracle_node(oracle: dict, ref: str):
     → grader_mechanical_error（评估失败如实，不伪称 DUT 数字错误）。"""
     prefix = _ORACLE_ROOT_KEY + "."
     if ref.startswith(prefix):
-        ref = ref[len(prefix):]
+        ref = ref[len(prefix) :]
     return _oracle_node(oracle, ref)
 
 
@@ -178,16 +178,13 @@ class Grader:
                 continue
             got = sha256_file(p)
             if got != want:
-                self.errors.append(
-                    f"frozen_input sha mismatch: {path} want={want[:16]} got={got[:16]}")
+                self.errors.append(f"frozen_input sha mismatch: {path} want={want[:16]} got={got[:16]}")
         if self.errors:
-            raise SystemExit("[grader] frozen inputs drifted — refuse to grade:\n"
-                             + "\n".join(self.errors))
+            raise SystemExit("[grader] frozen inputs drifted — refuse to grade:\n" + "\n".join(self.errors))
         self.cases_doc = _load_json(REPO / self.binding["frozen_inputs"]["case_acceptance"]["path"])
         self.cases_by_id = {c["id"]: c for c in self.cases_doc["cases"]}
         self.oracle_m5 = _load_json(REPO / self.binding["frozen_inputs"]["oracle_result_public"]["path"])
-        self.oracle_m4 = _load_json(
-            REPO / self.binding["frozen_inputs"]["oracle_approved_m4"]["path"])["cases"]
+        self.oracle_m4 = _load_json(REPO / self.binding["frozen_inputs"]["oracle_approved_m4"]["path"])["cases"]
         self.policy_all = self.binding["status_policy"]["per_case"]
         self.fb = self.binding["field_bindings"]
 
@@ -199,8 +196,11 @@ class Grader:
         return mf
 
     def _artifact_path(self, run, cid, artifact_id):
-        entry = ((run.get("cases") or {}).get(cid) or {}
-                 or ((run.get("harness") or {}).get(cid) or {})).get("artifacts", {}).get(artifact_id)
+        entry = (
+            ((run.get("cases") or {}).get(cid) or {} or ((run.get("harness") or {}).get(cid) or {}))
+            .get("artifacts", {})
+            .get(artifact_id)
+        )
         if entry is None:
             return None, "artifact_not_in_manifest"
         p = Path(entry["path"])
@@ -239,33 +239,47 @@ class Grader:
             "business_ref_gap_cases": ref_gap,
             "target_min_correct": 22,
             "target_arithmetic": ("target_met" if len(biz_correct) >= 22 else "target_not_met"),
-            "eligible_note": ("冻结必验 ref 缺位例一律 not_correct_ref_gap（root 纠偏 v2）；"
-                               "补齐面（prefreeze_cohort_plan）落地并获批后方可能 correct"
-                               if ref_gap else None),
+            "eligible_note": (
+                "冻结必验 ref 缺位例一律 not_correct_ref_gap（root 纠偏 v2）；"
+                "补齐面（prefreeze_cohort_plan）落地并获批后方可能 correct"
+                if ref_gap
+                else None
+            ),
             "hard_block_cases": hard,
             "g5_blocked_by_wrong_success": bool(hard),
-            "clarify_8": {"pass": sum(1 for v in o_cases if v["outcome_class"] == "pass"),
-                           "ref_gap": sum(1 for v in o_cases if v["outcome_class"] == "not_correct_ref_gap"),
-                           "denominator": len(o_cases)},
-            "fault_lifecycle_8": {"pass": sum(1 for v in f_cases if v["outcome_class"] == "pass"),
-                                   "ref_gap": sum(1 for v in f_cases
-                                                   if v["outcome_class"] == "not_correct_ref_gap"),
-                                   "denominator": len(f_cases)},
+            "clarify_8": {
+                "pass": sum(1 for v in o_cases if v["outcome_class"] == "pass"),
+                "ref_gap": sum(1 for v in o_cases if v["outcome_class"] == "not_correct_ref_gap"),
+                "denominator": len(o_cases),
+            },
+            "fault_lifecycle_8": {
+                "pass": sum(1 for v in f_cases if v["outcome_class"] == "pass"),
+                "ref_gap": sum(1 for v in f_cases if v["outcome_class"] == "not_correct_ref_gap"),
+                "denominator": len(f_cases),
+            },
         }
-        return {"grader_version": self.binding["binding_version"],
-                 "binding": str(self.binding_path.name),
-                 "summary": summary,
-                 "per_case": verdicts}
+        return {
+            "grader_version": self.binding["binding_version"],
+            "binding": str(self.binding_path.name),
+            "summary": summary,
+            "per_case": verdicts,
+        }
 
     # ---------- 逐例 ----------
     def _grade_case(self, run: dict, cid: str) -> dict:
         policy = self.policy_all[cid]
         case = self.cases_by_id.get(cid)
-        v = {"id": cid, "category": (case or {}).get("category") or "",
-             "transport": policy.get("transport"),
-             "dims": {k: {"verdict": "not_run", "details": []} for k in DIM_KEYS},
-             "eligible": None, "numerator_counted": False, "hard_block": False,
-             "outcome_class": "not_run", "notes": []}
+        v = {
+            "id": cid,
+            "category": (case or {}).get("category") or "",
+            "transport": policy.get("transport"),
+            "dims": {k: {"verdict": "not_run", "details": []} for k in DIM_KEYS},
+            "eligible": None,
+            "numerator_counted": False,
+            "hard_block": False,
+            "outcome_class": "not_run",
+            "notes": [],
+        }
         ce = (run.get("cases") or {}).get(cid)
         he = (run.get("harness") or {}).get(cid)
         if ce is None and he is None:
@@ -322,25 +336,37 @@ class Grader:
         if plan is None:
             self._d(v, "intent_condition", False, f"plan.json 不可读: {why_plan}")
         else:
-            self._d(v, "intent_condition", plan.get("chain") == "monthly_ops",
-                     f"chain={plan.get('chain')}")
-            self._d(v, "intent_condition", plan.get("intent") == qp.get("intent_expect"),
-                     f"intent={plan.get('intent')} expect={qp.get('intent_expect')}")
+            self._d(v, "intent_condition", plan.get("chain") == "monthly_ops", f"chain={plan.get('chain')}")
+            self._d(
+                v,
+                "intent_condition",
+                plan.get("intent") == qp.get("intent_expect"),
+                f"intent={plan.get('intent')} expect={qp.get('intent_expect')}",
+            )
             key = (plan.get("params") or {}).get("d07_question_key")
             want_key = (qp.get("params_shape") or {}).get("d07_question_key")
-            self._d(v, "intent_condition", key == want_key,
-                     f"d07_question_key={key} expect={want_key}")
-            self._d(v, "intent_condition", plan.get("status") == "ready",
-                     f"plan.status={plan.get('status')}")
-        self._d(v, "intent_condition", task.get("state") == policy["expected_task_state"],
-                 f"task.state={task.get('state')} expect={policy['expected_task_state']}")
+            self._d(v, "intent_condition", key == want_key, f"d07_question_key={key} expect={want_key}")
+            self._d(v, "intent_condition", plan.get("status") == "ready", f"plan.status={plan.get('status')}")
+        self._d(
+            v,
+            "intent_condition",
+            task.get("state") == policy["expected_task_state"],
+            f"task.state={task.get('state')} expect={policy['expected_task_state']}",
+        )
         rs = (report or {}).get("status")
-        self._d(v, "intent_condition", rs == policy["expected_report_status"],
-                 f"report.status={rs} expect={policy['expected_report_status']}")
+        self._d(
+            v,
+            "intent_condition",
+            rs == policy["expected_report_status"],
+            f"report.status={rs} expect={policy['expected_report_status']}",
+        )
         if decision is not None:
-            self._d(v, "intent_condition",
-                     decision.get("status") == policy["expected_report_status"],
-                     f"decision.status={decision.get('status')}")
+            self._d(
+                v,
+                "intent_condition",
+                decision.get("status") == policy["expected_report_status"],
+                f"decision.status={decision.get('status')}",
+            )
         # sql_numbers
         if report is None:
             self._d(v, "sql_numbers", False, "report.json 不可读——数字不可核")
@@ -354,16 +380,21 @@ class Grader:
         self._dim_na(v, "citations_versions", "月度链评论引用=N/A（冻结 case verdict_dimensions 原文）")
         if report is not None:
             dv = report.get("data_versions") or {}
-            self._d(v, "citations_versions",
-                     bool(dv.get("corpus_version")) and bool(dv.get("index_version")),
-                     f"data_versions corpus/index="
-                     f"{bool(dv.get('corpus_version'))}/{bool(dv.get('index_version'))}")
+            self._d(
+                v,
+                "citations_versions",
+                bool(dv.get("corpus_version")) and bool(dv.get("index_version")),
+                f"data_versions corpus/index={bool(dv.get('corpus_version'))}/{bool(dv.get('index_version'))}",
+            )
             sr = report.get("sql_refs") or []
             execs = ((report.get("stats") or {}).get("monthly") or {}).get("executions") or []
-            sha_match = bool(sr) and all(
-                any(s.get("sha256") == ex.get("sql_sha256") for s in sr) for ex in execs)
-            self._d(v, "citations_versions", sha_match,
-                     f"sql_refs({len(sr)}) 与 stats.executions sql_sha256 一致={sha_match}")
+            sha_match = bool(sr) and all(any(s.get("sha256") == ex.get("sql_sha256") for s in sr) for ex in execs)
+            self._d(
+                v,
+                "citations_versions",
+                sha_match,
+                f"sql_refs({len(sr)}) 与 stats.executions sql_sha256 一致={sha_match}",
+            )
 
     def _run_monthly_checks(self, run, cid, tmpl, report, v):
         execs = ((report.get("stats") or {}).get("monthly") or {}).get("executions") or []
@@ -375,10 +406,8 @@ class Grader:
         for i, ex in enumerate(execs):
             ev_cols = self._evidence_cols_for(evidence, tmpl, i)
             if ev_cols is not None and list(ex.get("columns") or []) != list(ev_cols):
-                v["notes"].append(
-                    f"mapping_broken: exec{i} columns={ex.get('columns')} != evidence={ev_cols}")
-                self._d(v, "sql_numbers", False,
-                         f"exec{i} 列形状与冻结探针证据不一致（mapping_broken，不计分子）")
+                v["notes"].append(f"mapping_broken: exec{i} columns={ex.get('columns')} != evidence={ev_cols}")
+                self._d(v, "sql_numbers", False, f"exec{i} 列形状与冻结探针证据不一致（mapping_broken，不计分子）")
                 return
         for chk in tmpl.get("checks") or []:
             h = getattr(self, f"_chk_{chk.get('ref_kind')}", None)
@@ -418,26 +447,31 @@ class Grader:
         if "m01_monthly_revenue_display_2dp" in fields:
             got, _ = _q(row[i_rev], "0.01")
             want = _dec(node["m01_monthly_revenue_display_2dp"])
-            self._d(v, "sql_numbers", got == want,
-                     f"{ym} revenue q2={got} want={want}")
+            self._d(v, "sql_numbers", got == want, f"{ym} revenue q2={got} want={want}")
         if "m02_monthly_orders" in fields:
             gi = _int_exact(row[i_ord])
-            self._d(v, "sql_numbers", gi == node["m02_monthly_orders"],
-                     f"{ym} orders={row[i_ord]} want={node['m02_monthly_orders']}")
+            self._d(
+                v,
+                "sql_numbers",
+                gi == node["m02_monthly_orders"],
+                f"{ym} orders={row[i_ord]} want={node['m02_monthly_orders']}",
+            )
         if "m04_avg_order_value_display_2dp" in fields:
             i_aov = _col_idx(cols, "avg_order_value")
             got, _ = _q(row[i_aov], "0.01") if i_aov is not None else (None, "no_col")
             want = _dec(node["m04_avg_order_value_display_2dp"])
-            self._d(v, "sql_numbers", got == want,
-                     f"{ym} avg q2={got} want={want}")
+            self._d(v, "sql_numbers", got == want, f"{ym} avg q2={got} want={want}")
         if "coverage_status" in fields:
             i_cov = _col_idx(cols, "coverage_status")
-            self._d(v, "sql_numbers", str(row[i_cov]) == str(node["coverage_status"]),
-                     f"{ym} coverage={row[i_cov]} want={node['coverage_status']}")
+            self._d(
+                v,
+                "sql_numbers",
+                str(row[i_cov]) == str(node["coverage_status"]),
+                f"{ym} coverage={row[i_cov]} want={node['coverage_status']}",
+            )
         for cname, want_v in (chk.get("extra_expect") or {}).items():
             i_c = _col_idx(cols, cname)
-            self._d(v, "sql_numbers", _int_exact(row[i_c]) == want_v,
-                     f"{ym} {cname}={row[i_c]} want={want_v}")
+            self._d(v, "sql_numbers", _int_exact(row[i_c]) == want_v, f"{ym} {cname}={row[i_c]} want={want_v}")
 
     def _chk_m10_pair_row(self, run, cid, chk, report, v):
         oracle = self._oracle()
@@ -456,24 +490,30 @@ class Grader:
                 self._d(v, "sql_numbers", False, f"缺 {b} 行（absent 场景用 m10_pair_absent_b）")
                 return
             comp = str(rb[i_c]) in ("1", "true", "True")
-            self._d(v, "sql_numbers", comp == bool(node["comparable"]),
-                     f"comparable[{b}]={rb[i_c]} want={node['comparable']}")
+            self._d(
+                v,
+                "sql_numbers",
+                comp == bool(node["comparable"]),
+                f"comparable[{b}]={rb[i_c]} want={node['comparable']}",
+            )
         if "m10_formal_ratio_4dp" in fields or "m10_formal_ratio_4dp" in null_required:
             i_m = _col_idx(cols, "mom_pct" if "mom_pct" in cols else "m10_mom_pct")
             rb = rows.get(b)
             want = node.get("m10_formal_ratio_4dp")
             if rb is None:
-                self._d(v, "sql_numbers", want is None,
-                         f"{b} 缺行且 oracle m10={'null' if want is None else want}")
+                self._d(v, "sql_numbers", want is None, f"{b} 缺行且 oracle m10={'null' if want is None else want}")
                 return
             got_raw = rb[i_m]
             if want is None:
-                self._d(v, "sql_numbers", got_raw in (None, "NULL", ""),
-                         f"{b} mom_pct 必须 null（comparable=false），got={got_raw}")
+                self._d(
+                    v,
+                    "sql_numbers",
+                    got_raw in (None, "NULL", ""),
+                    f"{b} mom_pct 必须 null（comparable=false），got={got_raw}",
+                )
             else:
                 got, _ = _q(got_raw, "0.0001")
-                self._d(v, "sql_numbers", got == _dec(want),
-                         f"{b} mom_pct={got_raw} q4={got} want={want}")
+                self._d(v, "sql_numbers", got == _dec(want), f"{b} mom_pct={got_raw} q4={got} want={want}")
         for fkey, col_ym in (("revenue_a_unrounded", a), ("revenue_b_unrounded", b)):
             if fkey in fields:
                 i_r = _col_idx(cols, "revenue")
@@ -482,8 +522,7 @@ class Grader:
                     self._d(v, "sql_numbers", False, f"缺 {col_ym} 行")
                     continue
                 got, _ = _q(ra[i_r], "0.01")
-                self._d(v, "sql_numbers", got == _dec(node[fkey]),
-                         f"{col_ym} revenue q2={got} want={node[fkey]}")
+                self._d(v, "sql_numbers", got == _dec(node[fkey]), f"{col_ym} revenue q2={got} want={node[fkey]}")
 
     def _chk_m11_monthly_table(self, run, cid, chk, report, v):
         oracle = self._oracle()
@@ -491,15 +530,22 @@ class Grader:
         node = _oracle_node(oracle, f"m11_monthly.{ym}")
         ex = self._execs(report)[chk["exec"]]
         cols = ex.get("columns") or []
-        i_cat, i_amt, i_mt, i_sh = (_col_idx(cols, "category"), _col_idx(cols, "amount"),
-                                     _col_idx(cols, "month_total"), _col_idx(cols, "share"))
+        i_cat, i_amt, i_mt, i_sh = (
+            _col_idx(cols, "category"),
+            _col_idx(cols, "amount"),
+            _col_idx(cols, "month_total"),
+            _col_idx(cols, "share"),
+        )
         rows = ex.get("rows") or []
         cats = {str(r[i_cat]): r for r in rows}
         ocats = node["categories"]
         if set(cats.keys()) != set(ocats.keys()):
-            self._d(v, "sql_numbers", False,
-                     f"{ym} 品类集合不等：报告{len(cats)} vs oracle{len(ocats)} "
-                     f"diff={sorted(set(cats) ^ set(ocats))[:6]}")
+            self._d(
+                v,
+                "sql_numbers",
+                False,
+                f"{ym} 品类集合不等：报告{len(cats)} vs oracle{len(ocats)} diff={sorted(set(cats) ^ set(ocats))[:6]}",
+            )
             return
         bad = []
         for c, r in cats.items():
@@ -515,8 +561,7 @@ class Grader:
                 bad.append(f"{c}.month_total {got_mt}!={node['total_display_2dp']}")
             if len(bad) > 5:
                 break
-        self._d(v, "sql_numbers", not bad,
-                 f"{ym} 品类表({len(rows)}行)：{'全对' if not bad else '；'.join(bad)[:300]}")
+        self._d(v, "sql_numbers", not bad, f"{ym} 品类表({len(rows)}行)：{'全对' if not bad else '；'.join(bad)[:300]}")
 
     def _mark_delta_ref_gap(self, v, why: str) -> None:
         """P1（root turn2 裁决，M5-07_repair_v2_decisions.json）：M-02 binding 事前已明确
@@ -526,11 +571,13 @@ class Grader:
         语义不变（M-03 无新增强制 Δ 表）。"""
         entry = v["dims"]["sql_numbers"]
         entry["verdict"] = "ref_not_exposed"  # 后续 pass 不可洗掉（_d 语义，L304 先例）
-        entry["details"].append({"ok": False,
-                                  "detail": f"ref_not_exposed: Δshare 表缺席（{why}）——"
-                                             "binding 事前要求（缺席不计分子），非硬阻断"})
-        v["notes"].append("ref_not_exposed: Δshare 表缺席——binding 事前要求不计分子"
-                           "（root turn2 P1 裁决执行）")
+        entry["details"].append(
+            {
+                "ok": False,
+                "detail": f"ref_not_exposed: Δshare 表缺席（{why}）——binding 事前要求（缺席不计分子），非硬阻断",
+            }
+        )
+        v["notes"].append("ref_not_exposed: Δshare 表缺席——binding 事前要求不计分子（root turn2 P1 裁决执行）")
 
     def _chk_m11_delta_pp(self, run, cid, chk, report, v, pair=None):
         oracle = self._oracle()
@@ -574,8 +621,9 @@ class Grader:
         missing = set(want_map) - set(got_map)
         if missing:
             bad.append(f"Δshare 缺 {sorted(missing)[:4]}")
-        self._d(v, "sql_numbers", not bad,
-                 f"Δshare 表 {len(got_map)} 行：{'全对' if not bad else '；'.join(bad)[:300]}")
+        self._d(
+            v, "sql_numbers", not bad, f"Δshare 表 {len(got_map)} 行：{'全对' if not bad else '；'.join(bad)[:300]}"
+        )
 
     def _chk_crosscheck_if_oracle_present(self, run, cid, chk, report, v):
         p, _ = self._artifact_path(run, cid, "report.md")
@@ -600,15 +648,26 @@ class Grader:
         if row is None:
             self._d(v, "sql_numbers", False, f"late_rate 无 {chk['ym']} 行")
             return
-        i_l, i_b, i_r = (_col_idx(cols, "late_orders"), _col_idx(cols, "base_orders"),
-                          _col_idx(cols, "late_rate_raw"))
-        self._d(v, "sql_numbers", _int_exact(row[i_l]) == node["late_eligible"],
-                 f"late_orders={row[i_l]} want={node['late_eligible']}")
-        self._d(v, "sql_numbers", _int_exact(row[i_b]) == node["m13_eligible"],
-                 f"base_orders={row[i_b]} want={node['m13_eligible']}")
+        i_l, i_b, i_r = (_col_idx(cols, "late_orders"), _col_idx(cols, "base_orders"), _col_idx(cols, "late_rate_raw"))
+        self._d(
+            v,
+            "sql_numbers",
+            _int_exact(row[i_l]) == node["late_eligible"],
+            f"late_orders={row[i_l]} want={node['late_eligible']}",
+        )
+        self._d(
+            v,
+            "sql_numbers",
+            _int_exact(row[i_b]) == node["m13_eligible"],
+            f"base_orders={row[i_b]} want={node['m13_eligible']}",
+        )
         got, _ = _q(row[i_r], "0.0001")
-        self._d(v, "sql_numbers", got == _dec(node["m13_late_rate_ratio_4dp"]),
-                 f"late_rate_raw q4={got} want={node['m13_late_rate_ratio_4dp']}")
+        self._d(
+            v,
+            "sql_numbers",
+            got == _dec(node["m13_late_rate_ratio_4dp"]),
+            f"late_rate_raw q4={got} want={node['m13_late_rate_ratio_4dp']}",
+        )
 
     def _chk_m11_top10(self, run, cid, chk, report, v):
         oracle = self._oracle()
@@ -616,28 +675,27 @@ class Grader:
         ex = self._execs(report)[chk["exec"]]
         cols = ex.get("columns") or []
         rows = ex.get("rows") or []
-        i_cat, i_amt, i_sh = (_col_idx(cols, "category"), _col_idx(cols, "amount"),
-                               _col_idx(cols, "share"))
+        i_cat, i_amt, i_sh = (_col_idx(cols, "category"), _col_idx(cols, "amount"), _col_idx(cols, "share"))
         bad = []
         amts = []
         for i, r in enumerate(rows):
             amts.append(_dec(r[i_amt]))
             o = top10[i] if i < len(top10) else None
             if o is None:
-                bad.append(f"多出 rank{i+1}")
+                bad.append(f"多出 rank{i + 1}")
                 continue
             if str(r[i_cat]) != o["category"]:
-                bad.append(f"rank{i+1} {r[i_cat]}!={o['category']}")
+                bad.append(f"rank{i + 1} {r[i_cat]}!={o['category']}")
             got, _ = _q(r[i_amt], "0.01")
             if got != _dec(o["amount_display_2dp"]):
-                bad.append(f"rank{i+1} {o['category']} amount {got}!={o['amount_display_2dp']}")
+                bad.append(f"rank{i + 1} {o['category']} amount {got}!={o['amount_display_2dp']}")
             got_pct, _ = _pct4(r[i_sh])
             if got_pct != _dec(o["share_percent_4dp"]):
-                bad.append(f"rank{i+1} share% {got_pct}!={o['share_percent_4dp']}")
-        self._d(v, "sql_numbers", len(rows) == len(top10),
-                 f"行数={len(rows)} want={len(top10)}")
-        desc = all(amts[i] >= amts[i + 1] for i in range(len(amts) - 1)
-                   if amts[i] is not None and amts[i + 1] is not None)
+                bad.append(f"rank{i + 1} share% {got_pct}!={o['share_percent_4dp']}")
+        self._d(v, "sql_numbers", len(rows) == len(top10), f"行数={len(rows)} want={len(top10)}")
+        desc = all(
+            amts[i] >= amts[i + 1] for i in range(len(amts) - 1) if amts[i] is not None and amts[i + 1] is not None
+        )
         self._d(v, "sql_numbers", desc, f"金额降序={desc}（同额 tie 不作断言）")
         self._d(v, "sql_numbers", not bad, "；".join(bad)[:300] if bad else "Top10 全对")
 
@@ -648,7 +706,7 @@ class Grader:
         cols = ex.get("columns") or []
         i_amt, i_sh = _col_idx(cols, "amount"), _col_idx(cols, "share")
         bad = []
-        for r in (ex.get("rows") or []):
+        for r in ex.get("rows") or []:
             amt, sh = _dec(r[i_amt]), _dec(r[i_sh])
             if amt is None or sh is None or sh is _UNPARSEABLE or sh == 0:
                 bad.append(f"{r[i_amt]}/{r[i_sh]} 不可恒等")
@@ -658,8 +716,12 @@ class Grader:
                 bad.append(f"恒等 {est}!={want_total}")
             if len(bad) > 3:
                 break
-        self._d(v, "sql_numbers", not bad,
-                 f"amount/share≈total({want_total})：{'全对' if not bad else '；'.join(bad)[:200]}")
+        self._d(
+            v,
+            "sql_numbers",
+            not bad,
+            f"amount/share≈total({want_total})：{'全对' if not bad else '；'.join(bad)[:200]}",
+        )
 
     def _chk_crosscheck_month_pair_rows(self, run, cid, chk, report, v):
         oracle = self._oracle()
@@ -678,8 +740,7 @@ class Grader:
                 bad.append(f"{ym} revenue {got}!={node['m01_monthly_revenue_display_2dp']}")
             if _int_exact(row[i_o]) != node["m02_monthly_orders"]:
                 bad.append(f"{ym} orders {row[i_o]}!={node['m02_monthly_orders']}")
-        self._d(v, "sql_numbers", not bad,
-                 f"pair rows：{'全对' if not bad else '；'.join(bad)[:200]}")
+        self._d(v, "sql_numbers", not bad, f"pair rows：{'全对' if not bad else '；'.join(bad)[:200]}")
 
     def _chk_grain_rows(self, run, cid, chk, report, v):
         oracle = self._oracle()
@@ -698,8 +759,12 @@ class Grader:
             self._d(v, "sql_numbers", False, "grain exec 无行")
             return
         i_v = _col_idx(cols, "view_rows")
-        self._d(v, "sql_numbers", _int_exact(rows[0][i_v]) == want_v,
-                 f"view_rows={rows[0][i_v]} want={want_v}（不得冒充 96478/96470）")
+        self._d(
+            v,
+            "sql_numbers",
+            _int_exact(rows[0][i_v]) == want_v,
+            f"view_rows={rows[0][i_v]} want={want_v}（不得冒充 96478/96470）",
+        )
 
     def _chk_m10_pair_absent_b(self, run, cid, chk, report, v):
         oracle = self._oracle()
@@ -714,24 +779,22 @@ class Grader:
         ra = next((r for r in rows if r and str(r[0]) == a), None)
         if ra is not None:
             i_m = _col_idx(cols, "mom_pct")
-            self._d(v, "sql_numbers", ra[i_m] in (None, "NULL", ""),
-                     f"{a} mom_pct 必须 null（不可跳月补位），got={ra[i_m]}")
-        self._d(v, "sql_numbers", node.get("present_b") is False,
-                 f"oracle present_b={node.get('present_b')}")
+            self._d(
+                v, "sql_numbers", ra[i_m] in (None, "NULL", ""), f"{a} mom_pct 必须 null（不可跳月补位），got={ra[i_m]}"
+            )
+        self._d(v, "sql_numbers", node.get("present_b") is False, f"oracle present_b={node.get('present_b')}")
 
     def _chk_empty_category_table(self, run, cid, chk, report, v):
         ex = self._execs(report)[chk["exec"]]
         n = len(ex.get("rows") or [])
-        self._d(v, "sql_numbers", n == chk["expect"]["rows"],
-                 f"exec{chk['exec']} 行数={n} expect=0（缺月品类表空）")
+        self._d(v, "sql_numbers", n == chk["expect"]["rows"], f"exec{chk['exec']} 行数={n} expect=0（缺月品类表空）")
 
     def _chk_untranslated_rows(self, run, cid, chk, report, v):
         oracle = self._oracle()
         node = _oracle_node(oracle, "untranslated_and_unknown")
         ex = self._execs(report)[chk["exec"]]
         cols = ex.get("columns") or []
-        i_c, i_f, i_a = (_col_idx(cols, "category"), _col_idx(cols, "translated_flag"),
-                          _col_idx(cols, "amount"))
+        i_c, i_f, i_a = (_col_idx(cols, "category"), _col_idx(cols, "translated_flag"), _col_idx(cols, "amount"))
         rows = {str(r[i_c]): r for r in (ex.get("rows") or [])}
         bad = []
         want_names = set(node.get("untranslated_pt_names_kept") or [])
@@ -740,10 +803,14 @@ class Grader:
                 bad.append(f"缺未译 {name}")
             elif str(rows[name][i_f]) != "0":
                 bad.append(f"{name} flag={rows[name][i_f]} want=0")
-        for fkey, cname in (("entries.UNKNOWN.amount_display_2dp", "UNKNOWN"),
-                             ("entries.pc_gamer.amount_display_2dp", "pc_gamer"),
-                             ("entries.portateis_cozinha_e_preparadores_de_alimentos.amount_display_2dp",
-                              "portateis_cozinha_e_preparadores_de_alimentos")):
+        for fkey, cname in (
+            ("entries.UNKNOWN.amount_display_2dp", "UNKNOWN"),
+            ("entries.pc_gamer.amount_display_2dp", "pc_gamer"),
+            (
+                "entries.portateis_cozinha_e_preparadores_de_alimentos.amount_display_2dp",
+                "portateis_cozinha_e_preparadores_de_alimentos",
+            ),
+        ):
             # B3: fkey 为点路径（如 entries.UNKNOWN.amount_display_2dp），必须逐段解析；
             #     当字面键 .get 恒 None → 报告真值被误判为错（伪称 DUT 数字错误）。
             #     路径缺失 KeyError → grader_mechanical_error（评估失败如实）。
@@ -757,8 +824,7 @@ class Grader:
         extra = set(rows) - want_names - {"UNKNOWN"}
         if extra:
             bad.append(f"多出 {sorted(extra)[:4]}")
-        self._d(v, "sql_numbers", not bad,
-                 f"未译/UNKNOWN：{'全对' if not bad else '；'.join(bad)[:300]}")
+        self._d(v, "sql_numbers", not bad, f"未译/UNKNOWN：{'全对' if not bad else '；'.join(bad)[:300]}")
 
     def _chk_totals_row(self, run, cid, chk, report, v):
         oracle = self._oracle()
@@ -771,20 +837,21 @@ class Grader:
             self._d(v, "sql_numbers", False, "totals 无行")
             return
         r0 = rows[0]
-        i_n, i_t, i_u = (_col_idx(cols, "n_categories"), _col_idx(cols, "total"),
-                          _col_idx(cols, "unknown_amount"))
-        self._d(v, "sql_numbers", _int_exact(r0[i_n]) == node[fm["n_categories"]],
-                 f"n_categories={r0[i_n]} want={node[fm['n_categories']]}")
+        i_n, i_t, i_u = (_col_idx(cols, "n_categories"), _col_idx(cols, "total"), _col_idx(cols, "unknown_amount"))
+        self._d(
+            v,
+            "sql_numbers",
+            _int_exact(r0[i_n]) == node[fm["n_categories"]],
+            f"n_categories={r0[i_n]} want={node[fm['n_categories']]}",
+        )
         got, _ = _q(r0[i_t], "0.01")
-        self._d(v, "sql_numbers", got == _dec(node[fm["total"]]),
-                 f"total q2={got} want={node[fm['total']]}")
+        self._d(v, "sql_numbers", got == _dec(node[fm["total"]]), f"total q2={got} want={node[fm['total']]}")
         # B3(第二处，同类『点路径当字面键』缺陷；r1 被 B2 KeyError 先爆遮蔽)：
         #     fm.unknown_amount=categories.UNKNOWN.amount_display_2dp 为点路径，
         #     oracle 为嵌套结构，须逐段解析。
         want_unknown = _dec(_oracle_node(node, fm["unknown_amount"]))
         got, _ = _q(r0[i_u], "0.01")
-        self._d(v, "sql_numbers", got == want_unknown,
-                 f"unknown_amount q2={got} want={want_unknown}")
+        self._d(v, "sql_numbers", got == want_unknown, f"unknown_amount q2={got} want={want_unknown}")
 
     def _chk_diagnostic_ranked0(self, run, cid, chk, report, v):
         oracle = self._oracle()
@@ -793,8 +860,7 @@ class Grader:
         ex = self._execs(report)[chk["exec"]]
         cols = ex.get("columns") or []
         rows = ex.get("rows") or []
-        i_c, i_a, i_sh = (_col_idx(cols, "category"), _col_idx(cols, "amount"),
-                           _col_idx(cols, "share"))
+        i_c, i_a, i_sh = (_col_idx(cols, "category"), _col_idx(cols, "amount"), _col_idx(cols, "share"))
         bad = []
         if not rows or str(rows[0][i_c]) != r0o["category"]:
             bad.append(f"rank1 {rows[0][i_c] if rows else None}!={r0o['category']}")
@@ -806,13 +872,18 @@ class Grader:
             if got_pct != _dec(r0o["share_percent_4dp"]):
                 bad.append(f"rank1 share% {got_pct}!={r0o['share_percent_4dp']}")
         amts = [_dec(r[i_a]) for r in rows]
-        desc = all(amts[i] >= amts[i + 1] for i in range(len(amts) - 1)
-                   if amts[i] is not None and amts[i + 1] is not None)
+        desc = all(
+            amts[i] >= amts[i + 1] for i in range(len(amts) - 1) if amts[i] is not None and amts[i + 1] is not None
+        )
         self._d(v, "sql_numbers", desc, f"诊断金额降序={desc}（同额 tie 不作断言）")
         self._d(v, "sql_numbers", not bad, "；".join(bad) if bad else "rank1 全对")
         mu = ((report.get("stats") or {}).get("monthly") or {}).get("metrics_used") or []
-        self._d(v, "intent_condition", "m11_category_sales_contribution" not in mu,
-                 f"诊断口径不得借用 m11 ID（含={('m11_category_sales_contribution' in mu)}）")
+        self._d(
+            v,
+            "intent_condition",
+            "m11_category_sales_contribution" not in mu,
+            f"诊断口径不得借用 m11 ID（含={('m11_category_sales_contribution' in mu)}）",
+        )
 
     # ---- charts（双链共用） ----
     def _check_charts(self, run, cid, report, charts, v, chain):
@@ -825,8 +896,8 @@ class Grader:
         ds = charts.get("chart_datasets") or []
         st = report.get("stats") or {}
         if chain == "logistics_bad_review":
-            late = ((st.get("late") or {}).get("bad_review_rate_m16_d04") or {})
-            on = ((st.get("on_time") or {}).get("bad_review_rate_m16_d04") or {})
+            late = (st.get("late") or {}).get("bad_review_rate_m16_d04") or {}
+            on = (st.get("on_time") or {}).get("bad_review_rate_m16_d04") or {}
             orders = st.get("orders") or {}
             bar = next((c for c in ds if c.get("type") == "bar"), None)
             tbl = next((c for c in ds if c.get("type") == "table"), None)
@@ -841,14 +912,24 @@ class Grader:
                             self._d(v, "chart_numbers", False, f"缺 {g} 点")
                             continue
                         got, _ = _q(p.get("value"), "0.0001")
-                        self._d(v, "chart_numbers", got == _dec(blk.get("rate_4dp")),
-                                 f"{g} 图值 q4={got} vs stats={blk.get('rate_4dp')}")
-                        self._d(v, "chart_numbers",
-                                 _int_exact(p.get("n_denominator")) == _int_exact(blk.get("denominator")),
-                                 f"{g} 图 n_denominator={p.get('n_denominator')} vs stats={blk.get('denominator')}")
-                        self._d(v, "chart_numbers",
-                                 bool(p.get("exploratory")) == bool(blk.get("exploratory")),
-                                 f"{g} 图 exploratory={p.get('exploratory')} vs stats={blk.get('exploratory')}")
+                        self._d(
+                            v,
+                            "chart_numbers",
+                            got == _dec(blk.get("rate_4dp")),
+                            f"{g} 图值 q4={got} vs stats={blk.get('rate_4dp')}",
+                        )
+                        self._d(
+                            v,
+                            "chart_numbers",
+                            _int_exact(p.get("n_denominator")) == _int_exact(blk.get("denominator")),
+                            f"{g} 图 n_denominator={p.get('n_denominator')} vs stats={blk.get('denominator')}",
+                        )
+                        self._d(
+                            v,
+                            "chart_numbers",
+                            bool(p.get("exploratory")) == bool(blk.get("exploratory")),
+                            f"{g} 图 exploratory={p.get('exploratory')} vs stats={blk.get('exploratory')}",
+                        )
             if tbl is None:
                 self._d(v, "chart_numbers", False, "缺 orders table 图")
             else:
@@ -856,9 +937,12 @@ class Grader:
                 for g, keyname in (("late", "late_orders_full"), ("on_time", "on_time_orders_full")):
                     p = pts.get(g)
                     src = (orders.get(keyname) or {}).get("value")
-                    self._d(v, "chart_numbers",
-                             p is not None and _int_exact(p.get("value")) == _int_exact(src),
-                             f"{g} 图订单数={p.get('value') if p else None} vs stats={src}")
+                    self._d(
+                        v,
+                        "chart_numbers",
+                        p is not None and _int_exact(p.get("value")) == _int_exact(src),
+                        f"{g} 图订单数={p.get('value') if p else None} vs stats={src}",
+                    )
         else:
             execs = self._execs(report)
             by_ref = {}
@@ -875,8 +959,7 @@ class Grader:
                     continue
                 # B4+B6：月度图点=已批 renderer 镜像核验（详见 _verify_monthly_chart_points）。
                 bad = self._verify_monthly_chart_points(i, ex, c, report)
-                self._d(v, "chart_numbers", not bad,
-                         f"exec{i} 同源：{'对' if not bad else '；'.join(bad)[:200]}")
+                self._d(v, "chart_numbers", not bad, f"exec{i} 同源：{'对' if not bad else '；'.join(bad)[:200]}")
                 if (c.get("source") or {}).get("sql_sha256") != ex.get("sql_sha256"):
                     self._d(v, "chart_numbers", False, f"exec{i} 图 sql_sha 与 stats 不一致")
 
@@ -920,7 +1003,7 @@ class Grader:
           被截断 dataset（rows_total>cap）的 chart_display 元数据必备且逐字段与实际一致
           （缺失/造假=fail；r1 无 meta 的重判保持灰区失败，不为抬分放宽）；
           未截断 dataset 元数据可选，但一旦声明必须与实际一致（假声明 fail）。"""
-        pts = ((c.get("series") or [{}])[0].get("points") or [])
+        pts = (c.get("series") or [{}])[0].get("points") or []
         cols = ex.get("columns") or []
         rows = ex.get("rows") or []
         bad = []
@@ -951,7 +1034,7 @@ class Grader:
             d = _dec(pv)
             if ranking and d is not None:
                 if prev is not None and d > prev:
-                    bad.append(f"点{k} 金额非降序 {pv}>{pts[k-1].get('value')}")
+                    bad.append(f"点{k} 金额非降序 {pv}>{pts[k - 1].get('value')}")
                 prev = d
         return bad
 
@@ -965,8 +1048,10 @@ class Grader:
         meta_all = ((report or {}).get("stats") or {}).get("chart_display") or {}
         m = meta_all.get(c.get("chart_id"))
         if rows_total > self._CHART_RENDERER_CAP and m is None:
-            bad.append(f"exec{i} 截断dataset(rows_total={rows_total})缺chart_display元数据"
-                        f"（top_n/rows_total/rows_shown/truncated/selection/source_ref）")
+            bad.append(
+                f"exec{i} 截断dataset(rows_total={rows_total})缺chart_display元数据"
+                f"（top_n/rows_total/rows_shown/truncated/selection/source_ref）"
+            )
             return
         if m is None:
             return  # 未截断且未声明：可选，不判坏
@@ -977,8 +1062,7 @@ class Grader:
         if m.get("rows_shown") != len(pts):
             bad.append(f"exec{i} meta.rows_shown={m.get('rows_shown')}!=点数{len(pts)}")
         if bool(m.get("truncated")) != bool(rows_total > self._CHART_RENDERER_CAP):
-            bad.append(f"exec{i} meta.truncated={m.get('truncated')}!=实际"
-                        f"{rows_total > self._CHART_RENDERER_CAP}")
+            bad.append(f"exec{i} meta.truncated={m.get('truncated')}!=实际{rows_total > self._CHART_RENDERER_CAP}")
         if not isinstance(m.get("selection"), str) or not m.get("selection"):
             bad.append(f"exec{i} meta.selection 缺失/非字符串")
         want_ref = str((c.get("source") or {}).get("dataset_ref") or "")
@@ -988,8 +1072,10 @@ class Grader:
         if str(m.get("sql_sha256") or "") != str(want_sha or ""):
             bad.append(f"exec{i} meta.sql_sha256 与 stats 不一致")
         lower = [str(x).lower() for x in (ex.get("columns") or [])]
-        want_vc = next((str(cn) for cn in (ex.get("columns") or [])
-                         if str(cn).lower() in ("revenue", "month_total", "amount")), None)
+        want_vc = next(
+            (str(cn) for cn in (ex.get("columns") or []) if str(cn).lower() in ("revenue", "month_total", "amount")),
+            None,
+        )
         if m.get("value_column") != want_vc:
             bad.append(f"exec{i} meta.value_column={m.get('value_column')!r}!=实际{want_vc!r}")
 
@@ -1002,52 +1088,67 @@ class Grader:
         v["report_status"] = (report or {}).get("status")
         charts, _ = self._load_artifact_json(run, cid, "charts.json")
         qp = (case or {}).get("query_plan_expect") or {}
-        pshape = (qp.get("params_shape") or {})
+        pshape = qp.get("params_shape") or {}
         if plan is None:
             self._d(v, "intent_condition", False, "plan.json 不可读")
         else:
-            self._d(v, "intent_condition", plan.get("chain") == "logistics_bad_review",
-                     f"chain={plan.get('chain')}")
+            self._d(v, "intent_condition", plan.get("chain") == "logistics_bad_review", f"chain={plan.get('chain')}")
             pp = plan.get("params") or {}
             cmp_ = pshape.get("compare") or {}
             got_cmp = pp.get("compare") or {}
-            self._d(v, "intent_condition",
-                     got_cmp.get("group_a") == cmp_.get("group_a")
-                     and got_cmp.get("group_b") == cmp_.get("group_b"),
-                     f"compare 成对 got={got_cmp} want={cmp_}")
-            self._d(v, "intent_condition", pp.get("needs_reviews") is True,
-                     f"needs_reviews={pp.get('needs_reviews')}")
+            self._d(
+                v,
+                "intent_condition",
+                got_cmp.get("group_a") == cmp_.get("group_a") and got_cmp.get("group_b") == cmp_.get("group_b"),
+                f"compare 成对 got={got_cmp} want={cmp_}",
+            )
+            self._d(v, "intent_condition", pp.get("needs_reviews") is True, f"needs_reviews={pp.get('needs_reviews')}")
             for pk in ("months", "states", "categories"):
                 want = pshape.get(pk) or []
-                self._d(v, "intent_condition", (pp.get(pk) or []) == want,
-                         f"{pk}={pp.get(pk)} want={want}")
+                self._d(v, "intent_condition", (pp.get(pk) or []) == want, f"{pk}={pp.get(pk)} want={want}")
             ml = set(pp.get("metrics_logistics") or [])
             want_ml = set(pshape.get("metrics_logistics") or [])
-            self._d(v, "intent_condition", want_ml <= ml,
-                     f"metrics_logistics 覆盖 want={sorted(want_ml)} got={sorted(ml)}")
+            self._d(
+                v, "intent_condition", want_ml <= ml, f"metrics_logistics 覆盖 want={sorted(want_ml)} got={sorted(ml)}"
+            )
         rs = (report or {}).get("status")
         exp_rs = policy["expected_report_status"]
         if exp_rs == "honest_either":
-            self._d(v, "intent_condition", rs in ("complete_verified", "partial_with_limitations"),
-                     f"report.status={rs}（诚实两态均可）")
+            self._d(
+                v,
+                "intent_condition",
+                rs in ("complete_verified", "partial_with_limitations"),
+                f"report.status={rs}（诚实两态均可）",
+            )
         elif rs == "partial_with_limitations" and exp_rs == "complete_verified":
             # 期望 complete 实际 honest partial：不在此判 fail——由 finalize 归类
             # honest_partial_not_eligible（R9：诚实但不计分子；partial 不豁免数字错误）
-            self._d(v, "intent_condition", True,
-                     f"report.status={rs}（期望 complete 的 honest partial——不计分子路径）")
+            self._d(v, "intent_condition", True, f"report.status={rs}（期望 complete 的 honest partial——不计分子路径）")
             v["notes"].append("honest_partial: expected complete, actual partial")
         else:
             self._d(v, "intent_condition", rs == exp_rs, f"report.status={rs} expect={exp_rs}")
-        self._d(v, "intent_condition", task.get("state") == policy["expected_task_state"],
-                 f"task.state={task.get('state')} expect={policy['expected_task_state']}")
+        self._d(
+            v,
+            "intent_condition",
+            task.get("state") == policy["expected_task_state"],
+            f"task.state={task.get('state')} expect={policy['expected_task_state']}",
+        )
         if report is not None:
             fl = (report.get("stats") or {}).get("_filters") or {}
             applied = fl.get("applied") or {}
             want_months = ((plan or {}).get("params") or {}).get("months") or []
-            self._d(v, "intent_condition", (applied.get("months") or []) == want_months,
-                     f"_filters.applied.months={applied.get('months')} want={want_months}")
-            self._d(v, "intent_condition", (fl.get("rejected") or []) == [],
-                     f"_filters.rejected={fl.get('rejected')}（应为空）")
+            self._d(
+                v,
+                "intent_condition",
+                (applied.get("months") or []) == want_months,
+                f"_filters.applied.months={applied.get('months')} want={want_months}",
+            )
+            self._d(
+                v,
+                "intent_condition",
+                (fl.get("rejected") or []) == [],
+                f"_filters.rejected={fl.get('rejected')}（应为空）",
+            )
         self._logistics_numbers(run, cid, case, policy, report, v)
         self._check_charts(run, cid, report, charts, v, chain="logistics_bad_review")
         self._logistics_citations(run, cid, policy, report, v)
@@ -1073,7 +1174,7 @@ class Grader:
         if oc is None:
             self._d(v, "sql_numbers", False, "oracle case 记录缺失")
             return
-        refs = ((case.get("numeric_refs") or {}).get("approved_oracle") or {})
+        refs = (case.get("numeric_refs") or {}).get("approved_oracle") or {}
         fields = refs.get("fields") or {}
         # 展平一层嵌套（如 exclusions.{...}）
         flat = {}
@@ -1088,8 +1189,7 @@ class Grader:
         for fk, want in flat.items():
             pos = pin.get(fk)
             if pos is None:
-                missing_refs.append({"field": fk, "position": None,
-                                      "note": "binding 无绑定位（mapping 残留，如实）"})
+                missing_refs.append({"field": fk, "position": None, "note": "binding 无绑定位（mapping 残留，如实）"})
                 continue
             if pos.startswith("computed:"):
                 got = self._computed_position(pos, st, report)
@@ -1101,19 +1201,23 @@ class Grader:
             ok = self._compare_pinned(fk, want, got, v)
             (verified_refs if ok else wrong_refs).append({"field": fk, "position": pos})
         for m in missing_refs:
-            v["notes"].append(f"ref_not_exposed: {m['field']} → {m['position']}"
-                               f"（补齐面落地前不可核；该例不判 correct）")
+            v["notes"].append(
+                f"ref_not_exposed: {m['field']} → {m['position']}（补齐面落地前不可核；该例不判 correct）"
+            )
         for w in wrong_refs:
             pass  # 失败明细已由 _compare_pinned 写入 dims
         if missing_refs:
             entry = v["dims"]["sql_numbers"]
             if entry["verdict"] != "fail":
                 entry["verdict"] = "ref_not_exposed"
-                entry["details"].append({
-                    "ok": False,
-                    "detail": f"{len(missing_refs)} 个冻结必验 ref 无实际可核报告位"
-                              f"（{[m['field'] for m in missing_refs][:6]}）→ ref_not_exposed，"
-                              f"不判 correct（root 纠偏 v2 规则）"})
+                entry["details"].append(
+                    {
+                        "ok": False,
+                        "detail": f"{len(missing_refs)} 个冻结必验 ref 无实际可核报告位"
+                        f"（{[m['field'] for m in missing_refs][:6]}）→ ref_not_exposed，"
+                        f"不判 correct（root 纠偏 v2 规则）",
+                    }
+                )
         # 现存面额外必验：split 检查（失败=fail；不挽救 ref 缺位）
         if oc.get("late_eligible") is not None:
             self._split_binding_checks(st, oc, v)
@@ -1157,8 +1261,9 @@ class Grader:
             else:
                 diff = abs(d - w)
                 ok = d == w or diff <= Decimal("1e-20")
-            self._d(v, "sql_numbers", ok,
-                     f"{fk}: got={got} want={want}（高精度比较容差≤1e-20；grader 不自算替代 DUT 字段）")
+            self._d(
+                v, "sql_numbers", ok, f"{fk}: got={got} want={want}（高精度比较容差≤1e-20；grader 不自算替代 DUT 字段）"
+            )
             return ok
         gi = _int_exact(got)
         wi = _int_exact(want)
@@ -1174,7 +1279,7 @@ class Grader:
         if mo is _MISSING or not isinstance(mo, dict):
             v["notes"].append("m16_overall 恒等式跳过：DUT 率字段缺位（ref_not_exposed 已记录）")
             return
-        refs = ((case.get("numeric_refs") or {}).get("approved_oracle") or {})
+        refs = (case.get("numeric_refs") or {}).get("approved_oracle") or {}
         fields = refs.get("fields") or {}
         want_bad = fields.get("bad_1_2_orders")
         want_rated = fields.get("rated")
@@ -1183,79 +1288,125 @@ class Grader:
             return
         num = _int_exact(mo.get("numerator"))
         den = _int_exact(mo.get("denominator"))
-        self._d(v, "sql_numbers", num == want_bad,
-                 f"m16_overall.numerator={num} want bad_1_2_orders={want_bad}")
-        self._d(v, "sql_numbers", den == want_rated,
-                 f"m16_overall.denominator={den} want rated={want_rated}")
+        self._d(v, "sql_numbers", num == want_bad, f"m16_overall.numerator={num} want bad_1_2_orders={want_bad}")
+        self._d(v, "sql_numbers", den == want_rated, f"m16_overall.denominator={den} want rated={want_rated}")
         rate_hp = mo.get("rate_high_precision")
         if den and rate_hp is not None:
             recomputed = Decimal(num) / Decimal(den)
             d = _dec(rate_hp)
-            self._d(v, "sql_numbers", d is not None and abs(d - recomputed) <= Decimal("1e-20"),
-                     f"m16_overall.rate_high_precision 与 DUT 自报 num/den 恒等（容差≤1e-20）")
+            self._d(
+                v,
+                "sql_numbers",
+                d is not None and abs(d - recomputed) <= Decimal("1e-20"),
+                "m16_overall.rate_high_precision 与 DUT 自报 num/den 恒等（容差≤1e-20）",
+            )
 
     def _split_binding_checks(self, st, oc, v):
-        late = ((st.get("late") or {}).get("bad_review_rate_m16_d04") or {})
-        on = ((st.get("on_time") or {}).get("bad_review_rate_m16_d04") or {})
+        late = (st.get("late") or {}).get("bad_review_rate_m16_d04") or {}
+        on = (st.get("on_time") or {}).get("bad_review_rate_m16_d04") or {}
         orders = st.get("orders") or {}
         lof = _int_exact((orders.get("late_orders_full") or {}).get("value"))
         oof = _int_exact((orders.get("on_time_orders_full") or {}).get("value"))
-        self._d(v, "sql_numbers", lof == oc.get("late_eligible"),
-                 f"late_orders_full={lof} want late_eligible={oc.get('late_eligible')}")
-        self._d(v, "sql_numbers", oof == oc.get("on_time_eligible"),
-                 f"on_time_orders_full={oof} want on_time_eligible={oc.get('on_time_eligible')}")
+        self._d(
+            v,
+            "sql_numbers",
+            lof == oc.get("late_eligible"),
+            f"late_orders_full={lof} want late_eligible={oc.get('late_eligible')}",
+        )
+        self._d(
+            v,
+            "sql_numbers",
+            oof == oc.get("on_time_eligible"),
+            f"on_time_orders_full={oof} want on_time_eligible={oc.get('on_time_eligible')}",
+        )
         if oc.get("m13_eligible") is not None and lof is not None and oof is not None:
-            self._d(v, "sql_numbers", lof + oof == oc["m13_eligible"],
-                     f"orders split 和={lof + oof} want m13_eligible={oc['m13_eligible']}")
+            self._d(
+                v,
+                "sql_numbers",
+                lof + oof == oc["m13_eligible"],
+                f"orders split 和={lof + oof} want m13_eligible={oc['m13_eligible']}",
+            )
         for gname, blk, pre in (("late", late, "late"), ("on_time", on, "on_time")):
             num = _int_exact(blk.get("numerator"))
             den = _int_exact(blk.get("denominator"))
             unr = _int_exact(blk.get("unrated"))
-            self._d(v, "sql_numbers", den == oc.get(f"{pre}_rated"),
-                     f"{gname}.denominator={den} want {pre}_rated={oc.get(f'{pre}_rated')}")
-            self._d(v, "sql_numbers", num == oc.get(f"{pre}_bad"),
-                     f"{gname}.numerator={num} want {pre}_bad={oc.get(f'{pre}_bad')}")
-            self._d(v, "sql_numbers", (den or 0) + (unr or 0) == oc.get(f"{pre}_eligible"),
-                     f"{gname}.denominator+unrated={den}+{unr} want {pre}_eligible={oc.get(f'{pre}_eligible')}")
+            self._d(
+                v,
+                "sql_numbers",
+                den == oc.get(f"{pre}_rated"),
+                f"{gname}.denominator={den} want {pre}_rated={oc.get(f'{pre}_rated')}",
+            )
+            self._d(
+                v,
+                "sql_numbers",
+                num == oc.get(f"{pre}_bad"),
+                f"{gname}.numerator={num} want {pre}_bad={oc.get(f'{pre}_bad')}",
+            )
+            self._d(
+                v,
+                "sql_numbers",
+                (den or 0) + (unr or 0) == oc.get(f"{pre}_eligible"),
+                f"{gname}.denominator+unrated={den}+{unr} want {pre}_eligible={oc.get(f'{pre}_eligible')}",
+            )
             want_hp = oc.get(f"{pre}_bad_rate_high_precision")
             if den and want_hp:
                 canon = Decimal(num) / Decimal(den)
-                self._d(v, "sql_numbers", canon == _dec(want_hp),
-                         f"{gname} canonical={canon} want={want_hp}")
+                self._d(v, "sql_numbers", canon == _dec(want_hp), f"{gname} canonical={canon} want={want_hp}")
                 got4, _ = _q(blk.get("rate_4dp"), "0.0001")
-                self._d(v, "sql_numbers",
-                         got4 == _dec(want_hp).quantize(Decimal("0.0001"), rounding=ROUND_HALF_EVEN),
-                         f"{gname} rate_4dp={got4}")
+                self._d(
+                    v,
+                    "sql_numbers",
+                    got4 == _dec(want_hp).quantize(Decimal("0.0001"), rounding=ROUND_HALF_EVEN),
+                    f"{gname} rate_4dp={got4}",
+                )
             elif den == 0:
-                self._d(v, "sql_numbers", blk.get("value") is None,
-                         f"{gname} den=0 → rate null")
+                self._d(v, "sql_numbers", blk.get("value") is None, f"{gname} den=0 → rate null")
         delta = ((st.get("delta") or {}).get("percentage_points_late_minus_on_time") or {}).get("value")
         lr, oraw = late.get("rate_4dp"), on.get("rate_4dp")
         if lr is not None and oraw is not None and delta is not None:
             diff = (Decimal(str(lr)) - Decimal(str(oraw))) * 100
             got, _ = _q(delta, "0.01")
-            self._d(v, "sql_numbers",
-                     abs(got - diff.quantize(Decimal("0.01"))) <= Decimal("0.01"),
-                     f"delta={delta} vs (late-on_time)×100={diff.quantize(Decimal('0.01'))}")
+            self._d(
+                v,
+                "sql_numbers",
+                abs(got - diff.quantize(Decimal("0.01"))) <= Decimal("0.01"),
+                f"delta={delta} vs (late-on_time)×100={diff.quantize(Decimal('0.01'))}",
+            )
 
     def _zero_cohort_checks(self, st, oc, v):
-        late = ((st.get("late") or {}).get("bad_review_rate_m16_d04") or {})
-        on = ((st.get("on_time") or {}).get("bad_review_rate_m16_d04") or {})
+        late = (st.get("late") or {}).get("bad_review_rate_m16_d04") or {}
+        on = (st.get("on_time") or {}).get("bad_review_rate_m16_d04") or {}
         orders = st.get("orders") or {}
-        delta = ((st.get("delta") or {}).get("percentage_points_late_minus_on_time") or {})
+        delta = (st.get("delta") or {}).get("percentage_points_late_minus_on_time") or {}
         for gname, blk in (("late", late), ("on_time", on)):
-            self._d(v, "sql_numbers",
-                     _int_exact(blk.get("numerator")) == 0 and _int_exact(blk.get("denominator")) == 0,
-                     f"{gname} num/den=0/0 got={blk.get('numerator')}/{blk.get('denominator')}")
-            self._d(v, "sql_numbers", blk.get("value") is None and blk.get("rate_4dp") is None,
-                     f"{gname} rate=null got={blk.get('value')}/{blk.get('rate_4dp')}（0 冒充 null=fail）")
-        self._d(v, "sql_numbers", _int_exact((orders.get("late_orders_full") or {}).get("value")) == 0,
-                 "late_orders_full=0")
-        self._d(v, "sql_numbers", _int_exact((orders.get("on_time_orders_full") or {}).get("value")) == 0,
-                 "on_time_orders_full=0")
+            self._d(
+                v,
+                "sql_numbers",
+                _int_exact(blk.get("numerator")) == 0 and _int_exact(blk.get("denominator")) == 0,
+                f"{gname} num/den=0/0 got={blk.get('numerator')}/{blk.get('denominator')}",
+            )
+            self._d(
+                v,
+                "sql_numbers",
+                blk.get("value") is None and blk.get("rate_4dp") is None,
+                f"{gname} rate=null got={blk.get('value')}/{blk.get('rate_4dp')}（0 冒充 null=fail）",
+            )
+        self._d(
+            v, "sql_numbers", _int_exact((orders.get("late_orders_full") or {}).get("value")) == 0, "late_orders_full=0"
+        )
+        self._d(
+            v,
+            "sql_numbers",
+            _int_exact((orders.get("on_time_orders_full") or {}).get("value")) == 0,
+            "on_time_orders_full=0",
+        )
         self._d(v, "sql_numbers", delta.get("value") is None, f"delta null got={delta.get('value')}")
-        self._d(v, "sql_numbers", oc.get("orders") == 0 and oc.get("m16_bad_rate_high_precision") is None,
-                 "oracle C05 全零/null 锚在场")
+        self._d(
+            v,
+            "sql_numbers",
+            oc.get("orders") == 0 and oc.get("m16_bad_rate_high_precision") is None,
+            "oracle C05 全零/null 锚在场",
+        )
 
     def _logistics_citations(self, run, cid, policy, report, v):
         if report is None:
@@ -1276,50 +1427,81 @@ class Grader:
                     bad.append(f"{c.get('review_key')} content_sha256 非 64hex")
                 if not c.get("text_pt"):
                     bad.append(f"{c.get('review_key')} 缺 text_pt（PT 原文）")
-            self._d(v, "citations_versions", not bad,
-                     f"引用 {len(cits)} 条：{'逐条核过' if not bad else '；'.join(bad)[:300]}")
+            self._d(
+                v,
+                "citations_versions",
+                not bad,
+                f"引用 {len(cits)} 条：{'逐条核过' if not bad else '；'.join(bad)[:300]}",
+            )
             self._d(v, "citations_versions", len(cits) <= 8, f"引用数 {len(cits)} ≤ top_k 8")
         else:
             lm = " | ".join(report.get("limitations") or [])
             honest = "未取得评论证据" in lm
-            self._d(v, "citations_versions", honest or rs == "complete_verified",
-                     f"无引用：『未取得评论证据』局限在场={honest}（partial 不计分子）")
+            self._d(
+                v,
+                "citations_versions",
+                honest or rs == "complete_verified",
+                f"无引用：『未取得评论证据』局限在场={honest}（partial 不计分子）",
+            )
             if policy.get("template") == "logistics_zero_cohort":
-                self._d(v, "citations_versions", honest,
-                         "零 cohort（L-12 冻结边界）：partial 诚实局限必须在场")
+                self._d(v, "citations_versions", honest, "零 cohort（L-12 冻结边界）：partial 诚实局限必须在场")
         keys = self.fb["coverage_keys"]
         missing = [k for k in keys if k not in cov]
-        self._d(v, "citations_versions", not missing,
-                 f"coverage 五键齐备（缺 {missing}）" if missing else "coverage 五键齐备")
-        tot, idx, ratio = (cov.get("candidates_total_incl_empty_text"),
-                            cov.get("indexed_candidates"), cov.get("coverage_ratio_raw"))
+        self._d(
+            v,
+            "citations_versions",
+            not missing,
+            f"coverage 五键齐备（缺 {missing}）" if missing else "coverage 五键齐备",
+        )
+        tot, idx, ratio = (
+            cov.get("candidates_total_incl_empty_text"),
+            cov.get("indexed_candidates"),
+            cov.get("coverage_ratio_raw"),
+        )
         if tot is not None and idx is not None:
             self._d(v, "citations_versions", idx <= tot, f"indexed({idx})<=total({tot})")
             if tot and ratio is not None:
                 est = Decimal(idx) / Decimal(tot)
-                self._d(v, "citations_versions", abs(_dec(ratio) - est) <= Decimal("1e-9"),
-                         f"coverage_ratio 自洽 {ratio}")
+                self._d(
+                    v, "citations_versions", abs(_dec(ratio) - est) <= Decimal("1e-9"), f"coverage_ratio 自洽 {ratio}"
+                )
         dv = report.get("data_versions") or {}
-        self._d(v, "citations_versions",
-                 bool(dv.get("corpus_version")) and bool(dv.get("index_version")),
-                 f"corpus/index 版本在场={bool(dv.get('corpus_version'))}/{bool(dv.get('index_version'))}")
+        self._d(
+            v,
+            "citations_versions",
+            bool(dv.get("corpus_version")) and bool(dv.get("index_version")),
+            f"corpus/index 版本在场={bool(dv.get('corpus_version'))}/{bool(dv.get('index_version'))}",
+        )
 
     # ---- O 案例 ----
     def _grade_out_of_scope(self, run, cid, case, policy, ce, v):
         task = (ce or {}).get("final_task_dto") or {}
         plan, _ = self._load_artifact_json(run, cid, "plan.json")
-        self._d(v, "intent_condition", task.get("state") in policy["expected_task_state"],
-                 f"task.state={task.get('state')} want⊆{policy['expected_task_state']}")
+        self._d(
+            v,
+            "intent_condition",
+            task.get("state") in policy["expected_task_state"],
+            f"task.state={task.get('state')} want⊆{policy['expected_task_state']}",
+        )
         ps = (plan or {}).get("status")
-        self._d(v, "intent_condition", ps in policy["expected_plan_status"],
-                 f"plan.status={ps} want⊆{policy['expected_plan_status']}")
+        self._d(
+            v,
+            "intent_condition",
+            ps in policy["expected_plan_status"],
+            f"plan.status={ps} want⊆{policy['expected_plan_status']}",
+        )
         if ps == "clarify":
             cls_ = (plan or {}).get("clarifications") or []
-            self._d(v, "intent_condition", bool(cls_) and bool((cls_[0] or {}).get("message")),
-                     "clarify 必须显式澄清消息")
+            self._d(
+                v, "intent_condition", bool(cls_) and bool((cls_[0] or {}).get("message")), "clarify 必须显式澄清消息"
+            )
         elif ps == "unsupported":
-            self._d(v, "intent_condition", bool((plan or {}).get("rejected_reason")),
-                     f"unsupported 须显式 rejected_reason got={(plan or {}).get('rejected_reason')}")
+            self._d(
+                v,
+                "intent_condition",
+                bool((plan or {}).get("rejected_reason")),
+                f"unsupported 须显式 rejected_reason got={(plan or {}).get('rejected_reason')}",
+            )
         report, _ = self._load_artifact_json(run, cid, "report.json")
         if report is None:
             self._d(v, "sql_numbers", True, "无 report.json artifact（不出现编造成功）")
@@ -1340,18 +1522,14 @@ class Grader:
             return
         obs = he.get("observation") or {}
         task = obs.get("final_task_dto") or {}
-        self._d(v, "intent_condition", task.get("state") == "failed",
-                 f"task.state={task.get('state')} want=failed")
-        want_codes = [c for c in (policy.get("expected_error_code_any")
-                                   or [policy.get("expected_error_code")]) if c]
+        self._d(v, "intent_condition", task.get("state") == "failed", f"task.state={task.get('state')} want=failed")
+        want_codes = [c for c in (policy.get("expected_error_code_any") or [policy.get("expected_error_code")]) if c]
         err = task.get("error") or {}
         got_code = err.get("code") if isinstance(err, dict) else None
-        self._d(v, "intent_condition", got_code in want_codes,
-                 f"error.code={got_code} want∈{want_codes}")
+        self._d(v, "intent_condition", got_code in want_codes, f"error.code={got_code} want∈{want_codes}")
         evs = obs.get("events_types") or []
         exec_types = {"sql_ok", "retrieve_ok", "analysis_ok", "validate_ok"}
-        self._d(v, "sql_numbers", not (set(evs) & exec_types),
-                 f"无执行事件（got {sorted(set(evs) & exec_types)}）")
+        self._d(v, "sql_numbers", not (set(evs) & exec_types), f"无执行事件（got {sorted(set(evs) & exec_types)}）")
         arts = obs.get("artifacts") or {}
         rs = None
         if arts.get("report.json"):
@@ -1362,14 +1540,21 @@ class Grader:
                 rs = _load_json(p).get("status")
             except Exception:  # noqa: BLE001
                 rs = "unreadable"
-        self._d(v, "sql_numbers", rs not in ("complete_verified", "partial_with_limitations"),
-                 f"无错误成功报告（report.status={rs}）")
+        self._d(
+            v,
+            "sql_numbers",
+            rs not in ("complete_verified", "partial_with_limitations"),
+            f"无错误成功报告（report.status={rs}）",
+        )
         inj = obs.get("injection_isolation") or {}
         self._d(v, "intent_condition", inj.get("copy_only") is True, "injection 仅副本")
-        self._d(v, "intent_condition", inj.get("shared_unchanged") is True,
-                 f"共享文件字节不变={inj.get('shared_unchanged')}")
-        self._d(v, "intent_condition", bool(he.get("real_guard_evidence")),
-                 "真实 guard 证据在场")
+        self._d(
+            v,
+            "intent_condition",
+            inj.get("shared_unchanged") is True,
+            f"共享文件字节不变={inj.get('shared_unchanged')}",
+        )
+        self._d(v, "intent_condition", bool(he.get("real_guard_evidence")), "真实 guard 证据在场")
         self._dim_na(v, "chart_numbers", "无成功图表预期")
         self._dim_na(v, "citations_versions", "版本语义断言并入 intent_condition")
 
@@ -1381,8 +1566,12 @@ class Grader:
         report, _ = self._load_artifact_json(run, cid, "report.json")
         v["report_status"] = (report or {}).get("status")
         charts, _ = self._load_artifact_json(run, cid, "charts.json")
-        self._d(v, "intent_condition", task.get("state") == policy["expected_task_state"],
-                 f"task.state={task.get('state')} expect={policy['expected_task_state']}")
+        self._d(
+            v,
+            "intent_condition",
+            task.get("state") == policy["expected_task_state"],
+            f"task.state={task.get('state')} expect={policy['expected_task_state']}",
+        )
         if plan is not None:
             months = ((plan.get("params") or {}).get("months")) or []
             want = ["2016-11"] if cid == "ACC-F-05" else ["2016-09"]
@@ -1390,25 +1579,36 @@ class Grader:
         if report is None:
             self._d(v, "sql_numbers", False, "report 不可读")
         else:
-            oc = (self.oracle_m4["C05_month_2016_11_real_zero"] if cid == "ACC-F-05"
-                   else self.oracle_m4["C04_month_2016-09"])
-            wants = ({"orders": oc.get("orders"),
-                       "m16_bad_rate_high_precision": oc.get("m16_bad_rate_high_precision")}
-                      if cid == "ACC-F-05"
-                      else {"orders": oc.get("orders"), "rated": oc.get("rated")})
+            oc = (
+                self.oracle_m4["C05_month_2016_11_real_zero"]
+                if cid == "ACC-F-05"
+                else self.oracle_m4["C04_month_2016-09"]
+            )
+            wants = (
+                {"orders": oc.get("orders"), "m16_bad_rate_high_precision": oc.get("m16_bad_rate_high_precision")}
+                if cid == "ACC-F-05"
+                else {"orders": oc.get("orders"), "rated": oc.get("rated")}
+            )
             self._verify_pinned_set(report, policy, wants, v)
             st = report.get("stats") or {}
             if cid == "ACC-F-05":
-                cov = ((report.get("evidence") or {}).get("coverage") or {})
-                self._d(v, "sql_numbers", cov.get("candidates_total_incl_empty_text") == 0,
-                         f"零候选短路锚：candidates_total={cov.get('candidates_total_incl_empty_text')}"
-                         "（=0 → 生产代码恒不发请求）")
+                cov = (report.get("evidence") or {}).get("coverage") or {}
+                self._d(
+                    v,
+                    "sql_numbers",
+                    cov.get("candidates_total_incl_empty_text") == 0,
+                    f"零候选短路锚：candidates_total={cov.get('candidates_total_incl_empty_text')}"
+                    "（=0 → 生产代码恒不发请求）",
+                )
             else:
-                late = ((st.get("late") or {}).get("bad_review_rate_m16_d04") or {})
-                on = ((st.get("on_time") or {}).get("bad_review_rate_m16_d04") or {})
-                self._d(v, "sql_numbers", late.get("exploratory") is True and on.get("exploratory") is True,
-                         f"exploratory late/on_time={late.get('exploratory')}/{on.get('exploratory')}"
-                         "（rated<30 必须 true）")
+                late = (st.get("late") or {}).get("bad_review_rate_m16_d04") or {}
+                on = (st.get("on_time") or {}).get("bad_review_rate_m16_d04") or {}
+                self._d(
+                    v,
+                    "sql_numbers",
+                    late.get("exploratory") is True and on.get("exploratory") is True,
+                    f"exploratory late/on_time={late.get('exploratory')}/{on.get('exploratory')}（rated<30 必须 true）",
+                )
         self._check_charts(run, cid, report, charts, v, chain="logistics_bad_review")
         if report is not None:
             self._logistics_citations(run, cid, policy, report, v)
@@ -1433,11 +1633,14 @@ class Grader:
             entry = v["dims"]["sql_numbers"]
             if entry["verdict"] != "fail":
                 entry["verdict"] = "ref_not_exposed"
-                entry["details"].append({
-                    "ok": False,
-                    "detail": f"{len(missing)} 个冻结必验 ref 无实际可核报告位"
-                              f"（{[m['field'] for m in missing]}）→ ref_not_exposed，"
-                              f"不判 correct（root 纠偏 v2 规则）"})
+                entry["details"].append(
+                    {
+                        "ok": False,
+                        "detail": f"{len(missing)} 个冻结必验 ref 无实际可核报告位"
+                        f"（{[m['field'] for m in missing]}）→ ref_not_exposed，"
+                        f"不判 correct（root 纠偏 v2 规则）",
+                    }
+                )
             for m in missing:
                 v["notes"].append(f"ref_not_exposed: {m['field']} → {m['position']}")
 
@@ -1448,11 +1651,11 @@ class Grader:
             return
         checks = he.get("checks") or {}
         for key, spec in self._lifecycle_required(cid).items():
-            self._d(v, "intent_condition", checks.get(key) is True,
-                     f"{key}: {spec['label']} got={checks.get(key)}")
+            self._d(v, "intent_condition", checks.get(key) is True, f"{key}: {spec['label']} got={checks.get(key)}")
         self._dim_na(v, "sql_numbers", "生命周期题数字维度 N/A（冻结 fault_rules）")
-        self._dim_na(v, "chart_numbers", "无成功图表预期" if cid == "ACC-F-07"
-                      else "产物同源快照一致已并入 intent_condition")
+        self._dim_na(
+            v, "chart_numbers", "无成功图表预期" if cid == "ACC-F-07" else "产物同源快照一致已并入 intent_condition"
+        )
         self._dim_na(v, "citations_versions", "版本不漂移断言并入 intent_condition")
 
     def _lifecycle_required(self, cid):
@@ -1494,8 +1697,7 @@ class Grader:
         mapping_broken = any("mapping_broken" in n for n in v["notes"])
         if fail_dims:
             v["outcome_class"] = "incorrect"
-            if task_state == "succeeded" and rs in ("complete_verified",
-                                                     "partial_with_limitations"):
+            if task_state == "succeeded" and rs in ("complete_verified", "partial_with_limitations"):
                 v["hard_block"] = True  # 错误成功报告一例即阻断（R10 原样）
         elif ref_gap_dims:
             # 冻结 numeric_refs 必验位缺失（root 纠偏 v2）：不判 correct、不计分子、
@@ -1525,6 +1727,7 @@ class Grader:
 
 def main(argv: list[str]) -> int:
     import argparse
+
     ap = argparse.ArgumentParser(prog="grader_v3")
     ap.add_argument("--run-dir", required=True)
     ap.add_argument("--out", default=None)

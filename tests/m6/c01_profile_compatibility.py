@@ -1,4 +1,5 @@
 """Run with Python and a new scratch path: c01_profile_compatibility.py Temp/c01-replay."""
+
 import hashlib
 import importlib.util
 import json
@@ -25,9 +26,15 @@ if len(sys.argv) == 2:
     (REPO / MARKER).touch()
     CASE = REPO / "Temp/replay"
     checkout = Path(__file__).resolve().parents[2]
-    for rel in ("services/m6_review_operator_v2.py", "services/m6_authority_v2.py", "services/m6_review_metadata_v2.py",
-                "services/m6_review_execution_v2.py", "services/m6_review_provisioning_v2.py", "services/m4_release.py",
-                "ops/reviews/m6_execute_cli.py"):
+    for rel in (
+        "services/m6_review_operator_v2.py",
+        "services/m6_authority_v2.py",
+        "services/m6_review_metadata_v2.py",
+        "services/m6_review_execution_v2.py",
+        "services/m6_review_provisioning_v2.py",
+        "services/m4_release.py",
+        "ops/reviews/m6_execute_cli.py",
+    ):
         dest = REPO / CANDIDATE / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(checkout / CANDIDATE / rel, dest)
@@ -89,38 +96,94 @@ def fixture_plan():
         header = f"review_key={key}|order_id={order}|review_score=5|sanitized_version={version}"
         payload = (header + "\n" + text).encode()
         body_sha = hashlib.sha256(text.encode()).hexdigest()
-        records[key] = {"review_key": key, "order_id": order, "review_score": 5, "sanitized_version": version,
-                        "sanitized_text": text, "hashes": {"sanitized_text_sha256": body_sha}}
-        entries.append({"review_key": key, "order_id": order, "header": header,
-                        "header_sha256": hashlib.sha256(header.encode()).hexdigest(), "body_sha256": body_sha,
-                        "content_sha256": hashlib.sha256(payload).hexdigest(), "content_bytes": len(payload),
-                        "doc_name": f"m6r_{key}", "doc_id": None, "chunk_id": None, "dataset_id": None, "status": "pending"})
+        records[key] = {
+            "review_key": key,
+            "order_id": order,
+            "review_score": 5,
+            "sanitized_version": version,
+            "sanitized_text": text,
+            "hashes": {"sanitized_text_sha256": body_sha},
+        }
+        entries.append(
+            {
+                "review_key": key,
+                "order_id": order,
+                "header": header,
+                "header_sha256": hashlib.sha256(header.encode()).hexdigest(),
+                "body_sha256": body_sha,
+                "content_sha256": hashlib.sha256(payload).hexdigest(),
+                "content_bytes": len(payload),
+                "doc_name": f"m6r_{key}",
+                "doc_id": None,
+                "chunk_id": None,
+                "dataset_id": None,
+                "status": "pending",
+            }
+        )
     keys = list(records)
-    batch = {"batch_index": 0, "n_keys": len(keys), "keys": keys, "key_first": keys[0], "key_last": keys[-1],
-             "entries": entries, "batch_sha256": E.digest(entries)}
+    batch = {
+        "batch_index": 0,
+        "n_keys": len(keys),
+        "keys": keys,
+        "key_first": keys[0],
+        "key_last": keys[-1],
+        "entries": entries,
+        "batch_sha256": E.digest(entries),
+    }
     write(corpus / "batches/batch_0000.json", batch)
     (corpus / "accepted_keys.txt").write_bytes(("\n".join(keys) + "\n").encode())
-    (corpus / "sanitized_reviews.jsonl").write_bytes(b"\n".join(AUTH.canonical_bytes(row) for row in records.values()) + b"\n")
+    (corpus / "sanitized_reviews.jsonl").write_bytes(
+        b"\n".join(AUTH.canonical_bytes(row) for row in records.values()) + b"\n"
+    )
     parent_path = CASE / "synthetic-parent.json"
     parent_sha = write(parent_path, {"scope": "synthetic C01 parent"})
-    parent = {"db": "commerce_dw_cand_g514423729791", "data_version": "1" * 64,
-              "manifest_path": parent_path.relative_to(REPO).as_posix(), "manifest_sha256": parent_sha}
-    manifest = {"record_type": "m6_review_corpus_manifest", "corpus_version": "2" * 64, "n_accepted": len(keys),
-                "raw_source_data_version": "3" * 64, "dw_parent": parent, "batches": {"n_batches": 1},
-                "accepted_keys_sha256": E.file_sha256(corpus / "accepted_keys.txt"),
-                "sanitized_reviews_sha256": E.file_sha256(corpus / "sanitized_reviews.jsonl")}
+    parent = {
+        "db": "commerce_dw_cand_g514423729791",
+        "data_version": "1" * 64,
+        "manifest_path": parent_path.relative_to(REPO).as_posix(),
+        "manifest_sha256": parent_sha,
+    }
+    manifest = {
+        "record_type": "m6_review_corpus_manifest",
+        "corpus_version": "2" * 64,
+        "n_accepted": len(keys),
+        "raw_source_data_version": "3" * 64,
+        "dw_parent": parent,
+        "batches": {"n_batches": 1},
+        "accepted_keys_sha256": E.file_sha256(corpus / "accepted_keys.txt"),
+        "sanitized_reviews_sha256": E.file_sha256(corpus / "sanitized_reviews.jsonl"),
+    }
     write(corpus / "corpus_manifest.json", {**manifest, "manifest_sha256": E.digest(manifest)})
     inputs = E.describe_corpus_inputs(corpus, raw_source_data_version=manifest["raw_source_data_version"])
-    identity = {"corpus_version": manifest["corpus_version"], "index_manifest_sha256": inputs["corpus_manifest_sha256"],
-                "dw_parent": parent, "dataset_name_planned": META.DATASET_NAME_V2, "embedding_model": META.EMBEDDING_MODEL,
-                "parser_config": META.PARSER_CONFIG, "target": {"db": META.NEW_DB, "text_table": META.TABLE_TEXT, "map_table": META.TABLE_MAP}}
-    plan = {"record_type": "m6_execution_plan@4", "corpus_version": manifest["corpus_version"], "index_version": E.digest(identity),
-            "dataset_name": META.DATASET_NAME_V2, "new_db": META.NEW_DB, "tables": list(META.TABLES),
-            "rf_create_wire_contract": E.RF_CREATE_WIRE_CONTRACT, "parser_wire_translation": E.PARSER_WIRE_TRANSLATION,
-            "parser_readback_rule": E.PARSER_READBACK_RULE, "load": {"batch_size": 2000, "n_batches": 1, "n_rows": len(keys)},
-            "index_actions": {"steps": []}, "index_identity": identity, "inputs": inputs, "planned_statements": META.planned_statements(),
-            "probe": {"keys": E.select_probe_keys([batch]), "n": 3, "rule": E.PROBE_RULE, "batch_index": 0},
-            "spot_check": {"seed": "fixture"}, "live_source_witnesses": {}, "windows": E.build_windows([batch], window_keys_max=2)}
+    identity = {
+        "corpus_version": manifest["corpus_version"],
+        "index_manifest_sha256": inputs["corpus_manifest_sha256"],
+        "dw_parent": parent,
+        "dataset_name_planned": META.DATASET_NAME_V2,
+        "embedding_model": META.EMBEDDING_MODEL,
+        "parser_config": META.PARSER_CONFIG,
+        "target": {"db": META.NEW_DB, "text_table": META.TABLE_TEXT, "map_table": META.TABLE_MAP},
+    }
+    plan = {
+        "record_type": "m6_execution_plan@4",
+        "corpus_version": manifest["corpus_version"],
+        "index_version": E.digest(identity),
+        "dataset_name": META.DATASET_NAME_V2,
+        "new_db": META.NEW_DB,
+        "tables": list(META.TABLES),
+        "rf_create_wire_contract": E.RF_CREATE_WIRE_CONTRACT,
+        "parser_wire_translation": E.PARSER_WIRE_TRANSLATION,
+        "parser_readback_rule": E.PARSER_READBACK_RULE,
+        "load": {"batch_size": 2000, "n_batches": 1, "n_rows": len(keys)},
+        "index_actions": {"steps": []},
+        "index_identity": identity,
+        "inputs": inputs,
+        "planned_statements": META.planned_statements(),
+        "probe": {"keys": E.select_probe_keys([batch]), "n": 3, "rule": E.PROBE_RULE, "batch_index": 0},
+        "spot_check": {"seed": "fixture"},
+        "live_source_witnesses": {},
+        "windows": E.build_windows([batch], window_keys_max=2),
+    }
     plan["subplan_digests"] = E.subplan_digests(plan)
     plan_sha = write(CASE / "plan.json", plan)
     origin_sha = write(CASE / "synthetic-origin-plan.json", {**plan, "fixture_origin": "r9 analogue"})
@@ -135,53 +198,140 @@ def binding(state, origin_sha):
     target = {"db": plan["new_db"], "tables": plan["tables"]}
     adoption = CASE / "synthetic-initialization.json"
     identity = {k: state[k] for k in ("corpus_version", "index_version")}
-    adoption_sha = write(adoption, {**identity, "record_type": "m6-owned-initialization@1", "authority": "root",
-                     "status": "owned_initialized_empty_namespace", "initialization_complete": True, "profiles_owned": True,
-                     "execution_plan_sha256": origin_sha, "target": {**target, "parent_db": parent["db"],
-                         "parent_data_version": parent["data_version"], "parent_manifest_sha256": parent["manifest_sha256"]},
-                     "users": [{"user": u, "host": AUTH.ACCOUNT_HOST} for u in (AUTH.READER_USER, AUTH.WRITER_USER)]})
+    adoption_sha = write(
+        adoption,
+        {
+            **identity,
+            "record_type": "m6-owned-initialization@1",
+            "authority": "root",
+            "status": "owned_initialized_empty_namespace",
+            "initialization_complete": True,
+            "profiles_owned": True,
+            "execution_plan_sha256": origin_sha,
+            "target": {
+                **target,
+                "parent_db": parent["db"],
+                "parent_data_version": parent["data_version"],
+                "parent_manifest_sha256": parent["manifest_sha256"],
+            },
+            "users": [{"user": u, "host": AUTH.ACCOUNT_HOST} for u in (AUTH.READER_USER, AUTH.WRITER_USER)],
+        },
+    )
     path = CASE / "synthetic-profile-compatibility.json"
-    sha = write(path, {**identity, "record_type": AUTH.COMPAT_RECORD_TYPE, "authority": "root", "status": AUTH.COMPAT_STATUS,
-                      "profile_creation_plan_sha256": origin_sha, "execution_plan_sha256": state["plan_file_sha256"],
-                      "owned_initialization_adoption_path": adoption.relative_to(REPO).as_posix(),
-                      "owned_initialization_adoption_sha256": adoption_sha, "target": target, "dw_parent": parent,
-                      "index_identity_sha256": E.digest(plan["index_identity"]), **{k: plan["inputs"][k] for k in
-                      ("corpus_manifest_sha256", "accepted_keys_sha256", "sanitized_reviews_sha256")}})
+    sha = write(
+        path,
+        {
+            **identity,
+            "record_type": AUTH.COMPAT_RECORD_TYPE,
+            "authority": "root",
+            "status": AUTH.COMPAT_STATUS,
+            "profile_creation_plan_sha256": origin_sha,
+            "execution_plan_sha256": state["plan_file_sha256"],
+            "owned_initialization_adoption_path": adoption.relative_to(REPO).as_posix(),
+            "owned_initialization_adoption_sha256": adoption_sha,
+            "target": target,
+            "dw_parent": parent,
+            "index_identity_sha256": E.digest(plan["index_identity"]),
+            **{
+                k: plan["inputs"][k]
+                for k in ("corpus_manifest_sha256", "accepted_keys_sha256", "sanitized_reviews_sha256")
+            },
+        },
+    )
     return {"profile_plan_binding_path": path.relative_to(REPO).as_posix(), "profile_plan_binding_sha256": sha}
 
 
 def grant(state, *, window=None, **changes):
     plan = state["plan"]
-    record = {"record_type": AUTH.GRANT_RECORD_TYPE, "authority": "root", "stage": "M6-B3", "expires_at": EXPIRES,
-              "execution_plan_sha256": state["plan_file_sha256"], "corpus_version": state["corpus_version"],
-              "index_version": state["index_version"], "dataset_name": state["dataset_name"],
-              "target": {"db": plan["new_db"], "tables": plan["tables"]}, "execution_scope": "full", "allowed_actions": list(ACTIONS)}
+    record = {
+        "record_type": AUTH.GRANT_RECORD_TYPE,
+        "authority": "root",
+        "stage": "M6-B3",
+        "expires_at": EXPIRES,
+        "execution_plan_sha256": state["plan_file_sha256"],
+        "corpus_version": state["corpus_version"],
+        "index_version": state["index_version"],
+        "dataset_name": state["dataset_name"],
+        "target": {"db": plan["new_db"], "tables": plan["tables"]},
+        "execution_scope": "full",
+        "allowed_actions": list(ACTIONS),
+    }
     if window:
-        record.update(execution_scope="window", allowed_actions=list(ACTIONS[1:]), scope_window_id=window["window_id"],
-                      scope_window_offset=window["offset"], scope_window_n_keys=window["n_keys"], scope_window_keys_sha256=window["keys_sha256"],
-                      scope_window_attempt=1, scope_window_max_attempts=3, scope_window_reparse_budget=1, scope_window_deadline_s=60,
-                      scope_window_predecessor_id="" if window["window_id"] == "w000" else "w000")
+        record.update(
+            execution_scope="window",
+            allowed_actions=list(ACTIONS[1:]),
+            scope_window_id=window["window_id"],
+            scope_window_offset=window["offset"],
+            scope_window_n_keys=window["n_keys"],
+            scope_window_keys_sha256=window["keys_sha256"],
+            scope_window_attempt=1,
+            scope_window_max_attempts=3,
+            scope_window_reparse_budget=1,
+            scope_window_deadline_s=60,
+            scope_window_predecessor_id="" if window["window_id"] == "w000" else "w000",
+        )
     return {**record, **changes}
 
 
 def anchor(label, permits=(), authority=None):
     def registry(kind, records, bound):
         path = REPO / "docs/implementation/runtime" / f"c01-{CASE.name}-{label}-{kind}.json"
-        body = [{"sha256": P.digest(record), "tuple": {k: record[k] for k in bound if k in record},
-                 "allowed_actions": record.get("allowed_actions", []), "expires_at": record["expires_at"]} for record in records]
+        body = [
+            {
+                "sha256": P.digest(record),
+                "tuple": {k: record[k] for k in bound if k in record},
+                "allowed_actions": record.get("allowed_actions", []),
+                "expires_at": record["expires_at"],
+            }
+            for record in records
+        ]
         sha = write(path, {"record_type": f"m6-{kind}-registry@1", "records": body})
         return {"path": path.relative_to(REPO).as_posix(), "sha256": sha}
+
     ident = ("execution_plan_sha256", "corpus_version", "index_version")
     path = CASE / f"{label}-synthetic-anchor.json"
-    write(path, {"schema": P.ANCHOR_SCHEMA, "issuer": "root", "stage": "M6-B3", "trusted_repository_root": str(REPO),
-                 "fixture_trust_allowed_in_production": False, "execution_registry": registry("execution", permits, ident + AUTH.SCOPE_KEYS + AUTH.WINDOW_KEYS + AUTH.PROFILE_PLAN_KEYS),
-                 "release_registry": registry("release", [authority], ident + ("release_payload_sha256",)) if authority else None})
+    write(
+        path,
+        {
+            "schema": P.ANCHOR_SCHEMA,
+            "issuer": "root",
+            "stage": "M6-B3",
+            "trusted_repository_root": str(REPO),
+            "fixture_trust_allowed_in_production": False,
+            "execution_registry": registry(
+                "execution", permits, ident + AUTH.SCOPE_KEYS + AUTH.WINDOW_KEYS + AUTH.PROFILE_PLAN_KEYS
+            ),
+            "release_registry": registry("release", [authority], ident + ("release_payload_sha256",))
+            if authority
+            else None,
+        },
+    )
     return P.load_root_anchor(anchor_path=path)
 
 
 class Db:
-    cols = {META.TABLE_TEXT: ("corpus_version", "review_key", "sanitized_text", "sanitized_version", "text_sha256", "source_data_version", "dw_parent_data_version", "batch_index"),
-            META.TABLE_MAP: ("index_version", "corpus_version", "review_key", "order_id", "doc_id", "chunk_id", "dataset_id", "status")}
+    cols = {
+        META.TABLE_TEXT: (
+            "corpus_version",
+            "review_key",
+            "sanitized_text",
+            "sanitized_version",
+            "text_sha256",
+            "source_data_version",
+            "dw_parent_data_version",
+            "batch_index",
+        ),
+        META.TABLE_MAP: (
+            "index_version",
+            "corpus_version",
+            "review_key",
+            "order_id",
+            "doc_id",
+            "chunk_id",
+            "dataset_id",
+            "status",
+        ),
+    }
 
     def __init__(self, plan, snapshot=None):
         self.plan = plan
@@ -202,15 +352,19 @@ class Db:
                 target = re.findall(r"`([^`]+)`\.`([^`]+)`", sql)
                 assert len(target) == 1 and target[0][0] == db.plan["new_db"] and target[0][1] in db.cols
                 table = target[0][1]
-                versions = [db.plan["corpus_version"]] if table == META.TABLE_TEXT else [db.plan["index_version"], db.plan["corpus_version"]]
-                assert args[:len(versions)] == versions
-                keys = set(args[len(versions):])
+                versions = (
+                    [db.plan["corpus_version"]]
+                    if table == META.TABLE_TEXT
+                    else [db.plan["index_version"], db.plan["corpus_version"]]
+                )
+                assert args[: len(versions)] == versions
+                keys = set(args[len(versions) :])
                 assert bool(keys) == ("review_key IN" in sql)
                 rows = [db.rows[table][key] for key in sorted(db.rows[table]) if key in keys or not keys]
                 if sql.startswith("SELECT COUNT(*) AS n, COUNT(DISTINCT review_key) AS nd"):
                     self.result = [{"n": len(rows), "nd": len(rows)}]
                 else:
-                    fields = sql[7:sql.index(" FROM")].split(", ")
+                    fields = sql[7 : sql.index(" FROM")].split(", ")
                     self.result = [{k: r[k] for k in fields} for r in rows]
                 db.events.append(["select", table, len(args)])
 
@@ -235,7 +389,11 @@ class Db:
             assert dictionary == (role == "reader")
             return Cursor()
 
-        return SimpleNamespace(cursor=cursor, commit=lambda: self.events.append(["commit", role]), close=lambda: self.events.append(["close", role]))
+        return SimpleNamespace(
+            cursor=cursor,
+            commit=lambda: self.events.append(["commit", role]),
+            close=lambda: self.events.append(["close", role]),
+        )
 
 
 class Rf(OP.RfPort):
@@ -250,14 +408,27 @@ class Rf(OP.RfPort):
         return [self.ds] if page == 1 and self.ds is not None else []
 
     def create_dataset(self, *, name, embedding_model, chunk_method, permission, parser_config, wire_contract):
-        assert self.ds is None and chunk_method == "naive" and permission == "me" and wire_contract == E.RF_CREATE_WIRE_CONTRACT
+        assert (
+            self.ds is None
+            and chunk_method == "naive"
+            and permission == "me"
+            and wire_contract == E.RF_CREATE_WIRE_CONTRACT
+        )
         self.events.append("create_dataset")
         self.ds = SimpleNamespace(id="1" * 32, name=name, embedding_model=embedding_model)
         self.parser_config = {
-            "GeneralChunker:SixApplesFall": {"overlapped_percent": 0, "children_delimiters": [],
-                                              **parser_config["GeneralChunker:SixApplesFall"]},
-            "Extractor:AutoExtractDefault": {"keywords": {"top_n": 0}, "questions": {"top_n": 0}, "tags": {"top_n": 0},
-                                              "summary": {"enabled": False}, "metadata": {"enabled": False}},
+            "GeneralChunker:SixApplesFall": {
+                "overlapped_percent": 0,
+                "children_delimiters": [],
+                **parser_config["GeneralChunker:SixApplesFall"],
+            },
+            "Extractor:AutoExtractDefault": {
+                "keywords": {"top_n": 0},
+                "questions": {"top_n": 0},
+                "tags": {"top_n": 0},
+                "summary": {"enabled": False},
+                "metadata": {"enabled": False},
+            },
         }
         return self.ds
 
@@ -276,14 +447,21 @@ class Rf(OP.RfPort):
         for item in items:
             doc_id = f"{len(self.docs) + 1:032x}"
             assert item["display_name"] not in {d.name for d in self.docs.values()}
-            doc = SimpleNamespace(id=doc_id, name=item["display_name"], run="0", progress=0.0, chunk_count=0, content=item["blob"].decode())
+            doc = SimpleNamespace(
+                id=doc_id,
+                name=item["display_name"],
+                run="0",
+                progress=0.0,
+                chunk_count=0,
+                content=item["blob"].decode(),
+            )
             self.docs[doc_id] = doc
             result.append(doc)
         return result
 
     def list_documents(self, ds, *, page, page_size):
         assert ds is self.ds
-        return list(self.docs.values())[(page - 1) * page_size:page * page_size]
+        return list(self.docs.values())[(page - 1) * page_size : page * page_size]
 
     def async_parse(self, ds, ids):
         assert ds is self.ds
@@ -306,25 +484,46 @@ def adapters(state, out, db, profile_sha, *, rf=None, operator=OP):
 
     def profile(kind):
         plan_sha = profile_sha[kind] if isinstance(profile_sha, dict) else profile_sha
-        return json.loads(operator.PROV.profile_body(kind, user=meta.READER_USER if kind == "reader" else meta.WRITER_USER,
-            password="synthetic-only-fixture-credential", host="127.0.0.1", port=meta.PORT, account_host=meta.ACCOUNT_HOST,
-            target=operator.PROV.profile_target(plan["index_identity"]["dw_parent"]), plan_sha256=plan_sha))
+        return json.loads(
+            operator.PROV.profile_body(
+                kind,
+                user=meta.READER_USER if kind == "reader" else meta.WRITER_USER,
+                password="synthetic-only-fixture-credential",
+                host="127.0.0.1",
+                port=meta.PORT,
+                account_host=meta.ACCOUNT_HOST,
+                target=operator.PROV.profile_target(plan["index_identity"]["dw_parent"]),
+                plan_sha256=plan_sha,
+            )
+        )
 
     def check_profile(path, *, kind, repo, expected_plan_sha256, parent):
         assert repo == REPO and parent == plan["index_identity"]["dw_parent"]
         event = {"role": kind, "requested_plan_sha256": expected_plan_sha256, "result": "ok"}
         profile_events.append(event)
         try:
-            return real_profile_loader(path, kind=kind, repo=repo, expected_plan_sha256=expected_plan_sha256,
-                                       parent=parent, store=SimpleNamespace(read=profile))
+            return real_profile_loader(
+                path,
+                kind=kind,
+                repo=repo,
+                expected_plan_sha256=expected_plan_sha256,
+                parent=parent,
+                store=SimpleNamespace(read=profile),
+            )
         except meta.MetadataRefused as exc:
             event["result"] = exc.code
             raise
 
     import mysql.connector
+
     with patch.object(meta, "load_m6_profile", check_profile), patch.object(mysql.connector, "connect", db.connect):
-        adapter = operator.production_adapters(repo=REPO, plan=plan, plan_file_sha256=state["plan_file_sha256"],
-                                               receipt_dir=out / "receipts", profile_base=CASE / "unused-profile-root")
+        adapter = operator.production_adapters(
+            repo=REPO,
+            plan=plan,
+            plan_file_sha256=state["plan_file_sha256"],
+            receipt_dir=out / "receipts",
+            profile_base=CASE / "unused-profile-root",
+        )
         adapter.admin_exec = None
         adapter.rf = rf
         adapter.sleep = lambda _: None
@@ -339,42 +538,97 @@ def observe(call):
         result = call()
     except (OP.OperatorRefused, AUTH.TrustRefused) as exc:
         return {"code": exc.code, "detail": exc.detail}
-    return {k: result[k] for k in ("status", "verified", "n_rows", "n_mapped", "physical_full_proof", "release_version") if k in result}
+    return {
+        k: result[k]
+        for k in ("status", "verified", "n_rows", "n_mapped", "physical_full_proof", "release_version")
+        if k in result
+    }
 
 
 def report(name, result, profiles=(), db=(), rf=()):
-    print(json.dumps({"case": name, "pid": os.getpid(), "result": result, "profiles": list(profiles), "db": list(db), "rf": list(rf)}, sort_keys=True), flush=True)
+    print(
+        json.dumps(
+            {
+                "case": name,
+                "pid": os.getpid(),
+                "result": result,
+                "profiles": list(profiles),
+                "db": list(db),
+                "rf": list(rf),
+            },
+            sort_keys=True,
+        ),
+        flush=True,
+    )
 
 
 def release_authority(state, adapter):
     plan = state["plan"]
     records = adapter.receipt_store.list("doc_chunked")
-    payload = E.release_payload(corpus_version=state["corpus_version"], index_version=state["index_version"],
-        dw_parent=plan["index_identity"]["dw_parent"], dataset_id=records[0]["dataset_id"],
-        doc_map={r["review_key"]: r["doc_id"] for r in records}, chunk_map={r["review_key"]: r["chunk_id"] for r in records},
-        metadata_binding={"db": plan["new_db"], "map_table": META.TABLE_MAP, "rows": len(records), "index_version": state["index_version"]},
-        source_binding={**{k: plan["inputs"][k] for k in ("corpus_manifest_sha256", "accepted_keys_sha256", "sanitized_reviews_sha256", "raw_source_data_version")},
-                        "index_identity_sha256": E.digest(plan["index_identity"]), "execution_plan_sha256": state["plan_file_sha256"]})
+    payload = E.release_payload(
+        corpus_version=state["corpus_version"],
+        index_version=state["index_version"],
+        dw_parent=plan["index_identity"]["dw_parent"],
+        dataset_id=records[0]["dataset_id"],
+        doc_map={r["review_key"]: r["doc_id"] for r in records},
+        chunk_map={r["review_key"]: r["chunk_id"] for r in records},
+        metadata_binding={
+            "db": plan["new_db"],
+            "map_table": META.TABLE_MAP,
+            "rows": len(records),
+            "index_version": state["index_version"],
+        },
+        source_binding={
+            **{
+                k: plan["inputs"][k]
+                for k in (
+                    "corpus_manifest_sha256",
+                    "accepted_keys_sha256",
+                    "sanitized_reviews_sha256",
+                    "raw_source_data_version",
+                )
+            },
+            "index_identity_sha256": E.digest(plan["index_identity"]),
+            "execution_plan_sha256": state["plan_file_sha256"],
+        },
+    )
     record = grant(state)
     del record["execution_scope"], record["allowed_actions"]
-    return {**record, "record_type": AUTH.AUTHORITY_RECORD_TYPE, "kind": "index",
-            "release_payload_sha256": E.release_payload_digest(payload)}
+    return {
+        **record,
+        "record_type": AUTH.AUTHORITY_RECORD_TYPE,
+        "kind": "index",
+        "release_payload_sha256": E.release_payload_digest(payload),
+    }
 
 
 def child(profile_sha, label):
     authority_path = CASE / "release-authority.json"
     root = P.load_root_anchor(anchor_path=CASE / "release-synthetic-anchor.json")
-    argv = ["release", "--plan", str(CASE / "plan.json"), "--corpus-dir", str(CASE / "corpus"), "--authority", str(authority_path),
-            "--out-dir", str(CASE / "chain"), "--release-dir", str(CASE / label)]
+    argv = [
+        "release",
+        "--plan",
+        str(CASE / "plan.json"),
+        "--corpus-dir",
+        str(CASE / "corpus"),
+        "--authority",
+        str(authority_path),
+        "--out-dir",
+        str(CASE / "chain"),
+        "--release-dir",
+        str(CASE / label),
+    ]
     modules = CLI.modules()
     operator = modules["op"]
     with patch.object(CLI, "modules", return_value=modules):
         with ExitStack() as stack:
+
             def factory(st, out):
                 db = Db(st["plan"], read(CASE / "snapshot.json"))
                 adapter, profiles = stack.enter_context(adapters(st, out, db, profile_sha, operator=operator))
                 stack.callback(lambda: report(label, {}, profiles, db.events))
                 return adapter
+
             return CLI.main(argv, _anchor=root, _adapters_factory=factory)
 
 
@@ -394,21 +648,40 @@ def main():
     expired = {**full, "expires_at": "2000-01-01T00:00:00Z"}
     unregistered = {**full, "synthetic_unregistered": True}
     wrong_version = {**full, "index_version": "f" * 64}
-    invalid_adoption = {**full, "owned_partial_probe_adoption_path": "Temp/replay/absent-adoption.json",
-                        "owned_partial_probe_adoption_sha256": "9" * 64}
-    permits = [full, plain_full, *window_grants, restricted, wrong_target, wrong_pair, wrong_full, expired, wrong_version, invalid_adoption]
+    invalid_adoption = {
+        **full,
+        "owned_partial_probe_adoption_path": "Temp/replay/absent-adoption.json",
+        "owned_partial_probe_adoption_sha256": "9" * 64,
+    }
+    permits = [
+        full,
+        plain_full,
+        *window_grants,
+        restricted,
+        wrong_target,
+        wrong_pair,
+        wrong_full,
+        expired,
+        wrong_version,
+        invalid_adoption,
+    ]
     fixture_anchor = anchor("execute", permits)
 
     def load_full(op, permit):
         return op.load(plan_state=st, permit=permit, stage="full", batches=batches, records_by_key=records)
 
     def run_window(op, permit, window):
-        return op.index(plan_state=st, permit=permit, stage="window", batches=batches, records_by_key=records, window=window)
+        return op.index(
+            plan_state=st, permit=permit, stage="window", batches=batches, records_by_key=records, window=window
+        )
 
     controls = [
-        ("full_old_with_binding", full, None, "all_loaded_unpublished"), ("full_old_without_binding", plain_full, None, "stopped_PLAN_SHA_MISMATCH"),
-        ("full_wrong_target", wrong_full, None, "permit_plan_mismatch"), ("full_wrong_version", wrong_version, None, "permit_plan_mismatch"),
-        ("full_expired", expired, None, "expired"), ("full_unregistered", unregistered, None, "record_not_approved"),
+        ("full_old_with_binding", full, None, "all_loaded_unpublished"),
+        ("full_old_without_binding", plain_full, None, "stopped_PLAN_SHA_MISMATCH"),
+        ("full_wrong_target", wrong_full, None, "permit_plan_mismatch"),
+        ("full_wrong_version", wrong_version, None, "permit_plan_mismatch"),
+        ("full_expired", expired, None, "expired"),
+        ("full_unregistered", unregistered, None, "record_not_approved"),
         ("window_old_with_binding", restricted, windows[0], "profile_plan_binding_scope_forbidden"),
         ("window_old_without_binding", window_grants[0], windows[0], "PLAN_SHA_MISMATCH"),
         ("window_wrong_target_with_binding", wrong_pair, windows[0], "profile_plan_binding_scope_forbidden"),
@@ -421,19 +694,30 @@ def main():
             result = observe(lambda: load_full(op, permit) if window is None else run_window(op, permit, window))
             report(label, result, profiles, db.events, rf.events)
             assert result.get("code", result.get("status")) == expected, (label, expected, result)
-            if expected in {"permit_plan_mismatch", "profile_plan_binding_scope_forbidden", "expired", "record_not_approved"}:
+            if expected in {
+                "permit_plan_mismatch",
+                "profile_plan_binding_scope_forbidden",
+                "expired",
+                "record_not_approved",
+            }:
                 assert not profiles and not db.events and not rf.events
             if label == "window_old_without_binding":
                 assert profiles == [{"role": "reader", "requested_plan_sha256": current, "result": "PLAN_SHA_MISMATCH"}]
                 assert not db.events and not rf.events and not adapter.receipt_store.list("window_attempt_opened")
 
     db, rf = Db(st["plan"]), Rf()
-    with adapters(st, CASE / "window_stale_writer", db, {"reader": current, "writer": origin}, rf=rf) as (adapter, profiles):
+    with adapters(st, CASE / "window_stale_writer", db, {"reader": current, "writer": origin}, rf=rf) as (
+        adapter,
+        profiles,
+    ):
         op = OP.Operator(adapters=adapter, anchor=fixture_anchor)
         result = observe(lambda: run_window(op, window_grants[0], windows[0]))
         report("window_stale_writer", result, profiles, db.events, rf.events)
         assert result["code"] == "PLAN_SHA_MISMATCH"
-        assert [(p["role"], p["requested_plan_sha256"], p["result"]) for p in profiles] == [("reader", current, "ok"), ("writer", current, "PLAN_SHA_MISMATCH")]
+        assert [(p["role"], p["requested_plan_sha256"], p["result"]) for p in profiles] == [
+            ("reader", current, "ok"),
+            ("writer", current, "PLAN_SHA_MISMATCH"),
+        ]
         assert not db.events and not rf.events and not adapter.receipt_store.list("window_attempt_opened")
 
     db, rf = Db(st["plan"]), Rf()
@@ -450,7 +734,10 @@ def main():
         result = observe(lambda: run_window(op, window_grants[0], windows[0]))
         report("window_writer_rotated_after_preflight", result, profiles, db.events, rf.events)
         assert result["code"] == "stopped_PLAN_SHA_MISMATCH"
-        assert [(p["role"], p["result"]) for p in profiles if p["role"] == "writer"] == [("writer", "ok"), ("writer", "PLAN_SHA_MISMATCH")]
+        assert [(p["role"], p["result"]) for p in profiles if p["role"] == "writer"] == [
+            ("writer", "ok"),
+            ("writer", "PLAN_SHA_MISMATCH"),
+        ]
         assert all(event[1] != "writer" for event in db.events)
 
     for label, first in (("after_bound_full", full), ("after_rejected_adoption", invalid_adoption)):
@@ -465,10 +752,16 @@ def main():
                 assert result["code"] == "owned_partial_probe_missing"
                 assert not profiles and not db.events
             shared = OP.Operator(adapters=adapter, anchor=fixture_anchor)
-            checks = (("same_operator_full", lambda: load_full(op, plain_full), "stopped_PLAN_SHA_MISMATCH"),
-                      ("shared_adapter_full", lambda: load_full(shared, plain_full), "stopped_PLAN_SHA_MISMATCH"),
-                      ("same_operator_window", lambda: run_window(op, window_grants[0], windows[0]), "PLAN_SHA_MISMATCH"),
-                      ("shared_adapter_window", lambda: run_window(shared, window_grants[0], windows[0]), "PLAN_SHA_MISMATCH"))
+            checks = (
+                ("same_operator_full", lambda: load_full(op, plain_full), "stopped_PLAN_SHA_MISMATCH"),
+                ("shared_adapter_full", lambda: load_full(shared, plain_full), "stopped_PLAN_SHA_MISMATCH"),
+                ("same_operator_window", lambda: run_window(op, window_grants[0], windows[0]), "PLAN_SHA_MISMATCH"),
+                (
+                    "shared_adapter_window",
+                    lambda: run_window(shared, window_grants[0], windows[0]),
+                    "PLAN_SHA_MISMATCH",
+                ),
+            )
             for name, call, expected in checks:
                 profiles.clear()
                 db.events.clear()
@@ -506,7 +799,13 @@ def main():
         for permit, window in zip(window_grants, windows, strict=True):
             result = run_window(op, permit, window)
             assert result["status"] == "indexed_unpublished" and result["n_mapped"] == 2
-            report(f"window_current_{window['window_id']}", {"status": result["status"], "n_mapped": result["n_mapped"]}, profiles, db.events, rf.events)
+            report(
+                f"window_current_{window['window_id']}",
+                {"status": result["status"], "n_mapped": result["n_mapped"]},
+                profiles,
+                db.events,
+                rf.events,
+            )
         authority = release_authority(st, adapter)
         write(CASE / "release-authority.json", authority)
         write(CASE / "snapshot.json", db.rows)
@@ -522,7 +821,9 @@ def main():
             op.bind_entries(batches)
             profiles.clear()
             db.events.clear()
-            published = observe(lambda: op.release(plan_state=st, authority=authority, release_root=CASE / f"same-{mode}"))
+            published = observe(
+                lambda: op.release(plan_state=st, authority=authority, release_root=CASE / f"same-{mode}")
+            )
             report(f"same_adapter_release_{mode}", published, profiles, db.events)
             if mode == "current":
                 assert published["status"] == "published"
@@ -531,12 +832,33 @@ def main():
                 assert published["code"] == "PLAN_SHA_MISMATCH"
                 assert profiles == [{"role": "reader", "requested_plan_sha256": current, "result": "PLAN_SHA_MISMATCH"}]
                 assert not db.events and not (CASE / "same-old").exists()
-        argv = [sys.executable, "-I", "-B", "-X", "utf8", str(Path(__file__).resolve()), str(REPO), str(CASE), "--release", profile, f"fresh-{mode}"]
+        argv = [
+            sys.executable,
+            "-I",
+            "-B",
+            "-X",
+            "utf8",
+            str(Path(__file__).resolve()),
+            str(REPO),
+            str(CASE),
+            "--release",
+            profile,
+            f"fresh-{mode}",
+        ]
         with subprocess.Popen(argv, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
             stdout, stderr = process.communicate(timeout=30)
         (CASE / f"fresh-{mode}.stdout.jsonl").write_bytes(stdout)
         (CASE / f"fresh-{mode}.stderr.log").write_bytes(stderr)
-        report(f"fresh_cli_{mode}", {"child_pid": process.pid, "exit_code": process.returncode, "argv": argv, "stdout": stdout.decode(), "stderr": stderr.decode()})
+        report(
+            f"fresh_cli_{mode}",
+            {
+                "child_pid": process.pid,
+                "exit_code": process.returncode,
+                "argv": argv,
+                "stdout": stdout.decode(),
+                "stderr": stderr.decode(),
+            },
+        )
         assert process.returncode == (0 if mode == "current" else 2)
         cli_result = json.loads(stdout.splitlines()[0])
         if mode == "current":
@@ -544,7 +866,9 @@ def main():
         else:
             assert cli_result["code"] == "PLAN_SHA_MISMATCH"
             cli_events = json.loads(stdout.splitlines()[1])
-            assert cli_events["profiles"] == [{"role": "reader", "requested_plan_sha256": current, "result": "PLAN_SHA_MISMATCH"}]
+            assert cli_events["profiles"] == [
+                {"role": "reader", "requested_plan_sha256": current, "result": "PLAN_SHA_MISMATCH"}
+            ]
             assert not cli_events["db"] and not (CASE / "fresh-old").exists()
             receipts = OP.FileReceiptStore(CASE / "chain" / "receipts").list("published")
             assert len(receipts) == 2 and all(r["release_version"] == receipts[0]["release_version"] for r in receipts)

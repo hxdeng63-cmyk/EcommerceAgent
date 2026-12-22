@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """U3-03（RT-03 / RT-10）回归：全期品类 Top-N 投影与时期依据、M13 投影与绑定守卫、
 确定性交付摘要（控制性；非实库成绩）。
 
@@ -6,13 +5,12 @@
 仅作为「报告结构夹具」读入并替换 task_id 后写入临时会话；数值断言对照独立 oracle
 期望（top1 1233131.72；M13 904/7288/0.1240），不以 mock 冒充当前实测。
 """
+
 from __future__ import annotations
 
 import dataclasses
 import hashlib
 import json
-import os
-import sqlite3
 import sys
 import tempfile
 import unittest
@@ -26,8 +24,7 @@ for _p in (str(REPO), str(REPO / "services")):
         sys.path.insert(0, _p)
 
 from unified_fact_guard import FactRef, verify_fact  # noqa: E402
-from unified_report_projection import (  # noqa: E402
-    project_category_factrefs, project_m13_factrefs)
+from unified_report_projection import project_category_factrefs, project_m13_factrefs  # noqa: E402
 from unified_response import compose_response, verify_response  # noqa: E402
 
 U2 = REPO / "output/unified/eval_u107/formal_20261212T131922/conversations"
@@ -51,14 +48,18 @@ class TestFullPeriodTopN(unittest.TestCase):
         self.rep, self.path, self.sha = _load(RT03, self.tmp, "ct_" + "a" * 16)
 
     def _proj(self):
-        return project_category_factrefs(self.rep, requested_period=None,
-                                         child_task_id=self.rep["task_id"], report_sha=self.sha,
-                                         report_path=str(self.path))
+        return project_category_factrefs(
+            self.rep,
+            requested_period=None,
+            child_task_id=self.rep["task_id"],
+            report_sha=self.sha,
+            report_path=str(self.path),
+        )
 
     def test_real_shape_binds_full_period_rows(self):
         p = self._proj()
         self.assertTrue(p.extraction_ok)
-        self.assertIsNone(p.conservation_ok)           # Top-N 不做求和守恒（如实）
+        self.assertIsNone(p.conservation_ok)  # Top-N 不做求和守恒（如实）
         self.assertEqual(p.conservation_detail["kind"], "full_period_category_top_n")
         self.assertFalse(p.scope_expanded)
         self.assertEqual(len(p.core), 20)
@@ -75,10 +76,10 @@ class TestFullPeriodTopN(unittest.TestCase):
     def test_period_unit_category_tamper_rejected(self):
         p = self._proj()
         r0 = p.core[0]
-        self.assertEqual(verify_fact(dataclasses.replace(r0, period="2018-09")).code,
-                         "PERIOD_TAMPERED")
-        self.assertEqual(verify_fact(dataclasses.replace(r0, period="2018-06")).code,
-                         "PERIOD_TAMPERED")          # 不得退回最大月份
+        self.assertEqual(verify_fact(dataclasses.replace(r0, period="2018-09")).code, "PERIOD_TAMPERED")
+        self.assertEqual(
+            verify_fact(dataclasses.replace(r0, period="2018-06")).code, "PERIOD_TAMPERED"
+        )  # 不得退回最大月份
         self.assertFalse(verify_fact(dataclasses.replace(r0, unit="ratio")).ok)
         self.assertFalse(verify_fact(dataclasses.replace(r0, category="toys")).ok)
         self.assertFalse(verify_fact(dataclasses.replace(r0, value="1.00")).ok)
@@ -88,25 +89,51 @@ class TestFullPeriodTopN(unittest.TestCase):
         # fixed_params 缺失：不得推断全期（投影不出行；伪造引用时期不可验证）
         def drop_fp(rep):
             rep["stats"]["monthly"].pop("fixed_params")
+
         rep2, path2, sha2 = _load(RT03, self.tmp, "ct_" + "b" * 16, drop_fp)
-        self.assertEqual(project_category_factrefs(
-            rep2, requested_period=None, child_task_id=rep2["task_id"], report_sha=sha2,
-            report_path=str(path2)).core, [])
-        forged = FactRef("m11_category_sales_contribution", "1233131.72", "BRL", "full_period",
-                         {}, "stats.monthly.executions[0].rows[0].amount", rep2["task_id"], sha2,
-                         str(path2), category="health_beauty")
+        self.assertEqual(
+            project_category_factrefs(
+                rep2, requested_period=None, child_task_id=rep2["task_id"], report_sha=sha2, report_path=str(path2)
+            ).core,
+            [],
+        )
+        forged = FactRef(
+            "m11_category_sales_contribution",
+            "1233131.72",
+            "BRL",
+            "full_period",
+            {},
+            "stats.monthly.executions[0].rows[0].amount",
+            rep2["task_id"],
+            sha2,
+            str(path2),
+            category="health_beauty",
+        )
         self.assertEqual(verify_fact(forged).code, "PERIOD_UNVERIFIABLE")
 
         # fixed_params 含月份：不是全期块（既有月度/跨月语义保持）
         def with_month(rep):
             rep["stats"]["monthly"]["fixed_params"] = {"a": "2018-06", "n": 10}
+
         rep3, path3, sha3 = _load(RT03, self.tmp, "ct_" + "c" * 16, with_month)
-        self.assertEqual(project_category_factrefs(
-            rep3, requested_period=None, child_task_id=rep3["task_id"], report_sha=sha3,
-            report_path=str(path3)).core, [])
-        forged3 = FactRef("m11_category_sales_contribution", "1233131.72", "BRL", "full_period",
-                          {}, "stats.monthly.executions[0].rows[0].amount", rep3["task_id"], sha3,
-                          str(path3), category="health_beauty")
+        self.assertEqual(
+            project_category_factrefs(
+                rep3, requested_period=None, child_task_id=rep3["task_id"], report_sha=sha3, report_path=str(path3)
+            ).core,
+            [],
+        )
+        forged3 = FactRef(
+            "m11_category_sales_contribution",
+            "1233131.72",
+            "BRL",
+            "full_period",
+            {},
+            "stats.monthly.executions[0].rows[0].amount",
+            rep3["task_id"],
+            sha3,
+            str(path3),
+            category="health_beauty",
+        )
         self.assertFalse(verify_fact(forged3).ok)
 
 
@@ -116,16 +143,24 @@ class TestM13(unittest.TestCase):
         self.rep, self.path, self.sha = _load(RT10, self.tmp, "ct_" + "d" * 16)
 
     def _m13(self, rep=None, path=None, sha=None):
-        return project_m13_factrefs(rep or self.rep, child_task_id=(rep or self.rep)["task_id"],
-                                    report_sha=sha or self.sha, report_path=str(path or self.path))
+        return project_m13_factrefs(
+            rep or self.rep,
+            child_task_id=(rep or self.rep)["task_id"],
+            report_sha=sha or self.sha,
+            report_path=str(path or self.path),
+        )
 
     def test_real_shape_numerator_denominator_rate(self):
         m = self._m13()
         self.assertTrue(m.extraction_ok)
-        self.assertEqual([(r.component, r.value, r.unit, r.period) for r in m.core],
-                         [("numerator", "904", "count", "2017-11"),
-                          ("denominator", "7288", "count", "2017-11"),
-                          ("", "0.1240", "ratio", "2017-11")])   # 独立 oracle 904/7288/0.1240
+        self.assertEqual(
+            [(r.component, r.value, r.unit, r.period) for r in m.core],
+            [
+                ("numerator", "904", "count", "2017-11"),
+                ("denominator", "7288", "count", "2017-11"),
+                ("", "0.1240", "ratio", "2017-11"),
+            ],
+        )  # 独立 oracle 904/7288/0.1240
         self.assertEqual(m.core[2].source_field, "stats.monthly.executions[0].rows[0].late_rate_raw")
         self.assertEqual(m.core[2].filters, {"period": "2017-11"})
         for r in m.core:
@@ -138,7 +173,9 @@ class TestM13(unittest.TestCase):
             "rate_as_count": dataclasses.replace(rate, unit="count"),
             "numerator_on_rate_field": dataclasses.replace(num, source_field=rate.source_field),
             "numerator_on_denominator_field": dataclasses.replace(num, source_field=den.source_field, value="7288"),
-            "denominator_as_rated_orders_cohort": dataclasses.replace(den, source_field="stats.cohort.rated_orders", value="8601"),
+            "denominator_as_rated_orders_cohort": dataclasses.replace(
+                den, source_field="stats.cohort.rated_orders", value="8601"
+            ),
             "noncohort_decoy": dataclasses.replace(num, source_field="stats.decoy.x", value="9"),
             "value_tampered": dataclasses.replace(rate, value="0.1241"),
             "period_tampered": dataclasses.replace(rate, period="2018-06", filters={"period": "2018-06"}),
@@ -153,6 +190,7 @@ class TestM13(unittest.TestCase):
     def test_zero_denominator_honest_and_independent_of_m16(self):
         def zero(rep):
             rep["stats"]["monthly"]["executions"][0]["rows"] = [["2017-11", "0", "0", "0.0000"]]
+
         rep2, path2, sha2 = _load(RT10, Path(tempfile.mkdtemp(prefix="u303_zero_")), "ct_" + "e" * 16, zero)
         m = self._m13(rep2, path2, sha2)
         self.assertEqual(m.core, [])
@@ -166,15 +204,18 @@ class TestM13(unittest.TestCase):
 class TestDeliverySummary(unittest.TestCase):
     def _compose(self, refs, draft, **kw):
         return compose_response(
-            request_id="u303:test", core_factrefs=refs,
+            request_id="u303:test",
+            core_factrefs=refs,
             main_sections={"intro": "统一 API 组装回复。", "narrative": draft, "background": ""},
-            deterministic_summary=True, delivery=kw.pop("delivery", None), **kw)
+            deterministic_summary=True,
+            delivery=kw.pop("delivery", None),
+            **kw,
+        )
 
     def test_summary_replaces_wrong_model_draft(self):
         tmp = Path(tempfile.mkdtemp(prefix="u303_sum_"))
         rep, path, sha = _load(RT10, tmp, "ct_" + "f" * 16)
-        refs = project_m13_factrefs(rep, child_task_id=rep["task_id"], report_sha=sha,
-                                    report_path=str(path)).core
+        refs = project_m13_factrefs(rep, child_task_id=rep["task_id"], report_sha=sha, report_path=str(path)).core
         draft = "子任务未包含报表的具体数值内容，无法转述指标数字。报告见 output/conversations/x/report.json"
         resp = self._compose(refs, draft, delivery={"task_state": "succeeded"})
         self.assertEqual(resp["status"], "published")
@@ -193,8 +234,9 @@ class TestDeliverySummary(unittest.TestCase):
     def test_summary_is_honest_for_failed_and_partial(self):
         tmp = Path(tempfile.mkdtemp(prefix="u303_sum2_"))
         rep, path, sha = _load(RT03, tmp, "ct_" + "0" * 16)
-        refs = project_category_factrefs(rep, requested_period=None, child_task_id=rep["task_id"],
-                                         report_sha=sha, report_path=str(path)).core
+        refs = project_category_factrefs(
+            rep, requested_period=None, child_task_id=rep["task_id"], report_sha=sha, report_path=str(path)
+        ).core
         bad = dataclasses.replace(refs[0], report_sha="0" * 64)
         resp = self._compose([bad], "全部成功！", numeric_expected=True)
         self.assertEqual(resp["status"], "verification_failed")
@@ -202,17 +244,25 @@ class TestDeliverySummary(unittest.TestCase):
         self.assertIn("【未发布数字】", text)
         self.assertNotIn("1233131.72", text)
         self.assertEqual(resp["sections"]["core_numbers"]["rows"], [])
-        resp2 = self._compose(refs, "x", mixed_parts=[
-            {"part_id": "part_research", "kind": "web", "required": True, "evidence_ok": False,
-             "fail_reason": "sublayer_failed_honestly"}],
-            delivery={"task_state": "succeeded", "has_sources": False, "sources_failed": True})
+        resp2 = self._compose(
+            refs,
+            "x",
+            mixed_parts=[
+                {
+                    "part_id": "part_research",
+                    "kind": "web",
+                    "required": True,
+                    "evidence_ok": False,
+                    "fail_reason": "sublayer_failed_honestly",
+                }
+            ],
+            delivery={"task_state": "succeeded", "has_sources": False, "sources_failed": True},
+        )
         self.assertEqual(resp2["status"], "partial_failure")
         self.assertIn("【部分交付】", resp2["sections"]["main_agent_text"]["narrative"])
         self.assertIn("部分分部未交付可核来源", resp2["sections"]["main_agent_text"]["narrative"])
         resp3 = self._compose(refs, "x", delivery={"task_state": "awaiting_clarification"})
-        self.assertIn("经营分析子任务状态：awaiting_clarification",
-                      resp3["sections"]["main_agent_text"]["narrative"])
-
+        self.assertIn("经营分析子任务状态：awaiting_clarification", resp3["sections"]["main_agent_text"]["narrative"])
 
 
 class TestCandidate2Regressions(unittest.TestCase):
@@ -224,29 +274,36 @@ class TestCandidate2Regressions(unittest.TestCase):
         def add_decoy(rep):
             rep["stats"]["decoy"] = {"rate": "0.1240395170"}
             rep["stats"]["cohort"] = {"m16_overall": {"rate_4dp": "0.1240"}}
+
         rep, path, sha = _load(RT10, tmp, "ct_" + "1" * 16, add_decoy)
         m = project_m13_factrefs(rep, child_task_id=rep["task_id"], report_sha=sha, report_path=str(path))
         rate = m.core[2]
-        self.assertTrue(verify_fact(rate).ok)                         # 合法 M13 通过
-        for loc, val in (("stats.decoy.rate", "0.1240395170"),
-                         ("stats.cohort.m16_overall.rate_4dp", "0.1240")):
+        self.assertTrue(verify_fact(rate).ok)  # 合法 M13 通过
+        for loc, val in (("stats.decoy.rate", "0.1240395170"), ("stats.cohort.m16_overall.rate_4dp", "0.1240")):
             with self.subTest(locator=loc):
                 vr = verify_fact(dataclasses.replace(rate, source_field=loc, value=val))
                 self.assertEqual(vr.code, "M13_SOURCE_DOMAIN_TAMPERED")
         for comp in ("numerator", "denominator"):
-            vr = verify_fact(dataclasses.replace(rate, component=comp, unit="count",
-                                                 source_field="stats.cohort.rated_orders", value="8601"))
+            vr = verify_fact(
+                dataclasses.replace(
+                    rate, component=comp, unit="count", source_field="stats.cohort.rated_orders", value="8601"
+                )
+            )
             self.assertEqual(vr.code, "M13_SOURCE_DOMAIN_TAMPERED")
         # 合法 M16 不受 M13 规则影响（真实 U3-02 cohort 工件）
-        u302 = (REPO / "output/u3_02/v2/conversations/conv_1ea10e331e2a4a9f93894050e0b57325"
-                "/tasks/ct_fa09e212689a4ade/report.json")
+        u302 = (
+            REPO / "output/u3_02/v2/conversations/conv_1ea10e331e2a4a9f93894050e0b57325"
+            "/tasks/ct_fa09e212689a4ade/report.json"
+        )
         if u302.is_file():
             rep2 = json.loads(u302.read_text(encoding="utf-8"))
             sha2 = hashlib.sha256(u302.read_bytes()).hexdigest()
             cp = project_category_factrefs  # noqa: F841 — 仅确认导入面
             from unified_report_projection import project_cohort_factrefs
-            for r in project_cohort_factrefs(rep2, child_task_id=rep2["task_id"], report_sha=sha2,
-                                             report_path=str(u302)).core:
+
+            for r in project_cohort_factrefs(
+                rep2, child_task_id=rep2["task_id"], report_sha=sha2, report_path=str(u302)
+            ).core:
                 self.assertTrue(verify_fact(r).ok, (r.metric_id, r.component, verify_fact(r).code))
 
     def test_full_period_requires_exact_params_and_sql_identity(self):
@@ -257,18 +314,30 @@ class TestCandidate2Regressions(unittest.TestCase):
         def check(mutate):
             rep, path, sha = _load(RT03, Path(tempfile.mkdtemp(prefix="u303_fp_")), "ct_" + "2" * 16, mutate)
             from unified_fact_guard import is_full_period_category_block
+
             ok = is_full_period_category_block(rep, rep["stats"]["monthly"]["executions"][0])
-            p = project_category_factrefs(rep, requested_period=None, child_task_id=rep["task_id"],
-                                          report_sha=sha, report_path=str(path))
-            forged = FactRef("m11_category_sales_contribution", "1233131.72", "BRL", "full_period", {},
-                             "stats.monthly.executions[0].rows[0].amount", rep["task_id"], sha,
-                             str(path), category="health_beauty")
+            p = project_category_factrefs(
+                rep, requested_period=None, child_task_id=rep["task_id"], report_sha=sha, report_path=str(path)
+            )
+            forged = FactRef(
+                "m11_category_sales_contribution",
+                "1233131.72",
+                "BRL",
+                "full_period",
+                {},
+                "stats.monthly.executions[0].rows[0].amount",
+                rep["task_id"],
+                sha,
+                str(path),
+                category="health_beauty",
+            )
             return ok, len(p.core), verify_fact(forged).code
 
-        self.assertEqual(check(lambda r: None), (True, 20, "OK"))     # 真实全期正例
+        self.assertEqual(check(lambda r: None), (True, 20, "OK"))  # 真实全期正例
         cases = {
             "window": lambda r: r["stats"]["monthly"]["fixed_params"].update(
-                {"window": {"start": "2018-05-01", "end_exclusive": "2018-06-01"}}),
+                {"window": {"start": "2018-05-01", "end_exclusive": "2018-06-01"}}
+            ),
             "months": lambda r: r["stats"]["monthly"]["fixed_params"].update({"months": ["2018-06"]}),
             "nested_month": lambda r: r["stats"]["monthly"]["fixed_params"].update({"a": "2018-06"}),
             "states": lambda r: r["stats"]["monthly"]["fixed_params"].update({"states": ["SP"]}),
@@ -293,15 +362,29 @@ class TestCandidate2Regressions(unittest.TestCase):
 
     def test_research_facts_section_labels_and_limits(self):
         from services.unified_runtime import _research_facts_section
+
         src = [
-            {"kind": "local_verified", "publisher": "IBGE", "doc_id": "ibge_pms_maio_2018",
-             "original_url": "https://agenciadenoticias.ibge.gov.br/x", "published_at": "2018-07-13",
-             "event_period": "2018-05", "limitations": "",
-             "facts": [{"fact": "2018年5月巴西服务业环比变化", "value": "-3.8", "unit": "%"}]},
-            {"kind": "local_verified", "publisher": "ABIN", "doc_id": "br_truck_strike_2018_start",
-             "original_url": None, "archive_url": None, "published_at": "2024-12-23",
-             "event_period": "2018-05至2018-12（回顾）", "limitations": "回顾性出版物（2024发布）",
-             "facts": [{"fact": "罢工始于", "value": "2018-05-21", "unit": "date"}]},
+            {
+                "kind": "local_verified",
+                "publisher": "IBGE",
+                "doc_id": "ibge_pms_maio_2018",
+                "original_url": "https://agenciadenoticias.ibge.gov.br/x",
+                "published_at": "2018-07-13",
+                "event_period": "2018-05",
+                "limitations": "",
+                "facts": [{"fact": "2018年5月巴西服务业环比变化", "value": "-3.8", "unit": "%"}],
+            },
+            {
+                "kind": "local_verified",
+                "publisher": "ABIN",
+                "doc_id": "br_truck_strike_2018_start",
+                "original_url": None,
+                "archive_url": None,
+                "published_at": "2024-12-23",
+                "event_period": "2018-05至2018-12（回顾）",
+                "limitations": "回顾性出版物（2024发布）",
+                "facts": [{"fact": "罢工始于", "value": "2018-05-21", "unit": "date"}],
+            },
             {"kind": "web", "title": "某网页", "url": "https://example.invalid/a", "published_date": None},
         ]
         text, n = _research_facts_section(src, parts_failed=True)
@@ -324,23 +407,30 @@ class TestCandidate2Regressions(unittest.TestCase):
     def test_source_headings_are_neutral_not_truncated(self):
         """U3-03 候选3：总标题/总引导不得统称「已核/同期」；检查针对完整行（旧 40 字截断
         会漏掉标题后段的「仅作同期背景」）。条目里的「非同期/不作同期依据」是正确标注。"""
-        from evaluation.unified.u3_03_real_e2e import headings_are_neutral, heading_lines
-        old = ("【已交付】经营分析报告已完成。\n背景与研究来源：见文末「已核来源引用」（研究子层交付；"
-               "与经营数字相互独立，仅作同期背景，不作因果结论）。\n"
-               "【背景与研究事实（研究子层已核来源；公开资料，非平台数据口径；"
-               "与上述经营数字相互独立，仅作同期背景，不作因果结论）】\n- ABIN｜doc_id=x｜（回顾性资料，非同期）")
-        self.assertFalse(headings_are_neutral(old))                 # 旧标题/旧引导被完整行检查命中
-        old_heading_too_long_for_40 = ("【背景与研究事实（研究子层返回的来源：本地已核文档与网页片段分列标注；"
-                                       "公开资料，非平台数据口径；" + "说明" * 30 + "；仅作同期背景，不作因果结论）】")
-        self.assertFalse(headings_are_neutral(old_heading_too_long_for_40))   # 截断之外的统称同样命中
-        new = ("背景与研究来源：见下方研究事实段与文末来源引用（研究子层交付；与经营数字相互独立，"
-               "是否同期及时效见各条目标注，不作因果结论）。\n"
-               "【背景与研究事实（研究子层返回的来源：本地已核文档与网页片段分列标注；公开资料，"
-               "非平台数据口径；与上述经营数字相互独立，不作因果结论）】\n"
-               "【系统附：来源引用（本请求结构化 sources 原样发布；local_verified=已核本地文档，web=网页片段）】\n"
-               "- ABIN｜doc_id=x｜发布 2024-12-23（回顾性资料，非同期）\n- 网页《y》｜https://e.invalid｜无发布日期（不作同期依据）")
+        from evaluation.unified.u3_03_real_e2e import heading_lines, headings_are_neutral
+
+        old = (
+            "【已交付】经营分析报告已完成。\n背景与研究来源：见文末「已核来源引用」（研究子层交付；"
+            "与经营数字相互独立，仅作同期背景，不作因果结论）。\n"
+            "【背景与研究事实（研究子层已核来源；公开资料，非平台数据口径；"
+            "与上述经营数字相互独立，仅作同期背景，不作因果结论）】\n- ABIN｜doc_id=x｜（回顾性资料，非同期）"
+        )
+        self.assertFalse(headings_are_neutral(old))  # 旧标题/旧引导被完整行检查命中
+        old_heading_too_long_for_40 = (
+            "【背景与研究事实（研究子层返回的来源：本地已核文档与网页片段分列标注；"
+            "公开资料，非平台数据口径；" + "说明" * 30 + "；仅作同期背景，不作因果结论）】"
+        )
+        self.assertFalse(headings_are_neutral(old_heading_too_long_for_40))  # 截断之外的统称同样命中
+        new = (
+            "背景与研究来源：见下方研究事实段与文末来源引用（研究子层交付；与经营数字相互独立，"
+            "是否同期及时效见各条目标注，不作因果结论）。\n"
+            "【背景与研究事实（研究子层返回的来源：本地已核文档与网页片段分列标注；公开资料，"
+            "非平台数据口径；与上述经营数字相互独立，不作因果结论）】\n"
+            "【系统附：来源引用（本请求结构化 sources 原样发布；local_verified=已核本地文档，web=网页片段）】\n"
+            "- ABIN｜doc_id=x｜发布 2024-12-23（回顾性资料，非同期）\n- 网页《y》｜https://e.invalid｜无发布日期（不作同期依据）"
+        )
         self.assertEqual(len(heading_lines(new)), 3)
-        self.assertTrue(headings_are_neutral(new))                 # 条目里的「非同期/不作同期依据」不误拒
+        self.assertTrue(headings_are_neutral(new))  # 条目里的「非同期/不作同期依据」不误拒
         self.assertFalse(headings_are_neutral("无标题正文"))
 
     def test_page_keeps_row_category_identity(self):
@@ -349,13 +439,15 @@ class TestCandidate2Regressions(unittest.TestCase):
         self.assertIn("r.category ? String(r.category)", js)
         self.assertIn('"品类集合（筛选）"', js)
 
+
 class TestRuntimeIntegration(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from services.unified_runtime import UnifiedRuntime
-        import agent.unified.supervisor as sup
         import agent.unified.specialists as spec
-        from tests.test_u3_01_default_entry import ScriptedModel, WEB_ENV
+        import agent.unified.supervisor as sup
+        from services.unified_runtime import UnifiedRuntime
+        from tests.test_u3_01_default_entry import WEB_ENV, ScriptedModel
+
         cls.WEB_ENV = WEB_ENV
         cls.ScriptedModel = ScriptedModel
         cls.calls = []
@@ -380,23 +472,39 @@ class TestRuntimeIntegration(unittest.TestCase):
             return real_build(**({**kw, "model": cls._model} if cls._model is not None else kw))
 
         def fake_subs(*, capability, budget, deadline=None, model_name=None):
-            subs = real_subs(capability=capability, budget=budget, deadline=deadline,
-                             model_name=model_name)
+            subs = real_subs(capability=capability, budget=budget, deadline=deadline, model_name=model_name)
             out = []
             for s in subs:
                 if s["name"] == "web_research_agent":
-                    out.append({**s, "runnable": __import__("langchain_core.runnables", fromlist=["RunnableLambda"]).RunnableLambda(
-                        lambda state, config=None: {"messages": [__import__("langchain_core.messages", fromlist=["AIMessage"]).AIMessage(content=json.dumps(WEB_ENV, ensure_ascii=False))]})})
+                    out.append(
+                        {
+                            **s,
+                            "runnable": __import__(
+                                "langchain_core.runnables", fromlist=["RunnableLambda"]
+                            ).RunnableLambda(
+                                lambda state, config=None: {
+                                    "messages": [
+                                        __import__("langchain_core.messages", fromlist=["AIMessage"]).AIMessage(
+                                            content=json.dumps(WEB_ENV, ensure_ascii=False)
+                                        )
+                                    ]
+                                }
+                            ),
+                        }
+                    )
                 else:
                     out.append(s)
             return out
 
-        cls.patches = [mock.patch.object(sup, "build_supervisor_for_turn", fake_build),
-                       mock.patch.object(spec, "build_turn_subagents", fake_subs)]
+        cls.patches = [
+            mock.patch.object(sup, "build_supervisor_for_turn", fake_build),
+            mock.patch.object(spec, "build_turn_subagents", fake_subs),
+        ]
         for p_ in cls.patches:
             p_.start()
-        cls.rt = UnifiedRuntime(Path(tempfile.mkdtemp(prefix="u303_conv_")),
-                                Path(tempfile.mkdtemp(prefix="u303_rt_")), runner=runner)
+        cls.rt = UnifiedRuntime(
+            Path(tempfile.mkdtemp(prefix="u303_conv_")), Path(tempfile.mkdtemp(prefix="u303_rt_")), runner=runner
+        )
 
     @classmethod
     def tearDownClass(cls):
@@ -406,8 +514,7 @@ class TestRuntimeIntegration(unittest.TestCase):
 
     def test_rt03_rt10_default_api_publishes_numbers_and_summary(self):
         a = self.rt.ask("全期品类销售贡献Top10", thread_id=None)
-        self.assertEqual((a["state"], a["guard"]["status"]), ("succeeded", "published"),
-                         a["guard"]["unavailable"])
+        self.assertEqual((a["state"], a["guard"]["status"]), ("succeeded", "published"), a["guard"]["unavailable"])
         self.assertGreaterEqual(a["guard"]["numbers_rows"], 20)
         top = {(r["metric_id"], r["unit"], r["category"]): r["value"] for r in a["guard"]["core_numbers"]}
         self.assertEqual(top[("m11_category_sales_contribution", "BRL", "health_beauty")], "1233131.72")
@@ -427,11 +534,14 @@ class TestRuntimeIntegration(unittest.TestCase):
 
     def test_mixed_turn_summary_keeps_sources_and_demotes_draft(self):
         from tests.test_u3_01_default_entry import _parent_model_for
+
         type(self)._model = _parent_model_for([("commerce_analysis_agent", "x"), ("web_research_agent", "y")])
         try:
             # 让父模型合成文本含错误草稿（脚本模型最后一条消息）
             self._model.script[-1] = "报表未包含数字，无法转述；见 output/conversations/a/report.json"
-            o = self.rt.ask("2017年11月配送超时情况；另外补充同期巴西物流行业背景。", thread_id="mx-" + uuid.uuid4().hex)
+            o = self.rt.ask(
+                "2017年11月配送超时情况；另外补充同期巴西物流行业背景。", thread_id="mx-" + uuid.uuid4().hex
+            )
         finally:
             type(self)._model = None
         self.assertIn(o["context"]["action"], ("mixed", "commerce"))
@@ -440,16 +550,17 @@ class TestRuntimeIntegration(unittest.TestCase):
         self.assertIn("0.1240", o["answer"])
         for bad in ("无法转述", "未包含", "output/conversations"):
             self.assertNotIn(bad, o["answer"])
-        self.assertIn(o["sources"][0]["url"], o["answer"])       # 真实来源 URL 保留
+        self.assertIn(o["sources"][0]["url"], o["answer"])  # 真实来源 URL 保留
         # U3-03 候选2：混合问题必须回答研究子问题（可读事实段，非仅原始字段）
         self.assertIn("【背景与研究事实", o["answer"])
         # U3-03 候选3：总标题/引导中性（不统称已核/同期）
         from evaluation.unified.u3_03_real_e2e import headings_are_neutral
+
         self.assertTrue(headings_are_neutral(o["answer"]), o["answer"][:600])
         self.assertNotIn("仅作同期背景", o["answer"])
         self.assertNotIn("研究子层已核来源", o["answer"])
         self.assertIn("网页《", o["answer"])
-        self.assertIn("发布日期 2018-07-13", o["answer"])         # 测试桩 web 来源自带日期
+        self.assertIn("发布日期 2018-07-13", o["answer"])  # 测试桩 web 来源自带日期
         self.assertIn("不作因果结论", o["answer"])
         self.assertEqual(o["research_facts"]["sources_shown"], 1)
         self.assertIn("model_narrative_draft", o)

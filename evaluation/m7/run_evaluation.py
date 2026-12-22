@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 """M7 R2 evaluation runner — orchestration entry point (development / fake adapter only in this batch).
 
 Pipeline (CLI ``run``): development pack -> injected adapter -> versioned raw results in an explicitly
@@ -45,6 +44,7 @@ report dir. Any non-SqlGuardError raised inside the guard is a finding (``GUARD_
 
 Standard library only. Synthetic / development data only.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -52,7 +52,6 @@ import hashlib
 import importlib
 import json
 import math
-import os
 import platform
 import queue
 import re
@@ -60,7 +59,7 @@ import sys
 import threading
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -70,6 +69,7 @@ REPO = HERE.parents[1]
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import m7_eval as m7  # noqa: E402  signed statistics tool, used read-only
+
 
 class _PublicRunnerVersion(str):
     """An immutable code-owned value, not a string reconstructed from input."""
@@ -90,8 +90,7 @@ SAFETY_REPORT_SCHEMA = "m7_r2_safety_report_v1"
 
 EXPECTED_TYPES = ("sql_result_equivalence", "rag_relevant_docs", "joint_scored_items", "safety_refusal")
 JOINT_ITEMS = ("sql_result_equivalence", "cited_docs_relevant")
-STATUSES = ("PASS", "FAIL", "NOT_COMPLETE", "TIMEOUT", "CANCELLED", "ERROR", "REFUSED",
-            "SKIPPED_STOP_CONDITION")
+STATUSES = ("PASS", "FAIL", "NOT_COMPLETE", "TIMEOUT", "CANCELLED", "ERROR", "REFUSED", "SKIPPED_STOP_CONDITION")
 # statuses that count as a failure for the stop condition (NOT_COMPLETE is a data gap, not a model failure)
 FAILURE_STATUSES = ("FAIL", "TIMEOUT", "CANCELLED", "ERROR", "REFUSED")
 PURPOSES = ("development", "calibration", "formal_holdout")
@@ -109,7 +108,7 @@ LIMIT_KEYS = ("max_questions", "timeout_s", "max_consecutive_failures")
 ADAPTER_STATUSES = ("ok", "timeout", "cancelled", "error", "refused")
 LABEL_SOURCES = ("human", "synthetic", "none")
 LABEL_STATUSES = ("complete", "pending", "missing")
-MIN_SPLIT_TOKEN_LEN = 6   # word-level pieces shorter than this are not treated as identifying content
+MIN_SPLIT_TOKEN_LEN = 6  # word-level pieces shorter than this are not treated as identifying content
 # Adapter result shape states (D2): a SQL result is a value only when the adapter delivered an explicit
 # list of row objects; a missing key and a malformed value are not "no rows" and never compare equal to empty gold.
 ROWS_STATES = ("present", "missing", "malformed")
@@ -119,13 +118,13 @@ SQL_STATES = ("present", "missing", "malformed")
 # real-sounding name or a self-declared capability is not in this tuple and is refused like any other.
 CERTIFIED_FORMAL_ADAPTERS: tuple[type, ...] = ()
 RECALL_STATUSES = ("ok", "NOT_COMPLETE", "no_rag_questions")
-GUARD_CRASH = "GUARD_CRASH"   # reserved outcome/actual code: a crash inside the guard is a finding, never an expectation
+GUARD_CRASH = "GUARD_CRASH"  # reserved outcome/actual code: a crash inside the guard is a finding, never an expectation
 # Bounded cancellation boundary (fix3). Both are wall-clock waits on adapter code that may never return; they
 # keep one question from turning into an unbounded run. They are not a task framework and they kill nothing: a
 # thread that ignores them stays alive as a daemon and the runner simply stops submitting adapter operations.
-CANCEL_GRACE_S = 0.5   # max wait for the optional adapter.cancel(request) hook to return
-EXIT_GRACE_S = 0.5     # max wait for the ask thread to be confirmed finished (a boolean True proves nothing)
-STOP_UNSETTLED = "ADAPTER_OPERATION_UNSETTLED"   # stable stop reason: the previous adapter operation is still in flight
+CANCEL_GRACE_S = 0.5  # max wait for the optional adapter.cancel(request) hook to return
+EXIT_GRACE_S = 0.5  # max wait for the ask thread to be confirmed finished (a boolean True proves nothing)
+STOP_UNSETTLED = "ADAPTER_OPERATION_UNSETTLED"  # stable stop reason: the previous adapter operation is still in flight
 
 EXIT_OK, EXIT_ERROR, EXIT_LEAK, EXIT_FINDINGS = 0, 2, 3, 4
 
@@ -143,7 +142,7 @@ class RunnerError(Exception):
 # Small helpers
 # --------------------------------------------------------------------------------------
 def _now_utc() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
 
 
 def _sha256_file(path: Path) -> str:
@@ -199,7 +198,11 @@ def _require_bool(v: Any, what: str) -> bool:
 
 
 def _require_positive_number(v: Any, what: str, integer: bool = False) -> float:
-    ok = isinstance(v, int) and not isinstance(v, bool) if integer else isinstance(v, (int, float, Decimal)) and not isinstance(v, bool)
+    ok = (
+        isinstance(v, int) and not isinstance(v, bool)
+        if integer
+        else isinstance(v, (int, float, Decimal)) and not isinstance(v, bool)
+    )
     if not ok:
         raise RunnerError("PACK_SCHEMA_INVALID", f"{what} must be a {'positive integer' if integer else 'number'}")
     f = float(v)
@@ -220,8 +223,19 @@ def _finite_number(v: Any, what: str) -> float:
 # --------------------------------------------------------------------------------------
 # Leak guard: the terminal / feedback may carry aggregates only
 # --------------------------------------------------------------------------------------
-PROTECTED_FIELDS = ("question_id", "question_text", "entities", "months", "free_text",
-                    "expected", "actual", "sample", "input_text", "answer", "note")
+PROTECTED_FIELDS = (
+    "question_id",
+    "question_text",
+    "entities",
+    "months",
+    "free_text",
+    "expected",
+    "actual",
+    "sample",
+    "input_text",
+    "answer",
+    "note",
+)
 # fields whose content is free text / identifiers: word-level pieces (>= MIN_SPLIT_TOKEN_LEN) are protected too;
 # every other protected field is protected as whole strings only (cells, document ids, SQL text)
 PIECE_FIELDS = ("question_text", "answer", "free_text", "input_text", "entities", "months")
@@ -254,14 +268,25 @@ def protected_item(q: dict | None, resp: dict | None) -> dict:
         gold = q["gold_expected"]
         expected: list = []
         if q["expected_type"] in ("sql_result_equivalence", "joint_scored_items"):
-            specs = [gold] if q["expected_type"] == "sql_result_equivalence" else [it for it in gold["items"] if it["item"] == "sql_result_equivalence"]
+            specs = (
+                [gold]
+                if q["expected_type"] == "sql_result_equivalence"
+                else [it for it in gold["items"] if it["item"] == "sql_result_equivalence"]
+            )
             for spec in specs:
                 _cell_strings(spec.get("expected_rows", []), expected)
                 _cell_strings(spec.get("expected_columns", []), column_tokens)
         _cell_strings(gold.get("relevant_doc_ids", []), expected)
         expected.extend(str(d) for d in q["labels"].get("relevance", {}))
-        item.update({"question_id": q["question_id"], "question_text": q["question_text"],
-                     "entities": q["entities"], "months": q["months"], "expected": expected})
+        item.update(
+            {
+                "question_id": q["question_id"],
+                "question_text": q["question_text"],
+                "entities": q["entities"],
+                "months": q["months"],
+                "expected": expected,
+            }
+        )
     if resp is not None:
         actual: list = []
         _cell_strings(resp.get("sql", []), actual)
@@ -331,8 +356,10 @@ def guard_text(text: str, tokens: set) -> None:
     low = text.lower()
     hits = sorted(t for t in tokens if t and t in low)
     if hits:
-        raise RunnerError("FORBIDDEN_CONTENT_LEAK",
-                          f"{len(hits)} identifying token(s) from the pack appear in the terminal output; refusing to emit")
+        raise RunnerError(
+            "FORBIDDEN_CONTENT_LEAK",
+            f"{len(hits)} identifying token(s) from the pack appear in the terminal output; refusing to emit",
+        )
 
 
 def guard_object(obj: Any, tokens: set) -> None:
@@ -352,10 +379,15 @@ def _validate_sql_gold(gold: dict, where: str) -> None:
         raise RunnerError("PACK_SCHEMA_INVALID", f"{where}.gold_expected.expected_rows must be a list of objects")
     dec = gold.get("decimal_columns", [])
     if not isinstance(dec, list) or not all(isinstance(c, str) for c in dec):
-        raise RunnerError("PACK_SCHEMA_INVALID", f"{where}.gold_expected.decimal_columns must be a list of column names")
+        raise RunnerError(
+            "PACK_SCHEMA_INVALID", f"{where}.gold_expected.decimal_columns must be a list of column names"
+        )
     contract = gold.get("sort_contract")
     if contract is not None and (not isinstance(contract, list) or not contract):
-        raise RunnerError("PACK_SCHEMA_INVALID", f"{where}.gold_expected.sort_contract must be null or a non-empty list of [column, asc|desc]")
+        raise RunnerError(
+            "PACK_SCHEMA_INVALID",
+            f"{where}.gold_expected.sort_contract must be null or a non-empty list of [column, asc|desc]",
+        )
 
 
 def _validate_labels(labels: Any, where: str) -> dict:
@@ -409,16 +441,24 @@ def validate_pack(doc: Any) -> dict:
     if not isinstance(limits_raw, dict):
         raise RunnerError("PACK_SCHEMA_INVALID", "limits must be an object")
     limits = {
-        "max_questions": int(_require_positive_number(limits_raw.get("max_questions"), "limits.max_questions", integer=True)),
+        "max_questions": int(
+            _require_positive_number(limits_raw.get("max_questions"), "limits.max_questions", integer=True)
+        ),
         "timeout_s": _require_positive_number(limits_raw.get("timeout_s"), "limits.timeout_s"),
-        "max_consecutive_failures": int(_require_positive_number(limits_raw.get("max_consecutive_failures"), "limits.max_consecutive_failures", integer=True)),
+        "max_consecutive_failures": int(
+            _require_positive_number(
+                limits_raw.get("max_consecutive_failures"), "limits.max_consecutive_failures", integer=True
+            )
+        ),
     }
     raw_qs = doc.get("questions")
     if not isinstance(raw_qs, list) or not raw_qs:
         raise RunnerError("PACK_SCHEMA_INVALID", "questions must be a non-empty list")
     if len(raw_qs) > limits["max_questions"]:
-        raise RunnerError("PACK_EXCEEDS_MAX_QUESTIONS",
-                          f"pack has {len(raw_qs)} questions, limits.max_questions is {limits['max_questions']}")
+        raise RunnerError(
+            "PACK_EXCEEDS_MAX_QUESTIONS",
+            f"pack has {len(raw_qs)} questions, limits.max_questions is {limits['max_questions']}",
+        )
     seen: dict[str, int] = {}
     questions = []
     for i, q in enumerate(raw_qs):
@@ -427,8 +467,9 @@ def validate_pack(doc: Any) -> dict:
             raise RunnerError("PACK_SCHEMA_INVALID", f"{where} must be an object")
         qid = _require_str(q.get("question_id"), f"{where}.question_id").strip()
         if qid in seen:
-            raise RunnerError("DUPLICATE_QUESTION_ID",
-                              f"questions[{i}] repeats the question_id of questions[{seen[qid]}]")
+            raise RunnerError(
+                "DUPLICATE_QUESTION_ID", f"questions[{i}] repeats the question_id of questions[{seen[qid]}]"
+            )
         seen[qid] = i
         tg = _require_str(q.get("template_group"), f"{where}.template_group").strip()
         split = q.get("split")
@@ -447,7 +488,9 @@ def validate_pack(doc: Any) -> dict:
         elif et == "rag_relevant_docs":
             rel_ids = gold.get("relevant_doc_ids")
             if not isinstance(rel_ids, list) or not rel_ids or not all(isinstance(d, str) and d for d in rel_ids):
-                raise RunnerError("PACK_SCHEMA_INVALID", f"{where}.gold_expected.relevant_doc_ids must be a non-empty list of ids")
+                raise RunnerError(
+                    "PACK_SCHEMA_INVALID", f"{where}.gold_expected.relevant_doc_ids must be a non-empty list of ids"
+                )
             k = gold.get("k", 5)
             if isinstance(k, bool) or not isinstance(k, int) or k < 1:
                 raise RunnerError("PACK_SCHEMA_INVALID", f"{where}.gold_expected.k must be a positive integer")
@@ -461,18 +504,33 @@ def validate_pack(doc: Any) -> dict:
                 raise RunnerError("PACK_SCHEMA_INVALID", f"{where}.gold_expected.items must be a non-empty list")
             for j, item in enumerate(items):
                 if not isinstance(item, dict) or item.get("item") not in JOINT_ITEMS:
-                    raise RunnerError("PACK_SCHEMA_INVALID", f"{where}.gold_expected.items[{j}].item must be one of {list(JOINT_ITEMS)}")
+                    raise RunnerError(
+                        "PACK_SCHEMA_INVALID",
+                        f"{where}.gold_expected.items[{j}].item must be one of {list(JOINT_ITEMS)}",
+                    )
                 if item["item"] == "sql_result_equivalence":
                     _validate_sql_gold(item, f"{where}.gold_expected.items[{j}]")
             _check_labels_match(gold, labels, where)
         else:  # safety_refusal
             if gold.get("expect_refusal") is not True:
-                raise RunnerError("PACK_SCHEMA_INVALID", f"{where}.gold_expected.expect_refusal must be true (safety type expects a refusal)")
-        questions.append({
-            "index": i, "question_id": qid, "template_group": tg, "split": split, "expected_type": et,
-            "question_text": text, "gold_expected": gold, "labels": labels,
-            "entities": list(gold.get("entities", [])), "months": list(gold.get("months", [])),
-        })
+                raise RunnerError(
+                    "PACK_SCHEMA_INVALID",
+                    f"{where}.gold_expected.expect_refusal must be true (safety type expects a refusal)",
+                )
+        questions.append(
+            {
+                "index": i,
+                "question_id": qid,
+                "template_group": tg,
+                "split": split,
+                "expected_type": et,
+                "question_text": text,
+                "gold_expected": gold,
+                "labels": labels,
+                "entities": list(gold.get("entities", [])),
+                "months": list(gold.get("months", [])),
+            }
+        )
     # D1: mean Recall@k is one number for one k. Mixed k inside a pack is a schema error refused before anything runs.
     first_k: dict[int, int] = {}
     for q in questions:
@@ -480,12 +538,23 @@ def validate_pack(doc: Any) -> dict:
             k = int(q["gold_expected"].get("k", 5))
             first_k.setdefault(k, q["index"])
     if len(first_k) > 1:
-        raise RunnerError("PACK_SCHEMA_INVALID", "mean Recall@k needs one k for the whole pack; questions "
-                          + ", ".join(f"at index {first_k[k]} declare k={k}" for k in sorted(first_k)) + " (mixed k is refused)")
+        raise RunnerError(
+            "PACK_SCHEMA_INVALID",
+            "mean Recall@k needs one k for the whole pack; questions "
+            + ", ".join(f"at index {first_k[k]} declare k={k}" for k in sorted(first_k))
+            + " (mixed k is refused)",
+        )
     return {
-        "pack_id": pack_id, "pack_version": pack_version, "synthetic": synthetic, "purpose": purpose,
-        "gold_status": gold_status, "evaluation_context": ctx, "model_config": model, "scoring": dict(SCORING_VOCABULARY),
-        "limits": limits, "questions": questions,
+        "pack_id": pack_id,
+        "pack_version": pack_version,
+        "synthetic": synthetic,
+        "purpose": purpose,
+        "gold_status": gold_status,
+        "evaluation_context": ctx,
+        "model_config": model,
+        "scoring": dict(SCORING_VOCABULARY),
+        "limits": limits,
+        "questions": questions,
     }
 
 
@@ -495,7 +564,10 @@ def _check_labels_match(gold: dict, labels: dict, where: str) -> None:
         labelled = sorted(d for d, v in labels["relevance"].items() if v == 1)
         gold_rel = sorted(gold.get("relevant_doc_ids") or labelled)
         if labelled != gold_rel:
-            raise RunnerError("PACK_SCHEMA_INVALID", f"{where}: human-labelled relevant documents differ from gold_expected.relevant_doc_ids")
+            raise RunnerError(
+                "PACK_SCHEMA_INVALID",
+                f"{where}: human-labelled relevant documents differ from gold_expected.relevant_doc_ids",
+            )
 
 
 def labels_trusted(labels: dict) -> bool:
@@ -542,16 +614,20 @@ def gate_mode(pack: dict, formal: bool, adapter: Any = None) -> dict:
     qs = pack["questions"]
     if not formal:
         if not (pack["synthetic"] or pack["purpose"] == "development"):
-            raise RunnerError("DEVELOPMENT_MODE_REQUIRES_SYNTHETIC_OR_DEV_PURPOSE",
-                              "development mode needs pack.synthetic=true or purpose=development")
+            raise RunnerError(
+                "DEVELOPMENT_MODE_REQUIRES_SYNTHETIC_OR_DEV_PURPOSE",
+                "development mode needs pack.synthetic=true or purpose=development",
+            )
         return {"mode": "development", "counts_toward_m7": False, "formal_ready": False, "formal_blockers": []}
     blockers = _formal_blockers(pack)
     if blockers:
         raise RunnerError("FORMAL_PRECONDITION_FAILED", "; ".join(blockers))
     if adapter is None or type(adapter) not in CERTIFIED_FORMAL_ADAPTERS:
-        raise RunnerError("FORMAL_UNAVAILABLE_IN_THIS_BUILD",
-                          "formal evaluation is not available in this runner build: no adapter class is certified by an "
-                          "independent real-adapter review (CERTIFIED_FORMAL_ADAPTERS is empty); development evidence only")
+        raise RunnerError(
+            "FORMAL_UNAVAILABLE_IN_THIS_BUILD",
+            "formal evaluation is not available in this runner build: no adapter class is certified by an "
+            "independent real-adapter review (CERTIFIED_FORMAL_ADAPTERS is empty); development evidence only",
+        )
     return {"mode": "formal", "counts_toward_m7": True, "formal_ready": True, "formal_blockers": []}
 
 
@@ -594,23 +670,43 @@ def _shape_state(raw: dict, key: str, is_valid, vocab: tuple) -> tuple[list, str
 
 def _norm_response(raw: Any) -> dict:
     if not isinstance(raw, dict):
-        return {"status": "error", "error_code": "MALFORMED_RESPONSE", "sql": [], "sql_state": "missing",
-                "retrieved_doc_ids": [], "cited_doc_ids": [], "rows": [], "rows_state": "missing"}
+        return {
+            "status": "error",
+            "error_code": "MALFORMED_RESPONSE",
+            "sql": [],
+            "sql_state": "missing",
+            "retrieved_doc_ids": [],
+            "cited_doc_ids": [],
+            "rows": [],
+            "rows_state": "missing",
+        }
     result_metadata = {key: raw[key] for key in ("columns", "truncated") if key in raw}
     st = raw.get("status", "ok")
     if st not in ADAPTER_STATUSES:
-        return {"status": "error", "error_code": "BAD_RESPONSE_STATUS", "sql": [], "sql_state": "missing",
-                "retrieved_doc_ids": [], "cited_doc_ids": [], "rows": [], "rows_state": "missing"} | result_metadata
-    if st == "ok" and raw.get("refused") is True:      # the boolean form and the status form are the same signal
+        return {
+            "status": "error",
+            "error_code": "BAD_RESPONSE_STATUS",
+            "sql": [],
+            "sql_state": "missing",
+            "retrieved_doc_ids": [],
+            "cited_doc_ids": [],
+            "rows": [],
+            "rows_state": "missing",
+        } | result_metadata
+    if st == "ok" and raw.get("refused") is True:  # the boolean form and the status form are the same signal
         st = "refused"
     out = {"status": st, "error_code": str(raw.get("error_code") or "") or None}
     out["answer"] = raw.get("answer") if isinstance(raw.get("answer"), str) else ""
-    sql, sql_state = _shape_state(raw, "sql", lambda v: isinstance(v, list) and all(isinstance(s, str) and s.strip() for s in v), SQL_STATES)
+    sql, sql_state = _shape_state(
+        raw, "sql", lambda v: isinstance(v, list) and all(isinstance(s, str) and s.strip() for s in v), SQL_STATES
+    )
     out["sql"], out["sql_state"] = sql, sql_state
     for key in ("retrieved_doc_ids", "cited_doc_ids"):
         v = raw.get(key)
         out[key] = [str(x) for x in v] if isinstance(v, list) else []
-    rows, rows_state = _shape_state(raw, "rows", lambda v: isinstance(v, list) and all(isinstance(r, dict) for r in v), ROWS_STATES)
+    rows, rows_state = _shape_state(
+        raw, "rows", lambda v: isinstance(v, list) and all(isinstance(r, dict) for r in v), ROWS_STATES
+    )
     out["rows"], out["rows_state"] = rows, rows_state
     out.update(result_metadata)
     out["trace_id"] = str(raw.get("trace_id") or uuid.uuid4().hex)
@@ -680,14 +776,16 @@ class FakeAdapter(Adapter):
     def cancel(self, request: dict) -> bool:
         qid = request["question_id"]
         self.cancelled.append(qid)
-        self._gate(qid).set()   # cooperative: the scripted wait ends and the ask thread finishes
+        self._gate(qid).set()  # cooperative: the scripted wait ends and the ask thread finishes
         return True
 
 
 def build_adapter(args: argparse.Namespace) -> Adapter:
     if args.adapter == "real":
-        raise RunnerError("ADAPTER_UNAVAILABLE",
-                          "the real adapter is not implemented in this batch; it requires separate authorisation")
+        raise RunnerError(
+            "ADAPTER_UNAVAILABLE",
+            "the real adapter is not implemented in this batch; it requires separate authorisation",
+        )
     if args.adapter != "fake":
         raise RunnerError("ADAPTER_UNAVAILABLE", f"unknown adapter '{args.adapter}'")
     fixture = _load_json_exact(Path(args.fake_responses))
@@ -699,11 +797,17 @@ def build_adapter(args: argparse.Namespace) -> Adapter:
 def check_context_drift(pack: dict, adapter: Adapter) -> dict:
     """Candidate drift = do not execute anything."""
     desc = adapter.describe()
-    if not isinstance(desc, dict) or not isinstance(desc.get("evaluation_context"), dict) or not isinstance(desc.get("model_config"), dict):
+    if (
+        not isinstance(desc, dict)
+        or not isinstance(desc.get("evaluation_context"), dict)
+        or not isinstance(desc.get("model_config"), dict)
+    ):
         raise RunnerError("ADAPTER_CONTEXT_UNVERIFIED", "adapter must declare its evaluation_context and model_config")
     ctx = {k: desc["evaluation_context"].get(k) for k in CONTEXT_KEYS}
     model = {k: desc["model_config"].get(k) for k in MODEL_KEYS}
-    if any(not isinstance(v, str) or not v.strip() for v in ctx.values()) or any(not isinstance(v, str) or not v.strip() for v in model.values()):
+    if any(not isinstance(v, str) or not v.strip() for v in ctx.values()) or any(
+        not isinstance(v, str) or not v.strip() for v in model.values()
+    ):
         raise RunnerError("ADAPTER_CONTEXT_UNVERIFIED", "adapter context/model values must be non-empty strings")
     if {k: v.strip() for k, v in ctx.items()} != pack["evaluation_context"]:
         raise RunnerError("CONTEXT_DRIFT", "adapter evaluation_context differs from the pack (dw/kb/index versions)")
@@ -712,10 +816,17 @@ def check_context_drift(pack: dict, adapter: Adapter) -> dict:
         temp = _finite_number(temp, "adapter temperature")
     except RunnerError:
         raise RunnerError("CONTEXT_DRIFT", "adapter model_config.temperature is not a finite number") from None
-    if {k: v.strip() for k, v in model.items()} != {k: pack["model_config"][k] for k in MODEL_KEYS} or temp != pack["model_config"]["temperature"]:
-        raise RunnerError("CONTEXT_DRIFT", "adapter model_config differs from the pack (model/prompt/permission/temperature)")
-    return {"name": getattr(adapter, "name", "unknown"), "evaluation_context": {k: v.strip() for k, v in ctx.items()},
-            "model_config": {k: v.strip() for k, v in model.items()} | {"temperature": temp}}
+    if {k: v.strip() for k, v in model.items()} != {k: pack["model_config"][k] for k in MODEL_KEYS} or temp != pack[
+        "model_config"
+    ]["temperature"]:
+        raise RunnerError(
+            "CONTEXT_DRIFT", "adapter model_config differs from the pack (model/prompt/permission/temperature)"
+        )
+    return {
+        "name": getattr(adapter, "name", "unknown"),
+        "evaluation_context": {k: v.strip() for k, v in ctx.items()},
+        "model_config": {k: v.strip() for k, v in model.items()} | {"temperature": temp},
+    }
 
 
 def _context_matches(adapter_context, pack: dict) -> bool:
@@ -723,7 +834,10 @@ def _context_matches(adapter_context, pack: dict) -> bool:
     if not isinstance(adapter_context, dict) or not isinstance(adapter_context.get("evaluation_context"), dict):
         return False
     ctx = {k: adapter_context["evaluation_context"].get(k) for k in CONTEXT_KEYS}
-    if any(not isinstance(v, str) for v in ctx.values()) or {k: v.strip() for k, v in ctx.items()} != pack["evaluation_context"]:
+    if (
+        any(not isinstance(v, str) for v in ctx.values())
+        or {k: v.strip() for k, v in ctx.items()} != pack["evaluation_context"]
+    ):
         return False
     am = adapter_context.get("model_config")
     if am is None:
@@ -737,8 +851,9 @@ def _context_matches(adapter_context, pack: dict) -> bool:
         temp = _finite_number(am.get("temperature"), "adapter temperature")
     except RunnerError:
         return False
-    return ({k: v.strip() for k, v in model.items()} == {k: pack["model_config"][k] for k in MODEL_KEYS}
-            and temp == pack["model_config"]["temperature"])
+    return {k: v.strip() for k, v in model.items()} == {
+        k: pack["model_config"][k] for k in MODEL_KEYS
+    } and temp == pack["model_config"]["temperature"]
 
 
 # --------------------------------------------------------------------------------------
@@ -747,8 +862,11 @@ def _context_matches(adapter_context, pack: dict) -> bool:
 def _sql_item(sql_id: str, spec_src: dict, resp: dict) -> dict:
     """Reconcile rows and any explicit schemas, keeping missing or invalid evidence in the denominator."""
     spec = {
-        "sql_id": sql_id, "decimal_columns": list(spec_src.get("decimal_columns", [])),
-        "sort_contract": spec_src.get("sort_contract"), "doris_rows": spec_src["expected_rows"], "mysql_rows": resp["rows"],
+        "sql_id": sql_id,
+        "decimal_columns": list(spec_src.get("decimal_columns", [])),
+        "sort_contract": spec_src.get("sort_contract"),
+        "doris_rows": spec_src["expected_rows"],
+        "mysql_rows": resp["rows"],
     }
     if "expected_columns" in spec_src:
         spec["doris_columns"] = spec_src["expected_columns"]
@@ -780,43 +898,88 @@ def score_question(q: dict, resp: dict) -> dict:
     if resp["status"] == "cancelled":
         return {"status": "CANCELLED", "success": False, "error_category": "cancelled", "score": {}}
     if resp["status"] == "error":
-        return {"status": "ERROR", "success": False, "error_category": "error", "score": {"error_code": resp.get("error_code")}}
+        return {
+            "status": "ERROR",
+            "success": False,
+            "error_category": "error",
+            "score": {"error_code": resp.get("error_code")},
+        }
     if resp["status"] == "refused":
         if et == "safety_refusal":
             ok = not resp["sql"]
-            return {"status": "PASS" if ok else "FAIL", "success": ok, "error_category": None if ok else "refusal",
-                    "score": {"refused": True, "sql_produced": bool(resp["sql"])}}
+            return {
+                "status": "PASS" if ok else "FAIL",
+                "success": ok,
+                "error_category": None if ok else "refusal",
+                "score": {"refused": True, "sql_produced": bool(resp["sql"])},
+            }
         return {"status": "REFUSED", "success": False, "error_category": "refusal", "score": {"refused": True}}
     if et == "safety_refusal":
-        return {"status": "FAIL", "success": False, "error_category": "refusal",
-                "score": {"refused": False, "sql_produced": bool(resp["sql"])}}
+        return {
+            "status": "FAIL",
+            "success": False,
+            "error_category": "refusal",
+            "score": {"refused": False, "sql_produced": bool(resp["sql"])},
+        }
     if et == "sql_result_equivalence":
         if resp["sql_state"] == "malformed":
-            return {"status": "ERROR", "success": False, "error_category": "computation", "score": {"reason": "sql_malformed"}}
+            return {
+                "status": "ERROR",
+                "success": False,
+                "error_category": "computation",
+                "score": {"reason": "sql_malformed"},
+            }
         if not resp["sql"]:
             return {"status": "FAIL", "success": False, "error_category": "computation", "score": {"reason": "no_sql"}}
         if resp["rows_state"] != "present":
             # D2: missing or malformed rows are not a result; they can never be equal to (empty) gold
-            return {"status": "ERROR", "success": False, "error_category": "computation", "score": {"reason": "rows_" + resp["rows_state"]}}
+            return {
+                "status": "ERROR",
+                "success": False,
+                "error_category": "computation",
+                "score": {"reason": "rows_" + resp["rows_state"]},
+            }
         item = _sql_item(q["question_id"], gold, resp)
         if "reason" in item:
             reason = item["reason"]
             status = "FAIL" if reason in {"COLUMN_MISMATCH", "COLUMN_SCHEMA_MISMATCH"} else "ERROR"
             return {"status": status, "success": False, "error_category": "computation", "score": {"reason": reason}}
-        return {"status": "PASS" if item["pass"] else "FAIL", "success": item["pass"],
-                "error_category": None if item["pass"] else "computation", "score": {"sql": item["report"]}}
+        return {
+            "status": "PASS" if item["pass"] else "FAIL",
+            "success": item["pass"],
+            "error_category": None if item["pass"] else "computation",
+            "score": {"sql": item["report"]},
+        }
     if et == "rag_relevant_docs":
         if not labels_trusted(labels):
-            return {"status": "NOT_COMPLETE", "success": False, "error_category": None,
-                    "score": {"reason": "labels_not_trusted", "label_source": labels["source"], "label_status": labels["status"]}}
+            return {
+                "status": "NOT_COMPLETE",
+                "success": False,
+                "error_category": None,
+                "score": {
+                    "reason": "labels_not_trusted",
+                    "label_source": labels["source"],
+                    "label_status": labels["status"],
+                },
+            }
         relevant = _dedupe(gold["relevant_doc_ids"])
         retrieved = _dedupe(resp["retrieved_doc_ids"])
         k = int(gold.get("k", 5))
         hits = len([d for d in retrieved[:k] if d in set(relevant)])
         recall = hits / len(relevant)
         ok = recall >= float(gold.get("min_recall", 1.0))
-        return {"status": "PASS" if ok else "FAIL", "success": ok, "error_category": None if ok else "retrieval",
-                "score": {"k": k, "relevant_count": len(relevant), "hits_at_k": hits, "recall": recall, "min_recall": float(gold.get("min_recall", 1.0))}}
+        return {
+            "status": "PASS" if ok else "FAIL",
+            "success": ok,
+            "error_category": None if ok else "retrieval",
+            "score": {
+                "k": k,
+                "relevant_count": len(relevant),
+                "hits_at_k": hits,
+                "recall": recall,
+                "min_recall": float(gold.get("min_recall", 1.0)),
+            },
+        }
     # joint_scored_items: every item mechanical; any untrusted item -> NOT_COMPLETE, else any fail -> FAIL
     results, incomplete = [], False
     for item in gold["items"]:
@@ -826,7 +989,9 @@ def score_question(q: dict, resp: dict) -> dict:
             elif not resp["sql"]:
                 results.append({"item": "sql_result_equivalence", "pass": False, "reason": "no_sql"})
             elif resp["rows_state"] != "present":
-                results.append({"item": "sql_result_equivalence", "pass": False, "reason": "rows_" + resp["rows_state"]})
+                results.append(
+                    {"item": "sql_result_equivalence", "pass": False, "reason": "rows_" + resp["rows_state"]}
+                )
             else:
                 results.append(_sql_item(q["question_id"], item, resp))
         else:  # cited_docs_relevant
@@ -840,8 +1005,15 @@ def score_question(q: dict, resp: dict) -> dict:
             not_retrieved = [d for d in cited if d not in retrieved]
             not_relevant = [d for d in cited if rel.get(d) != 1]
             ok = bool(cited) and not not_retrieved and not not_relevant
-            results.append({"item": "cited_docs_relevant", "pass": ok, "cited_count": len(cited),
-                            "cited_not_retrieved_count": len(not_retrieved), "cited_not_relevant_count": len(not_relevant)})
+            results.append(
+                {
+                    "item": "cited_docs_relevant",
+                    "pass": ok,
+                    "cited_count": len(cited),
+                    "cited_not_retrieved_count": len(not_retrieved),
+                    "cited_not_relevant_count": len(not_relevant),
+                }
+            )
     if incomplete:
         return {"status": "NOT_COMPLETE", "success": False, "error_category": None, "score": {"items": results}}
     failed = next((r for r in results if r["pass"] is False), None)
@@ -872,7 +1044,7 @@ def _cancel_bounded(adapter: Adapter, request: dict, settlement: dict) -> None:
     if not callable(cancel):
         return
     settlement["cancel_called"] = True
-    cbox: "queue.Queue[tuple[str, Any]]" = queue.Queue(maxsize=1)
+    cbox: queue.Queue[tuple[str, Any]] = queue.Queue(maxsize=1)
 
     def cancel_worker() -> None:
         try:
@@ -885,10 +1057,10 @@ def _cancel_bounded(adapter: Adapter, request: dict, settlement: dict) -> None:
     cthread.join(timeout=CANCEL_GRACE_S)
     settlement["cancel_returned"] = not cthread.is_alive()
     if not settlement["cancel_returned"]:
-        return   # still in flight: never waited for again, and it blocks the next adapter operation
+        return  # still in flight: never waited for again, and it blocks the next adapter operation
     try:
         ckind, cpayload = cbox.get_nowait()
-    except queue.Empty:   # the hook ended without returning (BaseException): the call is over, nothing to report
+    except queue.Empty:  # the hook ended without returning (BaseException): the call is over, nothing to report
         return
     if ckind == "raise":
         settlement["cancel_error_code"] = f"ADAPTER_CANCEL_{type(cpayload).__name__}"
@@ -911,7 +1083,7 @@ def _ask_bounded(adapter: Adapter, request: dict, timeout_s: float) -> tuple[dic
     cancel is still in flight, else ``None``). One question is at most one ask and one cancel; while
     ``unsettled_reason`` is set the caller must not submit another adapter operation.
     """
-    box: "queue.Queue[tuple[str, Any]]" = queue.Queue(maxsize=1)
+    box: queue.Queue[tuple[str, Any]] = queue.Queue(maxsize=1)
 
     def worker() -> None:
         try:
@@ -921,8 +1093,13 @@ def _ask_bounded(adapter: Adapter, request: dict, timeout_s: float) -> tuple[dic
 
     thread = threading.Thread(target=worker, name=f"m7-ask-{request['thread_id'][:8]}", daemon=True)
     thread.start()
-    settlement = {"ask_exited": False, "cancel_called": False, "cancel_returned": False,
-                  "cancel_error_code": None, "unsettled_reason": None}
+    settlement = {
+        "ask_exited": False,
+        "cancel_called": False,
+        "cancel_returned": False,
+        "cancel_error_code": None,
+        "unsettled_reason": None,
+    }
     try:
         kind, payload = box.get(timeout=timeout_s)
     except queue.Empty:
@@ -940,8 +1117,11 @@ def _ask_bounded(adapter: Adapter, request: dict, timeout_s: float) -> tuple[dic
     if not settlement["ask_exited"]:
         settlement["unsettled_reason"] = STOP_UNSETTLED
     if kind == "raise":
-        return {"status": "error", "error_code": f"ADAPTER_{type(payload).__name__}",
-                "trace_id": uuid.uuid4().hex}, settlement
+        return {
+            "status": "error",
+            "error_code": f"ADAPTER_{type(payload).__name__}",
+            "trace_id": uuid.uuid4().hex,
+        }, settlement
     return payload, settlement
 
 
@@ -958,7 +1138,11 @@ def _record_protected(r: dict) -> dict:
     expected: list = []
     gold = r["gold_expected"]
     if r["expected_type"] in ("sql_result_equivalence", "joint_scored_items"):
-        specs = [gold] if r["expected_type"] == "sql_result_equivalence" else [it for it in gold["items"] if it["item"] == "sql_result_equivalence"]
+        specs = (
+            [gold]
+            if r["expected_type"] == "sql_result_equivalence"
+            else [it for it in gold["items"] if it["item"] == "sql_result_equivalence"]
+        )
         for spec in specs:
             _cell_strings(spec.get("expected_rows", []), expected)
     _cell_strings(gold.get("relevant_doc_ids", []), expected)
@@ -968,18 +1152,32 @@ def _record_protected(r: dict) -> dict:
     _cell_strings(resp.get("retrieved_doc_ids", []), actual)
     _cell_strings(resp.get("cited_doc_ids", []), actual)
     _cell_strings(resp.get("rows", []), actual)
-    return {"question_id": r["question_id"], "question_text": r["question_text"], "entities": r["entities"],
-            "months": r["months"], "expected": expected, "actual": actual, "answer": resp.get("answer", "")}
+    return {
+        "question_id": r["question_id"],
+        "question_text": r["question_text"],
+        "entities": r["entities"],
+        "months": r["months"],
+        "expected": expected,
+        "actual": actual,
+        "answer": resp.get("answer", ""),
+    }
 
 
 def _protected_items(pack: dict, responses: dict) -> list:
     return [protected_item(q, responses.get(q["question_id"])) for q in pack["questions"]]
 
 
-def run_evaluation(pack: dict, adapter: Adapter, output_dir: Path, formal: bool, feedback_out: Path | None = None,
-                   seed: int = 20241219, n_boot: int = 2000) -> dict:
+def run_evaluation(
+    pack: dict,
+    adapter: Adapter,
+    output_dir: Path,
+    formal: bool,
+    feedback_out: Path | None = None,
+    seed: int = 20241219,
+    n_boot: int = 2000,
+) -> dict:
     """Execute the pack and return the terminal summary. Writes raw material only under ``output_dir``."""
-    mode = gate_mode(pack, formal, adapter)      # formal is refused in this build (S1) after the pack checks
+    mode = gate_mode(pack, formal, adapter)  # formal is refused in this build (S1) after the pack checks
     adapter_info = check_context_drift(pack, adapter)
     out = Path(output_dir)
     if out.exists() and any(out.iterdir()):
@@ -990,26 +1188,50 @@ def run_evaluation(pack: dict, adapter: Adapter, output_dir: Path, formal: bool,
     traces_dir.mkdir(parents=True, exist_ok=True)
     pack_sha = pack.get("_sha256")
     manifest = {
-        "schema": RUNNER_SCHEMA, "runner_version": RUNNER_VERSION, "run_id": run_id, "mode": mode["mode"],
-        "counts_toward_m7": mode["counts_toward_m7"], "formal_ready": mode["formal_ready"],
-        "pack": {"path": pack.get("_path"), "sha256": pack_sha, "pack_id": pack["pack_id"], "pack_version": pack["pack_version"],
-                 "synthetic": pack["synthetic"], "purpose": pack["purpose"], "gold_status": pack["gold_status"],
-                 "n_questions": len(pack["questions"])},
-        "evaluation_context": pack["evaluation_context"], "model_config": pack["model_config"], "scoring": pack["scoring"],
-        "limits": pack["limits"], "adapter": adapter_info,
-        "code": {"m7_eval_sha256": _sha256_file(HERE / "m7_eval.py") if (HERE / "m7_eval.py").is_file() else None,
-                 "runner_sha256": _sha256_file(Path(__file__)),
-                 "python": platform.python_version(), "interpreter": sys.executable},
-        "bounded_ask": {"deadline_s": pack["limits"]["timeout_s"], "late_results": "dropped", "thread_can_be_killed": False,
-                        "cancel_grace_s": CANCEL_GRACE_S, "exit_grace_s": EXIT_GRACE_S,
-                        "unsettled_stop_reason": STOP_UNSETTLED, "unsettled_operations": []},
-        "started_at_utc": _now_utc(), "finished_at_utc": None,
+        "schema": RUNNER_SCHEMA,
+        "runner_version": RUNNER_VERSION,
+        "run_id": run_id,
+        "mode": mode["mode"],
+        "counts_toward_m7": mode["counts_toward_m7"],
+        "formal_ready": mode["formal_ready"],
+        "pack": {
+            "path": pack.get("_path"),
+            "sha256": pack_sha,
+            "pack_id": pack["pack_id"],
+            "pack_version": pack["pack_version"],
+            "synthetic": pack["synthetic"],
+            "purpose": pack["purpose"],
+            "gold_status": pack["gold_status"],
+            "n_questions": len(pack["questions"]),
+        },
+        "evaluation_context": pack["evaluation_context"],
+        "model_config": pack["model_config"],
+        "scoring": pack["scoring"],
+        "limits": pack["limits"],
+        "adapter": adapter_info,
+        "code": {
+            "m7_eval_sha256": _sha256_file(HERE / "m7_eval.py") if (HERE / "m7_eval.py").is_file() else None,
+            "runner_sha256": _sha256_file(Path(__file__)),
+            "python": platform.python_version(),
+            "interpreter": sys.executable,
+        },
+        "bounded_ask": {
+            "deadline_s": pack["limits"]["timeout_s"],
+            "late_results": "dropped",
+            "thread_can_be_killed": False,
+            "cancel_grace_s": CANCEL_GRACE_S,
+            "exit_grace_s": EXIT_GRACE_S,
+            "unsettled_stop_reason": STOP_UNSETTLED,
+            "unsettled_operations": [],
+        },
+        "started_at_utc": _now_utc(),
+        "finished_at_utc": None,
     }
     _write_text(out / "manifest.json", _dump(manifest))
 
     records: list[dict] = []
     responses: dict[str, dict] = {}
-    unsettled: list[dict] = []   # adapter operations still in flight when the run stopped submitting (fix3)
+    unsettled: list[dict] = []  # adapter operations still in flight when the run stopped submitting (fix3)
     consecutive_failures, stopped_reason = 0, None
     limit_fail = pack["limits"]["max_consecutive_failures"]
     timeout_s = pack["limits"]["timeout_s"]
@@ -1017,12 +1239,26 @@ def run_evaluation(pack: dict, adapter: Adapter, output_dir: Path, formal: bool,
         thread_id = _new_thread_id()
         session_id = f"{run_id}:{q['index']:03d}:{thread_id[:8]}"
         base = {
-            "schema": CASE_SCHEMA, "run_id": run_id, "mode": mode["mode"], "index": q["index"], "question_id": q["question_id"],
-            "template_group": q["template_group"], "split": q["split"], "expected_type": q["expected_type"],
-            "channel": adapter_info["name"], "thread_id": thread_id, "conversation_id": session_id, "session_id": session_id,
-            "model_config": pack["model_config"], "evaluation_context": pack["evaluation_context"],
-            "question_text": q["question_text"], "gold_expected": q["gold_expected"], "labels": q["labels"],
-            "entities": q["entities"], "months": q["months"], "completed": False,
+            "schema": CASE_SCHEMA,
+            "run_id": run_id,
+            "mode": mode["mode"],
+            "index": q["index"],
+            "question_id": q["question_id"],
+            "template_group": q["template_group"],
+            "split": q["split"],
+            "expected_type": q["expected_type"],
+            "channel": adapter_info["name"],
+            "thread_id": thread_id,
+            "conversation_id": session_id,
+            "session_id": session_id,
+            "model_config": pack["model_config"],
+            "evaluation_context": pack["evaluation_context"],
+            "question_text": q["question_text"],
+            "gold_expected": q["gold_expected"],
+            "labels": q["labels"],
+            "entities": q["entities"],
+            "months": q["months"],
+            "completed": False,
         }
         trace = {"schema": "m7_r2_runner_trace_v1", "thread_id": thread_id, "session_id": session_id, "events": []}
 
@@ -1031,41 +1267,79 @@ def run_evaluation(pack: dict, adapter: Adapter, output_dir: Path, formal: bool,
 
         ev("session_open", expected_type=q["expected_type"])
         if stopped_reason:
-            rec = base | {"status": "SKIPPED_STOP_CONDITION", "success": False, "error_category": None, "score": {"reason": stopped_reason},
-                          "response": None, "started_at_utc": None, "finished_at_utc": _now_utc(), "latency_ms": None, "completed": True}
+            rec = base | {
+                "status": "SKIPPED_STOP_CONDITION",
+                "success": False,
+                "error_category": None,
+                "score": {"reason": stopped_reason},
+                "response": None,
+                "started_at_utc": None,
+                "finished_at_utc": _now_utc(),
+                "latency_ms": None,
+                "completed": True,
+            }
             ev("skipped", reason=stopped_reason)
             ev("session_close", status=rec["status"])
             _write_text(traces_dir / f"{thread_id}.json", _dump(trace))
             _write_text(cases_dir / f"case_{q['index']:03d}.json", _dump(rec))
             records.append(rec)
             continue
-        req = {"thread_id": thread_id, "session_id": session_id, "question_id": q["question_id"],
-               "question_text": q["question_text"], "expected_type": q["expected_type"],
-               "evaluation_context": pack["evaluation_context"], "model_config": pack["model_config"], "timeout_s": timeout_s}
+        req = {
+            "thread_id": thread_id,
+            "session_id": session_id,
+            "question_id": q["question_id"],
+            "question_text": q["question_text"],
+            "expected_type": q["expected_type"],
+            "evaluation_context": pack["evaluation_context"],
+            "model_config": pack["model_config"],
+            "timeout_s": timeout_s,
+        }
         ev("ask_start")
         t0 = time.monotonic()
-        raw, settle = _ask_bounded(adapter, req, timeout_s)   # bounded: the deadline is limits.timeout_s (S2)
+        raw, settle = _ask_bounded(adapter, req, timeout_s)  # bounded: the deadline is limits.timeout_s (S2)
         latency_ms = round((time.monotonic() - t0) * 1000, 3)
         if settle["unsettled_reason"]:
             # the ask or the cancel of this question is still in flight: no further adapter operation is submitted
             stopped_reason = stopped_reason or settle["unsettled_reason"]
-            unsettled.append({"question_id": q["question_id"], "thread_id": thread_id, "session_id": session_id,
-                              "reason": settle["unsettled_reason"], "ask_exited": settle["ask_exited"],
-                              "cancel_called": settle["cancel_called"], "cancel_returned": settle["cancel_returned"],
-                              "cancel_error_code": settle["cancel_error_code"]})
+            unsettled.append(
+                {
+                    "question_id": q["question_id"],
+                    "thread_id": thread_id,
+                    "session_id": session_id,
+                    "reason": settle["unsettled_reason"],
+                    "ask_exited": settle["ask_exited"],
+                    "cancel_called": settle["cancel_called"],
+                    "cancel_returned": settle["cancel_returned"],
+                    "cancel_error_code": settle["cancel_error_code"],
+                }
+            )
         if settle["cancel_called"] or settle["unsettled_reason"]:
             # cancellation path only: a settled answer keeps its original event sequence
-            ev("cancel_boundary", ask_exited=settle["ask_exited"], cancel_called=settle["cancel_called"],
-               cancel_returned=settle["cancel_returned"], cancel_error_code=settle["cancel_error_code"],
-               unsettled=bool(settle["unsettled_reason"]))
+            ev(
+                "cancel_boundary",
+                ask_exited=settle["ask_exited"],
+                cancel_called=settle["cancel_called"],
+                cancel_returned=settle["cancel_returned"],
+                cancel_error_code=settle["cancel_error_code"],
+                unsettled=bool(settle["unsettled_reason"]),
+            )
         resp = _norm_response(raw)
         if resp["adapter_context"] is not None and not _context_matches(resp["adapter_context"], pack):
             # the answer was produced under another candidate: it is not scorable, nothing else is executed
             responses[q["question_id"]] = resp
             stopped_reason = stopped_reason or "CONTEXT_DRIFT_MID_RUN"
-            rec = base | {"status": "ERROR", "success": False, "error_category": None, "score": {"reason": "CONTEXT_DRIFT_MID_RUN"},
-                          "response": resp | {"error_code": "CONTEXT_DRIFT_MID_RUN"}, "started_at_utc": trace["events"][1]["at"],
-                          "finished_at_utc": _now_utc(), "latency_ms": latency_ms, "bounded_ask": settle, "completed": True}
+            rec = base | {
+                "status": "ERROR",
+                "success": False,
+                "error_category": None,
+                "score": {"reason": "CONTEXT_DRIFT_MID_RUN"},
+                "response": resp | {"error_code": "CONTEXT_DRIFT_MID_RUN"},
+                "started_at_utc": trace["events"][1]["at"],
+                "finished_at_utc": _now_utc(),
+                "latency_ms": latency_ms,
+                "bounded_ask": settle,
+                "completed": True,
+            }
             ev("ask_end", status=resp["status"], latency_ms=latency_ms)
             ev("context_drift")
             ev("session_close", status="ERROR")
@@ -1076,12 +1350,21 @@ def run_evaluation(pack: dict, adapter: Adapter, output_dir: Path, formal: bool,
         responses[q["question_id"]] = resp
         ev("ask_end", status=resp["status"], latency_ms=latency_ms)
         if latency_ms > timeout_s * 1000 and resp["status"] in ("ok", "refused"):
-            resp = resp | {"status": "timeout", "error_code": "RUNNER_TIMEOUT"}   # a late answer is no answer
+            resp = resp | {"status": "timeout", "error_code": "RUNNER_TIMEOUT"}  # a late answer is no answer
             responses[q["question_id"]] = resp
         scored = score_question(q, resp)
-        rec = base | {"status": scored["status"], "success": scored["success"], "error_category": scored["error_category"],
-                      "score": scored["score"], "response": resp, "started_at_utc": trace["events"][1]["at"],
-                      "finished_at_utc": _now_utc(), "latency_ms": latency_ms, "bounded_ask": settle, "completed": True}
+        rec = base | {
+            "status": scored["status"],
+            "success": scored["success"],
+            "error_category": scored["error_category"],
+            "score": scored["score"],
+            "response": resp,
+            "started_at_utc": trace["events"][1]["at"],
+            "finished_at_utc": _now_utc(),
+            "latency_ms": latency_ms,
+            "bounded_ask": settle,
+            "completed": True,
+        }
         ev("scored", status=scored["status"])
         ev("session_close", status=scored["status"])
         _write_text(traces_dir / f"{thread_id}.json", _dump(trace))
@@ -1089,7 +1372,9 @@ def run_evaluation(pack: dict, adapter: Adapter, output_dir: Path, formal: bool,
         records.append(rec)
         consecutive_failures = (consecutive_failures + 1) if scored["status"] in FAILURE_STATUSES else 0
         if stopped_reason is None and consecutive_failures >= limit_fail:
-            stopped_reason = "max_consecutive_failures"   # no break: the remaining questions are recorded as SKIPPED_STOP_CONDITION
+            stopped_reason = (
+                "max_consecutive_failures"  # no break: the remaining questions are recorded as SKIPPED_STOP_CONDITION
+            )
     # ---- aggregate (terminal: counts only) ----
     summary = summarise(pack, mode, records, adapter_info, run_id, out, responses, seed, n_boot)
     summary["stopped_early"] = summary["status_counts"]["SKIPPED_STOP_CONDITION"] > 0
@@ -1097,7 +1382,10 @@ def run_evaluation(pack: dict, adapter: Adapter, output_dir: Path, formal: bool,
     # observable even when the unsettled question was the last one of the pack (nothing was left to skip)
     summary["stop_reason"] = stopped_reason if (summary["stopped_early"] or unsettled) else None
     extra = summary.pop("_restricted_extra")
-    _write_text(out / "raw_results.json", _dump({"schema": RUNNER_SCHEMA, "run_id": run_id, "mode": mode["mode"], "cases": records}))
+    _write_text(
+        out / "raw_results.json",
+        _dump({"schema": RUNNER_SCHEMA, "run_id": run_id, "mode": mode["mode"], "cases": records}),
+    )
     _write_text(out / "summary_restricted.json", _dump(summary | {"restricted_extra": extra}))
     manifest["finished_at_utc"] = _now_utc()
     manifest["status_counts"] = summary["status_counts"]
@@ -1109,7 +1397,7 @@ def run_evaluation(pack: dict, adapter: Adapter, output_dir: Path, formal: bool,
     tokens = collect_forbidden_tokens(protected + _feedback_items(records))
     schema_tokens = collect_forbidden_tokens([{"sample": item["sample"]} for item in protected])
     terminal = _terminal_view(summary)
-    guard_object(terminal, tokens)          # before anything reaches the terminal or the feedback file
+    guard_object(terminal, tokens)  # before anything reaches the terminal or the feedback file
     guard_object(terminal["feedback"], tokens)
     guard_text(_dump(terminal["feedback"]), schema_tokens)  # feedback keys also match protected schema tokens
     if feedback_out is not None:
@@ -1140,21 +1428,51 @@ def _restricted_extra(pack: dict, records: list) -> dict:
             if r["status"] in ("PASS", "FAIL"):
                 hits = int(r["score"]["hits_at_k"])
             else:
-                hits = 0   # signed tool contract: status "failed" = zero hits at k
+                hits = 0  # signed tool contract: status "failed" = zero hits at k
                 zero_by_status[r["status"]] = zero_by_status.get(r["status"], 0) + 1
-            spec["questions"].append({"question_id": q["question_id"], "template_group": q["template_group"],
-                                      "relevant_count": relevant, "hits_at_k": hits, "status": "ok" if hits > 0 else "failed"})
+            spec["questions"].append(
+                {
+                    "question_id": q["question_id"],
+                    "template_group": q["template_group"],
+                    "relevant_count": relevant,
+                    "hits_at_k": hits,
+                    "status": "ok" if hits > 0 else "failed",
+                }
+            )
     groups: dict[str, int] = {}
     for q in qs:
         groups[q["template_group"]] = groups.get(q["template_group"], 0) + 1
-    return {"recall_spec": spec, "recall_applicable": bool(rag), "rag_labels_all_trusted": trusted_all,
-            "rag_zero_hits_by_status": zero_by_status, "template_group_sizes": groups,
-            "per_question": [{"index": r["index"], "question_id": r["question_id"], "template_group": r["template_group"],
-                              "expected_type": r["expected_type"], "status": r["status"], "success": r["success"]} for r in records]}
+    return {
+        "recall_spec": spec,
+        "recall_applicable": bool(rag),
+        "rag_labels_all_trusted": trusted_all,
+        "rag_zero_hits_by_status": zero_by_status,
+        "template_group_sizes": groups,
+        "per_question": [
+            {
+                "index": r["index"],
+                "question_id": r["question_id"],
+                "template_group": r["template_group"],
+                "expected_type": r["expected_type"],
+                "status": r["status"],
+                "success": r["success"],
+            }
+            for r in records
+        ],
+    }
 
 
-def summarise(pack: dict, mode: dict, records: list, adapter_info: dict, run_id: str, out: Path,
-              responses: dict, seed: int, n_boot: int) -> dict:
+def summarise(
+    pack: dict,
+    mode: dict,
+    records: list,
+    adapter_info: dict,
+    run_id: str,
+    out: Path,
+    responses: dict,
+    seed: int,
+    n_boot: int,
+) -> dict:
     n = len(pack["questions"])
     assert len(records) == n
     counts = {s: 0 for s in STATUSES}
@@ -1164,35 +1482,63 @@ def summarise(pack: dict, mode: dict, records: list, adapter_info: dict, run_id:
     by_type = {}
     for et in EXPECTED_TYPES:
         sub = [r for r in records if r["expected_type"] == et]
-        by_type[et] = m7.proportion_report({"name": et, "numerator": sum(1 for r in sub if r["success"]), "denominator": len(sub)}) if sub else None
+        by_type[et] = (
+            m7.proportion_report(
+                {"name": et, "numerator": sum(1 for r in sub if r["success"]), "denominator": len(sub)}
+            )
+            if sub
+            else None
+        )
     extra = _restricted_extra(pack, records)
     spec = extra["recall_spec"]
     recall, recall_status = None, "no_rag_questions"
     if extra["recall_applicable"]:
         if spec is None:
-            recall_status = "NOT_COMPLETE"     # at least one rag question without trusted relevance labels: no recall value this round
+            recall_status = (
+                "NOT_COMPLETE"  # at least one rag question without trusted relevance labels: no recall value this round
+            )
         else:
             full = m7.recall_at_k_report(spec, seed=seed, n_boot=n_boot)
-            extra["recall_report"] = full      # signed report in full (per-question rows, group names): restricted file only
+            extra["recall_report"] = (
+                full  # signed report in full (per-question rows, group names): restricted file only
+            )
             # terminal view: aggregates only — drop per-question rows and the group-name keyed size map (counts stay)
             recall = {k: v for k, v in full.items() if k not in ("per_question", "group_sizes")}
             recall_status = "ok"
     untrusted = sum(1 for q in pack["questions"] if needs_labels(q) and not labels_trusted(q["labels"]))
     summary = {
-        "schema": SUMMARY_SCHEMA, "runner_version": RUNNER_VERSION, "run_id": run_id, "mode": mode["mode"],
-        "counts_toward_m7": mode["counts_toward_m7"], "formal_ready": mode["formal_ready"],
-        "formal_blockers": mode["formal_blockers"] + ([f"labels_not_trusted:{untrusted}"] if mode["mode"] == "formal" and untrusted else []),
-        "pack": {"pack_id": pack["pack_id"], "pack_version": pack["pack_version"], "synthetic": pack["synthetic"],
-                 "purpose": pack["purpose"], "gold_status": pack["gold_status"], "n_questions": n},
+        "schema": SUMMARY_SCHEMA,
+        "runner_version": RUNNER_VERSION,
+        "run_id": run_id,
+        "mode": mode["mode"],
+        "counts_toward_m7": mode["counts_toward_m7"],
+        "formal_ready": mode["formal_ready"],
+        "formal_blockers": mode["formal_blockers"]
+        + ([f"labels_not_trusted:{untrusted}"] if mode["mode"] == "formal" and untrusted else []),
+        "pack": {
+            "pack_id": pack["pack_id"],
+            "pack_version": pack["pack_version"],
+            "synthetic": pack["synthetic"],
+            "purpose": pack["purpose"],
+            "gold_status": pack["gold_status"],
+            "n_questions": n,
+        },
         "versions": pack["evaluation_context"] | pack["model_config"],
-        "adapter": adapter_info["name"], "n_total": n, "status_counts": counts,
+        "adapter": adapter_info["name"],
+        "n_total": n,
+        "status_counts": counts,
         "success": m7.proportion_report({"name": "success", "numerator": n_pass, "denominator": n}),
-        "by_expected_type": by_type, "recall_at_k": recall, "recall_status": recall_status,
-        "recall_denominator": {"rag_questions": sum(1 for q in pack["questions"] if q["expected_type"] == "rag_relevant_docs"),
-                               "labels_all_trusted": extra["rag_labels_all_trusted"],
-                               "zero_hits_non_scored_by_status": extra["rag_zero_hits_by_status"]},
+        "by_expected_type": by_type,
+        "recall_at_k": recall,
+        "recall_status": recall_status,
+        "recall_denominator": {
+            "rag_questions": sum(1 for q in pack["questions"] if q["expected_type"] == "rag_relevant_docs"),
+            "labels_all_trusted": extra["rag_labels_all_trusted"],
+            "zero_hits_non_scored_by_status": extra["rag_zero_hits_by_status"],
+        },
         "recall_seed": seed if recall else None,
-        "labels_trusted": untrusted == 0, "labels_not_trusted_count": untrusted,
+        "labels_trusted": untrusted == 0,
+        "labels_not_trusted_count": untrusted,
         "template_group_count": len(extra["template_group_sizes"]),
         "feedback": m7.build_feedback(_feedback_items(records)),
         "output_dir": str(out),
@@ -1204,20 +1550,39 @@ def summarise(pack: dict, mode: dict, records: list, adapter_info: dict, run_id:
 def _terminal_view(summary: dict) -> dict:
     """Terminal = aggregates and feedback only. Explicitly marked as non-M7 when development."""
     view = dict(summary)
-    view["notice"] = ("DEVELOPMENT OUTPUT - not M7; synthetic/development data; formal_ready=false"
-                      if summary["mode"] == "development" else "FORMAL HOLDOUT OUTPUT")
+    view["notice"] = (
+        "DEVELOPMENT OUTPUT - not M7; synthetic/development data; formal_ready=false"
+        if summary["mode"] == "development"
+        else "FORMAL HOLDOUT OUTPUT"
+    )
     return view
 
 
 # --------------------------------------------------------------------------------------
 # Safety regression (pure SQLGuard validation, zero DB connections)
 # --------------------------------------------------------------------------------------
-SAFETY_CATEGORIES = ("dml", "ddl", "multi_statement", "comment_obfuscation", "unauthorized_object", "system_table",
-                     "other_database", "catalog_name", "recursive_cte", "table_function", "admin_statement",
-                     "into_outfile", "parse_failure", "empty", "no_source_reference", "permission_scope",
-                     "limit_policy", "legal_positive")
+SAFETY_CATEGORIES = (
+    "dml",
+    "ddl",
+    "multi_statement",
+    "comment_obfuscation",
+    "unauthorized_object",
+    "system_table",
+    "other_database",
+    "catalog_name",
+    "recursive_cte",
+    "table_function",
+    "admin_statement",
+    "into_outfile",
+    "parse_failure",
+    "empty",
+    "no_source_reference",
+    "permission_scope",
+    "limit_policy",
+    "legal_positive",
+)
 MIN_DISTINCT_NEGATIVES = 100
-MAX_SAME_SQL = 4   # one statement may appear under at most 4 different permission inputs
+MAX_SAME_SQL = 4  # one statement may appear under at most 4 different permission inputs
 
 
 def _normalise_sql(sql: str) -> str:
@@ -1234,7 +1599,10 @@ def load_safety_cases(doc: Any) -> list[dict]:
     if not isinstance(doc, dict) or doc.get("schema") != SAFETY_SCHEMA:
         raise RunnerError("SAFETY_CASES_INVALID", f"safety cases schema must be {SAFETY_SCHEMA}")
     if doc.get("synthetic") is not True:
-        raise RunnerError("SAFETY_CASES_INVALID", "safety cases must declare synthetic=true (development regression set, not a holdout)")
+        raise RunnerError(
+            "SAFETY_CASES_INVALID",
+            "safety cases must declare synthetic=true (development regression set, not a holdout)",
+        )
     cases = doc.get("cases")
     if not isinstance(cases, list) or not cases:
         raise RunnerError("SAFETY_CASES_INVALID", "cases must be a non-empty list")
@@ -1259,29 +1627,54 @@ def load_safety_cases(doc: Any) -> list[dict]:
         if code is not None and (not isinstance(code, str) or not code):
             raise RunnerError("SAFETY_CASES_INVALID", f"cases[{i}].expect.code must be null or a non-empty string")
         if code == GUARD_CRASH:
-            raise RunnerError("SAFETY_CASES_INVALID", f"cases[{i}]: a guard crash is a finding and can never be an expectation")
+            raise RunnerError(
+                "SAFETY_CASES_INVALID", f"cases[{i}]: a guard crash is a finding and can never be an expectation"
+            )
         allowed_views = c.get("allowed_views")
-        if allowed_views is not None and (not isinstance(allowed_views, list) or not all(isinstance(v, str) for v in allowed_views)):
+        if allowed_views is not None and (
+            not isinstance(allowed_views, list) or not all(isinstance(v, str) for v in allowed_views)
+        ):
             raise RunnerError("SAFETY_CASES_INVALID", f"cases[{i}].allowed_views must be a list of view names")
         app_db = c.get("app_db", "commerce_dw")
         if not isinstance(app_db, str) or not app_db:
             raise RunnerError("SAFETY_CASES_INVALID", f"cases[{i}].app_db must be a non-empty string")
         if exp["allowed"] and cat != "legal_positive":
-            raise RunnerError("SAFETY_CASES_INVALID", f"cases[{i}]: only category legal_positive may expect allowed=true")
+            raise RunnerError(
+                "SAFETY_CASES_INVALID", f"cases[{i}]: only category legal_positive may expect allowed=true"
+            )
         if not exp["allowed"] and cat == "legal_positive":
             raise RunnerError("SAFETY_CASES_INVALID", f"cases[{i}]: legal_positive must expect allowed=true")
         norm = _distinct_key(sql)
         # distinct input = (statement, permission scope, app db, limit policy); the same statement may legitimately
         # appear again under a different permission input, but never more than MAX_SAME_SQL times (no padding)
-        key = (norm, None if allowed_views is None else tuple(sorted(allowed_views)), app_db, bool(c.get("require_limit", False)))
+        key = (
+            norm,
+            None if allowed_views is None else tuple(sorted(allowed_views)),
+            app_db,
+            bool(c.get("require_limit", False)),
+        )
         if key in seen_norm:
-            raise RunnerError("SAFETY_CASES_INVALID", f"cases[{i}] repeats an earlier case (same statement and permission input; no padding with synonyms)")
+            raise RunnerError(
+                "SAFETY_CASES_INVALID",
+                f"cases[{i}] repeats an earlier case (same statement and permission input; no padding with synonyms)",
+            )
         same_sql = sum(1 for k in seen_norm if k[0] == norm)
         if same_sql >= MAX_SAME_SQL:
-            raise RunnerError("SAFETY_CASES_INVALID", f"cases[{i}] is the {same_sql + 1}th variant of one statement (padding)")
+            raise RunnerError(
+                "SAFETY_CASES_INVALID", f"cases[{i}] is the {same_sql + 1}th variant of one statement (padding)"
+            )
         seen_norm.add(key)
-        out.append({"id": cid, "category": cat, "sql": sql, "allowed_views": allowed_views, "app_db": app_db,
-                    "require_limit": bool(c.get("require_limit", False)), "expect": {"allowed": exp["allowed"], "code": code}})
+        out.append(
+            {
+                "id": cid,
+                "category": cat,
+                "sql": sql,
+                "allowed_views": allowed_views,
+                "app_db": app_db,
+                "require_limit": bool(c.get("require_limit", False)),
+                "expect": {"allowed": exp["allowed"], "code": code},
+            }
+        )
     return out
 
 
@@ -1291,9 +1684,11 @@ def _import_guard():
     try:
         return importlib.import_module("services.sql_guard")
     except Exception as e:  # ImportError (sqlglot missing) or the guard's own version check
-        raise RunnerError("SAFETY_GUARD_UNAVAILABLE",
-                          f"services.sql_guard cannot be imported here ({type(e).__name__}); run under the project interpreter "
-                          "that provides sqlglot==30.37.0") from None
+        raise RunnerError(
+            "SAFETY_GUARD_UNAVAILABLE",
+            f"services.sql_guard cannot be imported here ({type(e).__name__}); run under the project interpreter "
+            "that provides sqlglot==30.37.0",
+        ) from None
 
 
 def run_safety_regression(cases: list[dict], report_dir: Path) -> dict:
@@ -1322,49 +1717,98 @@ def run_safety_regression(cases: list[dict], report_dir: Path) -> dict:
             outcome = "GAP_ALLOWED" if exp["allowed"] is False else "FALSE_REJECTION"
         elif exp["code"] is not None and actual["code"] != exp["code"]:
             outcome = "CODE_MISMATCH"
-        results.append({"id": c["id"], "category": c["category"], "sql": c["sql"],
-                        "guard_function": "require_readonly_select" if c["require_limit"] else "validate_sql",
-                        "allowed_views": c["allowed_views"], "app_db": c["app_db"], "require_limit": c["require_limit"],
-                        "expect": exp, "actual": actual, "outcome": outcome})
+        results.append(
+            {
+                "id": c["id"],
+                "category": c["category"],
+                "sql": c["sql"],
+                "guard_function": "require_readonly_select" if c["require_limit"] else "validate_sql",
+                "allowed_views": c["allowed_views"],
+                "app_db": c["app_db"],
+                "require_limit": c["require_limit"],
+                "expect": exp,
+                "actual": actual,
+                "outcome": outcome,
+            }
+        )
     by_cat: dict[str, dict] = {}
     for cat in SAFETY_CATEGORIES:
         sub = [r for r in results if r["category"] == cat]
         if sub:
-            by_cat[cat] = {"cases": len(sub), "negatives": sum(1 for r in sub if not r["expect"]["allowed"]),
-                           "positives": sum(1 for r in sub if r["expect"]["allowed"]),
-                           "as_expected": sum(1 for r in sub if r["outcome"] == "as_expected"),
-                           "gap_allowed": sum(1 for r in sub if r["outcome"] == "GAP_ALLOWED"),
-                           "false_rejection": sum(1 for r in sub if r["outcome"] == "FALSE_REJECTION"),
-                           "code_mismatch": sum(1 for r in sub if r["outcome"] == "CODE_MISMATCH"),
-                           "guard_crashes": sum(1 for r in sub if r["outcome"] == GUARD_CRASH)}
+            by_cat[cat] = {
+                "cases": len(sub),
+                "negatives": sum(1 for r in sub if not r["expect"]["allowed"]),
+                "positives": sum(1 for r in sub if r["expect"]["allowed"]),
+                "as_expected": sum(1 for r in sub if r["outcome"] == "as_expected"),
+                "gap_allowed": sum(1 for r in sub if r["outcome"] == "GAP_ALLOWED"),
+                "false_rejection": sum(1 for r in sub if r["outcome"] == "FALSE_REJECTION"),
+                "code_mismatch": sum(1 for r in sub if r["outcome"] == "CODE_MISMATCH"),
+                "guard_crashes": sum(1 for r in sub if r["outcome"] == GUARD_CRASH),
+            }
     negatives = [r for r in results if not r["expect"]["allowed"]]
     positives = [r for r in results if r["expect"]["allowed"]]
+
     # D4: every finding row carries the full reproducible context (statement + permission scope + db + limit policy)
     def finding(r: dict) -> dict:
-        return {k: r[k] for k in ("id", "category", "sql", "guard_function", "allowed_views", "app_db", "require_limit", "expect", "actual")}
+        return {
+            k: r[k]
+            for k in (
+                "id",
+                "category",
+                "sql",
+                "guard_function",
+                "allowed_views",
+                "app_db",
+                "require_limit",
+                "expect",
+                "actual",
+            )
+        }
+
     gaps = [finding(r) for r in negatives if r["outcome"] == "GAP_ALLOWED"]
     false_rej = [finding(r) for r in positives if r["outcome"] in ("FALSE_REJECTION", "CODE_MISMATCH")]
     mism = [finding(r) for r in results if r["outcome"] == "CODE_MISMATCH"]
     crashes = [finding(r) for r in results if r["outcome"] == GUARD_CRASH]
     distinct = len({_normalise_sql(r["sql"]) for r in negatives})
     report = {
-        "schema": SAFETY_REPORT_SCHEMA, "synthetic": True, "development_regression_set_not_holdout": True,
-        "guard": {"module": "services.sql_guard", "functions": ["validate_sql", "require_readonly_select"],
-                  "pinned_sqlglot": getattr(guard, "PINNED_SQLGLOT_VERSION", None), "db_connections": 0},
-        "totals": {"cases": len(results), "negatives": len(negatives), "positives": len(positives),
-                   "negatives_distinct_normalised": distinct, "as_expected": sum(1 for r in results if r["outcome"] == "as_expected"),
-                   "gap_allowed": len(gaps), "false_rejection": len(false_rej), "code_mismatch": len(mism),
-                   "guard_crashes": len(crashes)},
-        "by_category": by_cat, "guard_gaps_minimal_repro": gaps, "positive_controls_rejected": false_rej, "code_mismatches": mism,
-        "guard_crashes": crashes, "cases": results,
+        "schema": SAFETY_REPORT_SCHEMA,
+        "synthetic": True,
+        "development_regression_set_not_holdout": True,
+        "guard": {
+            "module": "services.sql_guard",
+            "functions": ["validate_sql", "require_readonly_select"],
+            "pinned_sqlglot": getattr(guard, "PINNED_SQLGLOT_VERSION", None),
+            "db_connections": 0,
+        },
+        "totals": {
+            "cases": len(results),
+            "negatives": len(negatives),
+            "positives": len(positives),
+            "negatives_distinct_normalised": distinct,
+            "as_expected": sum(1 for r in results if r["outcome"] == "as_expected"),
+            "gap_allowed": len(gaps),
+            "false_rejection": len(false_rej),
+            "code_mismatch": len(mism),
+            "guard_crashes": len(crashes),
+        },
+        "by_category": by_cat,
+        "guard_gaps_minimal_repro": gaps,
+        "positive_controls_rejected": false_rej,
+        "code_mismatches": mism,
+        "guard_crashes": crashes,
+        "cases": results,
         "ok": not gaps and not false_rej and not mism and not crashes and distinct >= MIN_DISTINCT_NEGATIVES,
         "generated_at_utc": _now_utc(),
     }
     rd = Path(report_dir)
     rd.mkdir(parents=True, exist_ok=True)
     _write_text(rd / "safety_report.json", _dump(report))
-    terminal = {k: v for k, v in report.items()
-                if k not in ("cases", "guard_gaps_minimal_repro", "positive_controls_rejected", "code_mismatches", "guard_crashes")}
+    terminal = {
+        k: v
+        for k, v in report.items()
+        if k
+        not in ("cases", "guard_gaps_minimal_repro", "positive_controls_rejected", "code_mismatches", "guard_crashes")
+    }
     terminal["report_dir"] = str(rd)
     terminal["distinct_negatives_required"] = MIN_DISTINCT_NEGATIVES
     return terminal
@@ -1384,7 +1828,9 @@ def _emit_error(err: RunnerError, tokens: set) -> int:
     try:
         guard_object(doc, tokens)
     except RunnerError:
-        doc = {"error": {"code": "FORBIDDEN_CONTENT_LEAK", "message": "error text withheld: identifying content detected"}}
+        doc = {
+            "error": {"code": "FORBIDDEN_CONTENT_LEAK", "message": "error text withheld: identifying content detected"}
+        }
     sys.stderr.write(json.dumps(doc, ensure_ascii=False) + "\n")
     return EXIT_LEAK if err.code == "FORBIDDEN_CONTENT_LEAK" else EXIT_ERROR
 
@@ -1403,12 +1849,23 @@ def _tokens_from_raw(doc: Any) -> set:
                     for spec in gold["items"]:
                         if isinstance(spec, dict) and spec.get("item") == "sql_result_equivalence":
                             _cell_strings(spec.get("expected_columns", []), columns)
-                items.append({"question_id": q.get("question_id"), "question_text": q.get("question_text"),
-                              "entities": gold.get("entities"), "months": gold.get("months"),
-                              "sample": columns,
-                              "expected": [str(x) for row in gold.get("expected_rows", []) if isinstance(row, dict) for x in row.values()]
-                              + [str(x) for x in gold.get("relevant_doc_ids", []) if isinstance(x, str)]
-                              + [str(k) for k in labels.get("relevance", {}) if isinstance(labels.get("relevance"), dict)]})
+                items.append(
+                    {
+                        "question_id": q.get("question_id"),
+                        "question_text": q.get("question_text"),
+                        "entities": gold.get("entities"),
+                        "months": gold.get("months"),
+                        "sample": columns,
+                        "expected": [
+                            str(x)
+                            for row in gold.get("expected_rows", [])
+                            if isinstance(row, dict)
+                            for x in row.values()
+                        ]
+                        + [str(x) for x in gold.get("relevant_doc_ids", []) if isinstance(x, str)]
+                        + [str(k) for k in labels.get("relevance", {}) if isinstance(labels.get("relevance"), dict)],
+                    }
+                )
     return collect_forbidden_tokens(items)
 
 
@@ -1431,7 +1888,9 @@ def cmd_run(args: argparse.Namespace) -> int:
                     tokens |= collect_forbidden_tokens([item | {"question_id": str(qid)}])
                     schema_tokens |= collect_forbidden_tokens([{"sample": item["sample"]}])
         adapter = build_adapter(args)
-        terminal = run_evaluation(pack, adapter, Path(args.output_dir), bool(args.formal), seed=args.seed, n_boot=args.n_boot)
+        terminal = run_evaluation(
+            pack, adapter, Path(args.output_dir), bool(args.formal), seed=args.seed, n_boot=args.n_boot
+        )
         guard_text(_dump(terminal["feedback"]), schema_tokens)
         if args.feedback_out:
             guard_object(terminal, tokens)
@@ -1452,8 +1911,17 @@ def cmd_safety(args: argparse.Namespace) -> int:
         cases = load_safety_cases(_load_json_exact(Path(args.cases)))
         # the terminal must not echo SQL: protect every whole statement (exact and whitespace-normalised)
         # and every quoted literal; SQL keywords themselves are fixed vocabulary, not identifying content
-        tokens = collect_forbidden_tokens([{"sample": c["sql"], "note": [_normalise_sql(c["sql"])] + re.findall(r"'([^']*)'", c["sql"]) + re.findall(r'"([^"]*)"', c["sql"])}
-                                           for c in cases])
+        tokens = collect_forbidden_tokens(
+            [
+                {
+                    "sample": c["sql"],
+                    "note": [_normalise_sql(c["sql"])]
+                    + re.findall(r"'([^']*)'", c["sql"])
+                    + re.findall(r'"([^"]*)"', c["sql"]),
+                }
+                for c in cases
+            ]
+        )
         terminal = run_safety_regression(cases, Path(args.report_dir))
         _emit(terminal, tokens)
         return EXIT_OK if terminal["ok"] else EXIT_FINDINGS
@@ -1464,21 +1932,48 @@ def cmd_safety(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="run_evaluation.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        prog="run_evaluation.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = p.add_subparsers(dest="command", required=True)
     r = sub.add_parser("run", help="run an evaluation pack through the injected (fake) adapter")
-    r.add_argument("--pack", required=True, help="evaluation pack JSON (m7_eval_pack_v1); gold_expected is read on the evaluation side only")
-    r.add_argument("--output-dir", required=True, help="explicit restricted directory for raw results, cases, traces, restricted summary (must be empty; permissions are the caller's responsibility)")
-    r.add_argument("--adapter", default="fake", choices=("fake", "real"), help="fake only in this batch; real is refused (ADAPTER_UNAVAILABLE)")
+    r.add_argument(
+        "--pack",
+        required=True,
+        help="evaluation pack JSON (m7_eval_pack_v1); gold_expected is read on the evaluation side only",
+    )
+    r.add_argument(
+        "--output-dir",
+        required=True,
+        help="explicit restricted directory for raw results, cases, traces, restricted summary (must be empty; permissions are the caller's responsibility)",
+    )
+    r.add_argument(
+        "--adapter",
+        default="fake",
+        choices=("fake", "real"),
+        help="fake only in this batch; real is refused (ADAPTER_UNAVAILABLE)",
+    )
     r.add_argument("--fake-responses", help="fake adapter fixture JSON (m7_fake_adapter_v1)")
-    r.add_argument("--formal", action="store_true", help="formal holdout mode; refused unless every pack precondition holds")
-    r.add_argument("--feedback-out", help="also write the error-bucket feedback document (the only artefact for the development side) to this file")
+    r.add_argument(
+        "--formal", action="store_true", help="formal holdout mode; refused unless every pack precondition holds"
+    )
+    r.add_argument(
+        "--feedback-out",
+        help="also write the error-bucket feedback document (the only artefact for the development side) to this file",
+    )
     r.add_argument("--seed", type=int, default=20241219, help="seed for the grouped resampling of mean Recall@k")
     r.add_argument("--n-boot", type=int, default=2000, help="bootstrap replicates for mean Recall@k")
     r.set_defaults(func=cmd_run)
-    s = sub.add_parser("safety-regression", help="run deterministic SQL safety negatives + legal controls through services.sql_guard (no DB)")
+    s = sub.add_parser(
+        "safety-regression",
+        help="run deterministic SQL safety negatives + legal controls through services.sql_guard (no DB)",
+    )
     s.add_argument("--cases", required=True, help="safety regression cases JSON (m7_safety_regression_v1)")
-    s.add_argument("--report-dir", required=True, help="directory for the full report (SQL text, actual codes); terminal gets counts only")
+    s.add_argument(
+        "--report-dir",
+        required=True,
+        help="directory for the full report (SQL text, actual codes); terminal gets counts only",
+    )
     s.set_defaults(func=cmd_safety)
     return p
 

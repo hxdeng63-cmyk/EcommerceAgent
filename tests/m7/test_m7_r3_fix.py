@@ -8,6 +8,7 @@ C. feedback: default min_count is 3 (rare predefined categories merge by default
 Synthetic data only, standard library only. Run from the repository root:
     python -m unittest discover -s tests/m7 -t . -p test_m7_r3_fix.py
 """
+
 import json
 import os
 import subprocess
@@ -30,8 +31,14 @@ def load(name):
 
 
 def run(*argv):
-    p = subprocess.run([sys.executable, str(CLI), *argv], capture_output=True, text=True, encoding="utf-8",
-                       env={**os.environ, "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"}, cwd=REPO)
+    p = subprocess.run(
+        [sys.executable, str(CLI), *argv],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env={**os.environ, "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"},
+        cwd=REPO,
+    )
     return p.returncode, p.stdout, p.stderr
 
 
@@ -45,17 +52,25 @@ def code_of(fn, *args, **kwargs):
 
 def independent_spec(wins, losses, ties_pass=0, ties_fail=0):
     """Synthetic paired spec in which every question carries its own template_group."""
-    plan = ([(False, True)] * wins + [(True, False)] * losses + [(True, True)] * ties_pass
-            + [(False, False)] * ties_fail)
+    plan = [(False, True)] * wins + [(True, False)] * losses + [(True, True)] * ties_pass + [(False, False)] * ties_fail
     base, treat = [], []
     for i, (b, t) in enumerate(plan, 1):
         qid, grp = f"devQ-x-{i:02d}", f"tpl-{i:02d}"
         base.append({"question_id": qid, "template_group": grp, "success": b})
         treat.append({"question_id": qid, "template_group": grp, "success": t})
-    cfg = {"question_set_id": "dev-paired-independent-v1", "data_version": "dev-data-v1", "model": "synthetic-model-A",
-           "prompt_version": "dev-prompt-v1", "permission_set": "dev-standard-permissions", "temperature": 0}
-    return {"synthetic": True, "baseline": {"config": dict(cfg), "results": base},
-            "treatment": {"config": dict(cfg), "results": treat}}
+    cfg = {
+        "question_set_id": "dev-paired-independent-v1",
+        "data_version": "dev-data-v1",
+        "model": "synthetic-model-A",
+        "prompt_version": "dev-prompt-v1",
+        "permission_set": "dev-standard-permissions",
+        "temperature": 0,
+    }
+    return {
+        "synthetic": True,
+        "baseline": {"config": dict(cfg), "results": base},
+        "treatment": {"config": dict(cfg), "results": treat},
+    }
 
 
 # --------------------------------------------------------------------------------------
@@ -69,12 +84,18 @@ class TestPairedInference(unittest.TestCase):
         self.assertIsNone(s["mcnemar"]["significant_at_0.05"])
         self.assertEqual(s["mcnemar"]["significance"], "withheld")
         inf = s["inference"]
-        self.assertEqual((inf["condition_satisfied"], inf["template_group_count"], inf["questions_per_template_group_max"]),
-                         (False, 3, 7))
-        self.assertEqual(inf["template_groups_with_multiple_questions"],
-                         [{"template_group": "G-logistics", "n_questions": 7},
-                          {"template_group": "G-monthly", "n_questions": 7},
-                          {"template_group": "G-review", "n_questions": 6}])
+        self.assertEqual(
+            (inf["condition_satisfied"], inf["template_group_count"], inf["questions_per_template_group_max"]),
+            (False, 3, 7),
+        )
+        self.assertEqual(
+            inf["template_groups_with_multiple_questions"],
+            [
+                {"template_group": "G-logistics", "n_questions": 7},
+                {"template_group": "G-monthly", "n_questions": 7},
+                {"template_group": "G-review", "n_questions": 6},
+            ],
+        )
         self.assertIn("withheld", inf["reason"])
         self.assertEqual(len(rows), 20)
         self.assertNotIn("devQ-p-", json.dumps(s))
@@ -105,16 +126,29 @@ class TestPairedInference(unittest.TestCase):
         s, _ = m7.paired_ablation(spec)
         self.assertEqual(s["mcnemar"]["p_value_fraction"], "1/128")
         self.assertIsNone(s["mcnemar"]["significant_at_0.05"])
-        self.assertEqual((s["inference"]["template_group_count"], s["inference"]["questions_per_template_group_max"]), (7, 2))
-        self.assertEqual(s["inference"]["template_groups_with_multiple_questions"],
-                         [{"template_group": "tpl-shared", "n_questions": 2}])
+        self.assertEqual(
+            (s["inference"]["template_group_count"], s["inference"]["questions_per_template_group_max"]), (7, 2)
+        )
+        self.assertEqual(
+            s["inference"]["template_groups_with_multiple_questions"],
+            [{"template_group": "tpl-shared", "n_questions": 2}],
+        )
 
     def test_fixed_config_values_must_be_non_empty_and_valid(self):
         bad = [
-            ("question_set_id", None), ("question_set_id", ""), ("question_set_id", "   "),
-            ("permission_set", []), ("permission_set", {}), ("data_version", ()),
-            ("temperature", None), ("temperature", ""), ("temperature", True), ("temperature", "0"),
-            ("temperature", float("nan")), ("temperature", float("inf")), ("model", float("nan")),
+            ("question_set_id", None),
+            ("question_set_id", ""),
+            ("question_set_id", "   "),
+            ("permission_set", []),
+            ("permission_set", {}),
+            ("data_version", ()),
+            ("temperature", None),
+            ("temperature", ""),
+            ("temperature", True),
+            ("temperature", "0"),
+            ("temperature", float("nan")),
+            ("temperature", float("inf")),
+            ("model", float("nan")),
         ]
         for key, val in bad:
             with self.subTest(key=key, val=repr(val)):
@@ -125,8 +159,13 @@ class TestPairedInference(unittest.TestCase):
         s = independent_spec(1, 0)
         s["treatment"]["config"]["model"] = ""  # rejected before any mismatch verdict
         self.assertEqual(code_of(m7.paired_ablation, s), "CONFIG_VALUE_INVALID")
-        for key, val in (("temperature", 0), ("temperature", 0.0), ("temperature", Decimal("0.7")),
-                         ("permission_set", ["dev-read"]), ("data_version", 3)):
+        for key, val in (
+            ("temperature", 0),
+            ("temperature", 0.0),
+            ("temperature", Decimal("0.7")),
+            ("permission_set", ["dev-read"]),
+            ("data_version", 3),
+        ):
             with self.subTest(valid=f"{key}={val!r}"):
                 s = independent_spec(1, 0)
                 s["baseline"]["config"][key] = val
@@ -139,17 +178,23 @@ class TestPairedInference(unittest.TestCase):
 # --------------------------------------------------------------------------------------
 class TestEquivalenceExactDecimal(unittest.TestCase):
     def spec(self, doris, mysql):
-        return {"sql_id": "dev-sql-precise", "decimal_columns": ["price"],
-                "doris_rows": [{"order_id": "dev-o-1", "price": doris}],
-                "mysql_rows": [{"order_id": "dev-o-1", "price": mysql}]}
+        return {
+            "sql_id": "dev-sql-precise",
+            "decimal_columns": ["price"],
+            "doris_rows": [{"order_id": "dev-o-1", "price": doris}],
+            "mysql_rows": [{"order_id": "dev-o-1", "price": mysql}],
+        }
 
     def test_api_decimal_is_exact(self):
         r = m7.equivalence_report(self.spec(Decimal("9007199254740992.01"), Decimal("9007199254740992.03")))
         self.assertFalse(r["multiset_equal"])
         self.assertEqual((r["only_in_doris_count"], r["only_in_mysql_count"]), (1, 1))
         self.assertEqual(r["decimal_input_precision"]["mode"], "exact_decimal")
-        self.assertTrue(m7.equivalence_report(self.spec(Decimal("9007199254740992.01"),
-                                                        Decimal("9007199254740992.010")))["multiset_equal"])
+        self.assertTrue(
+            m7.equivalence_report(self.spec(Decimal("9007199254740992.01"), Decimal("9007199254740992.010")))[
+                "multiset_equal"
+            ]
+        )
         # int and numeric strings are exact too
         self.assertTrue(m7.equivalence_report(self.spec(9007199254740992, "9007199254740992.000"))["multiset_equal"])
 
@@ -167,7 +212,9 @@ class TestEquivalenceExactDecimal(unittest.TestCase):
     def test_load_json_exact_decimals(self):
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "x.json"
-            p.write_text('{"price": 9007199254740992.01, "q": 100.005, "n": 1.50, "i": 3, "s": "1.5"}', encoding="utf-8")
+            p.write_text(
+                '{"price": 9007199254740992.01, "q": 100.005, "n": 1.50, "i": 3, "s": "1.5"}', encoding="utf-8"
+            )
             exact = m7._load_json(p, exact_decimals=True)
             plain = m7._load_json(p)
         self.assertEqual(exact["price"], Decimal("9007199254740992.01"))
@@ -178,25 +225,39 @@ class TestEquivalenceExactDecimal(unittest.TestCase):
         self.assertEqual(plain["price"], 9007199254740992.0)
 
     def test_non_decimal_columns_keep_float_semantics(self):
-        r = m7.equivalence_report({"doris_rows": [{"n": Decimal("1.50"), "s": "1.5"}],
-                                   "mysql_rows": [{"n": Decimal("1.5"), "s": "1.5"}]})
+        r = m7.equivalence_report(
+            {"doris_rows": [{"n": Decimal("1.50"), "s": "1.5"}], "mysql_rows": [{"n": Decimal("1.5"), "s": "1.5"}]}
+        )
         self.assertTrue(r["multiset_equal"])
         self.assertEqual(r["decimal_input_precision"]["mode"], "exact_decimal")
-        self.assertFalse(m7.equivalence_report({"doris_rows": [{"n": 1}], "mysql_rows": [{"n": Decimal("1.0")}]})["multiset_equal"])
-        self.assertFalse(m7.equivalence_report({"doris_rows": [{"n": Decimal("1.0")}], "mysql_rows": [{"n": "1.0"}]})["multiset_equal"])
-        sp = {"doris_rows": [{"d": Decimal("2.5")}, {"d": Decimal("1.5")}],
-              "mysql_rows": [{"d": Decimal("1.5")}, {"d": Decimal("2.5")}], "sort_contract": [["d", "asc"]]}
+        self.assertFalse(
+            m7.equivalence_report({"doris_rows": [{"n": 1}], "mysql_rows": [{"n": Decimal("1.0")}]})["multiset_equal"]
+        )
+        self.assertFalse(
+            m7.equivalence_report({"doris_rows": [{"n": Decimal("1.0")}], "mysql_rows": [{"n": "1.0"}]})[
+                "multiset_equal"
+            ]
+        )
+        sp = {
+            "doris_rows": [{"d": Decimal("2.5")}, {"d": Decimal("1.5")}],
+            "mysql_rows": [{"d": Decimal("1.5")}, {"d": Decimal("2.5")}],
+            "sort_contract": [["d", "asc"]],
+        }
         self.assertEqual(m7.equivalence_report(sp)["ordering"]["satisfied"], {"doris": False, "mysql": True})
 
     def test_detail_rows_render_exact_strings_and_serialize(self):
-        r = m7.equivalence_report(self.spec(Decimal("9007199254740992.01"), Decimal("9007199254740992.03")), max_detail=1)
+        r = m7.equivalence_report(
+            self.spec(Decimal("9007199254740992.01"), Decimal("9007199254740992.03")), max_detail=1
+        )
         self.assertEqual(r["only_in_doris"][0]["row"]["price"], Decimal("9007199254740992.01"))
         text = json.dumps(r, default=m7._json_default)
         self.assertIn('"price": "9007199254740992.01"', text)
         self.assertEqual(json.loads(text)["only_in_mysql"][0]["row"]["price"], "9007199254740992.03")
         # non-decimal columns in detail rows keep their JSON number type
-        sp = {"doris_rows": [{"id": "a", "ratio": Decimal("1.5"), "note": "x"}],
-              "mysql_rows": [{"id": "a", "ratio": Decimal("2.5"), "note": "x"}]}
+        sp = {
+            "doris_rows": [{"id": "a", "ratio": Decimal("1.5"), "note": "x"}],
+            "mysql_rows": [{"id": "a", "ratio": Decimal("2.5"), "note": "x"}],
+        }
         self.assertIs(type(m7.equivalence_report(sp)["only_in_doris"][0]["row"]["ratio"]), float)
 
     def test_ordinary_samples_unchanged(self):
@@ -216,8 +277,10 @@ class TestFeedbackDefaultMerge(unittest.TestCase):
         r = m7.build_feedback(self.items)
         self.assertEqual(r["min_count"], 3)
         self.assertEqual(r["merged_predefined"], ["citation", "refusal"])
-        self.assertEqual({k: v["count"] for k, v in r["categories"].items()},
-                         {"route": 4, "computation": 5, "retrieval": 3, "other_merged": 5})
+        self.assertEqual(
+            {k: v["count"] for k, v in r["categories"].items()},
+            {"route": 4, "computation": 5, "retrieval": 3, "other_merged": 5},
+        )
         self.assertEqual(set(r), set(m7.FEEDBACK_TOP_KEYS))
 
     def test_explicit_one_keeps_predefined_labels(self):

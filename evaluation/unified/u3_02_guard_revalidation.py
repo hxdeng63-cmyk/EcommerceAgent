@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """U3-02 v3：用当前生产 verify_fact 对 v2 已存证的真实 API/页面数字引用逐项重验。
 
 - 读取真实原 report.json 文件与其 SHA（不 mock load_report，不修改任何原件）；
@@ -10,6 +9,7 @@
 
 用法：python evaluation/unified/u3_02_guard_revalidation.py <out_dir>
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -41,32 +41,54 @@ def main() -> int:
     items = []
     for src in SOURCES:
         doc = json.loads(src.read_text(encoding="utf-8"))
-        if "turns" in doc:                                   # api.result.json
-            turns = [(t, x.get("conversation_id"), x.get("core_numbers"), x.get("task_id"))
-                     for t, x in doc["turns"].items()]
-        else:                                                # page.result.json
-            turns = [(f"page.turn{i}", (r.get("accepted") or {}).get("conversation_id"),
-                      (r.get("submission") or {}).get("core_numbers"),
-                      (r.get("submission") or {}).get("task_id"))
-                     for i, r in enumerate(doc.get("requests") or [], 1)]
+        if "turns" in doc:  # api.result.json
+            turns = [
+                (t, x.get("conversation_id"), x.get("core_numbers"), x.get("task_id")) for t, x in doc["turns"].items()
+            ]
+        else:  # page.result.json
+            turns = [
+                (
+                    f"page.turn{i}",
+                    (r.get("accepted") or {}).get("conversation_id"),
+                    (r.get("submission") or {}).get("core_numbers"),
+                    (r.get("submission") or {}).get("task_id"),
+                )
+                for i, r in enumerate(doc.get("requests") or [], 1)
+            ]
         for tag, conv, rows, task_id in turns:
             for i, r in enumerate(rows or []):
                 rp = V2 / "conversations" / conv / "tasks" / r["child_task_id"] / "report.json"
                 rep_raw = rp.read_bytes()
-                rec = {"source_file": src.relative_to(REPO).as_posix(), "turn": tag, "row": i,
-                       "metric_id": r["metric_id"], "component": r.get("component") or "",
-                       "value": r["value"], "unit": r["unit"], "period": r["period"],
-                       "filters": r["filters"], "source_field": r["source_field"],
-                       "child_task_id": r["child_task_id"], "report_path": rp.relative_to(REPO).as_posix(),
-                       "artifact_report_sha256": hashlib.sha256(rep_raw).hexdigest(),
-                       "api_row_report_sha256": r["report_sha"],
-                       "sha_consistent": hashlib.sha256(rep_raw).hexdigest() == r["report_sha"],
-                       "original_guard_status_at_v2": (r.get("verification") or {}).get("ok")}
-                ref = FactRef(metric_id=r["metric_id"], value=r["value"], unit=r["unit"],
-                              period=r["period"], filters=dict(r["filters"]),
-                              source_field=r["source_field"], child_task_id=r["child_task_id"],
-                              report_sha=r["report_sha"], report_path=str(rp),
-                              component=r.get("component") or "")
+                rec = {
+                    "source_file": src.relative_to(REPO).as_posix(),
+                    "turn": tag,
+                    "row": i,
+                    "metric_id": r["metric_id"],
+                    "component": r.get("component") or "",
+                    "value": r["value"],
+                    "unit": r["unit"],
+                    "period": r["period"],
+                    "filters": r["filters"],
+                    "source_field": r["source_field"],
+                    "child_task_id": r["child_task_id"],
+                    "report_path": rp.relative_to(REPO).as_posix(),
+                    "artifact_report_sha256": hashlib.sha256(rep_raw).hexdigest(),
+                    "api_row_report_sha256": r["report_sha"],
+                    "sha_consistent": hashlib.sha256(rep_raw).hexdigest() == r["report_sha"],
+                    "original_guard_status_at_v2": (r.get("verification") or {}).get("ok"),
+                }
+                ref = FactRef(
+                    metric_id=r["metric_id"],
+                    value=r["value"],
+                    unit=r["unit"],
+                    period=r["period"],
+                    filters=dict(r["filters"]),
+                    source_field=r["source_field"],
+                    child_task_id=r["child_task_id"],
+                    report_sha=r["report_sha"],
+                    report_path=str(rp),
+                    component=r.get("component") or "",
+                )
                 v = verify_fact(ref)
                 rec["current_guard"] = {"ok": v.ok, "code": v.code, "checks": [c.get("check") for c in v.checks]}
                 rep = json.loads(rep_raw.decode("utf-8"))
@@ -82,17 +104,24 @@ def main() -> int:
         d = by_turn.setdefault(it["turn"], {"rows": 0, "pass": 0})
         d["rows"] += 1
         d["pass"] += int(it["pass"])
-    res = {"kind": "u3_02_guard_revalidation_on_real_v2_artifacts",
-           "taken_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-           "guard_source_sha256_current": guard_sha,
-           "statement": "v2 真实页面/API 运行于 guard 旧版；此处为同一批真实报告工件在当前新版 guard 下的重验，未重跑模型/SQL/浏览器。",
-           "inputs": [{"path": p.relative_to(REPO).as_posix(), "sha256": sha(p)} for p in SOURCES],
-           "per_turn": by_turn, "items": items,
-           "all_rows_pass": all(it["pass"] for it in items), "rows": len(items),
-           "turns": {t: d["rows"] for t, d in by_turn.items()}}
+    res = {
+        "kind": "u3_02_guard_revalidation_on_real_v2_artifacts",
+        "taken_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "guard_source_sha256_current": guard_sha,
+        "statement": "v2 真实页面/API 运行于 guard 旧版；此处为同一批真实报告工件在当前新版 guard 下的重验，未重跑模型/SQL/浏览器。",
+        "inputs": [{"path": p.relative_to(REPO).as_posix(), "sha256": sha(p)} for p in SOURCES],
+        "per_turn": by_turn,
+        "items": items,
+        "all_rows_pass": all(it["pass"] for it in items),
+        "rows": len(items),
+        "turns": {t: d["rows"] for t, d in by_turn.items()},
+    }
     (out / "guard_revalidation.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(json.dumps({"rows": res["rows"], "all_rows_pass": res["all_rows_pass"], "per_turn": by_turn},
-                     ensure_ascii=False))
+    print(
+        json.dumps(
+            {"rows": res["rows"], "all_rows_pass": res["all_rows_pass"], "per_turn": by_turn}, ensure_ascii=False
+        )
+    )
     return 0 if res["all_rows_pass"] else 1
 
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """MC-07B2 测试：core8 适配器守卫（连接前 factory=0）/sqlite 合成语义（M04/M10/M11 关键反例）。
 
 合成 fixture 声明：sqlite 内存库（受控合成非金标）——仅验证数学形状与政策语义；
@@ -9,6 +8,7 @@ revision3：审查 B1 回归——窗仅接受规范 ASCII YYYY-MM-DD，其余 I
 在拼 SQL 前以 window_invalid 拒绝（factory0）。
 运行：.venv\\Scripts\\python.exe -B -m unittest tests.commerce_metric_expansion.test_core8_cand_equivalence -q
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -65,16 +65,15 @@ class TestParamGuards(unittest.TestCase):
         self.refuse("metric_invalid", metric="M99", start="2017-06-01", end="2017-07-01")
 
     def test_m15_month_not_supported(self):
-        self.refuse("group_not_supported_for_metric", metric="M15", group="month",
-                     start="2017-06-01", end="2017-07-01")
+        self.refuse("group_not_supported_for_metric", metric="M15", group="month", start="2017-06-01", end="2017-07-01")
 
     def test_m16_month_not_supported(self):
-        self.refuse("group_not_supported_for_metric", metric="M16", group="month",
-                     start="2017-06-01", end="2017-07-01")
+        self.refuse("group_not_supported_for_metric", metric="M16", group="month", start="2017-06-01", end="2017-07-01")
 
     def test_m10_scalar_not_supported(self):
-        self.refuse("group_not_supported_for_metric", metric="M10", group="scalar",
-                     start="2017-06-01", end="2017-07-01")
+        self.refuse(
+            "group_not_supported_for_metric", metric="M10", group="scalar", start="2017-06-01", end="2017-07-01"
+        )
 
     def test_window_bad_and_path(self):
         self.refuse("window_invalid", metric="M01", start=Path("x"), end="2017-07-01")
@@ -84,29 +83,41 @@ class TestParamGuards(unittest.TestCase):
         self.refuse("calendar_invalid", metric="M01", start="2017-07-01", end="2017-06-01")
 
     def test_category_quote_and_wrong_metric(self):
-        self.refuse("category_invalid", metric="M11", start="2017-06-01", end="2017-07-01",
-                     group="month", category="cat'egory")
-        self.refuse("category_not_supported_for_metric", metric="M01",
-                     start="2017-06-01", end="2017-07-01", category="x")
+        self.refuse(
+            "category_invalid", metric="M11", start="2017-06-01", end="2017-07-01", group="month", category="cat'egory"
+        )
+        self.refuse(
+            "category_not_supported_for_metric", metric="M01", start="2017-06-01", end="2017-07-01", category="x"
+        )
 
     def test_category_format_whitelist(self):
         # 格式白名单：空白/分号/大小写漂移一律拒绝（仅 UNKNOWN 或 [a-z0-9_]）
         for bad in ("cat egory", "cat;DROP TABLE x", "Cat_A", "cat--"):
-            self.refuse("category_invalid", metric="M11", start="2017-06-01", end="2017-07-01",
-                        group="month", category=bad)
+            self.refuse(
+                "category_invalid", metric="M11", start="2017-06-01", end="2017-07-01", group="month", category=bad
+            )
 
     def test_m10_m11_window_must_be_month_aligned(self):
-        self.refuse("window_not_month_aligned", metric="M10", group="month",
-                    start="2017-06-15", end="2017-07-01")
-        self.refuse("window_not_month_aligned", metric="M10", group="month",
-                    start="2017-06-01", end="2017-07-15")
-        self.refuse("window_not_month_aligned", metric="M11", group="month",
-                    start="2017-06-15", end="2017-07-01")
+        self.refuse("window_not_month_aligned", metric="M10", group="month", start="2017-06-15", end="2017-07-01")
+        self.refuse("window_not_month_aligned", metric="M10", group="month", start="2017-06-01", end="2017-07-15")
+        self.refuse("window_not_month_aligned", metric="M11", group="month", start="2017-06-15", end="2017-07-01")
 
     # ---- revision3（审查 B1 回归）：非规范 ISO 形式须在拼 SQL 前以 window_invalid 拒绝 ----
-    NONCANON = ["20180601", "2018-W23", "2018-W23-1", "2018-W01-1",  # 审查复现 4 式
-                "2018-06-01T00:00:00", " 2018-06-01", "2018-06-01 ", "+2018-06-01",
-                "2018/06/01", "2018152", None, 20180601, b"2018-06-01"]
+    NONCANON = [
+        "20180601",
+        "2018-W23",
+        "2018-W23-1",
+        "2018-W01-1",  # 审查复现 4 式
+        "2018-06-01T00:00:00",
+        " 2018-06-01",
+        "2018-06-01 ",
+        "+2018-06-01",
+        "2018/06/01",
+        "2018152",
+        None,
+        20180601,
+        b"2018-06-01",
+    ]
 
     def test_window_noncanonical_iso_refused_factory0(self):
         for bad in self.NONCANON:
@@ -120,22 +131,20 @@ class TestParamGuards(unittest.TestCase):
         # 合法 group=month（不被更早的 group 拒绝掩盖）：星期日期=月初须 window_invalid，
         # 而非偶然的 window_not_month_aligned 或 _prev_ym 的普通 ValueError
         for metric in ("M10", "M11"):
-            self.refuse("window_invalid", metric=metric, group="month",
-                        start="2018-W01-1", end="2018-02-01")
-            self.refuse("window_invalid", metric=metric, group="month",
-                        start="2018-06-01", end="2018-W23-1")
-            self.refuse("window_invalid", metric=metric, group="month",
-                        start="20180601", end="20180701")
+            self.refuse("window_invalid", metric=metric, group="month", start="2018-W01-1", end="2018-02-01")
+            self.refuse("window_invalid", metric=metric, group="month", start="2018-06-01", end="2018-W23-1")
+            self.refuse("window_invalid", metric=metric, group="month", start="20180601", end="20180701")
 
     def test_canonical_dates_pass_guard_and_reach_factory(self):
         # 正常对照：规范日期通过守卫到达连接工厂（恰 1 次）——确认未误拒
-        for kw in (dict(metric="M01", start="2018-06-01", end="2018-07-01"),
-                   dict(metric="M01", group="month", start="2018-06-01", end="2018-07-01"),
-                   dict(metric="M10", group="month", start="2018-06-01", end="2018-07-01"),
-                   dict(metric="M11", group="month", start="2018-06-01", end="2018-07-01",
-                        category="pc_gamer"),
-                   dict(metric="M13", start="2018-06-01", end="2018-07-01"),
-                   dict(metric="M01", start="2016-01-01", end="2019-12-31")):
+        for kw in (
+            dict(metric="M01", start="2018-06-01", end="2018-07-01"),
+            dict(metric="M01", group="month", start="2018-06-01", end="2018-07-01"),
+            dict(metric="M10", group="month", start="2018-06-01", end="2018-07-01"),
+            dict(metric="M11", group="month", start="2018-06-01", end="2018-07-01", category="pc_gamer"),
+            dict(metric="M13", start="2018-06-01", end="2018-07-01"),
+            dict(metric="M01", start="2016-01-01", end="2019-12-31"),
+        ):
             rf = ReachFactory()
             with self.assertRaises(Reached):
                 C8.query_core8(**kw, connect_fn=rf)
@@ -159,8 +168,10 @@ class TestIdentityGuardIsolated(unittest.TestCase):
         self.cf = CountingFactory()
         b = json.loads((REPO / C8.BINDING_REL).read_text(encoding="utf-8"))
         root = self.FIXTURE / self.id().rsplit(".", 1)[-1]
-        for src, rel in [(REPO / C8.BINDING_REL, C8.BINDING_REL),
-                          (REPO / b["parent"]["manifest"], b["parent"]["manifest"])]:
+        for src, rel in [
+            (REPO / C8.BINDING_REL, C8.BINDING_REL),
+            (REPO / b["parent"]["manifest"], b["parent"]["manifest"]),
+        ]:
             dst = root / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_bytes(src.read_bytes())
@@ -170,6 +181,7 @@ class TestIdentityGuardIsolated(unittest.TestCase):
     def tearDown(self):
         self._patch.stop()
         import shutil
+
         shutil.rmtree(self.FIXTURE, ignore_errors=True)
 
     def test_manifest_tamper_refused_preconnection(self):
@@ -189,6 +201,7 @@ class TestIdentityGuardIsolated(unittest.TestCase):
         m["data_version"] = "0" * 64
         mp.write_text(json.dumps(m), encoding="utf-8")
         import hashlib
+
         bp = Path(C8.REPO) / C8.BINDING_REL
         b["parent"]["manifest_sha256"] = hashlib.sha256(mp.read_bytes()).hexdigest()
         # 绑定文件 sha 由常量钉死：改绑定即 binding_sha_mismatch（第一道）；此处验证第一道
@@ -208,8 +221,9 @@ class _Cur:
         s = sql.replace("`", "")
         par = json.loads((REPO / C8.BINDING_REL).read_text(encoding="utf-8"))["parent"]
         # Doris→sqlite 仅语法翻译（语义不变）：DAY() 取日
-        s = s.replace("MAX(DAY(o.order_purchase_timestamp))",
-                      "MAX(CAST(SUBSTR(o.order_purchase_timestamp, 9, 2) AS INTEGER))")
+        s = s.replace(
+            "MAX(DAY(o.order_purchase_timestamp))", "MAX(CAST(SUBSTR(o.order_purchase_timestamp, 9, 2) AS INTEGER))"
+        )
         s = s.replace(f"{par['db']}.dwd_fact_order_item", "items")  # 先长名后短名
         s = s.replace(f"{par['db']}.dwd_fact_order", "orders")
         s = s.replace(f"{par['db']}.bridge_order_category", "bridge")
@@ -240,32 +254,40 @@ class _Conn:
 def make_db(order_rows, item_rows, bridge_rows=None, scope_rows=None):
     db = sqlite3.connect(":memory:")
     c = db.cursor()
-    c.execute("CREATE TABLE orders (order_id TEXT, order_status TEXT, "
-               "order_purchase_timestamp TEXT)")
+    c.execute("CREATE TABLE orders (order_id TEXT, order_status TEXT, order_purchase_timestamp TEXT)")
     c.executemany("INSERT INTO orders VALUES (?,?,?)", order_rows)
     c.execute("CREATE TABLE items (order_id TEXT, price REAL, price_valid INT)")
     c.executemany("INSERT INTO items VALUES (?,?,?)", item_rows)
     if bridge_rows is not None:
-        c.execute("CREATE TABLE bridge (order_id TEXT, category TEXT, "
-                   "translated_flag INT, item_amount REAL)")
+        c.execute("CREATE TABLE bridge (order_id TEXT, category TEXT, translated_flag INT, item_amount REAL)")
         c.executemany("INSERT INTO bridge VALUES (?,?,?,?)", bridge_rows)
     if scope_rows is not None:
         # 列名=cand/m4_order_scope.sql 视图真实列（purchase_ts/purchase_ym）
-        c.execute("CREATE TABLE scope (is_delivered INT, purchase_ts TEXT, purchase_ym TEXT, "
-                   "m13_eligible INT, m13_excluded_reason TEXT, late_group TEXT, delivered_date TEXT, "
-                   "score_rated INT, rep_review_score_d04 REAL)")
+        c.execute(
+            "CREATE TABLE scope (is_delivered INT, purchase_ts TEXT, purchase_ym TEXT, "
+            "m13_eligible INT, m13_excluded_reason TEXT, late_group TEXT, delivered_date TEXT, "
+            "score_rated INT, rep_review_score_d04 REAL)"
+        )
         c.executemany("INSERT INTO scope VALUES (?,?,?,?,?,?,?,?,?)", scope_rows)
     db.commit()
     return db, c
 
 
-ORDERS = [("O1", "delivered", "2017-05-10 10:00:00"),
-           ("O2", "delivered", "2017-06-05 10:00:00"),
-           ("O3", "delivered", "2017-07-01 00:00:00"),  # 右开边界外
-           ("O4", "canceled", "2017-06-20 10:00:00"),
-           ("O5", "delivered", "2017-06-25 10:00:00")]
-ITEMS = [("O1", 100.0, 1), ("O1", 50.0, 0),  # 无效明细不计
-         ("O2", 200.0, 1), ("O3", 999.0, 1), ("O4", 500.0, 1), ("O5", 30.0, 1)]
+ORDERS = [
+    ("O1", "delivered", "2017-05-10 10:00:00"),
+    ("O2", "delivered", "2017-06-05 10:00:00"),
+    ("O3", "delivered", "2017-07-01 00:00:00"),  # 右开边界外
+    ("O4", "canceled", "2017-06-20 10:00:00"),
+    ("O5", "delivered", "2017-06-25 10:00:00"),
+]
+ITEMS = [
+    ("O1", 100.0, 1),
+    ("O1", 50.0, 0),  # 无效明细不计
+    ("O2", 200.0, 1),
+    ("O3", 999.0, 1),
+    ("O4", 500.0, 1),
+    ("O5", 30.0, 1),
+]
 
 
 def _month_orders(prefix: str, ym: str, n: int, last_day: int, days: int, price: float):
@@ -278,8 +300,7 @@ def _month_orders(prefix: str, ym: str, n: int, last_day: int, days: int, price:
 class TestSyntheticSemantics(unittest.TestCase):
     def test_m04_scalar_aggregate_then_divide(self):
         db, c = make_db(ORDERS, ITEMS)
-        out = C8.query_core8("M04", "2017-05-01", "2017-07-01", "scalar",
-                              connect_fn=lambda: _Conn(c))
+        out = C8.query_core8("M04", "2017-05-01", "2017-07-01", "scalar", connect_fn=lambda: _Conn(c))
         row = out["rows"][0]
         self.assertEqual(row["revenue"], 100.0 + 200.0 + 30.0)  # price_valid=1 ∩ delivered ∩ 窗内
         self.assertEqual(row["orders"], 3)
@@ -288,8 +309,7 @@ class TestSyntheticSemantics(unittest.TestCase):
 
     def test_m04_month_right_open_boundary(self):
         db, c = make_db(ORDERS, ITEMS)
-        out = C8.query_core8("M04", "2017-05-01", "2017-07-01", "month",
-                              connect_fn=lambda: _Conn(c))
+        out = C8.query_core8("M04", "2017-05-01", "2017-07-01", "month", connect_fn=lambda: _Conn(c))
         by = {r["ym"]: r for r in out["rows"]}
         self.assertEqual(set(by), {"2017-05", "2017-06"})  # 07-01 右开排除
         self.assertEqual(by["2017-05"]["revenue"], 100.0)
@@ -303,11 +323,16 @@ class TestSyntheticSemantics(unittest.TestCase):
         self.assertEqual(m02["rows"][0]["value"], 3)
         # 自洽：sql_sha256 可由 sql 复算
         import hashlib
-        self.assertEqual(m01["provenance"]["sql_sha256"],
-                         hashlib.sha256(m01["provenance"]["sql"].encode("utf-8")).hexdigest())
-        self.assertEqual(m01["provenance"]["guard"]["referenced_views"],
-                         sorted([f"{C8._verified_parent()['db']}.dwd_fact_order",
-                                 f"{C8._verified_parent()['db']}.dwd_fact_order_item"]))
+
+        self.assertEqual(
+            m01["provenance"]["sql_sha256"], hashlib.sha256(m01["provenance"]["sql"].encode("utf-8")).hexdigest()
+        )
+        self.assertEqual(
+            m01["provenance"]["guard"]["referenced_views"],
+            sorted(
+                [f"{C8._verified_parent()['db']}.dwd_fact_order", f"{C8._verified_parent()['db']}.dwd_fact_order_item"]
+            ),
+        )
 
     def test_m10_policy(self):
         # 5 月 40 单（末日 31→full_in_sample）/6 月 30 单（末日 30→full_in_sample，金额翻倍）
@@ -316,8 +341,7 @@ class TestSyntheticSemantics(unittest.TestCase):
         o6, i6 = _month_orders("P", "2017-06", 30, 30, 27, 20.0)
         o7 = [("Q1", "delivered", "2017-07-01 10:00:00"), ("Q2", "delivered", "2017-07-02 10:00:00")]
         db, c = make_db(o5 + o6 + o7, i5 + i6 + [(o[0], 10.0, 1) for o in o7])
-        out = C8.query_core8("M10", "2017-05-01", "2017-08-01", "month",
-                              connect_fn=lambda: _Conn(c))
+        out = C8.query_core8("M10", "2017-05-01", "2017-08-01", "month", connect_fn=lambda: _Conn(c))
         by = {r["ym"]: r for r in out["rows"]}
         self.assertEqual(set(by), {"2017-05", "2017-06", "2017-07"})
         self.assertEqual(by["2017-05"]["coverage_status"], "full_in_sample")
@@ -341,8 +365,7 @@ class TestSyntheticSemantics(unittest.TestCase):
         o5, i5 = _month_orders("A", "2017-05", 40, 31, 28, 10.0)
         o6, i6 = _month_orders("P", "2017-06", 30, 30, 27, 20.0)
         db, c = make_db(o5 + o6, i5 + i6)
-        out = C8.query_core8("M10", "2017-06-01", "2017-07-01", "month",
-                              connect_fn=lambda: _Conn(c))
+        out = C8.query_core8("M10", "2017-06-01", "2017-07-01", "month", connect_fn=lambda: _Conn(c))
         self.assertEqual([r["ym"] for r in out["rows"]], ["2017-06"])
         r = out["rows"][0]
         self.assertEqual(r["prev_ym"], "2017-05")
@@ -357,8 +380,7 @@ class TestSyntheticSemantics(unittest.TestCase):
         o5, i5 = _month_orders("A", "2017-05", 40, 31, 28, 10.0)
         o6 = [(f"P{i}", "delivered", f"2017-06-{(i % 28) + 1:02d} 10:00:00") for i in range(40)]
         db, c = make_db(o5 + o6, i5 + [(o[0], 20.0, 1) for o in o6])
-        out = C8.query_core8("M10", "2017-05-01", "2017-07-01", "month",
-                              connect_fn=lambda: _Conn(c))
+        out = C8.query_core8("M10", "2017-05-01", "2017-07-01", "month", connect_fn=lambda: _Conn(c))
         by = {r["ym"]: r for r in out["rows"]}
         self.assertEqual(by["2017-06"]["coverage_status"], "tail_coverage_unverified")
         self.assertFalse(by["2017-06"]["full_in_sample"])
@@ -372,8 +394,7 @@ class TestSyntheticSemantics(unittest.TestCase):
         o5 = [(f"A{i}", "delivered", f"2017-05-{(i % 28) + 1:02d} 10:00:00") for i in range(40)]
         o6, i6 = _month_orders("P", "2017-06", 30, 30, 27, 20.0)
         db, c = make_db(o5 + o6, [(o[0], 10.0, 1) for o in o5] + i6)
-        out = C8.query_core8("M10", "2017-06-01", "2017-07-01", "month",
-                              connect_fn=lambda: _Conn(c))
+        out = C8.query_core8("M10", "2017-06-01", "2017-07-01", "month", connect_fn=lambda: _Conn(c))
         self.assertEqual(out["rows"][0]["comparability"], "prev_tail_coverage_unverified")
         self.assertIsNone(out["rows"][0]["mom_pct"])
 
@@ -382,8 +403,7 @@ class TestSyntheticSemantics(unittest.TestCase):
         o5, i5 = _month_orders("A", "2017-05", 40, 31, 28, 10.0)
         o7, i7 = _month_orders("Q", "2017-07", 40, 31, 28, 10.0)
         db, c = make_db(o5 + o7, i5 + i7)
-        out = C8.query_core8("M10", "2017-05-01", "2017-08-01", "month",
-                              connect_fn=lambda: _Conn(c))
+        out = C8.query_core8("M10", "2017-05-01", "2017-08-01", "month", connect_fn=lambda: _Conn(c))
         by = {r["ym"]: r for r in out["rows"]}
         self.assertFalse(by["2017-07"]["comparable"])  # 非日历相邻
         self.assertEqual(by["2017-07"]["comparability"], "missing_prev_month")
@@ -391,13 +411,16 @@ class TestSyntheticSemantics(unittest.TestCase):
         self.assertEqual(by["2017-07"]["amount"], 400.0)  # 金额原样保留
 
     def test_m11_denominator_not_shrunk_and_unknown_kept(self):
-        bridge = [("O1", "cat_a", 1, 100.0), ("O1", "UNKNOWN", -1, 60.0),
-                  ("O2", "cat_a", 1, 200.0), ("O2", "moveis_comodidade", 0, 40.0)]
+        bridge = [
+            ("O1", "cat_a", 1, 100.0),
+            ("O1", "UNKNOWN", -1, 60.0),
+            ("O2", "cat_a", 1, 200.0),
+            ("O2", "moveis_comodidade", 0, 40.0),
+        ]
         # O1/O2 同月（六月）：分母=同月全体 400；O1 为多品类订单（cat_a+UNKNOWN 两桥行）
         same_month = [(o[0], o[1], "2017-06-05 10:00:00") for o in ORDERS[:2]]
         db, c = make_db(same_month + [("OX", "delivered", "2017-06-01 10:00:00")], ITEMS[:2], bridge)
-        out = C8.query_core8("M11", "2017-05-01", "2017-07-01", "month",
-                              connect_fn=lambda: _Conn(c))
+        out = C8.query_core8("M11", "2017-05-01", "2017-07-01", "month", connect_fn=lambda: _Conn(c))
         rows = out["rows"]
         cats = {r["category"] for r in rows}
         self.assertIn("UNKNOWN", cats)  # UNKNOWN 保留
@@ -409,25 +432,26 @@ class TestSyntheticSemantics(unittest.TestCase):
         self.assertEqual((cat_a["numerator"], cat_a["denominator"]), (300.0, 400.0))
         self.assertEqual({r["translated_flag"] for r in rows if r["category"] == "UNKNOWN"}, {-1})
         # category 过滤：只筛行不缩分母
-        out2 = C8.query_core8("M11", "2017-05-01", "2017-07-01", "month",
-                               category="cat_a", connect_fn=lambda: _Conn(c))
+        out2 = C8.query_core8("M11", "2017-05-01", "2017-07-01", "month", category="cat_a", connect_fn=lambda: _Conn(c))
         self.assertEqual({r["category"] for r in out2["rows"]}, {"cat_a"})
         self.assertEqual({r["month_total"] for r in out2["rows"]}, {400.0})  # 分母不变
         # 多品类订单（O1 同时 cat_a+UNKNOWN）：(order_id,category) 桥粒度——金额按桥行不重复分配
         self.assertAlmostEqual(sum(r["amount"] for r in rows), 400.0)
         # 不存在的类目：空集（非报错）
-        out3 = C8.query_core8("M11", "2017-05-01", "2017-07-01", "month",
-                               category="no_such_cat", connect_fn=lambda: _Conn(c))
+        out3 = C8.query_core8(
+            "M11", "2017-05-01", "2017-07-01", "month", category="no_such_cat", connect_fn=lambda: _Conn(c)
+        )
         self.assertEqual(out3["rows"], [])
 
     def test_m13_scalar_shape(self):
-        scope = [(1, "2017-06-01 10:00:00", "2017-06", 1, None, "late", "2017-06-10", 1, 2.0),
-                 (1, "2017-06-02 10:00:00", "2017-06", 1, None, "on_time", "2017-06-08", 1, 5.0),
-                 (1, "2017-06-03 10:00:00", "2017-06", 0, "missing_delivered_date", None, None, 0, None),
-                 (0, "2017-06-04 10:00:00", "2017-06", 0, None, None, None, 1, 4.0)]  # 非 delivered 不入分母
+        scope = [
+            (1, "2017-06-01 10:00:00", "2017-06", 1, None, "late", "2017-06-10", 1, 2.0),
+            (1, "2017-06-02 10:00:00", "2017-06", 1, None, "on_time", "2017-06-08", 1, 5.0),
+            (1, "2017-06-03 10:00:00", "2017-06", 0, "missing_delivered_date", None, None, 0, None),
+            (0, "2017-06-04 10:00:00", "2017-06", 0, None, None, None, 1, 4.0),
+        ]  # 非 delivered 不入分母
         db, c = make_db([], [], scope_rows=scope)
-        out = C8.query_core8("M13", "2017-06-01", "2017-07-01", "scalar",
-                              connect_fn=lambda: _Conn(c))
+        out = C8.query_core8("M13", "2017-06-01", "2017-07-01", "scalar", connect_fn=lambda: _Conn(c))
         row = out["rows"][0]
         self.assertEqual(row["base_orders"], 2)
         self.assertEqual(row["delivered_total"], 3)
@@ -436,16 +460,18 @@ class TestSyntheticSemantics(unittest.TestCase):
         self.assertAlmostEqual(row["late_rate"], 0.5)
         self.assertEqual(out["provenance"]["template"], "services/sql/cand/m4_m13_global.sql")
         self.assertIn("o.purchase_ts >=", out["provenance"]["sql"])  # 窗列=视图真实列
-        self.assertEqual(out["provenance"]["guard"]["referenced_views"],
-                         [f"{C8._verified_parent()['db']}.m4_v_order_scope"])
+        self.assertEqual(
+            out["provenance"]["guard"]["referenced_views"], [f"{C8._verified_parent()['db']}.m4_v_order_scope"]
+        )
 
     def test_m13_month_from_template_purchase_ym(self):
-        scope = [(1, "2017-05-02 10:00:00", "2017-05", 1, None, "late", "2017-05-10", 1, 3.0),
-                 (1, "2017-06-02 10:00:00", "2017-06", 1, None, "on_time", "2017-06-08", 1, 5.0),
-                 (1, "2017-06-03 10:00:00", "2017-06", 1, None, "late", "2017-06-20", 1, 1.0)]
+        scope = [
+            (1, "2017-05-02 10:00:00", "2017-05", 1, None, "late", "2017-05-10", 1, 3.0),
+            (1, "2017-06-02 10:00:00", "2017-06", 1, None, "on_time", "2017-06-08", 1, 5.0),
+            (1, "2017-06-03 10:00:00", "2017-06", 1, None, "late", "2017-06-20", 1, 1.0),
+        ]
         db, c = make_db([], [], scope_rows=scope)
-        out = C8.query_core8("M13", "2017-05-01", "2017-07-01", "month",
-                              connect_fn=lambda: _Conn(c))
+        out = C8.query_core8("M13", "2017-05-01", "2017-07-01", "month", connect_fn=lambda: _Conn(c))
         by = {r["ym"]: r for r in out["rows"]}
         self.assertEqual(set(by), {"2017-05", "2017-06"})
         self.assertEqual(by["2017-06"]["late_rate"], 0.5)
@@ -454,17 +480,17 @@ class TestSyntheticSemantics(unittest.TestCase):
         self.assertNotIn("2017-07", by)
 
     def test_m15_m16_scalar_shape(self):
-        scope = [(1, "2017-06-01 10:00:00", "2017-06", 1, None, "late", "2017-06-10", 1, 2.0),
-                 (1, "2017-06-02 10:00:00", "2017-06", 1, None, "on_time", "2017-06-08", 1, 5.0),
-                 (0, "2017-06-03 10:00:00", "2017-06", 0, None, None, None, 0, None),
-                 (0, "2017-06-04 10:00:00", "2017-06", 0, None, None, None, 1, 1.0)]
+        scope = [
+            (1, "2017-06-01 10:00:00", "2017-06", 1, None, "late", "2017-06-10", 1, 2.0),
+            (1, "2017-06-02 10:00:00", "2017-06", 1, None, "on_time", "2017-06-08", 1, 5.0),
+            (0, "2017-06-03 10:00:00", "2017-06", 0, None, None, None, 0, None),
+            (0, "2017-06-04 10:00:00", "2017-06", 0, None, None, None, 1, 1.0),
+        ]
         db, c = make_db([], [], scope_rows=scope)
-        m15 = C8.query_core8("M15", "2017-06-01", "2017-07-01", "scalar",
-                              connect_fn=lambda: _Conn(c))
+        m15 = C8.query_core8("M15", "2017-06-01", "2017-07-01", "scalar", connect_fn=lambda: _Conn(c))
         self.assertEqual(m15["rows"][0]["orders_with_representative"], 3)  # score_rated=1（不限状态）
         self.assertAlmostEqual(m15["rows"][0]["avg_rep_score_raw"], (2.0 + 5.0 + 1.0) / 3)
-        m16 = C8.query_core8("M16", "2017-06-01", "2017-07-01", "scalar",
-                              connect_fn=lambda: _Conn(c))
+        m16 = C8.query_core8("M16", "2017-06-01", "2017-07-01", "scalar", connect_fn=lambda: _Conn(c))
         r = m16["rows"][0]
         self.assertEqual((r["eligible_orders"], r["rated_orders"], r["unrated_orders"]), (4, 3, 1))
         self.assertEqual(r["bad_1_2_orders"], 2)  # D04 代表评分 1..2（非 dwd max）
@@ -484,6 +510,7 @@ class TestGuardWiring(unittest.TestCase):
 
     def test_decimal_not_truncated(self):
         from decimal import Decimal
+
         self.assertEqual(C8._num(Decimal("13221498.11")), 13221498.11)
         self.assertEqual(C8._num(Decimal("96478")), 96478.0)
         self.assertEqual(C8._num("2017-06"), "2017-06")

@@ -1,5 +1,5 @@
-# -*- coding: utf-8 -*-
 """M4-05 过滤包装离线单测（纯函数 + sql_guard AST 校验；零 DB/网络）。"""
+
 from __future__ import annotations
 
 import sys
@@ -10,11 +10,12 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "services"))
 
 import m4_query_filters as qf  # noqa: E402
-from sql_guard import validate_sql  # noqa: E402
-from sql_guard import SqlGuardError  # noqa: E402,F401
+from sql_guard import (
+    SqlGuardError,  # noqa: E402,F401
+    validate_sql,  # noqa: E402
+)
 
-VIEWS = {"m4_v_order_scope", "m4_v_category_member", "m4_v_review_evidence",
-          "m4_v_review_evidence_v2"}
+VIEWS = {"m4_v_order_scope", "m4_v_category_member", "m4_v_review_evidence", "m4_v_review_evidence_v2"}
 
 
 class TestScoreBands(unittest.TestCase):
@@ -80,25 +81,25 @@ class TestLogisticsGroups(unittest.TestCase):
 class TestFromStructuredFilter(unittest.TestCase):
     def test_frozen_case_shape(self):
         spec = qf.EvidenceFilterSpec.from_structured_filter(
-            {"score_band": ["bad"], "logistics": ["late"], "purchase_ym": ["2018-03"]})
+            {"score_band": ["bad"], "logistics": ["late"], "purchase_ym": ["2018-03"]}
+        )
         self.assertEqual(spec.score_values, [1, 2])
         self.assertEqual(spec.logistics_groups, ["late"])
         self.assertEqual(spec.months, ["2018-03"])
 
     def test_unknown_keys_refused(self):
         with self.assertRaises(qf.FilterError):
-            qf.EvidenceFilterSpec.from_structured_filter({"score_band": ["bad"],
-                                                           "evil": [1]})
+            qf.EvidenceFilterSpec.from_structured_filter({"score_band": ["bad"], "evil": [1]})
 
 
 class TestGeneratedSql(unittest.TestCase):
     def _spec(self):
         return qf.EvidenceFilterSpec.from_structured_filter(
-            {"score_band": ["bad"], "logistics": ["other"], "customer_state": ["RJ"]})
+            {"score_band": ["bad"], "logistics": ["other"], "customer_state": ["RJ"]}
+        )
 
     def test_keys_sql_passes_guard(self):
-        g = validate_sql(qf.candidate_keys_sql(self._spec(), limit=100),
-                         allowed_views=VIEWS)
+        g = validate_sql(qf.candidate_keys_sql(self._spec(), limit=100), allowed_views=VIEWS)
         self.assertTrue(g.ok)
 
     def test_counts_sql_passes_guard(self):
@@ -114,8 +115,7 @@ class TestGeneratedSql(unittest.TestCase):
 
     def test_guard_rejects_nonwhitelist(self):
         with self.assertRaises(Exception):
-            validate_sql("SELECT review_key FROM commerce_dw.dwd_fact_review LIMIT 1",
-                         allowed_views=VIEWS)
+            validate_sql("SELECT review_key FROM commerce_dw.dwd_fact_review LIMIT 1", allowed_views=VIEWS)
 
 
 if __name__ == "__main__":

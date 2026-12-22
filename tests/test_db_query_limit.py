@@ -1,15 +1,19 @@
 """Execute query-limit regressions without importing LLM or database services."""
+
 import ast
-from pathlib import Path
 import sqlite3
 import unittest
+from pathlib import Path
 
 
 def load_limit_helper():
     source = Path(__file__).resolve().parents[1] / "tools" / "db_tools.py"
     tree = ast.parse(source.read_text(encoding="utf-8"))
-    helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef)
-               and node.name in {"_sql_tokens", "_with_default_limit"}]
+    helpers = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name in {"_sql_tokens", "_with_default_limit"}
+    ]
     namespace = {}
     exec(compile(ast.Module(body=helpers, type_ignores=[]), str(source), "exec"), namespace)
     return namespace["_with_default_limit"]
@@ -65,7 +69,7 @@ class DefaultQueryLimitTests(unittest.TestCase):
     def test_mysql_quoted_text_comments_and_parenthesized_expressions(self):
         for query in [
             "# LIMIT 1\nSELECT * FROM orders",
-            "SELECT 'escaped\\\' LIMIT 1' FROM orders",
+            "SELECT 'escaped\\' LIMIT 1' FROM orders",
             "(SELECT * FROM orders) UNION ALL (SELECT * FROM orders)",
         ]:
             with self.subTest(query=query):

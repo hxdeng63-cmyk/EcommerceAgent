@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M5 独立源算 oracle（候选版本，非冻结/非审批/root adoption）。
 
 边界（与已批 M4 source_oracles.py 同纪律）：
@@ -14,6 +13,7 @@
 运行：python -X utf8 m5_source_oracles.py [repo_root]
 输出：results/m5_source_oracles.json；exit 0=完好；2=完整性/重建失败。
 """
+
 from __future__ import annotations
 
 import csv
@@ -34,12 +34,17 @@ APPROVED_ORACLE = REPO / "docs/implementation/runtime/M4_independent_oracles/ora
 BASE_CONTRACT = REPO / "config/metrics/commerce_metrics_v1.json"
 M4_CONTRACT = REPO / "config/metrics/commerce_metrics_m4_v1.json"
 
-FILES = {"customers": "olist_customers_dataset.csv", "geolocation": "olist_geolocation_dataset.csv",
-         "orders": "olist_orders_dataset.csv", "order_items": "olist_order_items_dataset.csv",
-         "order_payments": "olist_order_payments_dataset.csv",
-         "order_reviews": "olist_order_reviews_dataset.csv",
-         "products": "olist_products_dataset.csv", "sellers": "olist_sellers_dataset.csv",
-         "category_translation": "product_category_name_translation.csv"}
+FILES = {
+    "customers": "olist_customers_dataset.csv",
+    "geolocation": "olist_geolocation_dataset.csv",
+    "orders": "olist_orders_dataset.csv",
+    "order_items": "olist_order_items_dataset.csv",
+    "order_payments": "olist_order_payments_dataset.csv",
+    "order_reviews": "olist_order_reviews_dataset.csv",
+    "products": "olist_products_dataset.csv",
+    "sellers": "olist_sellers_dataset.csv",
+    "category_translation": "product_category_name_translation.csv",
+}
 
 
 def sha256_file(p: Path) -> str:
@@ -92,9 +97,13 @@ def main() -> int:
         p = BIG / fname
         h = sha256_file(p)
         man = manifest.get("tables", {}).get(key, {})
-        integrity[key] = {"file": f"big_data/{fname}", "sha256": h,
-                          "manifest_sha256": man.get("sha256"), "manifest_match": h == man.get("sha256"),
-                          "manifest_logical_rows": man.get("logical_rows")}
+        integrity[key] = {
+            "file": f"big_data/{fname}",
+            "sha256": h,
+            "manifest_sha256": man.get("sha256"),
+            "manifest_match": h == man.get("sha256"),
+            "manifest_logical_rows": man.get("logical_rows"),
+        }
         if key != "geolocation":
             raw[key] = read_csv(p)
             read_rows[key] = len(raw[key])
@@ -102,8 +111,11 @@ def main() -> int:
             raw[key] = []
             read_rows[key] = 0
     src_ok = all(v["manifest_match"] for v in integrity.values())
-    rows_ok = all(read_rows[k] == integrity[k]["manifest_logical_rows"] for k in raw
-                  if k != "geolocation" and integrity[k]["manifest_logical_rows"] is not None)
+    rows_ok = all(
+        read_rows[k] == integrity[k]["manifest_logical_rows"]
+        for k in raw
+        if k != "geolocation" and integrity[k]["manifest_logical_rows"] is not None
+    )
 
     # ---- orders ----
     orders, delivered = {}, set()
@@ -111,11 +123,13 @@ def main() -> int:
         oid = (r.get("order_id") or "").strip()
         if not oid:
             continue
-        rec = {"status": (r.get("order_status") or "").strip(),
-               "purchase": pts(r.get("order_purchase_timestamp")),
-               "delivered": pts(r.get("order_delivered_customer_date")),
-               "estimated": pts(r.get("order_estimated_delivery_date")),
-               "customer_id": (r.get("customer_id") or "").strip()}
+        rec = {
+            "status": (r.get("order_status") or "").strip(),
+            "purchase": pts(r.get("order_purchase_timestamp")),
+            "delivered": pts(r.get("order_delivered_customer_date")),
+            "estimated": pts(r.get("order_estimated_delivery_date")),
+            "customer_id": (r.get("customer_id") or "").strip(),
+        }
         if oid not in orders:
             orders[oid] = rec
         if rec["status"] == "delivered":
@@ -190,11 +204,11 @@ def main() -> int:
         x01_rows += 1
         x01_sum += score
         reviews_by_order.setdefault(oid, []).append(
-            {"score": score, "answer": pts(r.get("review_answer_timestamp")), "ordinal": idx})
+            {"score": score, "answer": pts(r.get("review_answer_timestamp")), "ordinal": idx}
+        )
     rep = {}
     for oid, lst in reviews_by_order.items():
-        best = max(lst, key=lambda x: (0 if x["answer"] is not None else 1,
-                                       x["answer"] or datetime.min, x["ordinal"]))
+        best = max(lst, key=lambda x: (0 if x["answer"] is not None else 1, x["answer"] or datetime.min, x["ordinal"]))
         rep[oid] = best["score"]
     rated_all = set(rep)
     bad_all = {o for o, s in rep.items() if s <= Decimal(2)}
@@ -207,17 +221,24 @@ def main() -> int:
         elig = oids & eligible
         l_e, o_e = elig & late_set, elig & ontime_set
         l_r, o_r = l_e & rated, o_e & rated
-        return {"orders": len(oids), "rated": len(rated), "unrated": len(oids - rated),
-                "bad_1_2_orders": len(bad),
-                "m16_bad_rate_high_precision": rate_str(len(bad), len(rated)),
-                "avg_rep_score_4dp": str(avg) if avg is not None else None,
-                "m13_eligible": len(elig), "late_eligible": len(l_e), "on_time_eligible": len(o_e),
-                "late_rated": len(l_r), "on_time_rated": len(o_r),
-                "late_bad": len({o for o in l_r if rep[o] <= Decimal(2)}),
-                "on_time_bad": len({o for o in o_r if rep[o] <= Decimal(2)}),
-                "late_bad_rate_high_precision": rate_str(len({o for o in l_r if rep[o] <= Decimal(2)}), len(l_r)),
-                "on_time_bad_rate_high_precision": rate_str(len({o for o in o_r if rep[o] <= Decimal(2)}), len(o_r)),
-                "both_sides_rated_ge30": len(l_r) >= 30 and len(o_r) >= 30}
+        return {
+            "orders": len(oids),
+            "rated": len(rated),
+            "unrated": len(oids - rated),
+            "bad_1_2_orders": len(bad),
+            "m16_bad_rate_high_precision": rate_str(len(bad), len(rated)),
+            "avg_rep_score_4dp": str(avg) if avg is not None else None,
+            "m13_eligible": len(elig),
+            "late_eligible": len(l_e),
+            "on_time_eligible": len(o_e),
+            "late_rated": len(l_r),
+            "on_time_rated": len(o_r),
+            "late_bad": len({o for o in l_r if rep[o] <= Decimal(2)}),
+            "on_time_bad": len({o for o in o_r if rep[o] <= Decimal(2)}),
+            "late_bad_rate_high_precision": rate_str(len({o for o in l_r if rep[o] <= Decimal(2)}), len(l_r)),
+            "on_time_bad_rate_high_precision": rate_str(len({o for o in o_r if rep[o] <= Decimal(2)}), len(o_r)),
+            "both_sides_rated_ge30": len(l_r) >= 30 and len(o_r) >= 30,
+        }
 
     # ---- customers / state ----
     state_of = {}
@@ -237,77 +258,109 @@ def main() -> int:
     cases = {}
     cases["C01_global_all_orders_m16"] = {
         "population": "全部源订单（不限 delivered）",
-        "orders": len(orders), "rated": len(rated_all), "unrated": len(orders) - len(rated_all),
+        "orders": len(orders),
+        "rated": len(rated_all),
+        "unrated": len(orders) - len(rated_all),
         "bad_1_2_orders": len(bad_all),
         "m16_bad_rate_high_precision": rate_str(len(bad_all), len(rated_all)),
         "m16_rate_4dp": str(q4(Decimal(len(bad_all)) / Decimal(len(rated_all))) if rated_all else None),
-        "key_set": ["orders", "rated", "unrated", "bad_1_2_orders", "m16_bad_rate_high_precision"]}
+        "key_set": ["orders", "rated", "unrated", "bad_1_2_orders", "m16_bad_rate_high_precision"],
+    }
     cases["C02_global_delivered_valid"] = cohort_stats(delivered_valid) | {"population": "delivered+has_valid_items"}
     cases["C03_global_m13_eligible_split"] = {
         "late": cohort_stats(late_set) | {"population": "M13 合格 late 组"},
         "on_time": cohort_stats(ontime_set) | {"population": "M13 合格 on_time 组"},
-        "exclusions": {"missing_delivered": exc_missing_delivered,
-                       "missing_estimated": exc_missing_estimated,
-                       "time_anomaly": exc_time_anomaly},
-        "crosscheck_m13": {"late": len(late_set), "eligible": len(eligible),
-                           "approved": {"late_orders": 6534, "base_orders": 96470}}}
+        "exclusions": {
+            "missing_delivered": exc_missing_delivered,
+            "missing_estimated": exc_missing_estimated,
+            "time_anomaly": exc_time_anomaly,
+        },
+        "crosscheck_m13": {
+            "late": len(late_set),
+            "eligible": len(eligible),
+            "approved": {"late_orders": 6534, "base_orders": 96470},
+        },
+    }
     for ym in ("2018-06", "2018-07", "2017-11", "2016-09", "2016-10", "2016-12"):
         cases[f"C04_month_{ym}"] = cohort_stats(month_members.get(ym, set())) | {
-            "population": f"delivered_valid purchase_month={ym}"}
+            "population": f"delivered_valid purchase_month={ym}"
+        }
     cases["C05_month_2016_11_real_zero"] = {
         "population": "delivered_valid purchase_month=2016-11",
-        "orders": 0, "rated": 0, "unrated": 0, "bad_1_2_orders": 0,
-        "m16_bad_rate_high_precision": None, "avg_rep_score_4dp": None,
-        "note": "真实零 delivered 月（源事实）；不虚构样本", "key_set": ["全零+None rate"]}
+        "orders": 0,
+        "rated": 0,
+        "unrated": 0,
+        "bad_1_2_orders": 0,
+        "m16_bad_rate_high_precision": None,
+        "avg_rep_score_4dp": None,
+        "note": "真实零 delivered 月（源事实）；不虚构样本",
+        "key_set": ["全零+None rate"],
+    }
     sp_members = {oid for oid in delivered_valid if state_of.get(orders[oid]["customer_id"]) == "SP"}
     cases["C06_state_SP_delivered_valid"] = cohort_stats(sp_members) | {
-        "population": "delivered_valid 且 customer_state=SP"}
+        "population": "delivered_valid 且 customer_state=SP"
+    }
     cat_delivered_orders = {}
     for oid, _price, cat in item_rows:
         if oid in delivered_valid:
             cat_delivered_orders.setdefault(cat, set()).add(oid)
     for cat in ("watches_gifts", "health_beauty"):
-        cases[f"C07_category_{cat}_full_period"] = cohort_stats(
-            cat_delivered_orders.get(cat, set())) | {
-            "population": f"delivered_valid 且类别成员（桥 (order,category) 去重）={cat}"}
+        cases[f"C07_category_{cat}_full_period"] = cohort_stats(cat_delivered_orders.get(cat, set())) | {
+            "population": f"delivered_valid 且类别成员（桥 (order,category) 去重）={cat}"
+        }
     w = cat_delivered_orders.get("watches_gifts", set())
     hb = cat_delivered_orders.get("health_beauty", set())
     both = w & hb
     union = w | hb
     cases["C08_multicategory_set_dedup"] = {
         "population": "delivered_valid 且 (watches_gifts ∪ health_beauty)",
-        "watches_gifts_orders": len(w), "health_beauty_orders": len(hb),
-        "orders_in_both": len(both), "union_dedup_orders": len(union),
+        "watches_gifts_orders": len(w),
+        "health_beauty_orders": len(hb),
+        "orders_in_both": len(both),
+        "union_dedup_orders": len(union),
         "sum_minus_overlap": len(w) + len(hb) - len(both),
         "note": "多品类必须集合去重（§11.5：多品类用 EXISTS/先去重）",
-        "dedup_consistent": len(union) == len(w) + len(hb) - len(both)}
+        "dedup_consistent": len(union) == len(w) + len(hb) - len(both),
+    }
     w_start, w_end = datetime(2018, 6, 1), datetime(2018, 9, 1)
     win = {oid for oid in w if orders[oid]["purchase"] and w_start <= orders[oid]["purchase"] < w_end}
     cases["C09_window_watches_gifts_2018_06_to_08"] = cohort_stats(win) | {
-        "population": "delivered_valid 且 watches_gifts 且 2018-06-01<=purchase<2018-09-01（§11.5 半开区间）"}
-    low = sorted(((ym, cohort_stats(m)["rated"]) for ym, m in month_members.items()
-                  if cohort_stats(m)["rated"] < 5), key=lambda x: x[0])
+        "population": "delivered_valid 且 watches_gifts 且 2018-06-01<=purchase<2018-09-01（§11.5 半开区间）"
+    }
+    low = sorted(
+        ((ym, cohort_stats(m)["rated"]) for ym, m in month_members.items() if cohort_stats(m)["rated"] < 5),
+        key=lambda x: x[0],
+    )
     cases["C10_low_rated_months_real"] = {
         "population": "delivered_valid 月 cohort 中 rated<5 的真实月份",
         "months": [{"ym": ym, "rated": n} for ym, n in low],
-        "note": "如实列出；不虚构样本"}
+        "note": "如实列出；不虚构样本",
+    }
     cases["C11_m13_crosscheck"] = {
-        "independent": {"late": len(late_set), "eligible_base": len(eligible),
-                        "late_rate_4dp": str(q4(Decimal(len(late_set)) / Decimal(len(eligible))))},
+        "independent": {
+            "late": len(late_set),
+            "eligible_base": len(eligible),
+            "late_rate_4dp": str(q4(Decimal(len(late_set)) / Decimal(len(eligible)))),
+        },
         "approved_d04": {"late_orders": 6534, "base_orders": 96470, "rate": "0.0677"},
         "match": len(late_set) == 6534 and len(eligible) == 96470,
-        "note": "分母=M13 合格 96,470；96,476/96,478 为诊断粒度不得作分母"}
+        "note": "分母=M13 合格 96,470；96,476/96,478 为诊断粒度不得作分母",
+    }
     cases["C12_m15_x01_crosscheck"] = {
-        "m15": {"orders_with_representative": len(rep),
-                "avg_4dp": str(q4(sum(rep.values(), Decimal("0")) / Decimal(len(rep))))},
+        "m15": {
+            "orders_with_representative": len(rep),
+            "avg_4dp": str(q4(sum(rep.values(), Decimal("0")) / Decimal(len(rep)))),
+        },
         "approved_d04": {"orders_with_representative": 98673, "avg": "4.0864"},
-        "x01_rows": x01_rows, "x01_avg_4dp": str(q4(x01_sum / Decimal(x01_rows))),
-        "match": len(rep) == 98673 and
-                 str(q4(sum(rep.values(), Decimal("0")) / Decimal(len(rep)))) == "4.0864"}
+        "x01_rows": x01_rows,
+        "x01_avg_4dp": str(q4(x01_sum / Decimal(x01_rows))),
+        "match": len(rep) == 98673 and str(q4(sum(rep.values(), Decimal("0")) / Decimal(len(rep)))) == "4.0864",
+    }
 
     # ============ 月度链扩展（commerce_metrics_v1 已批口径；候选 expected） ============
-    item_month = {oid: (orders[oid]["purchase"].strftime("%Y-%m")
-                        if orders[oid]["purchase"] else None) for oid in delivered_valid}
+    item_month = {
+        oid: (orders[oid]["purchase"].strftime("%Y-%m") if orders[oid]["purchase"] else None) for oid in delivered_valid
+    }
 
     def revenue_of(oids: set) -> Decimal:
         idx = set(oids)
@@ -327,44 +380,58 @@ def main() -> int:
             status = "tail_coverage_unverified"
         else:
             status = "full_in_sample"
-        coverage[ym] = {"delivered_valid_orders": len(mem),
-                        "purchase_days_observed": sorted(purchase_days),
-                        "calendar_days": cal_days, "coverage_status": status,
-                        "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）："
-                                "n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample"}
+        coverage[ym] = {
+            "delivered_valid_orders": len(mem),
+            "purchase_days_observed": sorted(purchase_days),
+            "calendar_days": cal_days,
+            "coverage_status": status,
+            "rule": "comparability-policy-v2（D03 coverage basis：日范围=cohort 内 delivered 订单的 purchase 日范围）："
+            "n<30→sparse；purchase 末日<月历天数→tail_coverage_unverified；否则 full_in_sample",
+        }
         monthly_table[ym] = {
             "m01_monthly_revenue_unrounded": str(rev),
             "m01_monthly_revenue_display_2dp": str(q2(rev)),
             "m02_monthly_orders": len(mem),
             "m04_avg_order_value_unrounded": str(rev / Decimal(len(mem))) if mem else None,
             "m04_avg_order_value_display_2dp": str(q2(rev / Decimal(len(mem)))) if mem else None,
-            "coverage_status": status}
+            "coverage_status": status,
+        }
 
     def mom(a: str, b: str):
         ra, rb = monthly_table.get(a), monthly_table.get(b)
         if not ra or not rb:
-            return {"present_a": bool(ra), "present_b": bool(rb), "comparable": False,
-                    "mom_pct_ratio_unrounded": None, "mom_pct_ratio_4dp": None,
-                    "mom_pct_percent_4dp": None,
-                    "null_reason": "缺月行（不可跳月补位，m10 null_rule）"}
+            return {
+                "present_a": bool(ra),
+                "present_b": bool(rb),
+                "comparable": False,
+                "mom_pct_ratio_unrounded": None,
+                "mom_pct_ratio_4dp": None,
+                "mom_pct_percent_4dp": None,
+                "null_reason": "缺月行（不可跳月补位，m10 null_rule）",
+            }
         comp = ra["coverage_status"] == "full_in_sample" and rb["coverage_status"] == "full_in_sample"
         prev = Decimal(ra["m01_monthly_revenue_unrounded"])
         cur = Decimal(rb["m01_monthly_revenue_unrounded"])
         ratio = (cur - prev) / prev if prev != 0 else None
-        return {"present_a": True, "present_b": True,
-                "comparable": bool(comp and ratio is not None),
-                "revenue_a_unrounded": ra["m01_monthly_revenue_unrounded"],
-                "revenue_b_unrounded": rb["m01_monthly_revenue_unrounded"],
-                "m10_formal_ratio_4dp": str(q4(ratio)) if (comp and ratio is not None) else None,
-                "diagnostic_only_ratio_unrounded": str(ratio) if ratio is not None else None,
-                "diagnostic_only_ratio_4dp": str(q4(ratio)) if ratio is not None else None,
-                "diagnostic_only_percent_4dp": str(q4(ratio * 100)) if ratio is not None else None,
-                "null_reason": None if comp and ratio is not None else
-                "可比性不满足（coverage/样本量）或上月为 0——正式 m10=NULL，原额保留，ratio 字段仅诊断"}
+        return {
+            "present_a": True,
+            "present_b": True,
+            "comparable": bool(comp and ratio is not None),
+            "revenue_a_unrounded": ra["m01_monthly_revenue_unrounded"],
+            "revenue_b_unrounded": rb["m01_monthly_revenue_unrounded"],
+            "m10_formal_ratio_4dp": str(q4(ratio)) if (comp and ratio is not None) else None,
+            "diagnostic_only_ratio_unrounded": str(ratio) if ratio is not None else None,
+            "diagnostic_only_ratio_4dp": str(q4(ratio)) if ratio is not None else None,
+            "diagnostic_only_percent_4dp": str(q4(ratio * 100)) if ratio is not None else None,
+            "null_reason": None
+            if comp and ratio is not None
+            else "可比性不满足（coverage/样本量）或上月为 0——正式 m10=NULL，原额保留，ratio 字段仅诊断",
+        }
 
-    m10_pairs = {f"{a}->{b}": mom(a, b) for a, b in
-                 (("2018-05", "2018-06"), ("2018-06", "2018-07"),
-                  ("2018-07", "2018-08"), ("2016-10", "2016-11"))}
+    m10_pairs = {
+        f"{a}->{b}": mom(a, b)
+        for a, b in (("2018-05", "2018-06"), ("2018-06", "2018-07"), ("2018-07", "2018-08"), ("2016-10", "2016-11"))
+    }
 
     cat_amount_by_month = {}
     for oid, pr, cat in item_rows:
@@ -384,14 +451,20 @@ def main() -> int:
         total = sum(amounts.values(), Decimal("0"))
         cats = {}
         for c in sorted(amounts, key=lambda k: (-amounts[k], k)):
-            cats[c] = {"amount_unrounded": str(amounts[c]),
-                       "amount_display_2dp": str(q2(amounts[c])),
-                       "share_ratio_4dp": str(q4(amounts[c] / total)) if total else None,
-                       "share_percent_4dp": str(q4(amounts[c] / total * 100)) if total else None}
-        return {"month": ym, "n_categories_incl_unknown": len(amounts),
-                "total_unrounded": str(total), "total_display_2dp": str(q2(total)),
-                "shares_sum_equals_total": total == sum(amounts.values(), Decimal("0")),
-                "categories": cats}
+            cats[c] = {
+                "amount_unrounded": str(amounts[c]),
+                "amount_display_2dp": str(q2(amounts[c])),
+                "share_ratio_4dp": str(q4(amounts[c] / total)) if total else None,
+                "share_percent_4dp": str(q4(amounts[c] / total * 100)) if total else None,
+            }
+        return {
+            "month": ym,
+            "n_categories_incl_unknown": len(amounts),
+            "total_unrounded": str(total),
+            "total_display_2dp": str(q2(total)),
+            "shares_sum_equals_total": total == sum(amounts.values(), Decimal("0")),
+            "categories": cats,
+        }
 
     m11_full = m11_block(None)
     m11_monthly = {ym: m11_block(ym) for ym in ("2018-05", "2018-06", "2018-07")}
@@ -399,18 +472,23 @@ def main() -> int:
     def delta_share(a: str, b: str):
         def shares(ym):
             blk = m11_monthly[ym]
-            return {c: Decimal(v["share_ratio_4dp"]) for c, v in blk["categories"].items()} \
-                if blk["categories"] else {}
+            return {c: Decimal(v["share_ratio_4dp"]) for c, v in blk["categories"].items()} if blk["categories"] else {}
+
         sa, sb = shares(a), shares(b)
         delta = {}
         for c in sorted(set(sa) | set(sb)):
             d = (sb.get(c, Decimal(0)) - sa.get(c, Decimal(0))) * 100
             delta[c] = str(q4(d))  # 百分点 pp；share 相等→显式 0.0000（非 NULL）
-        return {"pair": f"{a}->{b}", "delta_share_pp_4dp": delta,
-                "note": "Δshare_pp=share(cat,b)−share(cat,a)（百分点）；缺月/不可比→整块 NULL 不在此列"}
+        return {
+            "pair": f"{a}->{b}",
+            "delta_share_pp_4dp": delta,
+            "note": "Δshare_pp=share(cat,b)−share(cat,a)（百分点）；缺月/不可比→整块 NULL 不在此列",
+        }
 
-    m11_delta = {"2018-05->2018-06": delta_share("2018-05", "2018-06"),
-                 "2018-06->2018-07": delta_share("2018-06", "2018-07")}
+    m11_delta = {
+        "2018-05->2018-06": delta_share("2018-05", "2018-06"),
+        "2018-06->2018-07": delta_share("2018-06", "2018-07"),
+    }
 
     # 诊断口径：全期×全状态（独立诊断，不得冒充 M11）
     diag_amounts = {}
@@ -420,44 +498,57 @@ def main() -> int:
     diagnostic_all_status = {
         "scope": "全期×全状态有效明细行（诊断口径；不得借用 m11 ID）",
         "n_categories_incl_unknown": len(diag_amounts),
-        "total_unrounded": str(diag_total), "total_display_2dp": str(q2(diag_total)),
-        "categories_ranked": [{"rank": i + 1, "category": c,
-                               "amount_unrounded": str(diag_amounts[c]),
-                               "amount_display_2dp": str(q2(diag_amounts[c])),
-                               "share_percent_4dp": str(q4(diag_amounts[c] / diag_total * 100))}
-                              for i, c in enumerate(sorted(diag_amounts,
-                                                           key=lambda k: (-diag_amounts[k], k)))]}
+        "total_unrounded": str(diag_total),
+        "total_display_2dp": str(q2(diag_total)),
+        "categories_ranked": [
+            {
+                "rank": i + 1,
+                "category": c,
+                "amount_unrounded": str(diag_amounts[c]),
+                "amount_display_2dp": str(q2(diag_amounts[c])),
+                "share_percent_4dp": str(q4(diag_amounts[c] / diag_total * 100)),
+            }
+            for i, c in enumerate(sorted(diag_amounts, key=lambda k: (-diag_amounts[k], k)))
+        ],
+    }
 
     # 粒度三数+变体（grain_discipline）：多粒度互不冒充
-    logistics_view_orders = {oid for oid in delivered
-                             if orders[oid]["delivered"] and orders[oid]["estimated"]}
-    logistics_view_any_status = {oid for oid in orders
-                                 if orders[oid]["delivered"] and orders[oid]["estimated"]}
-    grain = {"m02_delivered_valid_orders": len(delivered_valid),
-             "delivered_orders_actual_and_estimated_parseable": len(logistics_view_orders),
-             "any_status_orders_actual_and_estimated_parseable": len(logistics_view_any_status),
-             "m13_base_orders": len(eligible),
-             "note": "粒度定义不同：m02=delivered+有效明细；『实际+预计日期可解析』分 delivered 限定与"
-                     "任意状态两个变体（DUT 侧 v_order_logistics 行数口径以 M5-00 冻结接口为准，"
-                     "本文件只给源事实两变体）；m13 base=delivered+有效明细+无排除原因。不得互相冒充。"}
+    logistics_view_orders = {oid for oid in delivered if orders[oid]["delivered"] and orders[oid]["estimated"]}
+    logistics_view_any_status = {oid for oid in orders if orders[oid]["delivered"] and orders[oid]["estimated"]}
+    grain = {
+        "m02_delivered_valid_orders": len(delivered_valid),
+        "delivered_orders_actual_and_estimated_parseable": len(logistics_view_orders),
+        "any_status_orders_actual_and_estimated_parseable": len(logistics_view_any_status),
+        "m13_base_orders": len(eligible),
+        "note": "粒度定义不同：m02=delivered+有效明细；『实际+预计日期可解析』分 delivered 限定与"
+        "任意状态两个变体（DUT 侧 v_order_logistics 行数口径以 M5-00 冻结接口为准，"
+        "本文件只给源事实两变体）；m13 base=delivered+有效明细+无排除原因。不得互相冒充。",
+    }
 
-    untranslated = [c for c in ("pc_gamer",
-                                "portateis_cozinha_e_preparadores_de_alimentos") if c in m11_full["categories"]]
+    untranslated = [
+        c for c in ("pc_gamer", "portateis_cozinha_e_preparadores_de_alimentos") if c in m11_full["categories"]
+    ]
     untranslated_and_unknown = {
         "unknown_only_empty_category": True,
         "untranslated_pt_names_kept": untranslated,
-        "entries": {c: m11_full["categories"][c] for c in
-                    sorted(set(untranslated) | {"UNKNOWN"}) if c in m11_full["categories"]},
-        "note": "UNKNOWN 仅含空品类；未译 2 类保留葡语原名参与统计（commerce_metrics_v1 grain_conventions）"}
+        "entries": {
+            c: m11_full["categories"][c] for c in sorted(set(untranslated) | {"UNKNOWN"}) if c in m11_full["categories"]
+        },
+        "note": "UNKNOWN 仅含空品类；未译 2 类保留葡语原名参与统计（commerce_metrics_v1 grain_conventions）",
+    }
 
     lr17 = cases["C04_month_2017-11"]
     late_rate_2017_11 = {
-        "late_eligible": lr17["late_eligible"], "m13_eligible": lr17["m13_eligible"],
+        "late_eligible": lr17["late_eligible"],
+        "m13_eligible": lr17["m13_eligible"],
         "m13_late_rate_ratio_unrounded": str(Decimal(lr17["late_eligible"]) / Decimal(lr17["m13_eligible"]))
-        if lr17["m13_eligible"] else None,
+        if lr17["m13_eligible"]
+        else None,
         "m13_late_rate_ratio_4dp": str(q4(Decimal(lr17["late_eligible"]) / Decimal(lr17["m13_eligible"])))
-        if lr17["m13_eligible"] else None,
-        "note": "分母=该月 M13 合格（非 late_rated、非全评价行）"}
+        if lr17["m13_eligible"]
+        else None,
+        "note": "分母=该月 M13 合格（非 late_rated、非全评价行）",
+    }
 
     approved = json.loads(APPROVED_ORACLE.read_text(encoding="utf-8"))
     repro, diffs = [], []
@@ -475,22 +566,26 @@ def main() -> int:
             "status": "draft_candidate",
             "command": "python -X utf8 m5_source_oracles.py",
             "python": sys.version.split()[0],
-            "boundaries": ["未连 Doris", "未导入任何 services/* / SQL 模板 / facade",
-                           "未调用 LLM/RAG", "未用被测结果造 expected", "未改任何项目文件"],
+            "boundaries": [
+                "未连 Doris",
+                "未导入任何 services/* / SQL 模板 / facade",
+                "未调用 LLM/RAG",
+                "未用被测结果造 expected",
+                "未改任何项目文件",
+            ],
             "precision_policy": "计数 int；比率高精度 Decimal 字符串（bad/rated，28 位有效）+ 4dp 便利列"
-                                "（Decimal.quantize 默认 HALF_EVEN）；金额未舍入 + 2dp 展示列；"
-                                "m10 同时给 ratio 与 percent（×100）两种 4dp 形态——M5-00 冻结返回形态前并列不取舍",
+            "（Decimal.quantize 默认 HALF_EVEN）；金额未舍入 + 2dp 展示列；"
+            "m10 同时给 ratio 与 percent（×100）两种 4dp 形态——M5-00 冻结返回形态前并列不取舍",
             "null_rule": "rated<=0 → rate=None；空 cohort 全零且 rate=None；缺月→无月行（m10 NULL 不补位）",
-            "unit_rules": "金额=BRL（M01 不含运费）；M16/M13/占比=ratio（百分点一律显式 ×100 标 pp）；"
-                          "评分=1..5 分",
+            "unit_rules": "金额=BRL（M01 不含运费）；M16/M13/占比=ratio（百分点一律显式 ×100 标 pp）；评分=1..5 分",
         },
         "source_binding": {
-            "source9": integrity, "source9_all_manifest_match": src_ok,
-            "read_physical_rows": read_rows, "physical_rows_match_manifest": rows_ok,
-            "base_contract": {"path": "config/metrics/commerce_metrics_v1.json",
-                              "sha256": sha256_file(BASE_CONTRACT)},
-            "m4_contract": {"path": "config/metrics/commerce_metrics_m4_v1.json",
-                            "sha256": sha256_file(M4_CONTRACT)},
+            "source9": integrity,
+            "source9_all_manifest_match": src_ok,
+            "read_physical_rows": read_rows,
+            "physical_rows_match_manifest": rows_ok,
+            "base_contract": {"path": "config/metrics/commerce_metrics_v1.json", "sha256": sha256_file(BASE_CONTRACT)},
+            "m4_contract": {"path": "config/metrics/commerce_metrics_m4_v1.json", "sha256": sha256_file(M4_CONTRACT)},
             "approved_oracle_reused": {
                 "path": "docs/implementation/runtime/M4_independent_oracles/oracles.json",
                 "sha256": sha256_file(APPROVED_ORACLE),
@@ -500,20 +595,23 @@ def main() -> int:
         "definitions": {
             "m16_v1_ch7": "代表评分≤2 订单数 / 有效评分订单数（分母=有代表评分订单）",
             "representative_sort": "(answer IS NULL) ASC→answer DESC→review_key DESC（0 基序号 DESC 等价）"
-                                  "——选最新 answer 行的评分；MAX(score) 禁用",
+            "——选最新 answer 行的评分；MAX(score) 禁用",
             "section_11_5": "delivered 且三日期有效且 delivered>=purchase；DATE(actual)>DATE(estimated)→late；"
-                            "桥 (order,category) 去重；多类集合并集；n<30 exploratory",
+            "桥 (order,category) 去重；多类集合并集；n<30 exploratory",
             "m01_monthly": "delivered+has_valid_items，SUM(price) 按 purchase 自然月（commerce_metrics_v1 m01_monthly）",
             "m10": "(当月−上月)/上月 精确日历月；可比=两侧月行存在且均 full_in_sample（含 n≥30）；缺月/不可比→NULL",
             "m11": "品类 SUM(price)/全平台 SUM(price)（delivered 口径；UNKNOWN 必含；未译保留葡语原名）",
             "coverage_status": "sparse(<30) / tail_coverage_unverified(cohort purchase 末日<月历天数) / "
-                               "full_in_sample（日范围=cohort 内 delivered 订单 purchase 日范围，D03 basis）",
+            "full_in_sample（日范围=cohort 内 delivered 订单 purchase 日范围，D03 basis）",
             "isolation": f"无效明细行隔离计数（不删除）：invalid_price_rows={invalid_price_rows}，"
-                         f"unmatchable_order_rows={unmatchable_order_rows}",
+            f"unmatchable_order_rows={unmatchable_order_rows}",
         },
-        "approved_oracle_reproduction": {"cases_compared": len(approved["cases"]),
-                                         "cases_matched": repro, "cases_diff": diffs,
-                                         "all_match": not diffs},
+        "approved_oracle_reproduction": {
+            "cases_compared": len(approved["cases"]),
+            "cases_matched": repro,
+            "cases_diff": diffs,
+            "all_match": not diffs,
+        },
         "logistics_cases_reproduced": cases,
         "monthly_chain_candidate": {
             "coverage_by_month": coverage,
@@ -524,26 +622,44 @@ def main() -> int:
             "m11_full_period_delivered": m11_full,
             "m11_top10_delivered_full_period": {
                 "rank_rule": "amount DESC, category ASC（确定性 tie-break；被测 SQL 仅 amount DESC，tie 顺序未冻结——契约待对齐项）",
-                "top10": [{"rank": i + 1, "category": c,
-                           "amount_display_2dp": v["amount_display_2dp"],
-                           "share_percent_4dp": v["share_percent_4dp"]}
-                          for i, (c, v) in enumerate(list(m11_full["categories"].items())[:10])]},
+                "top10": [
+                    {
+                        "rank": i + 1,
+                        "category": c,
+                        "amount_display_2dp": v["amount_display_2dp"],
+                        "share_percent_4dp": v["share_percent_4dp"],
+                    }
+                    for i, (c, v) in enumerate(list(m11_full["categories"].items())[:10])
+                ],
+            },
             "diagnostic_all_status_full_period": diagnostic_all_status,
             "untranslated_and_unknown": untranslated_and_unknown,
             "grain_three_denominators": grain,
             "late_rate_2017_11": late_rate_2017_11,
             "zero_month_fact_2016_11": {
                 "in_monthly_table": "2016-11" in monthly_table,
-                "orders": 0, "m16_bad_rate_high_precision": None,
-                "note": "2016-11 无 delivered 月行——缺月如实无行，不虚构样本"},
+                "orders": 0,
+                "m16_bad_rate_high_precision": None,
+                "note": "2016-11 无 delivered 月行——缺月如实无行，不虚构样本",
+            },
         },
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(result, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
-    print(json.dumps({"source9_ok": src_ok, "rows_ok": rows_ok,
-                      "approved_repro_all_match": not diffs, "approved_cases": len(approved["cases"]),
-                      "monthly_months": len(monthly_table),
-                      "out": str(OUT)}, ensure_ascii=False, indent=1))
+    print(
+        json.dumps(
+            {
+                "source9_ok": src_ok,
+                "rows_ok": rows_ok,
+                "approved_repro_all_match": not diffs,
+                "approved_cases": len(approved["cases"]),
+                "monthly_months": len(monthly_table),
+                "out": str(OUT),
+            },
+            ensure_ascii=False,
+            indent=1,
+        )
+    )
     return 0 if (src_ok and rows_ok and not diffs) else 2
 
 

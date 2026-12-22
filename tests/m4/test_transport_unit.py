@@ -1,5 +1,5 @@
-# -*- coding: utf-8 -*-
 """M4-04 传输适配器离线单元测试（无网络；策略/脱敏/语义分类）。"""
+
 from __future__ import annotations
 
 import sys

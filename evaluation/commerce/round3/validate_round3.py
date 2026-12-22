@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M5-07 round3 freeze 机械验证器（所有权：evaluation/commerce/round3/validate_round3.py，新文件）。
 
 检查（exit 0=全过）：
@@ -16,6 +15,7 @@ C. 反例（负面核验，不为数量做 tests）：
      review 当前件/current pointer 路径 = fail）；
    - 原已采用 grader_v3 判据源（grader.py/binding.json）字节与 adopted 记录一致（判据不改）。
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -28,12 +28,9 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 ADOPTED_SHA = "95688d5d259c70ca2bffa43148c1a256e4bfe4cbbd27bc354d4fc87a479672d5"
 FROZEN_INPUT_ASSERT = {
-    "evaluation/commerce/cases/acceptance/cases.json":
-        "343f3ecf0a8a8aec08401776d37f47adf8ca35cbda9776128283ceb86a7d10d5",
-    "evaluation/commerce/cases/oracle/results/m5_source_oracles.json":
-        "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
-    "evaluation/commerce/bindings/api_v1/binding.json":
-        "f95d89e2dac730f884c46bc9bb3db05b3501ca50c1f129f7111a105b65dcb729",
+    "evaluation/commerce/cases/acceptance/cases.json": "343f3ecf0a8a8aec08401776d37f47adf8ca35cbda9776128283ceb86a7d10d5",
+    "evaluation/commerce/cases/oracle/results/m5_source_oracles.json": "baa0a7fc890e2afc5b323a5a4de07bb240599c1cb5813abc5c75c296f1870d5a",
+    "evaluation/commerce/bindings/api_v1/binding.json": "f95d89e2dac730f884c46bc9bb3db05b3501ca50c1f129f7111a105b65dcb729",
 }
 RUNTIME_FILES = [
     "prompt/commerce/planner_system_v3.md",
@@ -53,8 +50,15 @@ REQUIRED_REFERENCES = [
     "Temp/m5_harness_v3_health_candidate/candidate_files/health_probe_v3.py",
     "output/commerce/formalrun40_v2/r2_20261206T010806Z/grader_verdicts.json",
 ]
-DYNAMIC_PATTERNS = ("HANDOFF", "M5_checklist", "m5_status", "leader_continuation",
-                     "M5-07_review.json", "current_pointer", "live_session")
+DYNAMIC_PATTERNS = (
+    "HANDOFF",
+    "M5_checklist",
+    "m5_status",
+    "leader_continuation",
+    "M5-07_review.json",
+    "current_pointer",
+    "live_session",
+)
 
 
 def sha_bytes(p: Path) -> dict:
@@ -79,8 +83,7 @@ def main() -> int:
     fm_path = HERE / "freeze_manifest.json"
     ck(fm_path.exists(), "freeze_manifest.json 不存在（先运行 freeze_manifest_gen.py）")
     if not fm_path.exists():
-        print(json.dumps({"ok": False, "checks": checks, "failures": failures},
-                          ensure_ascii=False, indent=1))
+        print(json.dumps({"ok": False, "checks": checks, "failures": failures}, ensure_ascii=False, indent=1))
         return 1
     fm = load(fm_path)
     self_sha = hashlib.sha256(fm_path.read_bytes()).hexdigest()
@@ -97,19 +100,16 @@ def main() -> int:
         for rel, spec in entries.items():
             adopted_specs[rel] = spec
     a_layer = fm["layers"].get("adopted_130_layer") or {}
-    ck(len(a_layer) == len(adopted_specs),
-        f"adopted 层 path 数不一致 r3={len(a_layer)} adopted={len(adopted_specs)}")
+    ck(len(a_layer) == len(adopted_specs), f"adopted 层 path 数不一致 r3={len(a_layer)} adopted={len(adopted_specs)}")
     for rel, spec in a_layer.items():
         p = REPO / rel
         want = adopted_specs.get(rel)
         ck(want is not None, f"adopted 层含 adopted manifest 之外 path: {rel}")
         if p.exists():
             g = sha_bytes(p)
-            ck(g["sha256"] == spec["sha256"] and g["bytes"] == spec["bytes"],
-                f"A 磁盘漂移 {rel}")
+            ck(g["sha256"] == spec["sha256"] and g["bytes"] == spec["bytes"], f"A 磁盘漂移 {rel}")
             if want:
-                ck(g["sha256"] == want["sha256"] and g["bytes"] == want["bytes"],
-                    f"A adopted 记录不一致 {rel}")
+                ck(g["sha256"] == want["sha256"] and g["bytes"] == want["bytes"], f"A adopted 记录不一致 {rel}")
         else:
             ck(False, f"A 缺文件 {rel}")
     for rel, want in FROZEN_INPUT_ASSERT.items():
@@ -117,15 +117,13 @@ def main() -> int:
         ck(p.exists() and sha_bytes(p)["sha256"] == want, f"冻结输入漂移 {rel}")
 
     # B. 其余层逐 path 实算
-    for layer in ("round3_new_layer", "round3_evidence_layer",
-                   "round3_authority_layer", "round2_baseline_layer"):
+    for layer in ("round3_new_layer", "round3_evidence_layer", "round3_authority_layer", "round2_baseline_layer"):
         for rel, spec in (fm["layers"].get(layer) or {}).items():
             p = REPO / rel
             ck(p.exists(), f"{layer} 缺文件 {rel}")
             if p.exists():
                 g = sha_bytes(p)
-                ck(g["sha256"] == spec["sha256"] and g["bytes"] == spec["bytes"],
-                    f"{layer} 漂移 {rel}")
+                ck(g["sha256"] == spec["sha256"] and g["bytes"] == spec["bytes"], f"{layer} 漂移 {rel}")
     for rel in REQUIRED_REFERENCES:
         found = any(rel in (fm["layers"].get(l) or {}) for l in fm["layers"])
         ck(found, f"必需引用不在任何层: {rel}")
@@ -133,28 +131,36 @@ def main() -> int:
     # C. 反例
     for rel in RUNTIME_FILES:
         text = (REPO / rel).read_text(encoding="utf-8")
-        code_lines = [ln for ln in text.splitlines()
-                       if not ln.strip().startswith(("#", ">", "|"))
-                       and "来源链" not in ln and "候选" not in ln[:12]
-                       and "SHA=" not in ln and "sha256" not in ln[:40]]
+        code_lines = [
+            ln
+            for ln in text.splitlines()
+            if not ln.strip().startswith(("#", ">", "|"))
+            and "来源链" not in ln
+            and "候选" not in ln[:12]
+            and "SHA=" not in ln
+            and "sha256" not in ln[:40]
+        ]
         joined = "\n".join(code_lines)
-        ck(not re.search(r"(from|import)\s+\S*Temp", joined),
-            f"C 运行时 Temp import: {rel}")
-        ck(not re.search(r"Path\((['\"])[^'\"]*Temp", joined),
-            f"C 运行时 Temp 路径解析: {rel}")
-        ck(not re.search(r"(cases/oracle|oracle/results|m5_source_oracles)", joined),
-            f"C 运行时 eval/oracle 读取: {rel}")
+        ck(not re.search(r"(from|import)\s+\S*Temp", joined), f"C 运行时 Temp import: {rel}")
+        ck(not re.search(r"Path\((['\"])[^'\"]*Temp", joined), f"C 运行时 Temp 路径解析: {rel}")
+        ck(
+            not re.search(r"(cases/oracle|oracle/results|m5_source_oracles)", joined),
+            f"C 运行时 eval/oracle 读取: {rel}",
+        )
         # 正式 runner 读取冻结 cases/api binding 属评估基础设施合法面（v2 同构）；
         # 其余生产运行时模块禁读 cases/acceptance
         if not rel.endswith("run_formal40_v3.py"):
-            ck(not re.search(r"cases/acceptance", joined),
-                f"C 运行时 cases 读取: {rel}")
+            ck(not re.search(r"cases/acceptance", joined), f"C 运行时 cases 读取: {rel}")
     grader = sha_bytes(REPO / "evaluation/commerce/grader_v3/grader.py")
     binding = sha_bytes(REPO / "evaluation/commerce/grader_v3/binding.json")
-    ck(grader["sha256"] == (adopted_specs.get("evaluation/commerce/grader_v3/grader.py") or {})
-        .get("sha256"), "C grader_v3 判据源漂移（判据不改）")
-    ck(binding["sha256"] == (adopted_specs.get("evaluation/commerce/grader_v3/binding.json") or {})
-        .get("sha256"), "C binding_v3 判据源漂移（判据不改）")
+    ck(
+        grader["sha256"] == (adopted_specs.get("evaluation/commerce/grader_v3/grader.py") or {}).get("sha256"),
+        "C grader_v3 判据源漂移（判据不改）",
+    )
+    ck(
+        binding["sha256"] == (adopted_specs.get("evaluation/commerce/grader_v3/binding.json") or {}).get("sha256"),
+        "C binding_v3 判据源漂移（判据不改）",
+    )
     for layer, entries in fm["layers"].items():
         for rel in entries:
             for pat in DYNAMIC_PATTERNS:

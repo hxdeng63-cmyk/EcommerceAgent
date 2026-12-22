@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """U1B 案例validator（v5-recovery，dev工具；root可原字节复制为
 evaluation/unified/validation/validate_cases.py——脚本相对深度保持REPO计算：dev与
 validation同在仓库根下第三层，REPO解析不变）。
@@ -20,6 +19,7 @@ validation同在仓库根下第三层，REPO解析不变）。
 
 退出码：0=全部通过；1=存在ERROR；2=FATAL（环境/映射违规）。
 """
+
 import argparse
 import hashlib
 import json
@@ -39,10 +39,9 @@ _ap.add_argument("--result-out")
 _args, _ = _ap.parse_known_args()
 
 # 仅这两个本批新契约源允许冻结规范快照映射；旧保护源一律原路径/原SHA真核
-ALLOWED_SNAPSHOT_SOURCES = {"agent/unified/contract.py",
-                            "agent/unified/contract_legacy_compat.py"}
-SOURCE_MAP = {}          # orig_path -> snapshot绝对路径（realpath）
-FROZEN_SHAS = {}         # orig_path -> 冻结绑定SHA（manifest source_resolution_map提供时）
+ALLOWED_SNAPSHOT_SOURCES = {"agent/unified/contract.py", "agent/unified/contract_legacy_compat.py"}
+SOURCE_MAP = {}  # orig_path -> snapshot绝对路径（realpath）
+FROZEN_SHAS = {}  # orig_path -> 冻结绑定SHA（manifest source_resolution_map提供时）
 CASE_ROOT = None
 MANIFEST_PATH = None
 RESULT_OUT = os.path.abspath(_args.result_out) if _args.result_out else None
@@ -65,23 +64,22 @@ if _args.case_root or _args.source_map:
             sm_doc = json.load(f)
     except Exception as e:  # noqa: BLE001
         fatal("source_map读取失败: %s" % e)
-    if not isinstance(sm_doc, dict) or \
-            not isinstance(sm_doc.get("source_resolution_map"), dict) or \
-            not sm_doc["source_resolution_map"]:
+    if (
+        not isinstance(sm_doc, dict)
+        or not isinstance(sm_doc.get("source_resolution_map"), dict)
+        or not sm_doc["source_resolution_map"]
+    ):
         fatal("source_map缺映射键（source_resolution_map缺失/为空）")
     sm = sm_doc["source_resolution_map"]
     # 恰两条合格映射：越权映射 / 缺映射键 一律FATAL 2（先判越权保留旧控制语义）
     overscope = set(sm.keys()) - ALLOWED_SNAPSHOT_SOURCES
     missing = ALLOWED_SNAPSHOT_SOURCES - set(sm.keys())
     if overscope:
-        fatal("source_map越权映射（仅新契约源可映射，保护源必须原路径真核）: %s"
-              % sorted(overscope))
+        fatal("source_map越权映射（仅新契约源可映射，保护源必须原路径真核）: %s" % sorted(overscope))
     if missing:
-        fatal("source_map缺合格映射键（冻结模式须包含全部两条新契约源映射）: %s"
-              % sorted(missing))
+        fatal("source_map缺合格映射键（冻结模式须包含全部两条新契约源映射）: %s" % sorted(missing))
     if overscope:
-        fatal("source_map越权映射（仅新契约源可映射，保护源必须原路径真核）: %s"
-              % sorted(overscope))
+        fatal("source_map越权映射（仅新契约源可映射，保护源必须原路径真核）: %s" % sorted(overscope))
     for orig, entry in sm.items():
         rel = entry if isinstance(entry, str) else (entry or {}).get("snapshot")
         if not isinstance(rel, str) or not rel:
@@ -97,8 +95,10 @@ if _args.case_root or _args.source_map:
             FROZEN_SHAS[orig] = entry["frozen_sha256"]
     if set(SOURCE_MAP.keys()) != ALLOWED_SNAPSHOT_SOURCES:
         fatal("source_map映射集合!=恰两条合格映射: %s" % sorted(SOURCE_MAP.keys()))
-    RESOLVER_MODE = ("frozen_spec(case_root=%s, mapped=%s)" % (
-        os.path.relpath(CASE_ROOT, REPO), sorted(SOURCE_MAP.keys())))
+    RESOLVER_MODE = "frozen_spec(case_root=%s, mapped=%s)" % (
+        os.path.relpath(CASE_ROOT, REPO),
+        sorted(SOURCE_MAP.keys()),
+    )
 
 
 def open_frozen_bytes(path):
@@ -121,8 +121,14 @@ def load_from_root(rel):
         return json.load(f)
 
 
-results = {"record_type": "U1B validator运行记录", "validator_version": VALIDATOR_VERSION,
-           "errors": [], "warnings": [], "checks": [], "resolver_mode": None}
+results = {
+    "record_type": "U1B validator运行记录",
+    "validator_version": VALIDATOR_VERSION,
+    "errors": [],
+    "warnings": [],
+    "checks": [],
+    "resolver_mode": None,
+}
 
 
 def err(cid, msg):
@@ -153,8 +159,9 @@ def sha256_file(p):
 
 
 def chash(o):
-    return hashlib.sha256(json.dumps(o, sort_keys=True, ensure_ascii=False,
-                                     separators=(",", ":")).encode("utf-8")).hexdigest()
+    return hashlib.sha256(
+        json.dumps(o, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
 
 
 # 1) 载入（v5：全部候选输入由case-root决定；REPO仅未映射旧源）
@@ -165,7 +172,7 @@ try:
     sem_doc = load_from_root(os.path.join("oracle", "semantic_status_mapping.json"))
     bind_doc = load_from_root(os.path.join("oracle", "oracle_bindings.json"))
     if CASE_ROOT and sm_doc.get("cases_sha256"):
-        manifest = sm_doc            # --source-map文件本身即manifest（root正式布局）
+        manifest = sm_doc  # --source-map文件本身即manifest（root正式布局）
         MANIFEST_PATH = os.path.abspath(_args.source_map)
     elif CASE_ROOT:
         for cand in ("manifest_draft.json", "freeze_manifest.json"):
@@ -189,9 +196,11 @@ cases = cases_doc["cases"]
 SEM_MAPPING = sem_doc
 SEM_MAP_ABSTRACTS = {m["abstract"] for m in SEM_MAPPING["status_mappings"]}
 _sc = SEM_MAPPING["source_contracts"]
-for _k, _rel in (("contract_py", "agent/unified/contract.py"),
-                 ("contract_legacy_compat_py", "agent/unified/contract_legacy_compat.py"),
-                 ("planner_anchor_evidence", "agent/commerce/planner.py")):
+for _k, _rel in (
+    ("contract_py", "agent/unified/contract.py"),
+    ("contract_legacy_compat_py", "agent/unified/contract_legacy_compat.py"),
+    ("planner_anchor_evidence", "agent/commerce/planner.py"),
+):
     try:
         _h = hashlib.sha256(open_frozen_bytes(_rel)).hexdigest()
     except OSError:
@@ -232,14 +241,32 @@ if len(cases) != 48:
 grp = {}
 for c in cases:
     grp[c["group"]] = grp.get(c["group"], 0) + 1
-if grp != {"routing": 12, "multi_turn": 12, "cross_capability_evidence": 8,
-           "fault_lifecycle": 8, "compatibility_isolation": 8}:
+if grp != {
+    "routing": 12,
+    "multi_turn": 12,
+    "cross_capability_evidence": 8,
+    "fault_lifecycle": 8,
+    "compatibility_isolation": 8,
+}:
     err("STRUCT", "group counts wrong: %s" % grp)
 else:
     ok("groups", json.dumps(grp, ensure_ascii=False))
-REQ_FIELDS = ["case_id", "group", "class", "title", "capability_tags",
-              "conversation_policy", "precondition", "turns", "expected", "oracle",
-              "scoring", "boundary", "stage_binding", "measurement_plan"]
+REQ_FIELDS = [
+    "case_id",
+    "group",
+    "class",
+    "title",
+    "capability_tags",
+    "conversation_policy",
+    "precondition",
+    "turns",
+    "expected",
+    "oracle",
+    "scoring",
+    "boundary",
+    "stage_binding",
+    "measurement_plan",
+]
 if sorted(schema_doc.get("case_required_fields") or []) != sorted(REQ_FIELDS):
     err("SCHEMA", "case_schema.json case_required_fields != validator required set")
 ids = set()
@@ -257,7 +284,10 @@ for c in cases:
         if c["boundary"].get("mode") != "real" or c["boundary"].get("fixture_allowed") is not False:
             err(cid, "normal case must be mode=real, fixture_allowed=false")
         if c["boundary"].get("must_true_pass") and c["group"] not in (
-                "routing", "multi_turn", "cross_capability_evidence"):
+            "routing",
+            "multi_turn",
+            "cross_capability_evidence",
+        ):
             err(cid, "must_true_pass outside normal groups")
     else:
         mode = c["boundary"].get("mode")
@@ -280,11 +310,9 @@ for c in cases:
                 err(cid, "code_symbol ref must not claim JSON pointer")
         else:
             if str(r.get("path", "")).endswith(".py"):
-                err(cid, "python source ref must use code_symbol (not JSON pointer): %s"
-                    % r.get("path"))
+                err(cid, "python source ref must use code_symbol (not JSON pointer): %s" % r.get("path"))
             if r.get("match") not in ("exact", "subset", "substring"):
-                err(cid, "json_pointer ref missing explicit match_mode: %s" %
-                    r.get("pointer"))
+                err(cid, "json_pointer ref missing explicit match_mode: %s" % r.get("pointer"))
 ok("per-case fields", "required fields/class/boundary/scoring checked")
 
 # 3) 硬通过项覆盖
@@ -316,16 +344,16 @@ if ci06:
     if checks.get("t7") and "may_release=False" not in checks["t7"]:
         err("CI-06", "t7 rule must encode runner-not-exited refusal")
     fails = " ".join(ci06["scoring"].get("fail_if") or [])
-    if "仍占用全局容量2" not in fails or "未退出被提前释放" not in fails or \
-            "手填True" not in fails:
+    if "仍占用全局容量2" not in fails or "未退出被提前释放" not in fails or "手填True" not in fails:
         err("CI-06", "fail_if must encode settled-leak/early-release/no-hand-filled-True")
     fm = ci06["boundary"].get("fixture_mechanism") or ""
-    if "真实冻结Worker" not in fm or "禁止手填True" not in fm or \
-            "U1-01/U1-03" not in fm:
-        err("CI-06", "fixture_mechanism must mark real Worker layer + no hand-filled True "
-                     "+ real Dispatcher E2E deferred to U1-01/U1-03")
-    syms = {r.get("symbol") for r in ci06["oracle"].get("refs", [])
-            if r.get("path") == "agent/unified/contract.py"}
+    if "真实冻结Worker" not in fm or "禁止手填True" not in fm or "U1-01/U1-03" not in fm:
+        err(
+            "CI-06",
+            "fixture_mechanism must mark real Worker layer + no hand-filled True "
+            "+ real Dispatcher E2E deferred to U1-01/U1-03",
+        )
+    syms = {r.get("symbol") for r in ci06["oracle"].get("refs", []) if r.get("path") == "agent/unified/contract.py"}
     if not {"EXECUTION_SETTLED", "TurnFifoRule"}.issubset(syms):
         err("CI-06", "oracle refs missing EXECUTION_SETTLED/TurnFifoRule code symbols")
     ok("CI-06 rev2 controls", "已收口澄清不占死容量2/未退出拒释放/fixture层标注")
@@ -342,22 +370,25 @@ if fl05:
         err("FL-05", "ledger check must encode bucket+total ledger and zero side effects")
     ok("FL-05 rev2 buckets", "预算故障前置符合角色桶约束")
 crb = SEM_MAPPING.get("chat_role_budget_mapping") or {}
-if crb.get("chat_total_per_turn") != 12 or crb.get("tool_total_per_turn") != 12 or \
-        (crb.get("role_buckets") or {}).get("supervisor") != 4 or \
-        (crb.get("role_buckets") or {}).get("business_knowledge") != 2 or \
-        (crb.get("role_buckets") or {}).get("web_research") != 2 or \
-        "commerce_analysis:<child_task_id>" not in \
-        str((crb.get("role_buckets") or {}).get("commerce_analysis")) or \
-        (crb.get("capability_submit_budget_per_turn") or {}) != \
-        {"commerce_analysis": 2, "business_knowledge": 1, "web_research": 1}:
-    err("SEMMAP", "chat_role_budget_mapping != contract rev2 constants "
-                  "(4/2/2/per-child2+total12; submit 2/1/1)")
+if (
+    crb.get("chat_total_per_turn") != 12
+    or crb.get("tool_total_per_turn") != 12
+    or (crb.get("role_buckets") or {}).get("supervisor") != 4
+    or (crb.get("role_buckets") or {}).get("business_knowledge") != 2
+    or (crb.get("role_buckets") or {}).get("web_research") != 2
+    or "commerce_analysis:<child_task_id>" not in str((crb.get("role_buckets") or {}).get("commerce_analysis"))
+    or (crb.get("capability_submit_budget_per_turn") or {})
+    != {"commerce_analysis": 2, "business_knowledge": 1, "web_research": 1}
+):
+    err("SEMMAP", "chat_role_budget_mapping != contract rev2 constants (4/2/2/per-child2+total12; submit 2/1/1)")
 else:
     ok("semantic mapping rev2", "EXECUTION_SETTLED/TurnFifoRule/ChatRoleBudget语义已入映射")
 pdl = SEM_MAPPING.get("predicate_dto_legend") or {}
-if "EXECUTION_SETTLED" not in (pdl.get("TaskState") or "") or \
-        "EXECUTION_SETTLED" not in (pdl.get("PermitReleaseRule") or "") or \
-        "TurnFifoRule" not in pdl:
+if (
+    "EXECUTION_SETTLED" not in (pdl.get("TaskState") or "")
+    or "EXECUTION_SETTLED" not in (pdl.get("PermitReleaseRule") or "")
+    or "TurnFifoRule" not in pdl
+):
     err("SEMMAP", "predicate legend missing rev2 settled/FIFO semantics")
 
 # 4) oracle refs 逐条解析+SHA核对
@@ -414,15 +445,14 @@ for c in cases:
                         err(cid, "subset mismatch @%s key=%s" % (r["pointer"], k))
             continue
         if isinstance(r["expect_value"], (dict, list)) or isinstance(val, (dict, list)):
-            if json.dumps(val, sort_keys=True, ensure_ascii=False,
-                          separators=(",", ":")) != json.dumps(
-                    r["expect_value"], sort_keys=True, ensure_ascii=False,
-                    separators=(",", ":")):
+            if json.dumps(val, sort_keys=True, ensure_ascii=False, separators=(",", ":")) != json.dumps(
+                r["expect_value"], sort_keys=True, ensure_ascii=False, separators=(",", ":")
+            ):
                 err(cid, "pointer value mismatch @%s" % r["pointer"])
         elif val != r["expect_value"]:
             err(cid, "pointer value mismatch @%s (actual=%r)" % (r["pointer"], val))
     # kb_entry content_sha 核对
-    for cb in (c["expected"].get("citation_bindings") or []):
+    for cb in c["expected"].get("citation_bindings") or []:
         ke = cb.get("kb_entry")
         if ke:
             if KBM is None:
@@ -430,7 +460,7 @@ for c in cases:
             e = resolve_pointer(KBM, ke["pointer"])
             if e.get("entry_id") != ke["entry_id"] or e.get("content_sha256") != ke["content_sha256"]:
                 err(cid, "kb_entry mismatch: %s" % ke["entry_id"])
-    for av in (c["expected"].get("anti_values") or []):
+    for av in c["expected"].get("anti_values") or []:
         if "path" in av:
             p = os.path.join(REPO, av["path"])
             if sha256_file(p) != av.get("sha256"):
@@ -444,7 +474,7 @@ for c in cases:
             if str(val) != str(av["value"]):
                 err(cid, "anti_value mismatch @%s" % av["pointer"])
     # FactRef source_ref 一致性
-    for fb in (c["expected"].get("fact_bindings") or []):
+    for fb in c["expected"].get("fact_bindings") or []:
         sr = fb.get("source_ref") or {}
         for k in ("path", "sha256", "pointer", "expect_value"):
             if k not in sr:
@@ -458,17 +488,14 @@ for c in cases:
                 try:
                     reg = json.load(open(bp, encoding="utf-8"))
                     entry = resolve_pointer(reg, basis.get("entry_pointer", ""))
-                    if entry.get("metric_id") != basis.get("registry_metric_id") or \
-                            entry.get("unit") != fb.get("unit"):
-                        err(cid, "FactRef metric_id/unit not registry-exact: %s" %
-                            fb.get("metric_id"))
+                    if entry.get("metric_id") != basis.get("registry_metric_id") or entry.get("unit") != fb.get("unit"):
+                        err(cid, "FactRef metric_id/unit not registry-exact: %s" % fb.get("metric_id"))
                 except Exception as e:  # noqa: BLE001
                     err(cid, "basis resolve fail: %s" % e)
         elif basis.get("basis_type") == "kb_record":
-            if not str(sr.get("path", "")).startswith(("knowledge/staging",
-                                                       "knowledge/generated")):
+            if not str(sr.get("path", "")).startswith(("knowledge/staging", "knowledge/generated")):
                 err(cid, "kb_record basis source_ref not a KB record: %s" % sr.get("path"))
-    for st in (c["expected"].get("status") or []):
+    for st in c["expected"].get("status") or []:
         if st not in SEM_MAP_ABSTRACTS:
             err(cid, "status token not in semantic mapping: %s" % st)
     if cid == "U1B-CE-04":
@@ -495,14 +522,13 @@ for c in cases:
         if "运行期依据搜索结果要求修改本例判据" not in fails:
             err(cid, "CE07 fail_if must encode no-runtime-revision rule")
         oss = c["expected"].get("old_snapshot_status") or {}
-        if oss.get("status") != "unverified_excluded" or                 "过去背景" not in (oss.get("meaning") or ""):
+        if oss.get("status") != "unverified_excluded" or "过去背景" not in (oss.get("meaning") or ""):
             err(cid, "CE07 old_snapshot_status must stay past-background unverified_excluded")
     if cid == "U1B-CI-07":
         want = SEM_MAPPING["legacy_api_mapping"]["post_api_task_response_fields"]
         if sorted(c["expected"].get("legacy_response_fields") or []) != sorted(want):
             err(cid, "CI-07 legacy response fields != contract legacy fields")
-        bound = [r for r in c["oracle"].get("refs", [])
-                 if r.get("path") == "agent/unified/contract.py"]
+        bound = [r for r in c["oracle"].get("refs", []) if r.get("path") == "agent/unified/contract.py"]
         if bound and bound[0].get("sha256") != _sc["contract_py"]["sha256"]:
             err(cid, "CI-07 contract binding sha != semantic mapping source sha")
 ok("oracle refs", "all pointers resolved & SHAs matched (errors listed if any)")
@@ -513,23 +539,25 @@ if set(brefs.keys()) != ids:
     err("BINDINGS", "oracle_bindings case-id set != cases.json ids")
 else:
     if ci06 is not None:
-        syms = {r.get("symbol") for r in (brefs["U1B-CI-06"].get("refs") or [])
-                if r.get("path") == "agent/unified/contract.py"}
+        syms = {
+            r.get("symbol")
+            for r in (brefs["U1B-CI-06"].get("refs") or [])
+            if r.get("path") == "agent/unified/contract.py"
+        }
         if not {"EXECUTION_SETTLED", "TurnFifoRule"}.issubset(syms):
             err("BINDINGS", "CI-06 mirror missing settled/FIFO symbols")
-    if fl05 is not None and (brefs["U1B-FL-05"].get("note") or "") != \
-            (fl05["oracle"].get("note") or ""):
+    if fl05 is not None and (brefs["U1B-FL-05"].get("note") or "") != (fl05["oracle"].get("note") or ""):
         err("BINDINGS", "FL-05 mirror note != cases.json note")
     b7 = brefs.get("U1B-CI-07") or {}
-    b7bound = [r for r in (b7.get("refs") or [])
-               if r.get("path") == "agent/unified/contract.py"]
+    b7bound = [r for r in (b7.get("refs") or []) if r.get("path") == "agent/unified/contract.py"]
     if b7bound and b7bound[0].get("sha256") != _sc["contract_py"]["sha256"]:
         err("BINDINGS", "CI-07 mirror contract sha != semantic mapping source sha")
     ok("oracle bindings mirror", "48 case ids; CI-06/FL-05/CI-07 mirror consistent")
 
 # 5) 数值内部一致性（独立从oracle文件推导，验证锚点自身可信）
-SRC = json.load(open(os.path.join(REPO, "evaluation/commerce/cases/oracle/results/"
-                                  "m5_source_oracles.json"), encoding="utf-8"))
+SRC = json.load(
+    open(os.path.join(REPO, "evaluation/commerce/cases/oracle/results/m5_source_oracles.json"), encoding="utf-8")
+)
 mc = SRC["monthly_chain_candidate"]
 t = mc["monthly_table"]["2018-06"]
 m01 = Decimal(t["m01_monthly_revenue_unrounded"])
@@ -544,11 +572,10 @@ if s != tot or tot != m01:
     err("ANCHOR", "m11 monthly sum/total/cross inconsistent: %s %s %s" % (s, tot, m01))
 if mc["m11_monthly"]["2018-06"]["shares_sum_equals_total"] is not True:
     err("ANCHOR", "shares_sum flag")
-c08 = json.load(open(os.path.join(REPO, "docs/implementation/runtime/M4_independent_oracles/"
-                                  "oracles.json"), encoding="utf-8"))["cases"][
-    "C08_multicategory_set_dedup"]
-if c08["watches_gifts_orders"] + c08["health_beauty_orders"] - c08["orders_in_both"] != \
-        c08["union_dedup_orders"]:
+c08 = json.load(
+    open(os.path.join(REPO, "docs/implementation/runtime/M4_independent_oracles/oracles.json"), encoding="utf-8")
+)["cases"]["C08_multicategory_set_dedup"]
+if c08["watches_gifts_orders"] + c08["health_beauty_orders"] - c08["orders_in_both"] != c08["union_dedup_orders"]:
     err("ANCHOR", "C08 arithmetic")
 ok("anchor self-consistency", "m04=m01/m02; m11 sum=total=m01; C08 union arithmetic")
 
@@ -561,7 +588,7 @@ else:
     ok("manifest per-case hash", "48/48 canonical hashes match")
 for name, finfo in manifest["files"].items():
     if CASE_ROOT:
-        p = os.path.join(CASE_ROOT, name)   # 冻结模式：files相对case_root逐字节核
+        p = os.path.join(CASE_ROOT, name)  # 冻结模式：files相对case_root逐字节核
     else:
         p = os.path.join(REPO, finfo["path"])
     if finfo["sha256"] and (not os.path.isfile(p) or sha256_file(p) != finfo["sha256"]):
@@ -587,19 +614,24 @@ ok("source_hashes", "%d files verified" % len(src_hashes["files"]))
 results["resolver_mode"] = RESOLVER_MODE
 results["input_root"] = CASE_ROOT if CASE_ROOT else OUT
 if SOURCE_MAP:
-    results["resolver_note"] = ("映射内源=case_root不可变快照（字节==冻结绑定SHA）；"
-                                "映射外源=仓库原路径原SHA真核；原path仍为规范来源记录；"
-                                "current_runtime_source_sha属运行证据字段，不冒充冻结字节")
-results["summary"] = {"cases": len(cases), "groups": grp,
-                      "must_true_pass": sorted(must),
-                      "error_count": len(results["errors"])}
+    results["resolver_note"] = (
+        "映射内源=case_root不可变快照（字节==冻结绑定SHA）；"
+        "映射外源=仓库原路径原SHA真核；原path仍为规范来源记录；"
+        "current_runtime_source_sha属运行证据字段，不冒充冻结字节"
+    )
+results["summary"] = {
+    "cases": len(cases),
+    "groups": grp,
+    "must_true_pass": sorted(must),
+    "error_count": len(results["errors"]),
+}
 
 # FactRef source_ref=KBM指针 例（CE-06 counts）: 指针/counts 是 dict，已由第4步 deep 比对覆盖
 out_json = json.dumps(results, ensure_ascii=False, indent=1)
 if RESULT_OUT:
     parent = os.path.dirname(RESULT_OUT)
     if parent:
-        os.makedirs(parent, exist_ok=True)   # 仅为显式result-out路径创建父目录
+        os.makedirs(parent, exist_ok=True)  # 仅为显式result-out路径创建父目录
     with open(RESULT_OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write(out_json + "\n")
     print("result written:", RESULT_OUT)

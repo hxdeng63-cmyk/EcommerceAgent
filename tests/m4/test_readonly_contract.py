@@ -1,6 +1,5 @@
-# -*- coding: utf-8 -*-
 """M4-02 离线回归：契约加载/绑定（无 DB）。运行：.venv python -m unittest tests.m4.test_readonly_contract"""
-import hashlib
+
 import json
 import sys
 import unittest
@@ -9,9 +8,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "services"))
 
-from doris_client import ClientRefused  # noqa: E402
-from m4_doris_client import (M4_CONTRACT, BASE_CONTRACT, M4_VIEWS,  # noqa: E402
-                             _sha_file)
+from m4_doris_client import BASE_CONTRACT, M4_CONTRACT, M4_VIEWS, _sha_file  # noqa: E402
 
 
 class TestM4Contract(unittest.TestCase):
@@ -23,11 +20,9 @@ class TestM4Contract(unittest.TestCase):
     def test_02_base_hash_binding_unchanged(self):
         c = json.loads(M4_CONTRACT.read_text(encoding="utf-8"))
         actual_base = _sha_file(BASE_CONTRACT)
-        self.assertEqual(c["base_contract"]["sha256"], actual_base,
-                         "契约引用的 base sha 与磁盘 base 不符")
+        self.assertEqual(c["base_contract"]["sha256"], actual_base, "契约引用的 base sha 与磁盘 base 不符")
         # base 文件本身仍是 D6/D7 绑定的 hash（保护基线）
-        self.assertEqual(actual_base,
-                          "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4")
+        self.assertEqual(actual_base, "e869e9d567ffe377fe5761fb99e9d7f60fbbf0d2a977713741585caec32b96a4")
 
     def test_03_m16_contract_fields(self):
         c = json.loads(M4_CONTRACT.read_text(encoding="utf-8"))

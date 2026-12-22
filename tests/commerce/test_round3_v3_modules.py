@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """commerce_planner_policy_v3 / production_v3 / harness_v3 单测（所有权：tests/commerce/test_round3_v3_modules.py，新文件）。
 
 覆盖：policy v3 注册自检（表==实际映射；哨兵规则文本 failclosed；漂移注入恢复）；
@@ -6,6 +5,7 @@ production_v3 最小组合（planner 透传 + cohort_fns_v2 函数对象同一�
 finalize_shared_evidence 单一填充路径（fault 记录填充、F-08 probe 键不覆盖、None 保留）；
 health probe derive_checks 用候选真实 health_pre/post 证据离线回放（真布尔重现，零新采样）。
 """
+
 from __future__ import annotations
 
 import sys
@@ -13,17 +13,21 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-for p in (str(REPO), str(REPO / "services"), str(REPO / "evaluation/commerce/harness_v3"),
-           str(REPO / "evaluation/commerce/harness_v2")):
+for p in (
+    str(REPO),
+    str(REPO / "services"),
+    str(REPO / "evaluation/commerce/harness_v3"),
+    str(REPO / "evaluation/commerce/harness_v2"),
+):
     if p not in sys.path:
         sys.path.insert(0, p)
 
 import commerce_contracts as cc  # noqa: E402
-from commerce_contracts import CommerceRefused  # noqa: E402
+import commerce_fault_harness_v3 as fh3  # noqa: E402
 import commerce_planner_policy_v3 as pol3  # noqa: E402
 import commerce_production_v3 as prod3  # noqa: E402
 import commerce_report_surface_v2 as s2  # noqa: E402
-import commerce_fault_harness_v3 as fh3  # noqa: E402
+from commerce_contracts import CommerceRefused  # noqa: E402
 
 
 class TestPolicyV3(unittest.TestCase):
@@ -48,6 +52,7 @@ class TestPolicyV3(unittest.TestCase):
     def test_build_v3_planner_offline(self):
         planner = pol3.build_v3_planner()
         from agent.commerce.planner import CommercePlanner
+
         self.assertIsInstance(planner, CommercePlanner)
         self.assertEqual(planner.prompt_path, pol3.PROMPT_V3_PATH)
         self.assertEqual(planner.prompt_template.count("{capability_context}"), 1)
@@ -63,6 +68,7 @@ class TestPolicyV3(unittest.TestCase):
 class TestProductionV3(unittest.TestCase):
     def test_minimal_composition(self):
         from commerce_worker import CommerceWorker
+
         seen = {}
 
         def fake_default_runner(question_raw, task_id, **kw):
@@ -93,30 +99,34 @@ class TestProductionV3(unittest.TestCase):
 
 class TestHarnessV3Finalize(unittest.TestCase):
     def test_finalize_fills_fault_records_and_preserves_f08_probe_keys(self):
-        run = {"shared_evidence_before": {"a": "1" * 64},
-                "shared_evidence_after": {"a": "1" * 64},
-                "harness": {
-                    "ACC-F-01": {"observation": {"injection_isolation":
-                                                      {"shared_unchanged": None}}},
-                    "ACC-F-08": {"checks": {"shared_stack_untouched": True,
-                                              "shared_pointer_unchanged": True}}},
-                "cases": {}}
+        run = {
+            "shared_evidence_before": {"a": "1" * 64},
+            "shared_evidence_after": {"a": "1" * 64},
+            "harness": {
+                "ACC-F-01": {"observation": {"injection_isolation": {"shared_unchanged": None}}},
+                "ACC-F-08": {"checks": {"shared_stack_untouched": True, "shared_pointer_unchanged": True}},
+            },
+            "cases": {},
+        }
         out = fh3.finalize_shared_evidence(run)
         self.assertTrue(out["shared_unchanged"])
-        self.assertTrue(out["harness"]["ACC-F-01"]["observation"]["injection_isolation"]
-                         ["shared_unchanged"])
+        self.assertTrue(out["harness"]["ACC-F-01"]["observation"]["injection_isolation"]["shared_unchanged"])
         # F-08 probe 推导键不被覆盖/不手填
         self.assertTrue(out["harness"]["ACC-F-08"]["checks"]["shared_stack_untouched"])
 
     def test_finalize_keeps_unknown_none(self):
-        run = {"shared_evidence_before": {}, "shared_evidence_after": {},
-                "harness": {"ACC-F-08": {"checks": {"shared_stack_untouched": None}}}}
+        run = {
+            "shared_evidence_before": {},
+            "shared_evidence_after": {},
+            "harness": {"ACC-F-08": {"checks": {"shared_stack_untouched": None}}},
+        }
         out = fh3.finalize_shared_evidence(run)
         self.assertFalse(out["shared_unchanged"])
         self.assertIsNone(out["harness"]["ACC-F-08"]["checks"]["shared_stack_untouched"])
 
     def test_reexports_are_v2_originals(self):
         import commerce_fault_harness_v2 as fh2
+
         self.assertIs(fh3.run_fault_case_v2, fh2.run_fault_case_v2)
         self.assertIs(fh3.run_f07_case_v2, fh2.run_f07_case_v2)
         self.assertIs(fh3.prepare_copies, fh2.prepare_copies)
@@ -127,8 +137,7 @@ class TestHealthProbeDeriveReplay(unittest.TestCase):
     """用候选 CLOSED2 的真实 health_pre/post 证据离线回放 derive_checks（零新采样）。"""
 
     def test_replay_candidate_evidence(self):
-        ev = (Path(REPO) / "Temp/m5_harness_v3_health_candidate/evidence/"
-               "h3c1_20261206T012958Z/health")
+        ev = Path(REPO) / "Temp/m5_harness_v3_health_candidate/evidence/h3c1_20261206T012958Z/health"
         pre = json_load(ev / "health_pre.json")
         post = json_load(ev / "health_post.json")
         derived = hp_derive(pre, post)
@@ -141,11 +150,13 @@ class TestHealthProbeDeriveReplay(unittest.TestCase):
 
 def json_load(p: Path) -> dict:
     import json
+
     return json.loads(p.read_text(encoding="utf-8"))
 
 
 def hp_derive(pre: dict, post: dict) -> dict:
     import health_probe_v3 as hp3
+
     return hp3.derive_checks(pre, post)
 
 

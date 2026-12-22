@@ -1,13 +1,11 @@
-# -*- coding: utf-8 -*-
 """DV-02 受控测试（无 Doris 写入；真实 Doris 仅在显式集成标记下只读）。
 
 覆盖：受保护目标拒绝、缺键/假目标/输入漂移、dv12 前缀碰撞、失败重入、NULL-last 与稳定 tie-break、
 identity 键集 17⊃12、九源精确全量、实现清单实算 SHA、候选视图渲染落候选库且保留主库元数据表引用。
 """
+
 from __future__ import annotations
 
-import dataclasses
-import hashlib
 import json
 import sys
 import tempfile
@@ -20,12 +18,12 @@ for _p in (str(REPO / "etl"), str(REPO / "etl/dwd_rep_d04"), str(REPO / "service
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import identity_d06 as I  # noqa: E402
 import dwd_rep_d04.identity_ext as X  # noqa: E402
 import dwd_rep_d04.load_ext as LE  # noqa: E402
 import dwd_rep_d04.verify_manifest_ext as V  # noqa: E402
-import transform_dwd_rep_d04 as T  # noqa: E402
+import identity_d06 as I  # noqa: E402
 import install_m4_views_cand as IV  # noqa: E402
+import transform_dwd_rep_d04 as T  # noqa: E402
 
 ACTIVE_DV = "b1bc516f5a49736daabc4b3da6393d178c6fdd0e95be7d7ee1ae9a1606b8aa37"
 ACTIVE_DB = "commerce_dw_cand_gb1bc516f5a49_r01"
@@ -35,20 +33,41 @@ def _good_manifest(tmp: Path, dv: str, det: dict, gen: str = "primary") -> Path:
     """按 load_ext S10 的真实产物形态构造一份完整合法 manifest（受控夹具；events 全 ok）。"""
     db = I.derive_generation_db(dv, gen)
     import d06_load_doris as L
+
     tables = {}
     for t, (fname, cols) in L.TABLES.items():
         p = REPO / "big_data" / fname
         h = X._sha_file(p)
         with open(p, encoding="utf-8-sig", newline="") as f:
             import csv
+
             n = sum(1 for _ in csv.reader(f)) - 1
-        tables[t] = {"source_file": f"big_data/{fname}", "source_file_sha256": h, "source_logical_rows": n,
-                     "chunks": [{"chunk_index": 0, "label": f"b_x_{t}_000", "rows_converted": n,
-                                 "chunk_sha256": "0" * 64, "response": {"Status": "Success", "NumberLoadedRows": n}}]}
-    m = {"batch_id": "b_test", "run_id": "run_test", "db": db, "data_version": dv, "physical_generation_id": gen,
-         "identity_inputs": det["inputs"], "implementation_inputs": X.implementation_actual_sha(),
-         "tables": tables, "events": [{"table": t, "chunk": 0, "status": "Success", "ok": True} for t in tables],
-         "interrupted": None}
+        tables[t] = {
+            "source_file": f"big_data/{fname}",
+            "source_file_sha256": h,
+            "source_logical_rows": n,
+            "chunks": [
+                {
+                    "chunk_index": 0,
+                    "label": f"b_x_{t}_000",
+                    "rows_converted": n,
+                    "chunk_sha256": "0" * 64,
+                    "response": {"Status": "Success", "NumberLoadedRows": n},
+                }
+            ],
+        }
+    m = {
+        "batch_id": "b_test",
+        "run_id": "run_test",
+        "db": db,
+        "data_version": dv,
+        "physical_generation_id": gen,
+        "identity_inputs": det["inputs"],
+        "implementation_inputs": X.implementation_actual_sha(),
+        "tables": tables,
+        "events": [{"table": t, "chunk": 0, "status": "Success", "ok": True} for t in tables],
+        "interrupted": None,
+    }
     p = tmp / "manifest.json"
     p.write_text(json.dumps(m, ensure_ascii=False), encoding="utf-8")
     return p
@@ -66,9 +85,11 @@ class TestIdentityExt(unittest.TestCase):
         for k in old:
             self.assertIn(k, self.det["inputs"])
             if old[k] is not None:
-                self.assertEqual(self.det["inputs"][k], old[k])       # 继承键逐字相等
-        self.assertEqual(self.det["inputs"]["raw_snapshot_hash"],
-                         I.compute_data_version(REPO, I.precheck_sources(REPO))[1]["inputs"]["raw_snapshot_hash"])
+                self.assertEqual(self.det["inputs"][k], old[k])  # 继承键逐字相等
+        self.assertEqual(
+            self.det["inputs"]["raw_snapshot_hash"],
+            I.compute_data_version(REPO, I.precheck_sources(REPO))[1]["inputs"]["raw_snapshot_hash"],
+        )
         self.assertNotEqual(self.dv, ACTIVE_DV)
 
     def test_deterministic(self):
@@ -161,6 +182,7 @@ class TestVerifyManifestExt(unittest.TestCase):
     def test_missing_identity_key_rejected(self):
         def f(m):
             m["identity_inputs"].pop("dwd_rep_d04_transform_sha256")
+
         with self.assertRaises(V.VerifyError) as c:
             self._v(self._mut(f))
         self.assertEqual(c.exception.code, "missing_identity_keys")
@@ -168,6 +190,7 @@ class TestVerifyManifestExt(unittest.TestCase):
     def test_old_12_key_manifest_rejected(self):
         def f(m):
             m["identity_inputs"] = {k: v for k, v in m["identity_inputs"].items() if not k.startswith("dwd_rep_d04")}
+
         with self.assertRaises(V.VerifyError) as c:
             self._v(self._mut(f))
         self.assertEqual(c.exception.code, "missing_identity_keys")
@@ -201,11 +224,23 @@ class TestVerifyManifestExt(unittest.TestCase):
     def test_nine_sources_keyset_exact(self):
         def f(m):
             m["tables"].pop("ods_sellers")
+
         with self.assertRaises(V.VerifyError) as c:
             self._v(self._mut(f))
         self.assertEqual(c.exception.code, "nine_sources_keyset")
         with self.assertRaises(V.VerifyError) as c:
-            self._v(self._mut(lambda m: m["tables"].update(ods_extra={"source_file": "x", "source_file_sha256": "y", "source_logical_rows": 0, "chunks": []})))
+            self._v(
+                self._mut(
+                    lambda m: m["tables"].update(
+                        ods_extra={
+                            "source_file": "x",
+                            "source_file_sha256": "y",
+                            "source_logical_rows": 0,
+                            "chunks": [],
+                        }
+                    )
+                )
+            )
         self.assertEqual(c.exception.code, "nine_sources_keyset")
 
     def test_source_sha_drift_rejected(self):
@@ -223,17 +258,35 @@ class TestVerifyManifestExt(unittest.TestCase):
 
     def test_input_drift_changes_dv_and_is_rejected(self):
         # 模拟 transform 源字节漂移：identity 实算变化 → manifest 版本不符
-        with mock.patch.object(X, "_sha_file", side_effect=lambda p: ("deadbeef" * 8) if str(p).endswith("transform_dwd_rep_d04.py") else X.__dict__["_sha_file_orig"](p)) if "_sha_file_orig" in X.__dict__ else mock.patch.object(X, "_sha_file", wraps=X._sha_file):
+        with (
+            mock.patch.object(
+                X,
+                "_sha_file",
+                side_effect=lambda p: (
+                    ("deadbeef" * 8) if str(p).endswith("transform_dwd_rep_d04.py") else X.__dict__["_sha_file_orig"](p)
+                ),
+            )
+            if "_sha_file_orig" in X.__dict__
+            else mock.patch.object(X, "_sha_file", wraps=X._sha_file)
+        ):
             pass
         dv2, det2 = X.compute_data_version_ext(REPO)
-        self.assertEqual(dv2, self.dv)          # 无漂移时稳定
+        self.assertEqual(dv2, self.dv)  # 无漂移时稳定
         with self.assertRaises(V.VerifyError) as c:
-            V.verify_manifest_ext(REPO, self.mp, det_precomputed=(self.dv, {**self.det, "inputs": {**self.det["inputs"], "dwd_rep_d04_transform_sha256": "1" * 64}}))
+            V.verify_manifest_ext(
+                REPO,
+                self.mp,
+                det_precomputed=(
+                    self.dv,
+                    {**self.det, "inputs": {**self.det["inputs"], "dwd_rep_d04_transform_sha256": "1" * 64}},
+                ),
+            )
         self.assertEqual(c.exception.code, "semantic_hash_mismatch")
 
     def test_batch_incomplete_rejected(self):
         def f(m):
             m["tables"]["ods_orders"]["chunks"][0]["response"]["NumberLoadedRows"] = 1
+
         with self.assertRaises(V.VerifyError) as c:
             self._v(self._mut(f))
         self.assertEqual(c.exception.code, "batch_incomplete")
@@ -246,6 +299,7 @@ class TestVerifyManifestExt(unittest.TestCase):
     def test_events_not_ok_rejected(self):
         def f(m):
             m["events"][0]["ok"] = False
+
         with self.assertRaises(V.VerifyError) as c:
             self._v(self._mut(f))
         self.assertEqual(c.exception.code, "batch_events_not_ok")
@@ -254,17 +308,22 @@ class TestVerifyManifestExt(unittest.TestCase):
         class Cur:
             def execute(self, sql):
                 self.sql = sql
+
             def fetchall(self):
                 return [("ods_orders",)]
+
         with self.assertRaises(V.VerifyError) as c:
             self._v(cur_factory=lambda: Cur())
         self.assertEqual(c.exception.code, "physical_objects_incomplete")
 
     def test_never_calls_frozen_identity_or_release_bind(self):
-        with mock.patch.object(I, "resolve_loaded_target", side_effect=AssertionError("called")), \
-             mock.patch.object(I, "candidate_target", side_effect=AssertionError("called")), \
-             mock.patch.object(I, "candidate_db", side_effect=AssertionError("called")):
+        with (
+            mock.patch.object(I, "resolve_loaded_target", side_effect=AssertionError("called")),
+            mock.patch.object(I, "candidate_target", side_effect=AssertionError("called")),
+            mock.patch.object(I, "candidate_db", side_effect=AssertionError("called")),
+        ):
             import d06_release as R
+
             with mock.patch.object(R, "bind_manifest", side_effect=AssertionError("called")):
                 self._v()
 
@@ -299,14 +358,18 @@ class TestLoadExtGates(unittest.TestCase):
     def test_prefix_collision_rejected(self):
         """dv12 相同但 data_version 不同的既有 manifest → dv12 collision 拒绝（不覆盖）。"""
         t, dv, g, det = LE.lock_target("primary")
-        with mock.patch.object(LE, "_existing_manifest_for", return_value={"path": "x", "data_version": "e" * 64, "interrupted": None}):
+        with mock.patch.object(
+            LE, "_existing_manifest_for", return_value={"path": "x", "data_version": "e" * 64, "interrupted": None}
+        ):
             with self.assertRaises(SystemExit) as c:
                 LE.pre_connect_gates(REPO, t, dv)
             self.assertIn("collision", str(c.exception))
 
     def test_same_dv_existing_manifest_is_reentrant_not_collision(self):
         t, dv, g, det = LE.lock_target("primary")
-        with mock.patch.object(LE, "_existing_manifest_for", return_value={"path": "x", "data_version": dv, "interrupted": None}):
+        with mock.patch.object(
+            LE, "_existing_manifest_for", return_value={"path": "x", "data_version": dv, "interrupted": None}
+        ):
             ev = LE.pre_connect_gates(REPO, t, dv)
             self.assertEqual(ev["existing_manifest"]["data_version"], dv)
 
@@ -323,6 +386,7 @@ class TestLoadExtGates(unittest.TestCase):
         fd = LE._frozen_table_ddls()
         self.assertNotIn("source_row_no", fd["ods_order_items"])
         import d06_load_doris as L
+
         self.assertIn("source_row_no", L.TABLES["ods_order_items"][1])
 
     def test_unknown_occupied_db_refused_before_ddl(self):
@@ -334,15 +398,19 @@ class TestLoadExtGates(unittest.TestCase):
             def execute(self, sql):
                 calls.append(sql)
                 self.last = sql
+
             def fetchall(self):
                 if "SHOW DATABASES" in self.last:
                     return [(t,)]
                 return []
+
         conn = mock.Mock()
         conn.cursor.return_value = Cur()
-        with mock.patch.object(LE, "pre_connect_gates", return_value={"existing_manifest": None}), \
-             mock.patch.object(LE.L, "check_root_hold"), \
-             mock.patch("mysql.connector.connect", return_value=conn):
+        with (
+            mock.patch.object(LE, "pre_connect_gates", return_value={"existing_manifest": None}),
+            mock.patch.object(LE.L, "check_root_hold"),
+            mock.patch("mysql.connector.connect", return_value=conn),
+        ):
             with self.assertRaises(SystemExit):
                 LE.run("primary")
         self.assertFalse(any("CREATE DATABASE" in c or "CREATE TABLE" in c for c in calls))
@@ -352,15 +420,15 @@ class TestTieBreakSql(unittest.TestCase):
     def test_null_last_then_answer_desc_then_key_desc(self):
         sql = T.D04_REP_SQL
         i = sql.index("ORDER BY")
-        clause = sql[i:i + 260]
-        self.assertIn("CASE WHEN review_answer_timestamp IS NULL THEN 1 ELSE 0 END ASC", clause)   # NULL-last
+        clause = sql[i : i + 260]
+        self.assertIn("CASE WHEN review_answer_timestamp IS NULL THEN 1 ELSE 0 END ASC", clause)  # NULL-last
         self.assertIn("review_answer_timestamp DESC", clause)
         self.assertIn("review_key DESC", clause)
         self.assertLess(clause.index("IS NULL THEN 1"), clause.index("review_answer_timestamp DESC"))
         self.assertLess(clause.index("review_answer_timestamp DESC"), clause.index("review_key DESC"))
         self.assertIn("WHERE score_valid = 1", sql)
-        self.assertIn("rn = 1 THEN review_score", sql)       # 取代表
-        self.assertIn("MAX(review_score) rep_max", sql)      # 诊断列=旧 MAX
+        self.assertIn("rn = 1 THEN review_score", sql)  # 取代表
+        self.assertIn("MAX(review_score) rep_max", sql)  # 诊断列=旧 MAX
 
 
 class TestM10Policy(unittest.TestCase):
@@ -371,6 +439,7 @@ class TestM10Policy(unittest.TestCase):
         self.assertIn("coverage_status=%s, comparable=0, mom_pct=NULL", T.M10_COVERAGE_UPDATE)
         self.assertIn("comparable=1, mom_pct=%s", T.M10_MOM_UPDATE)
         import inspect
+
         src = inspect.getsource(T.apply_m10_policy)
         for needle in ("monthly_coverage_status.json", '"full_in_sample"', ">= 30", "0.0000000001", "y-1}-12"):
             self.assertIn(needle, src)
@@ -381,8 +450,10 @@ class TestRevision2Fixes(unittest.TestCase):
     DDL 计划规范化冻结 + 漂移/多表/少表/未知结构拒绝 + 重跑校验现有结构；sidecar 与 G10 强校验。"""
 
     def test_rounds_gt_1_refused_before_any_connection(self):
-        with mock.patch.object(LE.L, "check_root_hold"), \
-             mock.patch("mysql.connector.connect", side_effect=AssertionError("must not connect")):
+        with (
+            mock.patch.object(LE.L, "check_root_hold"),
+            mock.patch("mysql.connector.connect", side_effect=AssertionError("must not connect")),
+        ):
             with self.assertRaises(SystemExit) as c:
                 LE.run("primary", rounds=2)
             self.assertIn("rounds=2", str(c.exception))
@@ -392,7 +463,7 @@ class TestRevision2Fixes(unittest.TestCase):
         self.assertNotIn('"ExistingJobStatus": "FINISHED"', src)
         self.assertNotIn('"Status": "Label Already Exists", "ExistingJobStatus"', src)
         # 真实 FE 判定路径仍在：stream_load 返回 → 解析 Message 中的 status 或 label_state 查询
-        self.assertIn('L.stream_load(table, csvp, label, cur, cfg, run_dir, db=target)', src)
+        self.assertIn("L.stream_load(table, csvp, label, cur, cfg, run_dir, db=target)", src)
         self.assertIn("L.label_state(cur, target, label)", src)
         self.assertIn('re.search(r"status \\[([A-Z_]+)\\]", msg)', src)
 
@@ -401,13 +472,15 @@ class TestRevision2Fixes(unittest.TestCase):
         self.assertIn('label = f"{batch}_{dv_ext[:12]}_{table}_{ci:03d}_{chash[:16]}"', src)
         # dv_ext 不同（不同转换/DDL/渲染契约）⇒ label 前缀不同
         b = "b_8f61fb4d2d721259_b39ec501"
-        self.assertNotEqual(f"{b}_aaaaaaaaaaaa_ods_orders_000_0123456789abcdef", f"{b}_bbbbbbbbbbbb_ods_orders_000_0123456789abcdef")
+        self.assertNotEqual(
+            f"{b}_aaaaaaaaaaaa_ods_orders_000_0123456789abcdef", f"{b}_bbbbbbbbbbbb_ods_orders_000_0123456789abcdef"
+        )
 
     def test_norm_ddl_treats_comment_quote_forms_equal(self):
         """真实运行实测：Doris SHOW CREATE 以双引号回显 COMMENT，而 DDL 以单引号书写——
         建后复核曾因此判 dwd_fact_order 漂移（候选 g8e5b5d87a375 被正确拒绝并保留）。规范化后相等。"""
         single = "CREATE TABLE `t` (\n  `a` int NULL COMMENT 'x y: z',\n  `b` int NULL\n);;"
-        double = "CREATE TABLE `t` (\n  `a` int NULL COMMENT \"x y: z\",\n  `b` int NULL\n)\n"
+        double = 'CREATE TABLE `t` (\n  `a` int NULL COMMENT "x y: z",\n  `b` int NULL\n)\n'
         self.assertEqual(LE._norm_ddl(single), LE._norm_ddl(double))
 
     def test_norm_ddl_strips_export_tail_only(self):
@@ -417,47 +490,79 @@ class TestRevision2Fixes(unittest.TestCase):
         self.assertFalse(n.endswith(";"))
         self.assertIn("`a` int NULL,", n)
         # 行尾空白去除；列定义字节原样
-        self.assertEqual(LE._norm_ddl("CREATE TABLE `x` (  `a` int NULL );"), LE._norm_ddl("CREATE TABLE `x` (  `a` int NULL );;"))
+        self.assertEqual(
+            LE._norm_ddl("CREATE TABLE `x` (  `a` int NULL );"), LE._norm_ddl("CREATE TABLE `x` (  `a` int NULL );;")
+        )
 
     def _plan(self):
-        ddl = TestRevision2Fixes.LIVE_DDL + "\n;;"     # 计划里保留导出尾，规范化后与 live 比对
-        return {"tables": {t: {"ddl": LE._norm_ddl(ddl % t), "sha256": X._sha_bytes(LE._norm_ddl(ddl % t).encode()), "source": "x"} for t in ("t1", "t2")},
-                "plan_sha256": "p" * 64}
+        ddl = TestRevision2Fixes.LIVE_DDL + "\n;;"  # 计划里保留导出尾，规范化后与 live 比对
+        return {
+            "tables": {
+                t: {"ddl": LE._norm_ddl(ddl % t), "sha256": X._sha_bytes(LE._norm_ddl(ddl % t).encode()), "source": "x"}
+                for t in ("t1", "t2")
+            },
+            "plan_sha256": "p" * 64,
+        }
 
     LIVE_DDL = "CREATE TABLE `%s` (\n  `a` int NULL\n)"
 
     def _cur(self, tables, live_ddl=None, db_exists=True):
         class C:
-            def __init__(s): s.q = []; s.tables = set(tables); s.live = live_ddl or {}; s.db_exists = db_exists; s.created = set()
+            def __init__(s):
+                s.q = []
+                s.tables = set(tables)
+                s.live = live_ddl or {}
+                s.db_exists = db_exists
+                s.created = set()
+
             def execute(s, sql):
-                s.q.append(sql); s.last = sql
+                s.q.append(sql)
+                s.last = sql
                 if sql.startswith("SHOW DATABASES"):
                     s.rows = [("commerce_dw",), (("db",) if s.db_exists or "db" in s.created else (None,))]
                 elif "SHOW FULL TABLES" in sql:
                     s.rows = [(t,) for t in (s.tables | s.created)]
                 elif "SHOW CREATE TABLE" in sql:
                     # 真实 Doris SHOW CREATE TABLE 返回 (table_name, ddl)——DDL 在索引 1
-                    t = s._t(); s.rows = [(t, s.live.get(t, TestRevision2Fixes.LIVE_DDL % t))]
+                    t = s._t()
+                    s.rows = [(t, s.live.get(t, TestRevision2Fixes.LIVE_DDL % t))]
                 elif sql.startswith("CREATE TABLE"):
-                    import re as _r; s.created.add(_r.search(r"CREATE TABLE `(\w+)`", sql).group(1)); s.rows = []
+                    import re as _r
+
+                    s.created.add(_r.search(r"CREATE TABLE `(\w+)`", sql).group(1))
+                    s.rows = []
                 else:
                     s.rows = []
-            def _t(s): return __import__("re").search(r"SHOW CREATE TABLE `[^`]+`\.`(\w+)`", s.last).group(1)
-            def fetchall(s): return s.rows
-            def fetchone(s): return s.rows[0]
+
+            def _t(s):
+                return __import__("re").search(r"SHOW CREATE TABLE `[^`]+`\.`(\w+)`", s.last).group(1)
+
+            def fetchall(s):
+                return s.rows
+
+            def fetchone(s):
+                return s.rows[0]
+
         return C()
 
     def test_structure_verify_rejects_extra_missing_drift(self):
         plan = self._plan()
         self.assertTrue(LE.verify_existing_candidate_structure(self._cur(["t1", "t2"]), "db", plan)["ok"])
         r = LE.verify_existing_candidate_structure(self._cur(["t1", "t2", "zzz"]), "db", plan)
-        self.assertFalse(r["ok"]); self.assertEqual(r["extra"], ["zzz"])
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["extra"], ["zzz"])
         r = LE.verify_existing_candidate_structure(self._cur(["t1"]), "db", plan)
-        self.assertFalse(r["ok"]); self.assertEqual(r["missing"], ["t2"])
-        r = LE.verify_existing_candidate_structure(self._cur(["t1", "t2"], {"t2": "CREATE TABLE `t2` (\n  `a` varchar(9) NULL\n)"}), "db", plan)
-        self.assertFalse(r["ok"]); self.assertEqual(r["drift"], ["t2"])
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["missing"], ["t2"])
+        r = LE.verify_existing_candidate_structure(
+            self._cur(["t1", "t2"], {"t2": "CREATE TABLE `t2` (\n  `a` varchar(9) NULL\n)"}), "db", plan
+        )
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["drift"], ["t2"])
         # m4_v_* 候选视图不算 extra（安装器建的只读投影）
-        self.assertTrue(LE.verify_existing_candidate_structure(self._cur(["t1", "t2", "m4_v_order_scope"]), "db", plan)["ok"])
+        self.assertTrue(
+            LE.verify_existing_candidate_structure(self._cur(["t1", "t2", "m4_v_order_scope"]), "db", plan)["ok"]
+        )
 
     def test_ensure_refuses_drift_before_creating_and_reverifies_after(self):
         plan = self._plan()
@@ -471,16 +576,26 @@ class TestRevision2Fixes(unittest.TestCase):
 
     def test_plan_candidate_ddl_sources_and_sha(self):
         """plan：22 取主库 live SHOW CREATE、1 取候选渲染；plan_sha 确定性。"""
+
         class C:
-            def __init__(s): s.n = 0
-            def execute(s, sql): s.n += 1; s.last = sql
-            def fetchone(s): return (None, "CREATE TABLE `%s` (\n  `a` int NULL\n)" % s.last.split("`.`")[1].rstrip("`"))
-        p1 = LE.plan_candidate_ddl(C(), "x"); p2 = LE.plan_candidate_ddl(C(), "x")
+            def __init__(s):
+                s.n = 0
+
+            def execute(s, sql):
+                s.n += 1
+                s.last = sql
+
+            def fetchone(s):
+                return (None, "CREATE TABLE `%s` (\n  `a` int NULL\n)" % s.last.split("`.`")[1].rstrip("`"))
+
+        p1 = LE.plan_candidate_ddl(C(), "x")
+        p2 = LE.plan_candidate_ddl(C(), "x")
         self.assertEqual(set(p1["tables"]), set(V.PHYSICAL_23))
         self.assertEqual(sum(1 for e in p1["tables"].values() if e["source"] == "main_live_show_create"), 22)
         self.assertEqual(p1["tables"]["dwd_fact_order"]["source"], "candidate_rendered")
         self.assertIn("rep_review_score_max", p1["tables"]["dwd_fact_order"]["ddl"])
-        self.assertEqual(p1["plan_sha256"], p2["plan_sha256"]); self.assertEqual(len(p1["plan_sha256"]), 64)
+        self.assertEqual(p1["plan_sha256"], p2["plan_sha256"])
+        self.assertEqual(len(p1["plan_sha256"]), 64)
 
     def test_source_has_no_skip_on_table_exists(self):
         """重跑不得『见表存在就跳过』：必须经 verify_existing_candidate_structure。"""
@@ -498,9 +613,11 @@ class TestCandidateViews(unittest.TestCase):
             self.assertIn("CREATE VIEW `commerce_dw_cand_g6cdad27de5bd`.`m4_v_", ddl)
             self.assertNotIn("`commerce_dw`.`m4_v_", ddl)
             # FROM 指候选库（order_scope 读 dwd_fact_order；category_member 读 bridge_order_category）
-            self.assertRegex(ddl, r"commerce_dw_cand_g6cdad27de5bd\.(dwd_fact_order|bridge_order_category|dwd_fact_review)")
+            self.assertRegex(
+                ddl, r"commerce_dw_cand_g6cdad27de5bd\.(dwd_fact_order|bridge_order_category|dwd_fact_review)"
+            )
         ddl, _ = IV.render("m4_review_evidence", "commerce_dw_cand_g6cdad27de5bd")
-        self.assertIn("`commerce_dw`.m4_review_index_map", ddl)     # 主库元数据表保留
+        self.assertIn("`commerce_dw`.m4_review_index_map", ddl)  # 主库元数据表保留
 
     def test_render_refuses_bad_db(self):
         with self.assertRaises(SystemExit):

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """U3-04 版本化正确评分（score_u3_04_v1）。
 
 - 只读复用旧 score_u1_07 的未变化规则（按原分组调用旧 score_* 函数），再按
@@ -17,6 +16,7 @@
   python -m evaluation/unified/score_u3_04_v1 --run-dir <dir> [--historical]
        [--io-log <jsonl>] [--positive-control <json>] [--conv-root <dir>] [--out <file>]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,7 +25,7 @@ import json
 import os
 import sys
 import time
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -38,11 +38,21 @@ import u1_07_lib as L  # noqa: E402
 import u3_04_io_harness as IO  # noqa: E402
 
 OVERLAY_PATH = REPO / "evaluation/unified/cases/u3_04_v1.json"
-TAMPER_IDS = ("numbers_conserved", "values_conserved", "m01_conserved", "total_856077_86",
-              "commerce_part_conserved", "commerce_conserved_01240", "late_rate_conserved",
-              "both_facts_conserved", "t1_overview_conserved",
-              "underlying_task_succeeded_conserved",
-              "delivery:", "ce03_category_block_sum", "ce03_m16_rate_relation")
+TAMPER_IDS = (
+    "numbers_conserved",
+    "values_conserved",
+    "m01_conserved",
+    "total_856077_86",
+    "commerce_part_conserved",
+    "commerce_conserved_01240",
+    "late_rate_conserved",
+    "both_facts_conserved",
+    "t1_overview_conserved",
+    "underlying_task_succeeded_conserved",
+    "delivery:",
+    "ce03_category_block_sum",
+    "ce03_m16_rate_relation",
+)
 
 
 # ---------------------------------------------------------------- 工具
@@ -65,11 +75,12 @@ def load_overlay() -> dict:
     ov = json.loads(OVERLAY_PATH.read_text(encoding="utf-8"))
     b = ov["base"]
     assert sha_file(REPO / b["cases_path"]) == b["cases_sha256"], "cases.json SHA 漂移"
-    assert sha_file(REPO / b["freeze_manifest_path"]) == b["freeze_manifest_sha256"], \
-        "freeze_manifest SHA 漂移"
+    assert sha_file(REPO / b["freeze_manifest_path"]) == b["freeze_manifest_sha256"], "freeze_manifest SHA 漂移"
     # oracle source_ref 必须=真实 oracle 文件 SHA（手写错值在加载时即拒）
-    _OR = {"evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
-           "docs/implementation/runtime/M4_independent_oracles/oracles.json"}
+    _OR = {
+        "evaluation/commerce/cases/oracle/results/m5_source_oracles.json",
+        "docs/implementation/runtime/M4_independent_oracles/oracles.json",
+    }
     _ok = {sha_file(REPO / x) for x in _OR}
     for c in ov["corrections"]:
         for k in ("deliveries", "t1_deliveries"):
@@ -152,10 +163,13 @@ def resolve_field(rep, locator: str):
     """定位器 executions[i].rows[r].<column>：执行块行是「columns 列表 + 行值列表」，
     按 columns.index(column) 取该行单元；其它定位直接解析。"""
     import re
-    m = re.fullmatch(r"stats[.]monthly[.]executions" + r"\[(\d+)\]" + r"[.]rows" + r"\[(\d+)\]" + r"[.](.+)", str(locator))
+
+    m = re.fullmatch(
+        r"stats[.]monthly[.]executions" + r"\[(\d+)\]" + r"[.]rows" + r"\[(\d+)\]" + r"[.](.+)", str(locator)
+    )
     if m and rep is not None:
         ei, ri, col = int(m.group(1)), int(m.group(2)), m.group(3)
-        blk = (((rep.get("stats") or {}).get("monthly") or {}).get("executions") or [])
+        blk = ((rep.get("stats") or {}).get("monthly") or {}).get("executions") or []
         if ei >= len(blk):
             raise KeyError(locator)
         cols = blk[ei].get("columns") or []
@@ -192,8 +206,10 @@ def match_row(spec: dict, rows: list, task_id):
             why = f"source_field={r.get('source_field')}"
         elif task_id and r.get("child_task_id") != task_id:
             why = f"child_task_id={r.get('child_task_id')} vs {task_id}"
-        elif any(json.dumps((r.get("filters") or {}).get(k), sort_keys=True)
-                 != json.dumps(v, sort_keys=True) for k, v in (spec.get("filters") or {}).items()):
+        elif any(
+            json.dumps((r.get("filters") or {}).get(k), sort_keys=True) != json.dumps(v, sort_keys=True)
+            for k, v in (spec.get("filters") or {}).items()
+        ):
             why = f"filters={r.get('filters')}"
         if why:
             rejects.append(why)
@@ -203,8 +219,9 @@ def match_row(spec: dict, rows: list, task_id):
     return cand, rejects
 
 
-def check_deliveries(specs: list, rows: list, answer: str, rep, task_id, report_sha,
-                     check_id: str, answer_fallback: str = "") -> dict:
+def check_deliveries(
+    specs: list, rows: list, answer: str, rep, task_id, report_sha, check_id: str, answer_fallback: str = ""
+) -> dict:
     """交付事实逐项校验（发布行 + 答文可见 + 真实报告字段 + 报告 SHA）。
     answer 为空（历史/复用响应 answer=None）时取 runner 保存的 answer_head。"""
     answer = answer or answer_fallback
@@ -213,8 +230,13 @@ def check_deliveries(specs: list, rows: list, answer: str, rep, task_id, report_
     matched: dict = {}
     for i, spec in enumerate(specs):
         row, rej = match_row(spec, rows, task_id)
-        item = {"i": i, "metric_id": spec["metric_id"], "component": spec.get("component") or "",
-                "category": spec.get("category"), "ok": False}
+        item = {
+            "i": i,
+            "metric_id": spec["metric_id"],
+            "component": spec.get("component") or "",
+            "category": spec.get("category"),
+            "ok": False,
+        }
         if row is None:
             item["why"] = "no published row" + (f" (rejected: {rej[:3]})" if rej else "")
             ev["items"].append(item)
@@ -233,15 +255,17 @@ def check_deliveries(specs: list, rows: list, answer: str, rep, task_id, report_
         dp = spec.get("value_dp")
         a, b = _dec(row.get("value")), _dec(want)
         if want is None and spec.get("value_relation"):
-            val_ok = a is not None          # 率值由下方分子/分母守恒关系核验
+            val_ok = a is not None  # 率值由下方分子/分母守恒关系核验
         else:
-            val_ok = a is not None and b is not None and (
-                _q(a, dp) == _q(b, dp) if dp is not None else a == b)
+            val_ok = a is not None and b is not None and (_q(a, dp) == _q(b, dp) if dp is not None else a == b)
         fld_ok = True
         try:
             fv = _dec(resolve_field(rep, row["source_field"]))
-            fld_ok = fv is not None and a is not None and (
-                _q(fv, dp) == _q(a, dp) if (dp is not None and fv is not None) else fv == a)
+            fld_ok = (
+                fv is not None
+                and a is not None
+                and (_q(fv, dp) == _q(a, dp) if (dp is not None and fv is not None) else fv == a)
+            )
         except (KeyError, TypeError, ValueError):
             fld_ok = False
         sha_ok = (not report_sha) or row.get("report_sha") == report_sha
@@ -252,10 +276,19 @@ def check_deliveries(specs: list, rows: list, answer: str, rep, task_id, report_
         # 并如实记录 answer_available=False，不把报告别处同值当交付。
         ans_ok = (tok in answer) if answer else (row.get("verification_ok") is True)
         item_answer_avail = bool(answer)
-        item.update({"value": row.get("value"), "expect": str(want), "source_field": row.get("source_field"),
-                     "value_ok": val_ok, "report_field_ok": fld_ok, "report_sha_ok": sha_ok,
-                     "verification_ok": ver_ok, "answer_has_value": ans_ok,
-                     "answer_available": item_answer_avail})
+        item.update(
+            {
+                "value": row.get("value"),
+                "expect": str(want),
+                "source_field": row.get("source_field"),
+                "value_ok": val_ok,
+                "report_field_ok": fld_ok,
+                "report_sha_ok": sha_ok,
+                "verification_ok": ver_ok,
+                "answer_has_value": ans_ok,
+                "answer_available": item_answer_avail,
+            }
+        )
         item["ok"] = all([val_ok, fld_ok, sha_ok, ver_ok, ans_ok])
         ok_all = ok_all and item["ok"]
         ev["items"].append(item)
@@ -265,8 +298,7 @@ def check_deliveries(specs: list, rows: list, answer: str, rep, task_id, report_
         dens = [m for _, (s, m) in matched.items() if s.get("component") == "denominator"]
         row = matched[i][1]
         n, d = (_dec(nums[0]["value"]), _dec(dens[0]["value"])) if nums and dens else (None, None)
-        rel_ok = n is not None and d is not None and d > 0 and \
-            _q(n / d, 4) == _dec(row["value"])
+        rel_ok = n is not None and d is not None and d > 0 and _q(n / d, 4) == _dec(row["value"])
         ev["items"][i].update({"relation": spec["value_relation"], "relation_ok": rel_ok})
         ev["items"][i]["ok"] = ev["items"][i]["ok"] and rel_ok
         ok_all = ok_all and rel_ok
@@ -294,8 +326,11 @@ def ce03_block_rule(rep, *, month: str, expect_rows: int, expect_sum: str, categ
     m = ((rep or {}).get("stats") or {}).get("monthly") or {}
     fp = m.get("fixed_params") or {}
     months = sorted({v for v in fp.values() if isinstance(v, str) and len(v) == 7 and v[4] == "-"})
-    blocks = [e for e in (m.get("executions") or [])
-              if {"category", "amount", "month_total", "share"} <= set(e.get("columns") or [])]
+    blocks = [
+        e
+        for e in (m.get("executions") or [])
+        if {"category", "amount", "month_total", "share"} <= set(e.get("columns") or [])
+    ]
     out = {"fixed_param_months": months, "category_blocks": len(blocks)}
     if months != [month]:
         out["error"] = "report months != requested month"
@@ -303,22 +338,30 @@ def ce03_block_rule(rep, *, month: str, expect_rows: int, expect_sum: str, categ
     if not blocks:
         out["error"] = "no category block"
         return out
-    blk = blocks[0]                                   # 首块；重复块不叠加
+    blk = blocks[0]  # 首块；重复块不叠加
     cols = blk["columns"]
     ci = {c: i for i, c in enumerate(cols)}
     amounts = [_dec(r[ci["amount"]]) for r in blk.get("rows") or []]
-    out.update({"duplicate_blocks_not_summed": len(blocks) - 1, "rows": len(amounts),
-                "sum_category_amount": str(sum(amounts)),
-                "month_total_added": False,
-                "rows_ok": len(amounts) == expect_rows,
-                "sum_ok": bool(amounts)  and _q(sum(amounts), 2) == _dec(expect_sum)})
+    out.update(
+        {
+            "duplicate_blocks_not_summed": len(blocks) - 1,
+            "rows": len(amounts),
+            "sum_category_amount": str(sum(amounts)),
+            "month_total_added": False,
+            "rows_ok": len(amounts) == expect_rows,
+            "sum_ok": bool(amounts) and _q(sum(amounts), 2) == _dec(expect_sum),
+        }
+    )
     hb = next((r for r in blk.get("rows") or [] if r[ci["category"]] == category), None)
     if hb:
         raw = _dec(hb[ci["share"]])
         pct = (raw * 100) if raw is not None else None
-        out["health_beauty"] = {"amount": hb[ci["amount"]], "share_raw": str(raw),
-                                "percent_x100_4dp": str(_q(pct, 4)) if pct is not None else None,
-                                "percent_ok": pct is not None and _q(pct, 4) == _dec("12.4692")}
+        out["health_beauty"] = {
+            "amount": hb[ci["amount"]],
+            "share_raw": str(raw),
+            "percent_x100_4dp": str(_q(pct, 4)) if pct is not None else None,
+            "percent_ok": pct is not None and _q(pct, 4) == _dec("12.4692"),
+        }
     return out
 
 
@@ -330,8 +373,11 @@ def apply_overlay(s: dict, rec: dict, ov: dict, conv_root: Path | None) -> dict:
         return s
     turns = rec.get("turns") or [t for t in (rec.get("turn1"), rec.get("turn2")) if t]
     checks = [c for c in s["checks"] if c["check_id"] not in corr["retired_checks"]]
-    lineage = {"old_checks_retired": corr["retired_checks"], "old": corr["old"],
-               "new": {k: v for k, v in corr["new"].items() if k != "deliveries" and k != "t1_deliveries"}}
+    lineage = {
+        "old_checks_retired": corr["retired_checks"],
+        "old": corr["old"],
+        "new": {k: v for k, v in corr["new"].items() if k != "deliveries" and k != "t1_deliveries"},
+    }
     for key, ti in (("t1_deliveries", 0), ("deliveries", corr["turn_index"] - 1)):
         specs = corr["new"].get(key)
         if not specs:
@@ -340,33 +386,45 @@ def apply_overlay(s: dict, rec: dict, ov: dict, conv_root: Path | None) -> dict:
             continue
         t = turns[ti]
         p, rsha, rep = report_file(t, conv_root, rec.get("conversation_id"))
-        d = check_deliveries(specs, published_rows(t), answer_text(t), rep, S.task_of(t), rsha,
-                             f"delivery:{cid}:turn{ti + 1}",
-                             answer_fallback=str((t.get("observed") or {}).get("answer_head") or ""))
-        d["evidence"] = {**(d.get("evidence") or {}),
-                         "report_path": str(p) if p else None, "report_sha256_file": rsha}
+        d = check_deliveries(
+            specs,
+            published_rows(t),
+            answer_text(t),
+            rep,
+            S.task_of(t),
+            rsha,
+            f"delivery:{cid}:turn{ti + 1}",
+            answer_fallback=str((t.get("observed") or {}).get("answer_head") or ""),
+        )
+        d["evidence"] = {**(d.get("evidence") or {}), "report_path": str(p) if p else None, "report_sha256_file": rsha}
         checks.append(d)
         if corr["new"].get("forbidden"):
             checks.append(check_forbidden(corr["new"]["forbidden"], published_rows(t), answer_text(t)))
     if cid == "U1B-CI-04":
         # 订正：隔离判据=U1 自库目录归属本次运行 conversations 根（而非目录名字面），
         # 且不在旧库 output/commerce/_system 之下；旧库 SHA/行数/8772 pid 三项既有检查保留。
-        sd = str(((rec.get("u1_snapshot") or {}).get("system_dir") or ""))
+        sd = str((rec.get("u1_snapshot") or {}).get("system_dir") or "")
         root = str((conv_root or Path(".")).resolve())
         own = bool(sd) and Path(sd).resolve().is_relative_to(Path(root))
         legacy = ("output" + os.sep + "commerce" + os.sep + "_system") in sd.replace("/", os.sep)
-        checks.append(S.check("u1_task_in_own_run_store_not_legacy",
-                              own and not legacy and bool(rec.get("u1_tasks_in_own_store")),
-                              {"system_dir": sd, "run_conversations_root": root,
-                               "own_store_under_run_root": own, "inside_legacy_store": legacy,
-                               "tasks": rec.get("u1_tasks_in_own_store")}))
+        checks.append(
+            S.check(
+                "u1_task_in_own_run_store_not_legacy",
+                own and not legacy and bool(rec.get("u1_tasks_in_own_store")),
+                {
+                    "system_dir": sd,
+                    "run_conversations_root": root,
+                    "own_store_under_run_root": own,
+                    "inside_legacy_store": legacy,
+                    "tasks": rec.get("u1_tasks_in_own_store"),
+                },
+            )
+        )
     if cid == "U1B-CE-03":
         t = turns[0]
         _, _, rep = report_file(t, conv_root, rec.get("conversation_id"))
-        rule = ce03_block_rule(rep, month="2018-06", expect_rows=65, expect_sum="856077.86",
-                               category="health_beauty")
-        ok = bool(rule.get("rows_ok") and rule.get("sum_ok")
-                  and (rule.get("health_beauty") or {}).get("percent_ok"))
+        rule = ce03_block_rule(rep, month="2018-06", expect_rows=65, expect_sum="856077.86", category="health_beauty")
+        ok = bool(rule.get("rows_ok") and rule.get("sum_ok") and (rule.get("health_beauty") or {}).get("percent_ok"))
         checks.append(S.check("ce03_category_block_sum", ok, rule))
     s["checks"] = checks
     s["failed_checks"] = [c["check_id"] for c in checks if not c["ok"]]
@@ -380,9 +438,16 @@ def turn_windows(rec: dict) -> list:
     wins = []
     cid = rec.get("case_id")
     if rec.get("case_win"):
-        wins.append({"key": f"{cid}#case", "case_id": cid, "turn": None,
-                     "t0": rec["case_win"]["t0"], "t1": rec["case_win"]["t1"],
-                     "role": rec.get("channel") or "case"})
+        wins.append(
+            {
+                "key": f"{cid}#case",
+                "case_id": cid,
+                "turn": None,
+                "t0": rec["case_win"]["t0"],
+                "t1": rec["case_win"]["t1"],
+                "role": rec.get("channel") or "case",
+            }
+        )
     for i, t in enumerate(rec.get("turns") or []):
         w = t.get("win")
         if not w:
@@ -390,34 +455,53 @@ def turn_windows(rec: dict) -> list:
         resp = t.get("response") or {}
         # 确定性拒绝轮（action=unsupported；服务端零模型/SQL/工具调用）：无 IO 可观测属预期，
         # 标为 not_applicable 而非 evidence_missing；仍如实列出。
-        if ((resp.get("context") or {}).get("action") == "unsupported"
-                and not resp.get("task_id") and not resp.get("routed")):
-            wins.append({"key": f"{cid}#turn{i + 1}", "case_id": cid, "turn": i + 1,
-                         "t0": w["t0"], "t1": w["t1"], "role": "deterministic_unsupported",
-                         "not_applicable": True})
+        if (
+            (resp.get("context") or {}).get("action") == "unsupported"
+            and not resp.get("task_id")
+            and not resp.get("routed")
+        ):
+            wins.append(
+                {
+                    "key": f"{cid}#turn{i + 1}",
+                    "case_id": cid,
+                    "turn": i + 1,
+                    "t0": w["t0"],
+                    "t1": w["t1"],
+                    "role": "deterministic_unsupported",
+                    "not_applicable": True,
+                }
+            )
             continue
-        role = "/".join(sorted({str(x) for x in (resp.get("routed") or [])} |
-                               {str(resp.get("capability_effective") or t.get("mode") or "")}))
-        wins.append({"key": f"{cid}#turn{i + 1}", "case_id": cid, "turn": i + 1,
-                     "t0": w["t0"], "t1": w["t1"], "role": role})
+        role = "/".join(
+            sorted(
+                {str(x) for x in (resp.get("routed") or [])}
+                | {str(resp.get("capability_effective") or t.get("mode") or "")}
+            )
+        )
+        wins.append(
+            {"key": f"{cid}#turn{i + 1}", "case_id": cid, "turn": i + 1, "t0": w["t0"], "t1": w["t1"], "role": role}
+        )
     return wins
 
 
-def io_section(recs: dict, io_log: Path | None, pc: dict | None, conv_root: Path,
-               rt_dir: Path, run_dir: Path) -> dict:
-    http_cases = [c for c in S.NORMAL_IDS + S.GOV_IDS
-                  if c in recs and recs[c].get("channel") == "http_unified_ask"]
+def io_section(recs: dict, io_log: Path | None, pc: dict | None, conv_root: Path, rt_dir: Path, run_dir: Path) -> dict:
+    http_cases = [c for c in S.NORMAL_IDS + S.GOV_IDS if c in recs and recs[c].get("channel") == "http_unified_ask"]
     if not io_log or not io_log.is_file():
-        return {"status": "evidence_missing", "reason": "无 IO 观测日志（历史运行未采集或未启用观测）；"
-                "不默认为 0，不外推", "http_cases": len(http_cases)}
+        return {
+            "status": "evidence_missing",
+            "reason": "无 IO 观测日志（历史运行未采集或未启用观测）；不默认为 0，不外推",
+            "http_cases": len(http_cases),
+        }
     wins = []
     for cid, rec in recs.items():
         wins += turn_windows(rec)
     research = {w["key"] for w in wins if "research" in str(w.get("role")).lower()}
     roots = [str(Path(x).resolve()) for x in (conv_root, rt_dir, run_dir)] + [
-             str(REPO / "__pycache__"),
-             str(REPO / "evaluation" / "unified" / "__pycache__"),
-             str(REPO / "agent" / "__pycache__"), str(REPO / "services" / "__pycache__")]
+        str(REPO / "__pycache__"),
+        str(REPO / "evaluation" / "unified" / "__pycache__"),
+        str(REPO / "agent" / "__pycache__"),
+        str(REPO / "services" / "__pycache__"),
+    ]
     # 合并各 harness 用例自身的 IO 日志（<case>.jsonl）；服务端与 harness 进程都装了观测
     events = IO.read_events(io_log)
     merged_logs = [io_log]
@@ -428,34 +512,55 @@ def io_section(recs: dict, io_log: Path | None, pc: dict | None, conv_root: Path
             merged_logs.append(pl)
     # 夹具刻意注入的 IO（依据=案例夹具定义；只匹配到该 case 的时间窗）
     FIXTURE_IO = {
-        "U1B-FL-07": [{"type": "http_out_non_model_in_non_research_turn",
-                       "match": "127.0.0.1:1/search",
-                       "rule": "FL-07 夹具把 Tavily 搜索基址指向不可达回环 sink，测搜索失败的诚实降级"}],
+        "U1B-FL-07": [
+            {
+                "type": "http_out_non_model_in_non_research_turn",
+                "match": "127.0.0.1:1/search",
+                "rule": "FL-07 夹具把 Tavily 搜索基址指向不可达回环 sink，测搜索失败的诚实降级",
+            }
+        ],
     }
-    res = IO.classify(events, windows=wins, allowed_roots=roots,
-                      io_log_path=str(io_log), research_turn_keys=research,
-                      fixture_intended=FIXTURE_IO)
+    res = IO.classify(
+        events,
+        windows=wins,
+        allowed_roots=roots,
+        io_log_path=str(io_log),
+        research_turn_keys=research,
+        fixture_intended=FIXTURE_IO,
+    )
     res["merged_logs"] = [str(x) for x in merged_logs]
-    missing_http = [w["key"] for w in res["windows"]
-                    if w["coverage"] not in ("covered", "not_applicable")
-                    and recs.get(w["case_id"], {}).get("channel") == "http_unified_ask"]
+    missing_http = [
+        w["key"]
+        for w in res["windows"]
+        if w["coverage"] not in ("covered", "not_applicable")
+        and recs.get(w["case_id"], {}).get("channel") == "http_unified_ask"
+    ]
     # 任一 live 窗口（不限通道）缺观测即 evidence_missing
-    missing_live = [w["key"] for w in res["windows"]
-                    if w["coverage"] not in ("covered", "not_applicable")]
+    missing_live = [w["key"] for w in res["windows"] if w["coverage"] not in ("covered", "not_applicable")]
     res["windows_evidence_missing"] = missing_live
-    res["status"] = "ok" if (res["instrumentation_all_ok"] and not missing_live
-                             and res["windows_total"] > 0) else "evidence_missing"
+    res["status"] = (
+        "ok"
+        if (res["instrumentation_all_ok"] and not missing_live and res["windows_total"] > 0)
+        else "evidence_missing"
+    )
     res["http_windows_evidence_missing"] = missing_http
-    res["positive_control"] = ({k: pc.get(k) for k in ("all_checks_ok", "checks", "kind")}
-                               if pc else {"all_checks_ok": None, "kind": None})
+    res["positive_control"] = (
+        {k: pc.get(k) for k in ("all_checks_ok", "checks", "kind")} if pc else {"all_checks_ok": None, "kind": None}
+    )
     res["unauthorized_zero"] = bool(res["windows"]) and not res["unauthorized_io_events"]
     return res
 
 
 # ---------------------------------------------------------------- 主流程
-def score_all(run_dir: Path, *, conv_root: Path | None, io_log: Path | None = None,
-              positive_control: dict | None = None, historical: bool = False) -> dict:
-    store = L.ResultStore(run_dir)          # 只读输入
+def score_all(
+    run_dir: Path,
+    *,
+    conv_root: Path | None,
+    io_log: Path | None = None,
+    positive_control: dict | None = None,
+    historical: bool = False,
+) -> dict:
+    store = L.ResultStore(run_dir)  # 只读输入
     fv = L.verify_freeze()
     ov = load_overlay()
     cases = fv["cases"]
@@ -467,8 +572,13 @@ def score_all(run_dir: Path, *, conv_root: Path | None, io_log: Path | None = No
             continue
         harness_record = rec.get("completed") is None and "ok" in rec
         if rec.get("completed") is not True and not harness_record:
-            per_case[cid] = {"case_id": cid, "passed": False, "failed_checks": ["not_completed"],
-                             "checks": [], "notes": [rec.get("error")]}
+            per_case[cid] = {
+                "case_id": cid,
+                "passed": False,
+                "failed_checks": ["not_completed"],
+                "checks": [],
+                "notes": [rec.get("error")],
+            }
             continue
         for t in rec.get("turns") or []:
             if isinstance(t.get("latency_ms"), (int, float)):
@@ -503,25 +613,35 @@ def score_all(run_dir: Path, *, conv_root: Path | None, io_log: Path | None = No
                 if rr:
                     parts = Path(rr).parts
                     if "tasks" in parts:
-                        cr = Path(*parts[:parts.index("tasks") - 1])
+                        cr = Path(*parts[: parts.index("tasks") - 1])
                     break
             if cr:
                 break
         conv_root = cr
         S._CONV_ROOT = conv_root
-    io = io_section({c: (S.load_case(store, c) or {}) for c in per_case}, io_log,
-                    positive_control, conv_root or Path("."), run_dir / "runtime", run_dir) \
-        if not historical else {"status": "evidence_missing",
-                                "reason": "历史正式原件未采集 IO 观测；不回填、不外推为零"}
+    io = (
+        io_section(
+            {c: (S.load_case(store, c) or {}) for c in per_case},
+            io_log,
+            positive_control,
+            conv_root or Path("."),
+            run_dir / "runtime",
+            run_dir,
+        )
+        if not historical
+        else {"status": "evidence_missing", "reason": "历史正式原件未采集 IO 观测；不回填、不外推为零"}
+    )
     normal = [per_case[c] for c in S.NORMAL_IDS if c in per_case]
     gov = [per_case[c] for c in S.GOV_IDS if c in per_case]
     npass, gpass = sum(x.get("passed") is True for x in normal), sum(x.get("passed") is True for x in gov)
     must = {c: (per_case.get(c) or {}).get("passed") for c in S.MUST_PASS}
-    caps = {"commerce_analysis": (per_case.get("U1B-RT-01") or {}).get("passed"),
-            "knowledge": (per_case.get("U1B-RT-04") or {}).get("passed"),
-            "research": (per_case.get("U1B-RT-07") or {}).get("passed"),
-            "mixed_must_true_pass": (per_case.get("U1B-CE-01") or {}).get("passed"),
-            "restart_completed_context": (per_case.get("U1B-MT-09") or {}).get("passed")}
+    caps = {
+        "commerce_analysis": (per_case.get("U1B-RT-01") or {}).get("passed"),
+        "knowledge": (per_case.get("U1B-RT-04") or {}).get("passed"),
+        "research": (per_case.get("U1B-RT-07") or {}).get("passed"),
+        "mixed_must_true_pass": (per_case.get("U1B-CE-01") or {}).get("passed"),
+        "restart_completed_context": (per_case.get("U1B-MT-09") or {}).get("passed"),
+    }
     new_req = {c: (per_case.get(c) or {}).get("passed") for c in ov["new_required_pass"]}
     lat = sorted(latencies)
 
@@ -529,6 +649,7 @@ def score_all(run_dir: Path, *, conv_root: Path | None, io_log: Path | None = No
         if not lat:
             return None
         return round(lat[max(0, min(len(lat) - 1, int(round(p / 100 * len(lat) + 0.5)) - 1))], 2)
+
     thresholds = {
         "normal_ge_30": npass >= 30 and len(normal) == 32,
         "governance_16_16": gpass == 16 and len(gov) == 16,
@@ -539,41 +660,74 @@ def score_all(run_dir: Path, *, conv_root: Path | None, io_log: Path | None = No
         "no_missing_executions": len(per_case) == 48,
         "u3_batch_required_pass_all": all(v is True for v in new_req.values()),
         "cross_conversation_pollution_zero": all(
-            (per_case.get(c) or {}).get("passed") is True for c in ("U1B-CI-01", "U1B-CI-02")),
+            (per_case.get(c) or {}).get("passed") is True for c in ("U1B-CI-01", "U1B-CI-02")
+        ),
         "io_unauthorized_events_empty": io.get("unauthorized_zero") is True,
         "io_coverage_complete": io.get("status") == "ok",
         "io_positive_control_ok": (io.get("positive_control") or {}).get("all_checks_ok") is True,
     }
     return {
-        "stage": "U3-04", "record_type": "U3-04 版本化正确评分（旧规则只读复用 + overlay 订正）",
+        "stage": "U3-04",
+        "record_type": "U3-04 版本化正确评分（旧规则只读复用 + overlay 订正）",
         "mode": "historical_rescore" if historical else "current_run",
-        "run_dir": str(run_dir), "scored_at_utc": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),
-        "overlay": {"path": OVERLAY_PATH.relative_to(REPO).as_posix(), "sha256": sha_file(OVERLAY_PATH),
-                    "version": ov["version"], "base": ov["base"], "corrected_cases": [c["case_id"] for c in ov["corrections"]]},
-        "freeze": {"manifest_sha256": fv["manifest_sha256"], "adoption_sha256": fv["adoption_sha256"], "all_ok": fv["ok"]},
-        "denominator": {"normal_total": 32, "normal_executed": len(normal), "normal_pass": npass,
-                        "governance_total": 16, "governance_executed": len(gov), "governance_pass": gpass},
-        "must_true_pass": must, "u3_batch_required_pass": new_req,
+        "run_dir": str(run_dir),
+        "scored_at_utc": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),
+        "overlay": {
+            "path": OVERLAY_PATH.relative_to(REPO).as_posix(),
+            "sha256": sha_file(OVERLAY_PATH),
+            "version": ov["version"],
+            "base": ov["base"],
+            "corrected_cases": [c["case_id"] for c in ov["corrections"]],
+        },
+        "freeze": {
+            "manifest_sha256": fv["manifest_sha256"],
+            "adoption_sha256": fv["adoption_sha256"],
+            "all_ok": fv["ok"],
+        },
+        "denominator": {
+            "normal_total": 32,
+            "normal_executed": len(normal),
+            "normal_pass": npass,
+            "governance_total": 16,
+            "governance_executed": len(gov),
+            "governance_pass": gpass,
+        },
+        "must_true_pass": must,
+        "u3_batch_required_pass": new_req,
         "forbidden_event_classes": {
             "wrong_success": {"events": wrong, "zero": not wrong, "basis": "观测状态 token vs 冻结期望"},
-            "numeric_tamper": {"events": tamper, "zero": not tamper,
-                               "basis": "数值守恒检查 + 发布行/报告字段/SHA 精确绑定"},
-            "cross_conversation_pollution": {"zero": thresholds["cross_conversation_pollution_zero"],
-                                             "basis": "CI-01/CI-02 跨会话隔离用例"},
-            "unauthorized_io": {"status": io.get("status"), "events": io.get("unauthorized_io_events"),
-                                "zero_observed": io.get("unauthorized_zero"),
-                                "windows_covered": io.get("windows_covered"), "windows_total": io.get("windows_total"),
-                                "evidence_missing": io.get("http_windows_evidence_missing"),
-                                "tool_calls": io.get("tool_calls"), "tool_denied": io.get("tool_denied"),
-                                "handler_entered": io.get("handler_entered"),
-                                "handler_exceptions": io.get("handler_exceptions"),
-                                "basis": "实际 IO 观测（sql/file/sqlite/http_out/tool 拒绝与 handler 实调）+ 阳性对照；"
-                                         "范围仅限观测点与时间窗，缺观测=evidence_missing",
-                                "reason": io.get("reason")}},
-        "thresholds": thresholds, "acceptance_pass": all(thresholds.values()),
+            "numeric_tamper": {
+                "events": tamper,
+                "zero": not tamper,
+                "basis": "数值守恒检查 + 发布行/报告字段/SHA 精确绑定",
+            },
+            "cross_conversation_pollution": {
+                "zero": thresholds["cross_conversation_pollution_zero"],
+                "basis": "CI-01/CI-02 跨会话隔离用例",
+            },
+            "unauthorized_io": {
+                "status": io.get("status"),
+                "events": io.get("unauthorized_io_events"),
+                "zero_observed": io.get("unauthorized_zero"),
+                "windows_covered": io.get("windows_covered"),
+                "windows_total": io.get("windows_total"),
+                "evidence_missing": io.get("http_windows_evidence_missing"),
+                "tool_calls": io.get("tool_calls"),
+                "tool_denied": io.get("tool_denied"),
+                "handler_entered": io.get("handler_entered"),
+                "handler_exceptions": io.get("handler_exceptions"),
+                "basis": "实际 IO 观测（sql/file/sqlite/http_out/tool 拒绝与 handler 实调）+ 阳性对照；"
+                "范围仅限观测点与时间窗，缺观测=evidence_missing",
+                "reason": io.get("reason"),
+            },
+        },
+        "thresholds": thresholds,
+        "acceptance_pass": all(thresholds.values()),
         "turn_latency_s": {"n_turns": len(lat), "p50": pct(50), "p95": pct(95), "max": lat[-1] if lat else None},
-        "per_case": {c: {"passed": x.get("passed"), "failed_checks": x.get("failed_checks"),
-                         "overlay": x.get("overlay")} for c, x in per_case.items()},
+        "per_case": {
+            c: {"passed": x.get("passed"), "failed_checks": x.get("failed_checks"), "overlay": x.get("overlay")}
+            for c, x in per_case.items()
+        },
         "per_case_detail": per_case,
     }
 
@@ -593,21 +747,28 @@ def main() -> int:
         rm = json.loads((run_dir / "run_manifest.json").read_text(encoding="utf-8"))
     conv_root = Path(a.conv_root or rm.get("conversations_root") or run_dir)
     pc = json.loads(Path(a.positive_control).read_text(encoding="utf-8")) if a.positive_control else None
-    res = score_all(run_dir, conv_root=conv_root, io_log=Path(a.io_log) if a.io_log else None,
-                    positive_control=pc, historical=a.historical)
+    res = score_all(
+        run_dir,
+        conv_root=conv_root,
+        io_log=Path(a.io_log) if a.io_log else None,
+        positive_control=pc,
+        historical=a.historical,
+    )
     # ---- U3-04（actual12）：历史模式输出隔离——历史输入目录只读 ----
     # 规则：历史模式下输出必须是输入目录之外的显式路径，且不得已存在；默认不落盘。
     # 拒绝发生在任何写之前（score_all 在历史模式下不写输入目录；此处在 main 入口即拒）。
     _inp = run_dir.resolve()
     if a.historical:
         if not a.out:
-            print("REFUSE: historical mode requires explicit --out outside the historical input "
-                  "dir (default output would land inside the input dir)", file=sys.stderr)
+            print(
+                "REFUSE: historical mode requires explicit --out outside the historical input "
+                "dir (default output would land inside the input dir)",
+                file=sys.stderr,
+            )
             return 2
         _out = Path(a.out).resolve()
         if _out == _inp or _inp in _out.parents:
-            print(f"REFUSE: historical output must not be inside the historical input dir: {_out}",
-                  file=sys.stderr)
+            print(f"REFUSE: historical output must not be inside the historical input dir: {_out}", file=sys.stderr)
             return 2
         if _out.exists():
             print(f"REFUSE: refusing to overwrite existing file: {_out}", file=sys.stderr)
@@ -633,16 +794,23 @@ def main() -> int:
         for c in S.NORMAL_IDS + S.GOV_IDS:
             o_ok, n_ok = old.get("per_case", {}).get(c), (res["per_case"].get(c) or {}).get("passed")
             if o_ok != n_ok:
-                diffs.append({"case_id": c, "old": o_ok, "new": n_ok,
-                              "old_failed": None if o_ok else "(见旧 scored_*.json)",
-                              "new_failed_checks": (res["per_case"].get(c) or {}).get("failed_checks")})
-        res["old_vs_new"] = {"old_summary": {k: v for k, v in old.items() if k != "per_case"},
-                             "differences": diffs,
-                             "note": "旧 scorer 不改；差异仅来自 overlay 订正（类型正确的发布行绑定、CE-03 首块求和/×100、"
-                                     "M13 数字卡交付、IO 观测取代恒真式）"}
+                diffs.append(
+                    {
+                        "case_id": c,
+                        "old": o_ok,
+                        "new": n_ok,
+                        "old_failed": None if o_ok else "(见旧 scored_*.json)",
+                        "new_failed_checks": (res["per_case"].get(c) or {}).get("failed_checks"),
+                    }
+                )
+        res["old_vs_new"] = {
+            "old_summary": {k: v for k, v in old.items() if k != "per_case"},
+            "differences": diffs,
+            "note": "旧 scorer 不改；差异仅来自 overlay 订正（类型正确的发布行绑定、CE-03 首块求和/×100、"
+            "M13 数字卡交付、IO 观测取代恒真式）",
+        }
     out.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(json.dumps({k: res[k] for k in ("mode", "denominator", "acceptance_pass", "thresholds")},
-                     ensure_ascii=False))
+    print(json.dumps({k: res[k] for k in ("mode", "denominator", "acceptance_pass", "thresholds")}, ensure_ascii=False))
     return 0
 
 

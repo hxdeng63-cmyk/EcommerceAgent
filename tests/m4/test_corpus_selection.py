@@ -1,5 +1,5 @@
-# -*- coding: utf-8 -*-
 """M4-03 抽样/清洗文本组合/交叉核对 离线单测（纯函数；零 DB 零网络）。"""
+
 from __future__ import annotations
 
 import sys
@@ -21,9 +21,15 @@ def _pool(n: int = 900) -> list[dict]:
     for i in range(n):
         score = {"bad": 1, "mid": 3, "good": 5}[bands[i % 3]]
         m13, lg = (1, logis[(i // 3) % 3]) if (i // 3) % 3 < 2 else (0, None)
-        pool.append({"review_key": f"rk_{'0123456789abcdef'}_{i:06d}",
-                     "review_score": score, "m13_eligible": m13, "late_group": lg,
-                     "customer_state": states[i % 10]})
+        pool.append(
+            {
+                "review_key": f"rk_{'0123456789abcdef'}_{i:06d}",
+                "review_score": score,
+                "m13_eligible": m13,
+                "late_group": lg,
+                "customer_state": states[i % 10],
+            }
+        )
     return pool
 
 
@@ -48,8 +54,7 @@ class TestSelection(unittest.TestCase):
         for i in range(900):
             k = f"rk_0123456789abcdef_{i:06d}"
             if k in sel:
-                per_cell[(bands[i % 3], logis[(i // 3) % 3])] = \
-                    per_cell.get((bands[i % 3], logis[(i // 3) % 3]), 0) + 1
+                per_cell[(bands[i % 3], logis[(i // 3) % 3])] = per_cell.get((bands[i % 3], logis[(i // 3) % 3]), 0) + 1
         for cell, cnt in per_cell.items():
             self.assertLessEqual(cc.P1_CELL_QUOTA, cnt, f"cell {cell} 未达覆盖下限")
 
@@ -100,8 +105,9 @@ class TestStrataAndText(unittest.TestCase):
         rules = cc.load_ds02_rules()
         clean = "produto ótimo [url] chegou [phone]"
         scan = cc.pii_scan(clean, rules)
-        self.assertEqual(scan["residual_url"] + scan["residual_email"]
-                         + scan["residual_cpf"] + scan["residual_phone"], 0)
+        self.assertEqual(
+            scan["residual_url"] + scan["residual_email"] + scan["residual_cpf"] + scan["residual_phone"], 0
+        )
         self.assertEqual(scan["mask_tokens"]["url"], 1)
         self.assertEqual(scan["mask_tokens"]["phone"], 1)
         leak = "ligue 11 91234-5678 ou a@b.com"
@@ -111,19 +117,31 @@ class TestStrataAndText(unittest.TestCase):
 
 class TestCrosscheck(unittest.TestCase):
     def test_equal_rows_pass(self):
-        cand = {"review_id": "r1", "order_id": "o1", "review_score": 4,
-                "review_creation_date": "2027-01-01 10:00:00",
-                "review_answer_timestamp": "2027-01-02 09:00:00"}
+        cand = {
+            "review_id": "r1",
+            "order_id": "o1",
+            "review_score": 4,
+            "review_creation_date": "2027-01-01 10:00:00",
+            "review_answer_timestamp": "2027-01-02 09:00:00",
+        }
         ds02 = dict(cand)
         self.assertEqual(cc.crosscheck_fields(cand, ds02), [])
 
     def test_mismatches_detected(self):
-        cand = {"review_id": "r1", "order_id": "o1", "review_score": 4,
-                "review_creation_date": "2027-01-01 10:00:00",
-                "review_answer_timestamp": "2027-01-02 09:00:00"}
-        ds02 = {"review_id": "rX", "order_id": "o1", "review_score": 5,
-                "review_creation_date": "2027-01-01 10:00:01",
-                "review_answer_timestamp": None}
+        cand = {
+            "review_id": "r1",
+            "order_id": "o1",
+            "review_score": 4,
+            "review_creation_date": "2027-01-01 10:00:00",
+            "review_answer_timestamp": "2027-01-02 09:00:00",
+        }
+        ds02 = {
+            "review_id": "rX",
+            "order_id": "o1",
+            "review_score": 5,
+            "review_creation_date": "2027-01-01 10:00:01",
+            "review_answer_timestamp": None,
+        }
         bad = cc.crosscheck_fields(cand, ds02)
         self.assertIn("review_id", bad)
         self.assertIn("review_score", bad)

@@ -1,10 +1,10 @@
-# -*- coding: utf-8 -*-
 """Unit tests for evaluation/m7/m7_eval.py (standard-library unittest; synthetic data only).
 
 Run from the repository root:  python -m unittest discover -s tests/m7 -t . -p test_m7_*.py -v
 (discover is required: tests.m7 is a regular package, so "python -m unittest tests.m7" loads 0 tests)
 Every expected value below is hand-computed from the closed form; none is copied from the implementation.
 """
+
 import copy
 import json
 import sys
@@ -61,10 +61,10 @@ class TestWilsonAndProportion(unittest.TestCase):
     def test_20_of_20_matches_closed_form(self):
         rep = m7.proportion_report({"numerator": 20, "denominator": 20})
         self.assertAlmostEqual(rep["rate"], 1.0)
-        z2 = m7.WILSON_Z95 ** 2
+        z2 = m7.WILSON_Z95**2
         self.assertAlmostEqual(rep["wilson_lo"], 20 / (20 + z2), places=12)  # n / (n + z^2)
-        self.assertAlmostEqual(rep["wilson_lo"], 0.8389, places=4)            # R2 chapter quotes ~83.9%
-        self.assertEqual(rep["wilson_hi"], 1.0)                              # clipped at 1
+        self.assertAlmostEqual(rep["wilson_lo"], 0.8389, places=4)  # R2 chapter quotes ~83.9%
+        self.assertEqual(rep["wilson_hi"], 1.0)  # clipped at 1
 
     def test_0_of_0_is_explicitly_undefined(self):
         rep = m7.proportion_report({"numerator": 0, "denominator": 0})
@@ -75,7 +75,7 @@ class TestWilsonAndProportion(unittest.TestCase):
         self.assertIsNone(m7.wilson_interval(0, 0)[0])
 
     def test_k_zero_upper_bound_closed_form(self):
-        z2 = m7.WILSON_Z95 ** 2
+        z2 = m7.WILSON_Z95**2
         lo0, hi0 = m7.wilson_interval(0, 20)
         self.assertEqual(lo0, 0.0)
         self.assertAlmostEqual(hi0, z2 / (20 + z2), places=12)
@@ -114,8 +114,9 @@ class TestRecall(unittest.TestCase):
         self.assertEqual((r["hits_total"], r["relevant_total"]), (24, 34))
         self.assertAlmostEqual(r["macro_recall_at_k"], 511 / 720, places=12)
         self.assertAlmostEqual(r["micro_recall_at_k"], 12 / 17, places=12)
-        self.assertEqual(r["group_sizes"], {"T-late-rate": 3, "T-monthly-revenue": 4,
-                                            "T-seller-state": 2, "T-top-category": 3})
+        self.assertEqual(
+            r["group_sizes"], {"T-late-rate": 3, "T-monthly-revenue": 4, "T-seller-state": 2, "T-top-category": 3}
+        )
         self.assertEqual(r["interval"]["resample_unit"], "template_group")
         self.assertTrue(r["interval"]["with_replacement"])
         self.assertEqual((r["interval"]["seed"], r["interval"]["n_boot"]), (1, 200))
@@ -160,8 +161,8 @@ class TestRecall(unittest.TestCase):
             ("NOT_INTEGER", lambda s: setq(s, relevant_count=2.5)),
             ("BAD_RELEVANT_COUNT", lambda s: setq(s, relevant_count=0)),
             ("BAD_HITS", lambda s: setq(s, relevant_count=10, hits_at_k=6)),  # hits > k
-            ("BAD_HITS", lambda s: setq(s, relevant_count=2, hits_at_k=3)),   # hits > relevant
-            ("BAD_HITS", lambda s: setq(s, status="failed", hits_at_k=1)),    # failed must score 0
+            ("BAD_HITS", lambda s: setq(s, relevant_count=2, hits_at_k=3)),  # hits > relevant
+            ("BAD_HITS", lambda s: setq(s, status="failed", hits_at_k=1)),  # failed must score 0
             ("MISSING_FIELD", lambda s: s["questions"][0].pop("hits_at_k")),
         ]
         for code, fn in cases:
@@ -182,10 +183,10 @@ class TestMcNemar(unittest.TestCase):
         self.assertEqual(m["p_value_fraction"], "79/2048")
         m = m7.mcnemar_exact_two_sided(0, 0)
         self.assertEqual((m["p_value"], m["p_value_fraction"], m["note"]), (1.0, "1/1", "no_discordant_pairs"))
-        self.assertEqual(m7.mcnemar_exact_two_sided(3, 3)["p_value"], 1.0)            # symmetric
+        self.assertEqual(m7.mcnemar_exact_two_sided(3, 3)["p_value"], 1.0)  # symmetric
         self.assertAlmostEqual(m7.mcnemar_exact_two_sided(5, 1)["p_value"], 7 / 32, places=15)  # 2*(1+6)/64
-        self.assertEqual(m7.mcnemar_exact_two_sided(8, 0)["p_value"], 1 / 128)       # 2*C(8,0)/256
-        self.assertEqual(m7.mcnemar_exact_two_sided(1, 0)["p_value"], 1.0)           # capped at 1
+        self.assertEqual(m7.mcnemar_exact_two_sided(8, 0)["p_value"], 1 / 128)  # 2*C(8,0)/256
+        self.assertEqual(m7.mcnemar_exact_two_sided(1, 0)["p_value"], 1.0)  # capped at 1
 
 
 class TestPaired(unittest.TestCase):
@@ -232,7 +233,10 @@ class TestPaired(unittest.TestCase):
             ("CONFIG_MISMATCH", lambda s: s["treatment"]["config"].__setitem__("question_set_id", "other")),
             ("CONFIG_KEY_MISSING", lambda s: s["treatment"]["config"].pop("prompt_version")),
             ("QUESTION_SET_MISMATCH", lambda s: s["treatment"]["results"].pop(3)),
-            ("DUPLICATE_QUESTION_ID", lambda s: s["baseline"]["results"].append(copy.deepcopy(s["baseline"]["results"][0]))),
+            (
+                "DUPLICATE_QUESTION_ID",
+                lambda s: s["baseline"]["results"].append(copy.deepcopy(s["baseline"]["results"][0])),
+            ),
             ("GROUP_MISMATCH", lambda s: s["treatment"]["results"][0].__setitem__("template_group", "OTHER")),
             ("NOT_BOOL", lambda s: s["baseline"]["results"][0].__setitem__("success", 1)),
             ("EMPTY_RESULTS", lambda s: s["baseline"].__setitem__("results", [])),
@@ -257,16 +261,19 @@ class TestFeedback(unittest.TestCase):
         self.assertEqual(set(r), set(m7.FEEDBACK_TOP_KEYS))
         self.assertEqual(r["total_items"], 17)
         c = r["categories"]
-        self.assertEqual({k: v["count"] for k, v in c.items()},
-                         {"route": 4, "computation": 5, "retrieval": 3, "citation": 2, "refusal": 1, "other_merged": 2})
+        self.assertEqual(
+            {k: v["count"] for k, v in c.items()},
+            {"route": 4, "computation": 5, "retrieval": 3, "citation": 2, "refusal": 1, "other_merged": 2},
+        )
         self.assertEqual(c["other_merged"]["merged_distinct_labels"], 2)
         self.assertEqual(r["merged_predefined"], [])
 
     def test_min_count_merges_rare_predefined(self):
         r = m7.build_feedback(self.items, min_count=3)
         c = r["categories"]
-        self.assertEqual({k: v["count"] for k, v in c.items()},
-                         {"route": 4, "computation": 5, "retrieval": 3, "other_merged": 5})
+        self.assertEqual(
+            {k: v["count"] for k, v in c.items()}, {"route": 4, "computation": 5, "retrieval": 3, "other_merged": 5}
+        )
         # citation (2) / refusal (1) are below min_count: merged (not shown as a misleading 0) but named in
         # merged_predefined, which only ever holds names from the fixed vocabulary.
         self.assertEqual(r["merged_predefined"], ["citation", "refusal"])
@@ -276,8 +283,18 @@ class TestFeedback(unittest.TestCase):
     def test_no_identifying_content_and_fixed_keys(self):
         r = m7.build_feedback(self.items)
         text = json.dumps(r, ensure_ascii=False)
-        for tok in ("DEVQ-fb", "synthetic question text", "synthetic-seller", "2018-0", "free-form developer note",
-                    "synthetic-expected", "synthetic-actual", "T-dev", "markdown_format", "month_boundary"):
+        for tok in (
+            "DEVQ-fb",
+            "synthetic question text",
+            "synthetic-seller",
+            "2018-0",
+            "free-form developer note",
+            "synthetic-expected",
+            "synthetic-actual",
+            "T-dev",
+            "markdown_format",
+            "month_boundary",
+        ):
             self.assertNotIn(tok, text, tok)
         self.assertEqual(set(r), set(m7.FEEDBACK_TOP_KEYS))
         for name, body in r["categories"].items():
@@ -336,7 +353,7 @@ class TestBenchmarkSchedule(unittest.TestCase):
         self.assertGreater(changes, 150)
         pairs = sorted((q, e) for q in self.spec["sql_ids"] for e in self.spec["engines"])
         for i in range(0, 480, 24):  # each steady repetition = one shuffled pass over all pairs
-            block = a["steps"][96 + i: 96 + i + 24]
+            block = a["steps"][96 + i : 96 + i + 24]
             self.assertEqual(sorted((s["sql_id"], s["engine"]) for s in block), pairs)
 
     def test_rejections(self):
@@ -367,8 +384,12 @@ class TestBenchmarkSummary(unittest.TestCase):
         doc = self._doc()
         self.assertEqual(len(doc["samples"]), 576)
         self.assertTrue(all(s["phase"] in m7.PHASES for s in doc["samples"]))
-        self.assertTrue(all((s["ok"] and s["latency_ms"] is not None) or (not s["ok"] and s["latency_ms"] is None)
-                            for s in doc["samples"]))
+        self.assertTrue(
+            all(
+                (s["ok"] and s["latency_ms"] is not None) or (not s["ok"] and s["latency_ms"] is None)
+                for s in doc["samples"]
+            )
+        )
 
     def test_phases_kept_apart_and_failures_excluded(self):
         s2 = copy.deepcopy(self._doc()["samples"])
@@ -389,15 +410,26 @@ class TestBenchmarkSummary(unittest.TestCase):
         self.assertFalse(rec["first_run"]["included_in_steady_percentiles"])
         self.assertFalse(rec["warmup"]["included_in_steady_percentiles"])
         self.assertEqual(rec["warmup"]["n"], 3)
-        self.assertEqual((rec["steady"]["n"], rec["steady"]["failure_count"], rec["steady"]["percentile_sample_count"]), (20, 2, 18))
+        self.assertEqual(
+            (rec["steady"]["n"], rec["steady"]["failure_count"], rec["steady"]["percentile_sample_count"]), (20, 2, 18)
+        )
         self.assertLess(rec["steady"]["p95_ms"], 10_000.0)
         self.assertLessEqual(rec["steady"]["p50_ms"], rec["steady"]["p95_ms"])
         self.assertLessEqual(rec["steady"]["min_ms"], rec["steady"]["p50_ms"])
         self.assertGreaterEqual(rec["steady"]["max_ms"], rec["steady"]["p95_ms"])
         self.assertEqual(summ["percentile_phase"], "steady_only")
         self.assertEqual(summ["anomalies"], [])
-        self.assertEqual(summ["schedule_check"], {"checked": True, "scheduled_steps": 576, "samples": 576,
-                                                  "missing_steps": 0, "extra_samples": 0, "phase_or_target_mismatches": 0})
+        self.assertEqual(
+            summ["schedule_check"],
+            {
+                "checked": True,
+                "scheduled_steps": 576,
+                "samples": 576,
+                "missing_steps": 0,
+                "extra_samples": 0,
+                "phase_or_target_mismatches": 0,
+            },
+        )
         self.assertNotIn("cold", json.dumps(summ).lower())
 
     def test_verification_required_and_gates_comparability(self):
@@ -465,8 +497,11 @@ class TestEquivalence(unittest.TestCase):
         self.assertTrue(r0["detail_truncated"])
 
     def test_decimal_is_exact_not_approximate(self):
-        base = {"decimal_columns": ["amount"], "doris_rows": [{"id": "a", "amount": "100.005"}],
-                "mysql_rows": [{"id": "a", "amount": "100.00"}]}
+        base = {
+            "decimal_columns": ["amount"],
+            "doris_rows": [{"id": "a", "amount": "100.005"}],
+            "mysql_rows": [{"id": "a", "amount": "100.00"}],
+        }
         self.assertFalse(m7.equivalence_report(base)["multiset_equal"])
         base["mysql_rows"][0]["amount"] = "100.0050"
         self.assertTrue(m7.equivalence_report(base)["multiset_equal"])
@@ -488,20 +523,39 @@ class TestEquivalence(unittest.TestCase):
             self.assertFalse(m7.equivalence_report(spec)["multiset_equal"], msg=repr(other))
         spec = {"decimal_columns": ["amount"], "doris_rows": rows(None), "mysql_rows": rows(None)}
         self.assertTrue(m7.equivalence_report(spec)["multiset_equal"])
-        _assert_code(self, "BAD_DECIMAL", m7.equivalence_report,
-                     {"decimal_columns": ["amount"], "doris_rows": rows(None), "mysql_rows": rows("")})
-        self.assertFalse(m7.equivalence_report({"doris_rows": [{"id": "a", "note": None}],
-                                                "mysql_rows": [{"id": "a", "note": ""}]})["multiset_equal"])
-        self.assertFalse(m7.equivalence_report({"doris_rows": [{"id": "a", "note": None}],
-                                                "mysql_rows": [{"id": "a", "note": 0}]})["multiset_equal"])
+        _assert_code(
+            self,
+            "BAD_DECIMAL",
+            m7.equivalence_report,
+            {"decimal_columns": ["amount"], "doris_rows": rows(None), "mysql_rows": rows("")},
+        )
+        self.assertFalse(
+            m7.equivalence_report({"doris_rows": [{"id": "a", "note": None}], "mysql_rows": [{"id": "a", "note": ""}]})[
+                "multiset_equal"
+            ]
+        )
+        self.assertFalse(
+            m7.equivalence_report({"doris_rows": [{"id": "a", "note": None}], "mysql_rows": [{"id": "a", "note": 0}]})[
+                "multiset_equal"
+            ]
+        )
 
     def test_type_strict_for_non_decimal_columns(self):
-        self.assertFalse(m7.equivalence_report({"doris_rows": [{"n": 1}], "mysql_rows": [{"n": 1.0}]})["multiset_equal"])
-        self.assertFalse(m7.equivalence_report({"doris_rows": [{"n": True}], "mysql_rows": [{"n": 1}]})["multiset_equal"])
-        self.assertFalse(m7.equivalence_report({"doris_rows": [{"n": "1"}], "mysql_rows": [{"n": 1}]})["multiset_equal"])
+        self.assertFalse(
+            m7.equivalence_report({"doris_rows": [{"n": 1}], "mysql_rows": [{"n": 1.0}]})["multiset_equal"]
+        )
+        self.assertFalse(
+            m7.equivalence_report({"doris_rows": [{"n": True}], "mysql_rows": [{"n": 1}]})["multiset_equal"]
+        )
+        self.assertFalse(
+            m7.equivalence_report({"doris_rows": [{"n": "1"}], "mysql_rows": [{"n": 1}]})["multiset_equal"]
+        )
 
     def test_order_free_without_contract_and_directional_contract(self):
-        spec = {"doris_rows": [{"d": "2018-03-02"}, {"d": "2018-03-01"}], "mysql_rows": [{"d": "2018-03-01"}, {"d": "2018-03-02"}]}
+        spec = {
+            "doris_rows": [{"d": "2018-03-02"}, {"d": "2018-03-01"}],
+            "mysql_rows": [{"d": "2018-03-01"}, {"d": "2018-03-02"}],
+        }
         r = m7.equivalence_report(spec)
         self.assertTrue(r["equivalent"])
         self.assertIsNone(r["ordering"]["contract"])
@@ -510,12 +564,19 @@ class TestEquivalence(unittest.TestCase):
         r = m7.equivalence_report(spec)
         self.assertEqual(r["ordering"]["satisfied"], {"doris": True, "mysql": False})
         self.assertFalse(r["equivalent"])
-        spec2 = {"doris_rows": [{"d": None}, {"d": "a"}], "mysql_rows": [{"d": "a"}, {"d": None}], "sort_contract": [["d", "asc"]]}
+        spec2 = {
+            "doris_rows": [{"d": None}, {"d": "a"}],
+            "mysql_rows": [{"d": "a"}, {"d": None}],
+            "sort_contract": [["d", "asc"]],
+        }
         self.assertEqual(m7.equivalence_report(spec2)["ordering"]["satisfied"], {"doris": True, "mysql": False})
         self.assertEqual(m7.equivalence_report(spec2, max_detail=0)["only_in_doris"], [])
         # multi-column contract: primary equal -> secondary decides; tie order is free
-        spec3 = {"doris_rows": [{"d": "x", "n": 2}, {"d": "x", "n": 1}, {"d": "y", "n": 9}],
-                 "mysql_rows": [{"d": "x", "n": 1}, {"d": "x", "n": 2}, {"d": "y", "n": 9}], "sort_contract": [["d", "asc"], ["n", "asc"]]}
+        spec3 = {
+            "doris_rows": [{"d": "x", "n": 2}, {"d": "x", "n": 1}, {"d": "y", "n": 9}],
+            "mysql_rows": [{"d": "x", "n": 1}, {"d": "x", "n": 2}, {"d": "y", "n": 9}],
+            "sort_contract": [["d", "asc"], ["n", "asc"]],
+        }
         r = m7.equivalence_report(spec3)
         self.assertEqual(r["ordering"]["satisfied"], {"doris": False, "mysql": True})
         self.assertTrue(r["multiset_equal"])
@@ -528,10 +589,19 @@ class TestEquivalence(unittest.TestCase):
             ("BAD_DECIMAL", {"decimal_columns": ["a"], "doris_rows": [{"a": True}], "mysql_rows": [{"a": "1"}]}),
             ("BAD_DECIMAL", {"decimal_columns": ["a"], "doris_rows": [{"a": "NaN"}], "mysql_rows": [{"a": "1"}]}),
             ("BAD_DECIMAL_COLUMNS", {"decimal_columns": ["zzz"], "doris_rows": [{"a": 1}], "mysql_rows": [{"a": 1}]}),
-            ("BAD_SORT_CONTRACT", {"sort_contract": [["a", "sideways"]], "doris_rows": [{"a": 1}], "mysql_rows": [{"a": 1}]}),
+            (
+                "BAD_SORT_CONTRACT",
+                {"sort_contract": [["a", "sideways"]], "doris_rows": [{"a": 1}], "mysql_rows": [{"a": 1}]},
+            ),
             ("BAD_SORT_CONTRACT", {"sort_contract": [], "doris_rows": [{"a": 1}], "mysql_rows": [{"a": 1}]}),
-            ("BAD_SORT_CONTRACT", {"sort_contract": [["zzz", "asc"]], "doris_rows": [{"a": 1}], "mysql_rows": [{"a": 1}]}),
-            ("SORT_TYPE_MISMATCH", {"sort_contract": [["a", "asc"]], "doris_rows": [{"a": 1}, {"a": "1"}], "mysql_rows": [{"a": 1}]}),
+            (
+                "BAD_SORT_CONTRACT",
+                {"sort_contract": [["zzz", "asc"]], "doris_rows": [{"a": 1}], "mysql_rows": [{"a": 1}]},
+            ),
+            (
+                "SORT_TYPE_MISMATCH",
+                {"sort_contract": [["a", "asc"]], "doris_rows": [{"a": 1}, {"a": "1"}], "mysql_rows": [{"a": 1}]},
+            ),
             ("UNSUPPORTED_CELL_TYPE", {"doris_rows": [{"a": [1]}], "mysql_rows": [{"a": 1}]}),
             ("NOT_A_LIST", {"doris_rows": {"a": 1}, "mysql_rows": [{"a": 1}]}),
             ("NOT_AN_OBJECT", {"doris_rows": [{"a": 1}, 5], "mysql_rows": [{"a": 1}]}),

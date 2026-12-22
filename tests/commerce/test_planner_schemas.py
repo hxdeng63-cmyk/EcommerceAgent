@@ -1,5 +1,5 @@
-# -*- coding: utf-8 -*-
 """M5-03 planner schemas 离线单测：draft 严格模型/未知字段拒绝/params 清洗/安全摘要。"""
+
 from __future__ import annotations
 
 import json
@@ -18,12 +18,15 @@ from agent.commerce.schemas import PlanDraft  # noqa: E402
 
 
 def _draft(**kw):
-    base = {"status": "ready", "chain": "logistics_bad_review",
-             "intent": "logistics_late_vs_on_time_bad_review",
-             "months": ["2018-07"], "states": ["SP"],
-             "compare": {"group_a": {"logistics": "late"},
-                          "group_b": {"logistics": "on_time"}},
-             "needs_reviews": True}
+    base = {
+        "status": "ready",
+        "chain": "logistics_bad_review",
+        "intent": "logistics_late_vs_on_time_bad_review",
+        "months": ["2018-07"],
+        "states": ["SP"],
+        "compare": {"group_a": {"logistics": "late"}, "group_b": {"logistics": "on_time"}},
+        "needs_reviews": True,
+    }
     base.update(kw)
     return base
 
@@ -49,8 +52,7 @@ class TestPlanDraft(unittest.TestCase):
 
     def test_bad_clarify_code_rejected(self):
         with self.assertRaises(ValidationError):
-            PlanDraft(**{**_draft(status="clarify"),
-                          "clarifications": [{"code": "NOT_A_CODE", "message": "m"}]})
+            PlanDraft(**{**_draft(status="clarify"), "clarifications": [{"code": "NOT_A_CODE", "message": "m"}]})
 
     def test_bad_reject_reason_rejected(self):
         with self.assertRaises(ValidationError):

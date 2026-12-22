@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """harness_v2 驱动侧库（所有权：evaluation/commerce/harness_v2/commerce_fault_harness_v2.py）。
 
 来源链：候选作者（root 派 pro28，独立 flash）交付于 Temp/m5_harness_v2_candidate/
@@ -23,6 +22,7 @@ v2 修复面（对应 07 首轮 r1_20261205T174402Z 故障 1/8 的三处编排�
   kill 前经 Win32_Process 命令行归属核验真实 listener 子 PID，只停自有进程树。
 - 共享 D06/D07 真实文件全程只读，前后 SHA 分列（shared_evidence）。
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -100,6 +100,7 @@ def _now() -> str:
 
 # ---------- 副本准备与 flavor（与 v1 同语义；真实源全程只读） ----------
 
+
 def prepare_copies(workdir: Path) -> dict:
     cp = Path(workdir) / "copies"
     d06, d07 = cp / "d06_state", cp / "d07_registry"
@@ -112,8 +113,7 @@ def prepare_copies(workdir: Path) -> dict:
     for f in D07_FILES:
         shutil.copyfile(D07_REAL / f, d07 / f)
         index[str(d07 / f)] = str(D07_REAL / f)
-    (cp / "pristine_index.json").write_text(
-        json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
+    (cp / "pristine_index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
     return {"copy_d06": str(d06), "copy_d07": str(d07), "root": str(cp)}
 
 
@@ -149,7 +149,7 @@ def flavor_registry_corrupt(copies: dict) -> str:
     p = Path(copies["copy_d07"]) / "d07_schema_registry.json"
     raw = p.read_bytes()
     p.write_bytes(raw[: max(1, int(len(raw) * 0.6))])
-    return f"copy schema registry truncated to {int(len(raw)*0.6)} bytes"
+    return f"copy schema registry truncated to {int(len(raw) * 0.6)} bytes"
 
 
 def flavor_clean(copies: dict) -> str:
@@ -192,25 +192,26 @@ def copy_evidence(copies: dict) -> dict:
 
 # ---------- 离线真实护栏（零 DB；v1 同接口） ----------
 
+
 def offline_guard_checks(flavor: str, copies: dict) -> dict:
     sys.path.insert(0, str(REPO / "services"))
     import doris_client
+
     try:
         if flavor == "gate_closed":
             doris_client.assert_queryable(state_dir=Path(copies["copy_d06"]))
             return {"ok": False, "code": None, "detail": "guard did not refuse"}
         if flavor == "pointer_mismatch":
-            doris_client.load_registries(registry_dir=Path(copies["copy_d07"]),
-                                          state_dir=Path(copies["copy_d06"]))
+            doris_client.load_registries(registry_dir=Path(copies["copy_d07"]), state_dir=Path(copies["copy_d06"]))
             return {"ok": False, "code": None, "detail": "guard did not refuse"}
         if flavor == "registry_corrupt":
-            doris_client.load_registries(registry_dir=Path(copies["copy_d07"]),
-                                          state_dir=Path(copies["copy_d06"]))
+            doris_client.load_registries(registry_dir=Path(copies["copy_d07"]), state_dir=Path(copies["copy_d06"]))
             return {"ok": False, "code": None, "detail": "guard did not refuse"}
         if flavor == "clean":
             snap = doris_client.assert_queryable(state_dir=Path(copies["copy_d06"]))
-            reg = doris_client.load_registries(registry_dir=Path(copies["copy_d07"]),
-                                                state_dir=Path(copies["copy_d06"]))
+            reg = doris_client.load_registries(
+                registry_dir=Path(copies["copy_d07"]), state_dir=Path(copies["copy_d06"])
+            )
             return {"ok": True, "code": "QUERYABLE", "detail": snap.active_data_version}
         return {"ok": False, "code": None, "detail": f"unknown flavor {flavor}"}
     except doris_client.ClientRefused as e:
@@ -223,26 +224,53 @@ def require_same_drift_probe() -> dict:
     """真实 logistics_review_analysis._require_same_snapshots 对副本漂移对（guard 级辅面证据）。"""
     sys.path.insert(0, str(REPO / "services"))
     from logistics_review_analysis import _require_same_snapshots
-    base = {"corpus": {"release_seq": 1, "corpus_version": "cv", "manifest_sha256": "c" * 64},
-             "index": {"release_seq": 1, "index_version": "iv", "corpus_version": "cv",
-                        "binding_sha256": "b", "manifest_sha256": "i" * 64}}
-    start = {"d6": {"active_data_version": "vA", "physical_db": "db", "gate_state": "open",
-                     "journal_state": "released", "pointer_sha256": "p1", "gate_sha256": "g1"},
-              **base}
-    end = {"d6": {"active_data_version": "vB", "physical_db": "db", "gate_state": "open",
-                   "journal_state": "released", "pointer_sha256": "p2", "gate_sha256": "g1"},
-            **base}
+
+    base = {
+        "corpus": {"release_seq": 1, "corpus_version": "cv", "manifest_sha256": "c" * 64},
+        "index": {
+            "release_seq": 1,
+            "index_version": "iv",
+            "corpus_version": "cv",
+            "binding_sha256": "b",
+            "manifest_sha256": "i" * 64,
+        },
+    }
+    start = {
+        "d6": {
+            "active_data_version": "vA",
+            "physical_db": "db",
+            "gate_state": "open",
+            "journal_state": "released",
+            "pointer_sha256": "p1",
+            "gate_sha256": "g1",
+        },
+        **base,
+    }
+    end = {
+        "d6": {
+            "active_data_version": "vB",
+            "physical_db": "db",
+            "gate_state": "open",
+            "journal_state": "released",
+            "pointer_sha256": "p2",
+            "gate_sha256": "g1",
+        },
+        **base,
+    }
     try:
         _require_same_snapshots(start, end)
         return {"fired": False, "code": None, "note": "real comparator did not refuse"}
     except Exception as e:  # noqa: BLE001
         code = getattr(e, "code", type(e).__name__)
-        return {"fired": True, "code": str(code),
-                 "note": "real _require_same_snapshots raised on copy-drift pair "
-                          "(guard-level secondary evidence)"}
+        return {
+            "fired": True,
+            "code": str(code),
+            "note": "real _require_same_snapshots raised on copy-drift pair (guard-level secondary evidence)",
+        }
 
 
 # ---------- HTTP 客户端（v1 同接口） ----------
+
 
 class Client:
     def __init__(self, port: int, host: str = "127.0.0.1", timeout_s: float = 30.0):
@@ -251,8 +279,9 @@ class Client:
 
     def _req(self, method: str, path: str, body: dict | None = None):
         data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
-        req = urllib.request.Request(self.base + path, data=data, method=method,
-                                      headers={"Content-Type": "application/json"} if data else {})
+        req = urllib.request.Request(
+            self.base + path, data=data, method=method, headers={"Content-Type": "application/json"} if data else {}
+        )
         with urllib.request.urlopen(req, timeout=self.timeout_s) as r:
             return r.status, json.loads(r.read().decode("utf-8"))
 
@@ -272,8 +301,7 @@ class Client:
         return False
 
     def post_task(self, question: str, crid: str):
-        return self._req("POST", "/api/commerce/tasks",
-                          {"question": question, "client_request_id": crid})
+        return self._req("POST", "/api/commerce/tasks", {"question": question, "client_request_id": crid})
 
     def get_task(self, task_id: str):
         return self._req("GET", f"/api/commerce/tasks/{task_id}")
@@ -285,8 +313,7 @@ class Client:
         return self._req("GET", f"/api/commerce/tasks/{task_id}/artifacts")
 
     def get_artifact(self, task_id: str, artifact_id: str) -> bytes:
-        req = urllib.request.Request(
-            self.base + f"/api/commerce/tasks/{task_id}/artifacts/{artifact_id}")
+        req = urllib.request.Request(self.base + f"/api/commerce/tasks/{task_id}/artifacts/{artifact_id}")
         with urllib.request.urlopen(req, timeout=self.timeout_s) as r:
             return r.read()
 
@@ -301,8 +328,7 @@ class Client:
             for ev in ebody.get("events") or []:
                 events.append(ev)
                 cursor = max(cursor, int(ev.get("seq") or 0))
-            if task.get("state") in ("succeeded", "failed", "cancelled", "interrupted",
-                                      "awaiting_clarification"):
+            if task.get("state") in ("succeeded", "failed", "cancelled", "interrupted", "awaiting_clarification"):
                 return task, events
             time.sleep(1.0)
         raise TimeoutError(f"task {task_id} not terminal within {timeout_s}s")
@@ -317,8 +343,7 @@ class Client:
             data = self.get_artifact(task_id, aid)
             p = out_dir / aid
             p.write_bytes(data)
-            manifest[aid] = {"sha256": sha256_bytes(data),
-                              "bytes": len(data), "path": str(p)}
+            manifest[aid] = {"sha256": sha256_bytes(data), "bytes": len(data), "path": str(p)}
         return manifest
 
 
@@ -330,16 +355,24 @@ def port_free(port: int) -> bool:
 
 # ---------- 进程身份/生命周期（v2：父≠子核验，只停自有） ----------
 
+
 def _win_children(parent_pid: int) -> list[dict]:
     """Win32_Process 直查 ParentProcessId=parent_pid 的子进程（PID+命令行）。"""
     if os.name != "nt":
         return []
     out = subprocess.run(
-        ["powershell", "-NoProfile", "-Command",
-         f"Get-CimInstance Win32_Process -Filter 'ParentProcessId={int(parent_pid)}' "
-         "| Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress"],
-        capture_output=True, text=True, timeout=30,
-        creationflags=CREATE_NO_WINDOW)
+        [
+            "powershell",
+            "-NoProfile",
+            "-Command",
+            f"Get-CimInstance Win32_Process -Filter 'ParentProcessId={int(parent_pid)}' "
+            "| Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        creationflags=CREATE_NO_WINDOW,
+    )
     txt = (out.stdout or "").strip()
     if not txt:
         return []
@@ -363,23 +396,33 @@ def identify_listener_child(parent_pid: int, port: int) -> dict:
             break
     parent = _win_process_cmdline(parent_pid)
     parent_is_listener = bool(parent and marker in parent)
-    return {"found": hit is not None or parent_is_listener,
-             "child_pid": hit["child_pid"] if hit else (parent_pid if parent_is_listener else None),
-             "child_cmdline": (hit or {}).get("child_cmdline") or parent,
-             "parent_pid": parent_pid,
-             "parent_is_listener": parent_is_listener,
-             "redirector_layout": hit is not None and not parent_is_listener,
-             "parent_cmdline": parent,
-             "evidence_at_utc": _now()}
+    return {
+        "found": hit is not None or parent_is_listener,
+        "child_pid": hit["child_pid"] if hit else (parent_pid if parent_is_listener else None),
+        "child_cmdline": (hit or {}).get("child_cmdline") or parent,
+        "parent_pid": parent_pid,
+        "parent_is_listener": parent_is_listener,
+        "redirector_layout": hit is not None and not parent_is_listener,
+        "parent_cmdline": parent,
+        "evidence_at_utc": _now(),
+    }
 
 
 def _win_process_cmdline(pid: int) -> str | None:
     if os.name != "nt":
         return None
     out = subprocess.run(
-        ["powershell", "-NoProfile", "-Command",
-         f"(Get-CimInstance Win32_Process -Filter 'ProcessId={int(pid)}').CommandLine"],
-        capture_output=True, text=True, timeout=30, creationflags=CREATE_NO_WINDOW)
+        [
+            "powershell",
+            "-NoProfile",
+            "-Command",
+            f"(Get-CimInstance Win32_Process -Filter 'ProcessId={int(pid)}').CommandLine",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        creationflags=CREATE_NO_WINDOW,
+    )
     return (out.stdout or "").strip() or None
 
 
@@ -391,17 +434,29 @@ def _pid_alive(pid: int) -> bool:
         except OSError:
             return False
     out = subprocess.run(
-        ["powershell", "-NoProfile", "-Command",
-         f"[[bool]](Get-Process -Id {int(pid)} -ErrorAction SilentlyContinue)"],
-        capture_output=True, text=True, timeout=30, creationflags=CREATE_NO_WINDOW)
+        ["powershell", "-NoProfile", "-Command", f"[[bool]](Get-Process -Id {int(pid)} -ErrorAction SilentlyContinue)"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        creationflags=CREATE_NO_WINDOW,
+    )
     return "True" in (out.stdout or "")
 
 
-def spawn_serve_v2(*, port: int, data_dir: Path, output_dir: Path, workdir: Path,
-                    copies: dict | None = None, flip: bool = False,
-                    hold_keys: list[str] | None = None, release_keys: list[str] | None = None,
-                    barrier_dir: Path | None = None,
-                    log_path: Path | None = None, max_workers: int = 1) -> dict:
+def spawn_serve_v2(
+    *,
+    port: int,
+    data_dir: Path,
+    output_dir: Path,
+    workdir: Path,
+    copies: dict | None = None,
+    flip: bool = False,
+    hold_keys: list[str] | None = None,
+    release_keys: list[str] | None = None,
+    barrier_dir: Path | None = None,
+    log_path: Path | None = None,
+    max_workers: int = 1,
+) -> dict:
     """v2 spawn：隐藏窗口 + lifecycle spec（模型0 注入面）+ 身份核验句柄。
     返回 {proc, info, client, log_handle, spec_path}；health 失败即停并 raise。"""
     env = dict(os.environ)
@@ -418,10 +473,12 @@ def spawn_serve_v2(*, port: int, data_dir: Path, output_dir: Path, workdir: Path
     if barrier_dir is not None:
         barrier_dir = Path(barrier_dir)
         barrier_dir.mkdir(parents=True, exist_ok=True)
-        spec = {"barrier_dir": str(barrier_dir),
-                 "hold_keys": list(hold_keys or []),
-                 "release_keys": list(release_keys or []),
-                 "flip": bool(flip)}
+        spec = {
+            "barrier_dir": str(barrier_dir),
+            "hold_keys": list(hold_keys or []),
+            "release_keys": list(release_keys or []),
+            "flip": bool(flip),
+        }
         spec_path = Path(workdir) / f"lifecycle_spec_{port}.json"
         spec_path.write_text(json.dumps(spec, ensure_ascii=False, indent=1), encoding="utf-8")
         env["HARNESS_LIFECYCLE_SPEC"] = str(spec_path)
@@ -430,26 +487,52 @@ def spawn_serve_v2(*, port: int, data_dir: Path, output_dir: Path, workdir: Path
     log = open(log_path, "ab") if log_path else subprocess.DEVNULL
     flags = CREATE_NO_WINDOW
     proc = subprocess.Popen(
-        [sys.executable, "-X", "utf8", str(SERVE_ENTRY),
-         "--host", "127.0.0.1", "--port", str(port),
-         "--data-dir", str(data_dir), "--output-dir", str(output_dir),
-         "--max-workers", str(max_workers)],
-        cwd=str(REPO), env=env, stdout=log, stderr=subprocess.STDOUT,
-        creationflags=flags)
+        [
+            sys.executable,
+            "-X",
+            "utf8",
+            str(SERVE_ENTRY),
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            "--data-dir",
+            str(data_dir),
+            "--output-dir",
+            str(output_dir),
+            "--max-workers",
+            str(max_workers),
+        ],
+        cwd=str(REPO),
+        env=env,
+        stdout=log,
+        stderr=subprocess.STDOUT,
+        creationflags=flags,
+    )
     cli = Client(port)
     ok = cli.wait_health(timeout_s=90.0)
     ident = identify_listener_child(proc.pid, port) if ok else {"found": False}
-    info = {"parent_pid": proc.pid, "listener_identity": ident,
-             "port": port, "started_at_utc": _now(), "health_ok": ok,
-             "data_dir": str(data_dir), "output_dir": str(output_dir),
-             "planner_mode": "deterministic_test_injection_model0"
-                              if barrier_dir is not None else "production",
-             "stop": f"kill listener child pid={ident.get('child_pid')} then parent pid={proc.pid}"}
+    info = {
+        "parent_pid": proc.pid,
+        "listener_identity": ident,
+        "port": port,
+        "started_at_utc": _now(),
+        "health_ok": ok,
+        "data_dir": str(data_dir),
+        "output_dir": str(output_dir),
+        "planner_mode": "deterministic_test_injection_model0" if barrier_dir is not None else "production",
+        "stop": f"kill listener child pid={ident.get('child_pid')} then parent pid={proc.pid}",
+    }
     if not ok:
         stop_serve_v2({"proc": proc, "info": info, "log_handle": log})
         raise RuntimeError(f"harness_v2 serve on port {port} failed health check")
-    return {"proc": proc, "info": info, "client": cli, "log_handle": log,
-             "spec_path": str(spec_path) if spec_path else None}
+    return {
+        "proc": proc,
+        "info": info,
+        "client": cli,
+        "log_handle": log,
+        "spec_path": str(spec_path) if spec_path else None,
+    }
 
 
 def stop_serve_v2(handle: dict, *, killed_child_first: bool = False) -> dict:
@@ -457,13 +540,17 @@ def stop_serve_v2(handle: dict, *, killed_child_first: bool = False) -> dict:
     proc = handle["proc"]
     info = handle.get("info") or {}
     ident = info.get("listener_identity") or {}
-    ev = {"killed_child_first": killed_child_first,
-           "listener_child_pid": ident.get("child_pid"),
-           "parent_pid": proc.pid, "at_utc": _now()}
+    ev = {
+        "killed_child_first": killed_child_first,
+        "listener_child_pid": ident.get("child_pid"),
+        "parent_pid": proc.pid,
+        "at_utc": _now(),
+    }
     child_pid = ident.get("child_pid")
     if killed_child_first and child_pid and child_pid != proc.pid:
-        subprocess.run(["taskkill", "/PID", str(child_pid), "/F"],
-                        capture_output=True, timeout=30, creationflags=CREATE_NO_WINDOW)
+        subprocess.run(
+            ["taskkill", "/PID", str(child_pid), "/F"], capture_output=True, timeout=30, creationflags=CREATE_NO_WINDOW
+        )
         ev["child_kill_command_exit"] = "issued"
     try:
         proc.terminate()
@@ -474,8 +561,9 @@ def stop_serve_v2(handle: dict, *, killed_child_first: bool = False) -> dict:
         except Exception:  # noqa: BLE001
             pass
     if child_pid and child_pid != proc.pid and _pid_alive(child_pid):
-        subprocess.run(["taskkill", "/PID", str(child_pid), "/F"],
-                        capture_output=True, timeout=30, creationflags=CREATE_NO_WINDOW)
+        subprocess.run(
+            ["taskkill", "/PID", str(child_pid), "/F"], capture_output=True, timeout=30, creationflags=CREATE_NO_WINDOW
+        )
     time.sleep(0.5)
     ev["child_gone"] = (not child_pid) or (not _pid_alive(child_pid))
     ev["parent_gone"] = not _pid_alive(proc.pid)
@@ -489,9 +577,13 @@ def stop_serve_v2(handle: dict, *, killed_child_first: bool = False) -> dict:
 
 # v1 接口兼容别名（旧行为=terminate 父；v2 默认保留同签名）
 def spawn_serve(**kw) -> dict:  # noqa: D401 — v1 兼容名，转发 v2（默认 barrier_dir=None=生产链）
-    return spawn_serve_v2(**{k: v for k, v in kw.items()
-                              if k in ("port", "data_dir", "output_dir", "workdir",
-                                        "copies", "flip", "log_path", "max_workers")})
+    return spawn_serve_v2(
+        **{
+            k: v
+            for k, v in kw.items()
+            if k in ("port", "data_dir", "output_dir", "workdir", "copies", "flip", "log_path", "max_workers")
+        }
+    )
 
 
 def stop_serve(handle: dict) -> None:
@@ -500,19 +592,22 @@ def stop_serve(handle: dict) -> None:
 
 # ---------- F07/F08 就绪信号（确定性窗口；非固定 sleep） ----------
 
+
 def reopen_checkpoint(ckpt: Path, thread_id: str) -> dict:
     """生产 agent.commerce.graph.reopen_checkpoint_state（独立重连只读）。"""
     sys.path.insert(0, str(REPO))
     sys.path.insert(0, str(REPO / "services"))
     try:
         from agent.commerce.graph import reopen_checkpoint_state
+
         return reopen_checkpoint_state(ckpt, thread_id)
     except Exception as e:  # noqa: BLE001 — 重开失败如实记录（不造 state 文件）
         return {"reopen": "failed", "error": type(e).__name__, "detail": str(e)[:160]}
 
 
-def wait_ready_signal_v2(cli: Client, task_id: str, *, barrier_dir: Path,
-                          output_dir: Path, timeout_s: float = 120.0) -> dict:
+def wait_ready_signal_v2(
+    cli: Client, task_id: str, *, barrier_dir: Path, output_dir: Path, timeout_s: float = 120.0
+) -> dict:
     """确定性就绪窗口：单次轮询迭代内同时满足
     (a) task.state=running（真实 GET Task）
     (b) 事件流含 plan_ok（真实事件 API）
@@ -524,8 +619,7 @@ def wait_ready_signal_v2(cli: Client, task_id: str, *, barrier_dir: Path,
     t0 = time.monotonic()
     cursor = 0
     samples = []
-    result = {"ready": False, "task_id": task_id, "samples": samples,
-               "checkpoint_path": str(ckpt), "at_utc": _now()}
+    result = {"ready": False, "task_id": task_id, "samples": samples, "checkpoint_path": str(ckpt), "at_utc": _now()}
     while time.monotonic() - t0 < timeout_s:
         _, tb = cli.get_task(task_id)
         task = tb.get("task") or {}
@@ -538,25 +632,36 @@ def wait_ready_signal_v2(cli: Client, task_id: str, *, barrier_dir: Path,
         reopen = None
         if ckpt.exists():
             reopen = reopen_checkpoint(ckpt, task_id)
-        cond = {"state": task.get("state"), "plan_ok": "plan_ok" in types,
-                 "ready_file": rf,
-                 "checkpoint_nonempty": bool(reopen and reopen.get("state_keys")
-                                              and reopen.get("task_id") == task_id)}
-        samples.append({"ts_utc": _now(), **cond,
-                         "event_types_seen": types,
-                         "reopen_plan_status": (reopen or {}).get("plan_status"),
-                         "reopen_state_keys_n": len((reopen or {}).get("state_keys") or [])})
-        if all([cond["state"] == "running", cond["plan_ok"], cond["ready_file"],
-                cond["checkpoint_nonempty"]]):
-            result.update({"ready": True, "final_task_dto": task,
-                            "reopen_pre_kill": reopen,
-                            "ready_file": json.loads(ready_file.read_text(encoding="utf-8")),
-                            "satisfied_at_utc": _now()})
+        cond = {
+            "state": task.get("state"),
+            "plan_ok": "plan_ok" in types,
+            "ready_file": rf,
+            "checkpoint_nonempty": bool(reopen and reopen.get("state_keys") and reopen.get("task_id") == task_id),
+        }
+        samples.append(
+            {
+                "ts_utc": _now(),
+                **cond,
+                "event_types_seen": types,
+                "reopen_plan_status": (reopen or {}).get("plan_status"),
+                "reopen_state_keys_n": len((reopen or {}).get("state_keys") or []),
+            }
+        )
+        if all([cond["state"] == "running", cond["plan_ok"], cond["ready_file"], cond["checkpoint_nonempty"]]):
+            result.update(
+                {
+                    "ready": True,
+                    "final_task_dto": task,
+                    "reopen_pre_kill": reopen,
+                    "ready_file": json.loads(ready_file.read_text(encoding="utf-8")),
+                    "satisfied_at_utc": _now(),
+                }
+            )
             return result
-        if task.get("state") in ("succeeded", "failed", "cancelled", "interrupted",
-                                  "awaiting_clarification"):
-            result.update({"ready": False, "early_terminal": task.get("state"),
-                             "final_task_dto": task, "reopen_pre_kill": reopen})
+        if task.get("state") in ("succeeded", "failed", "cancelled", "interrupted", "awaiting_clarification"):
+            result.update(
+                {"ready": False, "early_terminal": task.get("state"), "final_task_dto": task, "reopen_pre_kill": reopen}
+            )
             return result
         time.sleep(0.5)
     result["timeout"] = True
@@ -565,8 +670,10 @@ def wait_ready_signal_v2(cli: Client, task_id: str, *, barrier_dir: Path,
 
 # ---------- F01-F04 v2：独立实例故障案例 ----------
 
-def run_fault_case_v2(case_id: str, *, port: int, workdir: Path, crid: str,
-                       flip: bool = False, copies: dict | None = None) -> dict:
+
+def run_fault_case_v2(
+    case_id: str, *, port: int, workdir: Path, crid: str, flip: bool = False, copies: dict | None = None
+) -> dict:
     """单故障案例 v2：独立 serve 实例（独立 TaskStore/checkpoint/output）+ flavor 注入副本
     → POST 原冻结问句 → 断言 created → 观测终态 → 产物 → 离线真实护栏复检 → 隔离证据。
     F-03（flip=True）：clean 副本起跑，armed flip 在 SQL 窗口写副本漂移（真实 VersionDrift 面）。
@@ -576,15 +683,26 @@ def run_fault_case_v2(case_id: str, *, port: int, workdir: Path, crid: str,
     flavor_note = flavor_clean(copies) if case_id == "ACC-F-03" else FLAVORS[case_id](copies)
     copy_before = copy_evidence(copies)
     wd = Path(workdir) / f"instance_{case_id}"
-    handle = spawn_serve_v2(port=port, data_dir=wd / "data", output_dir=wd / "output",
-                             workdir=wd, copies=copies, flip=flip,
-                             barrier_dir=wd / "barrier",
-                             log_path=wd / "serve.log")
-    out = {"id": case_id, "crid": crid, "question": HARNESS_QUESTIONS[case_id],
-            "question_source": "grader_v2/harness_resolution.json frozen_questions.pin",
-            "planner_mode": "deterministic_test_injection_model0",
-            "instance": handle["info"], "copy_sha_before": copy_before,
-            "shared_before": shared_evidence()}
+    handle = spawn_serve_v2(
+        port=port,
+        data_dir=wd / "data",
+        output_dir=wd / "output",
+        workdir=wd,
+        copies=copies,
+        flip=flip,
+        barrier_dir=wd / "barrier",
+        log_path=wd / "serve.log",
+    )
+    out = {
+        "id": case_id,
+        "crid": crid,
+        "question": HARNESS_QUESTIONS[case_id],
+        "question_source": "grader_v2/harness_resolution.json frozen_questions.pin",
+        "planner_mode": "deterministic_test_injection_model0",
+        "instance": handle["info"],
+        "copy_sha_before": copy_before,
+        "shared_before": shared_evidence(),
+    }
     try:
         cli = handle["client"]
         st, body = cli.post_task(HARNESS_QUESTIONS[case_id], crid)
@@ -617,14 +735,17 @@ def run_fault_case_v2(case_id: str, *, port: int, workdir: Path, crid: str,
         guard = offline_guard_checks(FLAVOR_GUARD_RECHECK[case_id], copies)
         out["real_guard_evidence"] = guard
         if case_id == "ACC-F-03":
-            drift_written = (Path(copies["copy_d06"]) / "active_data_version.json"
-                              ).read_text(encoding="utf-8").find(FLAVOR_DRIFT_VERSION[:8]) >= 0
+            drift_written = (Path(copies["copy_d06"]) / "active_data_version.json").read_text(encoding="utf-8").find(
+                FLAVOR_DRIFT_VERSION[:8]
+            ) >= 0
             out["observation"]["injection_isolation"]["drift_byte_written"] = drift_written
-            out["observation"]["injection_isolation"]["flip_window"] = \
+            out["observation"]["injection_isolation"]["flip_window"] = (
                 "armed flip inside SQL window (after planner checkpoint, at connect)"
+            )
             flip_ev = wd / "barrier" / "flip_applied.json"
-            out["observation"]["injection_isolation"]["flip_marker"] = \
+            out["observation"]["injection_isolation"]["flip_marker"] = (
                 json.loads(flip_ev.read_text(encoding="utf-8")) if flip_ev.exists() else None
+            )
             out["real_guard_evidence_secondary"] = require_same_drift_probe()
         code_ok = isinstance(code, str) and code in ACCEPTED_CODES[case_id]
         out["observed_error_code"] = code
@@ -635,8 +756,7 @@ def run_fault_case_v2(case_id: str, *, port: int, workdir: Path, crid: str,
             "error_code_in_accepted_set": code_ok,
             "injection_copy_only": True,
             "real_guard_evidence_present": bool(guard.get("ok")),
-            "no_success_report": task.get("state") == "failed"
-                                  and not any(a.startswith("report") for a in arts),
+            "no_success_report": task.get("state") == "failed" and not any(a.startswith("report") for a in arts),
         }
         return out
     finally:
@@ -663,17 +783,19 @@ def _kill_window(handle: dict, cli: Client, task_id: str) -> dict:
     返回 kill 证据（不重启）。"""
     ident = identify_listener_child(handle["proc"].pid, handle["info"]["port"])
     _, tb = cli.get_task(task_id)
-    ev = {"identity_at_kill": ident,
-           "task_state_at_kill": (tb.get("task") or {}).get("state"),
-           "killed_at_utc": _now()}
+    ev = {"identity_at_kill": ident, "task_state_at_kill": (tb.get("task") or {}).get("state"), "killed_at_utc": _now()}
     child_pid = ident.get("child_pid")
     if not child_pid:
         ev["abort"] = "listener child not identified; refusing to kill blindly"
         return ev
     if child_pid != handle["proc"].pid:
-        r = subprocess.run(["taskkill", "/PID", str(child_pid), "/F"],
-                            capture_output=True, text=True, timeout=30,
-                            creationflags=CREATE_NO_WINDOW)
+        r = subprocess.run(
+            ["taskkill", "/PID", str(child_pid), "/F"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            creationflags=CREATE_NO_WINDOW,
+        )
         ev["child_taskkill_exitcode"] = r.returncode
     try:
         handle["proc"].terminate()
@@ -684,8 +806,9 @@ def _kill_window(handle: dict, cli: Client, task_id: str) -> dict:
         except Exception:  # noqa: BLE001
             pass
     if child_pid and _pid_alive(child_pid):
-        subprocess.run(["taskkill", "/PID", str(child_pid), "/F"],
-                        capture_output=True, timeout=30, creationflags=CREATE_NO_WINDOW)
+        subprocess.run(
+            ["taskkill", "/PID", str(child_pid), "/F"], capture_output=True, timeout=30, creationflags=CREATE_NO_WINDOW
+        )
     t0 = time.monotonic()
     while time.monotonic() - t0 < 10.0 and not port_free(handle["info"]["port"]):
         time.sleep(0.3)
@@ -710,14 +833,16 @@ def _post_restart_common(cli: Client, task_id: str, kill_cursor: int) -> dict:
     post_kill = [e for e in events if int(e.get("seq") or 0) > kill_cursor]
     post_types = [e.get("type") for e in post_kill]
     interrupted_event = next((e for e in post_kill if e.get("type") == "task_interrupted"), None)
-    return {"final_task_dto": task,
-             "events_all": events,
-             "seqs": seqs,
-             "seq_monotonic": seqs == sorted(seqs) and len(set(seqs)) == len(seqs),
-             "kill_cursor": kill_cursor,
-             "post_kill_event_types": post_types,
-             "interrupted_event": interrupted_event,
-             "no_new_exec_events": not ({"sql_ok", "analysis_ok"} & set(post_types))}
+    return {
+        "final_task_dto": task,
+        "events_all": events,
+        "seqs": seqs,
+        "seq_monotonic": seqs == sorted(seqs) and len(set(seqs)) == len(seqs),
+        "kill_cursor": kill_cursor,
+        "post_kill_event_types": post_types,
+        "interrupted_event": interrupted_event,
+        "no_new_exec_events": not ({"sql_ok", "analysis_ok"} & set(post_types)),
+    }
 
 
 def run_f07_case_v2(*, port: int, workdir: Path, crid: str) -> dict:
@@ -727,15 +852,26 @@ def run_f07_case_v2(*, port: int, workdir: Path, crid: str) -> dict:
     不自动盲重放。模型0：deterministic planner 注入，trace 恒标记，不冒称业务。"""
     wd = Path(workdir) / "instance_ACC-F-07"
     q = HARNESS_QUESTIONS["ACC-F-07"]
-    out = {"id": "ACC-F-07", "crid": crid, "question": q,
-            "question_source": "grader_v2/harness_resolution.json frozen_questions.pin",
-            "planner_mode": "deterministic_test_injection_model0",
-            "barrier": "deterministic synchronous test-injection barrier "
-                       "(model 0; real graph/SqliteSaver; real checkpoint)"}
-    handle = spawn_serve_v2(port=port, data_dir=wd / "data", output_dir=wd / "output",
-                             workdir=wd, copies=None, flip=False,
-                             hold_keys=[KEY_MONTH_OVERVIEW], barrier_dir=wd / "barrier",
-                             log_path=wd / "serve_a.log")
+    out = {
+        "id": "ACC-F-07",
+        "crid": crid,
+        "question": q,
+        "question_source": "grader_v2/harness_resolution.json frozen_questions.pin",
+        "planner_mode": "deterministic_test_injection_model0",
+        "barrier": "deterministic synchronous test-injection barrier "
+        "(model 0; real graph/SqliteSaver; real checkpoint)",
+    }
+    handle = spawn_serve_v2(
+        port=port,
+        data_dir=wd / "data",
+        output_dir=wd / "output",
+        workdir=wd,
+        copies=None,
+        flip=False,
+        hold_keys=[KEY_MONTH_OVERVIEW],
+        barrier_dir=wd / "barrier",
+        log_path=wd / "serve_a.log",
+    )
     out["instance_a"] = handle["info"]
     try:
         cli = handle["client"]
@@ -748,17 +884,18 @@ def run_f07_case_v2(*, port: int, workdir: Path, crid: str) -> dict:
             out["created_assert"] = {"ok": False, "detail": f"outcome={body.get('outcome')}"}
             return out
         out["created_assert"] = {"ok": True, "detail": "outcome=created"}
-        ready = wait_ready_signal_v2(cli, tid, barrier_dir=wd / "barrier",
-                                      output_dir=wd / "output", timeout_s=120.0)
+        ready = wait_ready_signal_v2(cli, tid, barrier_dir=wd / "barrier", output_dir=wd / "output", timeout_s=120.0)
         out["ready_signal"] = ready
         if not ready.get("ready"):
-            out["checks"] = {"interrupted_marked": False,
-                              "checkpoint_reopen_values": False,
-                              "no_auto_replay_events": False,
-                              "seq_monotonic": False,
-                              "saver_class_noted": True,
-                              "own_process_only": False,
-                              "ready_window_reached": False}
+            out["checks"] = {
+                "interrupted_marked": False,
+                "checkpoint_reopen_values": False,
+                "no_auto_replay_events": False,
+                "seq_monotonic": False,
+                "saver_class_noted": True,
+                "own_process_only": False,
+                "ready_window_reached": False,
+            }
             return out
         kill_cursor = 0
         _, eb = cli.get_events(tid, after_seq=0, limit=1000)
@@ -767,42 +904,51 @@ def run_f07_case_v2(*, port: int, workdir: Path, crid: str) -> dict:
         out["kill_cursor"] = kill_cursor
         out["kill_evidence"] = _kill_window(handle, cli, tid)
         # 同 data-dir 重启（独立新进程；共享栈不受影响）
-        h2 = spawn_serve_v2(port=port, data_dir=wd / "data", output_dir=wd / "output",
-                             workdir=wd, copies=None, flip=False,
-                             barrier_dir=None, log_path=wd / "serve_a2.log")
+        h2 = spawn_serve_v2(
+            port=port,
+            data_dir=wd / "data",
+            output_dir=wd / "output",
+            workdir=wd,
+            copies=None,
+            flip=False,
+            barrier_dir=None,
+            log_path=wd / "serve_a2.log",
+        )
         out["instance_a_restart"] = h2["info"]
         try:
             cli2 = h2["client"]
             rb = _post_restart_common(cli2, tid, kill_cursor)
             reopen = reopen_checkpoint(wd / "output" / tid / "checkpoint.sqlite", tid)
-            ck_ok = bool(reopen.get("state_keys")) and reopen.get("task_id") == tid \
-                and reopen.get("plan_status") == "ready"
-            out["observation"] = {"final_task_dto": rb["final_task_dto"],
-                                    "events_types": [e.get("type") for e in rb["events_all"]],
-                                    "reopen": reopen,
-                                    "reopen_pre_kill": ready.get("reopen_pre_kill"),
-                                    "pre_kill_event_count": kill_cursor,
-                                    "killed_at_utc": (out.get("kill_evidence") or {}).get(
-                                        "killed_at_utc"),
-                                    "restart_listener": h2["info"]["listener_identity"],
-                                    "post_kill_event_types": rb["post_kill_event_types"],
-                                    "interrupted_event": rb["interrupted_event"]}
-            out["real_guard_evidence"] = {"checkpoint_reopen":
-                                             "agent.commerce.graph.reopen_checkpoint_state "
-                                             "(production, read-only)"}
+            ck_ok = (
+                bool(reopen.get("state_keys")) and reopen.get("task_id") == tid and reopen.get("plan_status") == "ready"
+            )
+            out["observation"] = {
+                "final_task_dto": rb["final_task_dto"],
+                "events_types": [e.get("type") for e in rb["events_all"]],
+                "reopen": reopen,
+                "reopen_pre_kill": ready.get("reopen_pre_kill"),
+                "pre_kill_event_count": kill_cursor,
+                "killed_at_utc": (out.get("kill_evidence") or {}).get("killed_at_utc"),
+                "restart_listener": h2["info"]["listener_identity"],
+                "post_kill_event_types": rb["post_kill_event_types"],
+                "interrupted_event": rb["interrupted_event"],
+            }
+            out["real_guard_evidence"] = {
+                "checkpoint_reopen": "agent.commerce.graph.reopen_checkpoint_state (production, read-only)"
+            }
             out["checks"] = {
                 "ready_window_reached": True,
                 "interrupted_marked": rb["final_task_dto"].get("state") == "interrupted"
-                                       and rb["interrupted_event"] is not None,
+                and rb["interrupted_event"] is not None,
                 "checkpoint_reopen_values": ck_ok,
                 "no_auto_replay_events": rb["no_new_exec_events"],
                 "seq_monotonic": rb["seq_monotonic"],
                 "saver_class_noted": True,  # 实批 SqliteSaver（同步）vs 冻结文本 AsyncSqliteSaver，如实注记
                 "own_process_only": bool(
                     (out.get("kill_evidence") or {}).get("identity_at_kill", {}).get("found")
-                    and (out.get("kill_evidence") or {}).get("child_gone")),
-                "port_freed_observed": bool(
-                    (out.get("kill_evidence") or {}).get("port_free_after_kill")),
+                    and (out.get("kill_evidence") or {}).get("child_gone")
+                ),
+                "port_freed_observed": bool((out.get("kill_evidence") or {}).get("port_free_after_kill")),
             }
         finally:
             out["stop_evidence_restart"] = stop_serve_v2(h2)
@@ -824,17 +970,30 @@ def run_f08_case_v2(*, port: int, workdir: Path, crid_a: str, crid_b: str) -> di
     wd = Path(workdir) / "instance_ACC-F-08"
     q_a = HARNESS_QUESTIONS["ACC-F-08"]
     q_b = HARNESS_QUESTIONS["ACC-F-07"]
-    out = {"id": "ACC-F-08", "crid_a": crid_a, "crid_b": crid_b,
-            "question_a": q_a, "question_b": q_b,
-            "question_source": "grader_v2/harness_resolution.json frozen_questions.pin",
-            "planner_mode": "deterministic_test_injection_model0",
-            "note_b": "barrier instrument task (frozen ACC-F-07 question reuse; "
-                       "not a graded case; model-0 injection labelled)"}
+    out = {
+        "id": "ACC-F-08",
+        "crid_a": crid_a,
+        "crid_b": crid_b,
+        "question_a": q_a,
+        "question_b": q_b,
+        "question_source": "grader_v2/harness_resolution.json frozen_questions.pin",
+        "planner_mode": "deterministic_test_injection_model0",
+        "note_b": "barrier instrument task (frozen ACC-F-07 question reuse; "
+        "not a graded case; model-0 injection labelled)",
+    }
     port8765_before = port_free(8765)
-    handle = spawn_serve_v2(port=port, data_dir=wd / "data", output_dir=wd / "output",
-                             workdir=wd, copies=None, flip=False,
-                             hold_keys=[KEY_MONTH_OVERVIEW], release_keys=[KEY_LATE_RATE],
-                             barrier_dir=wd / "barrier", log_path=wd / "serve_b.log")
+    handle = spawn_serve_v2(
+        port=port,
+        data_dir=wd / "data",
+        output_dir=wd / "output",
+        workdir=wd,
+        copies=None,
+        flip=False,
+        hold_keys=[KEY_MONTH_OVERVIEW],
+        release_keys=[KEY_LATE_RATE],
+        barrier_dir=wd / "barrier",
+        log_path=wd / "serve_b.log",
+    )
     out["instance"] = handle["info"]
     try:
         cli = handle["client"]
@@ -847,19 +1006,23 @@ def run_f08_case_v2(*, port: int, workdir: Path, crid_a: str, crid_b: str) -> di
             out["a_created_assert"] = {"ok": False, "detail": f"outcome={body.get('outcome')}"}
             return out
         out["a_created_assert"] = {"ok": True}
-        ready_a = wait_ready_signal_v2(cli, tid_a, barrier_dir=wd / "barrier",
-                                        output_dir=wd / "output", timeout_s=120.0)
-        out["a_ready_signal"] = {k: ready_a.get(k) for k in
-                                  ("ready", "task_id", "checkpoint_path", "at_utc")}
+        ready_a = wait_ready_signal_v2(
+            cli, tid_a, barrier_dir=wd / "barrier", output_dir=wd / "output", timeout_s=120.0
+        )
+        out["a_ready_signal"] = {k: ready_a.get(k) for k in ("ready", "task_id", "checkpoint_path", "at_utc")}
         if ready_a.get("ready"):
             (wd / "barrier" / f"release__{tid_a}.json").write_text(
-                json.dumps({"ts_utc": _now(), "released_by": "driver",
-                             "task": "A"}, ensure_ascii=False), encoding="utf-8")
+                json.dumps({"ts_utc": _now(), "released_by": "driver", "task": "A"}, ensure_ascii=False),
+                encoding="utf-8",
+            )
         task_a, events_a = cli.wait_terminal(tid_a, timeout_s=300.0)
         out["a_state_before_restart"] = task_a.get("state")
         if task_a.get("state") != "succeeded":
-            out["a_precondition"] = {"ok": False, "state": task_a.get("state"),
-                                      "detail": "A 未 succeeded（如实失败，不伪装）"}
+            out["a_precondition"] = {
+                "ok": False,
+                "state": task_a.get("state"),
+                "detail": "A 未 succeeded（如实失败，不伪装）",
+            }
             arts_fail = cli.download_artifacts(tid_a, wd / "artifacts" / "A")
             out["a_artifacts"] = arts_fail
             return out
@@ -877,21 +1040,23 @@ def run_f08_case_v2(*, port: int, workdir: Path, crid_a: str, crid_b: str) -> di
             out["b_created_assert"] = {"ok": False, "detail": f"outcome={body.get('outcome')}"}
             return out
         out["b_created_assert"] = {"ok": True}
-        ready_b = wait_ready_signal_v2(cli, tid_b, barrier_dir=wd / "barrier",
-                                        output_dir=wd / "output", timeout_s=120.0)
-        out["b_ready_signal"] = {"ready": ready_b.get("ready"),
-                                  "satisfied_at_utc": ready_b.get("satisfied_at_utc")}
+        ready_b = wait_ready_signal_v2(
+            cli, tid_b, barrier_dir=wd / "barrier", output_dir=wd / "output", timeout_s=120.0
+        )
+        out["b_ready_signal"] = {"ready": ready_b.get("ready"), "satisfied_at_utc": ready_b.get("satisfied_at_utc")}
         if not ready_b.get("ready"):
-            out["checks"] = {"a_succeeded_before_restart": True,
-                              "succeeded_readable_after_restart": False,
-                              "interrupted_explicit": False,
-                              "interrupted_evidence_source": "none (B window not reached)",
-                              "no_auto_replay_b": False,
-                              "seq_monotonic_b": False,
-                              "shared_stack_untouched": None,
-                              "shared_pointer_unchanged": None,
-                              "artifacts_downloadable_after_restart": False,
-                              "b_window_reached": False}
+            out["checks"] = {
+                "a_succeeded_before_restart": True,
+                "succeeded_readable_after_restart": False,
+                "interrupted_explicit": False,
+                "interrupted_evidence_source": "none (B window not reached)",
+                "no_auto_replay_b": False,
+                "seq_monotonic_b": False,
+                "shared_stack_untouched": None,
+                "shared_pointer_unchanged": None,
+                "artifacts_downloadable_after_restart": False,
+                "b_window_reached": False,
+            }
             return out
         b_cursor = 0
         _, evb2 = cli.get_events(tid_b, after_seq=0, limit=1000)
@@ -900,13 +1065,22 @@ def run_f08_case_v2(*, port: int, workdir: Path, crid_a: str, crid_b: str) -> di
         out["b_kill_cursor"] = b_cursor
         out["b_kill_evidence"] = _kill_window(handle, cli, tid_b)
         b_reopen = reopen_checkpoint(wd / "output" / tid_b / "checkpoint.sqlite", tid_b)
-        out["b_checkpoint_reopen"] = {"state_keys_n": len(b_reopen.get("state_keys") or []),
-                                        "task_id": b_reopen.get("task_id"),
-                                        "plan_status": b_reopen.get("plan_status")}
+        out["b_checkpoint_reopen"] = {
+            "state_keys_n": len(b_reopen.get("state_keys") or []),
+            "task_id": b_reopen.get("task_id"),
+            "plan_status": b_reopen.get("plan_status"),
+        }
         # ---- 重启同 data-dir ----
-        h2 = spawn_serve_v2(port=port, data_dir=wd / "data", output_dir=wd / "output",
-                             workdir=wd, copies=None, flip=False, barrier_dir=None,
-                             log_path=wd / "serve_b2.log")
+        h2 = spawn_serve_v2(
+            port=port,
+            data_dir=wd / "data",
+            output_dir=wd / "output",
+            workdir=wd,
+            copies=None,
+            flip=False,
+            barrier_dir=None,
+            log_path=wd / "serve_b2.log",
+        )
         out["instance_restart"] = h2["info"]
         try:
             cli2 = h2["client"]
@@ -916,9 +1090,11 @@ def run_f08_case_v2(*, port: int, workdir: Path, crid_a: str, crid_b: str) -> di
             _, eva = cli2.get_events(tid_a, after_seq=0, limit=1000)
             a_events_after = eva.get("events") or []
             arts_after = cli2.download_artifacts(tid_a, wd / "artifacts" / "A" / "after")
-            sha_equal = all(arts_after.get(k, {}).get("sha256") ==
-                             arts_before.get(k, {}).get("sha256") for k in arts_before) \
-                and bool(arts_before) and set(arts_before) == set(arts_after)
+            sha_equal = (
+                all(arts_after.get(k, {}).get("sha256") == arts_before.get(k, {}).get("sha256") for k in arts_before)
+                and bool(arts_before)
+                and set(arts_before) == set(arts_after)
+            )
             port8765_after = port_free(8765)
             kill_ev = out.get("b_kill_evidence") or {}
             out["observation"] = {
@@ -933,27 +1109,28 @@ def run_f08_case_v2(*, port: int, workdir: Path, crid_a: str, crid_b: str) -> di
                 "b_killed_at_utc": kill_ev.get("killed_at_utc"),
                 "restart_listener": h2["info"]["listener_identity"],
                 "interrupted_evidence_source": "independent B raw DTO/event/PID/barrier "
-                                                "evidence (no reference to F-07)",
+                "evidence (no reference to F-07)",
                 "port_8765_state_before": "listening" if not port8765_before else "free",
                 "port_8765_state_after": "listening" if not port8765_after else "free",
             }
             out["real_guard_evidence"] = {
                 "a_persistence": "production TaskStore/EventStore/artifacts on same data-dir",
                 "b_interrupt": "production startup mark_interrupted "
-                                "(state+task_interrupted same transaction, no auto replay)",
+                "(state+task_interrupted same transaction, no auto replay)",
             }
             out["checks"] = {
                 "a_succeeded_before_restart": True,
                 "a_own_barrier_released": True,
                 "b_window_reached": True,
                 "succeeded_readable_after_restart": a_after.get("state") == "succeeded"
-                                                     and a_events_after == before_events,
+                and a_events_after == before_events,
                 "interrupted_explicit": rb["final_task_dto"].get("state") == "interrupted"
-                                         and rb["interrupted_event"] is not None,
+                and rb["interrupted_event"] is not None,
                 "no_auto_replay_b": rb["no_new_exec_events"],
                 "seq_monotonic_b": rb["seq_monotonic"],
-                "b_own_process_only": bool(kill_ev.get("identity_at_kill", {}).get("found")
-                                            and kill_ev.get("child_gone")),
+                "b_own_process_only": bool(
+                    kill_ev.get("identity_at_kill", {}).get("found") and kill_ev.get("child_gone")
+                ),
                 "b_checkpoint_nonempty_pre_kill": out["b_checkpoint_reopen"]["state_keys_n"] > 0,
                 "shared_stack_untouched_proxy": port8765_before == port8765_after,
                 "shared_stack_untouched": None,  # runner 填充（proxy + own-pid-only 联合）

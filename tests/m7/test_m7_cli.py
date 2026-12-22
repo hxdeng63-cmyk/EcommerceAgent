@@ -1,10 +1,10 @@
-# -*- coding: utf-8 -*-
 """CLI integration tests: the real entry point is executed as a normal subprocess (sys.executable).
 
 Run from the repository root:  python -m unittest discover -s tests/m7 -t . -p test_m7_*.py -v
 (discover is required: tests.m7 is a regular package, so "python -m unittest tests.m7" loads 0 tests)
 Only the standard library is used; outputs are checked as JSON on stdout / error JSON on stderr.
 """
+
 import json
 import os
 import subprocess
@@ -16,7 +16,15 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 CLI = REPO / "evaluation" / "m7" / "m7_eval.py"
 SAMPLES = REPO / "evaluation" / "m7" / "samples"
-FEEDBACK_KEYS = {"schema", "generated_by", "total_items", "min_count", "predefined_categories", "merged_predefined", "categories"}
+FEEDBACK_KEYS = {
+    "schema",
+    "generated_by",
+    "total_items",
+    "min_count",
+    "predefined_categories",
+    "merged_predefined",
+    "categories",
+}
 
 
 def _all_keys(o):
@@ -31,8 +39,14 @@ def _all_keys(o):
 
 def run(*argv):
     env = dict(os.environ, PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1")
-    p = subprocess.run([sys.executable, str(CLI), *[str(a) for a in argv]], capture_output=True, text=True,
-                       encoding="utf-8", env=env, cwd=str(REPO))
+    p = subprocess.run(
+        [sys.executable, str(CLI), *[str(a) for a in argv]],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+        cwd=str(REPO),
+    )
     return p.returncode, p.stdout, p.stderr
 
 
@@ -157,8 +171,15 @@ class TestCliBenchmark(unittest.TestCase):
             self.assertTrue(samples["synthetic"])
             self.assertEqual(len(samples["samples"]), 576)
             (td / "samples.json").write_text(out, encoding="utf-8")
-            rc, out, err = run("benchmark-summary", "--samples", td / "samples.json",
-                               "--verification", SAMPLES / "verification_dev.json", "--schedule", td / "schedule.json")
+            rc, out, err = run(
+                "benchmark-summary",
+                "--samples",
+                td / "samples.json",
+                "--verification",
+                SAMPLES / "verification_dev.json",
+                "--schedule",
+                td / "schedule.json",
+            )
             self.assertEqual(rc, 0, err)
             summ = json.loads(out)
             self.assertTrue(summ["comparable_across_engines"])
@@ -166,8 +187,13 @@ class TestCliBenchmark(unittest.TestCase):
             self.assertEqual(len(summ["per_sql_engine"]), 24)
             self.assertEqual(summ["percentile_phase"], "steady_only")
             self.assertNotIn("cold", out.lower())
-            rc, out, err = run("benchmark-summary", "--samples", td / "samples.json",
-                               "--verification", SAMPLES / "verification_unverified_dev.json")
+            rc, out, err = run(
+                "benchmark-summary",
+                "--samples",
+                td / "samples.json",
+                "--verification",
+                SAMPLES / "verification_unverified_dev.json",
+            )
             self.assertEqual(rc, 0, err)
             self.assertFalse(json.loads(out)["comparable_across_engines"])
             rc, out, err = run("benchmark-summary", "--samples", td / "samples.json")

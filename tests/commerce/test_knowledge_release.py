@@ -1,10 +1,10 @@
-# -*- coding: utf-8 -*-
 """M5-01 离线测试：发布器 caller 级故障/幂等 + Reader 负例（零真实网络/零真实服务）。
 
 fake rf 模式同 M4-04 root probe：进程内合成对象 + TransportUnknownOutcome 注入。
 运行：.venv/Scripts/python.exe -m pytest tests/commerce/test_knowledge_release.py -q
      或直接 python tests/commerce/test_knowledge_release.py
 """
+
 from __future__ import annotations
 
 import json
@@ -26,9 +26,9 @@ def make_entry(entry_id=KEY, ktype="metric", csha=None, body=None):
     body = body or ["定义：测试条目。", "禁止：MAX(score)。"]
     body = [b for b in body]
     import hashlib
+
     csha = csha or hashlib.sha256("\n".join(body).encode("utf-8")).hexdigest()
-    return {"entry_id": entry_id, "ktype": ktype, "content_sha256": csha,
-             "body_lines": body}
+    return {"entry_id": entry_id, "ktype": ktype, "content_sha256": csha, "body_lines": body}
 
 
 class Chunk:
@@ -70,8 +70,7 @@ class FakeRF:
         if path == "/datasets":
             self.dataset_posts += 1
             if self.mode == "dataset_unknown_then_committed":
-                ds = {"id": self._id(), "name": rel.DATASET_NAME,
-                       "document_count": 0, "chunk_count": 0}
+                ds = {"id": self._id(), "name": rel.DATASET_NAME, "document_count": 0, "chunk_count": 0}
                 self.datasets.append(ds)
                 raise TransportUnknownOutcome("POST_UNKNOWN", "synthetic lost response")
             if self.mode == "dataset_unknown_not_committed":
@@ -95,8 +94,7 @@ class FakeRF:
             commit = not (self.mode == "chunk_unknown_not_committed")
             if commit:
                 store.append(Chunk(f"chk-{self.adds}", content))
-            if self.adds == 1 and self.mode in ("chunk_unknown_lost_response",
-                                                  "chunk_unknown_not_committed"):
+            if self.adds == 1 and self.mode in ("chunk_unknown_lost_response", "chunk_unknown_not_committed"):
                 raise TransportUnknownOutcome("POST_UNKNOWN", "synthetic lost response")
             return types.SimpleNamespace(json=lambda: {"code": 0})
         raise AssertionError("unexpected POST " + path)
@@ -115,8 +113,13 @@ class FakeRF:
 
 def _manifest(tmp: Path) -> Path:
     entry = make_entry()
-    m = {"manifest_version": "commerce-m5-kb-manifest-v1", "kb_version": rel.KB_VERSION,
-          "built_at_utc": "test", "data_version": "dv", "entries": [entry]}
+    m = {
+        "manifest_version": "commerce-m5-kb-manifest-v1",
+        "kb_version": rel.KB_VERSION,
+        "built_at_utc": "test",
+        "data_version": "dv",
+        "entries": [entry],
+    }
     p = tmp / "kb_manifest.json"
     p.write_text(json.dumps(m, ensure_ascii=False, indent=1), encoding="utf-8")
     return p
@@ -132,6 +135,7 @@ def _release_paths(tmp: Path):
 
 
 # ---------- 发布器故障/幂等 ----------
+
 
 def test_dataset_unknown_outcome_reconciles_without_blind_retry():
     rf = FakeRF(mode="dataset_unknown_then_committed")
@@ -197,8 +201,12 @@ def test_publish_idempotent_short_circuit_and_old_kbs_guard():
         tmp = Path(td)
         _release_paths(tmp)
         rf = FakeRF(mode="normal")
-        rf.datasets[0] = {"id": rel.M4_DATASET_ID, "name": "m4_review_corpus_v1",
-                           "document_count": 800, "chunk_count": 800}
+        rf.datasets[0] = {
+            "id": rel.M4_DATASET_ID,
+            "name": "m4_review_corpus_v1",
+            "document_count": 800,
+            "chunk_count": 800,
+        }
         r1 = rel.publish(rf)
         assert r1["status"] == "published" and r1["release_seq"] == 1
         adds_after_first = rf.adds
@@ -209,21 +217,34 @@ def test_publish_idempotent_short_circuit_and_old_kbs_guard():
 
 # ---------- Reader 负例 ----------
 
-def _seed_state(tmp: Path, *, manifest_kb_version=rel.KB_VERSION,
-                 pointer_kb_version=rel.KB_VERSION, gate="open"):
+
+def _seed_state(tmp: Path, *, manifest_kb_version=rel.KB_VERSION, pointer_kb_version=rel.KB_VERSION, gate="open"):
     entry = make_entry()
-    manifest = {"manifest_version": "v", "kb_version": manifest_kb_version,
-                 "entries": [entry]}
+    manifest = {"manifest_version": "v", "kb_version": manifest_kb_version, "entries": [entry]}
     mp = tmp / "kb_manifest.json"
     mp.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     import hashlib
+
     m_sha = hashlib.sha256(mp.read_bytes()).hexdigest()
-    cur = {"pointer_version": "v", "release_seq": 1, "state": "released", "gate": gate,
-            "kb_version": pointer_kb_version, "manifest_sha256": m_sha,
-            "dataset_id": "ds-kb", "bindings": {entry["entry_id"]: {
-                "doc_id": "doc-1", "doc_name": "d.md", "chunk_id": "chk-1",
-                "content_sha256": entry["content_sha256"], "ktype": entry["ktype"]}},
-            "data_version": "dv"}
+    cur = {
+        "pointer_version": "v",
+        "release_seq": 1,
+        "state": "released",
+        "gate": gate,
+        "kb_version": pointer_kb_version,
+        "manifest_sha256": m_sha,
+        "dataset_id": "ds-kb",
+        "bindings": {
+            entry["entry_id"]: {
+                "doc_id": "doc-1",
+                "doc_name": "d.md",
+                "chunk_id": "chk-1",
+                "content_sha256": entry["content_sha256"],
+                "ktype": entry["ktype"],
+            }
+        },
+        "data_version": "dv",
+    }
     (tmp / "current.json").write_text(json.dumps(cur, ensure_ascii=False), encoding="utf-8")
     (tmp / "gate.json").write_text(json.dumps({"state": gate, "release_seq": 1}, ensure_ascii=False), encoding="utf-8")
     return entry, cur
@@ -239,6 +260,7 @@ class RetrieveRF:
 
 def test_reader_happy_path_verifies_sha():
     import commerce_knowledge as ck
+
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         rel.MANIFEST_PATH = tmp / "kb_manifest.json"
@@ -247,10 +269,13 @@ def test_reader_happy_path_verifies_sha():
         ck.KB_MANIFEST = tmp / "kb_manifest.json"
         entry, cur = _seed_state(tmp)
         body = "\n".join(entry["body_lines"])
-        header = (f"{rel.HEADER_TAG} entry_id={entry['entry_id']} | ktype={entry['ktype']}"
-                   f" | kb_version={rel.KB_VERSION} | content_sha256={entry['content_sha256']}")
-        rf = RetrieveRF([types.SimpleNamespace(document_id="doc-1", id="chk-1",
-                                                content=header + "\n" + body, similarity=0.9)])
+        header = (
+            f"{rel.HEADER_TAG} entry_id={entry['entry_id']} | ktype={entry['ktype']}"
+            f" | kb_version={rel.KB_VERSION} | content_sha256={entry['content_sha256']}"
+        )
+        rf = RetrieveRF(
+            [types.SimpleNamespace(document_id="doc-1", id="chk-1", content=header + "\n" + body, similarity=0.9)]
+        )
         k = ck.CommerceKnowledge(rf=rf)
         r = k.query("metric", "M16 分母口径是什么？", top_k=3)
         assert r["status"] == "ok" and r["entries"][0]["entry_id"] == entry["entry_id"]
@@ -259,14 +284,14 @@ def test_reader_happy_path_verifies_sha():
 
 def test_reader_version_mismatch_rejected():
     import commerce_knowledge as ck
+
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         rel.MANIFEST_PATH = tmp / "kb_manifest.json"
         rel.CURRENT_PATH = tmp / "current.json"
         rel.GATE_PATH = tmp / "gate.json"
         ck.KB_MANIFEST = tmp / "kb_manifest.json"
-        _seed_state(tmp, manifest_kb_version="commerce-m5-kb-v-OTHER",
-                     pointer_kb_version=rel.KB_VERSION)
+        _seed_state(tmp, manifest_kb_version="commerce-m5-kb-v-OTHER", pointer_kb_version=rel.KB_VERSION)
         try:
             ck.CommerceKnowledge()
             raise AssertionError("错版必须拒绝")
@@ -276,6 +301,7 @@ def test_reader_version_mismatch_rejected():
 
 def test_reader_gate_closed_rejected():
     import commerce_knowledge as ck
+
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         rel.MANIFEST_PATH = tmp / "kb_manifest.json"
@@ -292,6 +318,7 @@ def test_reader_gate_closed_rejected():
 
 def test_reader_unknown_document_fail_closed():
     import commerce_knowledge as ck
+
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         rel.MANIFEST_PATH = tmp / "kb_manifest.json"
@@ -299,8 +326,7 @@ def test_reader_unknown_document_fail_closed():
         rel.GATE_PATH = tmp / "gate.json"
         ck.KB_MANIFEST = tmp / "kb_manifest.json"
         entry, cur = _seed_state(tmp)
-        rf = RetrieveRF([types.SimpleNamespace(document_id="ghost-doc", id="chk-x",
-                                                content="junk", similarity=0.9)])
+        rf = RetrieveRF([types.SimpleNamespace(document_id="ghost-doc", id="chk-x", content="junk", similarity=0.9)])
         k = ck.CommerceKnowledge(rf=rf)
         try:
             k.query("metric", "q")
@@ -311,6 +337,7 @@ def test_reader_unknown_document_fail_closed():
 
 def test_reader_empty_ktype_local_short_circuit():
     import commerce_knowledge as ck
+
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         rel.MANIFEST_PATH = tmp / "kb_manifest.json"
