@@ -14,8 +14,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/indexing"))
-import m4_build_index as builder
-from m4_ragflow_transport import TransportUnknownOutcome
+import m4_build_index as builder  # noqa: E402
+from m4_ragflow_transport import TransportUnknownOutcome  # noqa: E402
 
 KEY = "rk_012b61c7593e34f5_000000"
 

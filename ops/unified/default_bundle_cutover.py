@@ -132,7 +132,7 @@ class ConfigCas:
                 self._fd = os.open(str(self.lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
                 os.write(self._fd, json.dumps({"pid": os.getpid(), "ts": time.time()}).encode())
                 break
-            except FileExistsError:
+            except FileExistsError as err:
                 if self._stale():
                     try:
                         self.lock.unlink(missing_ok=True)
@@ -140,7 +140,9 @@ class ConfigCas:
                         pass
                     continue
                 if time.monotonic() > deadline:
-                    raise SystemExit(_die({"ok": False, "error": "CONFIG_CAS_LOCK_TIMEOUT", "lock": str(self.lock)}))
+                    raise SystemExit(
+                        _die({"ok": False, "error": "CONFIG_CAS_LOCK_TIMEOUT", "lock": str(self.lock)})
+                    ) from err
                 time.sleep(0.05)
         return self
 
@@ -248,7 +250,7 @@ def cmd_inventory(a) -> int:
             and existing.get("conversations_root") == marker["conversations_root"]
         )
         if same and not a.reinventory:
-            v1_note = "既有 v1 marker 内容等价，未覆盖"  # 不 return：继续确保谱系 v2（缺失则重建）
+            pass  # 不 return：继续确保谱系 v2（缺失则重建）
         elif not a.reinventory:
             return _die(
                 {
@@ -260,9 +262,6 @@ def cmd_inventory(a) -> int:
         else:
             # --reinventory：显式重盘点（停写时）；旧 marker 字节留档（.prev-<sha8>），不静默丢失
             marker_p.replace(marker_p.with_name(f"default_bundle_cutover.prev-{_sha(marker_p)[:8]}.json"))
-            v1_note = "v1 已重盘点（旧字节留档 .prev-*）"
-    else:
-        v1_note = None
     marker_p.parent.mkdir(parents=True, exist_ok=True)
     if not marker_p.exists():  # v1 仅在不存在时写（冻结件永不覆盖）
         tmp = marker_p.with_suffix(f".json.{os.getpid()}.tmp")

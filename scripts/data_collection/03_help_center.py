@@ -331,7 +331,6 @@ def build_cards_and_report(articles: list[dict], source: dict) -> dict:
         rec = by_slug.get(c["slug"])
         if not rec or not rec.get("is_real_article"):
             continue
-        cand_by_slug = {x["slug"]: x for x in CANDIDATES}
         snap_path = SNAP_DIR / f"{c['slug']}.html"
         card = {
             "card_id": f"olist_help_{c['slug']}",

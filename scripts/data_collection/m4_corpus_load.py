@@ -76,7 +76,7 @@ def _q(cur, sql, args=None):
 def _table_rows(cur, table) -> list[dict]:
     rows = _q(cur, f"SELECT * FROM `{APP_DB}`.`{table}`")
     desc = [d[0] for d in cur.description]
-    return [dict(zip(desc, r)) for r in rows]
+    return [dict(zip(desc, r, strict=False)) for r in rows]
 
 
 def main() -> int:
@@ -111,7 +111,7 @@ def main() -> int:
     recomputed = cc.content_sha256(manifest["identity"])
     if recomputed != corpus_version:
         return fail("MANIFEST_IDENTITY_MISMATCH", f"{recomputed} != {corpus_version}", 5)
-    records = [json.loads(l) for l in map_p.read_text(encoding="utf-8").splitlines() if l.strip()]
+    records = [json.loads(line) for line in map_p.read_text(encoding="utf-8").splitlines() if line.strip()]
     n = len(records)
     id_recs = {r["review_key"]: r for r in manifest["identity"]["records"]}
     if len(id_recs) != n or {r["review_key"] for r in records} != set(id_recs):
@@ -201,7 +201,6 @@ def main() -> int:
         inserted = 0
         for i in range(0, n, INSERT_CHUNK):
             chunk = records[i : i + INSERT_CHUNK]
-            vals = ", ".join("(" + ", ".join(["%s"] * 4) + ")" for _ in chunk)
             args: list = []
             for r in chunk:
                 args += [

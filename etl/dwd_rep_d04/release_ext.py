@@ -366,8 +366,8 @@ def _op_lock(ns: Namespace, op: str):
                 import fcntl
 
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except OSError:
-                raise ReleaseExtError(f"另一 {op} 操作持锁中（{lock_path.name}）——拒绝并发写")
+            except OSError as err:
+                raise ReleaseExtError(f"另一 {op} 操作持锁中（{lock_path.name}）——拒绝并发写") from err
             try:
                 os.lseek(fd, 0, 0)
                 os.truncate(fd, 0)
@@ -475,7 +475,7 @@ def plan_view_defs(ns: Namespace, old_defs: dict[str, str], target_db: str, cur=
             out[v] = {"class": "follow", "definition": old_defs[v], "ddl": None, "sha256": R6._h(old_defs[v])}
     # d07 regenerate：模板 CREATE VIEW `commerce_dw`.`ads_v_category_monthly_d07` → 演练/生产视图库；{TARGET_DB}=目标库
     tpl = (REPO / ns.d07_template).read_text(encoding="utf-8")
-    body = "\n".join(l for l in tpl.splitlines() if not l.strip().startswith("--"))
+    body = "\n".join(line for line in tpl.splitlines() if not line.strip().startswith("--"))
     m = re.search(r"CREATE VIEW `commerce_dw`\.`ads_v_category_monthly_d07`", body)
     if not m:
         raise ReleaseExtError("d07 模板头形态变化")

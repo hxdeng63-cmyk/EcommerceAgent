@@ -114,8 +114,8 @@ def verify_manifest_ext(
         raise VerifyError("manifest_missing", str(mp))
     try:
         m = json.loads(mp.read_text(encoding="utf-8"))
-    except ValueError:
-        raise VerifyError("manifest_corrupt", str(mp))
+    except ValueError as err:
+        raise VerifyError("manifest_corrupt", str(mp)) from err
 
     # 当前实算身份（dv_ext / inputs / precheck）
     if det_precomputed is not None:
@@ -124,7 +124,7 @@ def verify_manifest_ext(
         try:
             dv_ext, det = X.compute_data_version_ext(repo)
         except X.IdentityExtError as e:
-            raise VerifyError("source_drift", str(e))
+            raise VerifyError("source_drift", str(e)) from e
 
     # G1 代次
     gen = m.get("physical_generation_id")

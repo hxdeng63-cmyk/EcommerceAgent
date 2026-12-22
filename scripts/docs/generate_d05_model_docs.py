@@ -233,11 +233,12 @@ def build_dictionary(rep, res, schema) -> str:
     ods_notes = {
         "ods_order_items": f"{c['ods_order_items']} 明细 / {c['ods_orders']} 单（含一单多明细）",
         "ods_order_payments": f"{c['ods_order_payments']} 支付行 / {c['ods_orders']} 单（行数>订单数 ⇒ 含一单多支付）",
-        "ods_order_reviews": "review_key=已批 0 基 ordinal（rk_{sha16}_{ordinal:06d}，DS02 规则）；review_id 重复组 %d（不合并）"
-        % geo["review_id_dup_groups_in_sample"],
+        "ods_order_reviews": (
+            f"review_key=已批 0 基 ordinal（rk_{{sha16}}_{{ordinal:06d}}，DS02 规则）；"
+            f"review_id 重复组 {geo['review_id_dup_groups_in_sample']}（不合并）"
+        ),
         "ods_products": "含空品类（dim_missing_flag 标志；空品类订单经 UNKNOWN 归集）",
-        "ods_geolocation": "源重复全保留：%d 行 / %d 个完全重复组"
-        % (c["ods_geolocation"], geo["geo_dup_groups_in_sample"]),
+        "ods_geolocation": f"源重复全保留：{c['ods_geolocation']} 行 / {geo['geo_dup_groups_in_sample']} 个完全重复组",
         "ods_category_translation": f"葡→英译名源 {trans} 行",
     }
     layer_rows(ODS_TABLES, ods_notes)
@@ -247,13 +248,10 @@ def build_dictionary(rep, res, schema) -> str:
         "dim_date": "唯一日键 d 关联（ym 非键）",
         "dim_category": f"category_pt 主键；translated=1 共 {trans}（=ods 译名行）、translated=0 共 {untrans}（未译保留原名，不虚构译名）",
         "dim_product": "含空品类 dim_missing_flag 标志",
-        "dim_geo_zip_state": "(zip_prefix,state) 粒度；%d=%d distinct zip；样本跨州 zip=%s；源 %d 行/%d 重复组全保留；先规范后关联"
-        % (
-            c["dim_geo_zip_state"],
-            c["dim_geo_zip_state"],
-            b04.get("cross_state_in_sample", 0),
-            c["ods_geolocation"],
-            geo["geo_dup_groups_in_sample"],
+        "dim_geo_zip_state": (
+            f"(zip_prefix,state) 粒度；{c['dim_geo_zip_state']}={c['dim_geo_zip_state']} distinct zip；"
+            f"样本跨州 zip={b04.get('cross_state_in_sample', 0)}；"
+            f"源 {c['ods_geolocation']} 行/{geo['geo_dup_groups_in_sample']} 重复组全保留；先规范后关联"
         ),
     }
     layer_rows(DIM_TABLES, dim_notes)
@@ -300,8 +298,9 @@ def build_dictionary(rep, res, schema) -> str:
         f"- `ads_v_sales_overview`：{', '.join(views['ads_v_sales_overview']['cols'])} —— **无 mom_rate 列**（round2 旧字典笔误，已归档 superseded）。"
     )
     A(
-        "- UNKNOWN 仅空品类（本轮真实空品类订单在样：%s，%s BRL，rnk %s）；未译 2 类保留原名、不并入 UNKNOWN（policy-b）。"
-        % (unk["category"], Decimal(unk["amount"]), unk["rnk"])
+        "- UNKNOWN 仅空品类（本轮真实空品类订单在样：{}，{} BRL，rnk {}）；未译 2 类保留原名、不并入 UNKNOWN（policy-b）。".format(
+            unk["category"], Decimal(unk["amount"]), unk["rnk"]
+        )
     )
     A("")
     A("## 机器断言（rounds[-1].verify，全部通过）")

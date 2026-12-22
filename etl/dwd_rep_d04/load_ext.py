@@ -169,7 +169,7 @@ def _norm_ddl(ddl: str) -> str:
     """规范化 DDL 文本用于语义比对：去首尾空白、行尾空白；统一去掉导出形态的尾 ";;" 与 ";"；
     不改任何其它字节（列/类型/属性逐字保留）。"""
     t = ddl.strip()
-    t = "\n".join(l.rstrip() for l in t.splitlines())
+    t = "\n".join(line.rstrip() for line in t.splitlines())
     while t.endswith(";"):
         t = t[:-1].rstrip()
     # Doris SHOW CREATE 以双引号回显 COMMENT；单引号书写等价 → 统一为双引号后比对（真实运行实测差异点）
@@ -379,7 +379,7 @@ def run(
                     import csv as _csv
 
                     total = sum(1 for _ in _csv.reader(f)) - 1
-                t_entry = manifest["tables"].setdefault(
+                manifest["tables"].setdefault(
                     table,
                     {
                         "source_file": f"big_data/{fname}",

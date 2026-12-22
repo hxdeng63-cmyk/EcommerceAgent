@@ -107,7 +107,7 @@ def q(cursor, sql: str, params=None):
     """执行只读 SQL 并返回 (columns, rows[dict])。"""
     cursor.execute(sql, params or ())
     cols = [d[0] for d in cursor.description]
-    rows = [dict(zip(cols, r)) for r in cursor.fetchall()]
+    rows = [dict(zip(cols, r, strict=False)) for r in cursor.fetchall()]
     return cols, rows
 
 

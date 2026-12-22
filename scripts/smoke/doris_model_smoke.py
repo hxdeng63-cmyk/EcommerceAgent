@@ -50,7 +50,6 @@ def esc(s):
 
 
 def load_source():
-    d = defaultdict(list)
     orders, pur10, status_of, delivered = [], {}, {}, set()
     with open(BIG / "olist_orders_dataset.csv", encoding="utf-8-sig", newline="") as f:
         rd = csv.reader(f)
@@ -240,7 +239,10 @@ def load_source():
         lats = sorted(x[0] for x in coords)
         lngs = sorted(x[1] for x in coords)
         n = len(coords)
-        med = lambda s: s[(n - 1) // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2
+
+        def med(s, _n=n):
+            return s[(_n - 1) // 2] if _n % 2 else (s[_n // 2 - 1] + s[_n // 2]) / 2
+
         city = Counter(c[3] for c in geo_rows if c[0] == z and c[4] == st).most_common(1)[0][0]
         geo_dim.append((z, st, round(med(lats), 6), round(med(lngs), 6), city, n))
     return {
@@ -428,7 +430,6 @@ OWN_TABLES = [
 def load_round(cur, S, round_no):
     for t in OWN_TABLES:
         cur.execute(f"TRUNCATE TABLE commerce_dw.{t}")
-    batch = f"{BATCH_ID}{round_no}"
 
     def ins(table, cols, rows):
         if not rows:
@@ -534,9 +535,6 @@ def load_round(cur, S, round_no):
         dcur += timedelta(days=1)
     n["dim_date"] = ins("dim_date", ["d", "ym", "month_start"], dd)
     translated = set(S["trans"].keys())  # 葡语原名集合（成员判定；英文名经 S["trans"].get 取得）
-    cat_rows = [(en, 1) for (pt, en) in S["trans"].items()] + [
-        (nm, 0) for nm in ("pc_gamer", "portateis_cozinha_e_preparadores_de_alimentos")
-    ]
     n["dim_category"] = ins(
         "dim_category",
         ["category_pt", "category_name", "translated"],
@@ -688,8 +686,7 @@ def load_round(cur, S, round_no):
     # 回填 coverage/comparable（依 D04 policy-v2 全源状态；Doris UPDATE 不支持 JOIN → 单表逐行）
     rows_now = cur.execute("SELECT ym, revenue, orders, coverage_status FROM commerce_dw.dws_sales_monthly_v1") or []
     cols = [d[0] for d in cur.description]
-    rows_now = [dict(zip(cols, r)) for r in cur.fetchall()]
-    ymset = {r["ym"] for r in rows_now}
+    rows_now = [dict(zip(cols, r, strict=False)) for r in cur.fetchall()]
     for r in rows_now:
         ym = r["ym"]
         cov = POLICY_STATUS["months"].get(ym, {}).get("coverage_status", "sparse")
@@ -750,7 +747,9 @@ def verify(conn, cur, S, dwd):
 
                 time.sleep(2)
         cols = [d[0] for d in cur.description]
-        return [dict(zip(cols, [str(x) if x is not None else None for x in row])) for row in cur.fetchall()]
+        return [
+            dict(zip(cols, [str(x) if x is not None else None for x in row], strict=False)) for row in cur.fetchall()
+        ]
 
     counts = {}
     for t in OWN_TABLES:

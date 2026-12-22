@@ -436,7 +436,11 @@ def main() -> int:
     for (c,) in [(t[1],) for t in title_pairs] + [(t[1],) for t in msg_pairs]:
         pii_masked.update(c)
     rows_with_pii_masked = int(
-        sum(1 for tc, mc in zip(title_pairs, msg_pairs) if sum(tc[1].values()) > 0 or sum(mc[1].values()) > 0)
+        sum(
+            1
+            for tc, mc in zip(title_pairs, msg_pairs, strict=False)
+            if sum(tc[1].values()) > 0 or sum(mc[1].values()) > 0
+        )
     )
 
     has_title = title_masked.str.len() > 0
@@ -485,6 +489,7 @@ def main() -> int:
         o_ts["order_delivered_carrier_date"],
         o_ts["order_delivered_customer_date"],
         o_ts["order_estimated_delivery_date"],
+        strict=False,
     )
     for oid, cust_id, status_v, p, c_v, d, e in _idx:
         order_info[oid] = {
@@ -495,12 +500,12 @@ def main() -> int:
             "delivered": d,
             "estimated": e,
         }
-    cust_state = dict(zip(customers["customer_id"], customers["customer_state"]))
-    cust_city = dict(zip(customers["customer_id"], customers["customer_city"]))
-    cust_zip = dict(zip(customers["customer_id"], customers["customer_zip_code_prefix"]))
+    cust_state = dict(zip(customers["customer_id"], customers["customer_state"], strict=False))
+    cust_city = dict(zip(customers["customer_id"], customers["customer_city"], strict=False))
+    cust_zip = dict(zip(customers["customer_id"], customers["customer_zip_code_prefix"], strict=False))
 
-    prod_cat = dict(zip(products["product_id"], products["product_category_name"]))
-    trans = dict(zip(translation["product_category_name"], translation["product_category_name_english"]))
+    prod_cat = dict(zip(products["product_id"], products["product_category_name"], strict=False))
+    trans = dict(zip(translation["product_category_name"], translation["product_category_name_english"], strict=False))
 
     agg: dict[str, dict] = {}
     for r in items.itertuples():

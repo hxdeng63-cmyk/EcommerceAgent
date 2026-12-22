@@ -574,7 +574,6 @@ def main() -> int:
             }
     else:
         receipts = collect_pdfs()
-        source = {"network_attempts": ATTEMPTS}
         page_texts_by_slug = {}
         for r in receipts:
             page_texts_by_slug[r["slug"]] = json.loads(

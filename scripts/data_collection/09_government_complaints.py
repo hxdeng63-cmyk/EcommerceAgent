@@ -347,7 +347,8 @@ def analyze_and_aggregate() -> dict:
     active_inputs = [(ACTIVE_2017_SLUG, ACTIVE_2017_FILE), ("consumidor_2018_h2", "consumidor_2018_h2.csv")]
     old17 = FILES_DIR / "consumidor_2017_full.csv"
     if old17.exists():
-        n_old = sum(1 for _ in open(old17, "rb"))
+        with open(old17, "rb") as _f:
+            sum(1 for _ in _f)
         out["excluded_forensic"]["consumidor_2017_full"] = {
             "status": "excluded/forensic（2019 存档=截断前缀，非完整期间基准）",
             "rows_logical_incl_fragment": 22789,
@@ -386,9 +387,9 @@ def analyze_and_aggregate() -> dict:
         # 安全聚合（仅结构化分类列）
         aggs = {}
 
-        def safe_top(col, k=12):
-            if col in cols:
-                vc = df[col].fillna("(vazio)").value_counts()
+        def safe_top(col, k=12, _cols=cols, _df=df):
+            if col in _cols:
+                vc = _df[col].fillna("(vazio)").value_counts()
                 return {str(k_): int(v) for k_, v in vc.head(k).items()}
             return None
 
@@ -504,7 +505,6 @@ def main() -> int:
 
     if args.validate_only:
         receipts = restore()
-        source = {"network_attempts": [], "note": "validate-only：不联网，自本地文件重建；获取时刻见收据"}
     elif args.activate_candidate:
         receipts = activate_candidate()
         for r in receipts:
@@ -516,10 +516,6 @@ def main() -> int:
                 src = SNAP_DIR / (r["slug"] + ".html")
             if src.exists():
                 r["hash_verified"] = sha256_of(src) == r["sha256"]
-        source = {
-            "network_attempts": ATTEMPTS,
-            "note": "activate-candidate：候选已先行下载校验（请求 ts/服务 capture ts/CDX 摘要见收据）；本轮无新网络请求",
-        }
     else:
         receipts = collect()
         for r in receipts:
@@ -529,7 +525,6 @@ def main() -> int:
                 src = SNAP_DIR / (r["slug"] + ".html")
             if src.exists():
                 r["hash_verified"] = sha256_of(src) == r["sha256"]
-        source = {"network_attempts": ATTEMPTS, "unreachable": UNREACHABLE}
 
     lic = extract_license()
     agg = analyze_and_aggregate()

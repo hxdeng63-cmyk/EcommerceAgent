@@ -22,13 +22,13 @@ sys.path.insert(0, str(REPO / "services"))
 sys.path.insert(0, str(REPO / "etl"))
 sys.path.insert(0, str(REPO / "scripts/data_collection"))
 
-import requests
+import requests  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 RELEASE_DIR = REPO / "knowledge/generated/m4/release"
 REPORT_DIR = REPO / "docs/implementation/M4-04"
 NOW = lambda: datetime.now().astimezone().isoformat(timespec="seconds")  # noqa: E731
-import os
+import os  # noqa: E402
 
 os.environ.setdefault("NO_PROXY", "127.0.0.1,localhost")
 
@@ -92,7 +92,11 @@ def main() -> int:
         try:
             r = es("/_cat/indices?h=index")
             idxs = sorted(
-                {l.strip() for l in r.text.splitlines() if l.strip().startswith("ragflow_") and "doc_meta" not in l}
+                {
+                    line.strip()
+                    for line in r.text.splitlines()
+                    if line.strip().startswith("ragflow_") and "doc_meta" not in line
+                }
             )
             out["steps"]["tenant_indices_head"] = idxs[:5]
             index = idxs[-1]

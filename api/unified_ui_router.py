@@ -936,7 +936,7 @@ async def ui_task_detail(task_id: str):
     if not TASK_RE.match(task_id):
         raise HTTPException(status_code=400, detail="invalid task id")
     rt = _runtime()
-    state = _ui_state(rt)
+    _ui_state(rt)
 
     def _build() -> dict:
         cid, found = _owned_task_conversation(rt, task_id)

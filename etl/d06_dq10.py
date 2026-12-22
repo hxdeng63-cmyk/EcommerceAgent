@@ -42,7 +42,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import identity_d06 as I  # noqa: E402
-from d06_release import (
+from d06_release import (  # noqa: E402
     PHYSICAL_23,
     PROBE_PREFIX,
     atomic_write_json,  # noqa: E402

@@ -151,7 +151,7 @@ def main(argv=None) -> int:
                 except ReleaseRefused as e:
                     return _refused("rollback", e)
             if a.cmd == "smoke":
-                rf = rel._rf()
+                rel._rf()
                 try:
                     return _out({"cmd": "smoke", **rel.smoke(a.question)})
                 except Exception as e:

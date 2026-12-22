@@ -23,7 +23,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
-from langchain.agents.middleware import AgentMiddleware  # 本机实测：hooks=wrap_*/awrap_*（类级探测）
+from langchain.agents.middleware import AgentMiddleware  # noqa: E402  # 本机实测：hooks=wrap_*/awrap_*（类级探测）
 
 for line in (REPO / ".env").read_text(encoding="utf-8", errors="replace").splitlines():
     if "=" in line and not line.strip().startswith("#"):

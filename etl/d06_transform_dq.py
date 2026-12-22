@@ -622,13 +622,15 @@ def main() -> int:
     _mp = os.environ.get("D06_MANIFEST") or (
         sys.argv[sys.argv.index("--manifest") + 1] if "--manifest" in sys.argv else None
     )
-    I = _identity()
-    DB, DV, MANIFEST = I.resolve_loaded_target(REPO, _mp)
+    ident = _identity()
+    DB, DV, MANIFEST = ident.resolve_loaded_target(REPO, _mp)
     import d06_release as R6
 
     R6.assert_target_writable(REPO, DB)  # 统一发布器实际状态（gate/pointer/journal）保护
     BATCH_ID = require_manifest_fields(MANIFEST)
-    now = lambda: datetime.now().astimezone().isoformat(timespec="seconds")
+
+    def now():
+        return datetime.now().astimezone().isoformat(timespec="seconds")
 
     cfg = read_env(REPO)
     res = {
@@ -648,7 +650,9 @@ def main() -> int:
     def q(sql, params=None):
         cur.execute(sql)
         cols = [d[0] for d in cur.description]
-        return [dict(zip(cols, [str(x) if x is not None else None for x in row])) for row in cur.fetchall()]
+        return [
+            dict(zip(cols, [str(x) if x is not None else None for x in row], strict=False)) for row in cur.fetchall()
+        ]
 
     def one(sql, params=None):
         r = q(sql, params)
@@ -920,14 +924,14 @@ def main() -> int:
         },
     )
     try:
-        geo = I.geo_multiset_double(REPO, cur, DB)  # root 决定1：DOUBLE 列语义（无验证器舍入）
+        geo = ident.geo_multiset_double(REPO, cur, DB)  # root 决定1：DOUBLE 列语义（无验证器舍入）
         res["geo_integrity"] = geo  # DQ01 geo 内容守恒证据（必需 check，参与门禁）
         dq("DQ01_geo_content_integrity_double", bool(geo.get("double_multiset_equal")), geo)
     except Exception as e:
         res["geo_integrity"] = {"error": f"{type(e).__name__}: {e}"}
         dq("DQ01_geo_content_integrity_double", False, res["geo_integrity"])
     try:
-        geo_sup = I.geo_multiset_decimal20_superseded(REPO, cur, DB)  # superseded 诊断（不进门禁）
+        geo_sup = ident.geo_multiset_decimal20_superseded(REPO, cur, DB)  # superseded 诊断（不进门禁）
         res["geo_decimal_superseded_diag"] = geo_sup
     except Exception as e:
         res["geo_decimal_superseded_diag"] = {"error": f"{type(e).__name__}: {e}"}

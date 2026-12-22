@@ -335,7 +335,7 @@ def build_corpus_docs(source_receipts: list[dict]) -> list[dict]:
             }
         )
 
-    r_maio, r_jun, r_ipca, r_iab, r_abin = (
+    r_maio, r_jun, r_ipca, _r_iab, r_abin = (
         by.get("ibge_pacs_maio_2018"),
         by.get("ibge_pacs_junho_2018"),
         by.get("ibge_ipca_2018"),
@@ -987,7 +987,7 @@ def main() -> int:
     meta_final = finalize_source_metadata(receipts)
 
     docs = build_corpus_docs(receipts)
-    corpus_paths = write_corpus(docs)
+    write_corpus(docs)
     build_local_kb(docs)
     retrieval = retrieval_validation()
     ragflow = ragflow_ingest(skip=args.skip_ragflow or args.validate_only)

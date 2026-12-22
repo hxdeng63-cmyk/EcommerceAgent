@@ -25,7 +25,10 @@ ART = OUTD / "artifacts"
 ENV_LOCAL = REPO / "deploy" / "doris" / ".env.local"
 COMPOSE = REPO / "deploy" / "doris" / "docker-compose.yml"
 PROJECT = "commerce-doris"
-now = lambda: datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def now():
+    return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
 def sh(cmd: list[str], timeout: int = 600, input_text: str | None = None):
@@ -94,7 +97,7 @@ def conn(user, password, db=None):
 def q(cur, sql, args=None):
     cur.execute(sql, args or ())
     cols = [d[0] for d in cur.description] if cur.description else []
-    return cols, [dict(zip(cols, r)) for r in cur.fetchall()]
+    return cols, [dict(zip(cols, r, strict=False)) for r in cur.fetchall()]
 
 
 EV = {"started_at": now(), "phases": {}}
@@ -221,7 +224,9 @@ def phase_etl_streamload():
         )
     sent_label = f"d02_smoke2_{datetime.now().strftime('%H%M%S')}{secrets.token_hex(2)}"
     b64 = base64.b64encode(f"{ENV['DORIS_ETL_USER']}:{ENV['DORIS_ETL_PASSWORD']}".encode()).decode()
-    redact_url = lambda s: re.sub(r"https?://\S+", "[URL-REDACTED]", s)
+
+    def redact_url(s):
+        return re.sub(r"https?://\S+", "[URL-REDACTED]", s)
 
     def sanitize(text: str) -> str:
         return redact_url(text or "")
@@ -266,10 +271,12 @@ def phase_etl_streamload():
     )
     assert code == 0, "FE 探测 curl 进程失败: " + sanitize(err)
     hdrs = out.split("---HDRS---", 1)[1].split("---BODYLEN---", 1)[0]
-    status_line = next((l for l in hdrs.splitlines() if l.upper().startswith("HTTP/")), "")
+    status_line = next((line for line in hdrs.splitlines() if line.upper().startswith("HTTP/")), "")
     fe_status = int(status_line.split()[1]) if status_line else 0
-    loc_raw = next((l.split(":", 1)[1].strip() for l in hdrs.splitlines() if l.lower().startswith("location:")), None)
-    bodylen_txt = out.split("---BODYLEN---", 1)[1].strip()
+    loc_raw = next(
+        (line.split(":", 1)[1].strip() for line in hdrs.splitlines() if line.lower().startswith("location:")), None
+    )
+    out.split("---BODYLEN---", 1)[1].strip()
     # 必须实测 307（B-07）：非 307 = FE 行为不符合已知契约，判定失败
     assert fe_status == 307 and loc_raw, (
         f"FE 探测未得 307（status={fe_status}, location_present={bool(loc_raw)}）——FE stream load 契约不符"
@@ -319,7 +326,7 @@ def phase_etl_streamload():
                 return "Location: " + f"{lu.scheme}://{lu.hostname}:{lu.port}{lu.path}"
         return line
 
-    hdrs_scrubbed = "\n".join(_scrub_location(l) for l in hdrs.splitlines())
+    hdrs_scrubbed = "\n".join(_scrub_location(line) for line in hdrs.splitlines())
     (ART / "d02_fe_probe_headers.txt").write_text(hdrs_scrubbed, encoding="utf-8")
 
     # ---- 步骤③：真正加载（config upload-file 上传；实际发送 sent_label；校验服务端 Label）----
@@ -354,8 +361,8 @@ def phase_etl_streamload():
     assert code == 0, "加载 curl 进程失败: " + sanitize(err)
     try:
         j = json.loads(out)
-    except Exception:
-        raise AssertionError("BE 响应非 JSON: " + sanitize(out)[:200] + " err=" + sanitize(err)[:120])
+    except Exception as err:
+        raise AssertionError("BE 响应非 JSON: " + sanitize(out)[:200] + " err=" + sanitize(err)[:120]) from err
     assert j.get("Status") == "Success", "Stream Load 未成功: " + sanitize(json.dumps(j, ensure_ascii=False))[:300]
     server_label = j.get("Label")
     assert server_label == sent_label, f"服务端 Label 与发送不一致: sent={sent_label} server={server_label}"

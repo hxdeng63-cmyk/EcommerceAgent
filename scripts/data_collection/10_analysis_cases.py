@@ -91,7 +91,7 @@ def q(cur, sql):
     rows = []
     for r in cur.fetchall():
         row = {}
-        for c, v in zip(cols, r):
+        for c, v in zip(cols, r, strict=False):
             if hasattr(v, "isoformat"):
                 v = v.isoformat(sep=" ")
             elif hasattr(v, "item"):
@@ -149,7 +149,8 @@ def case1(cur):
     )
     _, crows = q(cur, cross_sql)
     match = all(
-        abs(float(a["revenue_brl_ex_freight"]) - float(b["revenue_brl_ex_freight"])) < 0.01 for a, b in zip(rows, crows)
+        abs(float(a["revenue_brl_ex_freight"]) - float(b["revenue_brl_ex_freight"])) < 0.01
+        for a, b in zip(rows, crows, strict=False)
     )
     res = save_result(
         "case1",
@@ -287,7 +288,7 @@ def case3(mycur):
     scur = sconn.cursor()
     scur.execute(sql)
     cols = [d[0] for d in scur.description]
-    rows = [dict(zip(cols, r)) for r in scur.fetchall()]
+    rows = [dict(zip(cols, r, strict=False)) for r in scur.fetchall()]
     cross_sql = "SELECT COUNT(*) AS total_mql FROM mql"
     scur.execute(cross_sql)
     total_mql = scur.fetchone()[0]

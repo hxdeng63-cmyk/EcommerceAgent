@@ -23,7 +23,11 @@ REPO = Path(__file__).resolve().parents[1]
 BIG = REPO / "big_data"
 MANI = REPO / "data" / "manifests"
 D03 = REPO / "docs" / "implementation" / "D03"
-NOW = lambda: datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def NOW():
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
 
 TS_FMT = "%Y-%m-%d %H:%M:%S"
 
@@ -68,7 +72,6 @@ def profile_table(path: Path, *, key_candidates=(), distinct_cols=(), date_cols=
     bad_money = {c: 0 for c in money_cols}
     money_stats = {c: {"min": None, "max": None, "sum": 0.0, "nonpositive": 0} for c in money_cols}
     zip_leading_zero = {c: 0 for c in zip_cols}
-    out = None
     with open(path, encoding="utf-8-sig", newline="") as f:
         rd = csv.reader(f)
         header = next(rd)
@@ -172,8 +175,7 @@ def profile_geo_inputs() -> dict:
         with open(path, encoding="utf-8-sig", newline="") as f:
             rd = csv.reader(f)
             next(rd)
-            for cells in rd:
-                yield cells
+            yield from rd
 
     def seq_hash_and_counter(paths):
         seq = hashlib.sha256()
@@ -224,8 +226,8 @@ def profile_geo_inputs() -> dict:
             "excluded_reason": "五分片与完整 CSV 多重集合等价（或分片为其子集——见 content_relation 实测值）；"
             "选择唯一规范输入以防完整文件+分片重复导入叠加",
             "completeness_proof": (
-                "分片集合差实测：complete 独有行=%d，parts 独有行=%d——选择 complete 不丢失内容；"
-                "excluded 分片不进入任何后续导入" % (full_only, part_only)
+                f"分片集合差实测：complete 独有行={full_only}，parts 独有行={part_only}——选择 complete 不丢失内容；"
+                "excluded 分片不进入任何后续导入"
             ),
             "import_rule": "禁止 complete_csv 与分片同时导入；聚合仅基于 canonical_file",
         },
@@ -236,7 +238,6 @@ def profile_geo_inputs() -> dict:
 def geo_conflicts(path: Path) -> dict:
     """geolocation 冲突画像 + zip_prefix+state 规范维度候选方案统计。"""
     groups: dict[tuple, dict] = {}
-    cross_state_zips: dict[str, set] = {}
     zip_states: dict[str, set] = {}
     out_of_br = 0
     rows = 0

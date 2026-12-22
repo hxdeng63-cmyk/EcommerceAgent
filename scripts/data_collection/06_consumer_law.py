@@ -572,7 +572,6 @@ def main() -> int:
     cards = build_cards(receipts)["cards"]
 
     topics_cov = json.loads(TOPICS_PATH.read_text(encoding="utf-8"))["topics"]
-    arts_count = {r["slug"]: r["articles_count"] for r in receipts}
     app_2018 = {c["card_id"]: c["2017_2018_applicability"]["2018_applicability"] for c in cards}
     inventory_files = (
         sorted(SNAP_DIR.glob("*"))

@@ -20,9 +20,9 @@ REPO = Path(r"E:\python\code\MultiAgent")
 sys.path.insert(0, str(REPO / "etl"))
 sys.path.insert(0, str(REPO / "services"))
 
-import d06_load_doris as L
-import d06_release as R6
-import doris_client as DC
+import d06_load_doris as L  # noqa: E402
+import d06_release as R6  # noqa: E402
+import doris_client as DC  # noqa: E402
 
 VIEW = "ads_v_category_monthly_d07"
 APP_DB = "commerce_dw"
@@ -50,7 +50,7 @@ def norm(t: str) -> str:
 
 
 cfg = L.cfg_read()
-import mysql.connector
+import mysql.connector  # noqa: E402
 
 conn = mysql.connector.connect(
     host=cfg["DORIS_HOST"],

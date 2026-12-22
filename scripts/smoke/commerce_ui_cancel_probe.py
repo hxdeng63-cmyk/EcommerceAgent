@@ -53,7 +53,7 @@ def make_slow_runner():
             }
         )
         # 慢速执行：0.5s 分片睡眠，尊重 cancel_check（节点边界语义）
-        for i in range(120):
+        for _i in range(120):
             if cancel_check and cancel_check():
                 return {
                     "status": "cancelled",

@@ -92,8 +92,7 @@ def run_nl_eval(out: Path | None) -> int:
     valid_intents = sorted(set(cat.values()))
     prompt = (
         "你是意图分类器。对每个用户问题从候选意图中选择唯一 intent，只输出 JSON："
-        '{"answers": {"key": "intent"}}。候选 intent：%s。问题映射表：%s'
-        % (json.dumps(valid_intents, ensure_ascii=False), json.dumps(questions, ensure_ascii=False))
+        f'{{"answers": {{"key": "intent"}}}}。候选 intent：{json.dumps(valid_intents, ensure_ascii=False)}。问题映射表：{json.dumps(questions, ensure_ascii=False)}'
     )
     cfg = {}
     for envf in (REPO / "deploy/doris/.env.local", REPO / ".env"):

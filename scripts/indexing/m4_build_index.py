@@ -192,7 +192,7 @@ def _build_chunks(corpus: dict, rf, ds, ds_id: str, steps: list) -> dict:
         batch = need_upload[i : i + UPLOAD_BATCH]
         payload = [{"display_name": n, "blob": _doc_blob(by_name[n])} for n in batch]
         ds.upload_documents(payload)
-    ds_list = [d for d in rf.list_datasets(id=ds_id)]
+    _ = list(rf.list_datasets(id=ds_id))
     docs = {d.name: d for d in _list_all_docs(ds)}
     if len(docs) < len(by_name):
         raise CorpusRefused("DOC_COUNT_SHORT", f"have={len(docs)} want={len(by_name)}")
@@ -281,17 +281,17 @@ def _build_chunks(corpus: dict, rf, ds, ds_id: str, steps: list) -> dict:
             stray_deleted += 1
         if not good:
 
-            def _readback_after_unknown():
+            def _readback_after_unknown(_d=d, _rk=rk, _rec=rec, _want_sha=want_sha):
                 """提交态未知的有界回读：同原四重判据分拣 good/stray（不发送任何变更）。"""
                 rg, rs = [], []
-                for ch in d.list_chunks(page=1, page_size=50):
+                for ch in _d.list_chunks(page=1, page_size=50):
                     try:
                         prk, poid, pscore, pbody = ri.parse_chunk_content(ch.content or "")
                         ok = (
-                            prk == rk
-                            and poid == rec["order_id"]
-                            and int(pscore) == int(rec["review_score"])
-                            and hashlib.sha256(pbody.encode("utf-8")).hexdigest() == want_sha
+                            prk == _rk
+                            and poid == _rec["order_id"]
+                            and int(pscore) == int(_rec["review_score"])
+                            and hashlib.sha256(pbody.encode("utf-8")).hexdigest() == _want_sha
                         )
                     except CorpusRefused:
                         ok = False
@@ -300,14 +300,14 @@ def _build_chunks(corpus: dict, rf, ds, ds_id: str, steps: list) -> dict:
 
             c = None
             last_err = None
-            for attempt, delay in ((1, 0), (2, 2), (3, 5)):  # 明确失败的有界重试（≤30s）
+            for _attempt, delay in ((1, 0), (2, 2), (3, 5)):  # 明确失败的有界重试（≤30s）
                 if delay:
                     time.sleep(delay)
                 try:
                     c = d.add_chunk(content=want_content, important_keywords=["m4", rk])
                     last_err = None
                     break
-                except TransportUnknownOutcome:
+                except TransportUnknownOutcome as err:
                     # 提交态未知：禁止盲重发。有界回读 + 原四重判据判定。
                     rg, rs = _readback_after_unknown()
                     if len(rg) == 1 and not rs:
@@ -317,7 +317,7 @@ def _build_chunks(corpus: dict, rf, ds, ds_id: str, steps: list) -> dict:
                     raise CorpusRefused(
                         "CHUNK_ADD_UNKNOWN_OUTCOME",
                         f"{n}: 提交态未知且回读 good={len(rg)} stray={len(rs)}——fail-closed，不盲重发（gate 保持关闭）",
-                    )
+                    ) from err
                 except Exception as e:  # noqa: BLE001
                     last_err = f"{type(e).__name__}: {str(e)[:120]}"
             if c is None:
@@ -375,7 +375,9 @@ def _load_index_map(
         )
         rows = cur.fetchall()
         desc = [d[0] for d in cur.description]
-        rows_json = json.dumps([dict(zip(desc, [str(x) for x in r])) for r in rows], ensure_ascii=False, default=str)
+        rows_json = json.dumps(
+            [dict(zip(desc, [str(x) for x in r], strict=False)) for r in rows], ensure_ascii=False, default=str
+        )
         bp = backup_dir / "m4_review_index_map.json"
         bp.write_text(rows_json, encoding="utf-8")
         (backup_dir / "backup_manifest.json").write_text(

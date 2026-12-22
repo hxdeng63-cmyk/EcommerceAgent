@@ -119,7 +119,6 @@ def _metric_docs(reg: dict, contracts: dict, base: dict, m4: dict, adoption: dic
     out = []
     for m in reg["metrics"]:
         code, backend, mid = m["code"], m["backend"], m["metric_id"]
-        auth = witnesses
         be_path = {
             "core8_cand_adapter": "services/commerce_metric_expansion/core8_cand_adapter.py",
             "engine_v4": "services/commerce_metric_expansion/engine.py",
@@ -136,25 +135,27 @@ def _metric_docs(reg: dict, contracts: dict, base: dict, m4: dict, adoption: dic
         }[backend]
         params = (
             "; ".join(
-                "%s∈%s (default=%s)"
-                % (p["name"], "|".join(p["enum"]) if isinstance(p["enum"], list) else p["enum"], p.get("default"))
-                + (" UNAVAILABLE=%s" % p["unavailable"] if p.get("unavailable") else "")
+                "{}∈{} (default={})".format(
+                    p["name"], "|".join(p["enum"]) if isinstance(p["enum"], list) else p["enum"], p.get("default")
+                )
+                + (" UNAVAILABLE={}".format(p["unavailable"]) if p.get("unavailable") else "")
                 for p in m["params"]
             )
             or "none"
         )
         L = [
-            "%s %s — %s" % (HEADER_TAG, code, m["name"]),
-            "metric_id: %s" % mid,
-            "backend: %s（已签 SHA256 %s）" % (backend, be_sha),
-            "callable: %s" % callable_sig,
+            "{} {} — {}".format(HEADER_TAG, code, m["name"]),
+            f"metric_id: {mid}",
+            f"backend: {backend}（已签 SHA256 {be_sha}）",
+            f"callable: {callable_sig}",
             "facade: query20.query_metric(metric_code, start, end, grouping, params, connection_factory)（统一只读面；≠ 默认聊天入口）",
-            "default_group: %s; groups_allowed: %s; multi_row: %s"
-            % (m["default_group"], m["groups_allowed"], m["multi_row"]),
-            "time_attribution: %s; window: %s" % (m["time_attribution"], m["window_contract"]),
-            "params: %s" % params,
-            "unit: %s; value_kind: %s" % (m["unit"], m["value_kind"]),
-            "null_conventions: %s" % m["null_conventions"],
+            "default_group: {}; groups_allowed: {}; multi_row: {}".format(
+                m["default_group"], m["groups_allowed"], m["multi_row"]
+            ),
+            "time_attribution: {}; window: {}".format(m["time_attribution"], m["window_contract"]),
+            f"params: {params}",
+            "unit: {}; value_kind: {}".format(m["unit"], m["value_kind"]),
+            "null_conventions: {}".format(m["null_conventions"]),
             "row_keys: %s"
             % (
                 m["row_keys"] if "row_keys" in m else {k: m[k] for k in ("row_keys_theme_share", "row_keys_coverage")}
@@ -164,24 +165,23 @@ def _metric_docs(reg: dict, contracts: dict, base: dict, m4: dict, adoption: dic
         s = sem.get(code)
         if s:  # MC-01 v2 合同（11 个扩展指标 + M19）
             L += [
-                "aggregation: %s%s%s%s"
-                % (
+                "aggregation: {}{}{}{}".format(
                     s["agg"],
                     "; numerator=" + str(s["numerator"]) if s["numerator"] else "",
                     "; denominator=" + str(s["denominator"]) if s["denominator"] else "",
                     "; argument=" + str(s["argument"]) if s["argument"] else "",
                 ),
-                "population: %s" % s["population"],
+                "population: {}".format(s["population"]),
             ]
             if s["calibers"]:
-                L.append("calibers: %s" % s["calibers"])
+                L.append("calibers: {}".format(s["calibers"]))
         b = src.get(code)
         if b:  # core8 八指标：语义来自已签 base/M4 合同
             L += [
-                "definition(base contract): %s" % b.get("definition"),
-                "grain: %s" % b.get("grain"),
-                "unit(base): %s" % b.get("unit"),
-                "source_tables(base): %s" % b.get("source_tables"),
+                "definition(base contract): {}".format(b.get("definition")),
+                "grain: {}".format(b.get("grain")),
+                "unit(base): {}".format(b.get("unit")),
+                "source_tables(base): {}".format(b.get("source_tables")),
             ]
         if code == "M07":
             L.append(
@@ -213,9 +213,9 @@ def _metric_docs(reg: dict, contracts: dict, base: dict, m4: dict, adoption: dic
         L.append("NOT deployed as a chat endpoint; readonly candidate surface only. 检索/发布未执行。")
         out.append(
             _entry(
-                "metric:expansion:%s" % mid,
+                f"metric:expansion:{mid}",
                 "metric",
-                "%s %s" % (code, m["name"]),
+                "{} {}".format(code, m["name"]),
                 L,
                 code=code,
                 metric_id=mid,
@@ -241,20 +241,23 @@ def _schema_docs(parent: dict, sidecar: dict, snapshot: dict | None, snap_sha: s
         o = (snapshot or {}).get("objects", {}).get(t) if snapshot else None
         cols = o.get("columns") if o else None
         L = [
-            "%s schema:dwd514:%s — 候选 DW 514 表 %s" % (HEADER_TAG, t, t),
-            "database: %s; data_version: %s; parent_manifest_sha256: %s"
-            % (parent["db"], parent["data_version"], parent["parent_manifest_sha256"]),
-            "ddl_plan_sha256: %s (sidecar %s)" % (sidecar["plan_sha256"], sidecar["tables"][t]["sha256"]),
+            f"{HEADER_TAG} schema:dwd514:{t} — 候选 DW 514 表 {t}",
+            "database: {}; data_version: {}; parent_manifest_sha256: {}".format(
+                parent["db"], parent["data_version"], parent["parent_manifest_sha256"]
+            ),
+            "ddl_plan_sha256: {} (sidecar {})".format(sidecar["plan_sha256"], sidecar["tables"][t]["sha256"]),
             "grain/keys: 见列清单（主键/分布列以 DESCRIBE Key 列为准）",
         ]
         if cols:
             L.append(
                 "columns(DESCRIBE@514): "
-                + "; ".join("%s %s%s" % (c["name"], c["type"], " KEY" if c.get("key") else "") for c in cols)
+                + "; ".join("{} {}{}".format(c["name"], c["type"], " KEY" if c.get("key") else "") for c in cols)
             )
         else:
             L.append("columns: 未在本批 DESCRIBE 快照中（需 SHOW/DESCRIBE 复核后方可引用列）")
-        L.append("lineage: DV-02 候选装载（source: %s）" % sidecar["tables"][t].get("source", "candidate DDL plan"))
+        L.append(
+            "lineage: DV-02 候选装载（source: {}）".format(sidecar["tables"][t].get("source", "candidate DDL plan"))
+        )
         L.append(
             "controlled_readonly_surface: core8_cand_adapter / engine_v4 经 query20.query_metric（已签）；不直接出任意 SQL"
         )
@@ -263,9 +266,9 @@ def _schema_docs(parent: dict, sidecar: dict, snapshot: dict | None, snap_sha: s
         )
         out.append(
             _entry(
-                "schema:dwd514:%s" % t,
+                f"schema:dwd514:{t}",
                 "schema",
-                "候选 514 表 %s" % t,
+                f"候选 514 表 {t}",
                 L,
                 table=t,
                 describe_snapshot_sha256=snap_sha,
@@ -276,19 +279,17 @@ def _schema_docs(parent: dict, sidecar: dict, snapshot: dict | None, snap_sha: s
         o = (snapshot or {}).get("objects", {}).get(v) if snapshot else None
         cols = o.get("columns") if o else None
         L = [
-            "%s schema:cand514:%s — 候选库受控视图" % (HEADER_TAG, v),
-            "database: %s; data_version: %s" % (parent["db"], parent["data_version"]),
+            f"{HEADER_TAG} schema:cand514:{v} — 候选库受控视图",
+            "database: {}; data_version: {}".format(parent["db"], parent["data_version"]),
             "note: 索引/文本列在 DB 内解析到主库 commerce_dw.m4_review_index_map + m4_review_sanitized_text（外部依赖，非候选库原生）"
             if v == "m4_v_review_evidence"
             else "note: 候选自有只读投影",
         ]
         if cols:
-            L.append("columns(DESCRIBE@514): " + "; ".join("%s %s" % (c["name"], c["type"]) for c in cols))
+            L.append("columns(DESCRIBE@514): " + "; ".join("{} {}".format(c["name"], c["type"]) for c in cols))
         L.append("controlled_readonly_surface: CandClient.query / review_evidence_514（新 provider，见 provenance）")
         out.append(
-            _entry(
-                "schema:cand514:%s" % v, "schema", "候选 514 视图 %s" % v, L, view=v, describe_snapshot_sha256=snap_sha
-            )
+            _entry(f"schema:cand514:{v}", "schema", f"候选 514 视图 {v}", L, view=v, describe_snapshot_sha256=snap_sha)
         )
     return out
 
@@ -327,7 +328,7 @@ def _old_decisions(old: dict, compat: dict, metric_docs: list[dict]) -> dict:
             row["decision"] = "REUSE_BODY_REBIND_METADATA"
             carried[eid] = e
             row["new_entry_id"] = (
-                ("metric:expansion:%s" % next(m["metric_id"] for m in metric_docs if m["code"] == code))
+                ("metric:expansion:{}".format(next(m["metric_id"] for m in metric_docs if m["code"] == code)))
                 if code
                 else None
             )
@@ -351,8 +352,7 @@ def _old_decisions(old: dict, compat: dict, metric_docs: list[dict]) -> dict:
                 "new_entry_id": new_by_code[code],
                 "replaces_or_supersedes_old": olds,
                 "old_metric_doc_count": len(olds),
-                "rule": "新 doc 为唯一 M%02d 权威；旧同名 metric doc 不并存（不假设净新增 12 或固定 37）"
-                % int(code[1:]),
+                "rule": f"新 doc 为唯一 M{int(code[1:]):02d} 权威；旧同名 metric doc 不并存（不假设净新增 12 或固定 37）",
             }
         )
     return {
@@ -381,7 +381,7 @@ def _method_docs(old: dict, m4: dict, compat: dict) -> list[dict]:
         # 正文=已签原字节，逐字不改（content_sha256 与已签值相等）；来源/边界写入 metadata，不污染复用正文
         out.append(
             _entry(
-                "method:kb514:%s" % e["entry_id"].split(":", 1)[1],
+                "method:kb514:{}".format(e["entry_id"].split(":", 1)[1]),
                 "method",
                 e["title"],
                 list(e["body_lines"]),
@@ -478,7 +478,7 @@ def build(
     if (
         len(ids) != 20
         or len(set(ids)) != 20
-        or sorted(d["code"] for d in metric_docs) != ["M%02d" % i for i in range(1, 21)]
+        or sorted(d["code"] for d in metric_docs) != [f"M{i:02d}" for i in range(1, 21)]
     ):
         raise BuildRefused("METRIC_DOCS_NOT_20_UNIQUE", f"n={len(ids)}")
     schema_docs = _schema_docs({**parent, "parent_manifest_sha256": parent_sha}, sidecar, snap, snap_sha)
@@ -493,8 +493,9 @@ def build(
             "ktype": d["ktype"],
             "kb_version": KB_VERSION,
             "content_sha256": d["content_sha256"],
-            "content": "entry_id: %s | ktype: %s | kb_version: %s | content_sha256: %s\n%s"
-            % (d["entry_id"], d["ktype"], KB_VERSION, d["content_sha256"], d["body"]),
+            "content": "entry_id: {} | ktype: {} | kb_version: {} | content_sha256: {}\n{}".format(
+                d["entry_id"], d["ktype"], KB_VERSION, d["content_sha256"], d["body"]
+            ),
         }
         for d in metric_docs + schema_docs + method_docs
     ]

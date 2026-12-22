@@ -6,17 +6,17 @@ os.environ["PYTHONIOENCODING"] = "utf-8"
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-import asyncio
-import shutil
-import uuid
-from pathlib import Path
+import asyncio  # noqa: E402
+import shutil  # noqa: E402
+import uuid  # noqa: E402
+from pathlib import Path  # noqa: E402
 
-import uvicorn
-from fastapi import FastAPI, File, Form, UploadFile, WebSocket, WebSocketDisconnect
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
-from fastapi.staticfiles import StaticFiles as FastAPIStaticFiles
-from pydantic import BaseModel
+import uvicorn  # noqa: E402
+from fastapi import FastAPI, File, Form, UploadFile, WebSocket, WebSocketDisconnect  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.responses import FileResponse, HTMLResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles as FastAPIStaticFiles  # noqa: E402
+from pydantic import BaseModel  # noqa: E402
 
 # Add project root to sys.path
 current_dir = Path(__file__).resolve().parent
@@ -25,8 +25,8 @@ sys.path.insert(0, str(project_root))
 
 # Import agent runner and monitor
 # 注意：agent.main_agent 导入时会初始化 main_agent，这可能需要几秒钟
-from agent.main_agent import run_deep_agent
-from api.monitor import manager
+from agent.main_agent import run_deep_agent  # noqa: E402
+from api.monitor import manager  # noqa: E402
 
 app = FastAPI(title="DeepAgents API")
 

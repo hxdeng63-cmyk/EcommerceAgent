@@ -33,7 +33,7 @@ NOW = lambda: datetime.now().astimezone().isoformat(timespec="seconds")  # noqa:
 
 def _rows_of(res) -> list[dict]:
     cols = res["columns"]
-    return [dict(zip(cols, r)) for r in res["rows"]]
+    return [dict(zip(cols, r, strict=False)) for r in res["rows"]]
 
 
 def main() -> int:
@@ -44,7 +44,7 @@ def main() -> int:
     if cc.content_sha256(manifest["identity"]) != corpus_version:
         print(json.dumps({"verify": "ABORT", "reason": "MANIFEST_IDENTITY_MISMATCH"}, ensure_ascii=False))
         return 5
-    records = [json.loads(l) for l in map_p.read_text(encoding="utf-8").splitlines() if l.strip()]
+    records = [json.loads(line) for line in map_p.read_text(encoding="utf-8").splitlines() if line.strip()]
     by_key = {r["review_key"]: r for r in records}
     n = len(records)
     source_data_version = records[0]["corpus"]["source_data_version"]

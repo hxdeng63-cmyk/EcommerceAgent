@@ -90,9 +90,11 @@ def parse_fe_redirect(stdout: str) -> tuple[int, str | None]:
     if "CURL_EXIT=0" not in stdout:
         return 0, None
     hdrs = stdout.split("CURL_EXIT=0", 1)[1]
-    status_line = next((l for l in hdrs.splitlines() if l.strip().upper().startswith("HTTP/")), "")
+    status_line = next((line for line in hdrs.splitlines() if line.strip().upper().startswith("HTTP/")), "")
     fe_status = int(status_line.split()[1]) if status_line else 0
-    loc = next((l.split(":", 1)[1].strip() for l in hdrs.splitlines() if l.lower().startswith("location:")), None)
+    loc = next(
+        (line.split(":", 1)[1].strip() for line in hdrs.splitlines() if line.lower().startswith("location:")), None
+    )
     return fe_status, loc
 
 

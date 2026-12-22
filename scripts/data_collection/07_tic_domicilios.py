@@ -302,8 +302,7 @@ def compute_metrics() -> dict:
     }
 
     # H13_A..E：网购问题/投诉（官方 H14 公布表口径：compraram OU realizaram serviços 应答基数）
-    h13_base = df["H13_A"].isin(["0", "1"])
-    for var, zh, topic in (
+    for var, _zh, topic in (
         ("H13_A", "支付问题", "complaints/payment"),
         ("H13_B", "配送问题（物流）", "logistics"),
         ("H13_C", "质量问题", "complaints/quality"),
@@ -566,7 +565,7 @@ def main() -> int:
         },
     }
     REPORT_PATH.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-    log(f"files={len(receipts)} 指标={len(indicators) if False else len(q)} status={report['status']}")
+    log(f"files={len(receipts)} 指标={len(q)} status={report['status']}")
     return 0 if report["status"] == "ready_for_review" else 2
 
 

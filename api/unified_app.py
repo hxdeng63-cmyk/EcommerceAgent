@@ -26,7 +26,7 @@ for _p in (str(REPO / "services"), str(REPO)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager  # noqa: E402
 
 from fastapi import FastAPI  # noqa: E402
 

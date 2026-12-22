@@ -181,7 +181,6 @@ def select_sample(
                 cell_taken[cell] = cell_taken.get(cell, 0) + 1
                 phases["p1"] += 1
 
-    state_taken: dict[str, int] = {}
     states_sorted = sorted(state_pool)
     ranked_by_state: dict[str, list] = {}
     for c in ranked:

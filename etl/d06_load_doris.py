@@ -144,7 +144,7 @@ def label_state(cur, db, label) -> str | None:
     cur.execute(f"SHOW STREAM LOAD FROM {db} WHERE label = %s", (label,))
     cols = [d[0] for d in cur.description]
     for row in cur.fetchall():
-        r = dict(zip(cols, [str(x) if x is not None else None for x in row]))
+        r = dict(zip(cols, [str(x) if x is not None else None for x in row], strict=False))
         if r.get("Label") == label:
             return r.get("State")
     return None
@@ -363,7 +363,6 @@ def main():
         "run_id": run_id,
         "round": 0,
         "generated_at": now_iso(),
-        "data_version": pre["identity"].get("data_version"),
         "raw_snapshot_hash": pre["identity"]["raw_snapshot_hash"],
         "policy_version": "comparability-policy-v2-conservative-tail",
         "db": DB,

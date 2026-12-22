@@ -794,7 +794,6 @@ def join_validation(mql: pd.DataFrame, deals: pd.DataFrame, report: dict) -> dic
     single_cal_day = int((first_day == last_day).sum())
     floor0_multi_day = int(((win_floor_days == 0) & (first_day != last_day)).sum())
     floor0_nonzero_sec = int(((win_floor_days == 0) & (win_seconds > 0)).sum())
-    obs_window = win_floor_days
 
     # 快照截断：全部 842 条成交中 won_date 晚于 orders 快照最后购买时刻的数量（不做成因解释）
     won_dt_all = pd.to_datetime(deals["won_date"], errors="coerce", format="mixed")

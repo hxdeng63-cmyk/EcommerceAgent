@@ -192,7 +192,7 @@ LIMIT 200000
 
 def _rows_of(res) -> list[dict]:
     cols = res["columns"]
-    return [dict(zip(cols, r)) for r in res["rows"]]
+    return [dict(zip(cols, r, strict=False)) for r in res["rows"]]
 
 
 class BuildAbort(Exception):

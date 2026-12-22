@@ -123,12 +123,12 @@ def render_candidate_dwd_fact_order_ddl() -> tuple[str, dict]:
     if seg.count(rep_line_old) != 1:
         raise IdentityExtError("frozen DDL: rep_review_score 列定义形态与预期不符")
     # 从片段文件读取两列定义（保证渲染输入=本阶段受控文件）
-    new_cols = [l.strip() for l in frag.splitlines() if l.strip().startswith("`rep_review_score")]
+    new_cols = [line.strip() for line in frag.splitlines() if line.strip().startswith("`rep_review_score")]
     if len(new_cols) != 2:
         raise IdentityExtError("ddl fragment: 须恰含 rep_review_score 与 rep_review_score_max 两列")
     # rep_line_old 不含行首缩进：原行的 2 空格缩进自然保留给第一列；后续列补同样的 2 空格
     # （真实运行实测：缩进不一致会被 G10 建后复核判为漂移——两次尝试被正确拒绝并保留）
-    rendered = seg.replace(rep_line_old, "\n".join([new_cols[0]] + ["  " + l for l in new_cols[1:]]))
+    rendered = seg.replace(rep_line_old, "\n".join([new_cols[0]] + ["  " + line for line in new_cols[1:]]))
     prov = {
         "frozen_ddl_sha256": _sha_file(FROZEN_DDL),
         "frozen_segment_sha256": _sha_bytes(seg.encode()),

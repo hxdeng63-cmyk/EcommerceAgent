@@ -62,7 +62,7 @@ SNAPSHOT_SHA = "4aabc0061d97cb29149d8a5f33325f0f1c0c8931b2abb3b043f86da86eaf5400
 KTYPES = ("schema", "metric", "method")
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 ENTRY_ID_RE = re.compile(r"^(metric|schema|method):[a-z0-9_]+(?::[a-z0-9_]+)*$")
-CODES = ["M%02d" % i for i in range(1, 21)]
+CODES = [f"M{i:02d}" for i in range(1, 21)]
 
 
 class FinalizeRefused(Exception):
@@ -71,9 +71,16 @@ class FinalizeRefused(Exception):
         self.code, self.detail = code, detail
 
 
-_sha_b = lambda b: hashlib.sha256(b).hexdigest()
-_sha_t = lambda s: hashlib.sha256((s or "").encode("utf-8")).hexdigest()
-_canon = lambda o: json.dumps(o, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+def _sha_b(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def _sha_t(s):
+    return hashlib.sha256((s or "").encode("utf-8")).hexdigest()
+
+
+def _canon(o):
+    return json.dumps(o, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
 def _read_pinned(repo: Path, rel: str, sha: str) -> dict:
@@ -130,10 +137,10 @@ def _regenerated(ip: dict, bind: dict, reg: dict, snapshot: dict) -> list[dict]:
         "评论证据就绪状态（当前实现，按 M4 pointer 与 provider）",
         [
             f"{HEADER_TAG} metric:kb514:review_evidence_readiness",
-            "当前索引事实（source=knowledge/generated/m4/release/index_pointer.json sha256=%s）：release_seq=%s、state=%s、index_version=%s"
-            % (M4_POINTER_SHA, ip["release_seq"], ip["state"], ip["index_version"]),
-            "expected_counts=%s（source=binding/index__b80e9cc0.binding.json sha256=%s；doc_count=%s、chunk_count=%s、dataset=%s）"
-            % (
+            "当前索引事实（source=knowledge/generated/m4/release/index_pointer.json sha256={}）：release_seq={}、state={}、index_version={}".format(
+                M4_POINTER_SHA, ip["release_seq"], ip["state"], ip["index_version"]
+            ),
+            "expected_counts={}（source=binding/index__b80e9cc0.binding.json sha256={}；doc_count={}、chunk_count={}、dataset={}）".format(
                 json.dumps(ip["expected_counts"]),
                 M4_BINDING_SHA,
                 bind["doc_count"],
@@ -178,8 +185,8 @@ def _regenerated(ip: dict, bind: dict, reg: dict, snapshot: dict) -> list[dict]:
         [
             f"{HEADER_TAG} method:kb514:query_catalog_boundary",
             "受控目录=registry20 注册的 20 个指标 code（M01..M20）；目录外指标必须明确拒绝或澄清，不得以任意 SQL 充数。",
-            "合法 group：%s" % json.dumps(groups, ensure_ascii=False),
-            "窗口契约：%s" % "；".join(wins),
+            f"合法 group：{json.dumps(groups, ensure_ascii=False)}",
+            "窗口契约：{}".format("；".join(wins)),
             "只读参数：M05/M18 status_scope、M06 freight_caliber、M12 duration_caliber、M20 text_caliber、M11 category（仅筛行不缩分母）、M19 measure/theme/source（source 仅 rules_v2）。",
             "M10 为环比比值守恒尾策略：两侧 delivered 月行各≥30 且 coverage=full_in_sample 才可比，否则 mom_pct=NULL；不可跳过缺月。",
             "全状态排名属诊断口径，不得冒充 M11 delivered 口径；不同粒度计数不互相冒充。",
@@ -201,8 +208,7 @@ def _regenerated(ip: dict, bind: dict, reg: dict, snapshot: dict) -> list[dict]:
             "dws_sales_monthly → 替代：dwd_fact_order + dwd_fact_order_item（候选库实际表）经 M01/M03 查询。",
             "dws_logistics_monthly → 替代：dwd_fact_order 的 delivered/estimated 列经 M13/M14 查询。",
             "v_order_logistics → 替代：dwd_fact_order（delivered 与日期列）经 core8_cand_adapter 窗口过滤。",
-            "实际表列清单见 schema:dwd514:dwd_fact_order / dwd_fact_order_item（DESCRIBE 快照 sha256=%s）。"
-            % SNAPSHOT_SHA,
+            f"实际表列清单见 schema:dwd514:dwd_fact_order / dwd_fact_order_item（DESCRIBE 快照 sha256={SNAPSHOT_SHA}）。",
         ],
         replaces=[
             "schema:d07:ads_v_sales_overview",
@@ -274,7 +280,7 @@ def _decide(old: dict, draft_dec: dict, by_id: dict, reuse_verified: dict) -> di
             row.update(
                 decision="REUSED_BODY_BYTE_EXACT",
                 new_entry_id=OLD_METHOD_REUSE[eid],
-                evidence="sha256('\\n'.join(body_lines)) == 旧 content_sha256（%s）" % reuse_verified[eid],
+                evidence=f"sha256('\\n'.join(body_lines)) == 旧 content_sha256（{reuse_verified[eid]}）",
             )
         elif eid in OLD_METRIC_TO_NEW:
             row.update(
@@ -334,8 +340,10 @@ def _decide(old: dict, draft_dec: dict, by_id: dict, reuse_verified: dict) -> di
         "decision_counts": {
             k: sum(1 for r in rows if r["decision"] == k) for k in sorted({r["decision"] for r in rows})
         },
-        "note": "signed_classification_counts 为已签分类统计（REUSE_EXACT=11），不等于字节复用数；byte_reuse_actual=%d 为真实逐字节复用"
-        % sum(1 for r in rows if r["decision"] == "REUSED_BODY_BYTE_EXACT"),
+        "note": (
+            "signed_classification_counts 为已签分类统计（REUSE_EXACT=11），不等于字节复用数；"
+            f"byte_reuse_actual={sum(1 for r in rows if r['decision'] == 'REUSED_BODY_BYTE_EXACT')} 为真实逐字节复用"
+        ),
     }
 
 

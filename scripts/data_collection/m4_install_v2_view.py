@@ -85,7 +85,7 @@ def _v2_ddl() -> str:
     from doris_client import assert_queryable as _aq
 
     text = (SQL_DIR / "m4_review_evidence_v2.sql").read_text(encoding="utf-8")
-    body = "\n".join(l for l in text.splitlines() if not l.strip().startswith("--")).strip()
+    body = "\n".join(line for line in text.splitlines() if not line.strip().startswith("--")).strip()
     return body.replace("{TARGET_DB}", _aq().physical_db)
 
 

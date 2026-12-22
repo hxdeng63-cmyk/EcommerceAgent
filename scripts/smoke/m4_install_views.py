@@ -93,7 +93,7 @@ def _load_template(fname: str) -> str:
 def _expected_object_ddl(cur, view: str) -> str:
     """按模板+当前 pointer 生成的期望 DDL（去除注释行，规范化空白后比对定义）。"""
     raw = _load_template(VIEW_TEMPLATES[view])
-    body = "\n".join(l for l in raw.splitlines() if not l.strip().startswith("--")).strip()
+    body = "\n".join(line for line in raw.splitlines() if not line.strip().startswith("--")).strip()
     return body
 
 
@@ -250,7 +250,7 @@ def cmd_install() -> int:
 
     # 2) 先建元数据表（证据视图依赖它们）
     tbl_raw = (SQL_DIR / "m4_tables.sql").read_text(encoding="utf-8")
-    tbl_clean = "\n".join(l for l in tbl_raw.splitlines() if not l.strip().startswith("--"))
+    tbl_clean = "\n".join(line for line in tbl_raw.splitlines() if not line.strip().startswith("--"))
     for stmt in [s.strip() for s in tbl_clean.split(";") if s.strip()]:
         cur.execute(stmt)
     for t in TABLES:
@@ -682,7 +682,6 @@ def cmd_verify() -> int:
             conn.close()
 
     # M4 正向：三视图
-    cfg = {"host": None, "port": None, "user": None, "pwd": None}
     app = read_app_config()
     for v in sorted(M4_VIEWS):
         probe(
