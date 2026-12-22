@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """U1-03 多轮上下文解析器（所有权：agent/unified/context.py，新文件）。
 
 确定性规则解析器（非 LLM）：针对 U1-03 冻结多轮场景矩阵（U1B-MT-01..12 的
@@ -15,6 +14,7 @@ action（commerce|knowledge|unsupported）。所有规则可单测；不支持/�
 - 知识路由：「怎么算/口径/如何计算/是怎么算的」→ knowledge；
 - 同题复用由 TaskStore.create_or_reuse 在同 conversation 内天然处理（此处不判）。
 """
+
 from __future__ import annotations
 
 import re
@@ -38,13 +38,16 @@ _CAT_OVERRIDE_RE = re.compile(r"那\s*([\u4e00-\u9fa5A-Za-z]{1,24}类)\s*[（(](
 # 知识扩展标记：指标口径解释类（旧 _METRIC_Q 之外；命中且无独立经营统计分句仍只走知识）
 _METRIC_Q_EXT = re.compile(
     r"解释[^，,；;。？?\n]{0,24}口径|口径[^，,；;。？?\n]{0,6}(?:是什么|怎么|如何)|"
-    r"是什么意思|如何定义|怎么定义")
+    r"是什么意思|如何定义|怎么定义"
+)
 # 研究标记：公开背景/外部资料
 _RESEARCH_RE = re.compile(r"背景|公开资料|联网|新闻|行业报告|研究报告|官方来源|政策")
 # 经营统计锚位（未带月份也视为统计请求）
 _STAT_ANCHOR_RE = re.compile(
     r"经营概况|经营情况|销售额|销售情况|订单差评率|配送超时|品类销售|销售贡献|"
-    r"商品金额|客单价|环比|同比|Top\s*\d", re.IGNORECASE)
+    r"商品金额|客单价|环比|同比|Top\s*\d",
+    re.IGNORECASE,
+)
 # 业务名词（须与显式月份同现才视为统计请求）
 _BIZ_NOUN_RE = re.compile(r"经营|销售|订单|配送|品类|营业收入|差评")
 # 显式「不限定月份」语义（全期/Top-N）：不触发缺月澄清，亦不计入带月统计分句
@@ -56,26 +59,31 @@ _COREF_PERIOD_RE = re.compile(r"同期|同时期|当时|那个月|这个月|本�
 @dataclass
 class TurnContext:
     """单 turn 上下文（持久化由 conversation.py 负责）。"""
+
     turn_index: int
-    raw_question: str                     # 用户原话（逐字）
-    resolved_question: str                # 完整问题（提交/路由用）
-    action: str                           # commerce | knowledge | unsupported
-    explicit_filters: dict = field(default_factory=dict)      # 本 turn 显式条件
-    inherited_filters: dict = field(default_factory=dict)     # 继承条件 {k: v, "source_turn": n}
-    pending_clarification: dict | None = None                 # 澄清挂起（问题/码）
+    raw_question: str  # 用户原话（逐字）
+    resolved_question: str  # 完整问题（提交/路由用）
+    action: str  # commerce | knowledge | unsupported
+    explicit_filters: dict = field(default_factory=dict)  # 本 turn 显式条件
+    inherited_filters: dict = field(default_factory=dict)  # 继承条件 {k: v, "source_turn": n}
+    pending_clarification: dict | None = None  # 澄清挂起（问题/码）
     verified_result_refs: list = field(default_factory=list)  # 已验证结果引用
-    clarify_pending: bool = False         # 本 turn 产出 awaiting_clarification
+    clarify_pending: bool = False  # 本 turn 产出 awaiting_clarification
     detail: dict = field(default_factory=dict)
 
     def as_dict(self) -> dict:
-        return {"turn_index": self.turn_index, "raw_question": self.raw_question,
-                 "resolved_question": self.resolved_question, "action": self.action,
-                 "explicit_filters": self.explicit_filters,
-                 "inherited_filters": self.inherited_filters,
-                 "pending_clarification": self.pending_clarification,
-                 "clarify_pending": self.clarify_pending,
-                 "verified_result_refs": self.verified_result_refs,
-                 "detail": self.detail}
+        return {
+            "turn_index": self.turn_index,
+            "raw_question": self.raw_question,
+            "resolved_question": self.resolved_question,
+            "action": self.action,
+            "explicit_filters": self.explicit_filters,
+            "inherited_filters": self.inherited_filters,
+            "pending_clarification": self.pending_clarification,
+            "clarify_pending": self.clarify_pending,
+            "verified_result_refs": self.verified_result_refs,
+            "detail": self.detail,
+        }
 
 
 def _months(text: str) -> list[str]:
@@ -94,7 +102,7 @@ def _sub_months(base: str, months: list[str]) -> str:
     out, last = [], 0
     for i, m in enumerate(tokens):
         new = months[i] if i < len(months) else months[-1]
-        out.append(base[last:m.start()])
+        out.append(base[last : m.start()])
         out.append(f"{new[:4]}年{int(new[5:7])}月")
         last = m.end()
     out.append(base[last:])
@@ -107,8 +115,10 @@ def _category_token(base: str) -> str | None:
 
 
 # U3-02：品类追加请求（「把/将 X类（code）也加进来[一起算]」「X类（code）也一起算」）
-_UNION_ADD_RE = re.compile(r"也(?:加进来|一起算|一起统计|合并进来|算进来|算进去)"
-                           r"|加进来|一起算|一起统计|合并进来|算进来|算进去")
+_UNION_ADD_RE = re.compile(
+    r"也(?:加进来|一起算|一起统计|合并进来|算进来|算进去)"
+    r"|加进来|一起算|一起统计|合并进来|算进来|算进去"
+)
 # 品类代码合法性=契约同一形态（snake_case；存在性由受控 SQL/Planner 如实处理）
 MAX_CATEGORIES = 8
 # 「品类名（code）」整体 token（名字=紧邻括号前、以「类」结尾的连续中文/字母）
@@ -124,35 +134,38 @@ def _merge_categories(base_cats: list[str], new_cats: list[str]) -> list[str] | 
         if c not in merged:
             merged.append(c)
     if len(merged) > MAX_CATEGORIES:
-        return (f"品类集合 {len(merged)} 个超过上限 {MAX_CATEGORIES}"
-                f"（{','.join(merged)}）；不静默截断，请拆分请求")
+        return f"品类集合 {len(merged)} 个超过上限 {MAX_CATEGORIES}（{','.join(merged)}）；不静默截断，请拆分请求"
     return merged
 
 
-def _union_question(base_resolved: str, base_cats: list[str], merged: list[str],
-                    text: str) -> str:
+def _union_question(base_resolved: str, base_cats: list[str], merged: list[str], text: str) -> str:
     """把基线问句中的首个品类 token（名+代码）替换为并列表述。
     品类显示名：基线问句里的既有名优先，新增类取本次原话里的名字；缺名=「品类」。
     合并集合与基线相同（重复追加）时返回原问句（同题幂等）。"""
     if merged == base_cats:
         return base_resolved
-    names = {code: _clean_category_name(name)
-             for name, code in _CAT_NAME_TOKEN_RE.findall(base_resolved)}
+    names = {code: _clean_category_name(name) for name, code in _CAT_NAME_TOKEN_RE.findall(base_resolved)}
     for name, code in _CAT_NAME_TOKEN_RE.findall(text):
         names.setdefault(code, _clean_category_name(name))
     first = _CAT_NAME_TOKEN_RE.search(base_resolved)
     head_name = first.group(1) if first else "品类"
-    parts = [f"{head_name}（{merged[0]}）"] + [
-        f"{names.get(c) or '品类'}（{c}）" for c in merged[1:]]
+    parts = [f"{head_name}（{merged[0]}）"] + [f"{names.get(c) or '品类'}（{c}）" for c in merged[1:]]
     union = "与".join(parts) + "合并（并集去重）"
     # 基线已是并列表述时，整体替换「首类…合并（并集去重）」整段（不留旧并列尾巴）
     start = first.start() if first else 0
     end = first.end() if first else 0
     tail_marker = "合并（并集去重）"
     k = base_resolved.find(tail_marker, end)
-    if k != -1 and _CAT_NAME_TOKEN_RE.search(base_resolved[end:k]) is None or \
-            (k != -1 and "与" in base_resolved[end:k] and base_resolved[end:k].find("的") == -1
-             and base_resolved[end:k].find("？") == -1):
+    if (
+        k != -1
+        and _CAT_NAME_TOKEN_RE.search(base_resolved[end:k]) is None
+        or (
+            k != -1
+            and "与" in base_resolved[end:k]
+            and base_resolved[end:k].find("的") == -1
+            and base_resolved[end:k].find("？") == -1
+        )
+    ):
         end = k + len(tail_marker)
     return base_resolved[:start] + union + base_resolved[end:]
 
@@ -182,7 +195,7 @@ def _category_replace_span(text: str, old_cat: str) -> tuple:
         if ch in _CAT_NAME_STOP_CHARS or ch in _CAT_NAME_STOP_ASCII:
             break
         k -= 1
-    if not text[k:m.start()].endswith("类"):
+    if not text[k : m.start()].endswith("类"):
         return (m.start(), end)
     return (k, end)
 
@@ -198,7 +211,7 @@ def _all_months(text: str) -> list[str]:
     year_matches = list(re.finditer(r"(20\d{2})\s*年", text))
     for yi, ym_ in enumerate(year_matches):
         seg_end = year_matches[yi + 1].start() if yi + 1 < len(year_matches) else len(text)
-        for bm in re.finditer(r"(?<![\d年])(\d{1,2})\s*月", text[ym_.end():seg_end]):
+        for bm in re.finditer(r"(?<![\d年])(\d{1,2})\s*月", text[ym_.end() : seg_end]):
             out.add(f"{ym_.group(1)}-{int(bm.group(1)):02d}")
     return sorted(out)
 
@@ -218,7 +231,7 @@ def _is_stat_clause(clause: str) -> bool:
     if _STAT_ANCHOR_RE.search(clause):
         return True
     if _NEAR_RE.search(clause) and _BIZ_NOUN_RE.search(clause):
-        return True     # 「经营近况」=缺月经营统计意图（公开资料的「最近情况」不算）
+        return True  # 「经营近况」=缺月经营统计意图（公开资料的「最近情况」不算）
     return bool(_all_months(clause) and _BIZ_NOUN_RE.search(clause))
 
 
@@ -232,9 +245,13 @@ def _needs(text: str, *, skip_knowledge_route: bool = False) -> dict:
             commerce = True
         if _RESEARCH_RE.search(c):
             research = True
-    return {"commerce": commerce, "knowledge": knowledge, "research": research,
-            "has_month": bool(_all_months(text)),
-            "period_free": bool(_PERIOD_FREE_RE.search(text))}
+    return {
+        "commerce": commerce,
+        "knowledge": knowledge,
+        "research": research,
+        "has_month": bool(_all_months(text)),
+        "period_free": bool(_PERIOD_FREE_RE.search(text)),
+    }
 
 
 def _commerce_question(resolved: str, month_prefix: str | None = None) -> str | None:
@@ -249,8 +266,9 @@ def _commerce_question(resolved: str, month_prefix: str | None = None) -> str | 
     return None
 
 
-def _route_baseline(idx: int, raw: str, resolved: str, base: TurnContext | None,
-                    skip_knowledge_route: bool, rule: str) -> TurnContext:
+def _route_baseline(
+    idx: int, raw: str, resolved: str, base: TurnContext | None, skip_knowledge_route: bool, rule: str
+) -> TurnContext:
     """U3-01 默认入口路由：按需求侧能力集合路由（规则9新基线/澄清跟进/换月的落地面）。
 
     - 纯经营统计 → commerce 受控快速路径（既有行为）；
@@ -267,8 +285,7 @@ def _route_baseline(idx: int, raw: str, resolved: str, base: TurnContext | None,
     inherited: dict = {}
     month_prefix: str | None = None
     if nd["commerce"] and not months_all and not nd["period_free"]:
-        base_months = (_all_months(base.resolved_question)
-                       if base is not None else [])
+        base_months = _all_months(base.resolved_question) if base is not None else []
         if base_months:
             m0 = base_months[-1]
             month_prefix = f"{m0[:4]}年{int(m0[5:7])}月"
@@ -278,15 +295,28 @@ def _route_baseline(idx: int, raw: str, resolved: str, base: TurnContext | None,
         elif nd["knowledge"] or nd["research"]:
             needs = [n for n in ("commerce", "knowledge", "research") if nd[n]]
             return TurnContext(
-                idx, raw, raw, "commerce", clarify_pending=True,
+                idx,
+                raw,
+                raw,
+                "commerce",
+                clarify_pending=True,
                 pending_clarification={
-                    "topic": "mixed", "code": "MISSING_MONTH",
+                    "topic": "mixed",
+                    "code": "MISSING_MONTH",
                     "message": "缺少统计月份，等待用户补充",
-                    "deferred_question": raw, "needs": needs},
-                detail={"rule": "clarify_needed_no_month_mixed", "needs": needs})
-    elif (nd["research"] and not nd["commerce"] and not months_all
-          and base is not None and _COREF_PERIOD_RE.search(resolved)
-          and _all_months(base.resolved_question)):
+                    "deferred_question": raw,
+                    "needs": needs,
+                },
+                detail={"rule": "clarify_needed_no_month_mixed", "needs": needs},
+            )
+    elif (
+        nd["research"]
+        and not nd["commerce"]
+        and not months_all
+        and base is not None
+        and _COREF_PERIOD_RE.search(resolved)
+        and _all_months(base.resolved_question)
+    ):
         # 纯背景追问（「补充同期…背景」）：月份不拦截，仅继承基线月份补全问题
         m0 = _all_months(base.resolved_question)[-1]
         resolved = f"{m0[:4]}年{int(m0[5:7])}月" + resolved
@@ -294,8 +324,7 @@ def _route_baseline(idx: int, raw: str, resolved: str, base: TurnContext | None,
         months_all = [m0]
     explicit: dict = {}
     if months_all:
-        explicit["period"] = (months_all[0] if len(months_all) == 1
-                              else months_all)
+        explicit["period"] = months_all[0] if len(months_all) == 1 else months_all
     cat0 = _category_token(resolved)
     if cat0:
         explicit["category"] = cat0
@@ -313,13 +342,14 @@ def _route_baseline(idx: int, raw: str, resolved: str, base: TurnContext | None,
         action = "knowledge"
     else:
         action = "commerce"
-    return TurnContext(idx, raw, resolved, action, explicit_filters=explicit,
-                       inherited_filters=inherited, detail=detail)
+    return TurnContext(
+        idx, raw, resolved, action, explicit_filters=explicit, inherited_filters=inherited, detail=detail
+    )
 
 
-def resolve_turn(history: list[TurnContext], user_text: str,
-                 *, turn_index: int | None = None,
-                 force_action: str | None = None) -> TurnContext:
+def resolve_turn(
+    history: list[TurnContext], user_text: str, *, turn_index: int | None = None, force_action: str | None = None
+) -> TurnContext:
     """确定性解析当前 turn（history=本会话已完成 TurnContext 列表）。
 
     force_action（U1-07 用户方案 A 授权）：API 层显式 capability 透传——
@@ -335,10 +365,13 @@ def resolve_turn(history: list[TurnContext], user_text: str,
             break
     # ---- 0) 显式能力路由（U1-07 force_action；默认 None 时零影响） ----
     if force_action == "knowledge":
-        return TurnContext(idx, text, text, "knowledge",
-                            detail={"route": "knowledge",
-                                     "rule": "explicit_capability",
-                                     "forced": "knowledge"})
+        return TurnContext(
+            idx,
+            text,
+            text,
+            "knowledge",
+            detail={"route": "knowledge", "rule": "explicit_capability", "forced": "knowledge"},
+        )
     skip_knowledge_route = force_action == "commerce"
     # ---- 1) 知识路由（指标怎么算） ----
     # U3-01：仅当本句不含独立的经营统计分句时才整句走知识；「经营概况+口径」
@@ -346,8 +379,7 @@ def resolve_turn(history: list[TurnContext], user_text: str,
     if not skip_knowledge_route and _is_knowledge_clause(text):
         nd0 = _needs(text)
         if not nd0["commerce"] and not nd0["research"]:
-            return TurnContext(idx, text, text, "knowledge",
-                               detail={"route": "knowledge", "rule": "metric_question"})
+            return TurnContext(idx, text, text, "knowledge", detail={"route": "knowledge", "rule": "metric_question"})
     # ---- 2) 不支持维度（卖家所在州）→ 显式 unsupported ----
     if _SELLER_RE.search(text):
         inh = dict(base.inherited_filters) if base else {}
@@ -356,14 +388,21 @@ def resolve_turn(history: list[TurnContext], user_text: str,
             for k, v in base.explicit_filters.items():
                 inh.setdefault(k, v)
         inh["source_turn"] = base.turn_index if base else None
-        return TurnContext(idx, text, text, "unsupported",
-                            inherited_filters=inh,
-                            detail={"rule": "unsupported_dimension",
-                                     "dimension": "seller_state",
-                                     "reason": "非 planner 锚位维度（months/categories/"
-                                                "states/dates，states=customer_state）；"
-                                                "目录12键/受控视图均无 seller 侧",
-                                     "verdict": "clarified_or_unsupported_显式，不静默丢条件"})
+        return TurnContext(
+            idx,
+            text,
+            text,
+            "unsupported",
+            inherited_filters=inh,
+            detail={
+                "rule": "unsupported_dimension",
+                "dimension": "seller_state",
+                "reason": "非 planner 锚位维度（months/categories/"
+                "states/dates，states=customer_state）；"
+                "目录12键/受控视图均无 seller 侧",
+                "verdict": "clarified_or_unsupported_显式，不静默丢条件",
+            },
+        )
     # ---- 3) 澄清跟进：仅「YYYY年M月。」→ 用 pending 上下文补齐完整问句 ----
     if last is not None and last.clarify_pending:
         m = _FOLLOWUP_MONTH_ONLY.match(text)
@@ -384,16 +423,19 @@ def resolve_turn(history: list[TurnContext], user_text: str,
                     # 原混合意图已含月份而子任务仍澄清：以本轮补月替换原月份
                     resolved = dq if month in dq_months else _sub_months(dq, [month])
                 else:
-                    resolved = mpfx + dq      # 缺月原话 → 前缀补月
-                ctx0 = _route_baseline(idx, text, resolved,
-                                       base, skip_knowledge_route, "clarify_followup")
+                    resolved = mpfx + dq  # 缺月原话 → 前缀补月
+                ctx0 = _route_baseline(idx, text, resolved, base, skip_knowledge_route, "clarify_followup")
                 ctx0.explicit_filters = {**ctx0.explicit_filters, "period": month}
                 ctx0.detail = {**ctx0.detail, "merged_from_turn": last.turn_index}
                 return ctx0
-            return TurnContext(idx, text, resolved, "commerce",
-                                explicit_filters={"period": month},
-                                detail={"rule": "clarify_followup",
-                                         "merged_from_turn": last.turn_index})
+            return TurnContext(
+                idx,
+                text,
+                resolved,
+                "commerce",
+                explicit_filters={"period": month},
+                detail={"rule": "clarify_followup", "merged_from_turn": last.turn_index},
+            )
     # ---- 4) 近况（无月份）→ 提交前澄清（pending 记录；零child/零SQL）
     # U2-04 B25（root授权最小修正）：问句已含显式合法月份（既有 _MONTH_RE 命中，
     # 中文/ISO 均算）时不缺月——不设澄清，落入后续规则/新基线正常分析；
@@ -401,14 +443,16 @@ def resolve_turn(history: list[TurnContext], user_text: str,
     # U3-01 修订（U3-01-PRE-01）：仅当本句确含经营统计意图（近况+业务名词，见
     # _is_stat_clause）才走本规则；纯公开资料检索（『检索…最近情况的公开资料』）
     # 不得被改判为经营月份澄清，落入规则9按能力集合路由（research）。 ----
-    if _NEAR_RE.search(text) and not _months(text) \
-            and _needs(text)["commerce"] and not _needs(text)["research"]:
-        return TurnContext(idx, text, text, "commerce",
-                            clarify_pending=True,
-                            pending_clarification={"topic": "cohort",
-                                                    "code": "MISSING_MONTH",
-                                                    "message": "缺少月份，等待用户补充"},
-                            detail={"rule": "clarify_needed_no_month"})
+    if _NEAR_RE.search(text) and not _months(text) and _needs(text)["commerce"] and not _needs(text)["research"]:
+        return TurnContext(
+            idx,
+            text,
+            text,
+            "commerce",
+            clarify_pending=True,
+            pending_clarification={"topic": "cohort", "code": "MISSING_MONTH", "message": "缺少月份，等待用户补充"},
+            detail={"rule": "clarify_needed_no_month"},
+        )
     # ---- 5) 品类并集（把Y也加进来[一起算]） ----
     # U3-02（MT-04 泛化）：从既有经营基线提取合法品类集合，与新追加品类合并去重
     # （基线顺序优先=稳定顺序）；支持任意合法品类、交换顺序、重复追加（同语义→
@@ -416,28 +460,38 @@ def resolve_turn(history: list[TurnContext], user_text: str,
     if _UNION_ADD_RE.search(text) and base is not None:
         new_cats = _CAT_RE.findall(text)
         if not new_cats or any(not _CATEGORY_CODE_RE.match(c) for c in new_cats):
-            return TurnContext(idx, text, text, "unsupported",
-                               detail={"rule": "category_union_unparseable",
-                                       "reason": "追加品类的请求未给出合法品类代码"
-                                                 "（形如「品类名（snake_case）」）；不静默忽略"})
+            return TurnContext(
+                idx,
+                text,
+                text,
+                "unsupported",
+                detail={
+                    "rule": "category_union_unparseable",
+                    "reason": "追加品类的请求未给出合法品类代码（形如「品类名（snake_case）」）；不静默忽略",
+                },
+            )
         base_cats = _CAT_RE.findall(base.resolved_question)
         if base_cats:
             merged = _merge_categories(base_cats, new_cats)
-            if isinstance(merged, str):       # 超限
-                return TurnContext(idx, text, text, "unsupported",
-                                   detail={"rule": "category_limit_exceeded",
-                                           "categories": base_cats + new_cats,
-                                           "reason": merged})
+            if isinstance(merged, str):  # 超限
+                return TurnContext(
+                    idx,
+                    text,
+                    text,
+                    "unsupported",
+                    detail={"rule": "category_limit_exceeded", "categories": base_cats + new_cats, "reason": merged},
+                )
             resolved = _union_question(base.resolved_question, base_cats, merged, text)
-            inh = {"category": base_cats if len(base_cats) > 1 else base_cats[0],
-                   "source_turn": base.turn_index}
-            return TurnContext(idx, text, resolved, "commerce",
-                               explicit_filters={"category": merged,
-                                                 "mode": "union_dedup"},
-                               inherited_filters=inh,
-                               detail={"rule": "category_union",
-                                       "added": [c for c in new_cats
-                                                 if c not in base_cats]})
+            inh = {"category": base_cats if len(base_cats) > 1 else base_cats[0], "source_turn": base.turn_index}
+            return TurnContext(
+                idx,
+                text,
+                resolved,
+                "commerce",
+                explicit_filters={"category": merged, "mode": "union_dedup"},
+                inherited_filters=inh,
+                detail={"rule": "category_union", "added": [c for c in new_cats if c not in base_cats]},
+            )
     # ---- 6) 品类覆盖（那Y呢） ----
     m_ov = _CAT_OVERRIDE_RE.search(text)
     if m_ov and base is not None:
@@ -445,36 +499,51 @@ def resolve_turn(history: list[TurnContext], user_text: str,
         new_name = _clean_category_name(m_ov.group(1))
         new_code = m_ov.group(2)
         if not _CATEGORY_CODE_RE.match(new_code):
-            return TurnContext(idx, text, text, "unsupported",
-                               detail={"rule": "category_override_unparseable",
-                                       "reason": "覆盖品类的请求未给出合法品类代码"
-                                                 "（形如「品类名（snake_case）」）；不静默忽略"})
+            return TurnContext(
+                idx,
+                text,
+                text,
+                "unsupported",
+                detail={
+                    "rule": "category_override_unparseable",
+                    "reason": "覆盖品类的请求未给出合法品类代码（形如「品类名（snake_case）」）；不静默忽略",
+                },
+            )
         old_cat = _category_token(base.resolved_question)
         if old_cat is None:
-            return TurnContext(idx, text, text, "unsupported",
-                               detail={"rule": "category_override_no_base_category",
-                                       "reason": "基线问句无可覆盖的品类 token"})
+            return TurnContext(
+                idx,
+                text,
+                text,
+                "unsupported",
+                detail={"rule": "category_override_no_base_category", "reason": "基线问句无可覆盖的品类 token"},
+            )
         # 替换基线问句中的**整个**品类 token（名+code），而不是只换 code 留旧名；
         # 区间由 _category_replace_span 从 code 括号向前回溯品类名得到，紧邻的
         # 「2018年6月」「第二季度」「…的」等限定词原样保留。
         new_token = f"{new_name}（{new_code}）"
         sp_start, sp_end = _category_replace_span(base.resolved_question, old_cat)
         if sp_start >= 0:
-            resolved = (base.resolved_question[:sp_start] + new_token
-                        + base.resolved_question[sp_end:])
+            resolved = base.resolved_question[:sp_start] + new_token + base.resolved_question[sp_end:]
             whole = (sp_end - sp_start) > (len(old_cat) + 2)
         else:
             resolved = base.resolved_question.replace(old_cat, new_code, 1)
             whole = False
-        return TurnContext(idx, text, resolved, "commerce",
-                            explicit_filters={"category": new_code},
-                            inherited_filters={"category": old_cat,
-                                                "source_turn": base.turn_index},
-                            detail={"rule": "category_override",
-                                    "old_category": old_cat,
-                                    "new_category": new_code,
-                                    "new_label": new_name,
-                                    "token_replaced_whole": whole})
+        return TurnContext(
+            idx,
+            text,
+            resolved,
+            "commerce",
+            explicit_filters={"category": new_code},
+            inherited_filters={"category": old_cat, "source_turn": base.turn_index},
+            detail={
+                "rule": "category_override",
+                "old_category": old_cat,
+                "new_category": new_code,
+                "new_label": new_name,
+                "token_replaced_whole": whole,
+            },
+        )
     # ---- 7) 月份覆盖/换月（含「不对，我要…」；无年份的 X月 按基线年推断） ----
     new_months = _months(text)
     if not new_months and base is not None:
@@ -482,23 +551,24 @@ def resolve_turn(history: list[TurnContext], user_text: str,
         rel = re.findall(r"(?<!年)(\d{1,2})\s*月", text)
         if rel:
             new_months = sorted({f"{base_year}-{int(m):02d}" for m in rel})
-    if new_months and base is not None and (
-            any(h in text for h in _OVERRIDE_HINTS) or "呢" in text or "我要" in text):
+    if new_months and base is not None and (any(h in text for h in _OVERRIDE_HINTS) or "呢" in text or "我要" in text):
         resolved = _sub_months(base.resolved_question, new_months)
         old_months = _months(base.resolved_question)
         if base.action == "mixed":
             # U3-01：混合基线换月——保持原混合意图，按能力集合重新路由
-            ctx0 = _route_baseline(idx, text, resolved, None,
-                                   skip_knowledge_route, "month_override")
+            ctx0 = _route_baseline(idx, text, resolved, None, skip_knowledge_route, "month_override")
             ctx0.explicit_filters = {**ctx0.explicit_filters, "period": new_months}
-            ctx0.inherited_filters = {"period": old_months,
-                                      "source_turn": base.turn_index}
+            ctx0.inherited_filters = {"period": old_months, "source_turn": base.turn_index}
             return ctx0
-        return TurnContext(idx, text, resolved, "commerce",
-                            explicit_filters={"period": new_months},
-                            inherited_filters={"period": old_months,
-                                                "source_turn": base.turn_index},
-                            detail={"rule": "month_override"})
+        return TurnContext(
+            idx,
+            text,
+            resolved,
+            "commerce",
+            explicit_filters={"period": new_months},
+            inherited_filters={"period": old_months, "source_turn": base.turn_index},
+            detail={"rule": "month_override"},
+        )
     # ---- 8) coref 环比（这个月的环比 / 环比呢）→ 基线月份 pair ----
     if ("环比" in text or "比较" in text) and base is not None:
         bm = _BASE_MONTH_RE.search(base.resolved_question)
@@ -506,15 +576,16 @@ def resolve_turn(history: list[TurnContext], user_text: str,
             month = f"{bm.group(1)}-{int(bm.group(2)):02d}"
             y, mth = int(month[:4]), int(month[5:7])
             prev_month = f"{y - 1:04d}-12" if mth == 1 else f"{y:04d}-{mth - 1:02d}"
-            resolved = (f"比较{prev_month[:4]}年{int(prev_month[5:7])}月与"
-                         f"{y}年{mth}月商品金额和环比")
-            return TurnContext(idx, text, resolved, "commerce",
-                                explicit_filters={"period": [prev_month, month]},
-                                inherited_filters={"period": month,
-                                                    "source_turn": base.turn_index},
-                                detail={"rule": "coref_pair_from_base",
-                                         "coref_month": month})
+            resolved = f"比较{prev_month[:4]}年{int(prev_month[5:7])}月与{y}年{mth}月商品金额和环比"
+            return TurnContext(
+                idx,
+                text,
+                resolved,
+                "commerce",
+                explicit_filters={"period": [prev_month, month]},
+                inherited_filters={"period": month, "source_turn": base.turn_index},
+                detail={"rule": "coref_pair_from_base", "coref_month": month},
+            )
     # ---- 9) 默认：新基线（U3-01：按需求侧能力集合路由；显式条件自原话提取入档） ----
     # 月份提取口径不变（U2-02-R2：完整月份 ∪ 年份锚后的裸「X月」，见 _all_months）。
-    return _route_baseline(idx, text, text, base, skip_knowledge_route,
-                           "new_baseline")
+    return _route_baseline(idx, text, text, base, skip_knowledge_route, "new_baseline")

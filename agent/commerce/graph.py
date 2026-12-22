@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M5-04 commerce 业务图（所有权：agent/commerce/graph.py）。
 
 LangGraph 1.0.9 显式 StateGraph：
@@ -11,13 +10,13 @@ LangGraph 1.0.9 显式 StateGraph：
 - checkpoint state 仅业务数据（graph_state.CommerceGraphState；资源在 config.configurable）；
 - 当前 CLI 用独立 SQLite 文件实测，不接旧聊天 checkpoint。
 """
+
 from __future__ import annotations
 
 import json
 import sys
 import time
-import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -26,14 +25,20 @@ for p in (str(REPO / "services"), str(REPO)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from langgraph.graph import END, START, StateGraph  # noqa: E402
-
-from agent.commerce.graph_state import STATE_FIELDS, CommerceGraphState  # noqa: E402
-from agent.commerce.nodes import (default_fns,  # noqa: E402
-                                   planner_node, report_node, retrieve_node,
-                                   sql_node, analysis_node, validate_node)
 from commerce_facade import CommerceCancelled, CommerceRuntime, FacadeContext  # noqa: E402
+from langgraph.graph import END, START, StateGraph  # noqa: E402
 from m4_llm_client import mask_secrets  # noqa: E402
+
+from agent.commerce.graph_state import CommerceGraphState  # noqa: E402
+from agent.commerce.nodes import (  # noqa: E402
+    analysis_node,
+    default_fns,
+    planner_node,
+    report_node,
+    retrieve_node,
+    sql_node,
+    validate_node,
+)
 
 
 def _safe_mech_error(e: BaseException, node: str, fallback_code: str | None = None) -> dict:
@@ -43,29 +48,39 @@ def _safe_mech_error(e: BaseException, node: str, fallback_code: str | None = No
     code = getattr(e, "code", None)
     if not isinstance(code, str) or not code:
         code = fallback_code or type(e).__name__
-    return {"code": code[:40], "node": node,
-             "detail_masked": mask_secrets(str(e))[:200]}
+    return {"code": code[:40], "node": node, "detail_masked": mask_secrets(str(e))[:200]}
 
 
-def _entry_failed(task_id: str, error: dict, record: dict, events: list,
-                  out_dir, started_at: str, t0: float) -> dict:
+def _entry_failed(task_id: str, error: dict, record: dict, events: list, out_dir, started_at: str, t0: float) -> dict:
     """ROOT-M5-04-ENTRYFAIL：入口资源初始化失败的稳定出口——结构化 failed decision +
     安全落盘 artifacts（即使带 out_dir），不因错误处理路径自身崩溃。"""
-    decision = {"status": "failed", "task_id": task_id, "plan_id": None, "chain": None,
-                 "intent": None, "report_status": None, "kb_version": None,
-                 "kb_limitations": [], "error": error, "planner_error": None,
-                 "cancelled_at_node": None, "node_sequence": [],
-                 "event_count": len(events), "versions": {},
-                 "started_at_utc": started_at, "ended_at_utc": _utc_now(),
-                 "elapsed_ms": round((time.perf_counter() - t0) * 1000, 1)}
-    return _finalize(None, decision, events, record, out_dir, {}, task_id,
-                     elapsed=decision["elapsed_ms"])
+    decision = {
+        "status": "failed",
+        "task_id": task_id,
+        "plan_id": None,
+        "chain": None,
+        "intent": None,
+        "report_status": None,
+        "kb_version": None,
+        "kb_limitations": [],
+        "error": error,
+        "planner_error": None,
+        "cancelled_at_node": None,
+        "node_sequence": [],
+        "event_count": len(events),
+        "versions": {},
+        "started_at_utc": started_at,
+        "ended_at_utc": _utc_now(),
+        "elapsed_ms": round((time.perf_counter() - t0) * 1000, 1),
+    }
+    return _finalize(None, decision, events, record, out_dir, {}, task_id, elapsed=decision["elapsed_ms"])
 
 
 # ---- 条件路由（模块级；闭包会 NameError——00 探针结论） ----
 def route_planner(state: dict) -> str:
-    return {"ready": "ready", "clarify": "clarify", "unsupported": "unsupported",
-             "failed": "failed"}.get(state.get("plan_status"), "failed")
+    return {"ready": "ready", "clarify": "clarify", "unsupported": "unsupported", "failed": "failed"}.get(
+        state.get("plan_status"), "failed"
+    )
 
 
 def route_sql(state: dict) -> str:
@@ -97,11 +112,10 @@ def build_graph(*, checkpointer=None, name: str = "commerce_m5_graph"):
     g.add_node("validate", validate_node)
     g.add_node("report", report_node)
     g.add_edge(START, "planner")
-    g.add_conditional_edges("planner", route_planner,
-                             {"ready": "sql", "clarify": END,
-                              "unsupported": END, "failed": END})
-    g.add_conditional_edges("sql", route_sql,
-                             {"monthly": "analysis", "logistics": "retrieve", "failed": END})
+    g.add_conditional_edges(
+        "planner", route_planner, {"ready": "sql", "clarify": END, "unsupported": END, "failed": END}
+    )
+    g.add_conditional_edges("sql", route_sql, {"monthly": "analysis", "logistics": "retrieve", "failed": END})
     g.add_conditional_edges("retrieve", route_retrieve, {"ok": "analysis", "failed": END})
     g.add_conditional_edges("analysis", route_analysis, {"ok": "validate", "failed": END})
     g.add_conditional_edges("validate", route_validate, {"ok": "report", "failed": END})
@@ -115,10 +129,14 @@ def graph_structure(app) -> dict:
     nodes = sorted({n.name for n in g.nodes.values() if getattr(n, "name", None)})
     edges = []
     for e in g.edges:
-        edges.append({"source": e.source, "target": e.target,
-                       "conditional": bool(getattr(e, "conditional", False)),
-                       "label": getattr(e, "label", None) or
-                                getattr(e, "data", None) or ""})
+        edges.append(
+            {
+                "source": e.source,
+                "target": e.target,
+                "conditional": bool(getattr(e, "conditional", False)),
+                "label": getattr(e, "label", None) or getattr(e, "data", None) or "",
+            }
+        )
     out = {"nodes": nodes, "edges": edges, "node_count": len(nodes), "edge_count": len(edges)}
     try:
         out["mermaid"] = g.draw_mermaid()
@@ -128,23 +146,38 @@ def graph_structure(app) -> dict:
 
 
 def _utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def initial_state(question_raw: str, task_id: str) -> dict:
     """全字段显式复位（同 thread_id 重入时不吃旧 checkpoint 残留）。"""
-    return {"task_id": task_id, "question_raw": question_raw,
-             "plan": {}, "plan_status": "pending", "planner_error": None,
-             "planner_counters": {}, "kb_provenance": {}, "kb_limitations": [],
-             "versions": {}, "monthly_result": None, "steps": {}, "citations": [],
-             "error": None, "report": None, "charts": None, "markdown": None,
-             "decision": None}
+    return {
+        "task_id": task_id,
+        "question_raw": question_raw,
+        "plan": {},
+        "plan_status": "pending",
+        "planner_error": None,
+        "planner_counters": {},
+        "kb_provenance": {},
+        "kb_limitations": [],
+        "versions": {},
+        "monthly_result": None,
+        "steps": {},
+        "citations": [],
+        "error": None,
+        "report": None,
+        "charts": None,
+        "markdown": None,
+        "decision": None,
+    }
 
 
 def reopen_checkpoint_state(sqlite_path: str | Path, thread_id: str) -> dict:
     """独立 SQLite checkpoint 关闭重开可读证据（preflight F1 同流程；get_state 属编译图）。"""
     import sqlite3 as _s3
+
     from langgraph.checkpoint.sqlite import SqliteSaver
+
     conn = _s3.connect(str(sqlite_path), check_same_thread=False)
     try:
         saver = SqliteSaver(conn)
@@ -152,23 +185,35 @@ def reopen_checkpoint_state(sqlite_path: str | Path, thread_id: str) -> dict:
         snap = app.get_state({"configurable": {"thread_id": thread_id}})
         values = getattr(snap, "values", None) or {}
         report = values.get("report") or {}
-        return {"thread_id": thread_id,
-                 "state_keys": sorted(values.keys()),
-                 "task_id": values.get("task_id"),
-                 "plan_status": values.get("plan_status"),
-                 "report_status": report.get("status") if report else None,
-                 "has_report": bool(report),
-                 "steps": sorted((values.get("steps") or {}).keys()),
-                 "created_at": str(getattr(snap, "created_at", "") or "")}
+        return {
+            "thread_id": thread_id,
+            "state_keys": sorted(values.keys()),
+            "task_id": values.get("task_id"),
+            "plan_status": values.get("plan_status"),
+            "report_status": report.get("status") if report else None,
+            "has_report": bool(report),
+            "steps": sorted((values.get("steps") or {}).keys()),
+            "created_at": str(getattr(snap, "created_at", "") or ""),
+        }
     finally:
         conn.close()
 
 
-def run_commerce_graph(question_raw: str, task_id: str | None, *,
-                       runtime: Any = None, planner: Any = None, knowledge: Any = None,
-                       checkpointer=None, thread_id: str | None = None,
-                       observer=None, cancel_check=None, fns: dict | None = None,
-                       app=None, out_dir: str | Path | None = None) -> dict:
+def run_commerce_graph(
+    question_raw: str,
+    task_id: str | None,
+    *,
+    runtime: Any = None,
+    planner: Any = None,
+    knowledge: Any = None,
+    checkpointer=None,
+    thread_id: str | None = None,
+    observer=None,
+    cancel_check=None,
+    fns: dict | None = None,
+    app=None,
+    out_dir: str | Path | None = None,
+) -> dict:
     """业务图入口（05 持久化任务层可注入 runtime/checkpointer/thread_id/observer）。
 
     - task_id 必须由调用方提供（05 建 queued 任务后接入；不重哈希为另一 ID）；
@@ -180,8 +225,14 @@ def run_commerce_graph(question_raw: str, task_id: str | None, *,
     task_id = task_id.strip()
     started_at = _utc_now()
     t0 = time.perf_counter()
-    record: dict = {"planner_trace": None, "kb_provenance": None, "versions": None,
-                     "node_timings": {}, "node_sequence": [], "kb_note": None}
+    record: dict = {
+        "planner_trace": None,
+        "kb_provenance": None,
+        "versions": None,
+        "node_timings": {},
+        "node_sequence": [],
+        "kb_note": None,
+    }
     events: list[dict] = []
     merged_fns = default_fns()
     if fns:
@@ -190,23 +241,28 @@ def run_commerce_graph(question_raw: str, task_id: str | None, *,
         try:
             runtime = CommerceRuntime.create()
         except Exception as e:  # noqa: BLE001 — ROOT-M5-04-ENTRYFAIL：资源初始化失败=结构化可诊断 failed
-            return _entry_failed(task_id, _safe_mech_error(e, "entry", "RESOURCE_INIT_FAILED"),
-                                  record, events, out_dir, started_at, t0)
+            return _entry_failed(
+                task_id, _safe_mech_error(e, "entry", "RESOURCE_INIT_FAILED"), record, events, out_dir, started_at, t0
+            )
     kb_note = None
     if knowledge is None and planner is None:
         try:
             import commerce_knowledge as _ck
+
             knowledge = _ck.CommerceKnowledge()
         except Exception as e:  # noqa: BLE001 — KB 未就绪不阻断统计链；记录局限
-            kb_note = f"CommerceKnowledge 初始化失败（fail-closed 不回查旧库）：" \
-                       f"code={getattr(e, 'code', type(e).__name__)}"
+            kb_note = (
+                f"CommerceKnowledge 初始化失败（fail-closed 不回查旧库）：code={getattr(e, 'code', type(e).__name__)}"
+            )
     if planner is None:
         try:
             from agent.commerce.planner import CommercePlanner
+
             planner = CommercePlanner(knowledge=knowledge)
         except Exception as e:  # noqa: BLE001 — ROOT-M5-04-ENTRYFAIL：规划器构造失败同面处理
-            return _entry_failed(task_id, _safe_mech_error(e, "entry", "RESOURCE_INIT_FAILED"),
-                                  record, events, out_dir, started_at, t0)
+            return _entry_failed(
+                task_id, _safe_mech_error(e, "entry", "RESOURCE_INIT_FAILED"), record, events, out_dir, started_at, t0
+            )
     record["kb_note"] = kb_note
 
     def obs(ev: dict) -> None:
@@ -219,20 +275,37 @@ def run_commerce_graph(question_raw: str, task_id: str | None, *,
     try:
         start_snapshot = merged_fns["snapshot"]()
         d6 = start_snapshot.get("d6") if isinstance(start_snapshot, dict) else None
-        versions0 = {"kb_version": None, "corpus_version": None, "index_version": None,
-                      "d6_data_version": (d6 or {}).get("active_data_version")}
+        versions0 = {
+            "kb_version": None,
+            "corpus_version": None,
+            "index_version": None,
+            "d6_data_version": (d6 or {}).get("active_data_version"),
+        }
     except Exception as e:  # noqa: BLE001 — ROOT-M5-04-ENTRYFAIL：起跑前快照不可取=环境不可核，
         # fail-closed 且必须稳定返回（不得因 final=None 自身崩溃）
-        decision = {"status": "failed", "task_id": task_id,
-                     "error": _safe_mech_error(e, "entry", "SNAPSHOT_UNAVAILABLE"),
-                     "started_at_utc": started_at, "ended_at_utc": _utc_now()}
-        return _finalize(None, decision, events, record, out_dir, {}, task_id,
-                          elapsed=(time.perf_counter() - t0) * 1000)
+        decision = {
+            "status": "failed",
+            "task_id": task_id,
+            "error": _safe_mech_error(e, "entry", "SNAPSHOT_UNAVAILABLE"),
+            "started_at_utc": started_at,
+            "ended_at_utc": _utc_now(),
+        }
+        return _finalize(
+            None, decision, events, record, out_dir, {}, task_id, elapsed=(time.perf_counter() - t0) * 1000
+        )
 
     ctx = FacadeContext(task_id, versions0, observer=obs, cancel_check=cancel_check)
-    config = {"configurable": {"facade_ctx": ctx, "runtime": runtime, "planner": planner,
-                                "knowledge": knowledge, "start_snapshot": start_snapshot,
-                                "fns": merged_fns, "run_record": record}}
+    config = {
+        "configurable": {
+            "facade_ctx": ctx,
+            "runtime": runtime,
+            "planner": planner,
+            "knowledge": knowledge,
+            "start_snapshot": start_snapshot,
+            "fns": merged_fns,
+            "run_record": record,
+        }
+    }
     if checkpointer is not None:
         config["configurable"]["thread_id"] = thread_id or task_id
     graph_app = app if app is not None else build_graph(checkpointer=checkpointer)
@@ -272,23 +345,27 @@ def run_commerce_graph(question_raw: str, task_id: str | None, *,
             if isinstance(final.get("report"), dict):
                 final["report"] = None  # 漂移即撤销成功报告面
     status = _final_status(final, error_info, cancelled_at)
-    decision = {"status": status, "task_id": task_id,
-                 "plan_id": (final.get("plan") or {}).get("plan_id"),
-                 "chain": (final.get("plan") or {}).get("chain"),
-                 "intent": (final.get("plan") or {}).get("intent"),
-                 "report_status": (final.get("report") or {}).get("status"),
-                 "kb_version": (final.get("kb_provenance") or {}).get("kb_version"),
-                 "kb_limitations": final.get("kb_limitations") or [],
-                 "error": error_info or final.get("error"),
-                 "planner_error": final.get("planner_error"),
-                 "cancelled_at_node": cancelled_at,
-                 "node_sequence": node_sequence, "event_count": len(events),
-                 "versions": final.get("versions") or ctx.versions,
-                 "started_at_utc": started_at, "ended_at_utc": _utc_now(),
-                 "elapsed_ms": round((time.perf_counter() - t0) * 1000, 1)}
+    decision = {
+        "status": status,
+        "task_id": task_id,
+        "plan_id": (final.get("plan") or {}).get("plan_id"),
+        "chain": (final.get("plan") or {}).get("chain"),
+        "intent": (final.get("plan") or {}).get("intent"),
+        "report_status": (final.get("report") or {}).get("status"),
+        "kb_version": (final.get("kb_provenance") or {}).get("kb_version"),
+        "kb_limitations": final.get("kb_limitations") or [],
+        "error": error_info or final.get("error"),
+        "planner_error": final.get("planner_error"),
+        "cancelled_at_node": cancelled_at,
+        "node_sequence": node_sequence,
+        "event_count": len(events),
+        "versions": final.get("versions") or ctx.versions,
+        "started_at_utc": started_at,
+        "ended_at_utc": _utc_now(),
+        "elapsed_ms": round((time.perf_counter() - t0) * 1000, 1),
+    }
     final["decision"] = {k: decision[k] for k in decision}
-    return _finalize(graph_app, decision, events, record, out_dir, final, task_id,
-                      elapsed=decision["elapsed_ms"])
+    return _finalize(graph_app, decision, events, record, out_dir, final, task_id, elapsed=decision["elapsed_ms"])
 
 
 def _final_status(final: dict, error_info: dict | None, cancelled_at: str | None) -> str:
@@ -304,48 +381,49 @@ def _final_status(final: dict, error_info: dict | None, cancelled_at: str | None
     return "failed"
 
 
-def _finalize(graph_app, decision: dict, events: list, record: dict, out_dir, final,
-              task_id: str, *, elapsed: float) -> dict:
+def _finalize(
+    graph_app, decision: dict, events: list, record: dict, out_dir, final, task_id: str, *, elapsed: float
+) -> dict:
     if out_dir is not None:
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
-        _write_run_artifacts(out_dir, decision, events, record, final, task_id,
-                              graph_app=graph_app)
-    return {"status": decision["status"], "task_id": task_id, "decision": decision,
-             "final_state": final, "events": events,
-             "out_dir": str(out_dir) if out_dir else None}
+        _write_run_artifacts(out_dir, decision, events, record, final, task_id, graph_app=graph_app)
+    return {
+        "status": decision["status"],
+        "task_id": task_id,
+        "decision": decision,
+        "final_state": final,
+        "events": events,
+        "out_dir": str(out_dir) if out_dir else None,
+    }
 
 
-def _write_run_artifacts(out_dir: Path, decision: dict, events: list, record: dict,
-                          final, task_id: str, *, graph_app) -> None:
+def _write_run_artifacts(
+    out_dir: Path, decision: dict, events: list, record: dict, final, task_id: str, *, graph_app
+) -> None:
     final = final if isinstance(final, dict) else {}  # ROOT-M5-04-ENTRYFAIL：错误路径自身防御
     plan = final.get("plan") or {}
     if plan:
-        (out_dir / "plan.json").write_text(
-            json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
-    (out_dir / "decision.json").write_text(
-        json.dumps(decision, ensure_ascii=False, indent=1), encoding="utf-8")
-    (out_dir / "events.json").write_text(
-        json.dumps(events, ensure_ascii=False, indent=1), encoding="utf-8")
+        (out_dir / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out_dir / "decision.json").write_text(json.dumps(decision, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out_dir / "events.json").write_text(json.dumps(events, ensure_ascii=False, indent=1), encoding="utf-8")
     (out_dir / "trace.json").write_text(
-        json.dumps({"task_id": task_id, "run_record": record}, ensure_ascii=False, indent=1),
-        encoding="utf-8")
+        json.dumps({"task_id": task_id, "run_record": record}, ensure_ascii=False, indent=1), encoding="utf-8"
+    )
     report = final.get("report")
     charts = final.get("charts")
     if report and charts is not None:
-        (out_dir / "report.json").write_text(
-            json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+        (out_dir / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
         (out_dir / "charts.json").write_text(
-            json.dumps({"chart_datasets": charts}, ensure_ascii=False, indent=1),
-            encoding="utf-8")
+            json.dumps({"chart_datasets": charts}, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
         (out_dir / "report.md").write_text(final.get("markdown") or "", encoding="utf-8")
         # 写盘后回填 refs 并重写 report.json（02 run_plan 同语义：markdown/chart refs）
         report = dict(report)
         report["markdown_ref"] = str(out_dir / "report.md")
         report["chart_dataset_refs"] = [str(out_dir / "charts.json")]
-        (out_dir / "report.json").write_text(
-            json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+        (out_dir / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     if graph_app is not None:
         (out_dir / "graph_structure.json").write_text(
-            json.dumps(graph_structure(graph_app), ensure_ascii=False, indent=1),
-            encoding="utf-8")
+            json.dumps(graph_structure(graph_app), ensure_ascii=False, indent=1), encoding="utf-8"
+        )

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """U1-03 会话管理与持久化（所有权：agent/unified/conversation.py，新文件）。
 
 - ConversationSession：每 conversation 独占 UnifiedTaskSpace（复用 U1-01 面：paired
@@ -12,14 +11,12 @@
 - 不借用 M5 遗留任务行（store 即会话独占文件）；复用仅同 conversation 同
   resolved_question（冻结 TaskStore 三步语义）。
 """
+
 from __future__ import annotations
 
-import hashlib
 import json
 import sqlite3
 import sys
-import threading
-import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -30,15 +27,15 @@ for _p in (str(REPO / "services"), str(REPO)):
 from unified_commerce_adapter import CommerceAnalysisCapability  # noqa: E402
 from unified_tasks import UnifiedTaskSpace, now_utc  # noqa: E402
 
-from agent.unified.context import TurnContext, resolve_turn  # noqa: E402
-from agent.unified.contract import (  # noqa: F401
-    new_conversation_id,
-    validate_conversation_id,
-)
 # 用户 turn13 选项 A 授权（专门解决 U1-03-R1-B1）：U1 对话路径下注册
 # month_overview_2018_07 受控目录键（复用冻结 month_overview 固定只读模板，
 # 零新 SQL；645 保护文件字节不变；幂等+授权元数据可审计）
 from agent.unified import catalog_ext  # noqa: E402
+from agent.unified.context import TurnContext, resolve_turn  # noqa: E402
+from agent.unified.contract import (  # noqa: E402, F401
+    new_conversation_id,
+    validate_conversation_id,
+)
 
 TURNS_DB_NAME = "unified_turns.sqlite"
 BUSY_TIMEOUT_MS = 5000
@@ -47,14 +44,20 @@ BUSY_TIMEOUT_MS = 5000
 class ConversationSession:
     """一个 conversation 的多轮会话面（真实子进程关闭重开后可续）。"""
 
-    def __init__(self, conversations_root: str | Path, conversation_id: str | None = None,
-                 *, capability: CommerceAnalysisCapability | None = None,
-                 knowledge_factory=None, model_name: str | None = None,
-                 dispatcher=None, recover: bool = True,
-                 orchestrator=None):
+    def __init__(
+        self,
+        conversations_root: str | Path,
+        conversation_id: str | None = None,
+        *,
+        capability: CommerceAnalysisCapability | None = None,
+        knowledge_factory=None,
+        model_name: str | None = None,
+        dispatcher=None,
+        recover: bool = True,
+        orchestrator=None,
+    ):
         self.root = Path(conversations_root)
-        self.conversation_id = validate_conversation_id(
-            conversation_id or new_conversation_id())
+        self.conversation_id = validate_conversation_id(conversation_id or new_conversation_id())
         # U1 对话路径目录扩展（幂等注册；授权=用户 turn13 选项 A，针对 U1-03-R1-B1；
         # 仅本路径生效，Planner 上下文与 Executor 键查找均运行期可识别）
         self.catalog_extension = catalog_ext.register_authorized_extensions()
@@ -74,8 +77,7 @@ class ConversationSession:
     # ---- 持久层 ----
     def _init_turns(self) -> None:
         self.turns_db.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(str(self.turns_db), timeout=BUSY_TIMEOUT_MS / 1000,
-                                isolation_level=None)
+        conn = sqlite3.connect(str(self.turns_db), timeout=BUSY_TIMEOUT_MS / 1000, isolation_level=None)
         conn.row_factory = sqlite3.Row
         try:
             conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
@@ -93,8 +95,7 @@ class ConversationSession:
             conn.close()
 
     def history(self) -> list[TurnContext]:
-        conn = sqlite3.connect(str(self.turns_db), timeout=BUSY_TIMEOUT_MS / 1000,
-                                isolation_level=None)
+        conn = sqlite3.connect(str(self.turns_db), timeout=BUSY_TIMEOUT_MS / 1000, isolation_level=None)
         conn.row_factory = sqlite3.Row
         try:
             conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
@@ -103,21 +104,24 @@ class ConversationSession:
             conn.close()
         out: list[TurnContext] = []
         for r in rows:
-            out.append(TurnContext(
-                turn_index=r["turn_index"], raw_question=r["raw_question"],
-                resolved_question=r["resolved_question"], action=r["action"],
-                explicit_filters=json.loads(r["explicit_json"] or "{}"),
-                inherited_filters=json.loads(r["inherited_json"] or "{}"),
-                pending_clarification=json.loads(r["pending_json"]) if r["pending_json"] else None,
-                verified_result_refs=json.loads(r["refs_json"] or "[]"),
-                clarify_pending=bool(r["clarify_pending"]),
-                detail=json.loads(r["detail_json"] or "{}")))
+            out.append(
+                TurnContext(
+                    turn_index=r["turn_index"],
+                    raw_question=r["raw_question"],
+                    resolved_question=r["resolved_question"],
+                    action=r["action"],
+                    explicit_filters=json.loads(r["explicit_json"] or "{}"),
+                    inherited_filters=json.loads(r["inherited_json"] or "{}"),
+                    pending_clarification=json.loads(r["pending_json"]) if r["pending_json"] else None,
+                    verified_result_refs=json.loads(r["refs_json"] or "[]"),
+                    clarify_pending=bool(r["clarify_pending"]),
+                    detail=json.loads(r["detail_json"] or "{}"),
+                )
+            )
         return out
 
-    def _persist(self, ctx: TurnContext, *, task_id: str | None = None,
-                  state: str | None = None) -> None:
-        conn = sqlite3.connect(str(self.turns_db), timeout=BUSY_TIMEOUT_MS / 1000,
-                                isolation_level=None)
+    def _persist(self, ctx: TurnContext, *, task_id: str | None = None, state: str | None = None) -> None:
+        conn = sqlite3.connect(str(self.turns_db), timeout=BUSY_TIMEOUT_MS / 1000, isolation_level=None)
         try:
             conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
             conn.execute("BEGIN IMMEDIATE")
@@ -126,21 +130,28 @@ class ConversationSession:
                 " resolved_question, action, explicit_json, inherited_json,"
                 " pending_json, refs_json, detail_json, clarify_pending,"
                 " task_id, state, created_at_utc) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (ctx.turn_index, ctx.raw_question, ctx.resolved_question, ctx.action,
-                  json.dumps(ctx.explicit_filters, ensure_ascii=False),
-                  json.dumps(ctx.inherited_filters, ensure_ascii=False),
-                  json.dumps(ctx.pending_clarification, ensure_ascii=False)
-                  if ctx.pending_clarification else None,
-                  json.dumps(ctx.verified_result_refs, ensure_ascii=False),
-                  json.dumps(ctx.detail, ensure_ascii=False),
-                  1 if ctx.clarify_pending else 0, task_id, state, now_utc()))
+                (
+                    ctx.turn_index,
+                    ctx.raw_question,
+                    ctx.resolved_question,
+                    ctx.action,
+                    json.dumps(ctx.explicit_filters, ensure_ascii=False),
+                    json.dumps(ctx.inherited_filters, ensure_ascii=False),
+                    json.dumps(ctx.pending_clarification, ensure_ascii=False) if ctx.pending_clarification else None,
+                    json.dumps(ctx.verified_result_refs, ensure_ascii=False),
+                    json.dumps(ctx.detail, ensure_ascii=False),
+                    1 if ctx.clarify_pending else 0,
+                    task_id,
+                    state,
+                    now_utc(),
+                ),
+            )
             conn.execute("COMMIT")
         finally:
             conn.close()
 
     # ---- 多轮入口 ----
-    def ask(self, user_text: str, *, budget, deadline,
-             force_action: str | None = None) -> dict:
+    def ask(self, user_text: str, *, budget, deadline, force_action: str | None = None) -> dict:
         """处理一条用户消息：确定性解析→路由执行→持久化→返回逐项结果。
         预算/截止=本轮 owner（capability.submit 内绑定到实际 child）。
         force_action（U1-07 用户方案 A 授权）：显式能力路由透传（knowledge|
@@ -155,8 +166,7 @@ class ConversationSession:
             return self._ask_orchestrated(ctx, out, budget, deadline)
         if ctx.action == "unsupported":
             self._persist(ctx)
-            out.update({"action": "unsupported", "refusal": ctx.detail,
-                         "task_id": None, "state": None})
+            out.update({"action": "unsupported", "refusal": ctx.detail, "task_id": None, "state": None})
             return out
         if ctx.action == "knowledge":
             if self.knowledge_factory is None:
@@ -164,11 +174,18 @@ class ConversationSession:
                 out.update({"action": "knowledge", "error": "KNOWLEDGE_FACTORY_MISSING"})
                 return out
             from langchain_core.messages import HumanMessage
+
             runnable = self.knowledge_factory(budget, deadline)
             state = runnable.invoke(
                 {"messages": [HumanMessage(content=ctx.resolved_question)]},
-                config={"configurable": {"u1_budget": budget, "u1_deadline": deadline,
-                                          "u1_conversation_id": self.conversation_id}})
+                config={
+                    "configurable": {
+                        "u1_budget": budget,
+                        "u1_deadline": deadline,
+                        "u1_conversation_id": self.conversation_id,
+                    }
+                },
+            )
             answer = ""
             for m in reversed(state.get("messages") or []):
                 if type(m).__name__ == "AIMessage":
@@ -192,64 +209,89 @@ class ConversationSession:
         # （下方 state==awaiting_clarification 分支）保持不变。
         if ctx.clarify_pending:
             self._persist(ctx, state="awaiting_clarification")
-            out.update({"action": "commerce",
-                         "state": "awaiting_clarification",
-                         "clarified": True,
-                         "clarification": ctx.pending_clarification,
-                         "clarification_message":
-                             "缺少统计月份，请补充要查看的年月（例如：2018年6月）。",
-                         "answer": "缺少统计月份，请补充要查看的年月（例如：2018年6月）。",
-                         "task_id": None, "outcome": None, "result_ref": None,
-                         "report_sha256": None, "owner_turn_id": None,
-                         "capability_call_id": None, "cutoff": None,
-                         "in_flight": None})
+            out.update(
+                {
+                    "action": "commerce",
+                    "state": "awaiting_clarification",
+                    "clarified": True,
+                    "clarification": ctx.pending_clarification,
+                    "clarification_message": "缺少统计月份，请补充要查看的年月（例如：2018年6月）。",
+                    "answer": "缺少统计月份，请补充要查看的年月（例如：2018年6月）。",
+                    "task_id": None,
+                    "outcome": None,
+                    "result_ref": None,
+                    "report_sha256": None,
+                    "owner_turn_id": None,
+                    "capability_call_id": None,
+                    "cutoff": None,
+                    "in_flight": None,
+                }
+            )
             return out
-        sub = self.capability.submit(conversation_id=self.conversation_id,
-                                      turn_id=budget.turn_id,
-                                      user_utterance=ctx.raw_question,
-                                      resolved_question=ctx.resolved_question,
-                                      turn_budget=budget, turn_deadline=deadline)
+        sub = self.capability.submit(
+            conversation_id=self.conversation_id,
+            turn_id=budget.turn_id,
+            user_utterance=ctx.raw_question,
+            resolved_question=ctx.resolved_question,
+            turn_budget=budget,
+            turn_deadline=deadline,
+        )
         task_id = sub["task_id"]
         remaining = deadline.remaining_s() if deadline is not None else 300.0
         wait_s = max(0.0, min(remaining - 2.0, 300.0))
         cutoff = None
         if wait_s <= 0:
-            cutoff = {"reason": "deadline_already_exceeded",
-                       "cancel": self.capability.cancel(self.conversation_id, task_id)}
+            cutoff = {
+                "reason": "deadline_already_exceeded",
+                "cancel": self.capability.cancel(self.conversation_id, task_id),
+            }
             state = self.capability.get(self.conversation_id, task_id)["state"]
         else:
             try:
-                state = self.capability.wait_settled(self.conversation_id, task_id,
-                                                      timeout_s=wait_s)
+                state = self.capability.wait_settled(self.conversation_id, task_id, timeout_s=wait_s)
             except TimeoutError:
-                cutoff = {"reason": "turn_deadline_wait_timeout",
-                           "cancel": self.capability.cancel(self.conversation_id, task_id)}
+                cutoff = {
+                    "reason": "turn_deadline_wait_timeout",
+                    "cancel": self.capability.cancel(self.conversation_id, task_id),
+                }
                 state = self.capability.get(self.conversation_id, task_id)["state"]
         v = self.capability.verified_result_ref(self.conversation_id, task_id)
-        ref = {"child_task_id": task_id, "result_ref": v.get("result_ref"),
-                "report_sha256": v.get("report_sha256"), "state": state,
-                "owner_turn_id": sub.get("owner_turn_id")}
+        ref = {
+            "child_task_id": task_id,
+            "result_ref": v.get("result_ref"),
+            "report_sha256": v.get("report_sha256"),
+            "state": state,
+            "owner_turn_id": sub.get("owner_turn_id"),
+        }
         ctx.verified_result_refs = [ref]
         if state == "awaiting_clarification":
             ctx.clarify_pending = True
             if ctx.pending_clarification is None:
-                ctx.pending_clarification = {"topic": "cohort", "code": "MISSING_MONTH",
-                                              "message": "等待用户补充月份"}
+                ctx.pending_clarification = {"topic": "cohort", "code": "MISSING_MONTH", "message": "等待用户补充月份"}
         self._persist(ctx, task_id=task_id, state=state)
         in_flight = None
         dispatcher = getattr(self.capability, "dispatcher", None)
         if dispatcher is not None:
             obs = dispatcher.observation(task_id)
             if obs is not None:
-                in_flight = {"worker_future_done": bool(obs.get("worker_future_done")),
-                              "released": bool(obs.get("released"))}
-        out.update({"action": "commerce", "task_id": task_id,
-                     "outcome": sub["outcome"], "state": state,
-                     "result_ref": v.get("result_ref"),
-                     "report_sha256": v.get("report_sha256"),
-                     "owner_turn_id": sub.get("owner_turn_id"),
-                     "capability_call_id": sub["capability_call_id"],
-                     "cutoff": cutoff, "in_flight": in_flight})
+                in_flight = {
+                    "worker_future_done": bool(obs.get("worker_future_done")),
+                    "released": bool(obs.get("released")),
+                }
+        out.update(
+            {
+                "action": "commerce",
+                "task_id": task_id,
+                "outcome": sub["outcome"],
+                "state": state,
+                "result_ref": v.get("result_ref"),
+                "report_sha256": v.get("report_sha256"),
+                "owner_turn_id": sub.get("owner_turn_id"),
+                "capability_call_id": sub["capability_call_id"],
+                "cutoff": cutoff,
+                "in_flight": in_flight,
+            }
+        )
         return out
 
     # ---- U3-01 能力组合轮次 ----
@@ -262,8 +304,7 @@ class ConversationSession:
         与引用留在各自持久库，异常对象携带其 child_task_id 供回执透出。"""
         if self.orchestrator is None:
             self._persist(ctx, state="failed")
-            out.update({"action": ctx.action, "state": "failed",
-                        "task_id": None, "error": "ORCHESTRATOR_MISSING"})
+            out.update({"action": ctx.action, "state": "failed", "task_id": None, "error": "ORCHESTRATOR_MISSING"})
             return out
         try:
             return self._ask_orchestrated_inner(ctx, out, budget, deadline)
@@ -271,49 +312,75 @@ class ConversationSession:
             e.orchestrated_turn = True
             raise
 
-    def _ask_orchestrated_inner(self, ctx: TurnContext, out: dict, budget,
-                                deadline) -> dict:
+    def _ask_orchestrated_inner(self, ctx: TurnContext, out: dict, budget, deadline) -> dict:
         try:
             res = self.orchestrator(self, ctx, budget, deadline) or {}
         except Exception as e:  # noqa: BLE001 — 失败轮同样落库（落库失败不掩盖原错）
-            ctx.detail = {**ctx.detail, "orchestrator_error":
-                          str(getattr(e, "code", None) or type(e).__name__)[:64]}
+            ctx.detail = {**ctx.detail, "orchestrator_error": str(getattr(e, "code", None) or type(e).__name__)[:64]}
             try:
                 self._persist(ctx, state="failed")
             except Exception as pe:  # noqa: BLE001
-                ctx.detail = {**ctx.detail, "failed_turn_persist_error":
-                              f"{type(pe).__name__}: {str(pe)[:120]}"}
+                ctx.detail = {**ctx.detail, "failed_turn_persist_error": f"{type(pe).__name__}: {str(pe)[:120]}"}
             raise
         res = {k: v for k, v in res.items() if k != "context"}
         summary = res.get("commerce_summary") or {}
         task_id = summary.get("task_id")
         state = summary.get("state")
         if summary.get("verified") and summary.get("result_ref"):
-            ctx.verified_result_refs = [{
-                "child_task_id": task_id,
-                "result_ref": summary.get("result_ref"),
-                "report_sha256": summary.get("report_sha256"),
-                "state": state, "owner_turn_id": summary.get("budget_owner"),
-                "capability": "commerce_analysis_agent",
-                "outcome": summary.get("outcome")}]
+            ctx.verified_result_refs = [
+                {
+                    "child_task_id": task_id,
+                    "result_ref": summary.get("result_ref"),
+                    "report_sha256": summary.get("report_sha256"),
+                    "state": state,
+                    "owner_turn_id": summary.get("budget_owner"),
+                    "capability": "commerce_analysis_agent",
+                    "outcome": summary.get("outcome"),
+                }
+            ]
         elif task_id:
             # 未验证/未成功的真实子任务引用同样保留（可续接、可核状态）
-            ctx.verified_result_refs = [{
-                "child_task_id": task_id, "result_ref": summary.get("result_ref"),
-                "report_sha256": summary.get("report_sha256"), "state": state,
-                "owner_turn_id": summary.get("budget_owner"),
-                "capability": "commerce_analysis_agent",
-                "outcome": summary.get("outcome"), "verified": False}]
+            ctx.verified_result_refs = [
+                {
+                    "child_task_id": task_id,
+                    "result_ref": summary.get("result_ref"),
+                    "report_sha256": summary.get("report_sha256"),
+                    "state": state,
+                    "owner_turn_id": summary.get("budget_owner"),
+                    "capability": "commerce_analysis_agent",
+                    "outcome": summary.get("outcome"),
+                    "verified": False,
+                }
+            ]
         sources = []
         for s in (res.get("sources") or [])[:6]:
             if isinstance(s, dict):
-                sources.append({k: s.get(k) for k in (
-                    "kind", "doc_id", "publisher", "original_url", "archive_url",
-                    "url", "title", "published_at", "published_date",
-                    "event_period", "retrieved_at", "content_sha256") if s.get(k)})
-        ctx.detail = {**ctx.detail, "routed": res.get("routed"),
-                      "research_sources": sources,
-                      "guard_status": (res.get("guard") or {}).get("status")}
+                sources.append(
+                    {
+                        k: s.get(k)
+                        for k in (
+                            "kind",
+                            "doc_id",
+                            "publisher",
+                            "original_url",
+                            "archive_url",
+                            "url",
+                            "title",
+                            "published_at",
+                            "published_date",
+                            "event_period",
+                            "retrieved_at",
+                            "content_sha256",
+                        )
+                        if s.get(k)
+                    }
+                )
+        ctx.detail = {
+            **ctx.detail,
+            "routed": res.get("routed"),
+            "research_sources": sources,
+            "guard_status": (res.get("guard") or {}).get("status"),
+        }
         if state == "awaiting_clarification":
             # U3-01-PRE-02：真实子任务澄清态 → 持久 pending + 原混合意图挂起
             # （下一轮仅补月份即恢复 mixed；不只保存 state 字段）
@@ -322,11 +389,14 @@ class ConversationSession:
                 "topic": "mixed",
                 "code": str(summary.get("error_code") or "MISSING_MONTH"),
                 "message": "经营分析子任务等待补充统计月份",
-                "deferred_question": (ctx.resolved_question if ctx.resolved_question
-                                      != ctx.raw_question else ctx.raw_question),
+                "deferred_question": (
+                    ctx.resolved_question if ctx.resolved_question != ctx.raw_question else ctx.raw_question
+                ),
                 "resolved_question": ctx.resolved_question,
                 "needs": list((ctx.detail or {}).get("needs") or []),
-                "child_task_id": task_id, "state": state}
+                "child_task_id": task_id,
+                "state": state,
+            }
         try:
             self._persist(ctx, task_id=task_id, state=state)
         except Exception as pe:  # noqa: BLE001 — 已执行子任务不得因落库失败被重跑
@@ -338,10 +408,13 @@ class ConversationSession:
         out["task_id"] = task_id
         out["state"] = state
         if ctx.clarify_pending:
-            out.update({"clarified": True,
-                        "clarification": ctx.pending_clarification,
-                        "clarification_message":
-                            "缺少统计月份，请补充要查看的年月（例如：2018年6月）。"})
+            out.update(
+                {
+                    "clarified": True,
+                    "clarification": ctx.pending_clarification,
+                    "clarification_message": "缺少统计月份，请补充要查看的年月（例如：2018年6月）。",
+                }
+            )
         return out
 
     def shutdown(self) -> None:

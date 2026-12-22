@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """U1-02 预算接线层（所有权：agent/unified/budget.py，新文件）。
 
 边界（root 派发令）：只做契约 TurnBudget 的复用/上下文接线/导出——不造第二套
@@ -11,6 +10,7 @@ agent.unified.contract.TurnBudget（本模块原样复用并导出）。
 - TurnDeadline：每 turn 唯一的 180s 截止时钟（常量=contract.TURN_DEADLINE_S；
   仅记录 turn 开始时刻并提供 before_request 检查；无任何第二套计数语义）。
 """
+
 from __future__ import annotations
 
 import threading
@@ -27,10 +27,10 @@ from agent.unified.contract import (  # noqa: F401  （导出面）
 )
 
 _LOCK = threading.Lock()
-_DEADLINES: dict[str, "TurnDeadline"] = {}
+_DEADLINES: dict[str, TurnDeadline] = {}
 
 
-def begin_turn_budget(turn_id: str, *, deadline: "TurnDeadline | None" = None) -> TurnBudget:
+def begin_turn_budget(turn_id: str, *, deadline: TurnDeadline | None = None) -> TurnBudget:
     """创建并注册本 turn 的唯一 TurnBudget（复用契约实现）。
 
     deadline 同时登记（同 turn_id；模型/专家层经 budget.py 取用同一截止时钟）。"""
@@ -52,13 +52,14 @@ def end_turn_budget(turn_id: str) -> None:
         _DEADLINES.pop(turn_id, None)
 
 
-def turn_deadline(turn_id: str) -> "TurnDeadline | None":
+def turn_deadline(turn_id: str) -> TurnDeadline | None:
     with _LOCK:
         return _DEADLINES.get(turn_id)
 
 
 class DeadlineExceeded(Exception):
     """turn 180s 截止后拒绝发起新请求（发起前检查；不计费、无 HTTP）。"""
+
     code = "DEADLINE_EXCEEDED"
 
 
@@ -71,9 +72,9 @@ class TurnDeadline:
             deadline_seconds = TURN_DEADLINE_S
         else:
             from agent.unified.contract import TURN_DEADLINE_S as _T
+
             if deadline_seconds > _T:
-                raise ValueError(
-                    f"deadline_seconds={deadline_seconds} exceeds contract TURN_DEADLINE_S={_T}")
+                raise ValueError(f"deadline_seconds={deadline_seconds} exceeds contract TURN_DEADLINE_S={_T}")
         self.turn_id = turn_id
         self.deadline_seconds = float(deadline_seconds)
         self.started_at = time.monotonic()
@@ -87,9 +88,12 @@ class TurnDeadline:
         with self._lock:
             if self.remaining_s() <= 0:
                 raise DeadlineExceeded(
-                    f"turn deadline exceeded before {what}: turn={self.turn_id} "
-                    f"deadline_s={self.deadline_seconds}")
+                    f"turn deadline exceeded before {what}: turn={self.turn_id} deadline_s={self.deadline_seconds}"
+                )
 
     def snapshot(self) -> dict:
-        return {"turn_id": self.turn_id, "deadline_seconds": self.deadline_seconds,
-                 "remaining_s": round(self.remaining_s(), 3)}
+        return {
+            "turn_id": self.turn_id,
+            "deadline_seconds": self.deadline_seconds,
+            "remaining_s": round(self.remaining_s(), 3),
+        }

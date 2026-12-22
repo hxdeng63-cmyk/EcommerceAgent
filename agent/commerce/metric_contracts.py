@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """MC-07D 指标查询合同（所有权：agent/commerce/metric_contracts.py；新文件，不改旧 schemas/planner）。
 
 - MetricPlanDraft：模型 draft 的严格 Pydantic 模型（extra="forbid"），字段仅为注册表允许的结构化参数；
@@ -8,12 +7,13 @@
 - 信任根不可经 plan/params 替换：plan 仅携带 registry_sha256 作为溯源标识，运行时信任根在
   commerce_metric_bridge（MC-07C adoption source_sha256_map 常量）逐次比对实际字节。
 """
+
 from __future__ import annotations
 
 import hashlib
 import json
 import re
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -26,17 +26,20 @@ CN_YM_RE = re.compile(r"(20\d{2})年\s*(1[0-2]|0?[1-9])月")
 KV_RE = re.compile(r"\b([a-z_]+)=([A-Za-z0-9_]+)\b")
 GROUP_WORD_RE = re.compile(r"(按月|逐月|月份|月度|month)", re.I)
 SCALAR_WORD_RE = re.compile(r"(标量|单值|总计|汇总|scalar)", re.I)
-FORBIDDEN_TOKEN_RE = re.compile(r"\b(select|insert|update|delete|drop|create|alter|from\s+[`a-z_]+\.|commerce_dw|\.sql\b|\\\\|[a-z]:\\)", re.I)
+FORBIDDEN_TOKEN_RE = re.compile(
+    r"\b(select|insert|update|delete|drop|create|alter|from\s+[`a-z_]+\.|commerce_dw|\.sql\b|\\\\|[a-z]:\\)", re.I
+)
 
 
 class MetricPlanDraft(BaseModel):
     """模型 draft（extra=forbid）：只允许注册表内的结构化参数。"""
+
     model_config = ConfigDict(extra="forbid")
     status: Literal["ready", "clarify", "unsupported"]
-    metric_code: Optional[str] = Field(default=None, pattern=r"^M(0[1-9]|1[0-9]|20)$")
-    window_start: Optional[str] = Field(default=None, pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
-    window_end: Optional[str] = Field(default=None, pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
-    group: Optional[Literal["scalar", "month"]] = None
+    metric_code: str | None = Field(default=None, pattern=r"^M(0[1-9]|1[0-9]|20)$")
+    window_start: str | None = Field(default=None, pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+    window_end: str | None = Field(default=None, pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+    group: Literal["scalar", "month"] | None = None
     params: dict[str, str] = Field(default_factory=dict)
     clarification: str = Field(default="", max_length=200)
     rationale: str = Field(default="", max_length=200)
@@ -65,6 +68,7 @@ def month_window(ym: str) -> tuple[str, str]:
 
 def _next_day(d: str) -> str:
     import datetime as _dt
+
     return (_dt.date.fromisoformat(d) + _dt.timedelta(days=1)).isoformat()
 
 
@@ -98,7 +102,6 @@ def parse_metric_request(question: str, reg: dict) -> dict:
             core = (m["name"] or "").split("（")[0]
             if core and (core in q or (len(core) >= 3 and len(core) <= 6 and core[-3:] in q)):
                 by_name.append(m)
-    why = None
     if codes:
         code, how = codes[0], "code"
         if len(codes) > 1:
@@ -114,9 +117,15 @@ def parse_metric_request(question: str, reg: dict) -> dict:
     kvs = {k: v for k, v in KV_RE.findall(q)}
     group = "month" if GROUP_WORD_RE.search(q) else ("scalar" if SCALAR_WORD_RE.search(q) else None)
     win = parse_window(q)
-    return {"status": "ok" if win else "needs_model", "metric_code": code, "how": how, "window": win,
-            "group": group, "params": kvs,
-            "forbidden_hit": bool(FORBIDDEN_TOKEN_RE.search(q))}
+    return {
+        "status": "ok" if win else "needs_model",
+        "metric_code": code,
+        "how": how,
+        "window": win,
+        "group": group,
+        "params": kvs,
+        "forbidden_hit": bool(FORBIDDEN_TOKEN_RE.search(q)),
+    }
 
 
 def draft_validator(reg: dict, question: str):
@@ -146,35 +155,66 @@ def draft_validator(reg: dict, question: str):
             if isinstance(enum, str) and enum.startswith("regex:") and re.fullmatch(enum[6:], v) is None:
                 return f"category 形状非法: {v}"
         return None
+
     return _validate
 
 
-def build_metric_plan(reg: dict, *, metric_code: str, start: str, end: str, grouping, params: dict,
-                      question: str, source: str) -> dict:
+def build_metric_plan(
+    reg: dict, *, metric_code: str, start: str, end: str, grouping, params: dict, question: str, source: str
+) -> dict:
     """以已签 query20._pre_validate 做最终结构校验（同一白名单实现；不连库），组装 plan。"""
     from services.commerce_metric_expansion import query20 as Q  # noqa: WPS433
     from services.commerce_metric_expansion import registry20 as R20  # noqa: WPS433
+
     entry = R20.get_entry(reg, metric_code)
     grouping, clean = Q._pre_validate(entry, start, end, grouping, dict(params or {}), _PASS_FACTORY)
     if str(entry.get("window_contract") or "").startswith("month_aligned"):  # M10/M11：整月合同 → 规划期即澄清
         import datetime as _dt
+
         s, e = _dt.date.fromisoformat(start), _dt.date.fromisoformat(end)
         if s.day != 1 or e.day != 1:
             raise Q.Query20Refused("window_not_month_aligned", f"{metric_code}:{start}..{end}")
     if entry["backend"] == "m19_query":  # 与已签 query20._dispatch 同一默认规则：plan 携带有效参数（严格守恒）
-        clean = {"measure": clean.get("measure", "theme_share"), "theme": clean.get("theme"), "source": clean.get("source", "rules_v2")}
-    payload = {"chain": CHAIN, "intent": INTENT, "metric_code": entry["code"],
-               "window": {"start": start, "end": end}, "group": grouping, "params": clean}
-    plan_id = "mp_" + hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True,
-                                                 separators=(",", ":")).encode("utf-8")).hexdigest()[:24]
-    return {"plan_id": plan_id, "chain": CHAIN, "intent": INTENT,
-            "metric_code": entry["code"], "metric_id": entry["metric_id"], "metric_name": entry["name"],
-            "backend": entry["backend"], "unit": entry["unit"], "value_kind": entry["value_kind"],
-            "multi_row": entry["multi_row"],
-            "window": {"start": start, "end": end, "right_open": True, "contract": entry["window_contract"]},
-            "group": grouping, "group_default": entry["default_group"], "params": clean,
-            "registry_sha256": reg["_registry_sha256"], "registry_version": reg["registry_version"],
-            "question_raw": question, "plan_source": source, "clarifications": []}
+        clean = {
+            "measure": clean.get("measure", "theme_share"),
+            "theme": clean.get("theme"),
+            "source": clean.get("source", "rules_v2"),
+        }
+    payload = {
+        "chain": CHAIN,
+        "intent": INTENT,
+        "metric_code": entry["code"],
+        "window": {"start": start, "end": end},
+        "group": grouping,
+        "params": clean,
+    }
+    plan_id = (
+        "mp_"
+        + hashlib.sha256(
+            json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()[:24]
+    )
+    return {
+        "plan_id": plan_id,
+        "chain": CHAIN,
+        "intent": INTENT,
+        "metric_code": entry["code"],
+        "metric_id": entry["metric_id"],
+        "metric_name": entry["name"],
+        "backend": entry["backend"],
+        "unit": entry["unit"],
+        "value_kind": entry["value_kind"],
+        "multi_row": entry["multi_row"],
+        "window": {"start": start, "end": end, "right_open": True, "contract": entry["window_contract"]},
+        "group": grouping,
+        "group_default": entry["default_group"],
+        "params": clean,
+        "registry_sha256": reg["_registry_sha256"],
+        "registry_version": reg["registry_version"],
+        "question_raw": question,
+        "plan_source": source,
+        "clarifications": [],
+    }
 
 
 def _PASS_FACTORY():  # 仅用于 _pre_validate 的可调用检查；永不被调用（连接前）
@@ -182,6 +222,16 @@ def _PASS_FACTORY():  # 仅用于 _pre_validate 的可调用检查；永不被�
 
 
 def clarifications_plan(question: str, code: str | None, message: str, code_str: str) -> dict:
-    return {"plan_id": None, "chain": CHAIN, "intent": INTENT, "metric_code": code, "metric_id": None,
-            "window": None, "group": None, "params": {}, "question_raw": question,
-            "clarifications": [{"code": code_str, "message": message[:300]}], "plan_source": "router"}
+    return {
+        "plan_id": None,
+        "chain": CHAIN,
+        "intent": INTENT,
+        "metric_code": code,
+        "metric_id": None,
+        "window": None,
+        "group": None,
+        "params": {},
+        "question_raw": question,
+        "clarifications": [{"code": code_str, "message": message[:300]}],
+        "plan_source": "router",
+    }

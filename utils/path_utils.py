@@ -1,14 +1,8 @@
 import os
 from pathlib import Path
-from typing import Optional
 
 
-def resolve_path(filename: str, session_dir: Optional[str] = None) -> str:
-    import os
-from pathlib import Path
-from typing import Optional
-
-def resolve_path(filename: str, session_dir: Optional[str] = None) -> str:
+def resolve_path(filename: str, session_dir: str | None = None) -> str:
     """
     统一的文件路径解析工具方法。
 
@@ -49,7 +43,7 @@ def resolve_path(filename: str, session_dir: Optional[str] = None) -> str:
     for prefix in virtual_prefixes:
         if path_str.startswith(prefix):
             # 去掉前缀
-            cleaned = path_str[len(prefix):].lstrip("/")
+            cleaned = path_str[len(prefix) :].lstrip("/")
             path = Path(cleaned)
             path_str = str(path).replace("\\", "/")
             break
@@ -73,9 +67,9 @@ def resolve_path(filename: str, session_dir: Optional[str] = None) -> str:
     is_unix_abs = path_str.startswith("/")
 
     # 如果是绝对路径 (Windows带盘符 或 Unix/开头)
-    if path.is_absolute() or (os.name == 'nt' and is_unix_abs):
+    if path.is_absolute() or (os.name == "nt" and is_unix_abs):
         # Windows 特殊情况：以 / 开头但无盘符，视为相对路径
-        if os.name == 'nt' and is_unix_abs and not path.drive:
+        if os.name == "nt" and is_unix_abs and not path.drive:
             full_path = session_path / path_str.lstrip("/")
         else:
             full_path = path.resolve()

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """U1-02 统一 Supervisor rev2（所有权：agent/unified/supervisor.py）。
 
 rev2（U1-02-R1 修复）：
@@ -11,6 +10,7 @@ rev2（U1-02-R1 修复）：
 - 可注入 deep_agent_factory；不触碰旧 get_main_agent；无 checkpointer（运行对象
   不进 checkpoint）。
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -30,13 +30,20 @@ SUPERVISOR_SYSTEM_PROMPT = (
     "禁止添加任何执行指令/要求/维度扩大（breakdown、同比环比、字段清单等）；"
     "一切执行规则由子能力自身负责——混入扩大范围会被子能力按纪律 fail-closed 拒绝"
     "（如 OUT_OF_SCOPE_FIELD）。\n"
-    "5. 子能力返回失败/不足时如实转述，不伪装成功、不编造来源。")
+    "5. 子能力返回失败/不足时如实转述，不伪装成功、不编造来源。"
+)
 
 
-def build_supervisor_for_turn(*, capability, budget, deadline=None,
-                               conversations_root: str | None = None,
-                               deep_agent_factory=None, model=None,
-                               model_name: str | None = None):
+def build_supervisor_for_turn(
+    *,
+    capability,
+    budget,
+    deadline=None,
+    conversations_root: str | None = None,
+    deep_agent_factory=None,
+    model=None,
+    model_name: str | None = None,
+):
     """编译本 turn 的统一 Supervisor rev2。
 
     deadline 缺省时创建并共享唯一 180s 时钟（本 turn 唯一；父/子/工具/中间件同源）。
@@ -44,8 +51,9 @@ def build_supervisor_for_turn(*, capability, budget, deadline=None,
     返回 (compiled_graph, compiled_subagents, deadline)。"""
     from deepagents import create_deep_agent
     from deepagents.backends import StateBackend
+
+    from agent.unified.budget import TURN_DEADLINE_S, TurnDeadline
     from agent.unified.model import UnifiedBoundedChatModel
-    from agent.unified.budget import TurnDeadline, TURN_DEADLINE_S
     from agent.unified.specialists import build_turn_subagents
     from agent.unified.tool_policy import parent_policy
 
@@ -55,17 +63,18 @@ def build_supervisor_for_turn(*, capability, budget, deadline=None,
         if deadline.deadline_seconds > TURN_DEADLINE_S:
             raise ValueError("deadline exceeds contract TURN_DEADLINE_S")
     factory = deep_agent_factory or create_deep_agent
-    parent_model = model or UnifiedBoundedChatModel(role="supervisor",
-                                                     budget=budget, deadline=deadline,
-                                                     model=model_name)
-    subs = build_turn_subagents(capability=capability, budget=budget, deadline=deadline,
-                                 model_name=model_name)
+    parent_model = model or UnifiedBoundedChatModel(
+        role="supervisor", budget=budget, deadline=deadline, model=model_name
+    )
+    subs = build_turn_subagents(capability=capability, budget=budget, deadline=deadline, model_name=model_name)
     policy = parent_policy("supervisor_parent", budget=budget, deadline=deadline)
-    graph = factory(model=parent_model,
-                     subagents=subs,
-                     middleware=[policy],
-                     system_prompt=SUPERVISOR_SYSTEM_PROMPT,
-                     backend=lambda rt: StateBackend(rt))
+    graph = factory(
+        model=parent_model,
+        subagents=subs,
+        middleware=[policy],
+        system_prompt=SUPERVISOR_SYSTEM_PROMPT,
+        backend=lambda rt: StateBackend(rt),
+    )
     return graph, subs, deadline
 
 

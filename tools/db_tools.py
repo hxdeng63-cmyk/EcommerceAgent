@@ -1,8 +1,10 @@
 import os
+
 from dotenv import load_dotenv
-from api.monitor import monitor
-from mysql.connector import connect, Error
 from langchain_core.tools import tool
+from mysql.connector import Error, connect
+
+from api.monitor import monitor
 
 load_dotenv()
 
@@ -33,8 +35,9 @@ def get_db_config():
 
     return config
 
+
 @tool
-def list_sql_tables()->str:
+def list_sql_tables() -> str:
     """
     查询当前库中所有可用的表！
     作用：为了模型识别有哪些可用的表！方便进行后续的自定义sql查询
@@ -56,7 +59,7 @@ def list_sql_tables()->str:
     # 确保要捕捉异常信息，返回异常提示，避免直接报错！
     try:
         # 确保资源使用完毕一定释放 with
-        with connect(**config) as  conn:
+        with connect(**config) as conn:
             with conn.cursor() as cursor:
                 sql = "show tables"
                 cursor.execute(sql)
@@ -74,7 +77,7 @@ def list_sql_tables()->str:
 
 
 @tool
-def get_table_data(table_name)->str:
+def get_table_data(table_name) -> str:
     """
     查询指定表名的数据！当前工具调用之前，必须先调用list_sql_tables完成表名的校验！
     此工具的作用：1.可以完成单表数据的查询 2. 可以为多表查询提供表结果信息（列名&数据格式）
@@ -92,7 +95,7 @@ def get_table_data(table_name)->str:
                 1,张三,18\n
     """
     # 埋点,调用工具了告诉前端哪个工具被调用了！！
-    monitor.report_tool(tool_name="数据库表数据查询工具：get_table_data", args={"table_name":table_name})
+    monitor.report_tool(tool_name="数据库表数据查询工具：get_table_data", args={"table_name": table_name})
 
     # 获取数据库参数
     config = get_db_config()
@@ -108,7 +111,7 @@ def get_table_data(table_name)->str:
     # 确保要捕捉异常信息，返回异常提示，避免直接报错！
     try:
         # 1. 创建一个链接
-        with connect(**config) as  conn:
+        with connect(**config) as conn:
             # 2. 创建cursor
             with conn.cursor() as cursor:
                 # 3. cursor执行sql语句
@@ -125,13 +128,13 @@ def get_table_data(table_name)->str:
                 # 4.2 获取查询结果
                 # description =>  [(id,列长度...),(date,....),()] => 元组 index = 0 列名
                 # [列1,列2,列3...]
-                columns = [ desc[0] for desc in description ] # [1,2,3,4]
+                columns = [desc[0] for desc in description]  # [1,2,3,4]
                 # 表数据
                 # [(1,张三),(2,李四),(3,二狗子)]
                 rows = cursor.fetchall()
                 # (1,张三) -> ('1','张三') -> '1,张三'
                 # ['1,张三','1,张三','1,张三','1,张三','1,张三']
-                results = [ ",".join(map(str,row)) for row in rows]
+                results = [",".join(map(str, row)) for row in rows]
 
                 # columns -> csv -> header
                 # id,name,age
@@ -155,10 +158,7 @@ def _sql_tokens(sql):
             end = sql.find("*/", index + 2)
             index = len(sql) if end < 0 else end + 2
             continue
-        if char == "#" or (
-            sql.startswith("--", index)
-            and (index + 2 == len(sql) or sql[index + 2].isspace())
-        ):
+        if char == "#" or (sql.startswith("--", index) and (index + 2 == len(sql) or sql[index + 2].isspace())):
             end = sql.find("\n", index)
             index = len(sql) if end < 0 else end + 1
             continue
@@ -221,15 +221,15 @@ def _with_default_limit(query, max_rows=200):
     top_level = [token[0] for token in expression if token[1] == level]
     if first == "WITH":
         # CTE definitions are nested; the first top-level DML word is the main statement.
-        statement = next((word for word in top_level if word in {
-            "SELECT", "INSERT", "UPDATE", "DELETE", "REPLACE"
-        }), None)
+        statement = next(
+            (word for word in top_level if word in {"SELECT", "INSERT", "UPDATE", "DELETE", "REPLACE"}), None
+        )
         is_select = statement == "SELECT"
     else:
         # A UNION may start with a parenthesized SELECT query expression.
         is_select = first == "SELECT" or (
-            first == "(" and next((token[0] for token in expression if token[0] not in {"(", ")"}), None)
-            in {"SELECT", "WITH"}
+            first == "("
+            and next((token[0] for token in expression if token[0] not in {"(", ")"}), None) in {"SELECT", "WITH"}
         )
     if not is_select or "LIMIT" in top_level:
         return cleaned
@@ -244,7 +244,7 @@ def _with_default_limit(query, max_rows=200):
 
 
 @tool
-def execute_sql_query(query)->str:
+def execute_sql_query(query) -> str:
     """
     执行自定义查询sql语句！切记：执行之前，需要通过执行 list_sql_tables明确表名！执行get_table_data
     明确表结构和数据格式！
@@ -264,7 +264,7 @@ def execute_sql_query(query)->str:
                 1,张三,18\n
     """
     # 埋点,调用工具了告诉前端哪个工具被调用了！！
-    monitor.report_tool(tool_name="数据库表数据查询工具：execute_sql_query", args={"query":query})
+    monitor.report_tool(tool_name="数据库表数据查询工具：execute_sql_query", args={"query": query})
 
     query = _with_default_limit(query)
 
@@ -278,7 +278,7 @@ def execute_sql_query(query)->str:
     # 确保要捕捉异常信息，返回异常提示，避免直接报错！
     try:
         # 1. 创建一个链接
-        with connect(**config) as  conn:
+        with connect(**config) as conn:
             # 2. 创建cursor
             with conn.cursor() as cursor:
                 # 3. cursor执行sql语句
@@ -294,13 +294,13 @@ def execute_sql_query(query)->str:
                 # 4.2 获取查询结果
                 # description =>  [(id,列长度...),(date,....),()] => 元组 index = 0 列名
                 # [列1,列2,列3...]
-                columns = [ desc[0] for desc in description ] # [1,2,3,4]
+                columns = [desc[0] for desc in description]  # [1,2,3,4]
                 # 表数据
                 # [(1,张三),(2,李四),(3,二狗子)]
                 rows = cursor.fetchall()
                 # (1,张三) -> ('1','张三') -> '1,张三'
                 # ['1,张三','1,张三','1,张三','1,张三','1,张三']
-                results = [ ",".join(map(str,row)) for row in rows]
+                results = [",".join(map(str, row)) for row in rows]
 
                 # columns -> csv -> header
                 # id,name,age
@@ -310,7 +310,6 @@ def execute_sql_query(query)->str:
                 return f"{header_str}\n{data_str}"
     except Error as e:
         return {"error": f"数据库工具执行失败：{str(e)}，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"}
-
 
 
 if __name__ == "__main__":
