@@ -13,7 +13,42 @@
 
 ---
 
-## 🎯 这是什么
+## 🛒 CommerceAgent V1.0.0 扩展说明
+
+本项目基于开源上游 **[MultiAgent-Search (`JinYcY/MultiAgent`)](https://github.com/JinYcY/MultiAgent)**（MIT License）二次开发，扩展构建了面向电商数仓与知识检索场景的 **CommerceAgent V1.0.0** 工程体系：
+
+- **数仓与对账**：基于 Olist 9 张源表构建 Apache Doris 数仓（`ods_` / `dwd_` / `ads_` 分层），完成 MySQL ↔ Doris 跨引擎一致性核验与质量检查（DQ10）。
+- **指标与分析工具**：提供已签注册的 **M01–M20** 二十项核心电商指标与多维分析能力，并通过 `sqlglot` 与 `services/sql_guard.py` 强制只读 SQL 安全护栏。
+- **六类知识库与评论索引**：支持 RAGFlow 知识发布流水线（`services/commerce_knowledge_*_v3.py`）与分窗评论索引核验框架（`docs/implementation/M6-B3/candidate_source_r5/`）。
+- **组合授权与回退机制**：通过 `services/commerce_default_bundle_policy_v2.py` 与 `ops/unified/default_bundle_cutover.py` 管理默认组合的只读预检、授权切换与安全回退。
+- **离线评测体系（M7）**：提供可复现的离线评分器与预注册隔离规范（`evaluation/m7/`）。
+
+### 关键文档与入口
+
+| 文档 / 模块 | 仓库路径 |
+| --- | --- |
+| 开发机使用、九表对账与恢复手册 | [docs/implementation/MC-07F/DEVELOPMENT_ENTRY.md](docs/implementation/MC-07F/DEVELOPMENT_ENTRY.md) |
+| 二十项指标注册表（M01–M20） | [config/metrics/commerce_metric_registry20_v1.json](config/metrics/commerce_metric_registry20_v1.json) |
+| M7 离线评测运行指南 | [evaluation/m7/RUNNER.md](evaluation/m7/RUNNER.md) |
+| M7 预注册与留出集隔离规范 | [evaluation/m7/M7_PREREGISTRATION_V1.md](evaluation/m7/M7_PREREGISTRATION_V1.md) |
+| GitHub 同步范围与敏感文件边界 | [GITHUB_SYNC.md](GITHUB_SYNC.md) |
+
+### 干净检出离线自检
+
+克隆仓库并安装依赖（Windows 可按手册使用 `requirements-commerce-upstream.lock.txt` 与 `requirements-d07.lock.txt`，Linux / CI 可使用 `requirements.txt` 排除 `pywin32`）后，可直接运行以下无外部依赖的离线验证：
+
+```bash
+python -m compileall -q agent/ api/ tools/ utils/
+python -m unittest discover -s tests -p test_kb_v3_ragflow_adapter.py
+python -m unittest discover -s tests -p test_c08_bundle_policy_v2.py
+python -m unittest discover -s tests/m7 -t . -p "test_m7_*.py"
+```
+
+> 注：真实 Doris / RAGFlow / LLM 服务与本机私有只读配置不随仓库提交，详细接入与恢复步骤见 [DEVELOPMENT_ENTRY.md](docs/implementation/MC-07F/DEVELOPMENT_ENTRY.md)。
+
+---
+
+## 🎯 这是什么（上游 MultiAgent-Search 原版说明）
 
 一个 **不到 1000 行代码** 的 AI Agent 学习项目。用最精简的方式展示如何基于 LangChain 生态构建**多智能体协作系统** — 一个"主智能体"像团队负责人一样调度三个"子智能体"（网络搜索、数据库查询、知识库检索）协同完成复杂任务。
 
