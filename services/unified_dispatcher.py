@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """U1-01 全局执行调度器（所有权：services/unified_dispatcher.py，新文件；rev2）。
 
 rev2 修复（U1-01-PRE-B1/B2，C5 独立审查 + root 采纳）：
@@ -19,7 +20,6 @@ rev2 修复（U1-01-PRE-B1/B2，C5 独立审查 + root 采纳）：
 - 不修 CANCEL-RACE（root 假设已被 probe3b 反证撤回）；不改冻结取消语义；
   直接 import agent.unified.contract，不改包导出；容量固定=GLOBAL_GRAPH_CAPACITY。
 """
-
 from __future__ import annotations
 
 import hashlib
@@ -69,7 +69,8 @@ class _FutureTrackingWorker(CommerceWorker):
     def _pool_submit(self, task_id: str, question_raw: str) -> None:
         # 逻辑沿用冻结 CommerceWorker._pool_submit，仅追加 per-task 登记与回调
         if self._pool is None:
-            self._pool = ThreadPoolExecutor(max_workers=self.max_workers, thread_name_prefix="commerce-worker")
+            self._pool = ThreadPoolExecutor(max_workers=self.max_workers,
+                                             thread_name_prefix="commerce-worker")
         fut = self._pool.submit(self._run_task, task_id, question_raw)
         self._futs.add(fut)
         fut.add_done_callback(self._futs.discard)
@@ -95,24 +96,19 @@ class _FutureTrackingWorker(CommerceWorker):
 class GlobalExecutionDispatcher:
     """进程级共享容量调度（单实例使用；线程安全）。"""
 
-    def __init__(
-        self,
-        *,
-        capacity: int | None = None,
-        poll_interval_s: float = 0.02,
-        worker_idle_shutdown_s: float = 1.0,
-        submit_hook=None,
-        worker_factory=None,
-    ):
+    def __init__(self, *, capacity: int | None = None, poll_interval_s: float = 0.02,
+                 worker_idle_shutdown_s: float = 1.0, submit_hook=None,
+                 worker_factory=None):
         # 容量固定=契约常量；不提供改小/改大后门（多实例 max_workers 不作全局上限证据）
         if capacity is None:
             capacity = GLOBAL_GRAPH_CAPACITY
         if capacity != GLOBAL_GRAPH_CAPACITY:
-            raise ValueError(f"capacity must equal contract.GLOBAL_GRAPH_CAPACITY={GLOBAL_GRAPH_CAPACITY}")
+            raise ValueError(
+                f"capacity must equal contract.GLOBAL_GRAPH_CAPACITY={GLOBAL_GRAPH_CAPACITY}")
         self.capacity = capacity
         self.poll_interval_s = poll_interval_s
         self.worker_idle_shutdown_s = worker_idle_shutdown_s
-        self._submit_hook = submit_hook  # 显式测试缝：包装 worker.submit（可前置/后置失败）
+        self._submit_hook = submit_hook      # 显式测试缝：包装 worker.submit（可前置/后置失败）
         self._worker_factory = worker_factory  # 显式测试缝：替换 worker 构建（start 失败/_finish 门）
         self._cv = threading.Condition()
         self._slots = capacity
@@ -123,7 +119,8 @@ class GlobalExecutionDispatcher:
         self._workers: dict[str, dict] = {}
         self._ledger: list[dict] = []
         self._stop = False
-        self._thread = threading.Thread(target=self._loop, daemon=True, name="unified-dispatcher")
+        self._thread = threading.Thread(target=self._loop, daemon=True,
+                                         name="unified-dispatcher")
         self._thread.start()
 
     # ---- 提交（adapter 在 create_or_reuse=created 后调用；复用路径不进入本方法） ----
@@ -134,33 +131,25 @@ class GlobalExecutionDispatcher:
             self._seq += 1
             seq = self._seq
             self._observations[child_task_id] = {
-                "task_id": child_task_id,
-                "conversation_id": space.conversation_id,
+                "task_id": child_task_id, "conversation_id": space.conversation_id,
                 "space": space,
-                "submit_seq": seq,
-                "enqueued_at_utc": _now_utc(),
-                "runner_entered": False,
-                "runner_exited": False,
-                "runner_entered_at": None,
-                "runner_exited_at": None,
+                "submit_seq": seq, "enqueued_at_utc": _now_utc(),
+                "runner_entered": False, "runner_exited": False,
+                "runner_entered_at": None, "runner_exited_at": None,
                 "runner_thread": None,
                 # B1：真实收口信号（per-task Worker future 完成）
                 "worker_future_done": False,
                 "worker_future_done_at_mono": None,
                 "future_exception": None,
-                "released": False,
-                "release_reason": None,
-                "released_at": None,
-                "released_at_mono": None,
+                "released": False, "release_reason": None,
+                "released_at": None, "released_at_mono": None,
                 "state_at_release": None,
                 "dispatched": False,
-                "worker_submit_seq": None,
-                "submit_error": None,
-                "compensation": None,
-            }
+                "worker_submit_seq": None, "submit_error": None,
+                "compensation": None}
             self._queues.setdefault(space.conversation_id, deque()).append(
-                {"task_id": child_task_id, "question_raw": question_raw, "seq": seq, "space": space}
-            )
+                {"task_id": child_task_id, "question_raw": question_raw, "seq": seq,
+                  "space": space})
             self._cv.notify_all()
         return seq
 
@@ -180,15 +169,13 @@ class GlobalExecutionDispatcher:
 
     def stats(self) -> dict:
         with self._cv:
-            return {
-                "capacity": self.capacity,
-                "available_slots": self._slots,
-                "enqueued_total": self._seq,
-                "queues": {k: len(v) for k, v in self._queues.items()},
-                "inflight": {k: len(v) for k, v in self._inflight.items()},
-                "workers_alive": sorted(self._workers.keys()),
-                "released_count": sum(1 for x in self._ledger if x.get("kind") == "release"),
-            }
+            return {"capacity": self.capacity, "available_slots": self._slots,
+                    "enqueued_total": self._seq,
+                    "queues": {k: len(v) for k, v in self._queues.items()},
+                    "inflight": {k: len(v) for k, v in self._inflight.items()},
+                    "workers_alive": sorted(self._workers.keys()),
+                    "released_count": sum(1 for x in self._ledger
+                                           if x.get("kind") == "release")}
 
     # ---- 取消（不直接释放许可；释放仅经收口规则） ----
     def cancel(self, space, task_id: str) -> dict:
@@ -197,33 +184,28 @@ class GlobalExecutionDispatcher:
         before = row["state"] if row is not None else None
         action, applied = "terminal_noop", False
         if before == TaskState.QUEUED or before == TaskState.AWAITING_CLARIFICATION:
-            event = {
-                "contract": "commerce_m5/task_event@1",
-                "event_id": "ce_"
-                + hashlib.sha256(f"{task_id}:task_cancelled:{_now_utc()}:{uuid.uuid4().hex}".encode()).hexdigest()[:16],
-                "task_id": task_id,
-                "ts_utc": _now_utc(),
-                "node": "lifecycle",
-                "type": "task_cancelled",
-            }
-            action = "cancel_terminal_from_queued" if before == TaskState.QUEUED else "cancel_terminal_from_awaiting"
+            event = {"contract": "commerce_m5/task_event@1",
+                     "event_id": "ce_" + hashlib.sha256(
+                         f"{task_id}:task_cancelled:{_now_utc()}:{uuid.uuid4().hex}"
+                         .encode()).hexdigest()[:16],
+                     "task_id": task_id, "ts_utc": _now_utc(), "node": "lifecycle",
+                     "type": "task_cancelled"}
+            action = ("cancel_terminal_from_queued" if before == TaskState.QUEUED
+                      else "cancel_terminal_from_awaiting")
             applied = bool(space.atomic.cancel_terminal(task_id, event))
         elif before == TaskState.RUNNING:
             action = "cancel_requested_flag"
             applied = space.tasks.request_cancel(task_id) == "cancel_requested"
         after = space.tasks.get(task_id)
-        return {
-            "task_id": task_id,
-            "before_state": before,
-            "action": action,
-            "applied": applied,
-            "state_after": after["state"] if after is not None else None,
-            "note": "running 取消=置标志由 Worker 在节点边界生效；"
-            "许可仍按真实收口（future 完成 ∧ 持久EXECUTION_SETTLED）释放",
-        }
+        return {"task_id": task_id, "before_state": before, "action": action,
+                "applied": applied,
+                "state_after": after["state"] if after is not None else None,
+                "note": "running 取消=置标志由 Worker 在节点边界生效；"
+                        "许可仍按真实收口（future 完成 ∧ 持久EXECUTION_SETTLED）释放"}
 
     # ---- 等待收口（纯等待辅助；不再承担补偿职责——B2 补偿在调度器内自动完成） ----
-    def wait_settled(self, space, task_id: str, *, timeout_s: float = 120.0, poll_s: float = 0.05) -> str:
+    def wait_settled(self, space, task_id: str, *, timeout_s: float = 120.0,
+                      poll_s: float = 0.05) -> str:
         deadline = _now() + timeout_s
         while _now() < deadline:
             row = space.tasks.get(task_id)
@@ -238,7 +220,8 @@ class GlobalExecutionDispatcher:
             raise ValueError(f"task not found: {task_id}")
         rec = self.observation(task_id) or {}
         # B1：以真实 future 完成信号（而非 wrapper runner 退出）判定活跃执行
-        return TurnFifoRule.may_admit_next_reply(row["state"], bool(rec.get("worker_future_done")))
+        return TurnFifoRule.may_admit_next_reply(row["state"],
+                                                  bool(rec.get("worker_future_done")))
 
     def shutdown(self) -> None:
         with self._cv:
@@ -264,14 +247,8 @@ class GlobalExecutionDispatcher:
                 self._dispatch_ready()
                 self._shutdown_idle_workers()
             except Exception as e:  # noqa: BLE001 — 调度器不因单轮异常退出
-                self._ledger.append(
-                    {
-                        "kind": "scheduler_error",
-                        "at_utc": _now_utc(),
-                        "error": type(e).__name__,
-                        "message": str(e)[:300],
-                    }
-                )
+                self._ledger.append({"kind": "scheduler_error", "at_utc": _now_utc(),
+                                      "error": type(e).__name__, "message": str(e)[:300]})
 
     def _on_worker_future_done(self, task_id: str, fut) -> None:
         with self._cv:
@@ -281,13 +258,15 @@ class GlobalExecutionDispatcher:
                 rec["worker_future_done_at_mono"] = _now()
                 try:
                     exc = fut.exception(timeout=0)
-                    rec["future_exception"] = f"{type(exc).__name__}: {exc}"[:200] if exc is not None else None
+                    rec["future_exception"] = f"{type(exc).__name__}: {exc}"[:200] \
+                        if exc is not None else None
                 except Exception:  # noqa: BLE001
                     rec["future_exception"] = "future_exception_unavailable"
 
     def _sweep_releases(self) -> None:
         with self._cv:
-            tasks = [(tid, dict(rec)) for tid, rec in self._observations.items() if not rec["released"]]
+            tasks = [(tid, dict(rec)) for tid, rec in self._observations.items()
+                     if not rec["released"]]
         for tid, rec in tasks:
             space = rec.get("space")
             if space is None:
@@ -320,17 +299,12 @@ class GlobalExecutionDispatcher:
                                     if item["task_id"] == tid:
                                         del q[i]
                                         break
-                            self._ledger.append(
-                                {
-                                    "kind": "queue_removal",
-                                    "task_id": tid,
-                                    "conversation_id": rec["conversation_id"],
-                                    "reason": "cancelled_before_dispatch",
-                                    "state_at_release": state,
-                                    "at_utc": _now_utc(),
-                                    "proof": {"dispatched": False, "live_future": None},
-                                }
-                            )
+                            self._ledger.append({
+                                "kind": "queue_removal", "task_id": tid,
+                                "conversation_id": rec["conversation_id"],
+                                "reason": "cancelled_before_dispatch",
+                                "state_at_release": state, "at_utc": _now_utc(),
+                                "proof": {"dispatched": False, "live_future": None}})
                 continue
             row = space.tasks.get(tid)
             state = row["state"] if row is not None else None
@@ -338,23 +312,15 @@ class GlobalExecutionDispatcher:
                 continue
             fd = bool(rec.get("worker_future_done"))
             if PermitReleaseRule.may_release(state, fd):
-                self._release(
-                    tid, rec, state, "execution_settled", proof={"worker_future_done": True, "live_future": None}
-                )
-            elif fd and state in TaskState.TERMINAL and not rec["runner_entered"] and live_fut is None:
+                self._release(tid, rec, state, "execution_settled",
+                              proof={"worker_future_done": True, "live_future": None})
+            elif fd and state in TaskState.TERMINAL and not rec["runner_entered"] \
+                    and live_fut is None:
                 # 已派发但业务从未启动（future 已完成 + 终态 + runner 未进入）：
                 # 如 transition 失败的提前返回；独立安全释放，附 future 证明。
-                self._release(
-                    tid,
-                    rec,
-                    state,
-                    "terminal_without_start",
-                    proof={
-                        "worker_future_done": True,
-                        "live_future": None,
-                        "future_exception": rec.get("future_exception"),
-                    },
-                )
+                self._release(tid, rec, state, "terminal_without_start",
+                              proof={"worker_future_done": True, "live_future": None,
+                                      "future_exception": rec.get("future_exception")})
             # 其余一律持有：future pending 时不放行（awaiting/cancelled 亦然）
 
     def _dispatch_ready(self) -> None:
@@ -391,7 +357,8 @@ class GlobalExecutionDispatcher:
         try:
             handle = self._worker_handle(space)
         except Exception as e:  # noqa: BLE001
-            self._compensate_submit_failure(space, tid, "worker_start_failed_safe_release", f"{type(e).__name__}: {e}")
+            self._compensate_submit_failure(space, tid, "worker_start_failed_safe_release",
+                                             f"{type(e).__name__}: {e}")
             return
         try:
             submit = handle["worker"].submit
@@ -399,22 +366,17 @@ class GlobalExecutionDispatcher:
                 submit = self._submit_hook(submit)
             seq = submit(tid, head["question_raw"])
         except Exception as e:  # noqa: BLE001
-            self._compensate_submit_failure(space, tid, "submit_exception_safe_release", f"{type(e).__name__}: {e}")
+            self._compensate_submit_failure(space, tid, "submit_exception_safe_release",
+                                             f"{type(e).__name__}: {e}")
             return
         with self._cv:
             rec = self._observations.get(tid)
             if rec is not None:
                 rec["worker_submit_seq"] = seq
-            self._ledger.append(
-                {
-                    "kind": "acquire",
-                    "task_id": tid,
-                    "conversation_id": space.conversation_id,
-                    "submit_seq": rec["submit_seq"] if rec else None,
-                    "worker_submit_seq": seq,
-                    "at_utc": _now_utc(),
-                }
-            )
+            self._ledger.append({"kind": "acquire", "task_id": tid,
+                                  "conversation_id": space.conversation_id,
+                                  "submit_seq": rec["submit_seq"] if rec else None,
+                                  "worker_submit_seq": seq, "at_utc": _now_utc()})
 
     def _compensate_submit_failure(self, space, tid: str, reason: str, error: str) -> None:
         """B2：调度器内自动补偿。持久中断 + 安全收回；遇业务已启动则让位真实执行。"""
@@ -423,20 +385,14 @@ class GlobalExecutionDispatcher:
         persisted = False
         aborted = False
         if state == TaskState.QUEUED:
-            event = {
-                "contract": "commerce_m5/task_event@1",
-                "event_id": "ce_"
-                + hashlib.sha256(f"{tid}:task_interrupted:dispatch_failure:{uuid.uuid4().hex}".encode()).hexdigest()[
-                    :16
-                ],
-                "task_id": tid,
-                "ts_utc": _now_utc(),
-                "node": "lifecycle",
-                "type": "task_interrupted",
-            }
-            persisted = bool(
-                space.atomic.mark_interrupted(tid, event, note_masked=f"unified dispatch failure: {error}"[:300])
-            )
+            event = {"contract": "commerce_m5/task_event@1",
+                     "event_id": "ce_" + hashlib.sha256(
+                         f"{tid}:task_interrupted:dispatch_failure:{uuid.uuid4().hex}"
+                         .encode()).hexdigest()[:16],
+                     "task_id": tid, "ts_utc": _now_utc(), "node": "lifecycle",
+                     "type": "task_interrupted"}
+            persisted = bool(space.atomic.mark_interrupted(
+                tid, event, note_masked=f"unified dispatch failure: {error}"[:300]))
         elif state in (TaskState.RUNNING, TaskState.AWAITING_CLARIFICATION):
             # 半途态：worker.submit 实际已把任务交入池且业务已启动——不中断真实执行，
             # 槽位保持持有，交由正常收口路径释放（防误杀运行中任务/防双释放）。
@@ -448,17 +404,11 @@ class GlobalExecutionDispatcher:
                 rec = self._observations.get(tid)
                 if rec is not None:
                     rec["compensation"] = "aborted_business_started"
-                    self._ledger.append(
-                        {
-                            "kind": "compensation_aborted",
-                            "task_id": tid,
-                            "conversation_id": space.conversation_id,
-                            "reason": reason,
-                            "state": state,
-                            "at_utc": _now_utc(),
-                            "note": "submit 失败时业务已在运行：保持许可由正常收口释放",
-                        }
-                    )
+                    self._ledger.append({
+                        "kind": "compensation_aborted", "task_id": tid,
+                        "conversation_id": space.conversation_id, "reason": reason,
+                        "state": state, "at_utc": _now_utc(),
+                        "note": "submit 失败时业务已在运行：保持许可由正常收口释放"})
             return
         with self._cv:
             rec = self._observations.get(tid)
@@ -473,22 +423,18 @@ class GlobalExecutionDispatcher:
                 rec["dispatched"] = True  # 已按派发对账（槽位由本次补偿收回）
                 self._slots += 1
                 self._inflight.get(rec["conversation_id"], set()).discard(tid)
-                self._ledger.append(
-                    {
-                        "kind": "release",
-                        "task_id": tid,
-                        "conversation_id": rec["conversation_id"],
-                        "reason": reason,
-                        "state_at_release": state,
-                        "worker_future_done": False,
-                        "at_utc": _now_utc(),
-                        "proof": {"compensation": "persisted_interrupted", "persisted": persisted, "live_future": None},
-                        "submit_error": error[:300],
-                    }
-                )
+                self._ledger.append({
+                    "kind": "release", "task_id": tid,
+                    "conversation_id": rec["conversation_id"], "reason": reason,
+                    "state_at_release": state, "worker_future_done": False,
+                    "at_utc": _now_utc(),
+                    "proof": {"compensation": "persisted_interrupted",
+                               "persisted": persisted, "live_future": None},
+                    "submit_error": error[:300]})
                 self._cv.notify_all()
 
-    def _release(self, tid: str, rec: dict, state: str, reason: str, proof: dict | None = None) -> None:
+    def _release(self, tid: str, rec: dict, state: str, reason: str,
+                 proof: dict | None = None) -> None:
         with self._cv:
             cur = self._observations.get(tid)
             if cur is None or cur["released"]:
@@ -500,20 +446,14 @@ class GlobalExecutionDispatcher:
             cur["state_at_release"] = state
             self._slots += 1
             self._inflight.get(cur["conversation_id"], set()).discard(tid)
-            self._ledger.append(
-                {
-                    "kind": "release",
-                    "task_id": tid,
-                    "conversation_id": cur["conversation_id"],
-                    "reason": reason,
-                    "state_at_release": state,
-                    "worker_future_done": cur["worker_future_done"],
-                    "runner_entered": cur["runner_entered"],
-                    "runner_exited": cur["runner_exited"],
-                    "at_utc": _now_utc(),
-                    "proof": proof or {},
-                }
-            )
+            self._ledger.append({
+                "kind": "release", "task_id": tid,
+                "conversation_id": cur["conversation_id"], "reason": reason,
+                "state_at_release": state,
+                "worker_future_done": cur["worker_future_done"],
+                "runner_entered": cur["runner_entered"],
+                "runner_exited": cur["runner_exited"],
+                "at_utc": _now_utc(), "proof": proof or {}})
             self._cv.notify_all()
 
     def _worker_handle_if_any(self, conversation_id: str):
@@ -548,14 +488,11 @@ class GlobalExecutionDispatcher:
                     worker = self._worker_factory(space, observed_runner)
                 else:
                     worker = _FutureTrackingWorker(
-                        task_store=space.tasks,
-                        event_store=space.events,
+                        task_store=space.tasks, event_store=space.events,
                         output_root=space.output_root,
                         max_workers=2,  # 每实例上界；全局上限由本调度器容量2承担
-                        runner=observed_runner,
-                        atomic=space.atomic,
-                        future_done_callback=self._on_worker_future_done,
-                    )
+                        runner=observed_runner, atomic=space.atomic,
+                        future_done_callback=self._on_worker_future_done)
                 worker.start()
                 h = {"worker": worker, "space": space, "last_active": _now()}
                 self._workers[space.conversation_id] = h
@@ -585,4 +522,6 @@ class GlobalExecutionDispatcher:
                 except Exception:  # noqa: BLE001
                     pass
                 with self._cv:
-                    self._ledger.append({"kind": "worker_idle_shutdown", "conversation_id": conv, "at_utc": _now_utc()})
+                    self._ledger.append({"kind": "worker_idle_shutdown",
+                                          "conversation_id": conv,
+                                          "at_utc": _now_utc()})

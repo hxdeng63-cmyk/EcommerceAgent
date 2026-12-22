@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """U1-03 受控目录扩展（所有权：agent/unified/catalog_ext.py，新文件）。
 
 用户 turn13 选项 A 明确授权：为解决 U1-03-review-1 唯一阻塞 U1-03-R1-B1
@@ -15,25 +16,24 @@
   调用 register_authorized_extensions()；幂等；进程内注册，不改磁盘）；
 - 授权元数据随注册返回并进入 U1-03 报告，全程可审计。
 """
-
 from __future__ import annotations
 
 import threading
 
 AUTHORIZATION = {
     "granted_by": "U1-03: 用户 turn13 明确裁决（选项 A）；U2-02: root 五路径精确授权"
-    "（u2_status source_evolution_authorizations，含本文件）",
+                   "（u2_status source_evolution_authorizations，含本文件）",
     "for": "U1-03: month_overview_2018_07 目录键缺失（U1-03-R1-B1）；"
-    "U2-02: 单月品类贡献目录键缺失——冻结目录无单月品类键，用户明确单月问句"
-    "曾被迫选 compare_2018_06_07 双月执行（CE-03）",
+            "U2-02: 单月品类贡献目录键缺失——冻结目录无单月品类键，用户明确单月问句"
+            "曾被迫选 compare_2018_06_07 双月执行（CE-03）",
     "scope": "仅 U1/U2 对话路径；复用既有固定只读模板（month_pair_compare handler 内"
-    " SQL_MONTH_OVERVIEW/SQL_CATEGORY_MONTH，同 sql_guard/execute_approved）；"
-    "零新 SQL；零 645 保护文件磁盘字节改动（运行期内存注册面）；"
-    "同月参数 a=b 收敛执行范围（无 7 月行，不存在事后删行）",
+              " SQL_MONTH_OVERVIEW/SQL_CATEGORY_MONTH，同 sql_guard/execute_approved）；"
+              "零新 SQL；零 645 保护文件磁盘字节改动（运行期内存注册面）；"
+              "同月参数 a=b 收敛执行范围（无 7 月行，不存在事后删行）",
     "stage": "U1-03 + U2-02",
     "recorded_in": "docs/implementation/U1-03/execution_report.json（rev3）；"
-    "docs/implementation/U2-01/execution_report.json（演进授权链）；"
-    "docs/implementation/U2-02/execution_report.json（本轮）",
+                    "docs/implementation/U2-01/execution_report.json（演进授权链）；"
+                    "docs/implementation/U2-02/execution_report.json（本轮）",
 }
 
 # 授权扩展键（与冻结条目同形状：question/intent/params；intent 既有，模板既有）。
@@ -73,9 +73,8 @@ def register_authorized_extensions() -> dict:
     with _lock:
         if _registered and _last_result is not None:
             return dict(_last_result)
-        import commerce_contracts as cc
         import monthly_analysis as ma
-
+        import commerce_contracts as cc
         applied: list[str] = []
         already: list[str] = []
         enum_extended: list[str] = []
@@ -96,12 +95,8 @@ def register_authorized_extensions() -> dict:
                 ma.QUESTION_CATALOG[key] = dict(entry)
                 applied.append(key)
             # ③ 计划契约运行期副本：d07_question_key enum 追加（磁盘 JSON 不变）
-            spec = (
-                cc._QP_CONTRACT.get("properties", {})
-                .get("params", {})
-                .get("properties", {})
-                .get("d07_question_key", {})
-            )
+            spec = (cc._QP_CONTRACT.get("properties", {}).get("params", {})
+                     .get("properties", {}).get("d07_question_key", {}))
             enum_list = spec.get("enum")
             if not isinstance(enum_list, list):
                 raise ValueError("契约运行期副本缺 d07_question_key.enum（拒绝注册）")
@@ -111,36 +106,31 @@ def register_authorized_extensions() -> dict:
         shape = verify_registration()
         gate_shape = verify_contract_enum(cc)
         _registered = True
-        _last_result = {
-            "applied": applied,
-            "already_registered": already,
-            "contract_enum_extended": enum_extended,
-            "authorization": AUTHORIZATION,
-            "shape_check": shape,
-            "gate_shape_check": gate_shape,
-            "catalog_key_count": len(ma.QUESTION_CATALOG),
-            "note": "运行期注册（QUESTION_CATALOG + 契约内存副本 enum）；"
-            "复用冻结 SQL_MONTH_OVERVIEW 固定只读模板"
-            "（sql_guard/批准账户/ads_v_sales_overview 同一执行路径）；"
-            "冻结源与契约 JSON 磁盘字节零改动",
-        }
+        _last_result = {"applied": applied, "already_registered": already,
+                         "contract_enum_extended": enum_extended,
+                         "authorization": AUTHORIZATION, "shape_check": shape,
+                         "gate_shape_check": gate_shape,
+                         "catalog_key_count": len(ma.QUESTION_CATALOG),
+                         "note": "运行期注册（QUESTION_CATALOG + 契约内存副本 enum）；"
+                                 "复用冻结 SQL_MONTH_OVERVIEW 固定只读模板"
+                                 "（sql_guard/批准账户/ads_v_sales_overview 同一执行路径）；"
+                                 "冻结源与契约 JSON 磁盘字节零改动"}
         return dict(_last_result)
 
 
 def verify_contract_enum(cc) -> dict:
     """只读验证：契约内存副本 enum 已含授权键（磁盘文件 SHA 另由 baseline 645 保证）。"""
-    spec = cc._QP_CONTRACT.get("properties", {}).get("params", {}).get("properties", {}).get("d07_question_key", {})
-    return {
-        "enum_contains_authorized": all(k in spec.get("enum", []) for k in AUTHORIZED_KEYS),
-        "enum_len": len(spec.get("enum", [])),
-        "note": "磁盘契约 JSON 未改（baseline 645 + SHA 由报告登记）",
-    }
+    spec = (cc._QP_CONTRACT.get("properties", {}).get("params", {})
+             .get("properties", {}).get("d07_question_key", {}))
+    return {"enum_contains_authorized": all(k in spec.get("enum", [])
+                                              for k in AUTHORIZED_KEYS),
+             "enum_len": len(spec.get("enum", [])),
+             "note": "磁盘契约 JSON 未改（baseline 645 + SHA 由报告登记）"}
 
 
 def verify_registration() -> dict:
     """只读验证：注册键的 intent/params 可被既有模板路径消费（不执行 SQL）。"""
     import monthly_analysis as ma
-
     out: dict[str, dict] = {}
     for key in AUTHORIZED_KEYS:
         q = ma.QUESTION_CATALOG.get(key)
@@ -163,10 +153,6 @@ def verify_registration() -> dict:
 def registration_status() -> dict:
     """当前进程注册状态（审计面）。"""
     import monthly_analysis as ma
-
-    return {
-        "registered": _registered,
-        "keys": list(AUTHORIZED_KEYS),
-        "keys_in_catalog": [k for k in AUTHORIZED_KEYS if k in ma.QUESTION_CATALOG],
-        "last_result": _last_result,
-    }
+    return {"registered": _registered, "keys": list(AUTHORIZED_KEYS),
+             "keys_in_catalog": [k for k in AUTHORIZED_KEYS if k in ma.QUESTION_CATALOG],
+             "last_result": _last_result}

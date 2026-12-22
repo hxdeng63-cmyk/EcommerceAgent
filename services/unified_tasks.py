@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """U1-01 会话独占统一任务空间（所有权：services/unified_tasks.py，新文件）。
 
 职责（U1-01 阶段任务书）：
@@ -14,13 +15,13 @@
 不改冻结件：TaskStore/EventStore/AtomicStore/CommerceWorker/production_runner_v3
 及旧 M5 库（仅并存，不迁移/不借用旧行）。
 """
-
 from __future__ import annotations
 
 import hashlib
 import json
 import sqlite3
 import sys
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -51,7 +52,8 @@ class TaskNotInConversation(Exception):
 
 def canonical_request_hash(resolved_question: str, body_extra: dict | None) -> str:
     """请求体哈希（仅作 create_or_reuse 的 body_hash 入参；非第二套去重判断）。"""
-    body = {"resolved_question": normalize_resolved_question(resolved_question), "extra": body_extra or {}}
+    body = {"resolved_question": normalize_resolved_question(resolved_question),
+            "extra": body_extra or {}}
     raw = json.dumps(body, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
@@ -59,7 +61,8 @@ def canonical_request_hash(resolved_question: str, body_extra: dict | None) -> s
 class UnifiedTaskSpace:
     """一个 conversation 的持久任务/事件/映射面（线程安全：底层 store 每操作独立连接）。"""
 
-    def __init__(self, conversations_root: str | Path, conversation_id: str, *, recover: bool = True):
+    def __init__(self, conversations_root: str | Path, conversation_id: str, *,
+                 recover: bool = True):
         self.root = Path(conversations_root)
         self.conversation_id = validate_conversation_id(conversation_id)
         # 构造期定死路径；会话生命周期+重启不变（R2-N1/任务书）
@@ -78,7 +81,8 @@ class UnifiedTaskSpace:
     # ---- links（父子映射；独立小库，不触碰冻结 TaskStore schema） ----
     def _init_links(self) -> None:
         self.links_db.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(str(self.links_db), timeout=BUSY_TIMEOUT_MS / 1000, isolation_level=None)
+        conn = sqlite3.connect(str(self.links_db), timeout=BUSY_TIMEOUT_MS / 1000,
+                                isolation_level=None)
         conn.row_factory = sqlite3.Row
         try:
             conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
@@ -100,24 +104,16 @@ class UnifiedTaskSpace:
         finally:
             conn.close()
 
-    def register_capability_call(
-        self,
-        *,
-        turn_id: str,
-        parent_task_id: str,
-        capability_call_id: str,
-        capability: str,
-        user_utterance: str,
-        resolved_question: str,
-        body_hash: str,
-        dedup_key: str,
-        child_task_id: str,
-        store_outcome: str,
-    ) -> None:
+    def register_capability_call(self, *, turn_id: str, parent_task_id: str,
+                                  capability_call_id: str, capability: str,
+                                  user_utterance: str, resolved_question: str,
+                                  body_hash: str, dedup_key: str, child_task_id: str,
+                                  store_outcome: str) -> None:
         validate_id("turn_id", turn_id)
         validate_id("parent_task_id", parent_task_id)
         validate_id("capability_call_id", capability_call_id)
-        conn = sqlite3.connect(str(self.links_db), timeout=BUSY_TIMEOUT_MS / 1000, isolation_level=None)
+        conn = sqlite3.connect(str(self.links_db), timeout=BUSY_TIMEOUT_MS / 1000,
+                                isolation_level=None)
         conn.row_factory = sqlite3.Row
         try:
             conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
@@ -127,54 +123,44 @@ class UnifiedTaskSpace:
                 " turn_id, parent_task_id, child_task_id, capability, user_utterance,"
                 " resolved_question, body_hash, dedup_key, store_outcome, created_at_utc)"
                 " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-                (
-                    capability_call_id,
-                    self.conversation_id,
-                    turn_id,
-                    parent_task_id,
-                    child_task_id,
-                    capability,
-                    user_utterance,
-                    normalize_resolved_question(resolved_question),
-                    body_hash,
-                    dedup_key,
-                    store_outcome,
-                    now_utc(),
-                ),
-            )
+                (capability_call_id, self.conversation_id, turn_id, parent_task_id,
+                  child_task_id, capability, user_utterance,
+                  normalize_resolved_question(resolved_question), body_hash, dedup_key,
+                  store_outcome, now_utc()))
             conn.execute("COMMIT")
         finally:
             conn.close()
 
     # ---- 会话归属守卫（所有任务访问先检查） ----
     def require_owned(self, child_task_id: str):
-        conn = sqlite3.connect(str(self.links_db), timeout=BUSY_TIMEOUT_MS / 1000, isolation_level=None)
+        conn = sqlite3.connect(str(self.links_db), timeout=BUSY_TIMEOUT_MS / 1000,
+                                isolation_level=None)
         conn.row_factory = sqlite3.Row
         try:
             conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
             call = conn.execute(
                 "SELECT * FROM unified_capability_calls WHERE child_task_id=?"
                 " AND conversation_id=? ORDER BY created_at_utc LIMIT 1",
-                (child_task_id, self.conversation_id),
-            ).fetchone()
+                (child_task_id, self.conversation_id)).fetchone()
             call = dict(call) if call is not None else None
         finally:
             conn.close()
         row = self.tasks.get(child_task_id)
         if call is None or row is None:
-            raise TaskNotInConversation(f"task {child_task_id!r} not owned by conversation {self.conversation_id!r}")
+            raise TaskNotInConversation(
+                f"task {child_task_id!r} not owned by conversation {self.conversation_id!r}")
         return call, row
 
     def call_rows_for(self, child_task_id: str) -> list[dict]:
-        conn = sqlite3.connect(str(self.links_db), timeout=BUSY_TIMEOUT_MS / 1000, isolation_level=None)
+        conn = sqlite3.connect(str(self.links_db), timeout=BUSY_TIMEOUT_MS / 1000,
+                                isolation_level=None)
         conn.row_factory = sqlite3.Row
         try:
             conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
             rows = conn.execute(
                 "SELECT * FROM unified_capability_calls WHERE child_task_id=?"
                 " AND conversation_id=? ORDER BY created_at_utc",
-                (child_task_id, self.conversation_id),
-            ).fetchall()
+                (child_task_id, self.conversation_id)).fetchall()
         finally:
             conn.close()
         return [dict(r) for r in rows]
@@ -189,38 +175,30 @@ class UnifiedTaskSpace:
             p = Path(result_ref)
             if p.is_file():
                 report_sha = hashlib.sha256(p.read_bytes()).hexdigest()
-        return {
-            "child_task_id": child_task_id,
-            "conversation_id": self.conversation_id,
-            "parent_task_id": call["parent_task_id"],
-            "turn_id": call["turn_id"],
-            "capability_call_id": call["capability_call_id"],
-            "capability": call["capability"],
-            "state": state,
-            "result_ref": result_ref,
-            "report_sha256": report_sha,
-            "error_code": row["error_code"],
-            "verified": bool(state == TaskState.SUCCEEDED and report_sha is not None),
-        }
+        return {"child_task_id": child_task_id,
+                "conversation_id": self.conversation_id,
+                "parent_task_id": call["parent_task_id"],
+                "turn_id": call["turn_id"],
+                "capability_call_id": call["capability_call_id"],
+                "capability": call["capability"],
+                "state": state,
+                "result_ref": result_ref,
+                "report_sha256": report_sha,
+                "error_code": row["error_code"],
+                "verified": bool(state == TaskState.SUCCEEDED and report_sha is not None)}
 
     # ---- 重启恢复（queued/running → interrupted；不重放；awaiting 不动） ----
     def _recover(self) -> list[str]:
         marked: list[str] = []
         for tid in self.tasks.list_unfinished_ids():
             seq_seed = f"{tid}:task_interrupted:unified_restart:{now_utc()}"
-            event = {
-                "contract": "commerce_m5/task_event@1",
-                "event_id": "ce_" + hashlib.sha256(seq_seed.encode()).hexdigest()[:16],
-                "task_id": tid,
-                "ts_utc": now_utc(),
-                "node": "lifecycle",
-                "type": "task_interrupted",
-            }
+            event = {"contract": "commerce_m5/task_event@1",
+                     "event_id": "ce_" + hashlib.sha256(seq_seed.encode()).hexdigest()[:16],
+                     "task_id": tid, "ts_utc": now_utc(), "node": "lifecycle",
+                     "type": "task_interrupted"}
             if self.atomic.mark_interrupted(
-                tid,
-                event,
-                note_masked="unified restart：遗留 queued/running 显式 interrupted"
-                "（不自动重放业务；completed上下文续接属U1-03）",
-            ):
+                    tid, event,
+                    note_masked="unified restart：遗留 queued/running 显式 interrupted"
+                                "（不自动重放业务；completed上下文续接属U1-03）"):
                 marked.append(tid)
         return marked

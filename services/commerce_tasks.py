@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """M5-05 commerce 任务存储（所有权：services/commerce_tasks.py，新文件）。
 
 00 commerce_m5/task_event@1 任务面（task_schema 逐字段一致；DTO 不增删字段）：
@@ -11,7 +12,6 @@
 - 重启恢复：启动时 queued/running → interrupted（显式规则；不自动重放任何业务）。
 chain 语义：queued/Planner 未识别期间 running/非执行终态允许 null（00 x-chain-null-rules）。
 """
-
 from __future__ import annotations
 
 import hashlib
@@ -124,18 +124,17 @@ class TaskStore:
             conn.close()
 
     def _conn(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(
-            str(self.db_path), timeout=_BUSY_TIMEOUT_MS / 1000, isolation_level=None, check_same_thread=False
-        )
+        conn = sqlite3.connect(str(self.db_path), timeout=_BUSY_TIMEOUT_MS / 1000,
+                                isolation_level=None, check_same_thread=False)
         conn.execute(f"PRAGMA busy_timeout={_BUSY_TIMEOUT_MS}")
         conn.execute("PRAGMA synchronous=NORMAL")
         conn.row_factory = sqlite3.Row
         return conn
 
     # ---- 创建（幂等；并发竞态由事务+UNIQUE 解决） ----
-    def create_or_reuse(
-        self, question_raw: str, *, body_hash: str, client_request_id: str | None = None, task_id: str | None = None
-    ) -> dict:
+    def create_or_reuse(self, question_raw: str, *, body_hash: str,
+                         client_request_id: str | None = None,
+                         task_id: str | None = None) -> dict:
         """返回 {"outcome": created|client_request_id_replay|dedup_existing, "row": row}。
         ClientRequestIdConflict 由调用方映射 409。
         ROOT-M5-05-CRID-ANCHOR：任何被接受请求（含 dedup_existing）都在同一
@@ -145,7 +144,7 @@ class TaskStore:
         nh = norm_hash(question_raw)
         ts = now_utc()
         tid = task_id or new_task_id()
-        for _attempt in range(5):
+        for attempt in range(5):
             conn = self._conn()
             try:
                 conn.execute("BEGIN IMMEDIATE")
@@ -153,13 +152,13 @@ class TaskStore:
                     # ---- 1) 别名表锚（新面；优先） ----
                     if client_request_id:
                         arow = conn.execute(
-                            "SELECT * FROM commerce_crid_alias WHERE crid=?", (client_request_id,)
-                        ).fetchone()
+                            "SELECT * FROM commerce_crid_alias WHERE crid=?",
+                            (client_request_id,)).fetchone()
                         if arow is not None:
                             if arow["body_hash"] == body_hash:
                                 task = conn.execute(
-                                    "SELECT * FROM commerce_tasks WHERE task_id=?", (arow["task_id"],)
-                                ).fetchone()
+                                    "SELECT * FROM commerce_tasks WHERE task_id=?",
+                                    (arow["task_id"],)).fetchone()
                                 conn.execute("COMMIT")
                                 return {"outcome": "client_request_id_replay", "row": task}
                             conn.execute("ROLLBACK")
@@ -167,8 +166,8 @@ class TaskStore:
                     # ---- 2) 旧列锚（turn3 既有数据兼容） ----
                     if client_request_id:
                         row = conn.execute(
-                            "SELECT * FROM commerce_tasks WHERE client_request_id=?", (client_request_id,)
-                        ).fetchone()
+                            "SELECT * FROM commerce_tasks WHERE client_request_id=?",
+                            (client_request_id,)).fetchone()
                         if row is not None:
                             if row["body_hash"] == body_hash:
                                 conn.execute("COMMIT")
@@ -177,15 +176,15 @@ class TaskStore:
                             raise ClientRequestIdConflict(row["task_id"])
                     # ---- 3) 规范化问句去重（任意状态；00 x-rules）——原子登记锚后返回 ----
                     row = conn.execute(
-                        "SELECT * FROM commerce_tasks WHERE question_norm_hash=? ORDER BY created_at_utc LIMIT 1", (nh,)
-                    ).fetchone()
+                        "SELECT * FROM commerce_tasks WHERE question_norm_hash=? "
+                        "ORDER BY created_at_utc LIMIT 1",
+                        (nh,)).fetchone()
                     if row is not None:
                         if client_request_id:
                             conn.execute(
                                 "INSERT INTO commerce_crid_alias(crid, task_id, body_hash,"
                                 " created_at_utc) VALUES(?,?,?,?)",
-                                (client_request_id, row["task_id"], body_hash, ts),
-                            )
+                                (client_request_id, row["task_id"], body_hash, ts))
                         conn.execute("COMMIT")
                         return {"outcome": "dedup_existing", "row": row}
                     # ---- 4) 新建：任务行 + 别名行同事务原子 ----
@@ -194,13 +193,12 @@ class TaskStore:
                         " question_norm_hash, client_request_id, body_hash, chain, state,"
                         " created_at_utc, updated_at_utc)"
                         " VALUES(?,?,?,?,?,?,'queued',?,?)",
-                        (tid, question_raw, nh, client_request_id, body_hash, None, ts, ts),
-                    )
+                        (tid, question_raw, nh, client_request_id, body_hash, None, ts, ts))
                     if client_request_id:
                         conn.execute(
-                            "INSERT INTO commerce_crid_alias(crid, task_id, body_hash, created_at_utc) VALUES(?,?,?,?)",
-                            (client_request_id, tid, body_hash, ts),
-                        )
+                            "INSERT INTO commerce_crid_alias(crid, task_id, body_hash,"
+                            " created_at_utc) VALUES(?,?,?,?)",
+                            (client_request_id, tid, body_hash, ts))
                     conn.execute("COMMIT")
                 except sqlite3.IntegrityError:
                     conn.execute("ROLLBACK")  # 并发同 crid/同 norm 竞态：重读按幂等语义判定
@@ -214,7 +212,8 @@ class TaskStore:
     def get(self, task_id: str):
         conn = self._conn()
         try:
-            return conn.execute("SELECT * FROM commerce_tasks WHERE task_id=?", (task_id,)).fetchone()
+            return conn.execute("SELECT * FROM commerce_tasks WHERE task_id=?",
+                                 (task_id,)).fetchone()
         finally:
             conn.close()
 
@@ -222,34 +221,28 @@ class TaskStore:
         """别名表优先，旧列兜底（turn3 既有数据兼容）。"""
         conn = self._conn()
         try:
-            arow = conn.execute("SELECT task_id FROM commerce_crid_alias WHERE crid=?", (client_request_id,)).fetchone()
+            arow = conn.execute("SELECT task_id FROM commerce_crid_alias WHERE crid=?",
+                                 (client_request_id,)).fetchone()
             if arow is not None:
-                return conn.execute("SELECT * FROM commerce_tasks WHERE task_id=?", (arow["task_id"],)).fetchone()
-            return conn.execute(
-                "SELECT * FROM commerce_tasks WHERE client_request_id=?", (client_request_id,)
-            ).fetchone()
+                return conn.execute("SELECT * FROM commerce_tasks WHERE task_id=?",
+                                     (arow["task_id"],)).fetchone()
+            return conn.execute("SELECT * FROM commerce_tasks WHERE client_request_id=?",
+                                 (client_request_id,)).fetchone()
         finally:
             conn.close()
 
     # ---- 迁移（状态机约束；终态不可倒退） ----
-    def transition(
-        self,
-        task_id: str,
-        to_state: str,
-        *,
-        error: dict | None = None,
-        result_ref: str | None = None,
-        chain: str | None = None,
-        plan_fingerprint: str | None = None,
-        plan_ref: str | None = None,
-    ) -> bool:
+    def transition(self, task_id: str, to_state: str, *, error: dict | None = None,
+                    result_ref: str | None = None, chain: str | None = None,
+                    plan_fingerprint: str | None = None, plan_ref: str | None = None) -> bool:
         src = _TRANSITIONS.get(to_state)
         if src is None:
             raise ValueError(f"illegal target state: {to_state}")
         conn = self._conn()
         try:
             conn.execute("BEGIN IMMEDIATE")
-            row = conn.execute("SELECT state FROM commerce_tasks WHERE task_id=?", (task_id,)).fetchone()
+            row = conn.execute("SELECT state FROM commerce_tasks WHERE task_id=?",
+                                (task_id,)).fetchone()
             if row is None:
                 conn.execute("ROLLBACK")
                 return False
@@ -260,7 +253,8 @@ class TaskStore:
             args: list = [to_state, now_utc()]
             if error is not None:
                 sets += ["error_code=?", "error_message_masked=?"]
-                args += [str(error.get("code") or "")[:64], str(error.get("message_masked") or "")[:300]]
+                args += [str(error.get("code") or "")[:64],
+                          str(error.get("message_masked") or "")[:300]]
             if result_ref is not None:
                 sets.append("result_ref=?")
                 args.append(result_ref)
@@ -284,7 +278,8 @@ class TaskStore:
         """queued/running 任务 id（恢复用；awaiting_clarification 保留挂起语义不动）。"""
         conn = self._conn()
         try:
-            rows = conn.execute("SELECT task_id FROM commerce_tasks WHERE state IN ('queued','running')").fetchall()
+            rows = conn.execute("SELECT task_id FROM commerce_tasks "
+                                 "WHERE state IN ('queued','running')").fetchall()
         finally:
             conn.close()
         return [r["task_id"] for r in rows]
@@ -299,7 +294,8 @@ class TaskStore:
         conn = self._conn()
         try:
             conn.execute("BEGIN IMMEDIATE")
-            row = conn.execute("SELECT state FROM commerce_tasks WHERE task_id=?", (task_id,)).fetchone()
+            row = conn.execute("SELECT state FROM commerce_tasks WHERE task_id=?",
+                                (task_id,)).fetchone()
             if row is None:
                 conn.execute("ROLLBACK")
                 return "not_found"
@@ -307,9 +303,8 @@ class TaskStore:
             if st in _TERMINAL:
                 conn.execute("ROLLBACK")
                 return "terminal"
-            conn.execute(
-                "UPDATE commerce_tasks SET cancel_requested=1, updated_at_utc=? WHERE task_id=?", (now_utc(), task_id)
-            )
+            conn.execute("UPDATE commerce_tasks SET cancel_requested=1,"
+                          " updated_at_utc=? WHERE task_id=?", (now_utc(), task_id))
             conn.execute("COMMIT")
             return "cancel_requested"
         finally:
@@ -318,7 +313,8 @@ class TaskStore:
     def is_cancel_requested(self, task_id: str) -> bool:
         conn = self._conn()
         try:
-            row = conn.execute("SELECT cancel_requested FROM commerce_tasks WHERE task_id=?", (task_id,)).fetchone()
+            row = conn.execute("SELECT cancel_requested FROM commerce_tasks WHERE task_id=?",
+                                (task_id,)).fetchone()
         finally:
             conn.close()
         return bool(row and row["cancel_requested"])
@@ -332,7 +328,7 @@ class TaskStore:
         if artifact_id not in ARTIFACT_WHITELIST:
             return None
         base = Path(task_output_dir).resolve()
-        target = base / artifact_id
+        target = (base / artifact_id)
         try:
             resolved = target.resolve()
         except OSError:
@@ -344,16 +340,11 @@ class TaskStore:
 
 def task_dto(row) -> dict:
     """行 → 00 task_schema DTO（逐字段；不增删）。"""
-    dto = {
-        "contract": "commerce_m5/task_event@1",
-        "task_id": row["task_id"],
-        "chain": row["chain"],
-        "state": row["state"],
-        "question_raw": row["question_raw"],
-        "created_at_utc": row["created_at_utc"],
-        "updated_at_utc": row["updated_at_utc"],
-        "progress": {"node": row["progress_node"], "last_seq": row["progress_last_seq"]},
-    }
+    dto = {"contract": "commerce_m5/task_event@1", "task_id": row["task_id"],
+            "chain": row["chain"], "state": row["state"],
+            "question_raw": row["question_raw"], "created_at_utc": row["created_at_utc"],
+            "updated_at_utc": row["updated_at_utc"],
+            "progress": {"node": row["progress_node"], "last_seq": row["progress_last_seq"]}}
     if row["client_request_id"] is not None:
         dto["client_request_id"] = row["client_request_id"]
     if row["plan_fingerprint"] is not None:
@@ -363,5 +354,6 @@ def task_dto(row) -> dict:
     if row["result_ref"] is not None:
         dto["result_ref"] = row["result_ref"]
     if row["error_code"] is not None:
-        dto["error"] = {"code": row["error_code"], "message_masked": row["error_message_masked"] or ""}
+        dto["error"] = {"code": row["error_code"],
+                         "message_masked": row["error_message_masked"] or ""}
     return dto

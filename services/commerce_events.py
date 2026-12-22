@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """M5-05 commerce 事件存储（所有权：services/commerce_events.py，新文件）。
 
 00 commerce_m5/task_event@1 事件面：
@@ -8,7 +9,6 @@
 - 回放统一 WHERE task_id=? AND seq>? ORDER BY seq（preflight 5：前缀可丢弃、序不可变）。
 仅存 00 契约投影事件；04 全量 trace 由 worker 落盘 artifact（不入本库）。
 """
-
 from __future__ import annotations
 
 import json
@@ -46,9 +46,8 @@ class EventStore:
             conn.close()
 
     def _conn(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(
-            str(self.db_path), timeout=_BUSY_TIMEOUT_MS / 1000, isolation_level=None, check_same_thread=False
-        )
+        conn = sqlite3.connect(str(self.db_path), timeout=_BUSY_TIMEOUT_MS / 1000,
+                                isolation_level=None, check_same_thread=False)
         conn.execute(f"PRAGMA busy_timeout={_BUSY_TIMEOUT_MS}")
         conn.execute("PRAGMA synchronous=NORMAL")
         return conn
@@ -61,20 +60,20 @@ class EventStore:
         etype = str(payload.get("type") or "")
         node = str(payload.get("node") or "")
         ts = now_utc or time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime())
-        for _attempt in range(_RETRY_MAX):
+        for attempt in range(_RETRY_MAX):
             conn = self._conn()
             try:
                 conn.execute("BEGIN IMMEDIATE")
                 try:
                     row = conn.execute(
-                        "SELECT COALESCE(MAX(seq),0)+1 FROM commerce_events WHERE task_id=?", (task_id,)
-                    ).fetchone()
+                        "SELECT COALESCE(MAX(seq),0)+1 FROM commerce_events WHERE task_id=?",
+                        (task_id,)).fetchone()
                     seq = int(row[0])
                     conn.execute(
                         "INSERT INTO commerce_events(task_id, seq, etype, node, payload_json,"
                         " created_at_utc) VALUES(?,?,?,?,?,?)",
-                        (task_id, seq, etype, node, json.dumps(payload, ensure_ascii=False), ts),
-                    )
+                        (task_id, seq, etype, node,
+                          json.dumps(payload, ensure_ascii=False), ts))
                     conn.execute("COMMIT")
                     return seq
                 except sqlite3.IntegrityError:
@@ -87,9 +86,8 @@ class EventStore:
         conn = self._conn()
         try:
             rows = conn.execute(
-                "SELECT seq, payload_json FROM commerce_events WHERE task_id=? AND seq>? ORDER BY seq LIMIT ?",
-                (task_id, int(after_seq), int(limit)),
-            ).fetchall()
+                "SELECT seq, payload_json FROM commerce_events WHERE task_id=? AND seq>? "
+                "ORDER BY seq LIMIT ?", (task_id, int(after_seq), int(limit))).fetchall()
         finally:
             conn.close()
         out = []
@@ -102,9 +100,8 @@ class EventStore:
     def last_seq(self, task_id: str) -> int:
         conn = self._conn()
         try:
-            row = conn.execute(
-                "SELECT COALESCE(MAX(seq),0) FROM commerce_events WHERE task_id=?", (task_id,)
-            ).fetchone()
+            row = conn.execute("SELECT COALESCE(MAX(seq),0) FROM commerce_events "
+                                "WHERE task_id=?", (task_id,)).fetchone()
         finally:
             conn.close()
         return int(row[0])
@@ -112,7 +109,8 @@ class EventStore:
     def count(self, task_id: str) -> int:
         conn = self._conn()
         try:
-            row = conn.execute("SELECT COUNT(*) FROM commerce_events WHERE task_id=?", (task_id,)).fetchone()
+            row = conn.execute("SELECT COUNT(*) FROM commerce_events WHERE task_id=?",
+                                (task_id,)).fetchone()
         finally:
             conn.close()
         return int(row[0])

@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """M4-03 语料共享模块：固定规则抽样/清洗文本组合/manifest identity（纯函数，无 DB 依赖）。
 
 所有权：scripts/data_collection/m4_*（M4-03 执行者）。
@@ -7,7 +8,6 @@
   与 02 完全同源，防规则漂移）；文本复用 DS02 已脱敏 title/message，不重新脱敏。
 - selection/identity 全部确定性：sha256 排序 + 固定 seed，不依赖进程随机数/墙钟/字典序环境。
 """
-
 from __future__ import annotations
 
 import hashlib
@@ -22,21 +22,20 @@ REPO = Path(__file__).resolve().parents[2]
 
 SEED = "m4-corpus-seed-20261204"
 N_TARGET = 800
-N_MIN, N_MAX = 500, 1000  # 任务书硬区间
-P1_CELL_QUOTA = 25  # score_band × logistics 每格覆盖下限
-P2_STATE_QUOTA = 2  # 每州追加覆盖
-P3_CONTROL_TARGET = 80  # 无关对照（good ∧ on_time）目标
+N_MIN, N_MAX = 500, 1000          # 任务书硬区间
+P1_CELL_QUOTA = 25                # score_band × logistics 每格覆盖下限
+P2_STATE_QUOTA = 2                # 每州追加覆盖
+P3_CONTROL_TARGET = 80            # 无关对照（good ∧ on_time）目标
 SELECTION_RULE_ID = "m4-select-v1"
 
-SCORE_BANDS = ("bad", "mid", "good")  # 1-2 / 3 / 4-5
+SCORE_BANDS = ("bad", "mid", "good")       # 1-2 / 3 / 4-5
 LOGI_GROUPS = ("late", "on_time", "other")  # m13_eligible=1 且 late_group / 其他
 CONTROL_DEF = "good ∧ on_time（操作性代理，非语义分类）"
 
 SAN_COMBINE_SPEC = (
     "m4_corpus_v1: sanitized_text = DS02 masked title + '\\n' + DS02 masked message "
     "(仅非空字段按 title→message 顺序 join)；DS02 已脱敏文本原样复用，不二次脱敏、"
-    "不翻译、不做主题；空字段跳过"
-)
+    "不翻译、不做主题；空字段跳过")
 SANITIZED_VERSION = "m4san1_" + hashlib.sha256(SAN_COMBINE_SPEC.encode("utf-8")).hexdigest()[:24]
 
 REVIEW_KEY_RE = re.compile(r"^rk_[0-9a-f]{16}_[0-9]{6}$")
@@ -53,7 +52,8 @@ def sha256_file(p: Path) -> str:
 
 
 def canonical_json(obj) -> bytes:
-    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                      default=str).encode("utf-8")
 
 
 def content_sha256(obj) -> str:
@@ -62,7 +62,7 @@ def content_sha256(obj) -> str:
 
 def rank_of(seed: str, review_key: str) -> str:
     """确定性排序键：sha256(seed|review_key)；跨进程/语言稳定，不依赖 random。"""
-    return hashlib.sha256(f"{seed}|{review_key}".encode()).hexdigest()
+    return hashlib.sha256(f"{seed}|{review_key}".encode("utf-8")).hexdigest()
 
 
 # ------------------------------------------------------------------ 文本组合与 PII 残留检查
@@ -85,15 +85,12 @@ def combine_sanitized(title: str | None, message: str | None) -> str:
 def pii_scan(sanitized_text: str, rules) -> dict:
     """残留 PII 检查 + 掩码 token 计数（只处理 DS02 已脱敏文本；残留必须为 0 才可入库）。"""
     counts = {}
-    for name, rx in (
-        ("url", rules.RE_URL),
-        ("email", rules.RE_EMAIL),
-        ("cpf", rules.RE_CPF),
-        ("phone", rules.RE_PHONE),
-    ):
+    for name, rx in (("url", rules.RE_URL), ("email", rules.RE_EMAIL),
+                     ("cpf", rules.RE_CPF), ("phone", rules.RE_PHONE)):
         counts[f"residual_{name}"] = len(rx.findall(sanitized_text or ""))
     tokens = {}
-    for name, tok in (("url", "[url]"), ("email", "[email]"), ("cpf", "[cpf]"), ("phone", "[phone]")):
+    for name, tok in (("url", "[url]"), ("email", "[email]"),
+                      ("cpf", "[cpf]"), ("phone", "[phone]")):
         tokens[name] = (sanitized_text or "").count(tok)
     counts["mask_tokens"] = tokens
     return counts
@@ -123,21 +120,13 @@ def logistics_group_of(m13_eligible, late_group) -> str:
 
 
 def strata_of(cand: dict) -> dict:
-    return {
-        "score_band": score_band_of(cand.get("review_score")),
-        "logistics": logistics_group_of(cand.get("m13_eligible"), cand.get("late_group")),
-    }
+    return {"score_band": score_band_of(cand.get("review_score")),
+            "logistics": logistics_group_of(cand.get("m13_eligible"), cand.get("late_group"))}
 
 
-def select_sample(
-    pool: list[dict],
-    *,
-    n_target: int = N_TARGET,
-    seed: str = SEED,
-    p1_cell_quota: int = P1_CELL_QUOTA,
-    p2_state_quota: int = P2_STATE_QUOTA,
-    p3_control_target: int = P3_CONTROL_TARGET,
-) -> dict:
+def select_sample(pool: list[dict], *, n_target: int = N_TARGET, seed: str = SEED,
+                  p1_cell_quota: int = P1_CELL_QUOTA, p2_state_quota: int = P2_STATE_QUOTA,
+                  p3_control_target: int = P3_CONTROL_TARGET) -> dict:
     """确定性分层抽样。pool 元素至少含 review_key/review_score/m13_eligible/late_group/customer_state。
 
     阶段（全部按 rank 升序取）：
@@ -181,6 +170,7 @@ def select_sample(
                 cell_taken[cell] = cell_taken.get(cell, 0) + 1
                 phases["p1"] += 1
 
+    state_taken: dict[str, int] = {}
     states_sorted = sorted(state_pool)
     ranked_by_state: dict[str, list] = {}
     for c in ranked:
@@ -217,14 +207,11 @@ def select_sample(
             phases["p4"] += 1
 
     selected.sort()  # 规范顺序：review_key 字典序（与选择阶段解耦，重跑一致）
-    return {
-        "selected": selected,
-        "phases": phases,
-        "cells": {f"{k[0]}|{k[1]}": v for k, v in sorted(cells.items())},
-        "state_pool": dict(sorted(state_pool.items())),
-        "control_pool": len(controls_ranked),
-        "pool_size": len(pool),
-    }
+    return {"selected": selected, "phases": phases,
+            "cells": {f"{k[0]}|{k[1]}": v for k, v in sorted(cells.items())},
+            "state_pool": dict(sorted(state_pool.items())),
+            "control_pool": len(controls_ranked),
+            "pool_size": len(pool)}
 
 
 # ------------------------------------------------------------------ 交叉核对
@@ -259,22 +246,10 @@ def _norm_ts(v) -> str | None:
 # ------------------------------------------------------------------ manifest identity
 
 
-def build_identity(
-    *,
-    selection_rule_id: str,
-    seed: str,
-    n_target: int,
-    strata_def: dict,
-    phases_cfg: dict,
-    source9: dict,
-    ds02: dict,
-    d6: dict,
-    contracts: dict,
-    help_center_kb: dict,
-    sanitize: dict,
-    population: dict,
-    records: list[dict],
-) -> dict:
+def build_identity(*, selection_rule_id: str, seed: str, n_target: int, strata_def: dict,
+                   phases_cfg: dict, source9: dict, ds02: dict, d6: dict, contracts: dict,
+                   help_center_kb: dict, sanitize: dict, population: dict,
+                   records: list[dict]) -> dict:
     """内容寻址 identity：不含自身 hash/输出路径/当前 pointer/墙钟/报告/后生成 ID。"""
     return {
         "selection_rule_id": selection_rule_id,
@@ -289,7 +264,8 @@ def build_identity(
         "help_center_kb": dict(sorted(help_center_kb.items())),
         "sanitize": dict(sorted(sanitize.items())),
         "population": dict(sorted(population.items())),
-        "records": sorted((dict(sorted(r.items())) for r in records), key=lambda r: r["review_key"]),
+        "records": sorted((dict(sorted(r.items())) for r in records),
+                          key=lambda r: r["review_key"]),
     }
 
 
@@ -300,31 +276,17 @@ def identity_records_base(rec: dict) -> dict:
     hashes = rec.get("hashes") or {}
     text = rec.get("text") or {}
     out = {}
-    for k in ("review_key", "order_id", "source_ordinal", "review_id", "review_score", "is_representative_d04"):
+    for k in ("review_key", "order_id", "source_ordinal", "review_id", "review_score",
+              "is_representative_d04"):
         out[k] = rec.get(k)
-    for k in (
-        "raw_title_sha256",
-        "raw_message_sha256",
-        "pt_title_sha256",
-        "pt_message_sha256",
-        "sanitized_text_sha256",
-    ):
+    for k in ("raw_title_sha256", "raw_message_sha256", "pt_title_sha256",
+              "pt_message_sha256", "sanitized_text_sha256"):
         out[k] = hashes.get(k, rec.get(k))
     out["sanitized_version"] = text.get("sanitized_version", rec.get("sanitized_version"))
     return out
 
 
 EXCLUDE_IDENTITY_KEYS = (
-    "corpus_version",
-    "manifest_sha256",
-    "envelope",
-    "paths",
-    "pointer",
-    "generated_at",
-    "binding",
-    "doc_id",
-    "chunk_id",
-    "dataset_id",
-    "index_version",
-    "report",
+    "corpus_version", "manifest_sha256", "envelope", "paths", "pointer", "generated_at",
+    "binding", "doc_id", "chunk_id", "dataset_id", "index_version", "report",
 )

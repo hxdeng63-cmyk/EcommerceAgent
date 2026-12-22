@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """M4-01 独立 LLM 客户端（能力核验专用；不修改受保护的 agent/llm.py 与任何 provider 配置）。
 
 设计约束（M4-01 派发）：
@@ -11,7 +12,6 @@
   进程环境由派发 shell 提供；HANDOFF.md L17 记录 AxonHub 端点 https://axonhub.yijingcv.cn/v1。
   二者为「既有实际配置的文档化事实」，非本模块发明。
 """
-
 from __future__ import annotations
 
 import json
@@ -20,7 +20,7 @@ import socket
 import time
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 from urllib.parse import urlsplit
 
 import httpx
@@ -48,7 +48,8 @@ _SECRET_PATTERNS = (
 )
 
 # 敏感键赋值形态（password=xxx 等）：保留键名、仅掩码值
-_KEYVAL_PAT = re.compile(r"(?i)((?:password|passwd|pwd|secret|token|api[_-]?key|sessionid)\s*[=:]\s*)[^\"'\s,;}{]{8,}")
+_KEYVAL_PAT = re.compile(
+    r"(?i)((?:password|passwd|pwd|secret|token|api[_-]?key|sessionid)\s*[=:]\s*)[^\"'\s,;}{]{8,}")
 
 # 已知实际私密值内存注册表（主防线：精确值替换；前缀正则仅补防）
 _REGISTERED_SECRETS: list[str] = []
@@ -66,7 +67,7 @@ def registered_count() -> int:
     return len(_REGISTERED_SECRETS)
 
 
-def load_private_secrets_from_env(path: Path, keys: list | None = None) -> dict:
+def load_private_secrets_from_env(path: Path, keys: Optional[list] = None) -> dict:
     """从既有私有配置读 secret 值并注册到内存；返回 {类别(key名): 是否注册}（不含值）。
     keys=None 时只注册「秘密命名」键（PASSWORD/SECRET/TOKEN/API_KEY/CREDENTIAL/PRIVATE_KEY），
     HOST/PORT/USER/DATABASE/URL 等非秘密配置不入注册表（防误脱敏/误计数）。值不落盘不打印。"""
@@ -86,7 +87,8 @@ def load_private_secrets_from_env(path: Path, keys: list | None = None) -> dict:
     return loaded
 
 
-SECRET_NAMED_KEY_RE = re.compile(r"(?i)(password|passwd|secret|token|api[_-]?key|credential|private[_-]?key)")
+SECRET_NAMED_KEY_RE = re.compile(
+    r"(?i)(password|passwd|secret|token|api[_-]?key|credential|private[_-]?key)")
 
 # 非凭据限定词：含 TOKEN 但实为配置模式量/限额的键不入注册表（NB-06）
 NON_CREDENTIAL_KEY_RE = re.compile(r"(?i)(limit|mode|timeout|budget|count|max[_-]?tokens|interval)")
@@ -141,7 +143,7 @@ def parse_env_files(paths=ENV_FILES) -> dict:
     return cfg
 
 
-def mask_secrets(text: str, extra_values: list | None = None) -> str:
+def mask_secrets(text: str, extra_values: Optional[list] = None) -> str:
     """脱敏：已知实际私密值（内存注册）精确替换为主防线；prefix/Basic/Cookie/敏感键赋值形态为补防线。"""
     out = str(text)
     for v in list(_REGISTERED_SECRETS) + list(extra_values or []):
@@ -155,8 +157,7 @@ def mask_secrets(text: str, extra_values: list | None = None) -> str:
 
 SENSITIVE_KEY_RE = re.compile(
     r"(?i)(password|passwd|pwd|secret|token|api[_-]?key|authorization|cookie|credential"
-    r"|user_key|private[_-]?key|access[_-]?key|session)"
-)
+    r"|user_key|private[_-]?key|access[_-]?key|session)")
 
 
 def is_sensitive_key(key: str) -> bool:
@@ -201,7 +202,9 @@ def resolve_config() -> dict:
             "env files OPENAI_BASE_URL" if cfg.get("OPENAI_BASE_URL") else FALLBACK_BASE_URL_SOURCE
         ),
         "resolved_model": cfg.get("LLM_QWEN_MAX") or FALLBACK_MODEL,
-        "resolved_model_source": ("env files LLM_QWEN_MAX" if cfg.get("LLM_QWEN_MAX") else FALLBACK_MODEL_SOURCE),
+        "resolved_model_source": (
+            "env files LLM_QWEN_MAX" if cfg.get("LLM_QWEN_MAX") else FALLBACK_MODEL_SOURCE
+        ),
     }
 
 
@@ -228,15 +231,12 @@ def reachability_probe(base_url: str, timeout_s: float = 15.0) -> dict:
     try:
         with urllib.request.urlopen(req, timeout=timeout_s) as resp:
             out["urllib_default_proxy_path"] = {
-                "ok": True,
-                "http_status": resp.status,
+                "ok": True, "http_status": resp.status,
                 "latency_ms": int((time.monotonic() - t0) * 1000),
             }
     except Exception as e:  # noqa: BLE001
         out["urllib_default_proxy_path"] = {
-            "ok": False,
-            "error": mask_secrets(f"{type(e).__name__}: {e}"),
-            "url_path": "/models",
+            "ok": False, "error": mask_secrets(f"{type(e).__name__}: {e}"), "url_path": "/models",
         }
 
     # a3 urllib 强制直连（绕过一切代理）
@@ -246,15 +246,12 @@ def reachability_probe(base_url: str, timeout_s: float = 15.0) -> dict:
     try:
         with opener.open(req2, timeout=timeout_s) as resp:
             out["urllib_forced_direct"] = {
-                "ok": True,
-                "http_status": resp.status,
+                "ok": True, "http_status": resp.status,
                 "latency_ms": int((time.monotonic() - t0) * 1000),
             }
     except Exception as e:  # noqa: BLE001
         out["urllib_forced_direct"] = {
-            "ok": False,
-            "error": mask_secrets(f"{type(e).__name__}: {e}"),
-            "url_path": "/models",
+            "ok": False, "error": mask_secrets(f"{type(e).__name__}: {e}"), "url_path": "/models",
         }
 
     proxies = urllib.request.getproxies()
@@ -315,15 +312,13 @@ def chat_completion(
                     choice = (body.get("choices") or [{}])[0]
                     msg_obj = choice.get("message") or {}
                     record["ok"] = True
-                    attempt_rec.update(
-                        {
-                            "content": msg_obj.get("content"),
-                            "finish_reason": choice.get("finish_reason"),
-                            "usage": body.get("usage"),
-                            "model_returned": body.get("model"),
-                            "response_id_present": bool(body.get("id")),
-                        }
-                    )
+                    attempt_rec.update({
+                        "content": msg_obj.get("content"),
+                        "finish_reason": choice.get("finish_reason"),
+                        "usage": body.get("usage"),
+                        "model_returned": body.get("model"),
+                        "response_id_present": bool(body.get("id")),
+                    })
                     record["attempts"].append(attempt_rec)
                     record["content"] = msg_obj.get("content")
                     record["usage"] = body.get("usage")
@@ -338,18 +333,16 @@ def chat_completion(
                 attempt_rec["error"] = mask_secrets(msg_txt, secrets)[:300]
                 record["attempts"].append(attempt_rec)
             except Exception as e:  # noqa: BLE001
-                record["attempts"].append(
-                    {
-                        "attempt": attempt,
-                        "latency_ms": int((time.monotonic() - t0) * 1000),
-                        "error": sanitize_error(e, record["host"], "/chat/completions", secrets),
-                    }
-                )
+                record["attempts"].append({
+                    "attempt": attempt,
+                    "latency_ms": int((time.monotonic() - t0) * 1000),
+                    "error": sanitize_error(e, record["host"], "/chat/completions", secrets),
+                })
     record["ok"] = False
     return record
 
 
-def extract_json_object(text: str) -> dict | None:
+def extract_json_object(text: str) -> Optional[dict]:
     """从模型回复中提取首个 JSON 对象（与 D07 NL eval 的 {…} 截取同思路）。"""
     if not text:
         return None
@@ -357,6 +350,6 @@ def extract_json_object(text: str) -> dict | None:
     if m < 0 or j <= m:
         return None
     try:
-        return json.loads(text[m : j + 1])
+        return json.loads(text[m:j + 1])
     except ValueError:
         return None

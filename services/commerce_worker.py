@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """M5-05 commerce 业务 worker（所有权：services/commerce_worker.py，新文件）。
 
 技术选择（root 已授权方案；04 公开入口 run_commerce_graph 为同步 stream）：
@@ -10,11 +11,11 @@
 - 事件投影：04 实际执行路径事件 → 00 commerce_m5/task_event@1 类型枚举（API 流）；
   04 全量事件由 04 runner 落盘 events.json artifact（不受枚举限制，可下载审计）。
 """
-
 from __future__ import annotations
 
 import hashlib
 import sys
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -25,7 +26,8 @@ for p in (str(REPO / "services"), str(REPO)):
         sys.path.insert(0, p)
 
 from commerce_events import EventStore  # noqa: E402
-from commerce_tasks import TaskStore, now_utc  # noqa: E402
+from commerce_tasks import (TERMINAL_STATES, TaskStore,  # noqa: E402
+                             now_utc)
 
 # 04 事件 type → (00 node, 00 type)；未列出的 04 中间事件不入 API 流（留 artifact 审计）
 PROJECT_MAP = {
@@ -62,14 +64,13 @@ def project_event(ev04: dict, task_id: str) -> dict | None:
     if m is None:
         return None
     node00, type00 = m
-    out = {
-        "contract": "commerce_m5/task_event@1",
-        "event_id": str(ev04.get("event_id") or new_event_id(f"{task_id}:{ev04.get('type')}:{ev04.get('ts_utc')}")),
-        "task_id": task_id,
-        "ts_utc": str(ev04.get("ts_utc") or now_utc()),
-        "node": node00 if node00 is not None else str(ev04.get("node") or "lifecycle"),
-        "type": type00,
-    }
+    out = {"contract": "commerce_m5/task_event@1",
+            "event_id": str(ev04.get("event_id") or new_event_id(
+                f"{task_id}:{ev04.get('type')}:{ev04.get('ts_utc')}")),
+            "task_id": task_id,
+            "ts_utc": str(ev04.get("ts_utc") or now_utc()),
+            "node": node00 if node00 is not None else str(ev04.get("node") or "lifecycle"),
+            "type": type00}
     v = ev04.get("versions") or {}
     d6, cv, iv = v.get("d6_data_version"), v.get("corpus_version"), v.get("index_version")
     if all(isinstance(x, str) and x for x in (d6, cv, iv)):
@@ -80,17 +81,9 @@ def project_event(ev04: dict, task_id: str) -> dict | None:
 class CommerceWorker:
     """有界业务 worker 池（每任务一线程；checkpoint 连接在本线程生命周期内）。"""
 
-    def __init__(
-        self,
-        *,
-        task_store: TaskStore,
-        event_store: EventStore,
-        output_root: str | Path,
-        max_workers: int = 2,
-        runner=None,
-        drain_timeout_s: float = 15.0,
-        atomic=None,
-    ):
+    def __init__(self, *, task_store: TaskStore, event_store: EventStore,
+                 output_root: str | Path, max_workers: int = 2, runner=None,
+                 drain_timeout_s: float = 15.0, atomic=None):
         self.tasks = task_store
         self.events = event_store
         self.atomic = atomic  # ROOT-M5-05-TERMINAL-EVENT-ATOMIC：跨库原子事务层
@@ -103,12 +96,12 @@ class CommerceWorker:
 
     def start(self) -> None:
         if self._pool is None:
-            self._pool = ThreadPoolExecutor(max_workers=self.max_workers, thread_name_prefix="commerce-worker")
+            self._pool = ThreadPoolExecutor(max_workers=self.max_workers,
+                                             thread_name_prefix="commerce-worker")
 
     def shutdown(self, *, wait: bool = False) -> None:
         if self._pool is not None:
             from concurrent.futures import wait as _fut_wait
-
             futs = list(self._futs)
             self._pool.shutdown(wait=False, cancel_futures=not wait)
             if wait and futs:
@@ -118,22 +111,17 @@ class CommerceWorker:
 
     # ---- 提交（API 线程调用；task_created 事件在此原子发出） ----
     def submit_created(self, task_id: str, question_raw: str) -> int:
-        seq = self.atomic.submit_created(
-            task_id,
-            {
-                "contract": "commerce_m5/task_event@1",
-                "event_id": new_event_id(f"{task_id}:task_created:{now_utc()}:{uuid.uuid4().hex}"),
-                "task_id": task_id,
-                "ts_utc": now_utc(),
-                "node": "lifecycle",
-                "type": "task_created",
-            },
-        )
+        seq = self.atomic.submit_created(task_id, {
+            "contract": "commerce_m5/task_event@1",
+            "event_id": new_event_id(f"{task_id}:task_created:{now_utc()}:{uuid.uuid4().hex}"),
+            "task_id": task_id, "ts_utc": now_utc(), "node": "lifecycle",
+            "type": "task_created"})
         return seq
 
     def _pool_submit(self, task_id: str, question_raw: str) -> None:
         if self._pool is None:
-            self._pool = ThreadPoolExecutor(max_workers=self.max_workers, thread_name_prefix="commerce-worker")
+            self._pool = ThreadPoolExecutor(max_workers=self.max_workers,
+                                             thread_name_prefix="commerce-worker")
         fut = self._pool.submit(self._run_task, task_id, question_raw)
         self._futs.add(fut)
         fut.add_done_callback(self._futs.discard)
@@ -155,12 +143,11 @@ class CommerceWorker:
         task_dir = self.output_root / task_id
         ckpt_path = task_dir / "checkpoint.sqlite"
         conn = None
+        status = "failed"
         try:
             # SqliteSaver 连接：本 worker 线程生命周期内创建/关闭（不跨线程共享）
             import sqlite3 as _s3
-
             from langgraph.checkpoint.sqlite import SqliteSaver
-
             task_dir.mkdir(parents=True, exist_ok=True)
             conn = _s3.connect(str(ckpt_path), check_same_thread=False)
             saver = SqliteSaver(conn)
@@ -171,36 +158,25 @@ class CommerceWorker:
             def cancel_check() -> bool:
                 return self.tasks.is_cancel_requested(task_id)
 
-            res = self.runner(
-                question_raw,
-                task_id,
-                checkpointer=saver,
-                thread_id=task_id,
-                observer=observer,
-                cancel_check=cancel_check,
-                out_dir=task_dir,
-            )
-            str(res.get("status") or "failed")
+            res = self.runner(question_raw, task_id, checkpointer=saver,
+                               thread_id=task_id, observer=observer,
+                               cancel_check=cancel_check, out_dir=task_dir)
+            status = str(res.get("status") or "failed")
             self._finish(task_id, res, task_dir, ckpt_path, saver)
         except Exception as e:  # noqa: BLE001 — worker 意外异常：结构化失败（掩码；原子）
             from m4_llm_client import mask_secrets
-
             code = type(e).__name__
-            decision_ref = str(task_dir / "decision.json") if (task_dir / "decision.json").exists() else None
+            decision_ref = str(task_dir / "decision.json") \
+                if (task_dir / "decision.json").exists() else None
             self.atomic.finish_task(
-                task_id,
-                to_state="failed",
-                event={
-                    "contract": "commerce_m5/task_event@1",
-                    "event_id": new_event_id(f"{task_id}:task_failed:{now_utc()}:{uuid.uuid4().hex}"),
-                    "task_id": task_id,
-                    "ts_utc": now_utc(),
-                    "node": "lifecycle",
-                    "type": "task_failed",
-                },
+                task_id, to_state="failed",
+                event={"contract": "commerce_m5/task_event@1",
+                        "event_id": new_event_id(f"{task_id}:task_failed:{now_utc()}:"
+                                                  f"{uuid.uuid4().hex}"),
+                        "task_id": task_id, "ts_utc": now_utc(), "node": "lifecycle",
+                        "type": "task_failed"},
                 error={"code": code[:64], "message_masked": mask_secrets(str(e))[:300]},
-                result_ref=decision_ref,
-            )
+                result_ref=decision_ref)
         finally:
             if conn is not None:
                 conn.close()  # checkpoint 连接在 worker 生命周期内关闭（preflight F1 同流程）
@@ -213,35 +189,32 @@ class CommerceWorker:
         to_state = None
         if proj["type"] == "plan_ok":
             # chain 在 plan_ok 冻结（00 chain 规则：识别事件后不可再 null）
-            chain = (ev04.get("payload_summary") or {}).get("chain")
+            chain = ((ev04.get("payload_summary") or {}).get("chain"))
             if chain in ("monthly_ops", "logistics_bad_review"):
                 set_chain = chain
         elif proj["type"] == "plan_clarify":
             to_state = "awaiting_clarification"  # 事件+状态单事务原子
         self.atomic.append_event_and_progress(
-            task_id, proj, progress_node=proj["node"], set_chain=set_chain, to_state=to_state
-        )
+            task_id, proj, progress_node=proj["node"], set_chain=set_chain,
+            to_state=to_state)
 
-    def _finish(self, task_id: str, res: dict, task_dir: Path, ckpt_path: Path, saver) -> None:
+    def _finish(self, task_id: str, res: dict, task_dir: Path, ckpt_path: Path,
+                saver) -> None:
         import json as _json
-
         from commerce_contracts import plan_fingerprint
-
         decision = res.get("decision") or {}
         status = str(decision.get("status") or res.get("status") or "failed")
         target = TERMINAL_BY_DECISION.get(status, "failed")
         # checkpoint 关闭重开读回（真实 Graph 状态证据；连接关闭后独立重开）
         try:
             from agent.commerce.graph import reopen_checkpoint_state
-
             reopen = reopen_checkpoint_state(ckpt_path, task_id)
             (task_dir / "checkpoint_reopen.json").write_text(
-                _json.dumps(reopen, ensure_ascii=False, indent=1), encoding="utf-8"
-            )
+                _json.dumps(reopen, ensure_ascii=False, indent=1), encoding="utf-8")
         except Exception:  # noqa: BLE001 — 重开失败显式记录，不伪装可读
             (task_dir / "checkpoint_reopen.json").write_text(
-                _json.dumps({"reopen": "failed"}, ensure_ascii=False, indent=1), encoding="utf-8"
-            )
+                _json.dumps({"reopen": "failed"}, ensure_ascii=False, indent=1),
+                encoding="utf-8")
         plan = res.get("final_state") or {}
         plan_dict = (plan.get("plan") or {}) if isinstance(plan, dict) else {}
         fp = None
@@ -258,35 +231,29 @@ class CommerceWorker:
         error = None
         if target == "failed":
             err = decision.get("error") or decision.get("planner_error") or {}
-            code = str(err.get("code") or ("UNSUPPORTED_INTENT" if status == "unsupported" else "TASK_FAILED"))[:64]
-            msg = str(err.get("detail_masked") or err.get("message_masked") or f"decision_status={status}")[:300]
+            code = str(err.get("code") or ("UNSUPPORTED_INTENT" if status == "unsupported"
+                                            else "TASK_FAILED"))[:64]
+            msg = str(err.get("detail_masked") or err.get("message_masked")
+                       or f"decision_status={status}")[:300]
             error = {"code": code, "message_masked": msg}
         elif target == "awaiting_clarification":
-            cls_ = (plan_dict.get("clarifications")) or []
+            cls_ = ((plan_dict.get("clarifications")) or [])
             msg = str(cls_[0].get("message") if cls_ else "等待用户补充参数")[:300]
             error = {"code": "AWAITING_CLARIFICATION", "message_masked": msg}
-        terminal_event = {
-            "contract": "commerce_m5/task_event@1",
-            "event_id": new_event_id(f"{task_id}:{target}:{now_utc()}:{uuid.uuid4().hex}"),
-            "task_id": task_id,
-            "ts_utc": now_utc(),
-            "node": "lifecycle",
-            "type": "task_succeeded"
-            if target == "succeeded"
-            else ("task_failed" if target == "failed" else "task_cancelled"),
-        }
+        terminal_event = {"contract": "commerce_m5/task_event@1",
+                           "event_id": new_event_id(f"{task_id}:{target}:{now_utc()}:"
+                                                     f"{uuid.uuid4().hex}"),
+                           "task_id": task_id, "ts_utc": now_utc(), "node": "lifecycle",
+                           "type": "task_succeeded" if target == "succeeded"
+                           else ("task_failed" if target == "failed" else "task_cancelled")}
         if target == "cancelled" and self._has_cancel_event(task_id):
             terminal_event = None  # 04 观察者流已有 task_cancelled：仅状态迁移，不重复落事件
         ok, _seq = self.atomic.finish_task(
-            task_id,
-            to_state=target,
-            event=terminal_event,
-            error=error,
-            result_ref=result_ref,
-            chain=None,
-            plan_fingerprint=fp,
-            plan_ref=str(task_dir / "plan.json") if (task_dir / "plan.json").exists() else None,
-        )
+            task_id, to_state=target, event=terminal_event,
+            error=error, result_ref=result_ref,
+            chain=None, plan_fingerprint=fp,
+            plan_ref=str(task_dir / "plan.json")
+            if (task_dir / "plan.json").exists() else None)
         if not ok:
             cur = self.tasks.get(task_id)
             if cur is None or cur["state"] != target:
@@ -303,5 +270,4 @@ class CommerceWorker:
     def _default_runner(question_raw: str, task_id: str, **kw):
         """真实 04 公开入口（懒导入；app 启动不加载业务栈）。"""
         from agent.commerce.graph import run_commerce_graph
-
         return run_commerce_graph(question_raw, task_id, **kw)

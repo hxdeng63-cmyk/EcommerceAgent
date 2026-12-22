@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """U1-00 统一层核心契约（所有权：agent/unified/contract.py，A 新增；阶段：U1-00）。
 
 冻结内容（方案 §3.2/§3.3/§3.4 + U1_plan_review_adoption R2-N1/N2/N3/N4/N5）：
@@ -32,7 +33,6 @@ docs/implementation/runtime/u1_source_revisions/U1-00/technical_pre_review_turn1
 
 本文件为契约与纯函数；不 import 旧5dirty/main_agent、不做全局副作用、无网络/模型调用。
 """
-
 from __future__ import annotations
 
 import hashlib
@@ -42,6 +42,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Optional
 
 CONTRACT_ID = "commerce_u1/contract@1"
 
@@ -156,7 +157,8 @@ class CapabilityCallState:
     REJECTED_POLICY = "rejected_policy"
     MODEL_UNAVAILABLE = "model_unavailable"
     DEADLINE_EXCEEDED = "deadline_exceeded"
-    TERMINAL = (SUCCEEDED, FAILED, CANCELLED, REJECTED_BUDGET, REJECTED_POLICY, MODEL_UNAVAILABLE, DEADLINE_EXCEEDED)
+    TERMINAL = (SUCCEEDED, FAILED, CANCELLED, REJECTED_BUDGET, REJECTED_POLICY,
+                 MODEL_UNAVAILABLE, DEADLINE_EXCEEDED)
     TRANSITIONS = {
         SUBMITTED: (PENDING,),
         RUNNING: (SUBMITTED,),
@@ -207,8 +209,8 @@ def normalize_resolved_question(q: str | None) -> str:
 
 def conversation_dedup_key(namespace_db_path: str | Path, resolved_question: str | None) -> str:
     return hashlib.sha256(
-        (f"{Path(namespace_db_path).as_posix()}\x00{normalize_resolved_question(resolved_question)}").encode()
-    ).hexdigest()
+        (f"{Path(namespace_db_path).as_posix()}\x00"
+         f"{normalize_resolved_question(resolved_question)}").encode("utf-8")).hexdigest()
 
 
 # ---------------------------------------------------------------------------
@@ -225,14 +227,14 @@ class FilterPolicy:
 class FilterSource:
     filters: dict
     source: str  # "user_explicit" | "inherited"
-    source_turn_id: str | None = None
+    source_turn_id: Optional[str] = None
 
 
 @dataclass(frozen=True)
 class FilterResolution:
     explicit_filters: dict
     inherited_filters: dict
-    inherited_from_turn: str | None
+    inherited_from_turn: Optional[str]
     conflicts: tuple
     dropped_unsupported: tuple
     requires_clarification: bool
@@ -250,9 +252,9 @@ class FilterResolution:
         }
 
 
-def resolve_filters(
-    explicit: dict, inherited: dict, inherited_from_turn: str | None, supported_keys: tuple = FilterPolicy.OVERRIDE_KEYS
-) -> FilterResolution:
+def resolve_filters(explicit: dict, inherited: dict,
+                    inherited_from_turn: str | None,
+                    supported_keys: tuple = FilterPolicy.OVERRIDE_KEYS) -> FilterResolution:
     """scope 覆盖规则纯函数：
     - 显式键覆盖同名继承键（OVERRIDE_KEYS 内逐键替换，显式胜出并留痕）；
     - 显式与继承同键不同值且键不在 OVERRIDE_KEYS → 冲突 → 澄清；
@@ -294,15 +296,17 @@ def resolve_filters(
 class Conversation:
     conversation_id: str
     created_at_utc: str
-    tasks_db_path: str  # namespace 锚（构造期确定，不变）
+    tasks_db_path: str          # namespace 锚（构造期确定，不变）
     events_db_path: str
-    status: str = "active"  # active | archived
+    status: str = "active"      # active | archived
 
     def __post_init__(self) -> None:
         validate_conversation_id(self.conversation_id)
-        if Path(self.tasks_db_path).parent.name != SYSTEM_DIR or Path(self.events_db_path).parent.name != SYSTEM_DIR:
+        if Path(self.tasks_db_path).parent.name != SYSTEM_DIR \
+                or Path(self.events_db_path).parent.name != SYSTEM_DIR:
             raise ValueError("conversation store 必须位于 _system 目录且成对绑定")
-        if Path(self.tasks_db_path).name != TASKS_DB_NAME or Path(self.events_db_path).name != EVENTS_DB_NAME:
+        if Path(self.tasks_db_path).name != TASKS_DB_NAME \
+                or Path(self.events_db_path).name != EVENTS_DB_NAME:
             raise ValueError("store 文件名固定（commerce_tasks.sqlite / commerce_events.sqlite）")
 
 
@@ -311,26 +315,22 @@ class Turn:
     turn_id: str
     conversation_id: str
     seq: int
-    user_utterance: str  # 原话（父层保存，不传给旧 Graph）
-    resolved_question: str = ""  # 补齐后作为旧 Graph question_raw
+    user_utterance: str                 # 原话（父层保存，不传给旧 Graph）
+    resolved_question: str = ""         # 补齐后作为旧 Graph question_raw
     explicit_filters: dict = field(default_factory=dict)
     inherited_filters: dict = field(default_factory=dict)
-    inherited_filters_source_turn: str | None = None
+    inherited_filters_source_turn: Optional[str] = None
     pending_clarification: tuple = ()
-    verified_result_refs: tuple = ()  # FactRef.as_dict 列表
+    verified_result_refs: tuple = ()    # FactRef.as_dict 列表
     state: str = TurnState.OPEN
     deadline_s: float = 180.0  # == TURN_DEADLINE_S（定义于本文件后段；探针机械核验相等）
 
     def __post_init__(self) -> None:
         validate_id("turn_id", self.turn_id)
         validate_conversation_id(self.conversation_id)
-        if self.state not in (
-            TurnState.OPEN,
-            TurnState.RESOLVED,
-            TurnState.CLARIFICATION_PENDING,
-            TurnState.DEADLINE_CUTOFF,
-            TurnState.FAILED,
-        ):
+        if self.state not in (TurnState.OPEN, TurnState.RESOLVED,
+                               TurnState.CLARIFICATION_PENDING, TurnState.DEADLINE_CUTOFF,
+                               TurnState.FAILED):
             raise ValueError(f"illegal turn state: {self.state}")
 
 
@@ -341,10 +341,10 @@ class CapabilityCall:
     conversation_id: str
     capability: str
     parent_task_id: str
-    child_task_id: str | None = None
+    child_task_id: Optional[str] = None
     state: str = CapabilityCallState.PENDING
-    error_code: str | None = None
-    budget_charges: tuple = ()  # TurnBudget 台账引用（预扣记录）
+    error_code: Optional[str] = None
+    budget_charges: tuple = ()          # TurnBudget 台账引用（预扣记录）
 
     def __post_init__(self) -> None:
         validate_id("capability_call_id", self.capability_call_id)
@@ -355,11 +355,9 @@ class CapabilityCall:
             validate_id("child_task_id", self.child_task_id)
         if self.capability not in AgentCapability.ALL:
             raise ValueError(f"unknown capability: {self.capability}")
-        known = {
-            getattr(CapabilityCallState, a)
-            for a in dir(CapabilityCallState)
-            if a.isupper() and not a.startswith("TERMINAL") and not a.startswith("TRANSITIONS")
-        }
+        known = {getattr(CapabilityCallState, a) for a in dir(CapabilityCallState)
+                 if a.isupper() and not a.startswith("TERMINAL")
+                 and not a.startswith("TRANSITIONS")}
         if self.state not in known:
             raise ValueError(f"illegal capability call state: {self.state}")
 
@@ -367,7 +365,6 @@ class CapabilityCall:
 @dataclass(frozen=True)
 class FactRef:
     """数字事实引用（方案 §3.3）：值必须绑定真实 child 报告，非“答案里出现过”。"""
-
     metric_id: str
     filters: dict
     period: str
@@ -385,27 +382,20 @@ class FactRef:
             raise ValueError("FactRef 字段不完整（metric_id/period/unit/source_field 必填）")
 
     def as_dict(self) -> dict:
-        return {
-            "metric_id": self.metric_id,
-            "filters": dict(self.filters),
-            "period": self.period,
-            "unit": self.unit,
-            "value": self.value,
-            "source_field": self.source_field,
-            "child_task_id": self.child_task_id,
-            "report_sha256": self.report_sha256,
-        }
+        return {"metric_id": self.metric_id, "filters": dict(self.filters),
+                 "period": self.period, "unit": self.unit, "value": self.value,
+                 "source_field": self.source_field, "child_task_id": self.child_task_id,
+                 "report_sha256": self.report_sha256}
 
 
 @dataclass(frozen=True)
 class ResponseEnvelope:
     """统一回复：核心数字区（绑定已验证 child Report）与背景区分离；部分失败显式可见。"""
-
     turn_id: str
     conversation_id: str
-    core_fact_refs: tuple = ()  # FactRef.as_dict 列表（核心数字，不改数）
-    background_refs: tuple = ()  # {title,url|doc_id,version/effective_time,fetched_at}
-    partial_failures: tuple = ()  # {capability, error_code, detail_masked}
+    core_fact_refs: tuple = ()           # FactRef.as_dict 列表（核心数字，不改数）
+    background_refs: tuple = ()          # {title,url|doc_id,version/effective_time,fetched_at}
+    partial_failures: tuple = ()         # {capability, error_code, detail_masked}
     clarifications: tuple = ()
     state: str = TurnState.RESOLVED
 
@@ -418,20 +408,15 @@ class ResponseEnvelope:
         return bool(self.partial_failures)
 
     def as_dict(self) -> dict:
-        return {
-            "turn_id": self.turn_id,
-            "conversation_id": self.conversation_id,
-            "core_fact_refs": list(self.core_fact_refs),
-            "background_refs": list(self.background_refs),
-            "partial_failures": list(self.partial_failures),
-            "clarifications": list(self.clarifications),
-            "state": self.state,
-        }
+        return {"turn_id": self.turn_id, "conversation_id": self.conversation_id,
+                 "core_fact_refs": list(self.core_fact_refs),
+                 "background_refs": list(self.background_refs),
+                 "partial_failures": list(self.partial_failures),
+                 "clarifications": list(self.clarifications), "state": self.state}
 
 
 class EventType:
     """统一事件枚举：M5 task_event@1 投影事件（原样沿用）+ U1 编排事件。"""
-
     # M5 投影（commerce_worker.PROJECT_MAP 同名沿用）
     TASK_CREATED = "task_created"
     PLAN_OK = "plan_ok"
@@ -466,7 +451,7 @@ class EventEnvelope:
     turn_id: str
     type: str
     ts_utc: str
-    task_id: str | None = None
+    task_id: Optional[str] = None
     data: dict = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -496,27 +481,25 @@ CHAT_BUDGET_BY_ROLE = {
     "supervisor": 4,
     AgentCapability.BUSINESS_KNOWLEDGE: 2,
     AgentCapability.WEB_RESEARCH: 2,
-    AgentCapability.COMMERCE_ANALYSIS: 2,  # 每 Commerce 子任务（分桶键含真实 child_task_id）
+    AgentCapability.COMMERCE_ANALYSIS: 2,   # 每 Commerce 子任务（分桶键含真实 child_task_id）
 }
-COMMERCE_CHILDREN_PER_TURN = 2  # 每 turn 最多两个已登记 Commerce 子任务
+COMMERCE_CHILDREN_PER_TURN = 2              # 每 turn 最多两个已登记 Commerce 子任务
 
 
 class BudgetExhausted(Exception):
     """预算阻止（发起前拒绝；与真实 MODEL_UNAVAILABLE 严格区分）。"""
-
     code = "BUDGET_EXHAUSTED"
 
 
 class PolicyViolation(Exception):
     """策略拒绝（越权工具/GP 目标等；执行开始前拦截）。"""
-
     code = "POLICY_REJECTED"
 
 
 @dataclass(frozen=True)
 class _Charge:
-    kind: str  # "chat" | "tool" | "capability_submit"
-    key: str  # role / tool name / capability
+    kind: str          # "chat" | "tool" | "capability_submit"
+    key: str           # role / tool name / capability
     charged: int
     remaining: int
     ts_utc: str
@@ -541,38 +524,35 @@ class TurnBudget:
       U1-02 生产接线必须复用本实现，禁止另建平行第二套预算/截止实现。
     """
 
-    _registry: dict[str, TurnBudget] = {}
+    _registry: dict[str, "TurnBudget"] = {}
     _registry_lock = threading.Lock()
 
-    def __init__(
-        self,
-        turn_id: str,
-        *,
-        chat_total: int = CHAT_REQUEST_BUDGET_PER_TURN,
-        tool_total: int = TOOL_CALL_BUDGET_PER_TURN,
-        capability_submit: dict | None = None,
-        chat_role_buckets: dict | None = None,
-    ):
+    def __init__(self, turn_id: str, *, chat_total: int = CHAT_REQUEST_BUDGET_PER_TURN,
+                 tool_total: int = TOOL_CALL_BUDGET_PER_TURN,
+                 capability_submit: dict | None = None,
+                 chat_role_buckets: dict | None = None):
         validate_id("turn_id", turn_id)
         self.turn_id = turn_id
         self._lock = threading.RLock()
         self._chat_remaining = int(chat_total)
         self._tool_remaining = int(tool_total)
-        self._cap_remaining = {k: int(v) for k, v in (capability_submit or CAPABILITY_SUBMIT_BUDGET_PER_TURN).items()}
-        self._chat_role_limits = {k: int(v) for k, v in (chat_role_buckets or CHAT_BUDGET_BY_ROLE).items()}
+        self._cap_remaining = {k: int(v) for k, v in
+                                (capability_submit or CAPABILITY_SUBMIT_BUDGET_PER_TURN).items()}
+        self._chat_role_limits = {k: int(v) for k, v in
+                                   (chat_role_buckets or CHAT_BUDGET_BY_ROLE).items()}
         self._chat_role_used: dict[str, int] = {}
         self._commerce_children: set[str] = set()
         self.ledger: list[_Charge] = []
 
     # ---- 进程内注册（跨线程取同一 turn 的同一对象） ----
     @classmethod
-    def register(cls, budget: TurnBudget) -> TurnBudget:
+    def register(cls, budget: "TurnBudget") -> "TurnBudget":
         with cls._registry_lock:
             cls._registry[budget.turn_id] = budget
         return budget
 
     @classmethod
-    def for_turn(cls, turn_id: str) -> TurnBudget:
+    def for_turn(cls, turn_id: str) -> "TurnBudget":
         with cls._registry_lock:
             b = cls._registry.get(turn_id)
         if b is None:
@@ -602,11 +582,11 @@ class TurnBudget:
             if len(self._commerce_children) >= COMMERCE_CHILDREN_PER_TURN:
                 raise BudgetExhausted(
                     f"commerce child limit: max={COMMERCE_CHILDREN_PER_TURN} "
-                    f"registered={sorted(self._commerce_children)}"
-                )
+                    f"registered={sorted(self._commerce_children)}")
             self._commerce_children.add(child_task_id)
 
-    def charge_chat(self, key: str, *, child_task_id: str | None = None, n: int = 1) -> int:
+    def charge_chat(self, key: str, *, child_task_id: str | None = None,
+                     n: int = 1) -> int:
         """角色分桶 + 全 turn 总额双层预算：同一锁内原子检查后扣账（HTTP 发起前）。
 
         拒绝路径（全部零副作用）：
@@ -617,14 +597,15 @@ class TurnBudget:
         """
         with self._lock:
             if not isinstance(key, str) or key not in self._chat_role_limits:
-                raise ValueError(
-                    f"unknown chat role: {str(key)[:40]!r}（拒绝创建未知桶；合法角色={sorted(self._chat_role_limits)}）"
-                )
+                raise ValueError(f"unknown chat role: {str(key)[:40]!r}"
+                                  "（拒绝创建未知桶；合法角色="
+                                  f"{sorted(self._chat_role_limits)}）")
             limit = self._chat_role_limits[key]
             bucket = key
             if key == AgentCapability.COMMERCE_ANALYSIS:
                 if child_task_id is None:
-                    raise ValueError("commerce_analysis chat 必须携带真实 child_task_id（缺失即拒绝，不创建无限桶）")
+                    raise ValueError("commerce_analysis chat 必须携带真实 child_task_id"
+                                      "（缺失即拒绝，不创建无限桶）")
                 validate_id("child_task_id", child_task_id)
                 bucket = f"commerce_analysis:{child_task_id}"
             # ① 先查分桶（拒绝不改变任何余额/计数）
@@ -632,18 +613,18 @@ class TurnBudget:
             if used + n > limit:
                 raise BudgetExhausted(
                     f"role bucket exhausted: {bucket} need={n} used={used} limit={limit}"
-                    f" global_remaining={self._chat_remaining}"
-                )
+                    f" global_remaining={self._chat_remaining}")
             # ② 再查全 turn 总额
             if n > self._chat_remaining:
-                raise BudgetExhausted(f"chat budget exhausted: need={n} remaining={self._chat_remaining}")
+                raise BudgetExhausted(
+                    f"chat budget exhausted: need={n} remaining={self._chat_remaining}")
             # ③ Commerce 子任务登记（≤2；通过全部检查后才登记，拒绝零副作用）
-            if key == AgentCapability.COMMERCE_ANALYSIS and child_task_id not in self._commerce_children:
+            if key == AgentCapability.COMMERCE_ANALYSIS \
+                    and child_task_id not in self._commerce_children:
                 if len(self._commerce_children) >= COMMERCE_CHILDREN_PER_TURN:
                     raise BudgetExhausted(
                         f"commerce child limit: max={COMMERCE_CHILDREN_PER_TURN} "
-                        f"registered={sorted(self._commerce_children)}"
-                    )
+                        f"registered={sorted(self._commerce_children)}")
                 self._commerce_children.add(child_task_id)
             # ④ 扣账（分桶 + 总额）+ 台账
             self._chat_remaining -= n
@@ -663,17 +644,15 @@ class TurnBudget:
                 validate_id("child_task_id", child_task_id)
                 bucket = f"commerce_analysis:{child_task_id}"
             used = self._chat_role_used.get(bucket, 0)
-            return {
-                "bucket": bucket,
-                "used": used,
-                "limit": self._chat_role_limits[key],
-                "global_remaining": self._chat_remaining,
-            }
+            return {"bucket": bucket, "used": used,
+                     "limit": self._chat_role_limits[key],
+                     "global_remaining": self._chat_remaining}
 
     def charge_tool_call(self, key: str, n: int = 1) -> int:
         with self._lock:
             if n > self._tool_remaining:
-                raise BudgetExhausted(f"tool budget exhausted: need={n} remaining={self._tool_remaining}")
+                raise BudgetExhausted(
+                    f"tool budget exhausted: need={n} remaining={self._tool_remaining}")
             self._tool_remaining -= n
             self._record("tool", key, n, self._tool_remaining)
             return self._tool_remaining
@@ -684,23 +663,23 @@ class TurnBudget:
             if rem is None:
                 raise ValueError(f"unknown capability: {capability}")
             if n > rem:
-                raise BudgetExhausted(f"capability submit budget exhausted: {capability} need={n} remaining={rem}")
+                raise BudgetExhausted(
+                    f"capability submit budget exhausted: {capability} "
+                    f"need={n} remaining={rem}")
             self._cap_remaining[capability] = rem - n
             self._record("capability_submit", capability, n, rem - n)
             return rem - n
 
     def snapshot(self) -> dict:
         with self._lock:
-            return {
-                "turn_id": self.turn_id,
-                "chat_remaining": self._chat_remaining,
-                "tool_remaining": self._tool_remaining,
-                "capability_remaining": dict(self._cap_remaining),
-                "chat_role_limits": dict(self._chat_role_limits),
-                "chat_role_used": dict(self._chat_role_used),
-                "commerce_children": sorted(self._commerce_children),
-                "charges": len(self.ledger),
-            }
+            return {"turn_id": self.turn_id,
+                     "chat_remaining": self._chat_remaining,
+                     "tool_remaining": self._tool_remaining,
+                     "capability_remaining": dict(self._cap_remaining),
+                     "chat_role_limits": dict(self._chat_role_limits),
+                     "chat_role_used": dict(self._chat_role_used),
+                     "commerce_children": sorted(self._commerce_children),
+                     "charges": len(self.ledger)}
 
 
 # ---------------------------------------------------------------------------
@@ -746,11 +725,13 @@ class TurnFifoRule:
       U1-03 验证：真实澄清答复续接（本阶段仅契约+fixture 边界）。
     """
 
-    ACTIVE_EXECUTION_STATES = (TaskState.QUEUED, TaskState.RUNNING, TaskState.AWAITING_CLARIFICATION)
+    ACTIVE_EXECUTION_STATES = (TaskState.QUEUED, TaskState.RUNNING,
+                                TaskState.AWAITING_CLARIFICATION)
 
     @staticmethod
     def is_execution_active(task_state: str, runner_exited: bool) -> bool:
-        return (not runner_exited) and task_state in TurnFifoRule.ACTIVE_EXECUTION_STATES
+        return (not runner_exited) and \
+            task_state in TurnFifoRule.ACTIVE_EXECUTION_STATES
 
     @staticmethod
     def may_admit_next_reply(task_state: str, runner_exited: bool) -> bool:
@@ -759,8 +740,8 @@ class TurnFifoRule:
 
 
 class ErrorCode:
-    MODEL_UNAVAILABLE = "MODEL_UNAVAILABLE"  # 真实模型/传输失败（保留原因，不重标成功）
-    BUDGET_EXHAUSTED = "BUDGET_EXHAUSTED"  # 发起前被预算阻止
+    MODEL_UNAVAILABLE = "MODEL_UNAVAILABLE"     # 真实模型/传输失败（保留原因，不重标成功）
+    BUDGET_EXHAUSTED = "BUDGET_EXHAUSTED"       # 发起前被预算阻止
     POLICY_REJECTED = "POLICY_REJECTED"
     DEADLINE_EXCEEDED = "DEADLINE_EXCEEDED"
     MODEL_DRAFT_INVALID = "MODEL_DRAFT_INVALID"
@@ -770,4 +751,4 @@ class ErrorCode:
 # ---------------------------------------------------------------------------
 # 单进程启动形态与端口绑定占位（实查结果落 docs/implementation/U1-00/selected_binding.json）
 # ---------------------------------------------------------------------------
-STARTUP_FORM = "single_process_single_worker"  # 多进程部署须先改存储层租约（方案 §3.2）
+STARTUP_FORM = "single_process_single_worker"   # 多进程部署须先改存储层租约（方案 §3.2）

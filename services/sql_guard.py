@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """D07 SQL Guard：受控只读 SQL 静态校验（sqlglot 30.37.0，read="doris"）。
 
 安全模型（LIMIT 不充当只读保护）：
@@ -16,7 +17,6 @@
 版本纪律：sqlglot==30.37.0（requirements-d07.lock.txt）；本模块在 import 时校验安装版本，
 不符即拒绝执行（解析器行为随 MINOR 版本破坏性变化，静态调研结论不跨版本复用）。
 """
-
 from __future__ import annotations
 
 import importlib
@@ -29,65 +29,24 @@ APP_DB = "commerce_dw"
 # D07 批准端点：5 个当前发布态稳定 ADS/DWS 视图 + 本阶段自有只读投影
 # ads_v_category_monthly_d07（delivered 口径 M11；root 授权唯一新增对象；
 # 旧 ads_v_category_ranking=全期×全状态，仅独立诊断，不冒充 M11）
-APPROVED_VIEWS = frozenset(
-    {
-        "dws_sales_monthly",
-        "dws_logistics_monthly",
-        "v_order_logistics",
-        "ads_v_category_ranking",
-        "ads_v_sales_overview",
-        "ads_v_category_monthly_d07",
-    }
-)
+APPROVED_VIEWS = frozenset({
+    "dws_sales_monthly", "dws_logistics_monthly", "v_order_logistics",
+    "ads_v_category_ranking", "ads_v_sales_overview",
+    "ads_v_category_monthly_d07",
+})
 DIAGNOSTIC_ONLY_VIEWS = frozenset({"ads_v_category_ranking"})  # 不得映射为 M11
 
 # 显式拒绝的 AST 节点类型（本机 30.37.0 实测覆盖：SHOW=Show、DESCRIBE=Describe、
 # USE=Use、SET=Set、KILL=Kill、GRANT/CALL=Command 回退；LATERAL=Laterally 包装 UDTF）
-_REJECT_NODE_NAMES = frozenset(
-    {
-        "Insert",
-        "Update",
-        "Delete",
-        "Merge",
-        "TruncateTable",
-        "Drop",
-        "Create",
-        "Alter",
-        "AlterTable",
-        "RenameTable",
-        "Grant",
-        "Revoke",
-        "Command",
-        "Show",
-        "Describe",
-        "Use",
-        "Set",
-        "Kill",
-        "Analyze",
-        "Cache",
-        "Uncache",
-        "LoadData",
-        "Export",
-        "Into",
-        "Transaction",
-        "Commit",
-        "Rollback",
-        "Checkpoint",
-        "Vacuum",
-        "Attach",
-        "Detach",
-        "Pragma",
-        "Placeholder",
-        "Parameter",
-        "SessionParameter",
-        "Catalog",
-        "Schema",
-        "Values",
-        "TableFunction",
-        "Anonymous",  # Anonymous = 未建模调用（含表函数回退形态）
-        "Lateral",  # LATERAL Join 载体（其内 UDTF 由 exp.UDTF 继承检测覆盖）
-    }
-)
+_REJECT_NODE_NAMES = frozenset({
+    "Insert", "Update", "Delete", "Merge", "TruncateTable", "Drop", "Create", "Alter",
+    "AlterTable", "RenameTable", "Grant", "Revoke", "Command", "Show", "Describe", "Use",
+    "Set", "Kill", "Analyze", "Cache", "Uncache", "LoadData", "Export", "Into",
+    "Transaction", "Commit", "Rollback", "Checkpoint", "Vacuum", "Attach", "Detach",
+    "Pragma", "Placeholder", "Parameter", "SessionParameter", "Catalog", "Schema",
+    "Values", "TableFunction", "Anonymous",  # Anonymous = 未建模调用（含表函数回退形态）
+    "Lateral",  # LATERAL Join 载体（其内 UDTF 由 exp.UDTF 继承检测覆盖）
+})
 
 
 def _check_version() -> None:
@@ -96,8 +55,7 @@ def _check_version() -> None:
         raise SqlGuardError(
             "SQLGUOT_VERSION_MISMATCH",
             f"installed={getattr(mod, '__version__', None)!r} pinned={PINNED_SQLGLOT_VERSION!r}"
-            "（requirements-d07.lock.txt；解析器 MINOR 版本为破坏性变更，禁止未固定版本下放行）",
-        )
+            "（requirements-d07.lock.txt；解析器 MINOR 版本为破坏性变更，禁止未固定版本下放行）")
 
 
 class SqlGuardError(Exception):
@@ -151,10 +109,9 @@ def validate_sql(sql: str, *, allowed_views=APPROVED_VIEWS, app_db=APP_DB) -> Gu
     while isinstance(root, exp.Subquery) or isinstance(root, exp.Paren):
         root = root.this
     if not isinstance(root, (exp.Select, exp.Union)):
-        raise SqlGuardError(
-            "TOP_LEVEL_NOT_READONLY",
-            f"root={type(root).__name__}（仅 SELECT/UNION；Show/Describe/Use/Set/Kill/Command/DDL/DML 一律拒绝）",
-        )
+        raise SqlGuardError("TOP_LEVEL_NOT_READONLY",
+                            f"root={type(root).__name__}（仅 SELECT/UNION；"
+                            "Show/Describe/Use/Set/Kill/Command/DDL/DML 一律拒绝）")
 
     # 显式拒绝节点全树扫描（含 CTE/子查询/UNION 分支内部）+ 建模 UDTF 继承检测
     # （NB01：UNNEST/EXPLODE/FLATTEN 等被 sqlglot 建模为 exp.UDTF 子类——30.37.0 实测
@@ -209,10 +166,12 @@ def validate_sql(sql: str, *, allowed_views=APPROVED_VIEWS, app_db=APP_DB) -> Gu
                 seen_physical.add(key)
                 if db != app_db:
                     raise SqlGuardError(
-                        "NON_WHITELIST_DB", f"{key}（仅允许 {app_db}.<批准视图>；候选物理库/系统库/主库基表拒绝）"
-                    )
+                        "NON_WHITELIST_DB",
+                        f"{key}（仅允许 {app_db}.<批准视图>；候选物理库/系统库/主库基表拒绝）")
                 if tname not in allowed_views:
-                    raise SqlGuardError("NON_WHITELIST_OBJECT", f"{key}（批准视图集={sorted(allowed_views)}）")
+                    raise SqlGuardError(
+                        "NON_WHITELIST_OBJECT",
+                        f"{key}（批准视图集={sorted(allowed_views)}）")
                 if re.fullmatch(r"[a-z_][a-z0-9_]*", tname or "") is None:
                     raise SqlGuardError("IDENTIFIER_SHAPE", key)
                 referenced_views.append(key)
@@ -235,15 +194,12 @@ def validate_sql(sql: str, *, allowed_views=APPROVED_VIEWS, app_db=APP_DB) -> Gu
     limit = root.args.get("limit") or stmt.args.get("limit")
     # 受控只读约束：语句必须至少引用一个批准视图（零来源语句——如无对象 UNNEST——一律拒绝）
     if not referenced_views:
-        raise SqlGuardError("NO_APPROVED_REFERENCE", "语句未引用任何批准视图（零来源构造拒绝；表函数/常量查询不放行）")
-    return GuardResult(
-        ok=True,
-        reason_codes=[],
-        statement_type=type(root).__name__,
-        referenced_views=sorted(set(referenced_views)),
-        cte_names=cte_names,
-        has_limit=limit is not None,
-    )
+        raise SqlGuardError("NO_APPROVED_REFERENCE",
+                            "语句未引用任何批准视图（零来源构造拒绝；表函数/常量查询不放行）")
+    return GuardResult(ok=True, reason_codes=[],
+                       statement_type=type(root).__name__,
+                       referenced_views=sorted(set(referenced_views)),
+                       cte_names=cte_names, has_limit=limit is not None)
 
 
 def require_readonly_select(sql: str, **kw) -> GuardResult:
@@ -256,7 +212,6 @@ def require_readonly_select(sql: str, **kw) -> GuardResult:
 
 if __name__ == "__main__":
     import sys
-
     _check_version()
     q = sys.argv[1] if len(sys.argv) > 1 else ""
     try:

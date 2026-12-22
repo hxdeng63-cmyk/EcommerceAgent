@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """MC-07D 统一指标投影（所有权：services/unified_metric_projection.py；新文件，不改旧 FactRef/guard）。
 
 把 metric_surface_v1 报告中的**每个数字**投影为旧类 unified_fact_guard.FactRef 的真实对象
@@ -9,7 +10,6 @@
 - 数值按后端原精度字符串；period=月行归一 YYYY-MM 或标量窗口 window[start,end)；filters=group/window/params；
 - category 携带行身份（M11 category / M18 payment_type / M19 theme），display=raw（比值非百分数）。
 """
-
 from __future__ import annotations
 
 import sys
@@ -59,36 +59,16 @@ def effective_filters(surface: dict) -> dict:
     return out
 
 
-NUMERATOR_FIELDS = ("numerator", "numerator_amount")  # core8/M19 行= numerator；engine M18 share 行= numerator_amount
+NUMERATOR_FIELDS = ("numerator", "numerator_amount")   # core8/M19 行= numerator；engine M18 share 行= numerator_amount
 DENOMINATOR_FIELDS = ("denominator", "denominator_amount")
 
 
-def _fact(
-    surface: dict,
-    report_sha: str,
-    report_path: str,
-    *,
-    source_field: str,
-    value,
-    component: str,
-    period: str,
-    category: str,
-) -> FactRef:
-    return FactRef(
-        metric_id=surface["metric_id"],
-        value=display_value(value),
-        unit=surface["unit"],
-        period=period,
-        filters=effective_filters(surface),
-        source_field=source_field,
-        child_task_id=str(surface["task_id"]),
-        report_sha=report_sha,
-        report_path=str(report_path),
-        display="raw",
-        category=category,
-        claim_type="data_fact",
-        component=component,
-    )
+def _fact(surface: dict, report_sha: str, report_path: str, *, source_field: str, value, component: str,
+          period: str, category: str) -> FactRef:
+    return FactRef(metric_id=surface["metric_id"], value=display_value(value), unit=surface["unit"],
+                   period=period, filters=effective_filters(surface), source_field=source_field,
+                   child_task_id=str(surface["task_id"]), report_sha=report_sha, report_path=str(report_path),
+                   display="raw", category=category, claim_type="data_fact", component=component)
 
 
 def project_metric_facts_dict(rep: dict, *, report_sha: str, report_path: str | Path = "") -> list[FactRef]:
@@ -103,50 +83,20 @@ def project_metric_facts_dict(rep: dict, *, report_sha: str, report_path: str | 
         period, cat = row_period(row, surface), row_identity(row)
         for vfield in ("value", "ratio"):  # core8/engine 行=value；M19 theme_share 行=ratio（后端原字段）
             if vfield in row:
-                facts.append(
-                    _fact(
-                        surface,
-                        report_sha,
-                        report_path,
-                        source_field=f"{METRIC_SURFACE_NS}rows[{i}].{vfield}",
-                        value=row[vfield],
-                        component="",
-                        period=period,
-                        category=cat,
-                    )
-                )
+                facts.append(_fact(surface, report_sha, report_path, source_field=f"{METRIC_SURFACE_NS}rows[{i}].{vfield}",
+                                   value=row[vfield], component="", period=period, category=cat))
         for comp, names in (("numerator", NUMERATOR_FIELDS), ("denominator", DENOMINATOR_FIELDS)):
             for name in names:
                 if name in row:
-                    facts.append(
-                        _fact(
-                            surface,
-                            report_sha,
-                            report_path,
-                            source_field=f"{METRIC_SURFACE_NS}rows[{i}].{name}",
-                            value=row[name],
-                            component=comp,
-                            period=period,
-                            category=cat,
-                        )
-                    )
+                    facts.append(_fact(surface, report_sha, report_path, source_field=f"{METRIC_SURFACE_NS}rows[{i}].{name}",
+                                       value=row[name], component=comp, period=period, category=cat))
     cov = surface.get("coverage")
     if isinstance(cov, dict):  # M19 coverage scalar 另报（不在 rows）
         period = row_period(cov, surface)
         for field, comp in (("coverage", ""), ("labelled", "numerator"), ("eligible", "denominator")):
             if field in cov:
-                facts.append(
-                    _fact(
-                        surface,
-                        report_sha,
-                        report_path,
-                        source_field=f"{METRIC_SURFACE_NS}coverage.{field}",
-                        value=cov[field],
-                        component=comp,
-                        period=period,
-                        category="",
-                    )
-                )
+                facts.append(_fact(surface, report_sha, report_path, source_field=f"{METRIC_SURFACE_NS}coverage.{field}",
+                                   value=cov[field], component=comp, period=period, category=""))
     return facts
 
 
@@ -155,12 +105,6 @@ def project_metric_facts(report_path: str | Path, *, expect_task_id: str = "", e
     rep = load_report(report_path, expect_task_id=expect_task_id, expect_sha=expect_sha)
     sha = rep["_sha256"]
     facts = project_metric_facts_dict(rep, report_sha=sha, report_path=report_path)
-    return {
-        "report_sha": sha,
-        "task_id": rep.get("task_id"),
-        "metric_surface_version": (rep.get("metric_surface") or {}).get("version"),
-        "report_id": (rep.get("metric_surface") or {}).get("report_id"),
-        "n": len(facts),
-        "facts": [f.as_dict() for f in facts],
-        "fact_objects": facts,
-    }
+    return {"report_sha": sha, "task_id": rep.get("task_id"), "metric_surface_version": (rep.get("metric_surface") or {}).get("version"),
+            "report_id": (rep.get("metric_surface") or {}).get("report_id"), "n": len(facts),
+            "facts": [f.as_dict() for f in facts], "fact_objects": facts}

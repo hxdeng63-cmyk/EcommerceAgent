@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """M4-04 受控评论检索（04 所有权）。
 
 检索协议（任务书：候选约束先行，禁止全库 TopK 后相交）：
@@ -18,7 +19,6 @@
 
 覆盖率口径：仅报候选∩已索引范围的实际覆盖率；结论只称『已索引候选范围 TopK』。
 """
-
 from __future__ import annotations
 
 import os
@@ -55,7 +55,6 @@ def _rf_client():
     有界性由 services/m4_ragflow_transport.py 实例级显式 per-request timeout 保证
     （root 反例证明 socket.setdefaulttimeout 对 requests 无约束力——不再依赖/不再设置）。"""
     from m4_ragflow_transport import make_bounded_ragflow
-
     key, env_url = None, None
     for envf in _RAGFLOW_ENV_FILES:
         if envf.exists():
@@ -72,17 +71,9 @@ def _rf_client():
     return make_bounded_ragflow(api_key=key, base_url=(env_url or "http://127.0.0.1").rstrip("/"))
 
 
-def build_candidates_sql(
-    *,
-    categories=None,
-    states=None,
-    purchase_ym=None,
-    window_start=None,
-    window_end=None,
-    delivered_only=False,
-    late_group=None,
-    limit: int = MAX_CANDIDATES,
-) -> str:
+def build_candidates_sql(*, categories=None, states=None, purchase_ym=None,
+                         window_start=None, window_end=None, delivered_only=False,
+                         late_group=None, limit: int = MAX_CANDIDATES) -> str:
     """候选 SQL（02 白名单视图；字面量逐项校验；守卫层仍全链生效）。"""
     clauses = ["e.text_ready = 1", "e.review_score BETWEEN 1 AND 5"]
     if categories is not None:
@@ -94,8 +85,7 @@ def build_candidates_sql(
         inlist = ", ".join("'" + c + "'" for c in categories)
         clauses.append(
             "EXISTS (SELECT 1 FROM commerce_dw.m4_v_category_member m "
-            f"WHERE m.order_id = o.order_id AND m.category IN ({inlist}))"
-        )
+            f"WHERE m.order_id = o.order_id AND m.category IN ({inlist}))")
     if states:
         if len(states) > MAX_STATES:
             raise CorpusRefused("BAD_PARAM", f"states={len(states)}")
@@ -123,12 +113,10 @@ def build_candidates_sql(
         clauses.append(f"o.late_group = '{late_group}'")
     if not (1 <= int(limit) <= MAX_CANDIDATES):
         raise CorpusRefused("BAD_PARAM", f"limit={limit}")
-    return (
-        "SELECT DISTINCT e.review_key "
-        "FROM commerce_dw.m4_v_review_evidence e "
-        "JOIN commerce_dw.m4_v_order_scope o ON o.order_id = e.order_id "
-        "WHERE " + " AND ".join(clauses) + f" LIMIT {int(limit)}"
-    )
+    return ("SELECT DISTINCT e.review_key "
+            "FROM commerce_dw.m4_v_review_evidence e "
+            "JOIN commerce_dw.m4_v_order_scope o ON o.order_id = e.order_id "
+            "WHERE " + " AND ".join(clauses) + f" LIMIT {int(limit)}")
 
 
 class ReviewRetriever:
@@ -140,7 +128,8 @@ class ReviewRetriever:
         self.corpus = review_index.load_verified_corpus(row_cap=row_cap, release_dir=rd)
         self.mapping_state = review_index.load_index_mapping(row_cap=row_cap, release_dir=rd)
         if not self.mapping_state.get("active"):
-            raise CorpusRefused("INDEX_NOT_ACTIVE", f"reason={self.mapping_state.get('reason')}")
+            raise CorpusRefused("INDEX_NOT_ACTIVE",
+                                 f"reason={self.mapping_state.get('reason')}")
         mp = self.mapping_state["mapping"]
         self.by_doc: dict[str, str] = {}
         self.by_chunk: dict[str, str] = {}
@@ -154,13 +143,11 @@ class ReviewRetriever:
 
     def _snapshot(self) -> dict:
         from doris_client import snapshot_versions
-
         d6 = snapshot_versions()
-        return {
-            "d6": {"pointer": d6.pointer_sha256, "gate": d6.gate_sha256, "dv": d6.active_data_version},
-            "corpus": m4_release.corpus_snapshot(RELEASE_DIR),
-            "index": m4_release.index_snapshot(RELEASE_DIR),
-        }
+        return {"d6": {"pointer": d6.pointer_sha256, "gate": d6.gate_sha256,
+                        "dv": d6.active_data_version},
+                "corpus": m4_release.corpus_snapshot(RELEASE_DIR),
+                "index": m4_release.index_snapshot(RELEASE_DIR)}
 
     @staticmethod
     def _assert_same(before: dict, after: dict) -> None:
@@ -172,7 +159,6 @@ class ReviewRetriever:
 
     def candidates(self, **filters) -> list[str]:
         from m4_doris_client import execute_m4
-
         sql = build_candidates_sql(**filters)
         res = execute_m4(sql, row_cap=MAX_CANDIDATES, timeout_s=120)
         cols = res["columns"]
@@ -184,15 +170,9 @@ class ReviewRetriever:
                 out.append(k)
         return out
 
-    def search(
-        self,
-        question: str,
-        candidate_keys: list[str],
-        *,
-        top_k: int = 5,
-        similarity_threshold: float = 0.2,
-        vector_similarity_weight: float = 0.3,
-    ) -> dict:
+    def search(self, question: str, candidate_keys: list[str], *, top_k: int = 5,
+               similarity_threshold: float = 0.2,
+               vector_similarity_weight: float = 0.3) -> dict:
         """候选范围内语义检索 + 逐 chunk 回核。空候选/零映射 → 本地短路（不发请求）。"""
         if not question or not question.strip():
             raise CorpusRefused("EMPTY_QUESTION", "question 为空")
@@ -202,44 +182,29 @@ class ReviewRetriever:
         seen: set[str] = set()
         uniq = [k for k in candidate_keys if not (k in seen or seen.add(k))]
         indexed = [k for k in uniq if k in self.mapping_state["mapping"]]
-        coverage = {
-            "candidates": len(uniq),
-            "candidates_indexed": len(indexed),
-            "coverage_ratio": (len(indexed) / len(uniq)) if uniq else None,
-            "scope_statement": "已索引候选范围 TopK（非全库 TopK 相交）",
-        }
+        coverage = {"candidates": len(uniq), "candidates_indexed": len(indexed),
+                     "coverage_ratio": (len(indexed) / len(uniq)) if uniq else None,
+                     "scope_statement": "已索引候选范围 TopK（非全库 TopK 相交）"}
         if not indexed:
-            return {
-                "ok": True,
-                "request_sent": False,
-                "chunks": [],
-                "coverage": coverage,
-                "question_chars": len(question),
-                "reason": "候选为空或候选均未索引——本地短路，不发送请求（禁止空 document_ids）",
-                "provenance": {
-                    "dataset_id": self.dataset_id,
-                    "index_version": self.mapping_state["index_version"],
-                    "corpus_version": self.corpus["corpus_version"],
-                    "reranker": "not_configured_not_used",
-                    "filter_route": "route_A_document_ids",
-                },
-            }
+            return {"ok": True, "request_sent": False, "chunks": [], "coverage": coverage,
+                     "question_chars": len(question),
+                     "reason": "候选为空或候选均未索引——本地短路，不发送请求（禁止空 document_ids）",
+                     "provenance": {"dataset_id": self.dataset_id,
+                                     "index_version": self.mapping_state["index_version"],
+                                     "corpus_version": self.corpus["corpus_version"],
+                                     "reranker": "not_configured_not_used",
+                                     "filter_route": "route_A_document_ids"}}
         doc_ids = [self.mapping_state["mapping"][k]["doc_id"] for k in indexed]
         doc_set = set(doc_ids)
         cand_set = set(indexed)
         if self.rf is None:
             self.rf = _rf_client()
         t0 = time.monotonic()
-        chunks = self.rf.retrieve(
-            dataset_ids=[self.dataset_id],
-            question=question,
-            document_ids=doc_ids,
-            top_k=int(top_k),
-            page=1,
-            page_size=int(top_k),
-            similarity_threshold=float(similarity_threshold),
-            vector_similarity_weight=float(vector_similarity_weight),
-        )
+        chunks = self.rf.retrieve(dataset_ids=[self.dataset_id], question=question,
+                                   document_ids=doc_ids, top_k=int(top_k), page=1,
+                                   page_size=int(top_k),
+                                   similarity_threshold=float(similarity_threshold),
+                                   vector_similarity_weight=float(vector_similarity_weight))
         latency_ms = int((time.monotonic() - t0) * 1000)
         evidence, violations = [], []
         for c in chunks:
@@ -252,7 +217,8 @@ class ReviewRetriever:
                 violations.append({"kind": "unknown_document", "chunk_id": cid})
                 continue
             if rk_chunk is None or rk_chunk != rk_doc:
-                violations.append({"kind": "chunk_mapping_mismatch", "chunk_id": cid, "doc_id": doc_id})
+                violations.append({"kind": "chunk_mapping_mismatch", "chunk_id": cid,
+                                    "doc_id": doc_id})
                 continue
             try:
                 rk, oid, score, body = review_index.parse_chunk_content(content)
@@ -261,43 +227,35 @@ class ReviewRetriever:
                 continue
             rec = self.corpus["records"].get(rk)
             body_sha = review_index.chunk_body_sha256(content)
-            if rec is None or rk != rk_doc or oid != rec["order_id"] or body_sha != rec["sanitized_text_sha256"]:
-                violations.append({"kind": "content_hash_or_key_mismatch", "chunk_id": cid, "review_key": rk})
+            if rec is None or rk != rk_doc or oid != rec["order_id"] \
+                    or body_sha != rec["sanitized_text_sha256"]:
+                violations.append({"kind": "content_hash_or_key_mismatch", "chunk_id": cid,
+                                    "review_key": rk})
                 continue
             if rk not in cand_set:
-                violations.append({"kind": "evidence_outside_candidates", "chunk_id": cid, "review_key": rk})
+                violations.append({"kind": "evidence_outside_candidates", "chunk_id": cid,
+                                    "review_key": rk})
                 continue
-            evidence.append(
-                {
-                    "review_key": rk,
-                    "order_id": rec["order_id"],
-                    "raw_review_score": int(rec["review_score"]),
-                    "doc_id": doc_id,
-                    "chunk_id": cid,
-                    "content_sha256": body_sha,
-                    "similarity": getattr(c, "similarity", None),
-                    "vector_similarity": getattr(c, "vector_similarity", None),
-                    "term_similarity": getattr(c, "term_similarity", None),
-                }
-            )
+            evidence.append({
+                "review_key": rk, "order_id": rec["order_id"],
+                "raw_review_score": int(rec["review_score"]),
+                "doc_id": doc_id, "chunk_id": cid,
+                "content_sha256": body_sha,
+                "similarity": getattr(c, "similarity", None),
+                "vector_similarity": getattr(c, "vector_similarity", None),
+                "term_similarity": getattr(c, "term_similarity", None),
+            })
         if violations:
-            raise CorpusRefused("RETRIEVAL_EVIDENCE_FAILCLOSED", f"{len(violations)} violations, first={violations[0]}")
+            raise CorpusRefused("RETRIEVAL_EVIDENCE_FAILCLOSED",
+                                 f"{len(violations)} violations, first={violations[0]}")
         after = self._snapshot()
         self._assert_same(before, after)
-        return {
-            "ok": True,
-            "request_sent": True,
-            "chunks": evidence,
-            "coverage": coverage,
-            "latency_ms": latency_ms,
-            "question_chars": len(question),
-            "doc_filter_count": len(doc_set),
-            "provenance": {
-                "dataset_id": self.dataset_id,
-                "index_version": self.mapping_state["index_version"],
-                "corpus_version": self.corpus["corpus_version"],
-                "reranker": "not_configured_not_used",
-                "filter_route": "route_A_document_ids",
-                "snapshots_equal": True,
-            },
-        }
+        return {"ok": True, "request_sent": True, "chunks": evidence, "coverage": coverage,
+                 "latency_ms": latency_ms, "question_chars": len(question),
+                 "doc_filter_count": len(doc_set),
+                 "provenance": {"dataset_id": self.dataset_id,
+                                 "index_version": self.mapping_state["index_version"],
+                                 "corpus_version": self.corpus["corpus_version"],
+                                 "reranker": "not_configured_not_used",
+                                 "filter_route": "route_A_document_ids",
+                                 "snapshots_equal": True}}

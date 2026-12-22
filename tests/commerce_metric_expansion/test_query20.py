@@ -1,8 +1,8 @@
+# -*- coding: utf-8 -*-
 """MC-07C query20 测试：合成连接替身（零 DB）——路由/信封/多行与 Decimal 守恒/默认 group/负向 factory0/
 后端拒绝映射/异常不吞/CLI。替身只模拟 DB-API 游标，后端逻辑为已签真实代码。
 运行：.venv\\Scripts\\python.exe -B -m unittest tests.commerce_metric_expansion.test_query20 -v
 """
-
 from __future__ import annotations
 
 import contextlib
@@ -71,61 +71,34 @@ def responder(sql):
     if sql.lstrip().startswith("SELECT COUNT(*) FROM"):  # M19 lineage 守卫 → 0
         return ["cnt"], [[0]]
     if "delivered_max_day" in sql:  # M10 序列（先于通用 M01 规则：同含 SUM(i.price) AS revenue）
-        return ["ym", "revenue", "orders", "delivered_max_day"], [
-            ["2018-05", Decimal("977544.69"), 7284, 31],
-            ["2018-06", Decimal("856077.86"), 6099, 30],
-        ]
+        return ["ym", "revenue", "orders", "delivered_max_day"], [["2018-05", Decimal("977544.69"), 7284, 31], ["2018-06", Decimal("856077.86"), 6099, 30]]
     if "SUM(i.price) AS revenue" in sql:  # core8 M01/M02/M04（month 粒度多一列 ym，列序 revenue, ym, orders）
         if " AS ym" in sql:
             return ["revenue", "ym", "orders"], [[Decimal("856077.86"), "2018-06", 6099]]
         return ["revenue", "orders"], [[Decimal("856077.86"), 6099]]
     if "WITH base AS" in sql and "month_total" in sql:  # M11
-        return ["ym", "category", "translated_flag", "amount", "month_total", "share"], [
-            ["2018-06", "UNKNOWN", -1, Decimal("2387.13"), Decimal("856077.86"), Decimal("0.0027884496")]
-        ]
+        return ["ym", "category", "translated_flag", "amount", "month_total", "share"], \
+               [["2018-06", "UNKNOWN", -1, Decimal("2387.13"), Decimal("856077.86"), Decimal("0.0027884496")]]
     if "m13_eligible" in sql:  # M13（模板）
-        return [
-            "base_orders",
-            "delivered_total",
-            "missing_delivered",
-            "missing_estimated",
-            "time_anomaly",
-            "late_orders",
-        ], [[6096, 6099, 3, 0, 0, 71]]
+        return ["base_orders", "delivered_total", "missing_delivered", "missing_estimated", "time_anomaly", "late_orders"], [[6096, 6099, 3, 0, 0, 71]]
     if "rep_review_score_d04" in sql and "score_rated = 1" in sql and "COUNT(*)" in sql:  # M15
         return ["orders_with_representative", "avg_rep_score_raw"], [[6141, 4.2774792379091355]]
     if "bad_1_2_orders" in sql:  # M16
-        return ["eligible_orders", "rated_orders", "unrated_orders", "bad_1_2_orders", "avg_rep_score_raw"], [
-            [6167, 6141, 26, 662, 4.2774792379091355]
-        ]
+        return ["eligible_orders", "rated_orders", "unrated_orders", "bad_1_2_orders", "avg_rep_score_raw"], [[6167, 6141, 26, 662, 4.2774792379091355]]
     if "payment_type" in sql and ("num" in sql or "tot" in sql):  # M18 share
         if "month_start" in sql or "DATE_FORMAT" in sql:
-            return ["month_start", "payment_type", "num", "den"], [
-                ["2018-06-01", "boleto", Decimal("100.5"), Decimal("669.0")],
-                ["2018-06-01", "credit_card", Decimal("568.5"), Decimal("669.0")],
-            ]
-        return ["payment_type", "num", "den"], [
-            ["boleto", Decimal("100.5"), Decimal("669.0")],
-            ["credit_card", Decimal("568.5"), Decimal("669.0")],
-        ]
+            return ["month_start", "payment_type", "num", "den"], [["2018-06-01", "boleto", Decimal("100.5"), Decimal("669.0")], ["2018-06-01", "credit_card", Decimal("568.5"), Decimal("669.0")]]
+        return ["payment_type", "num", "den"], [["boleto", Decimal("100.5"), Decimal("669.0")], ["credit_card", Decimal("568.5"), Decimal("669.0")]]
     if "AS coverage" in sql:  # M19 coverage
         return ["labelled", "eligible", "coverage"], [[139, 1334, 0.10404191616766467]]
     if "AS ratio" in sql:  # M19 theme_share
         if "month_key" in sql:
-            return ["month_key", "theme", "cnt", "numerator", "denominator", "ratio"], [
-                ["2018-06", t, 3, 3, 139, 0.0215827338] for t in THEMES
-            ]
+            return ["month_key", "theme", "cnt", "numerator", "denominator", "ratio"], [["2018-06", t, 3, 3, 139, 0.0215827338] for t in THEMES]
         return ["theme", "cnt", "numerator", "denominator", "ratio"], [[t, 3, 3, 139, 0.0215827338] for t in THEMES]
     if "AS avg_d" in sql or "AVG(" in sql:  # M12 avg（engine 列序 value,n,support）
         return ["month_start", "value", "n", "support"], [[None, 9.239216293167347, 6099, 479666574]]
-    if (
-        "late_flag" in sql or "review_score" in sql or "review_comment" in sql or "customer_unique_id" in sql
-    ):  # ratio M07/M09/M14/M17/M20
-        return (
-            ["month_start", "num", "den"],
-            [[None, 12, 4113]] if "customer_unique_id" not in sql else ["month_start", "num", "den"],
-            [[None, 25, 4094]],
-        )
+    if "late_flag" in sql or "review_score" in sql or "review_comment" in sql or "customer_unique_id" in sql:  # ratio M07/M09/M14/M17/M20
+        return ["month_start", "num", "den"], [[None, 12, 4113]] if "customer_unique_id" not in sql else ["month_start", "num", "den"], [[None, 25, 4094]]
     return ["month_start", "value"], [[None, Decimal("1012090.68")]]  # SUM/COUNT 标量（M03/M05/M06/M08）
 
 
@@ -133,27 +106,13 @@ class TestQuery20Dispatch(unittest.TestCase):
     def test_core8_scalar_default_group_envelope_and_passthrough(self):
         f = Factory(responder)
         env = Q.query_metric("M01", S, E_, None, None, f)
-        self.assertEqual(
-            (env["metric_code"], env["metric_id"], env["backend"], env["grain"]),
-            ("M01", "m01_monthly_goods_revenue_delivered_brl", "core8_cand_adapter", "scalar"),
-        )
+        self.assertEqual((env["metric_code"], env["metric_id"], env["backend"], env["grain"]), ("M01", "m01_monthly_goods_revenue_delivered_brl", "core8_cand_adapter", "scalar"))
         self.assertEqual(f.calls, 1)  # 逐调用透传且仅一次
         self.assertEqual(env["rows"], env["raw_backend_result"]["rows"])
         self.assertEqual(env["rows"][0]["value"], 856077.86)
         self.assertEqual(env["provenance"]["dispatch"]["function"], "core8_cand_adapter.query_core8")
         self.assertNotIn("connect_fn", env["provenance"]["dispatch"]["kwargs_without_factory"])
-        for k in (
-            "metric_code",
-            "metric_id",
-            "backend",
-            "grain",
-            "window",
-            "params",
-            "rows",
-            "summary",
-            "provenance",
-            "raw_backend_result",
-        ):
+        for k in ("metric_code", "metric_id", "backend", "grain", "window", "params", "rows", "summary", "provenance", "raw_backend_result"):
             self.assertIn(k, env)
         json.dumps(env, ensure_ascii=False)  # 可序列化
 
@@ -198,9 +157,7 @@ class TestQuery20Dispatch(unittest.TestCase):
         f2 = Factory(responder)
         cov = Q.query_metric("M19", S, E_, "scalar", {"measure": "coverage"}, f2)
         self.assertEqual(cov["rows"], [])  # 后端 scalar coverage 不在 rows
-        self.assertEqual(
-            cov["summary"]["backend_coverage"]["coverage"], 0.10404191616766467
-        )  # 原样另报，不伪造统一 value
+        self.assertEqual(cov["summary"]["backend_coverage"]["coverage"], 0.10404191616766467)  # 原样另报，不伪造统一 value
         self.assertIsNone(cov["summary"]["backend_summary"])
         self.assertTrue(cov["raw_backend_result"]["provenance"]["multi_label_sum_may_exceed_one"])
 
@@ -249,12 +206,10 @@ class TestQuery20Refusals(unittest.TestCase):
 
     def test_backend_refused_mapped_with_backend_prefix_and_factory0(self):
         reg = R20.load_registry20()
-        for code, params, expect in (
-            ("M05", {"status_scope": "bogus"}, "engine_v4:status_scope_illegal"),
-            ("M12", {"duration_caliber": "x"}, "engine_v4:duration_caliber_illegal"),
-            ("M19", {"measure": "theme_share", "theme": "nope"}, "m19_query:theme_invalid"),
-            ("M19", {"measure": "theme_share", "source": "human_gold"}, "m19_query:source_unavailable"),
-        ):
+        for code, params, expect in (("M05", {"status_scope": "bogus"}, "engine_v4:status_scope_illegal"),
+                                     ("M12", {"duration_caliber": "x"}, "engine_v4:duration_caliber_illegal"),
+                                     ("M19", {"measure": "theme_share", "theme": "nope"}, "m19_query:theme_invalid"),
+                                     ("M19", {"measure": "theme_share", "source": "human_gold"}, "m19_query:source_unavailable")):
             f = Factory(responder)
             entry = R20.get_entry(reg, code)
             with self.assertRaises(Exception) as ei:
@@ -266,7 +221,6 @@ class TestQuery20Refusals(unittest.TestCase):
     def test_unrelated_exception_not_swallowed_into_empty_success(self):
         def boom():
             raise RuntimeError("db down")
-
         with self.assertRaises(RuntimeError):
             Q.query_metric("M01", S, E_, None, None, boom)
 

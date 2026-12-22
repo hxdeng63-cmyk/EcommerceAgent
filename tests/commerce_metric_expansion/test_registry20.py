@@ -1,8 +1,8 @@
+# -*- coding: utf-8 -*-
 """MC-07C registry20 测试：零 DB（import/装载/列表不触驱动）；20 唯一项与形状；root 常量钉死；隔离副本篡改拒绝。
 fixture 仅 Temp/mc_author/MC-07C/testfixture_registry（合成副本，不改真件）。
 运行：.venv\\Scripts\\python.exe -B -m unittest tests.commerce_metric_expansion.test_registry20 -v
 """
-
 from __future__ import annotations
 
 import builtins
@@ -35,10 +35,8 @@ class TestRegistry20Load(unittest.TestCase):
                 raise AssertionError(f"DB/network import during registry load: {name}")
             return real_import(name, *a, **k)
 
-        with unittest.mock.patch(
-            "services.commerce_metric_expansion.engine.default_connection_factory",
-            side_effect=AssertionError("factory must not be called"),
-        ):
+        with unittest.mock.patch("services.commerce_metric_expansion.engine.default_connection_factory",
+                                  side_effect=AssertionError("factory must not be called")):
             with unittest.mock.patch("builtins.__import__", side_effect=guard):
                 reg = R20.load_registry20()
                 codes = R20.list_codes(reg)
@@ -53,35 +51,16 @@ class TestRegistry20Load(unittest.TestCase):
             counts[m["backend"]] = counts.get(m["backend"], 0) + 1
         self.assertEqual(counts, {"core8_cand_adapter": 8, "engine_v4": 11, "m19_query": 1})
         by = {m["code"]: m["backend"] for m in self.reg["metrics"]}
-        self.assertEqual(
-            [c for c, b in by.items() if b == "core8_cand_adapter"],
-            ["M01", "M02", "M04", "M10", "M11", "M13", "M15", "M16"],
-        )
+        self.assertEqual([c for c, b in by.items() if b == "core8_cand_adapter"], ["M01", "M02", "M04", "M10", "M11", "M13", "M15", "M16"])
         self.assertEqual(by["M19"], "m19_query")
 
     def test_every_entry_shape_and_defaults(self):
         for m in self.reg["metrics"]:
-            for k in (
-                "code",
-                "metric_id",
-                "name",
-                "backend",
-                "groups_allowed",
-                "default_group",
-                "unit",
-                "value_kind",
-                "multi_row",
-                "params",
-                "time_attribution",
-                "window_contract",
-                "null_conventions",
-                "caliber_refs",
-            ):
+            for k in ("code", "metric_id", "name", "backend", "groups_allowed", "default_group", "unit", "value_kind",
+                      "multi_row", "params", "time_attribution", "window_contract", "null_conventions", "caliber_refs"):
                 self.assertIn(k, m, f"{m['code']}:{k}")
             self.assertTrue(m["metric_id"].startswith(m["code"].lower() + "_"), m["code"])
-            self.assertTrue(
-                set(m["groups_allowed"]) <= {"scalar", "month"} and m["default_group"] in m["groups_allowed"]
-            )
+            self.assertTrue(set(m["groups_allowed"]) <= {"scalar", "month"} and m["default_group"] in m["groups_allowed"])
             for ref in m["caliber_refs"]:
                 self.assertEqual(len(ref["sha256"]), 64)
         by = {m["code"]: m for m in self.reg["metrics"]}
@@ -96,13 +75,8 @@ class TestRegistry20Load(unittest.TestCase):
         self.assertEqual(pm["source"]["unavailable"], ["rules_v1", "human_gold"])
         self.assertEqual(len(pm["theme"]["enum"]), 8)
         self.assertEqual(list(R20.param_spec(by["M11"])), ["category"])
-        for code, name in (
-            ("M05", "status_scope"),
-            ("M18", "status_scope"),
-            ("M06", "freight_caliber"),
-            ("M12", "duration_caliber"),
-            ("M20", "text_caliber"),
-        ):
+        for code, name in (("M05", "status_scope"), ("M18", "status_scope"), ("M06", "freight_caliber"),
+                           ("M12", "duration_caliber"), ("M20", "text_caliber")):
             self.assertEqual(list(R20.param_spec(by[code])), [name])
 
     def test_root_adopted_constants_match_live_bytes(self):
@@ -186,9 +160,7 @@ class TestRegistry20TamperIsolated(unittest.TestCase):
         (self.dir / R20.ROOT_ADOPTED["scope"]["path"]).write_bytes(src_scope.read_bytes())
         core8_dst = self.dir / R20.ROOT_ADOPTED["backends"]["core8_cand_adapter"]["path"]
         core8_dst.parent.mkdir(parents=True, exist_ok=True)
-        core8_dst.write_bytes(
-            (REPO / R20.ROOT_ADOPTED["backends"]["core8_cand_adapter"]["path"]).read_bytes() + b"\n# drift\n"
-        )
+        core8_dst.write_bytes((REPO / R20.ROOT_ADOPTED["backends"]["core8_cand_adapter"]["path"]).read_bytes() + b"\n# drift\n")
         with unittest.mock.patch.object(R20, "REPO", self.dir):
             with self.assertRaises(R20.Registry20Error) as ei:
                 R20.load_registry20(REPO / R20.REGISTRY_REL)

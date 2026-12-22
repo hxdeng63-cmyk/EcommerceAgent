@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """MC-07C→D 桥（所有权：services/commerce_metric_bridge.py；新文件，不改旧 adapter/worker/graph）。
 
 职责：把新 planner 的 metric plan 交给已签 query20 facade 执行，并在**连接前**按 MC-07C 正式 root
@@ -9,7 +10,6 @@ adoption 的 source_sha256_map 精确核对 registry20.py / query20.py / 注册�
 - binding_snapshot() / require_binding_same(start, end)：run_commerce_graph 的 fns["snapshot"]/["require_same"]
 - execute_metric_plan(plan, *, connection_factory) -> query20 envelope（工厂逐调用透传；后端拒绝码映射）
 """
-
 from __future__ import annotations
 
 import hashlib
@@ -23,10 +23,8 @@ for _p in (str(REPO), str(REPO / "services")):
         sys.path.insert(0, _p)
 
 # ---- 固定信任根：MC-07C 正式 root adoption（scope 7a289a50… 与 adoption 9e099678… 由 root 签）----
-MC07C_ADOPTION = {
-    "path": "docs/implementation/runtime/MC-07C_root_adoption.json",
-    "sha256": "9e0996784da24534ce220b5a18f360c7646e510c7beb90537e60b05b2e98a219",
-}
+MC07C_ADOPTION = {"path": "docs/implementation/runtime/MC-07C_root_adoption.json",
+                  "sha256": "9e0996784da24534ce220b5a18f360c7646e510c7beb90537e60b05b2e98a219"}
 ADOPTION_SOURCE_SHA256_MAP = {
     "services/commerce_metric_expansion/registry20.py": "a62ce028c0ae2860f8cc43bacab5aab805defb3db67d2135b24784553d5f9119",
     "services/commerce_metric_expansion/query20.py": "aec991fbbff8223ab9c6934b2539eed8314d0068fa6ae8955ba3579681b88d86",
@@ -72,29 +70,19 @@ def verify_live_binding(*, repo: Path | None = None, adoption_map_override: dict
             raise MetricBridgeRefused("BINDING_DRIFT", f"{rel} live={str(got)[:16]} expected={expected[:16]}")
         live[rel] = got
     from services.commerce_metric_expansion import registry20 as R20  # noqa: WPS433 — 已签装载器（零 DB）
-
     reg = R20.load_registry20()
     if reg["_registry_sha256"] != ADOPTION_SOURCE_SHA256_MAP["config/metrics/commerce_metric_registry20_v1.json"]:
         raise MetricBridgeRefused("BINDING_DRIFT", "registry_sha256_vs_adoption")
     v = reg["_verified"]
-    return {
-        "surface": SURFACE_BINDING_VERSION,
-        "adoption": dict(MC07C_ADOPTION),
-        "source_sha256_map": dict(ADOPTION_SOURCE_SHA256_MAP),
-        "registry_version": reg["registry_version"],
-        "registry_sha256": reg["_registry_sha256"],
-        "backends": {k: dict(x) for k, x in v["backends"].items()},
-        "adoptions": {k: dict(x) for k, x in v["adoptions"].items()},
-        "parent_manifest": dict(v["parent_manifest"]),
-        "fact_binding": dict(v["fact_binding"]),
-        "parent": {
-            "db": R20.ROOT_ADOPTED["parent_514"]["db"],
-            "data_version": R20.ROOT_ADOPTED["parent_514"]["data_version"],
-            "manifest_path": R20.ROOT_ADOPTED["parent_514"]["manifest_path"],
-            "manifest_sha256": R20.ROOT_ADOPTED["parent_514"]["manifest_sha256"],
-        },
-        "root_scope": dict(R20.ROOT_ADOPTED["scope"]),
-    }
+    return {"surface": SURFACE_BINDING_VERSION, "adoption": dict(MC07C_ADOPTION),
+            "source_sha256_map": dict(ADOPTION_SOURCE_SHA256_MAP), "registry_version": reg["registry_version"],
+            "registry_sha256": reg["_registry_sha256"], "backends": {k: dict(x) for k, x in v["backends"].items()},
+            "adoptions": {k: dict(x) for k, x in v["adoptions"].items()}, "parent_manifest": dict(v["parent_manifest"]),
+            "fact_binding": dict(v["fact_binding"]),
+            "parent": {"db": R20.ROOT_ADOPTED["parent_514"]["db"], "data_version": R20.ROOT_ADOPTED["parent_514"]["data_version"],
+                       "manifest_path": R20.ROOT_ADOPTED["parent_514"]["manifest_path"],
+                       "manifest_sha256": R20.ROOT_ADOPTED["parent_514"]["manifest_sha256"]},
+            "root_scope": dict(R20.ROOT_ADOPTED["scope"])}
 
 
 def binding_snapshot() -> dict:
@@ -115,18 +103,11 @@ def require_binding_same(start: dict, end: dict) -> None:
 def _plan_args(plan: dict) -> tuple:
     """只从 plan 的结构化字段取参数；question_raw/其他键永不进入查询。"""
     if not isinstance(plan, dict) or plan.get("chain") != "metric_registry20" or plan.get("intent") != "metric_query":
-        raise MetricBridgeRefused(
-            "PLAN_SHAPE_INVALID", f"chain={plan.get('chain') if isinstance(plan, dict) else type(plan).__name__}"
-        )
+        raise MetricBridgeRefused("PLAN_SHAPE_INVALID", f"chain={plan.get('chain') if isinstance(plan, dict) else type(plan).__name__}")
     w = plan.get("window") or {}
     code, group, params = plan.get("metric_code"), plan.get("group"), plan.get("params") or {}
-    if (
-        not isinstance(code, str)
-        or not isinstance(group, str)
-        or not isinstance(params, dict)
-        or not isinstance(w.get("start"), str)
-        or not isinstance(w.get("end"), str)
-    ):
+    if not isinstance(code, str) or not isinstance(group, str) or not isinstance(params, dict) \
+            or not isinstance(w.get("start"), str) or not isinstance(w.get("end"), str):
         raise MetricBridgeRefused("PLAN_SHAPE_INVALID", "window/group/params")
     return code, w["start"], w["end"], group, dict(params)
 
@@ -134,11 +115,10 @@ def _plan_args(plan: dict) -> tuple:
 def execute_metric_plan(plan: dict, *, connection_factory) -> dict:
     """身份绑定先于连接 → 已签 query20.query_metric（工厂逐调用透传）→ 原 envelope。"""
     code, start, end, group, params = _plan_args(plan)
-    binding = verify_live_binding()  # 零 DB；漂移即拒绝（factory0）
+    binding = verify_live_binding()                       # 零 DB；漂移即拒绝（factory0）
     if plan.get("registry_sha256") not in (None, binding["registry_sha256"]):
         raise MetricBridgeRefused("BINDING_DRIFT", "plan.registry_sha256 != live registry")
     from services.commerce_metric_expansion import query20 as Q  # noqa: WPS433
-
     try:
         env = Q.query_metric(code, start, end, group, params, connection_factory)
     except Q.Query20Refused as e:
@@ -150,5 +130,4 @@ def execute_metric_plan(plan: dict, *, connection_factory) -> dict:
 def default_connection_factory():
     """已签 engine.default_connection_factory 函数本身（候选只读 root SELECT；不在本层连库）。"""
     from services.commerce_metric_expansion import engine
-
     return engine.default_connection_factory

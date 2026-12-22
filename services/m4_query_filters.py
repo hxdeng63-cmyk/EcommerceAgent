@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """M4-05 受控证据过滤包装（05 所有权；root 预授权的最小补齐；不改 04 已批模块）。
 
 职责（advisory §2 差距补齐）：
@@ -9,7 +10,6 @@
 安全：全部字面量正则白名单；生成的 SQL 一律经 sql_guard.validate_sql（M4 白名单）后由
 m4_doris_client.execute_m4 执行（调用方）；本模块零 DB/凭据依赖，纯函数可离线测试。
 """
-
 from __future__ import annotations
 
 import re
@@ -150,9 +150,8 @@ class EvidenceFilterSpec:
             params["CATEGORY_LIST"] = self.categories
         if self.months:
             if len(self.months) != 1:
-                raise FilterError(
-                    "COHORT_MONTHS_ARRAY_UNSUPPORTED", "订单 cohort 模板仅支持单月（EXTRA_CLAUSE PURCHASE_YM）"
-                )
+                raise FilterError("COHORT_MONTHS_ARRAY_UNSUPPORTED",
+                                  "订单 cohort 模板仅支持单月（EXTRA_CLAUSE PURCHASE_YM）")
             params["PURCHASE_YM"] = self.months[0]
         if self.states:
             params["STATE_LIST"] = self.states
@@ -162,7 +161,8 @@ class EvidenceFilterSpec:
             params["WINDOW_END"] = self.window_end
         return params
 
-    def business_clauses(self, *, include_logistics: bool = True, include_band: bool = True) -> list[str]:
+    def business_clauses(self, *, include_logistics: bool = True,
+                         include_band: bool = True) -> list[str]:
         """evidence 面业务过滤子句（o=order_scope 别名；e=evidence 别名）。"""
         clauses: list[str] = []
         if include_band and self.score_values:
@@ -183,10 +183,8 @@ class EvidenceFilterSpec:
             clauses.append(f"o.customer_state IN ({inlist})")
         if self.categories:
             inlist = ", ".join("'" + c + "'" for c in self.categories)
-            clauses.append(
-                "EXISTS (SELECT 1 FROM commerce_dw.m4_v_category_member m "
-                f"WHERE m.order_id = o.order_id AND m.category IN ({inlist}))"
-            )
+            clauses.append("EXISTS (SELECT 1 FROM commerce_dw.m4_v_category_member m "
+                           f"WHERE m.order_id = o.order_id AND m.category IN ({inlist}))")
         if self.window_start:
             clauses.append(f"o.purchase_ts >= '{self.window_start} 00:00:00'")
         if self.window_end:
@@ -194,17 +192,16 @@ class EvidenceFilterSpec:
         return clauses
 
     @staticmethod
-    def from_structured_filter(sf: dict) -> EvidenceFilterSpec:
+    def from_structured_filter(sf: dict) -> "EvidenceFilterSpec":
         """从冻结 cases.json structured_filter 形状构造（数组严格解析）。
 
         score_band/logistics 仅属证据面过滤：键存在时必须为非空合法数组；
         键缺省（如订单 cohort 边界 B1..B9）→ 空集（不施加该过滤）。"""
         if not isinstance(sf, dict):
             raise FilterError("FILTER_NOT_OBJECT", type(sf).__name__)
-        unknown = sorted(
-            set(sf)
-            - {"score_band", "logistics", "purchase_ym", "customer_state", "categories", "window_start", "window_end"}
-        )
+        unknown = sorted(set(sf) - {"score_band", "logistics", "purchase_ym",
+                                     "customer_state", "categories",
+                                     "window_start", "window_end"})
         if unknown:
             raise FilterError("UNKNOWN_FILTER_KEYS", ",".join(unknown)[:80])
         bands = sf.get("score_band")
@@ -216,41 +213,36 @@ class EvidenceFilterSpec:
             states=parse_states(sf.get("customer_state")),
             categories=parse_categories(sf.get("categories")),
             window_start=(sf.get("window_start") or None),
-            window_end=(sf.get("window_end") or None),
-        )
+            window_end=(sf.get("window_end") or None))
 
 
-def _from_and_join(spec: EvidenceFilterSpec, *, include_band: bool, include_logistics: bool) -> str:
+def _from_and_join(spec: EvidenceFilterSpec, *, include_band: bool,
+                   include_logistics: bool) -> str:
     clauses = ["e.review_score BETWEEN 1 AND 5"]
-    clauses += spec.business_clauses(include_band=include_band, include_logistics=include_logistics)
-    return (
-        "FROM commerce_dw.m4_v_review_evidence e "
-        "JOIN commerce_dw.m4_v_order_scope o ON o.order_id = e.order_id "
-        "WHERE " + " AND ".join(clauses)
-    )
+    clauses += spec.business_clauses(include_band=include_band,
+                                     include_logistics=include_logistics)
+    return ("FROM commerce_dw.m4_v_review_evidence e "
+            "JOIN commerce_dw.m4_v_order_scope o ON o.order_id = e.order_id "
+            "WHERE " + " AND ".join(clauses))
 
 
 def candidate_keys_sql(spec: EvidenceFilterSpec, limit: int = DEFAULT_KEY_LIMIT) -> str:
     """全量候选 review_key（同业务过滤；**明确包含空正文评论**——text 列不参与过滤）。"""
     if not (1 <= int(limit) <= DEFAULT_KEY_LIMIT):
         raise FilterError("BAD_LIMIT", str(limit))
-    return (
-        "SELECT DISTINCT e.review_key "
-        + _from_and_join(spec, include_band=True, include_logistics=True)
-        + f" LIMIT {int(limit)}"
-    )
+    return ("SELECT DISTINCT e.review_key " + _from_and_join(spec, include_band=True,
+                                                              include_logistics=True)
+            + f" LIMIT {int(limit)}")
 
 
 def indexed_keys_sql(spec: EvidenceFilterSpec, limit: int = DEFAULT_KEY_LIMIT) -> str:
     """已索引候选 review_key（index_ready=1；⊆800 当前激活索引映射）。"""
     if not (1 <= int(limit) <= DEFAULT_KEY_LIMIT):
         raise FilterError("BAD_LIMIT", str(limit))
-    return (
-        "SELECT DISTINCT e.review_key "
-        + _from_and_join(spec, include_band=True, include_logistics=True)
-        + " AND e.index_ready = 1"
-        + f" LIMIT {int(limit)}"
-    )
+    return ("SELECT DISTINCT e.review_key " + _from_and_join(spec, include_band=True,
+                                                              include_logistics=True)
+            + " AND e.index_ready = 1"
+            + f" LIMIT {int(limit)}")
 
 
 def candidate_counts_sql(spec: EvidenceFilterSpec) -> str:
@@ -260,11 +252,9 @@ def candidate_counts_sql(spec: EvidenceFilterSpec) -> str:
       当前视图未投影全量原文非空 flag，诚实分列不冒充）；
     - candidate_reviews_indexed：当前激活索引映射内（≤800，index_ready=1）。"""
     where = _from_and_join(spec, include_band=True, include_logistics=True)
-    return (
-        "SELECT COUNT(DISTINCT e.review_key) AS candidate_reviews_total, "
-        "COUNT(DISTINCT CASE WHEN e.sanitized_text IS NOT NULL "
-        "AND LENGTH(TRIM(e.sanitized_text)) > 0 THEN e.review_key END) "
-        "AS loaded_sanitized_nonempty, "
-        "COUNT(DISTINCT CASE WHEN e.index_ready = 1 THEN e.review_key END) "
-        "AS candidate_reviews_indexed " + where + " LIMIT 1"
-    )
+    return ("SELECT COUNT(DISTINCT e.review_key) AS candidate_reviews_total, "
+            "COUNT(DISTINCT CASE WHEN e.sanitized_text IS NOT NULL "
+            "AND LENGTH(TRIM(e.sanitized_text)) > 0 THEN e.review_key END) "
+            "AS loaded_sanitized_nonempty, "
+            "COUNT(DISTINCT CASE WHEN e.index_ready = 1 THEN e.review_key END) "
+            "AS candidate_reviews_indexed " + where + " LIMIT 1")
