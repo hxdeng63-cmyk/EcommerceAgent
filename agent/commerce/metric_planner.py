@@ -153,6 +153,12 @@ class MetricPlannerRouter:
         parsed = MC.parse_metric_request(question, reg)
         if parsed.get("forbidden_hit"):
             trace["forbidden_token_ignored"] = True  # SQL/库/表/路径痕迹只记录，永不入参
+        if (
+            self.legacy_planner is not None
+            and parsed.get("how") == "name"
+            and any(kw in question for kw in ("概况", "总览", "经营分析"))
+        ):
+            parsed = {"status": "no_metric"}
         if parsed["status"] == "no_metric":
             if self.legacy_planner is not None:
                 outcome = self.legacy_planner.plan_question(question)
