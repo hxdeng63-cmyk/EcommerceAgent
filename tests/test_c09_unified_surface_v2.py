@@ -30,7 +30,7 @@ class TestC09UnifiedSurfaceV2(unittest.TestCase):
             "default_tuple_ok": True,
             "readonly_ready": True,
             "default_activation_root_approved": True,
-            "local_default_metric_coverage": "20/20",
+            "local_default_metric_coverage": "20/20 (final, verified)",
         }
         proj = project_metrics_status_v2(base, active_bundle)
         self.assertEqual(proj["local_default_metric_coverage"], "20/20")

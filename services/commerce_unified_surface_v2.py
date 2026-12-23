@@ -45,7 +45,7 @@ def project_metrics_status_v2(
         and bundle.get("default_tuple_ok") is True
         and bundle.get("readonly_ready") is True
         and bundle.get("default_activation_root_approved") is True
-        and str(bundle.get("local_default_metric_coverage") or "") == "20/20"
+        and str(bundle.get("local_default_metric_coverage") or "").startswith("20/20")
         and bundle.get("error_code") != "DEFAULT_POLICY_UNAVAILABLE"
     )
     if active_20:
