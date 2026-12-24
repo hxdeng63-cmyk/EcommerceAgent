@@ -1,10 +1,10 @@
-# -*- coding: utf-8 -*-
 """U3-04 actual13（root 授权仅 agent/unified/context.py）：品类覆盖中文别名/code 一致性回归。
 
 根因：覆盖规则只替换 code、保留旧中文标签 →「钟表礼品类（health_beauty）」自造矛盾，
 Planner 如实 AMBIGUOUS_GROUP 澄清（真实失败，未错误出数）。
 修复：从用户原话解析「名类（code）」整体 token，替换基线问句的整个品类 token；
 时间/州/窗口限定保留；不硬编码题面/品类/数值；并集/去重/幂等/澄清/1..8 边界不变。"""
+
 from __future__ import annotations
 
 import sys
@@ -35,9 +35,9 @@ class TestCategoryOverrideConsistency(unittest.TestCase):
     def test_mt03_exact_failure_resolved_consistent(self):
         t1 = _base("钟表礼品类（watches_gifts）的订单差评率是多少？")
         t2 = resolve_turn([t1], "那美妆健康类（health_beauty）呢？")
-        self.assertEqual(t2.raw_question, "那美妆健康类（health_beauty）呢？")     # raw 不改
+        self.assertEqual(t2.raw_question, "那美妆健康类（health_beauty）呢？")  # raw 不改
         self.assertEqual(t2.resolved_question, "美妆健康类（health_beauty）的订单差评率是多少？")
-        self.assertNotIn("钟表礼品类", t2.resolved_question)                      # 不留旧名
+        self.assertNotIn("钟表礼品类", t2.resolved_question)  # 不留旧名
         self.assertNotIn("watches_gifts", t2.resolved_question)
         self.assertEqual(t2.explicit_filters, {"category": "health_beauty"})
         self.assertEqual(t2.inherited_filters, {"category": "watches_gifts", "source_turn": 1})
@@ -54,11 +54,13 @@ class TestCategoryOverrideConsistency(unittest.TestCase):
         self.assertNotIn("钟表礼品类", t2.resolved_question)
 
     def test_inherited_month_state_window_preserved(self):
-        for base in ("2018年6月钟表礼品类（watches_gifts）在SP州的订单差评率是多少？",
-                     "2018年第二季度钟表礼品类（watches_gifts）的订单差评率？",
-                     "2018-05-01到2018-06-01钟表礼品类（watches_gifts）的订单差评率？",
-                     "2018年6月的钟表礼品类（watches_gifts）订单差评率？",
-                     "钟表礼品类（watches_gifts）五月销售额？"):
+        for base in (
+            "2018年6月钟表礼品类（watches_gifts）在SP州的订单差评率是多少？",
+            "2018年第二季度钟表礼品类（watches_gifts）的订单差评率？",
+            "2018-05-01到2018-06-01钟表礼品类（watches_gifts）的订单差评率？",
+            "2018年6月的钟表礼品类（watches_gifts）订单差评率？",
+            "钟表礼品类（watches_gifts）五月销售额？",
+        ):
             with self.subTest(base=base):
                 t = resolve_turn([_base(base)], "那美妆健康类（health_beauty）呢？")
                 self.assertIn("美妆健康类（health_beauty）", t.resolved_question)
@@ -76,8 +78,10 @@ class TestCategoryOverrideConsistency(unittest.TestCase):
     def test_append_still_union_dedup(self):
         t1 = _base("钟表礼品类（watches_gifts）的订单差评率是多少？")
         t2 = resolve_turn([t1], "把美妆健康类（health_beauty）也加进来一起算。")
-        self.assertEqual(t2.resolved_question,
-                         "钟表礼品类（watches_gifts）与美妆健康类（health_beauty）合并（并集去重）的订单差评率是多少？")
+        self.assertEqual(
+            t2.resolved_question,
+            "钟表礼品类（watches_gifts）与美妆健康类（health_beauty）合并（并集去重）的订单差评率是多少？",
+        )
         self.assertEqual(t2.explicit_filters["mode"], "union_dedup")
         self.assertEqual(t2.explicit_filters["category"], ["watches_gifts", "health_beauty"])
         # 并集后再覆盖：基线=并集句，覆盖首类
@@ -89,7 +93,7 @@ class TestCategoryOverrideConsistency(unittest.TestCase):
     def test_union_limit_and_idempotent_unchanged(self):
         t1 = _base("钟表礼品类（watches_gifts）的订单差评率是多少？")
         again = resolve_turn([t1], "把钟表礼品类（watches_gifts）也加进来一起算。")
-        self.assertEqual(again.resolved_question, t1.resolved_question)         # 幂等
+        self.assertEqual(again.resolved_question, t1.resolved_question)  # 幂等
         codes = ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9"]
         q = "钟表礼品类（watches_gifts）的订单差评率是多少？"
         cur = _base(q)
@@ -101,7 +105,7 @@ class TestCategoryOverrideConsistency(unittest.TestCase):
 
     def test_raw_self_conflict_not_silently_fixed(self):
         t1 = _base("钟表礼品类（watches_gifts）的订单差评率是多少？")
-        t = resolve_turn([t1], "那钟表礼品类（furniture_decor）呢？")     # 名与 code 冲突=用户原话
+        t = resolve_turn([t1], "那钟表礼品类（furniture_decor）呢？")  # 名与 code 冲突=用户原话
         self.assertEqual(t.raw_question, "那钟表礼品类（furniture_decor）呢？")
         self.assertEqual(t.resolved_question, "钟表礼品类（furniture_decor）的订单差评率是多少？")
         self.assertEqual(t.detail["new_label"], "钟表礼品类")

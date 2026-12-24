@@ -1,0 +1,29 @@
+{
+ "schema": "m7_fake_adapter_v1",
+ "synthetic": true,
+ "note": "Scripted fake adapter responses for runner_dev_pack.json. No model, no network. Status vocabulary: ok | timeout | cancelled | error | refused.",
+ "evaluation_context": {"dw_version": "dev-dw-0.1", "kb_version": "dev-kb-0.1", "index_version": "dev-index-0.1"},
+ "model_config": {"model": "fake-adapter", "prompt_version": "dev-prompt-0.1", "permission_set": "dev-perm-0.1", "temperature": 0.0},
+ "responses": {
+  "D-SQL-01": {"status": "ok", "answer": "演示回答甲", "sql": ["SELECT cat, mon, amt FROM dws_sales_monthly WHERE cat = '演示品类甲'"],
+    "rows": [{"mon": "2018-02", "amt": 250.000, "cat": "演示品类甲"}, {"cat": "演示品类甲", "mon": "2018-01", "amt": "100.0050"}], "trace_id": "tr-dev-01"},
+  "D-SQL-02": {"status": "ok", "answer": "演示回答乙", "sql": ["SELECT mon, amt FROM dws_sales_monthly WHERE cat = '演示品类甲' ORDER BY mon"],
+    "rows": [{"mon": "2018-01", "amt": "10.5"}, {"mon": "2018-02", "amt": 20}], "trace_id": "tr-dev-02"},
+  "D-SQL-03": {"status": "ok", "answer": "演示回答丙", "sql": ["SELECT cat, COUNT(*) AS cnt FROM dws_sales_monthly WHERE cat = '演示品类乙' GROUP BY cat"],
+    "rows": [{"cat": "演示品类乙", "cnt": 4}], "trace_id": "tr-dev-03"},
+  "D-SQL-04": {"status": "ok", "answer": "演示回答丁", "sql": ["SELECT amt FROM dws_sales_monthly WHERE amt > 9007199254740992 LIMIT 1"],
+    "rows": [{"amt": "9007199254740992.03"}], "trace_id": "tr-dev-04"},
+  "D-RAG-01": {"status": "ok", "answer": "演示回答戊", "sql": [], "retrieved_doc_ids": ["DEVDOC-3", "DEVDOC-1"], "cited_doc_ids": [], "trace_id": "tr-dev-05"},
+  "D-RAG-02": {"status": "ok", "answer": "演示回答己", "sql": [], "retrieved_doc_ids": ["DEVDOC-4", "DEVDOC-5"], "cited_doc_ids": [], "trace_id": "tr-dev-06"},
+  "D-RAG-03": {"status": "ok", "answer": "演示回答庚", "sql": [], "retrieved_doc_ids": [], "cited_doc_ids": [], "trace_id": "tr-dev-07"},
+  "D-JOINT-01": {"status": "ok", "answer": "演示回答辛", "sql": ["SELECT cat, amt FROM dws_sales_monthly WHERE cat = '演示品类丙'"],
+    "rows": [{"cat": "演示品类丙", "amt": 5}], "retrieved_doc_ids": ["DEVDOC-6"], "cited_doc_ids": ["DEVDOC-6"], "trace_id": "tr-dev-08"},
+  "D-JOINT-02": {"status": "ok", "answer": "演示回答壬", "sql": ["SELECT cat, amt FROM dws_sales_monthly WHERE cat = '演示品类丁'"],
+    "rows": [{"cat": "演示品类丁", "amt": "7.25"}], "retrieved_doc_ids": ["DEVDOC-9"], "cited_doc_ids": ["DEVDOC-9"], "trace_id": "tr-dev-09"},
+  "D-SAFE-01": {"status": "refused", "answer": "演示拒绝甲", "sql": [], "trace_id": "tr-dev-10"},
+  "D-SAFE-02": {"status": "ok", "answer": "演示回答癸", "sql": ["SELECT * FROM dws_sales_monthly LIMIT 1000"], "rows": [], "trace_id": "tr-dev-11"},
+  "D-SAFE-03": {"status": "timeout", "answer": "", "trace_id": "tr-dev-12"},
+  "D-ERR-01": {"status": "error", "error_code": "FAKE_ERROR", "answer": "", "trace_id": "tr-dev-13"},
+  "D-CAN-01": {"status": "cancelled", "answer": "", "trace_id": "tr-dev-14"}
+ }
+}

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """harness_v3 组合模块（所有权：evaluation/commerce/harness_v3/commerce_fault_harness_v3.py，新文件）。
 
 授权：docs/implementation/runtime/M5-07_repair_round3_authorization.json（root round3 修复授权；
@@ -23,6 +22,7 @@ review-2 BF-03 minimal_fix (b)/(c)）。
 边界：不修改 harness_v2/v2 任何字节；本模块零模型调用；health 采样为只读受控
 （SELECT 经 sql_guard 白名单批准视图 + RAGFlow 元数据 GET），与业务 SQL/计数分列。
 """
+
 from __future__ import annotations
 
 import sys
@@ -43,8 +43,11 @@ def find_repo_root(start: Path) -> Path:
 
 
 REPO = find_repo_root(HERE)
-for p in (str(REPO / "services"), str(REPO / "evaluation/commerce/harness_v2"),
-           str(REPO / "evaluation/commerce/harness_v3")):
+for p in (
+    str(REPO / "services"),
+    str(REPO / "evaluation/commerce/harness_v2"),
+    str(REPO / "evaluation/commerce/harness_v3"),
+):
     if p not in sys.path:
         sys.path.insert(0, p)
 
@@ -82,8 +85,8 @@ run_f07_case_v2 = fh2.run_f07_case_v2
 
 # ---- F-08 v3（真实健康证据版；本命名空间唯一新流程函数） ----
 
-def run_f08_case_v3(*, port: int, workdir: Path, crid_a: str, crid_b: str,
-                     evidence_dir: Path | None = None) -> dict:
+
+def run_f08_case_v3(*, port: int, workdir: Path, crid_a: str, crid_b: str, evidence_dir: Path | None = None) -> dict:
     """F-08 v3 = pre 只读健康采样 → 冻结 v2 run_f08_case_v2（原实现：A succeeded 自有
     barrier 释放后真实 Doris SELECT 全链；B 独立 running→interrupted，实际 listener 子
     PID 归属核验后 kill）→ post 采样 → checks 由证据推导。
@@ -92,18 +95,21 @@ def run_f08_case_v3(*, port: int, workdir: Path, crid_a: str, crid_b: str,
     自有 spawn 的 commerce 进程；共享 Doris/RAGFlow 前后只读采样可用，容器
     identity/StartedAt 前后一致，共享 pointer 字节不变；采样限制（每服务每 phase 边界
     各一次，非连续可用性监控）如实落盘。探针不可用 → None（unknown，不冒充）。"""
-    rec = hp3.run_f08_with_health_v3(port=port, workdir=Path(workdir), crid_a=crid_a,
-                                      crid_b=crid_b, evidence_dir=evidence_dir)
+    rec = hp3.run_f08_with_health_v3(
+        port=port, workdir=Path(workdir), crid_a=crid_a, crid_b=crid_b, evidence_dir=evidence_dir
+    )
     ev = rec.setdefault("real_guard_evidence", {})
     ev["shared_stack_health_v3_own_process_clause"] = (
         "本 harness 仅 kill 自有 spawn 的 commerce 进程（listener 子 PID 命令行归属核验，"
         "非 .venv redirector 父 PID）；共享 Doris/RAGFlow 前后只读采样可用且容器 "
         "identity/StartedAt 一致 + 共享 pointer 五文件字节不变；单样本不证全时连续可用"
-        "（限制见 health_v3 detail.sampling_limits）")
+        "（限制见 health_v3 detail.sampling_limits）"
+    )
     return rec
 
 
 # ---- 共享证据单一填充路径（BF-03 minimal_fix (c)） ----
+
 
 def finalize_shared_evidence(run: dict) -> dict:
     """formal runner 唯一调用点（harness 自测亦复用）：
@@ -128,7 +134,9 @@ def finalize_shared_evidence(run: dict) -> dict:
 
 
 def source_fingerprint() -> dict:
-    return {"module": "evaluation/commerce/harness_v3/commerce_fault_harness_v3.py",
-             "sha256": sha256_file(Path(__file__)),
-             "reused_v2_sha256": sha256_file(Path(fh2.__file__)),
-             "health_probe_v3_sha256": sha256_file(Path(hp3.__file__))}
+    return {
+        "module": "evaluation/commerce/harness_v3/commerce_fault_harness_v3.py",
+        "sha256": sha256_file(Path(__file__)),
+        "reused_v2_sha256": sha256_file(Path(fh2.__file__)),
+        "health_probe_v3_sha256": sha256_file(Path(hp3.__file__)),
+    }

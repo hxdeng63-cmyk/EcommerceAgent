@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """NB-09 隔离 fixture 写权限回归探针（M4-03 装载前/后各一次；不改 02 已批脚本）。
 
 实现：importlib 装载 scripts/smoke/m4_install_views.py（函数原样，不修改），
@@ -8,6 +7,7 @@ M4_post_recovery_verification.json "Reviewed functions imported unchanged; only 
 判定（阻断条件）：两张非空隔离 fixture 缺失/变空，或 data_actually_changed_by_app=true。
 不对 corpus 实表做 app 写探针。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -23,7 +23,8 @@ REPORT_DIR = REPO / "docs/implementation/M4-03"
 
 def main(tag: str) -> int:
     spec = importlib.util.spec_from_file_location(
-        "m4_install_views_02", str(REPO / "scripts/smoke/m4_install_views.py"))
+        "m4_install_views_02", str(REPO / "scripts/smoke/m4_install_views.py")
+    )
     mv = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mv)
     mv.OUT_DIR = REPORT_DIR  # 仅重定向输出目录；被审函数零修改
@@ -44,10 +45,20 @@ def main(tag: str) -> int:
     post = data.get("operator_postcheck", {})
     final_ok = (post.get("final") == post.get("before")) or post.get("sentinel_intact_after_restore")
     blocked = changed or not nonempty or not final_ok
-    print(json.dumps({"nb09": "BLOCKED" if blocked else "ok", "tag": tag,
-                      "fixtures_nonempty": nonempty, "data_changed_by_app": changed,
-                      "final_ok": bool(final_ok), "path": str(out),
-                      "sha256": hashlib.sha256(out.read_bytes()).hexdigest()}, ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                "nb09": "BLOCKED" if blocked else "ok",
+                "tag": tag,
+                "fixtures_nonempty": nonempty,
+                "data_changed_by_app": changed,
+                "final_ok": bool(final_ok),
+                "path": str(out),
+                "sha256": hashlib.sha256(out.read_bytes()).hexdigest(),
+            },
+            ensure_ascii=False,
+        )
+    )
     return 1 if blocked else (rc if rc in (0,) else 0)
 
 

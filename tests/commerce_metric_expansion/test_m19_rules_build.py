@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """MC-06A revision3 测试：BLOCK-1/2/3 闭合——零写不确定态/权威执行目录/scratch 与冻结证据隔离。
 
 scratch：每类独立 tempfile.TemporaryDirectory（函数 DI 局部根）——运行测试不再触碰任何冻结
@@ -6,13 +5,13 @@ scratch：每类独立 tempfile.TemporaryDirectory（函数 DI 局部根）—�
 FakeDb 声明：受控内存假库（canned 行集+可配置 SHOW TRANSACTION 实际列/状态）——非真实 Doris。
 运行：.venv\\Scripts\\python.exe -m unittest tests.commerce_metric_expansion.test_m19_rules_build -q
 """
+
 from __future__ import annotations
 
 import importlib
 import json
 import shutil
 import sys
-import tempfile
 import types
 import unittest
 from pathlib import Path
@@ -64,11 +63,20 @@ class FakeDb:
       label 存在→实际列 TransactionStatus 行
     writes 记录全部写语句供零写断言。"""
 
-    def __init__(self, rows, june_keys, insert_txn_status="VISIBLE",
-                 precheck_table=False, precheck_txn=None, observation_error=False,
-                 table_present_without_txn=False, derived_missing=True,
-                 show_databases_error=False, unrelated_1105=False,
-                 network_error=False):
+    def __init__(
+        self,
+        rows,
+        june_keys,
+        insert_txn_status="VISIBLE",
+        precheck_table=False,
+        precheck_txn=None,
+        observation_error=False,
+        table_present_without_txn=False,
+        derived_missing=True,
+        show_databases_error=False,
+        unrelated_1105=False,
+        network_error=False,
+    ):
         self.rows = list(rows)
         self.june_keys = set(june_keys)
         self.insert_txn_status = insert_txn_status
@@ -130,21 +138,19 @@ class FakeDb:
             db = s.split("FROM `")[1].split("`")[0]
             if db == BUILD.DERIVED_DB and db not in self.databases:
                 # 冷实测：绑定本库名的 Unknown database
-                raise RuntimeError(f"1105 (HY000): errCode = 2, detailMessage = "
-                                   f"Unknown database '{BUILD.DERIVED_DB}'")
+                raise RuntimeError(f"1105 (HY000): errCode = 2, detailMessage = Unknown database '{BUILD.DERIVED_DB}'")
             # 实际列名/状态（root 要求——正向 READY 可达）
-            self.last_description = [("TransactionId",), ("Label",), ("Coordinator",),
-                                      ("TransactionStatus",)]
+            self.last_description = [("TransactionId",), ("Label",), ("Coordinator",), ("TransactionStatus",)]
             if label in self.txn:
                 return [[1, label, "fe", self.txn[label]]]
             # 暖实测：库存在+label 无事务→1105 'transaction with label … does not exist'
-            raise RuntimeError(f"1105 (HY000): errCode = 2, detailMessage = "
-                                f"transaction with label {label} does not exist")
+            raise RuntimeError(
+                f"1105 (HY000): errCode = 2, detailMessage = transaction with label {label} does not exist"
+            )
         if s.upper().startswith("SHOW TABLES"):
             db = s.split("`")[1]
             if db not in self.databases:
-                raise RuntimeError(f"1105 (HY000): errCode = 2, detailMessage = "
-                                   f"Unknown database '{db}'")
+                raise RuntimeError(f"1105 (HY000): errCode = 2, detailMessage = Unknown database '{db}'")
             self.last_description = [(f"Tables_in_{db}",)]
             if self.table_present_without_txn:
                 self.tables.setdefault(f"dwd_rt_rc2_{RUN}", [])
@@ -157,13 +163,11 @@ class FakeDb:
         if "COUNT(DISTINCT t.review_key)" in s or "COUNT(DISTINCT r.review_key)" in s:
             tbl = s.split("`")[3]
             if "2017-06-01" in s:
-                return [(len({rk for rk, _ in self.tables.get(tbl, [])
-                              if rk in self.june_keys}),)]
+                return [(len({rk for rk, _ in self.tables.get(tbl, []) if rk in self.june_keys}),)]
             return [(len({rk for rk, _ in self.tables.get(tbl, [])}),)]
         if s.upper().startswith("SELECT COUNT(*)") and "2017-06-01" in s:
             tbl = s.split("`")[3]
-            return [(sum(1 for rk, _ in self.tables.get(tbl, [])
-                         if rk in self.june_keys),)]
+            return [(sum(1 for rk, _ in self.tables.get(tbl, []) if rk in self.june_keys),)]
         if "theme, COUNT(*)" in s:
             tbl = s.split("`")[3]
             agg: dict[str, int] = {}
@@ -202,51 +206,65 @@ class ScratchBase(unittest.TestCase):
 
     def _make_plan(self):
         rules = R.load_rules()
-        full = {"eligible_distinct_keys": 3,
-                 "labelled_distinct_keys": len({rk for rk, _ in ROWS}),
-                 "pairs_total_rows": len(ROWS),
-                 "theme_counts": {t: sum(1 for _, th in ROWS if th == t)
-                                   for t in rules["themes"]}}
+        full = {
+            "eligible_distinct_keys": 3,
+            "labelled_distinct_keys": len({rk for rk, _ in ROWS}),
+            "pairs_total_rows": len(ROWS),
+            "theme_counts": {t: sum(1 for _, th in ROWS if th == t) for t in rules["themes"]},
+        }
         jun_rows = [(rk, th) for rk, th in ROWS if rk in JUNE]
-        jun = {"eligible_distinct_keys": len(JUNE),
-                "labelled_distinct_keys": len({rk for rk, _ in jun_rows}),
-                "pairs_total_rows": len(jun_rows),
-                "theme_counts": {t: sum(1 for _, th in jun_rows if th == t)
-                                  for t in rules["themes"]}}
+        jun = {
+            "eligible_distinct_keys": len(JUNE),
+            "labelled_distinct_keys": len({rk for rk, _ in jun_rows}),
+            "pairs_total_rows": len(jun_rows),
+            "theme_counts": {t: sum(1 for _, th in jun_rows if th == t) for t in rules["themes"]},
+        }
         plan = BUILD.build_plan(rules, RUN, ROWS, full, jun, self.scratch)
         return plan
 
     def _make_grant(self, **over):
-        grant = {"authority": "root", "stage": "MC-06B", "allow_database_mutation": True,
-                 "plan_file_sha256": BUILD._sha_file(self.scratch / f"m19_execution_plan_{RUN}.json"),
-                 "plan_sha256_canonical": self.plan["plan_sha256"],
-                 "code_sha256_map": BUILD._code_map(),
-                 "rules_sha256": R.RULES_SHA256_EXPECTED,
-                 "implementation_contract_sha256": BUILD._sha_file(REPO / BUILD.CONTRACT_REL),
-                 "parent_db": BUILD.CAND, "parent_data_version": BUILD.DV,
-                 "parent_manifest_sha256": BUILD.MANIFEST_SHA,
-                 "derived_db": BUILD.DERIVED_DB, "table": self.plan["bindings"]["table"],
-                 "run_id": RUN, "label": self.plan["bindings"]["label"],
-                 "statement_order": self.plan["statements"]["statement_order"],
-                 "statement_sql_sha256_map": self.plan["statements"]["sql_sha256"],
-                 "execution_output_dir": BUILD.canonical_exec_dir_rel(RUN)}
+        grant = {
+            "authority": "root",
+            "stage": "MC-06B",
+            "allow_database_mutation": True,
+            "plan_file_sha256": BUILD._sha_file(self.scratch / f"m19_execution_plan_{RUN}.json"),
+            "plan_sha256_canonical": self.plan["plan_sha256"],
+            "code_sha256_map": BUILD._code_map(),
+            "rules_sha256": R.RULES_SHA256_EXPECTED,
+            "implementation_contract_sha256": BUILD._sha_file(REPO / BUILD.CONTRACT_REL),
+            "parent_db": BUILD.CAND,
+            "parent_data_version": BUILD.DV,
+            "parent_manifest_sha256": BUILD.MANIFEST_SHA,
+            "derived_db": BUILD.DERIVED_DB,
+            "table": self.plan["bindings"]["table"],
+            "run_id": RUN,
+            "label": self.plan["bindings"]["label"],
+            "statement_order": self.plan["statements"]["statement_order"],
+            "statement_sql_sha256_map": self.plan["statements"]["sql_sha256"],
+            "execution_output_dir": BUILD.canonical_exec_dir_rel(RUN),
+        }
         grant.update(over)
         gp = self.scratch / "grant.json"
         gp.write_text(json.dumps(grant, ensure_ascii=False), encoding="utf-8")
         return gp
 
     def _ns(self, **kw):
-        base = dict(mode="execute", rules="config/metrics/m19_complaint_rules_v2.json",
-                     plan=str(self.scratch / f"m19_execution_plan_{RUN}.json"),
-                     grant=str(self.grant), run_id=None,
-                     journal_dir=str(BUILD.canonical_exec_dir(RUN)),
-                     out_dir=str(self.scratch))
+        base = dict(
+            mode="execute",
+            rules="config/metrics/m19_complaint_rules_v2.json",
+            plan=str(self.scratch / f"m19_execution_plan_{RUN}.json"),
+            grant=str(self.grant),
+            run_id=None,
+            journal_dir=str(BUILD.canonical_exec_dir(RUN)),
+            out_dir=str(self.scratch),
+        )
         base.update(kw)
         return types.SimpleNamespace(**base)
 
     def _exec(self, db, **kw):
         import io
         from contextlib import redirect_stdout
+
         buf = io.StringIO()
         try:
             with redirect_stdout(buf):
@@ -258,11 +276,11 @@ class ScratchBase(unittest.TestCase):
     def _verify(self, db, **kw):
         import io
         from contextlib import redirect_stdout
+
         buf = io.StringIO()
         try:
             with redirect_stdout(buf):
-                rc = BUILD.cmd_verify(self._ns(mode="verify", **kw),
-                                       _connect_fn=lambda: FakeConn(db))
+                rc = BUILD.cmd_verify(self._ns(mode="verify", **kw), _connect_fn=lambda: FakeConn(db))
             return rc, json.loads(buf.getvalue())
         except BUILD.Refused as r:
             return 2, {"refused": True, "code": r.code, "executed": False}
@@ -315,8 +333,7 @@ class TestBlock1ObserveBeforeWrite(ScratchBase):
         self.assertFalse((self.jdir / f"ready_{RUN}.json").is_file())
 
     def test_observation_error_zero_writes(self):
-        db = FakeDb(ROWS, JUNE, observation_error=True,
-                    derived_missing=False, show_databases_error=True)
+        db = FakeDb(ROWS, JUNE, observation_error=True, derived_missing=False, show_databases_error=True)
         rc, out = self._exec(db)
         self.assertEqual(rc, 5)
         self.assertEqual(out["txn"], "OBSERVATION_FAILED")
@@ -379,13 +396,12 @@ class TestBlock2AuthoritativeDir(ScratchBase):
         self.assertEqual(out["code"], "execution_dir_not_canonical")
 
     def test_frozen_area_refused(self):
-        rc, out = self._exec(FakeDb(ROWS, JUNE),
-                              journal_dir="Temp/mc_author/MC-06A/revision2/journal")
+        rc, out = self._exec(FakeDb(ROWS, JUNE), journal_dir="Temp/mc_author/MC-06A/revision2/journal")
         self.assertEqual(rc, 2)
         self.assertEqual(out["code"], "execution_dir_frozen_area")
 
     def test_grant_output_dir_mismatch(self):
-        gp = self._make_grant(execution_output_dir="Temp/other/place")
+        self._make_grant(execution_output_dir="Temp/other/place")
         db = FakeDb(ROWS, JUNE)
         rc, out = self._exec(db)
         self.assertEqual(rc, 2)
@@ -401,7 +417,7 @@ class TestBlock2AuthoritativeDir(ScratchBase):
     def test_sql_sha_map_tamper_refused(self):
         m = dict(self.plan["statements"]["sql_sha256"])
         m["insert_select"] = "0" * 64
-        gp = self._make_grant(statement_sql_sha256_map=m)
+        self._make_grant(statement_sql_sha256_map=m)
         db = FakeDb(ROWS, JUNE)
         rc, out = self._exec(db)
         self.assertEqual(rc, 2)
@@ -529,16 +545,16 @@ class TestBlock3VerifyAuthenticity(ScratchBase):
 
     def test_frozen_evidence_untouched_by_double_run(self):
         # 双跑证明：冻结证据（revision2 testfixtures 两 mock 文件）SHA 不因测试运行变化
-        targets = [REPO / "Temp/mc_author/MC-06A/revision2/testfixtures/journal/journal.jsonl",
-                    REPO / "Temp/mc_author/MC-06A/revision2/testfixtures/journal/"
-                    "ready_aaaabbbbcccc.json"]
+        targets = [
+            REPO / "Temp/mc_author/MC-06A/revision2/testfixtures/journal/journal.jsonl",
+            REPO / "Temp/mc_author/MC-06A/revision2/testfixtures/journal/ready_aaaabbbbcccc.json",
+        ]
         import hashlib
-        before = {str(p): (hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None)
-                  for p in targets}
+
+        before = {str(p): (hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None) for p in targets}
         db = FakeDb(ROWS, JUNE)
         self._exec(db)
-        after = {str(p): (hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None)
-                 for p in targets}
+        after = {str(p): (hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None) for p in targets}
         self.assertEqual(before, after)  # 运行测试不触碰冻结证据
 
 

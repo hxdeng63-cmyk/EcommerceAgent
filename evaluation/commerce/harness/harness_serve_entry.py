@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M5-07 故障/生命周期 harness 独立 serve 入口（所有权：evaluation/commerce/harness/，新文件）。
 
 与 scripts/smoke/commerce_api_serve.py 的差异（全部经环境变量显式启用；不加即与生产等价）：
@@ -14,6 +13,7 @@
   .venv/Scripts/python.exe -X utf8 evaluation/commerce/harness/harness_serve_entry.py \
       --host 127.0.0.1 --port <owned> --data-dir <run>/data --output-dir <run>/output
 """
+
 from __future__ import annotations
 
 import os
@@ -34,6 +34,7 @@ FLIP = os.environ.get("HARNESS_FLIP") == "1"
 
 def _install_copy_dirs() -> None:
     import doris_client  # noqa: E402
+
     if COPY_D06:
         doris_client.D06_DIR = Path(COPY_D06)
     if COPY_D07:
@@ -46,7 +47,7 @@ def _install_flip() -> None:
     真实护栏=execute_approved 自身的前后快照对比（VersionDrift）；本包装只控制
     副本文件变更时机，不改任何生产函数。仅进程内生效。"""
     import json as _json
-    import doris_client  # noqa: E402
+
     import mysql.connector as _mc  # noqa: E402
 
     orig_connect = _mc.connect
@@ -73,6 +74,7 @@ def main() -> int:
     if FLIP:
         _install_flip()
     from commerce_api_serve import main as serve_main
+
     return serve_main()
 
 

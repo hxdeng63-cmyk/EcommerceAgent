@@ -1,10 +1,11 @@
 """Root coordination for U1. This ledger is not independent approval."""
+
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import m5_gate
@@ -100,18 +101,33 @@ def baseline(ledger):
 def save(ledger):
     ledger["updated_at"] = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
     write(LEDGER, ledger)
-    labels = {"pending": "待执行", "dispatching": "派发中", "executing": "执行中",
-              "awaiting_case_adoption": "等待正式案例采用", "reviewing": "独立审批中",
-              "repairing": "定点修复中", "pass": "通过"}
-    lines = ["# U1 统一主Agent与多轮编排实施清单", "",
-             "用户已授权八阶段连续执行；原生DSH-pro实施，不同会话DSH-flash独立审批；flash确实不可用时另派独立pro。", "",
-             "|阶段|内容|状态|独立审批|", "|---|---|---|---|"]
+    labels = {
+        "pending": "待执行",
+        "dispatching": "派发中",
+        "executing": "执行中",
+        "awaiting_case_adoption": "等待正式案例采用",
+        "reviewing": "独立审批中",
+        "repairing": "定点修复中",
+        "pass": "通过",
+    }
+    lines = [
+        "# U1 统一主Agent与多轮编排实施清单",
+        "",
+        "用户已授权八阶段连续执行；原生DSH-pro实施，不同会话DSH-flash独立审批；flash确实不可用时另派独立pro。",
+        "",
+        "|阶段|内容|状态|独立审批|",
+        "|---|---|---|---|",
+    ]
     for sid, entry in ledger["stages"].items():
         rid = entry.get("review_id")
         link = f"[{rid}](reviews/{sid}_review.md)" if rid else "—"
         lines.append(f"|{sid}|{entry['title']}|{labels.get(entry['status'], entry['status'])}|{link}|")
-    lines += ["", f"当前独立通过{len(ledger['approved_stages'])}/8；当前阶段{ledger['current_stage']}。",
-              "", "方案审批不等于实施审批；U1完成不自动代表原V1全项目完成。"]
+    lines += [
+        "",
+        f"当前独立通过{len(ledger['approved_stages'])}/8；当前阶段{ledger['current_stage']}。",
+        "",
+        "方案审批不等于实施审批；U1完成不自动代表原V1全项目完成。",
+    ]
     (ROOT / "docs/implementation/U1_checklist.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -129,12 +145,16 @@ def prepare_review(ledger, stage):
     attempt = len(e.get("review_attempts", [])) + 1
     review_id = f"{stage}-review-{attempt}"
     extra = {
-        "stage": stage, "expected_review_id": review_id,
-        "executor_session": e["executor_session"], "closed_executor_turn": turn,
+        "stage": stage,
+        "expected_review_id": review_id,
+        "executor_session": e["executor_session"],
+        "closed_executor_turn": turn,
         "reviewer_session": e.get("review_session"),
         "expected_actual_review_turn": closed(e["review_session"]) + 1 if e.get("review_session") else None,
-        "execution_report": str(rp), "execution_report_sha256": sha(rp),
-        "stage_gate": e["gate"], "case_adoption": ledger.get("case_adoption"),
+        "execution_report": str(rp),
+        "execution_report_sha256": sha(rp),
+        "stage_gate": e["gate"],
+        "case_adoption": ledger.get("case_adoption"),
         "case_adoption_sha256": ledger.get("case_adoption_sha256"),
         "prior_attempts": e.get("review_attempts", []),
         "root_followups": ledger.get("followups", []),
@@ -147,7 +167,8 @@ def prepare_review(ledger, stage):
     task += json.dumps(extra, ensure_ascii=False, indent=2)
     task += (
         "\n必须同时保存本轮独立版本 docs/implementation/reviews/"
-        + review_id + ".json/.md，并写当前指针 "
+        + review_id
+        + ".json/.md，并写当前指针 "
         + f"docs/implementation/reviews/{stage}_review.json/.md。"
         "\n不要绑定HANDOFF、U1_checklist、u1_status或其他root动态台账的指纹。"
         "\n凡实际修改的本批源文件都须覆盖当前SHA；包括报告changed_files，不得省略核心模块。"
@@ -164,7 +185,8 @@ def prepare_review(ledger, stage):
     request = {
         "name": "dsh_spawn_worker",
         "arguments": {"tier": "flash", "cwd": str(ROOT), "task": ""},
-        "task_file": str(tp), "timeout_ms": 180000,
+        "task_file": str(tp),
+        "timeout_ms": 180000,
         "output_fields": ["id", "sessionId", "tier", "model", "provider", "status", "error"],
         "receipt_file": str(RUNTIME / f"{review_id}_dispatch.json"),
     }
@@ -172,16 +194,21 @@ def prepare_review(ledger, stage):
         prior_review_turn = closed(e["review_session"])
         request = {
             "name": "dsh_session_prompt",
-            "arguments": {"session": e["review_session"], "task": "",
-                          "wait_seconds": 120, "handoff": False},
-            "task_file": str(tp), "timeout_ms": 150000,
+            "arguments": {"session": e["review_session"], "task": "", "wait_seconds": 120, "handoff": False},
+            "task_file": str(tp),
+            "timeout_ms": 150000,
             "output_fields": ["sessionId", "delivered", "done", "waitedSeconds"],
         }
         e["minimum_review_turn"] = prior_review_turn + 1
     req = RUNTIME / "u1_requests" / f"{review_id}_request.json"
     write(req, request)
-    e.update(executor_turn=turn, expected_review_id=review_id,
-             execution_report_sha256=sha(rp), review_task=name_for(tp), status="reviewing")
+    e.update(
+        executor_turn=turn,
+        expected_review_id=review_id,
+        execution_report_sha256=sha(rp),
+        review_task=name_for(tp),
+        status="reviewing",
+    )
     ledger["phase"] = "reviewing"
     save(ledger)
     return {"request": str(req), "review_id": review_id, "report_sha256": sha(rp)}
@@ -196,8 +223,12 @@ def bind_reviewer(ledger, stage, receipt_name):
     assert receipt["sessionId"] not in forbidden_authors
     if receipt["tier"] == "pro":
         assert e.get("flash_unavailable_evidence"), "Fallback requires actual flash unavailability"
-    e.update(review_session=receipt["sessionId"], review_origin_receipt=name_for(receipt_name),
-             review_tier=receipt["tier"], minimum_review_turn=1)
+    e.update(
+        review_session=receipt["sessionId"],
+        review_origin_receipt=name_for(receipt_name),
+        review_tier=receipt["tier"],
+        minimum_review_turn=1,
+    )
     save(ledger)
     return {"review_session": e["review_session"], "tier": e["review_tier"]}
 
@@ -224,9 +255,14 @@ def finish_review(ledger, stage):
         assert sha(path_for(name)) == digest, "Reviewed bytes differ: " + name
     archived = ROOT / f"docs/implementation/reviews/{q['review_id']}.json"
     assert archived.exists() and sha(archived) == sha(qp), "Review attempt not durably archived"
-    event = {"review_id": q["review_id"], "verdict": q["verdict"],
-             "reviewer_session": e["review_session"], "reviewer_turn": reviewer_turn,
-             "review_json_sha256": sha(qp), "execution_report_sha256": sha(rp)}
+    event = {
+        "review_id": q["review_id"],
+        "verdict": q["verdict"],
+        "reviewer_session": e["review_session"],
+        "reviewer_turn": reviewer_turn,
+        "review_json_sha256": sha(qp),
+        "execution_report_sha256": sha(rp),
+    }
     assert not any(x["review_id"] == event["review_id"] for x in e.get("review_attempts", []))
     e.setdefault("review_attempts", []).append(event)
     if q["verdict"] != "pass" or q.get("blocking_findings"):
@@ -250,8 +286,13 @@ def finish_review(ledger, stage):
         auth.update(new_sha256=new_sha, adopted_in_review=q["review_id"])
     ledger.setdefault("current_source_bindings", {}).update(fp)
     ledger["approved_stages"].append(stage)
-    e.update(status="pass", review_id=q["review_id"], review_verdict="pass",
-             review_json_sha256=sha(qp), review_turn=reviewer_turn)
+    e.update(
+        status="pass",
+        review_id=q["review_id"],
+        review_verdict="pass",
+        review_json_sha256=sha(qp),
+        review_turn=reviewer_turn,
+    )
     ledger["phase"] = "stage_passed"
     if len(ledger["approved_stages"]) == 8:
         ledger.update(phase="U1_complete", U1_complete=True)
@@ -273,18 +314,25 @@ def authorize_evolution(ledger, stage, names):
         assert not dst.exists()
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_bytes(path_for(name).read_bytes())
-        ledger.setdefault("source_evolution_authorizations", []).append({
-            "path": name, "old_sha256": old, "archive_path": name_for(dst),
-            "target_stage": stage, "reason": "Approved U1 source evolves within user-authorized stage; current review must cover new bytes",
-        })
+        ledger.setdefault("source_evolution_authorizations", []).append(
+            {
+                "path": name,
+                "old_sha256": old,
+                "archive_path": name_for(dst),
+                "target_stage": stage,
+                "reason": "Approved U1 source evolves within user-authorized stage; current review must cover new bytes",
+            }
+        )
     save(ledger)
     return {"stage": stage, "authorized_paths": names}
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["baseline", "status", "prepare-review", "bind-reviewer",
-                                          "finish-review", "authorize-evolution"])
+    parser.add_argument(
+        "command",
+        choices=["baseline", "status", "prepare-review", "bind-reviewer", "finish-review", "authorize-evolution"],
+    )
     parser.add_argument("stage", nargs="?")
     parser.add_argument("extra", nargs="*")
     args = parser.parse_args()
@@ -293,9 +341,12 @@ def main():
         baseline(ledger)
         result = {"baseline": "pass", "protected_files": len(read(ROOT / ledger["baseline_manifest"])["files"])}
     elif args.command == "status":
-        result = {"phase": ledger["phase"], "current_stage": ledger["current_stage"],
-                  "approved": ledger["approved_stages"],
-                  "stages": {sid: e["status"] for sid, e in ledger["stages"].items()}}
+        result = {
+            "phase": ledger["phase"],
+            "current_stage": ledger["current_stage"],
+            "approved": ledger["approved_stages"],
+            "stages": {sid: e["status"] for sid, e in ledger["stages"].items()},
+        }
     elif args.command == "prepare-review":
         result = prepare_review(ledger, args.stage)
     elif args.command == "bind-reviewer":

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Item 09 — 巴西政府投诉数据（Consumidor.gov.br 历史公开数据）采集与安全派生层（可重跑）。
 
 职责边界（只做第 09 项）：
@@ -24,6 +23,7 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
+import importlib.util
 import json
 import re
 import sys
@@ -33,8 +33,6 @@ from pathlib import Path
 
 import pandas as pd
 import requests
-
-import importlib.util
 
 _spec = importlib.util.spec_from_file_location(
     "collect01", str(Path(__file__).resolve().parent / "01_marketing_funnel.py")
@@ -72,32 +70,53 @@ CANDIDATE_DIR = OUT_DIR / "candidates"
 ACTIVE_2017 = {
     "slug": ACTIVE_2017_SLUG,
     "period": "2017 全年（实测 2017-01-01..2017-12-31 全 12 月连续、零残行、524,499 完整记录）",
-    "url": (f"{WB}/20240628163235/https://dados.mj.gov.br/dataset/{DS}/resource/"
-             "1d0e048b-6a14-47e0-8145-3dace76185ed/download/dadosgovbr---2017.csv"),
+    "url": (
+        f"{WB}/20240628163235/https://dados.mj.gov.br/dataset/{DS}/resource/"
+        "1d0e048b-6a14-47e0-8145-3dace76185ed/download/dadosgovbr---2017.csv"
+    ),
     "request_capture_ts": "20240628163235",
     "cdx_digest_sha1_b32": "RTFU7E5UDBN5PT4BMITVHUBKOA6ABFUZ",
-    "cdx_note": ("CDX：同 digest 于 20220626020952 / 20240628163235 / 20250404085107 三次 capture "
-                  "（官方文件稳定）；2019 两次 capture（HWL3A4…，1,211,711 压缩长）= 截断前缀，转 forensic"),
+    "cdx_note": (
+        "CDX：同 digest 于 20220626020952 / 20240628163235 / 20250404085107 三次 capture "
+        "（官方文件稳定）；2019 两次 capture（HWL3A4…，1,211,711 压缩长）= 截断前缀，转 forensic"
+    ),
     "encoding": "cp1252/latin-1",
 }
 
 FILES = [
-    {"slug": "consumidor_2017_full", "period": "2017 年 1–2 月（官方资源名'2017'；实测仅含 2017-01-01..2017-02-28，全年未含于本官方快照——如实标注）",
-     "url": f"{WB}/20190826053657/http://dados.mj.gov.br/dataset/{DS}/resource/1d0e048b-6a14-47e0-8145-3dace76185ed/download/dadosgovbr---2017.csv"},
-    {"slug": "consumidor_2018_h2", "period": "2018 二半年（官方明确半年范围）",
-     "url": f"{WB}/20191018092121/http://dados.mj.gov.br/dataset/{DS}/resource/ee4669be-bc8e-4283-b496-44285fcdfe08/download/dadosgovbr---20182osemestre.csv"},
-    {"slug": "dicionario_dados_v2", "period": "字典（结构证据）",
-     "url": f"{WB}/20190823001739/http://dados.mj.gov.br/dataset/{DS}/resource/90aedbfe-3c91-4c18-86a5-f408d07e7210/download/dicionario-de-dados---consumidorgovbr-v2.pdf"},
+    {
+        "slug": "consumidor_2017_full",
+        "period": "2017 年 1–2 月（官方资源名'2017'；实测仅含 2017-01-01..2017-02-28，全年未含于本官方快照——如实标注）",
+        "url": f"{WB}/20190826053657/http://dados.mj.gov.br/dataset/{DS}/resource/1d0e048b-6a14-47e0-8145-3dace76185ed/download/dadosgovbr---2017.csv",
+    },
+    {
+        "slug": "consumidor_2018_h2",
+        "period": "2018 二半年（官方明确半年范围）",
+        "url": f"{WB}/20191018092121/http://dados.mj.gov.br/dataset/{DS}/resource/ee4669be-bc8e-4283-b496-44285fcdfe08/download/dadosgovbr---20182osemestre.csv",
+    },
+    {
+        "slug": "dicionario_dados_v2",
+        "period": "字典（结构证据）",
+        "url": f"{WB}/20190823001739/http://dados.mj.gov.br/dataset/{DS}/resource/90aedbfe-3c91-4c18-86a5-f408d07e7210/download/dicionario-de-dados---consumidorgovbr-v2.pdf",
+    },
 ]
 PAGES = [
-    {"slug": "dataset_page_20190912225530",
-     "url": f"{WB}/20190912225530/http://dados.mj.gov.br/dataset/reclamacoes-do-consumidor-gov-br"},
-    {"slug": "resource_2017_20190826053657",
-     "url": f"{WB}/20190826053657/http://dados.mj.gov.br/dataset/{DS}/resource/1d0e048b-6a14-47e0-8145-3dace76185ed"},
-    {"slug": "resource_2018h2_20191018092121",
-     "url": f"{WB}/20191018092121/http://dados.mj.gov.br/dataset/{DS}/resource/ee4669be-bc8e-4283-b496-44285fcdfe08"},
-    {"slug": "resource_dicionario_20190823001739",
-     "url": f"{WB}/20190823001739/http://dados.mj.gov.br/dataset/{DS}/resource/90aedbfe-3c91-4c18-86a5-f408d07e7210"},
+    {
+        "slug": "dataset_page_20190912225530",
+        "url": f"{WB}/20190912225530/http://dados.mj.gov.br/dataset/reclamacoes-do-consumidor-gov-br",
+    },
+    {
+        "slug": "resource_2017_20190826053657",
+        "url": f"{WB}/20190826053657/http://dados.mj.gov.br/dataset/{DS}/resource/1d0e048b-6a14-47e0-8145-3dace76185ed",
+    },
+    {
+        "slug": "resource_2018h2_20191018092121",
+        "url": f"{WB}/20191018092121/http://dados.mj.gov.br/dataset/{DS}/resource/ee4669be-bc8e-4283-b496-44285fcdfe08",
+    },
+    {
+        "slug": "resource_dicionario_20190823001739",
+        "url": f"{WB}/20190823001739/http://dados.mj.gov.br/dataset/{DS}/resource/90aedbfe-3c91-4c18-86a5-f408d07e7210",
+    },
 ]
 UNREACHABLE = [
     {"candidate": "dados.mj.gov.br live（HTTPS）", "detail": "SSL connection reset（10054）——如实记录，未绕过"},
@@ -110,8 +129,17 @@ def log(msg: str) -> None:
 
 
 def record_attempt(purpose, url, ok, status=None, detail="", evidence=""):
-    ATTEMPTS.append({"purpose": purpose, "url": sanitize_url(url), "ok": bool(ok),
-                     "http_status": status, "detail": detail, "evidence_path": evidence, "at": now_cn()})
+    ATTEMPTS.append(
+        {
+            "purpose": purpose,
+            "url": sanitize_url(url),
+            "ok": bool(ok),
+            "http_status": status,
+            "detail": detail,
+            "evidence_path": evidence,
+            "at": now_cn(),
+        }
+    )
 
 
 def fetch_retry(url: str, tries: int = 4) -> dict:
@@ -143,30 +171,46 @@ def collect() -> list[dict]:
         head = p.read_bytes()[:5]
         fmt_ok = head[:5] == b"%PDF-" or head[:4] == b"PK\x03\x04" or (head[:1] != b"<" and p.stat().st_size > 10_000)
         receipt = {
-            "slug": f["slug"], "period": f["period"], "url": sanitize_url(f["url"]),
+            "slug": f["slug"],
+            "period": f["period"],
+            "url": sanitize_url(f["url"]),
             "retrieved_via": "web.archive.org 官方文件原件存档（dados.mj.gov.br live 被拒已如实记录，未绕过）",
-            "http_status": r.get("status"), "bytes": p.stat().st_size, "sha256": sha256_of(p),
-            "magic_head": head.decode("latin1"), "format_ok": bool(fmt_ok),
-            "retrieved_at": now_cn(), "http_response_date_header": (r.get("headers") or {}).get("Date"),
+            "http_status": r.get("status"),
+            "bytes": p.stat().st_size,
+            "sha256": sha256_of(p),
+            "magic_head": head.decode("latin1"),
+            "format_ok": bool(fmt_ok),
+            "retrieved_at": now_cn(),
+            "http_response_date_header": (r.get("headers") or {}).get("Date"),
         }
         (RECEIPT_DIR / f"{f['slug']}.receipt.json").write_text(
-            json.dumps(receipt, indent=2, ensure_ascii=False), encoding="utf-8")
+            json.dumps(receipt, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
         receipts.append(receipt)
-        record_attempt("file_fetch", f["url"], r["ok"], r.get("status"),
-                       f"{receipt['bytes']}B", str(p.relative_to(REPO_ROOT)))
+        record_attempt(
+            "file_fetch", f["url"], r["ok"], r.get("status"), f"{receipt['bytes']}B", str(p.relative_to(REPO_ROOT))
+        )
         log(f"{'OK ' if r['ok'] else 'FAIL'} {f['slug']} {receipt['bytes']}B")
     for pg in PAGES:
         r = fetch_retry(pg["url"])
         p = SNAP_DIR / f"{pg['slug']}.html"
         p.write_bytes(r.get("data") or b"")
-        receipt = {"slug": pg["slug"], "url": sanitize_url(pg["url"]), "http_status": r.get("status"),
-                   "bytes": p.stat().st_size, "sha256": sha256_of(p), "retrieved_at": now_cn(),
-                   "note": "官方页快照（数据集元数据/许可/资源清单证据）"}
+        receipt = {
+            "slug": pg["slug"],
+            "url": sanitize_url(pg["url"]),
+            "http_status": r.get("status"),
+            "bytes": p.stat().st_size,
+            "sha256": sha256_of(p),
+            "retrieved_at": now_cn(),
+            "note": "官方页快照（数据集元数据/许可/资源清单证据）",
+        }
         (RECEIPT_DIR / f"{pg['slug']}.receipt.json").write_text(
-            json.dumps(receipt, indent=2, ensure_ascii=False), encoding="utf-8")
+            json.dumps(receipt, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
         receipts.append(receipt)
-        record_attempt("page_snapshot", pg["url"], r["ok"], r.get("status"),
-                       f"{receipt['bytes']}B", str(p.relative_to(REPO_ROOT)))
+        record_attempt(
+            "page_snapshot", pg["url"], r["ok"], r.get("status"), f"{receipt['bytes']}B", str(p.relative_to(REPO_ROOT))
+        )
     return receipts
 
 
@@ -182,29 +226,36 @@ def activate_candidate() -> list[dict]:
     if not active.exists() or sha256_of(active) != sha256_of(cand):
         active.write_bytes(data)
     receipt = {
-        "slug": ACTIVE_2017_SLUG, "period": ACTIVE_2017["period"],
+        "slug": ACTIVE_2017_SLUG,
+        "period": ACTIVE_2017["period"],
         "url": sanitize_url(ACTIVE_2017["url"]),
         "request_capture_ts": ACTIVE_2017["request_capture_ts"],
-        "service_capture_ts_note": ("请求指定 capture ts=20240628163235；服务返回同 capture"
-                                     "（CDX 同 digest 早至 20220626020952，官方文件稳定）"),
+        "service_capture_ts_note": (
+            "请求指定 capture ts=20240628163235；服务返回同 capture（CDX 同 digest 早至 20220626020952，官方文件稳定）"
+        ),
         "cdx_digest_sha1_b32": sha1_b32,
         "cdx_digest_match": True,
         "retrieved_via": "web.archive.org 官方文件原件存档（完整版候选激活；live 被拒未绕过）",
-        "http_status": None, "bytes": active.stat().st_size, "sha256": sha256_of(active),
-        "magic_head": data[:5].decode("latin1"), "format_ok": True,
+        "http_status": None,
+        "bytes": active.stat().st_size,
+        "sha256": sha256_of(active),
+        "magic_head": data[:5].decode("latin1"),
+        "format_ok": True,
         "activated_at": now_cn(),
-        "activation_note": ("新活跃版本；旧 consumidor_2017_full（2019 截断前缀 22,789 行）转 "
-                             "excluded/forensic，原件/收据/fail 历史未覆写"),
+        "activation_note": (
+            "新活跃版本；旧 consumidor_2017_full（2019 截断前缀 22,789 行）转 "
+            "excluded/forensic，原件/收据/fail 历史未覆写"
+        ),
     }
     (RECEIPT_DIR / f"{ACTIVE_2017_SLUG}.receipt.json").write_text(
-        json.dumps(receipt, indent=2, ensure_ascii=False), encoding="utf-8")
+        json.dumps(receipt, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     log(f"activated {ACTIVE_2017_SLUG}: {receipt['bytes']}B sha1-b32 match=True")
     return restore() + [receipt]
 
 
 def restore() -> list[dict]:
-    receipts = [json.loads(p.read_text(encoding="utf-8"))
-                for p in sorted(RECEIPT_DIR.glob("*.receipt.json"))]
+    receipts = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(RECEIPT_DIR.glob("*.receipt.json"))]
     fmap = {f["slug"]: Path(f["url"]).suffix for f in FILES}
     pmap = {f["slug"]: f["period"] for f in FILES}
     for r in receipts:
@@ -220,12 +271,16 @@ def restore() -> list[dict]:
         if r["slug"] in pmap and r.get("period") != pmap[r["slug"]]:
             r["period_receipt_original"] = r.get("period")
             r["period"] = pmap[r["slug"]]
-            r["period_correction_note"] = ("DS-09-review-1 F1：原收据标注与实测期间不符（官方存档文件实测"
-                                            "仅含 2017-01..02 且末尾截断）；原值保留于 period_receipt_original")
+            r["period_correction_note"] = (
+                "DS-09-review-1 F1：原收据标注与实测期间不符（官方存档文件实测"
+                "仅含 2017-01..02 且末尾截断）；原值保留于 period_receipt_original"
+            )
         if r["slug"] == "consumidor_2017_full":
-            r["filename_semantics_note"] = ("文件名沿用（hash 引用不变）；'full' 语义作废——实测期间见 period；"
-                                              "截断残行见 validation_report.csv_2017_tail；"
-                                              "完整性收尾后本件转 excluded/forensic（活跃输入=consumidor_2017_active）")
+            r["filename_semantics_note"] = (
+                "文件名沿用（hash 引用不变）；'full' 语义作废——实测期间见 period；"
+                "截断残行见 validation_report.csv_2017_tail；"
+                "完整性收尾后本件转 excluded/forensic（活跃输入=consumidor_2017_active）"
+            )
     return receipts
 
 
@@ -237,10 +292,12 @@ def extract_license() -> dict:
         out["license"] = "unknown（快照缺失）"
         return out
     h = pg.read_text(encoding="utf-8", errors="replace")
-    for pat, key in [(r"[Ll]icen[çc]a[^<]{0,80}", "license_line"),
-                     (r"[Cc]reative ?[Cc]ommons[^<]{0,60}", "cc_mention"),
-                     (r"([Aa]tualiza[çc][ãa]o[^<]{0,60})", "updated_line"),
-                     (r"([Pp]ublicado[^<]{0,60})", "published_line")]:
+    for pat, key in [
+        (r"[Ll]icen[çc]a[^<]{0,80}", "license_line"),
+        (r"[Cc]reative ?[Cc]ommons[^<]{0,60}", "cc_mention"),
+        (r"([Aa]tualiza[çc][ãa]o[^<]{0,60})", "updated_line"),
+        (r"([Pp]ublicado[^<]{0,60})", "published_line"),
+    ]:
         m = re.search(pat, h)
         if m:
             out[key] = re.sub(r"\s+", " ", m.group(0)).strip()[:100]
@@ -256,8 +313,9 @@ def load_csv(path: Path):
     except UnicodeDecodeError:
         enc = "cp1252/latin-1"  # F2 修复：严格解码失败才判 latin 系；不再用 errors=ignore 恒判 utf-8
     try:
-        df = pd.read_csv(path, encoding=enc if enc == "utf-8" else "latin-1",
-                         sep=None, engine="python", dtype=str, low_memory=False)
+        df = pd.read_csv(
+            path, encoding=enc if enc == "utf-8" else "latin-1", sep=None, engine="python", dtype=str, low_memory=False
+        )
         return df, enc
     except Exception:
         df = pd.read_csv(path, encoding="latin-1", sep=";", dtype=str, low_memory=False)
@@ -268,11 +326,16 @@ def tail_disclosure(df: pd.DataFrame, ncols: int) -> dict:
     """F1 配套：文件尾截断残行披露（官方存档本身截断时如实记录）。"""
     widths = df.notna().sum(axis=1)
     frag = df[widths < 5]  # 截断残段仅 ~1 字段；正常行可选列缺失但仍 ≥5
-    return {"rows_complete_width38_or_normal": int((widths >= 5).sum()),
-            "rows_fragment": int(len(frag)),
-            "fragment_literal_len_chars": (int(len(str(frag.iloc[0, 0]))) if len(frag) else 0),
-            "note": ("末行为截断残段（官方存档快照本身截断，非采集缺失）；"
-                     "该残行不计入有效分母（聚合的 (vazio)=1 即残行）" if len(frag) else "文件干净收尾")}
+    return {
+        "rows_complete_width38_or_normal": int((widths >= 5).sum()),
+        "rows_fragment": int(len(frag)),
+        "fragment_literal_len_chars": (int(len(str(frag.iloc[0, 0]))) if len(frag) else 0),
+        "note": (
+            "末行为截断残段（官方存档快照本身截断，非采集缺失）；该残行不计入有效分母（聚合的 (vazio)=1 即残行）"
+            if len(frag)
+            else "文件干净收尾"
+        ),
+    }
 
 
 def analyze_and_aggregate() -> dict:
@@ -284,10 +347,13 @@ def analyze_and_aggregate() -> dict:
     active_inputs = [(ACTIVE_2017_SLUG, ACTIVE_2017_FILE), ("consumidor_2018_h2", "consumidor_2018_h2.csv")]
     old17 = FILES_DIR / "consumidor_2017_full.csv"
     if old17.exists():
-        n_old = sum(1 for _ in open(old17, "rb"))
+        with open(old17, "rb") as _f:
+            sum(1 for _ in _f)
         out["excluded_forensic"]["consumidor_2017_full"] = {
             "status": "excluded/forensic（2019 存档=截断前缀，非完整期间基准）",
-            "rows_logical_incl_fragment": 22789, "note": "原件/收据/fail 历史保留；活跃输入已切换"}
+            "rows_logical_incl_fragment": 22789,
+            "note": "原件/收据/fail 历史保留；活跃输入已切换",
+        }
     for slug, fname in active_inputs:
         p = FILES_DIR / fname
         if not p.exists():
@@ -295,11 +361,14 @@ def analyze_and_aggregate() -> dict:
         df, enc_actual = load_csv(p)
         cols = list(df.columns)
         n = len(df)
-        info = {"file": fname, "columns": cols, "rows_logical": n,
-                "encoding_detected": enc_actual,
-                "tail_disclosure": tail_disclosure(df, len(cols)),
-                "null_counts_top": {c: int(df[c].isna().sum()) for c in cols
-                                     if df[c].isna().sum() > 0 and n > 0}}
+        info = {
+            "file": fname,
+            "columns": cols,
+            "rows_logical": n,
+            "encoding_detected": enc_actual,
+            "tail_disclosure": tail_disclosure(df, len(cols)),
+            "null_counts_top": {c: int(df[c].isna().sum()) for c in cols if df[c].isna().sum() > 0 and n > 0},
+        }
         # 时间范围
         dcol = next((c for c in date_col_candidates if c in cols), None)
         if dcol:
@@ -313,19 +382,27 @@ def analyze_and_aggregate() -> dict:
         info["pii_like_columns_by_name"] = pii_like
         info["non_copy_columns"] = non_copy_columns
         info["anonymization_note"] = (
-            "列名级核验；Cidade/Nome Fantasia 不复制进派生层/卡片（CEP 列本批不存在）；"
-            "不因无姓名列声称重识别零风险")
+            "列名级核验；Cidade/Nome Fantasia 不复制进派生层/卡片（CEP 列本批不存在）；不因无姓名列声称重识别零风险"
+        )
         # 安全聚合（仅结构化分类列）
         aggs = {}
-        def safe_top(col, k=12):
-            if col in cols:
-                vc = df[col].fillna("(vazio)").value_counts()
+
+        def safe_top(col, k=12, _cols=cols, _df=df):
+            if col in _cols:
+                vc = _df[col].fillna("(vazio)").value_counts()
                 return {str(k_): int(v) for k_, v in vc.head(k).items()}
             return None
-        for col, key in (("Segmento de Mercado", "by_segmento"), ("Área", "by_area"),
-                         ("Grupo Problema", "by_motivo"), ("UF", "by_uf"),
-                         ("Respondida", "by_respondida"), ("Avaliação Reclamação", "by_avaliacao"),
-                         ("Sexo", "by_sexo"), ("Problema", "by_problema_top12")):
+
+        for col, key in (
+            ("Segmento de Mercado", "by_segmento"),
+            ("Área", "by_area"),
+            ("Grupo Problema", "by_motivo"),
+            ("UF", "by_uf"),
+            ("Respondida", "by_respondida"),
+            ("Avaliação Reclamação", "by_avaliacao"),
+            ("Sexo", "by_sexo"),
+            ("Problema", "by_problema_top12"),
+        ):
             aggs[key] = safe_top(col)
         info["aggregates"] = aggs
         out["files"][slug] = info
@@ -342,63 +419,85 @@ def build_cards(agg: dict, receipts: list[dict], lic: dict) -> None:
     src18 = agg["files"].get("consumidor_2018_h2", {})
     a17 = src17.get("aggregates", {})
     a18 = src18.get("aggregates", {})
-    cards.append({
-        "card_id": "consumidor_govbr_scope_license",
-        "kind": "scope/license",
-        "text_zh": (f"来源 Consumidor.gov.br 官方公开数据（dados.mj.gov.br CKAN，经 Wayback 官方文件原件存档获取；"
-                    f"live 被拒如实记录）。活跃范围：2017 全年 {src17.get('rows_logical')} 完整记录"
-                    f"（完整版候选激活，CDX sha1-base32 对字）+ 2018 二半年 {src18.get('rows_logical')} 行"
-                    f"（完整覆盖 2018-07..12）。旧 2017 截断前缀原件（22,789 行）转 excluded/forensic。"
-                    f"许可证据：{lic.get('cc_mention') or lic.get('license')}；"
-                    "无投诉正文列→不能建逐案正文案例；聚合为安全派生层"),
-        "license_evidence": lic,
-        "usage_conditions": "公开字段按官方许可使用；许可不明处标 unknown；不上传原始下载到 LLM/外部向量库",
-    })
+    cards.append(
+        {
+            "card_id": "consumidor_govbr_scope_license",
+            "kind": "scope/license",
+            "text_zh": (
+                f"来源 Consumidor.gov.br 官方公开数据（dados.mj.gov.br CKAN，经 Wayback 官方文件原件存档获取；"
+                f"live 被拒如实记录）。活跃范围：2017 全年 {src17.get('rows_logical')} 完整记录"
+                f"（完整版候选激活，CDX sha1-base32 对字）+ 2018 二半年 {src18.get('rows_logical')} 行"
+                f"（完整覆盖 2018-07..12）。旧 2017 截断前缀原件（22,789 行）转 excluded/forensic。"
+                f"许可证据：{lic.get('cc_mention') or lic.get('license')}；"
+                "无投诉正文列→不能建逐案正文案例；聚合为安全派生层"
+            ),
+            "license_evidence": lic,
+            "usage_conditions": "公开字段按官方许可使用；许可不明处标 unknown；不上传原始下载到 LLM/外部向量库",
+        }
+    )
     if src17:
-        cards.append({
-            "card_id": "consumidor_2017_profile",
-            "kind": "fact",
-            "period": "2017 全年（实测 2017-01-01..2017-12-31 全 12 月连续、零残行）",
-            "text_zh": (f"2017 全年投诉 {src17.get('rows_logical'):,} 完整记录；Top segmento="
-                        f"{list((a17.get('by_segmento') or {}).items())[:3]}；Top área="
-                        f"{list((a17.get('by_area') or {}).items())[:3]}；Respondida 分布="
-                        f"{a17.get('by_respondida')}；日期范围 {src17.get('date_min')}..{src17.get('date_max')}"
-                        f"（无效日期 {src17.get('date_invalid')}）"),
-            "source_ref": "data/processed/br_government_complaints/aggregates.json",
-            "note": ("数字自实际完整版文件计算；分母=完整有效投诉记录；"
-                      "旧截断前缀原件转 excluded/forensic（22,789 行披露保留于历史更正区）"),
-        })
+        cards.append(
+            {
+                "card_id": "consumidor_2017_profile",
+                "kind": "fact",
+                "period": "2017 全年（实测 2017-01-01..2017-12-31 全 12 月连续、零残行）",
+                "text_zh": (
+                    f"2017 全年投诉 {src17.get('rows_logical'):,} 完整记录；Top segmento="
+                    f"{list((a17.get('by_segmento') or {}).items())[:3]}；Top área="
+                    f"{list((a17.get('by_area') or {}).items())[:3]}；Respondida 分布="
+                    f"{a17.get('by_respondida')}；日期范围 {src17.get('date_min')}..{src17.get('date_max')}"
+                    f"（无效日期 {src17.get('date_invalid')}）"
+                ),
+                "source_ref": "data/processed/br_government_complaints/aggregates.json",
+                "note": (
+                    "数字自实际完整版文件计算；分母=完整有效投诉记录；"
+                    "旧截断前缀原件转 excluded/forensic（22,789 行披露保留于历史更正区）"
+                ),
+            }
+        )
     if src18:
-        cards.append({
-            "card_id": "consumidor_2018h2_profile",
-            "kind": "fact",
-            "period": "2018-H2（官方半年范围）",
-            "text_zh": (f"2018 二半年投诉 {src18.get('rows_logical'):,} 行；Top segmento="
-                        f"{list((a18.get('by_segmento') or {}).items())[:3]}；Top problema="
-                        f"{list((a18.get('by_problema_top12') or {}).items())[:3]}；日期范围 "
-                        f"{src18.get('date_min')}..{src18.get('date_max')}"),
-            "source_ref": "data/processed/br_government_complaints/aggregates.json",
-            "note": "2018 全年基准未建（官方首批为半年口径）；不能倒推全年",
-        })
-    cards.append({
-        "card_id": "consumidor_anonymization_policy",
-        "kind": "policy",
-        "text_zh": ("匿名化处理：列名级 PII 扫描记录于 aggregates（pii_like_columns_by_name）；"
-                    "企业名（RazaoSocialRNC 等）为公开注册信息但不复制进卡片；CEP 仅 UF 级聚合；"
-                    "自由叙述列不复制；原始下载为受控本地核查资料，不上传 LLM/外部向量库/公开；"
-                    "不因无姓名列声称重识别零风险；不杜撰 LGPD blanket 授权"),
-    })
+        cards.append(
+            {
+                "card_id": "consumidor_2018h2_profile",
+                "kind": "fact",
+                "period": "2018-H2（官方半年范围）",
+                "text_zh": (
+                    f"2018 二半年投诉 {src18.get('rows_logical'):,} 行；Top segmento="
+                    f"{list((a18.get('by_segmento') or {}).items())[:3]}；Top problema="
+                    f"{list((a18.get('by_problema_top12') or {}).items())[:3]}；日期范围 "
+                    f"{src18.get('date_min')}..{src18.get('date_max')}"
+                ),
+                "source_ref": "data/processed/br_government_complaints/aggregates.json",
+                "note": "2018 全年基准未建（官方首批为半年口径）；不能倒推全年",
+            }
+        )
+    cards.append(
+        {
+            "card_id": "consumidor_anonymization_policy",
+            "kind": "policy",
+            "text_zh": (
+                "匿名化处理：列名级 PII 扫描记录于 aggregates（pii_like_columns_by_name）；"
+                "企业名（RazaoSocialRNC 等）为公开注册信息但不复制进卡片；CEP 仅 UF 级聚合；"
+                "自由叙述列不复制；原始下载为受控本地核查资料，不上传 LLM/外部向量库/公开；"
+                "不因无姓名列声称重识别零风险；不杜撰 LGPD blanket 授权"
+            ),
+        }
+    )
     for c in cards:
         (CARDS_DIR / f"{c['card_id']}.card.json").write_text(
-            json.dumps(c, indent=2, ensure_ascii=False), encoding="utf-8")
+            json.dumps(c, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Item 09 government complaints")
     parser.add_argument("--validate-only", action="store_true")
-    parser.add_argument("--activate-candidate", action="store_true",
-                        help="完整性收尾：校验候选（CDX sha1-base32 对字）→ 复制为活跃 2017 输入"
-                             "（新收据，不覆写旧原件/收据）→ 重算派生层/卡/报告")
+    parser.add_argument(
+        "--activate-candidate",
+        action="store_true",
+        help="完整性收尾：校验候选（CDX sha1-base32 对字）→ 复制为活跃 2017 输入"
+        "（新收据，不覆写旧原件/收据）→ 重算派生层/卡/报告",
+    )
     args = parser.parse_args()
 
     for d in (OUT_DIR, FILES_DIR, SNAP_DIR, RECEIPT_DIR, PROC_DIR, STAGE_DIR, CARDS_DIR):
@@ -406,7 +505,6 @@ def main() -> int:
 
     if args.validate_only:
         receipts = restore()
-        source = {"network_attempts": [], "note": "validate-only：不联网，自本地文件重建；获取时刻见收据"}
     elif args.activate_candidate:
         receipts = activate_candidate()
         for r in receipts:
@@ -418,8 +516,6 @@ def main() -> int:
                 src = SNAP_DIR / (r["slug"] + ".html")
             if src.exists():
                 r["hash_verified"] = sha256_of(src) == r["sha256"]
-        source = {"network_attempts": ATTEMPTS,
-                  "note": "activate-candidate：候选已先行下载校验（请求 ts/服务 capture ts/CDX 摘要见收据）；本轮无新网络请求"}
     else:
         receipts = collect()
         for r in receipts:
@@ -429,7 +525,6 @@ def main() -> int:
                 src = SNAP_DIR / (r["slug"] + ".html")
             if src.exists():
                 r["hash_verified"] = sha256_of(src) == r["sha256"]
-        source = {"network_attempts": ATTEMPTS, "unreachable": UNREACHABLE}
 
     lic = extract_license()
     agg = analyze_and_aggregate()
@@ -439,13 +534,15 @@ def main() -> int:
     for d in (FILES_DIR, SNAP_DIR, RECEIPT_DIR, PROC_DIR):
         for p in sorted(d.rglob("*")):
             if p.is_file():
-                inventory.append({"path": str(p.relative_to(REPO_ROOT)), "bytes": p.stat().st_size,
-                                  "sha256": sha256_of(p)})
+                inventory.append(
+                    {"path": str(p.relative_to(REPO_ROOT)), "bytes": p.stat().st_size, "sha256": sha256_of(p)}
+                )
     for d in (CARDS_DIR,):
         for p in sorted(d.rglob("*")):
             if p.is_file():
-                inventory.append({"path": str(p.relative_to(REPO_ROOT)), "bytes": p.stat().st_size,
-                                  "sha256": sha256_of(p)})
+                inventory.append(
+                    {"path": str(p.relative_to(REPO_ROOT)), "bytes": p.stat().st_size, "sha256": sha256_of(p)}
+                )
     for p in (MANIFEST_PATH,):
         manifest = {
             "kb_name": "br_government_complaints 知识库（Business_KB 底稿）",
@@ -455,8 +552,7 @@ def main() -> int:
             "association_level": "B/C（行业/地区/期间/分类体系参考）；Olist 若现于企业名列不与源九表 order_id 关联",
         }
         MANIFEST_PATH.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
-        inventory.append({"path": str(p.relative_to(REPO_ROOT)), "bytes": p.stat().st_size,
-                          "sha256": sha256_of(p)})
+        inventory.append({"path": str(p.relative_to(REPO_ROOT)), "bytes": p.stat().st_size, "sha256": sha256_of(p)})
 
     f17 = agg["files"].get(ACTIVE_2017_SLUG, {})
     f18 = agg["files"].get("consumidor_2018_h2", {})
@@ -464,41 +560,59 @@ def main() -> int:
         "item": "09_government_complaints",
         "generated_at": now_cn(),
         "verification_date": "2026-12-03 (Asia/Shanghai)",
-        "status": ("ready_for_review" if f17.get("rows_logical") and f18.get("rows_logical")
-                   else "blocked"),
+        "status": ("ready_for_review" if f17.get("rows_logical") and f18.get("rows_logical") else "blocked"),
         "blocked_reason": None,
         "active_2017": {
-            "slug": ACTIVE_2017_SLUG, "file": ACTIVE_2017_FILE,
+            "slug": ACTIVE_2017_SLUG,
+            "file": ACTIVE_2017_FILE,
             "cdx_digest_sha1_b32": ACTIVE_2017["cdx_digest_sha1_b32"],
             "request_capture_ts": ACTIVE_2017["request_capture_ts"],
             "service_capture_ts_note": ACTIVE_2017["cdx_note"],
             "rows_logical": f17.get("rows_logical"),
             "date_range": f"{f17.get('date_min')}..{f17.get('date_max')}",
             "date_invalid": f17.get("date_invalid"),
-            "note": "完整 2017（全 12 月连续、零残行）；分母=完整有效投诉记录"},
+            "note": "完整 2017（全 12 月连续、零残行）；分母=完整有效投诉记录",
+        },
         "excluded_forensic": agg.get("excluded_forensic", {}),
         "first_batch_scope_history": {
-            "note": ("完整性收尾前首批为 2019 截断前缀（2017-01..02，22,789 行含 1 残行）——已转 excluded/forensic；"
-                      "历史更正区保留原值"),
-            "2017_01_02_rows": 22789},
-        "2018_h2": {"rows": f18.get("rows_logical"),
-                     "date_min": f18.get("date_min"), "date_max": f18.get("date_max"),
-                     "hash_unchanged": True,
-                     "note": "官方二半年资源，实测覆盖 2018-07-01..2018-12-31 完整；原始文件 hash 未变"},
+            "note": (
+                "完整性收尾前首批为 2019 截断前缀（2017-01..02，22,789 行含 1 残行）——已转 excluded/forensic；"
+                "历史更正区保留原值"
+            ),
+            "2017_01_02_rows": 22789,
+        },
+        "2018_h2": {
+            "rows": f18.get("rows_logical"),
+            "date_min": f18.get("date_min"),
+            "date_max": f18.get("date_max"),
+            "hash_unchanged": True,
+            "note": "官方二半年资源，实测覆盖 2018-07-01..2018-12-31 完整；原始文件 hash 未变",
+        },
         "fields_actual": {k: v["columns"] for k, v in agg["files"].items()},
         "encoding_detected": {k: v.get("encoding_detected") for k, v in agg["files"].items()},
         "receipts_period_corrections": [
-            {k: r.get(k) for k in ("slug", "period_receipt_original", "period", "period_correction_note",
-                                     "filename_semantics_note")}
-            for r in receipts if r.get("period_receipt_original")],
-        "csv_2017_forensic_tail": {"rows_logical_incl_fragment": 22789,
-                                     "note": "旧截断原件披露保留（excluded/forensic）"},
+            {
+                k: r.get(k)
+                for k in (
+                    "slug",
+                    "period_receipt_original",
+                    "period",
+                    "period_correction_note",
+                    "filename_semantics_note",
+                )
+            }
+            for r in receipts
+            if r.get("period_receipt_original")
+        ],
+        "csv_2017_forensic_tail": {
+            "rows_logical_incl_fragment": 22789,
+            "note": "旧截断原件披露保留（excluded/forensic）",
+        },
         "csv_2017_tail": agg["files"].get(ACTIVE_2017_SLUG, {}).get("tail_disclosure"),
         "csv_2018_tail": agg["files"].get("consumidor_2018_h2", {}).get("tail_disclosure"),
         "license": lic,
         "anonymization": {k: v.get("pii_like_columns_by_name") for k, v in agg["files"].items()},
-        "outputs": {"files_inventory": inventory,
-                    "self_reference_note": "清单不含 validation_report.json 自身 hash"},
+        "outputs": {"files_inventory": inventory, "self_reference_note": "清单不含 validation_report.json 自身 hash"},
         "limitations": [
             "dados.mj.gov.br live SSL reset/HTTP 502（未绕过）；活跃 2017=完整版候选激活"
             "（CDX sha1-base32 RTFU7E5U… 对字；请求 ts/服务 capture ts 分列于收据）",

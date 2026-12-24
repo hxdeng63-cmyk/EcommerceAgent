@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """API transport binding 机械验证（执行者C；只读冻结/源文件；不改任何文件）。
 
 核：40 ID 完整唯一且与冻结 acceptance 集合一致；类别 24/8/8 且 layer 映射一致；
@@ -9,6 +8,7 @@ C14 消费约定齐备；not_bound 声明存在；无自指绑定。
 exit：0=全过；1=任一失败（逐条列出）。
 运行：python -X utf8 validate_bindings.py [repo_root]
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -25,8 +25,7 @@ ADOPTION_SHA = "22b5c3b63231fba2bf66f11e5b9cd7592c28e57ee931c89dcb55c9d78cc2f740
 OUT_RESULT = REPO / "Temp/m5_api_transport_binding/validation_results.json"
 
 BODY_WHITELIST = {"question", "client_request_id"}
-ENTRY_KEYS_ALLOWED = {"id", "category", "transport_layer", "request", "observe",
-                       "expected_layer_note"}
+ENTRY_KEYS_ALLOWED = {"id", "category", "transport_layer", "request", "observe", "expected_layer_note"}
 
 
 def sha256_file(p: Path) -> str:
@@ -63,7 +62,7 @@ def main() -> int:
     if len(by_id) != len(rows):
         fails.append("binding ID 不唯一")
     if set(by_id) != set(frozen):
-        fails.append(f"ID 集合与冻结不一致：缺 {set(frozen)-set(by_id)} 多 {set(by_id)-set(frozen)}")
+        fails.append(f"ID 集合与冻结不一致：缺 {set(frozen) - set(by_id)} 多 {set(by_id) - set(frozen)}")
 
     # 2) 类别 24/8/8 与 layer 映射
     cat_count = {"valid_business": 0, "o": 0, "f": 0}
@@ -83,11 +82,15 @@ def main() -> int:
                 fails.append(f"{cid}: layer 应 normal_transport_plan_layer")
         else:
             cat_count["f"] += 1
-            if layer not in ("fault_lifecycle_harness_pending",
-                              "boundary_via_normal_transport_injection_by_07_harness"):
+            if layer not in (
+                "fault_lifecycle_harness_pending",
+                "boundary_via_normal_transport_injection_by_07_harness",
+            ):
                 fails.append(f"{cid}: fault layer 非法 {layer}")
-            if layer == "fault_lifecycle_harness_pending" and \
-                    not (b.get("request", {}).get("transport") == "PENDING——07 内部隔离 dependency/harness（隔离 fixture 状态目录/自有 commerce 进程重启/cancel_check）"):
+            if layer == "fault_lifecycle_harness_pending" and not (
+                b.get("request", {}).get("transport")
+                == "PENDING——07 内部隔离 dependency/harness（隔离 fixture 状态目录/自有 commerce 进程重启/cancel_check）"
+            ):
                 fails.append(f"{cid}: harness_pending 未如实标注")
     if cat_count != {"valid_business": 24, "o": 8, "f": 8}:
         fails.append(f"类别计数 {cat_count} != 24/8/8")
@@ -121,8 +124,14 @@ def main() -> int:
 
     # 5) C14 消费约定齐备
     c14 = binding.get("consumption_conventions_c14") or {}
-    for k in ("awaiting_metadata_nullable", "clarify_message_source", "ws_close_not_ready_signal",
-               "no_force_rerun_S1", "artifact_ids_fixed", "no_result_ref_fetch"):
+    for k in (
+        "awaiting_metadata_nullable",
+        "clarify_message_source",
+        "ws_close_not_ready_signal",
+        "no_force_rerun_S1",
+        "artifact_ids_fixed",
+        "no_result_ref_fetch",
+    ):
         if k not in c14:
             fails.append(f"C14 约定缺失: {k}")
     if len(c14.get("artifact_ids_fixed") or []) != 9:
@@ -131,8 +140,7 @@ def main() -> int:
     # 6) manifest 绑定实算 + not_bound + 无自指
     def walk(node, prefix=""):
         if isinstance(node, dict):
-            if isinstance(node.get("path"), str) and isinstance(node.get("sha256"), str) \
-                    and len(node["sha256"]) == 64:
+            if isinstance(node.get("path"), str) and isinstance(node.get("sha256"), str) and len(node["sha256"]) == 64:
                 yield prefix, node["path"], node["sha256"]
             for k, v in node.items():
                 yield from walk(v, f"{prefix}.{k}" if prefix else k)
@@ -154,8 +162,7 @@ def main() -> int:
             fails.append(f"manifest{where}: SHA 不符 {rel}")
     if not manifest.get("not_bound"):
         fails.append("manifest: 缺 not_bound 声明")
-    if any(rel.replace("\\", "/") == "evaluation/commerce/bindings/api_v1/manifest.json"
-           for _, rel, _ in bindings):
+    if any(rel.replace("\\", "/") == "evaluation/commerce/bindings/api_v1/manifest.json" for _, rel, _ in bindings):
         fails.append("manifest: 自指绑定（bindings/api_v1/manifest.json 自身）")
     # adoption 历史文件未被改动
     ad = REPO / "docs/implementation/runtime/M5_case_adoption.json"
@@ -177,7 +184,8 @@ def main() -> int:
     result = {
         "record_type": "API transport binding 机械验证结果（自有验证；非审批）",
         "generated_at_note": "验证时刻=本命令执行时刻",
-        "ids_checked": len(rows), "categories": cat_count,
+        "ids_checked": len(rows),
+        "categories": cat_count,
         "manifest_bindings_checked": len(bindings),
         "frozen_inputs_unchanged": "见 fails（零改动=无失败项即通过）",
         "failures": fails,
@@ -185,8 +193,11 @@ def main() -> int:
     }
     OUT_RESULT.parent.mkdir(parents=True, exist_ok=True)
     OUT_RESULT.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(json.dumps({"pass": not fails, "failures": fails,
-                       "result_written": str(OUT_RESULT)}, ensure_ascii=False, indent=1))
+    print(
+        json.dumps(
+            {"pass": not fails, "failures": fails, "result_written": str(OUT_RESULT)}, ensure_ascii=False, indent=1
+        )
+    )
     return 0 if not fails else 1
 
 

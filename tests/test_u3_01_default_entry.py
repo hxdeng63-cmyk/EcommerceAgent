@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """U3-01 默认入口整合回归（控制性离线集成；不调用真实模型/Doris/检索）。
 
 覆盖：auto 混合请求经持久历史→resolve_turn→既有 Supervisor 的真实路由入口；
@@ -12,6 +11,7 @@
 - commerce runner：fixture runner（写受控 report.json；标记 fixture，非实库成绩）。
 commerce 提交/去重/links/turns/事件/恢复均为真实 TaskStore 与 dispatcher 路径。
 """
+
 from __future__ import annotations
 
 import json
@@ -30,19 +30,26 @@ for _p in (str(REPO), str(REPO / "services")):
 
 from langchain_core.language_models.chat_models import BaseChatModel  # noqa: E402
 from langchain_core.messages import AIMessage, HumanMessage  # noqa: E402
-from langchain_core.outputs import ChatResult, ChatGeneration  # noqa: E402
+from langchain_core.outputs import ChatGeneration, ChatResult  # noqa: E402
 from langchain_core.runnables import RunnableLambda  # noqa: E402
 
 from agent.unified.context import resolve_turn  # noqa: E402
-from agent.unified import budget as UB  # noqa: E402
 
 MIXED = "2018年6月经营概况，并补充同期巴西物流背景"
 MIXED_NO_MONTH = "经营概况，并补充同期巴西物流背景"
-WEB_ENV = {"capability": "web_research_agent", "ok": True,
-           "answer": "同期巴西物流背景（测试桩）。",
-           "sources": [{"kind": "web", "title": "fixture-source",
-                        "url": "https://example.invalid/fixture",
-                        "published_date": "2018-07-13"}]}
+WEB_ENV = {
+    "capability": "web_research_agent",
+    "ok": True,
+    "answer": "同期巴西物流背景（测试桩）。",
+    "sources": [
+        {
+            "kind": "web",
+            "title": "fixture-source",
+            "url": "https://example.invalid/fixture",
+            "published_date": "2018-07-13",
+        }
+    ],
+}
 
 
 def _tc(name, args, cid):
@@ -74,12 +81,18 @@ class ScriptedModel(BaseChatModel):
 
 def _parent_model_for(targets_with_text):
     """targets_with_text=[(subagent_type, description), ...] → 路由批 + 合成文本。"""
-    return ScriptedModel([
-        AIMessage(content="", tool_calls=[
-            _tc("task", {"description": d, "subagent_type": t}, f"call_{i}")
-            for i, (t, d) in enumerate(targets_with_text)]),
-        "已完成路由与汇总（测试桩文本，不含数字）。",
-    ])
+    return ScriptedModel(
+        [
+            AIMessage(
+                content="",
+                tool_calls=[
+                    _tc("task", {"description": d, "subagent_type": t}, f"call_{i}")
+                    for i, (t, d) in enumerate(targets_with_text)
+                ],
+            ),
+            "已完成路由与汇总（测试桩文本，不含数字）。",
+        ]
+    )
 
 
 class _Harness:
@@ -100,49 +113,63 @@ class _Harness:
         d.mkdir(parents=True, exist_ok=True)
         if self.clarify:
             # 受控：真实 planner 的缺月澄清收口形态（decision=clarify，无报告）
-            (d / "decision.json").write_text(json.dumps({"status": "clarify"}),
-                                             encoding="utf-8")
+            (d / "decision.json").write_text(json.dumps({"status": "clarify"}), encoding="utf-8")
             return {"status": "clarify", "decision": {"status": "clarify"}}
         month = "2018-06"
         import re
+
         m = re.search(r"(20\d{2})年(\d{1,2})月", question_raw)
         if m:
             month = f"{m.group(1)}-{int(m.group(2)):02d}"
-        (d / "report.json").write_text(json.dumps({
-            "task_id": task_id,
-            "fixture": True, "note": "U3-01 控制性测试报告，非实库成绩",
-            "chain": "monthly_ops",
-            "stats": {"monthly": {
-                "fixed_params": {"month": month},
-                "executions": [{"columns": ["ym", "revenue", "orders"],
-                                "rows": [[month, 1.0, 1]]}]}}},
-            ensure_ascii=False), encoding="utf-8")
-        return {"status": "complete_verified",
-                "decision": {"status": "complete_verified"}}
+        (d / "report.json").write_text(
+            json.dumps(
+                {
+                    "task_id": task_id,
+                    "fixture": True,
+                    "note": "U3-01 控制性测试报告，非实库成绩",
+                    "chain": "monthly_ops",
+                    "stats": {
+                        "monthly": {
+                            "fixed_params": {"month": month},
+                            "executions": [{"columns": ["ym", "revenue", "orders"], "rows": [[month, 1.0, 1]]}],
+                        }
+                    },
+                },
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        return {"status": "complete_verified", "decision": {"status": "complete_verified"}}
 
     def install(self):
-        from services.unified_runtime import UnifiedRuntime
-        import agent.unified.supervisor as sup
         import agent.unified.specialists as spec
+        import agent.unified.supervisor as sup
+        from services.unified_runtime import UnifiedRuntime
+
         real_build = sup.build_supervisor_for_turn
         real_subs = spec.build_turn_subagents
         h = self
 
         def fake_subs(*, capability, budget, deadline=None, model_name=None):
-            subs = real_subs(capability=capability, budget=budget,
-                             deadline=deadline, model_name=model_name)
+            subs = real_subs(capability=capability, budget=budget, deadline=deadline, model_name=model_name)
             out = []
             for s in subs:
                 if s["name"] == "web_research_agent":
+
                     def _r(state, config=None):
                         h.research_inputs.append(state["messages"][-1].content)
-                        return {"messages": [AIMessage(content=json.dumps(
-                            WEB_ENV, ensure_ascii=False))]}
+                        return {"messages": [AIMessage(content=json.dumps(WEB_ENV, ensure_ascii=False))]}
+
                     out.append({**s, "runnable": RunnableLambda(_r)})
                 elif s["name"] == "business_knowledge_agent":
-                    out.append({**s, "runnable": RunnableLambda(
-                        lambda state, config=None: {"messages": [AIMessage(
-                            content="口径解答（测试桩）。")]})})
+                    out.append(
+                        {
+                            **s,
+                            "runnable": RunnableLambda(
+                                lambda state, config=None: {"messages": [AIMessage(content="口径解答（测试桩）。")]}
+                            ),
+                        }
+                    )
                 else:
                     out.append(s)
             return out
@@ -202,9 +229,14 @@ class TestResolve(unittest.TestCase):
         self.assertEqual(c.detail["commerce_question"], "2018年6月经营概况")
         self.assertEqual(c.raw_question, MIXED)
         self.assertEqual(c.explicit_filters, {"period": "2018-06"})
-        for q, cq in (("分析2018年6月经营情况，并补充当时（2018年5-6月）巴西物流行业背景，要带官方来源和时间。", "分析2018年6月经营情况"),
-                      ("2017年11月配送超时情况；另外当时（2018年5-6月）巴西物流有什么行业背景？", "2017年11月配送超时情况"),
-                      ("2018年6月经营概况，并解释其中商品销售额(m01)的口径。", "2018年6月经营概况")):
+        for q, cq in (
+            (
+                "分析2018年6月经营情况，并补充当时（2018年5-6月）巴西物流行业背景，要带官方来源和时间。",
+                "分析2018年6月经营情况",
+            ),
+            ("2017年11月配送超时情况；另外当时（2018年5-6月）巴西物流有什么行业背景？", "2017年11月配送超时情况"),
+            ("2018年6月经营概况，并解释其中商品销售额(m01)的口径。", "2018年6月经营概况"),
+        ):
             with self.subTest(q=q):
                 cc = self._ctx([], q)
                 self.assertEqual((cc.action, cc.detail["commerce_question"]), ("mixed", cq))
@@ -253,8 +285,10 @@ class TestResolve(unittest.TestCase):
         self.assertEqual(self._ctx([c0], "2018年6月。").resolved_question, "2018年6月" + q)
         # 冻结 MT05 纯经营近况澄清语义不变
         m = self._ctx([], "看一下订单差评率的近况。")
-        self.assertEqual((m.action, m.detail["rule"], m.pending_clarification["topic"]),
-                         ("commerce", "clarify_needed_no_month", "cohort"))
+        self.assertEqual(
+            (m.action, m.detail["rule"], m.pending_clarification["topic"]),
+            ("commerce", "clarify_needed_no_month", "cohort"),
+        )
         self.assertEqual(self._ctx([m], "2018年6月。").action, "commerce")
 
     def test_month_override_and_inherit_on_mixed_base(self):
@@ -271,8 +305,9 @@ class TestResolve(unittest.TestCase):
         self.assertEqual(c2.inherited_filters, {"period": "2018-06", "source_turn": 1})
         # 既有纯经营多轮语义不变
         m = self._ctx([pure], "换成7月呢")
-        self.assertEqual((m.action, m.detail["rule"], m.resolved_question),
-                         ("commerce", "month_override", "2018年7月经营概况。"))
+        self.assertEqual(
+            (m.action, m.detail["rule"], m.resolved_question), ("commerce", "month_override", "2018年7月经营概况。")
+        )
         k = self._ctx([pure], "客单价这个指标是怎么算的？")
         self.assertEqual(k.action, "knowledge")
 
@@ -299,12 +334,15 @@ class TestRuntime(unittest.TestCase):
         return self.rt.resolve_conversation(thread)[0]
 
     def _tasks(self, conv):
-        return _rows(self.rt.root / conv / "_system" / "commerce_tasks.sqlite",
-                     "SELECT task_id, state, question_raw FROM commerce_tasks")
+        return _rows(
+            self.rt.root / conv / "_system" / "commerce_tasks.sqlite",
+            "SELECT task_id, state, question_raw FROM commerce_tasks",
+        )
 
     def _turns(self, conv):
-        return _rows(self.rt.root / conv / "_system" / "unified_turns.sqlite",
-                     "SELECT * FROM unified_turns ORDER BY turn_index")
+        return _rows(
+            self.rt.root / conv / "_system" / "unified_turns.sqlite", "SELECT * FROM unified_turns ORDER BY turn_index"
+        )
 
     def test_01_mixed_default_entry_one_task_and_thread_echo(self):
         out = self._ask(MIXED)
@@ -322,14 +360,13 @@ class TestRuntime(unittest.TestCase):
         self.assertEqual(s["question_binding"]["user_utterance"], MIXED)
         self.assertEqual(s["question_binding"]["resolved_question"], "2018年6月经营概况")
         self.assertEqual(s["conversation_id"], conv)
-        link = _rows(self.rt.root / conv / "_system" / "unified_links.sqlite",
-                     "SELECT user_utterance, resolved_question, child_task_id FROM "
-                     "unified_capability_calls")
-        self.assertEqual([(r["user_utterance"], r["resolved_question"]) for r in link],
-                         [(MIXED, "2018年6月经营概况")])
+        link = _rows(
+            self.rt.root / conv / "_system" / "unified_links.sqlite",
+            "SELECT user_utterance, resolved_question, child_task_id FROM unified_capability_calls",
+        )
+        self.assertEqual([(r["user_utterance"], r["resolved_question"]) for r in link], [(MIXED, "2018年6月经营概况")])
         t = self._turns(conv)[-1]
-        self.assertEqual((t["action"], t["task_id"], t["state"]),
-                         ("mixed", s["task_id"], "succeeded"))
+        self.assertEqual((t["action"], t["task_id"], t["state"]), ("mixed", s["task_id"], "succeeded"))
         self.assertEqual((t["raw_question"], t["resolved_question"]), (MIXED, MIXED))
         refs = json.loads(t["refs_json"])
         self.assertEqual(refs[0]["child_task_id"], s["task_id"])
@@ -337,7 +374,7 @@ class TestRuntime(unittest.TestCase):
         detail = json.loads(t["detail_json"])
         self.assertTrue(detail["research_sources"][0]["url"].startswith("https://"))
         self.assertEqual(out["sources"][0]["url"], WEB_ENV["sources"][0]["url"])
-        self.assertGreaterEqual(out["guard"]["numbers_rows"], 2)   # fixture 报告 revenue/orders
+        self.assertGreaterEqual(out["guard"]["numbers_rows"], 2)  # fixture 报告 revenue/orders
         self.assertEqual(out["guard"]["status"], "published", out["guard"]["unavailable"])
         self.assertTrue(out["guard"]["verify"]["ok"])
         self.assertEqual(out["evidence"][0]["url"], WEB_ENV["sources"][0]["url"])
@@ -359,8 +396,7 @@ class TestRuntime(unittest.TestCase):
         n0 = len(self.h.runner_calls)
         o2 = self._ask("换成7月呢", thread=tid)
         self.assertEqual(o2["context"]["action"], "mixed")
-        self.assertEqual(o2["context"]["resolved_question"],
-                         "2018年7月经营概况，并补充同期巴西物流背景")
+        self.assertEqual(o2["context"]["resolved_question"], "2018年7月经营概况，并补充同期巴西物流背景")
         self.assertEqual(len(self._tasks(self._conv(tid))), 2)
         self.assertEqual(self.h.runner_calls[n0:], ["2018年7月经营概况"])
 
@@ -371,7 +407,7 @@ class TestRuntime(unittest.TestCase):
         self.assertEqual((o1["state"], o1["task_id"]), ("awaiting_clarification", None))
         n0 = len(self.h.runner_calls)
         self.assertEqual(self._tasks(conv), [])
-        self.assertEqual(ScriptedModel.calls, 0)      # 未进父模型
+        self.assertEqual(ScriptedModel.calls, 0)  # 未进父模型
         t0 = self._turns(conv)[0]
         self.assertTrue(t0["clarify_pending"])
         self.assertEqual(json.loads(t0["pending_json"])["deferred_question"], MIXED_NO_MONTH)
@@ -392,15 +428,18 @@ class TestRuntime(unittest.TestCase):
 
     def test_06_research_and_knowledge_not_intercepted(self):
         self.rt._research_runnable = lambda budget, deadline: RunnableLambda(
-            lambda state: {"messages": [AIMessage(content=json.dumps(WEB_ENV))],
-                           "research_pack": {"results": [dict(WEB_ENV["sources"][0],
-                                                              content="背景正文")]}})
+            lambda state: {
+                "messages": [AIMessage(content=json.dumps(WEB_ENV))],
+                "research_pack": {"results": [dict(WEB_ENV["sources"][0], content="背景正文")]},
+            }
+        )
         o = self._ask("2018年巴西卡车司机罢工是从什么时候开始的？给官方来源和发布时间。")
         self.assertEqual((o["context"]["action"], o.get("task_id")), ("research", None))
         self.assertEqual(o["capability_effective"], "web_research_agent")
         self.assertEqual(self._turns(o["conversation_id"])[0]["action"], "research")
         self.rt._knowledge_factory = lambda budget, deadline: RunnableLambda(
-            lambda state: {"messages": [HumanMessage(content="q"), AIMessage(content="口径解答（测试桩）。")]})
+            lambda state: {"messages": [HumanMessage(content="q"), AIMessage(content="口径解答（测试桩）。")]}
+        )
         k = self._ask("客单价这个指标是怎么算的？")
         self.assertEqual((k["context"]["action"], k["answer"]), ("knowledge", "口径解答（测试桩）。"))
 
@@ -450,23 +489,24 @@ class TestRuntime(unittest.TestCase):
         stored = self._turns(conv)[0]
         self.assertTrue(stored["clarify_pending"])
         pend = json.loads(stored["pending_json"])
-        self.assertEqual((pend["deferred_question"], pend["state"], pend["child_task_id"]),
-                         (MIXED, "awaiting_clarification", o1["task_id"]))
+        self.assertEqual(
+            (pend["deferred_question"], pend["state"], pend["child_task_id"]),
+            (MIXED, "awaiting_clarification", o1["task_id"]),
+        )
         self.assertEqual(json.loads(stored["refs_json"])[0]["child_task_id"], o1["task_id"])
         # 同月重申：补全问题与原任务同题 → 幂等复用同一澄清态任务（不新建、不假成功）
         o_same = self._ask("2018年6月。", thread=o1["thread_id"])
-        self.assertEqual((o_same["context"]["action"], o_same["context"]["resolved_question"]),
-                         ("mixed", MIXED))
-        self.assertEqual((o_same["commerce_summary"]["outcome"], o_same["state"]),
-                         ("dedup_existing", "awaiting_clarification"))
+        self.assertEqual((o_same["context"]["action"], o_same["context"]["resolved_question"]), ("mixed", MIXED))
+        self.assertEqual(
+            (o_same["commerce_summary"]["outcome"], o_same["state"]), ("dedup_existing", "awaiting_clarification")
+        )
         self.assertEqual(len(self._tasks(conv)), 1)
         # 换月补答：原混合意图的月份被替换 → 新任务，mixed 恢复
         o2 = self._ask("2018年7月。", thread=o1["thread_id"])
         self.assertEqual(o2["context"]["action"], "mixed")
         self.assertEqual(o2["context"]["resolved_question"], MIXED.replace("6月", "7月"))
         self.assertEqual(len(self._tasks(conv)), 2)
-        self.assertEqual(o2["commerce_summary"]["question_binding"]["resolved_question"],
-                         "2018年7月经营概况")
+        self.assertEqual(o2["commerce_summary"]["question_binding"]["resolved_question"], "2018年7月经营概况")
 
     def _persist_fault(self):
         thread = "fault-" + uuid.uuid4().hex
@@ -474,6 +514,7 @@ class TestRuntime(unittest.TestCase):
 
         def boom(*a, **kw):
             raise sqlite3.OperationalError("controlled post-orchestration persistence fault")
+
         session._persist = boom
         return thread, session
 
@@ -489,8 +530,8 @@ class TestRuntime(unittest.TestCase):
         self.assertTrue(o["orchestrated_child_task_id"])
         self.assertEqual(len(o["budget_attempts"]), 1)
         self.assertEqual(len(self.h.runner_calls), n0 + 1)
-        self.assertEqual(len(self._tasks(conv)), 1)       # 已有子任务保留
-        self.assertEqual(ScriptedModel.calls, 2)          # 路由批+合成，各一次
+        self.assertEqual(len(self._tasks(conv)), 1)  # 已有子任务保留
+        self.assertEqual(ScriptedModel.calls, 2)  # 路由批+合成，各一次
 
     def test_13_orchestrator_and_persist_both_fail_no_retry(self):
         thread, s = self._persist_fault()
@@ -499,9 +540,10 @@ class TestRuntime(unittest.TestCase):
         def boom(session, ctx, budget, deadline):
             calls.append(1)
             raise RuntimeError("controlled orchestrator failure")
+
         s.orchestrator = boom
         o = self.rt.ask(MIXED, thread_id=thread)
-        self.assertEqual(o["error"]["code"], "RuntimeError")   # 原错不被落库错掩盖
+        self.assertEqual(o["error"]["code"], "RuntimeError")  # 原错不被落库错掩盖
         self.assertEqual(len(calls), 1)
         self.assertEqual(len(o["budget_attempts"]), 1)
         self.assertEqual(self._tasks(s.conversation_id), [])
@@ -513,26 +555,26 @@ class TestRuntime(unittest.TestCase):
         self.assertEqual(o["routed"], [])
         self.assertEqual(o["refusal"]["rule"], "orchestrated_no_route")
         self.assertIn("orchestrated_no_route", o["answer"])
-        self.assertEqual(o["context"]["action"], "mixed")      # 会话解析轮如实保留
+        self.assertEqual(o["context"]["action"], "mixed")  # 会话解析轮如实保留
         self.assertEqual(len(self.h.runner_calls), n0)
         self.assertEqual(self._turns(o["conversation_id"])[0]["state"], None)
 
     def test_09_restart_recovery_interrupted_no_replay(self):
         from services.unified_runtime import UnifiedRuntime
+
         o = self._ask(MIXED)
         conv = self._conv(o["thread_id"])
         db = self.rt.root / conv / "_system" / "commerce_tasks.sqlite"
         conn = sqlite3.connect(str(db), isolation_level=None)
-        conn.execute("UPDATE commerce_tasks SET state='running' WHERE task_id=?",
-                     (o["commerce_summary"]["task_id"],))
+        conn.execute("UPDATE commerce_tasks SET state='running' WHERE task_id=?", (o["commerce_summary"]["task_id"],))
         conn.close()
         n0 = len(self.h.runner_calls)
         rt2 = UnifiedRuntime(self.h.root, self.h.rtdir, runner=self.h.runner)
         try:
             st = rt2.task_status(o["commerce_summary"]["task_id"])
             self.assertEqual(st["state"], "interrupted")
-            self.assertEqual(len(self.h.runner_calls), n0)     # 不自动重放
-            self.assertEqual(len(rt2._session(conv).history()), 1)   # turns 可续
+            self.assertEqual(len(self.h.runner_calls), n0)  # 不自动重放
+            self.assertEqual(len(rt2._session(conv).history()), 1)  # turns 可续
         finally:
             rt2.shutdown()
 
@@ -543,8 +585,10 @@ class TestHttp(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from fastapi.testclient import TestClient
+
         import api.unified_ui_router as uir
         from api.unified_ui_app import create_ui_app
+
         uir._STATE = None
         cls.h = _Harness().install()
         cls.h.rt.shutdown()
@@ -562,6 +606,7 @@ class TestHttp(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         import api.unified_ui_router as uir
+
         uir._STATE = None
         cls.h.stop()
 
@@ -583,21 +628,19 @@ class TestHttp(unittest.TestCase):
         self.assertEqual(r2.json()["commerce_summary"]["outcome"], "dedup_existing")
         st = self.client.get(f"/api/unified/thread/{b1['thread_id']}/status").json()
         self.assertEqual(len(st["tasks"]), 1)
-        hist = self.client.get(
-            f"/api/unified/conversations/{b1['conversation_id']}/history").json()
+        hist = self.client.get(f"/api/unified/conversations/{b1['conversation_id']}/history").json()
         self.assertEqual([t["capability"] for t in hist["turns"]], ["mixed", "mixed"])
         self.assertEqual(hist["turns"][0]["raw_question"], MIXED)
         for bad in ({"query": MIXED, "thread_id": ""}, {"query": MIXED, "thread_id": 5}):
             self.assertEqual(self.client.post("/api/unified/ask", json=bad).status_code, 400)
-        task = self.client.get(
-            f"/api/unified/ui/task/{b1['commerce_summary']['task_id']}").json()
+        task = self.client.get(f"/api/unified/ui/task/{b1['commerce_summary']['task_id']}").json()
         self.assertEqual(task["conversation_id"], b1["conversation_id"])
 
     def test_async_default_submission_persists_turn(self):
         self._script()
-        r = self.client.post("/api/unified/ask/async",
-                             json={"query": MIXED, "capability": "auto",
-                                   "mode": "conversation"})
+        r = self.client.post(
+            "/api/unified/ask/async", json={"query": MIXED, "capability": "auto", "mode": "conversation"}
+        )
         self.assertEqual(r.status_code, 200, r.text)
         a = r.json()
         self.assertEqual(a["status"], "accepted")
@@ -607,6 +650,7 @@ class TestHttp(unittest.TestCase):
             if rec["status"] == "resolved":
                 break
             import time
+
             time.sleep(0.1)
         self.assertEqual(rec["status"], "resolved", rec)
         self.assertIsNotNone(rec["turn_index"])

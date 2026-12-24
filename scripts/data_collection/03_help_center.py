@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Item 03 — Olist 官方帮助中心文章采集与知识卡生成（可重跑）。
 
 职责边界（只做第 03 项）：
@@ -24,17 +23,15 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
+import importlib.util
 import json
 import re
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from pathlib import Path
 
 import requests
-
-import importlib.util
 
 _spec = importlib.util.spec_from_file_location(
     "collect01", str(Path(__file__).resolve().parent / "01_marketing_funnel.py")
@@ -70,7 +67,11 @@ CANDIDATES = [
         "business_domain": "orders",
         "method_summary": "讲解 Olist 订单各状态（如待付款、已发货、已送达等）的业务含义，并说明在 ERP 中如何同步或人工修改订单状态。",
         "related_source_tables": ["orders.order_status"],
-        "steps": ["识别订单当前状态及其含义", "在 ERP 订单模块核对状态与实际物流/财务事件", "按官方规则同步或人工变更状态"],
+        "steps": [
+            "识别订单当前状态及其含义",
+            "在 ERP 订单模块核对状态与实际物流/财务事件",
+            "按官方规则同步或人工变更状态",
+        ],
     },
     {
         "slug": "pedido-atrasado-o-que-fazer",
@@ -94,18 +95,20 @@ CANDIDATES = [
         "slug": "entrega-nao-realizada-transportadora",
         "url": "https://ajuda.olist.com/acompanhe-sua-entrega/o-que-acontece-se-a-entrega-nao-for-realizada-com-sucesso-pela-transportadora-",
         "url_note": "本次使用调研原文候选 URL（含尾横线，research txt 帮助中心段落）成功获取（200，Atualizado 2026-11-10）。"
-                    "无尾横线变体与旧 /kb/articles/ 路径形式实测 404；其来源为 como-acompanhar-envios 文章正文的相关推荐链接"
-                    "（非栏目页所列，栏目页快照仅含尾横线链接）。本次收据体系只存 9 个 200 页面，未存 404 收据；"
-                    "404 现象见采集前探测与独立审批实测（DS-03-review-1）。『本次实测可达』不作跨时间保证。",
+        "无尾横线变体与旧 /kb/articles/ 路径形式实测 404；其来源为 como-acompanhar-envios 文章正文的相关推荐链接"
+        "（非栏目页所列，栏目页快照仅含尾横线链接）。本次收据体系只存 9 个 200 页面，未存 404 收据；"
+        "404 现象见采集前探测与独立审批实测（DS-03-review-1）。『本次实测可达』不作跨时间保证。",
         "research_source": "调研原文帮助中心段落（原始链接即含尾横线）",
         "business_domain": "logistics",
         "method_summary": "说明投递失败的常见原因（拒收/地址错误/客户不在）、投递尝试次数（失败后可再投递，最多 3 次）、"
-                          "更改送达地址须经承运商分析（J&T/Anjun 例外）以及网点自提选项（Correios/私有承运商）。",
+        "更改送达地址须经承运商分析（J&T/Anjun 例外）以及网点自提选项（Correios/私有承运商）。",
         "related_source_tables": ["orders.order_status", "orders.order_delivered_carrier_date"],
-        "steps": ["识别投递失败的原因（拒收/地址错/客户不在）",
-                  "了解投递尝试规则：失败后可再投递，最多 3 次",
-                  "如需改址：经承运商分析（J&T/Anjun 除外）",
-                  "必要时选择网点自提（Correios/私有承运商）"],
+        "steps": [
+            "识别投递失败的原因（拒收/地址错/客户不在）",
+            "了解投递尝试规则：失败后可再投递，最多 3 次",
+            "如需改址：经承运商分析（J&T/Anjun 除外）",
+            "必要时选择网点自提（Correios/私有承运商）",
+        ],
     },
     {
         "slug": "problemas-atualizacao-pacote",
@@ -148,11 +151,17 @@ def log(msg: str) -> None:
 
 
 def record_attempt(purpose, url, ok, status=None, detail="", evidence=""):
-    ATTEMPTS.append({
-        "purpose": purpose, "url": sanitize_url(url) if isinstance(url, str) else url,
-        "ok": bool(ok), "http_status": status, "detail": detail,
-        "evidence_path": evidence, "at": now_cn(),
-    })
+    ATTEMPTS.append(
+        {
+            "purpose": purpose,
+            "url": sanitize_url(url) if isinstance(url, str) else url,
+            "ok": bool(ok),
+            "http_status": status,
+            "detail": detail,
+            "evidence_path": evidence,
+            "at": now_cn(),
+        }
+    )
 
 
 def br_date_to_iso(d: str | None) -> str | None:
@@ -175,8 +184,9 @@ def extract_article_meta(html: str) -> dict:
     qid = re.search(r"HELPJUICE_QUESTION_ID\s*=\s*(\d+)", html)
     return {
         "title_html": t.group(1).strip() if t else None,
-        "title_pt": (re.sub(r"\s*— Central de Ajuda\s*$", "", t.group(1).replace("&mdash;", "—").strip())
-                     if t else None),
+        "title_pt": (
+            re.sub(r"\s*— Central de Ajuda\s*$", "", t.group(1).replace("&mdash;", "—").strip()) if t else None
+        ),
         "h1": (re.sub(r"<[^>]+>|\s+", " ", h1.group(1)).strip() if h1 else None),
         "language": lang.group(1) if lang else None,
         "updated_at_br": upd[0] if upd else None,
@@ -205,8 +215,9 @@ def fetch_page(url: str) -> dict:
     for attempt in (1, 2, 3):
         try:
             resp = requests.get(url, headers=UA, timeout=REQUEST_TIMEOUT)
-            last.update({"status": resp.status_code, "html": resp.text,
-                         "final_url": resp.url, "headers": dict(resp.headers)})
+            last.update(
+                {"status": resp.status_code, "html": resp.text, "final_url": resp.url, "headers": dict(resp.headers)}
+            )
             if resp.status_code == 200:
                 last["ok"] = True
                 return last
@@ -229,18 +240,29 @@ def collect() -> dict:
         snap_path = SNAP_DIR / f"{ent['slug']}.html"
         snap_path.write_text(r.get("html") or "", encoding="utf-8")
         receipt = {
-            "slug": ent["slug"], "page_type": ent["page_type"], "requested_url": ent["url"],
+            "slug": ent["slug"],
+            "page_type": ent["page_type"],
+            "requested_url": ent["url"],
             "final_url": sanitize_url(r.get("final_url") or ent["url"]),
-            "http_status": r.get("status"), "bytes": snap_path.stat().st_size,
-            "sha256": sha256_of(snap_path), "retrieved_at": now_cn(),
+            "http_status": r.get("status"),
+            "bytes": snap_path.stat().st_size,
+            "sha256": sha256_of(snap_path),
+            "retrieved_at": now_cn(),
             "http_response_date_header": (r.get("headers") or {}).get("Date"),
             "note": "入口/栏目页仅作证据，不计入文章",
         }
         (RECEIPT_DIR / f"{ent['slug']}.receipt.json").write_text(
-            json.dumps(receipt, indent=2, ensure_ascii=False), encoding="utf-8")
+            json.dumps(receipt, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
         acquisition_index[ent["slug"]] = receipt["retrieved_at"]
-        record_attempt(f"entry_{ent['page_type']}", ent["url"], r["ok"], r.get("status"),
-                       "saved", str(snap_path.relative_to(REPO_ROOT)))
+        record_attempt(
+            f"entry_{ent['page_type']}",
+            ent["url"],
+            r["ok"],
+            r.get("status"),
+            "saved",
+            str(snap_path.relative_to(REPO_ROOT)),
+        )
         articles.append(receipt)
 
     for c in CANDIDATES:
@@ -253,7 +275,8 @@ def collect() -> dict:
         real, reason = is_real_article(r.get("status") or 0, html, final_path)
         meta = extract_article_meta(html)
         receipt = {
-            "slug": c["slug"], "page_type": "article",
+            "slug": c["slug"],
+            "page_type": "article",
             "requested_url": c["url"],
             "final_url": final_url,
             "http_status": r.get("status"),
@@ -263,28 +286,37 @@ def collect() -> dict:
             "sha256": sha256_of(snap_path),
             "retrieved_at": now_cn(),
             "http_response_date_header": (r.get("headers") or {}).get("Date"),
-            "title_pt": meta["title_pt"], "h1": meta["h1"],
+            "title_pt": meta["title_pt"],
+            "h1": meta["h1"],
             "language": meta["language"],
             "published_at": br_date_to_iso(meta["created_at_br"]),
             "updated_at": br_date_to_iso(meta["updated_at_br"]),
-            "date_evidence": {"pattern": "Atualizado em DD/MM/YYYY（文章页面内容）",
-                              "updated_br": meta["updated_at_br"], "created_br": meta["created_at_br"]},
+            "date_evidence": {
+                "pattern": "Atualizado em DD/MM/YYYY（文章页面内容）",
+                "updated_br": meta["updated_at_br"],
+                "created_br": meta["created_at_br"],
+            },
             "h2_headings": meta["h2_headings"],
             "helpjuice_question_id": meta["helpjuice_question_id"],
             "content_type": (r.get("headers") or {}).get("Content-Type"),
         }
         (RECEIPT_DIR / f"{c['slug']}.receipt.json").write_text(
-            json.dumps(receipt, indent=2, ensure_ascii=False), encoding="utf-8")
+            json.dumps(receipt, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
         acquisition_index[c["slug"]] = receipt["retrieved_at"]
-        record_attempt(f"article_{c['slug']}", c["url"], real, r.get("status"),
-                       reason, str(snap_path.relative_to(REPO_ROOT)))
+        record_attempt(
+            f"article_{c['slug']}", c["url"], real, r.get("status"), reason, str(snap_path.relative_to(REPO_ROOT))
+        )
         articles.append(receipt)
-        log(f"{'OK ' if real else 'FAIL'} {c['slug']} status={r.get('status')} {reason} "
-            f"updated={receipt['updated_at']} bytes={receipt['bytes']}")
+        log(
+            f"{'OK ' if real else 'FAIL'} {c['slug']} status={r.get('status')} {reason} "
+            f"updated={receipt['updated_at']} bytes={receipt['bytes']}"
+        )
 
     (OUT_DIR / "acquisition_index.json").write_text(
         json.dumps({"artifacts": acquisition_index, "saved_at": now_cn()}, indent=2, ensure_ascii=False),
-        encoding="utf-8")
+        encoding="utf-8",
+    )
     return {"articles": articles}
 
 
@@ -299,7 +331,6 @@ def build_cards_and_report(articles: list[dict], source: dict) -> dict:
         rec = by_slug.get(c["slug"])
         if not rec or not rec.get("is_real_article"):
             continue
-        cand_by_slug = {x["slug"]: x for x in CANDIDATES}
         snap_path = SNAP_DIR / f"{c['slug']}.html"
         card = {
             "card_id": f"olist_help_{c['slug']}",
@@ -326,7 +357,7 @@ def build_cards_and_report(articles: list[dict], source: dict) -> dict:
             "business_steps": c["steps"],
             "related_source_tables": c["related_source_tables"],
             "related_source_tables_note": "按业务流程/规则/方法级关联；不声称文档能证明具体订单原因；"
-                                          "Doris 表名为设计目标引用，字段语义以原 9 表为准",
+            "Doris 表名为设计目标引用，字段语义以原 9 表为准",
             "applicability": "现代 Olist 产品帮助文档：作为业务处理方法参考；不认定为 2018 年 Olist Store 内部制度",
             "usage_conditions": {
                 "page_license_statement": "页面未声明明确内容许可",
@@ -339,41 +370,70 @@ def build_cards_and_report(articles: list[dict], source: dict) -> dict:
         }
         card_path = CARDS_DIR / f"{c['slug']}.card.json"
         card_path.write_text(json.dumps(card, indent=2, ensure_ascii=False), encoding="utf-8")
-        cards_index.append({k: card[k] for k in
-                            ("card_id", "source_url", "publisher", "language", "retrieved_at",
-                             "published_at", "updated_at", "content_hash", "business_domain")})
+        cards_index.append(
+            {
+                k: card[k]
+                for k in (
+                    "card_id",
+                    "source_url",
+                    "publisher",
+                    "language",
+                    "retrieved_at",
+                    "published_at",
+                    "updated_at",
+                    "content_hash",
+                    "business_domain",
+                )
+            }
+        )
 
-    INDEX_PATH.write_text(json.dumps({
-        "kb": "Business_KB staging index（Olist 帮助中心首批）",
-        "cards": cards_index,
-        "topic_coverage": {
-            "logistics": sum(1 for x in cards_index if x["business_domain"] == "logistics"),
-            "orders": sum(1 for x in cards_index if x["business_domain"] == "orders"),
-            "products": sum(1 for x in cards_index if x["business_domain"] == "products"),
-            "service": sum(1 for x in cards_index if x["business_domain"] == "service"),
-        },
-        "generated_from": "本地快照+收据重建；获取时刻见 data/external/olist_help_center/acquisition_index.json",
-    }, indent=2, ensure_ascii=False), encoding="utf-8")
+    INDEX_PATH.write_text(
+        json.dumps(
+            {
+                "kb": "Business_KB staging index（Olist 帮助中心首批）",
+                "cards": cards_index,
+                "topic_coverage": {
+                    "logistics": sum(1 for x in cards_index if x["business_domain"] == "logistics"),
+                    "orders": sum(1 for x in cards_index if x["business_domain"] == "orders"),
+                    "products": sum(1 for x in cards_index if x["business_domain"] == "products"),
+                    "service": sum(1 for x in cards_index if x["business_domain"] == "service"),
+                },
+                "generated_from": "本地快照+收据重建；获取时刻见 data/external/olist_help_center/acquisition_index.json",
+            },
+            indent=2,
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
 
     inventory = []
     for base in (SNAP_DIR, RECEIPT_DIR, CARDS_DIR):
         for p in sorted(base.glob("*")):
             if p.is_file():
-                inventory.append({"path": str(p.relative_to(REPO_ROOT)),
-                                  "bytes": p.stat().st_size, "sha256": sha256_of(p)})
-    inventory.append({"path": str(INDEX_PATH.relative_to(REPO_ROOT)),
-                      "bytes": INDEX_PATH.stat().st_size, "sha256": sha256_of(INDEX_PATH)})
+                inventory.append(
+                    {"path": str(p.relative_to(REPO_ROOT)), "bytes": p.stat().st_size, "sha256": sha256_of(p)}
+                )
+    inventory.append(
+        {
+            "path": str(INDEX_PATH.relative_to(REPO_ROOT)),
+            "bytes": INDEX_PATH.stat().st_size,
+            "sha256": sha256_of(INDEX_PATH),
+        }
+    )
 
     real_articles = [a for a in articles if a.get("page_type") == "article" and a.get("is_real_article")]
     n_upd = sum(1 for a in real_articles if a.get("updated_at"))
-    coverage = {d: sum(1 for a in real_articles if a["slug"] in
-                       {c["slug"] for c in CANDIDATES if c["business_domain"] == d})
-                for d in ("logistics", "orders", "products", "service")}
+    coverage = {
+        d: sum(1 for a in real_articles if a["slug"] in {c["slug"] for c in CANDIDATES if c["business_domain"] == d})
+        for d in ("logistics", "orders", "products", "service")
+    }
     report = {
         "item": "03_help_center",
         "generated_at": now_cn(),
         "verification_date": "2026-12-02 (Asia/Shanghai)",
-        "status": "ready_for_review" if (len(real_articles) >= 6 and all(v >= 1 for v in coverage.values())) else "blocked",
+        "status": "ready_for_review"
+        if (len(real_articles) >= 6 and all(v >= 1 for v in coverage.values()))
+        else "blocked",
         "blocked_reason": None,
         "source": source,
         "articles": [a for a in articles if a.get("page_type") == "article"],
@@ -387,7 +447,7 @@ def build_cards_and_report(articles: list[dict], source: dict) -> dict:
         },
         "license_status": {
             "statement": "帮助中心页面未声明明确内容许可；公开可读不等于可再分发或全文入库；"
-                         "知识卡采用自撰短摘要+链接，直接引文 0 条（上限 25 词/篇）；快照仅本地核查不上传",
+            "知识卡采用自撰短摘要+链接，直接引文 0 条（上限 25 词/篇）；快照仅本地核查不上传",
             "verified_at": now_cn(),
         },
         "limitations": [
@@ -425,8 +485,7 @@ def restore_articles_from_receipts() -> list[dict]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Item 03 help center collect+cards")
-    parser.add_argument("--validate-only", action="store_true",
-                        help="不联网；自本地快照/收据重建卡与报告")
+    parser.add_argument("--validate-only", action="store_true", help="不联网；自本地快照/收据重建卡与报告")
     args = parser.parse_args()
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -436,28 +495,35 @@ def main() -> int:
     if args.validate_only:
         articles = restore_articles_from_receipts()
         source = {
-            "canonical_urls": {"help_center_home": HELP_CENTER_HOME,
-                               "section_entregas": SECTION_ENTREGAS,
-                               "platform": "Helpjuice（helpjuice-knowledge-base-url 元标记）"},
+            "canonical_urls": {
+                "help_center_home": HELP_CENTER_HOME,
+                "section_entregas": SECTION_ENTREGAS,
+                "platform": "Helpjuice（helpjuice-knowledge-base-url 元标记）",
+            },
             "network_attempts": [],
-            "download_strategy_used": [{
-                "path": "validate_only_local_evidence_restored",
-                "validated_at": now_cn(),
-                "note": "自本地快照/收据重建；获取时刻见各 receipt 的 retrieved_at 与 acquisition_index.json，"
-                        "与本次校验时刻分开。",
-            }],
+            "download_strategy_used": [
+                {
+                    "path": "validate_only_local_evidence_restored",
+                    "validated_at": now_cn(),
+                    "note": "自本地快照/收据重建；获取时刻见各 receipt 的 retrieved_at 与 acquisition_index.json，"
+                    "与本次校验时刻分开。",
+                }
+            ],
             "snapshot_hash_verified_all": all(a.get("snapshot_hash_verified") for a in articles),
         }
     else:
         collected = collect()
         articles = collected["articles"]
         source = {
-            "canonical_urls": {"help_center_home": HELP_CENTER_HOME,
-                               "section_entregas": SECTION_ENTREGAS,
-                               "platform": "Helpjuice（helpjuice-knowledge-base-url 元标记）"},
+            "canonical_urls": {
+                "help_center_home": HELP_CENTER_HOME,
+                "section_entregas": SECTION_ENTREGAS,
+                "platform": "Helpjuice（helpjuice-knowledge-base-url 元标记）",
+            },
             "network_attempts": ATTEMPTS,
-            "download_strategy_used": [{"path": "official_help_center_http_get",
-                                        "retries_per_article": 3, "backoff_seconds": 3}],
+            "download_strategy_used": [
+                {"path": "official_help_center_http_get", "retries_per_article": 3, "backoff_seconds": 3}
+            ],
         }
 
     report = build_cards_and_report(articles, source)

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """U1-07 验收共享库（所有权：evaluation/unified/u1_07_lib.py，新文件）。
 
 职责：
@@ -9,6 +8,7 @@
 - HTTP/WS 客户端助手与逐例原始记录落盘；
 - 本文件只新增、不改任何冻结件/保护文件。
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -18,7 +18,6 @@ import re
 import socket
 import sqlite3
 import subprocess
-import sys
 import time
 import urllib.error
 import urllib.request
@@ -29,8 +28,7 @@ CASES_DIR = REPO / "evaluation/unified/cases"
 ADOPTION_PATH = REPO / "docs/implementation/runtime/U1_case_freeze_adoption.json"
 MANIFEST_PATH = CASES_DIR / "freeze_manifest.json"
 BINDING_PATH = REPO / "docs/implementation/U1-00/selected_binding.json"
-BINDING_SHA_EXPECTED = ("a8a6c578a1043165c86727c4ed9f995f31d5661c2df63d4e8e5c"
-                        "99e93b55e65b")
+BINDING_SHA_EXPECTED = "a8a6c578a1043165c86727c4ed9f995f31d5661c2df63d4e8e5c99e93b55e65b"
 HOST, PORT = "127.0.0.1", 8774
 LEGACY_PORT = 8772
 SERVER_ENTRY = REPO / "api/unified_ui_app.py"
@@ -50,8 +48,7 @@ def sha256_file(p: str | Path) -> str:
 
 
 def canonical_case_hash(case: dict) -> str:
-    raw = json.dumps(case, sort_keys=True, ensure_ascii=False,
-                     separators=(",", ":"))
+    raw = json.dumps(case, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
@@ -74,9 +71,8 @@ def verify_freeze() -> dict:
     rec: dict = {"checks": [], "ok": True}
 
     def chk(name, expect, actual):
-        ok = (expect == actual)
-        rec["checks"].append({"item": name, "expect": expect, "actual": actual,
-                               "ok": ok})
+        ok = expect == actual
+        rec["checks"].append({"item": name, "expect": expect, "actual": actual, "ok": ok})
         if not ok:
             rec["ok"] = False
         return ok
@@ -85,14 +81,18 @@ def verify_freeze() -> dict:
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     rec["adoption_sha256"] = sha256_file(ADOPTION_PATH)
     rec["manifest_sha256"] = sha256_file(MANIFEST_PATH)
-    chk("adoption.manifest_sha256", adoption["manifest_sha256"],
-        rec["manifest_sha256"])
-    chk("adoption.support_report_sha256", adoption["support_report_sha256"],
-        sha256_file(REPO / adoption["support_report"]))
-    chk("adoption.validation_sha256", adoption["validation_sha256"],
-        sha256_file(REPO / adoption["validation"]))
-    chk("manifest.support_report_sha256", manifest["support_report_sha256"],
-        sha256_file(REPO / manifest["support_report"]))
+    chk("adoption.manifest_sha256", adoption["manifest_sha256"], rec["manifest_sha256"])
+    chk(
+        "adoption.support_report_sha256",
+        adoption["support_report_sha256"],
+        sha256_file(REPO / adoption["support_report"]),
+    )
+    chk("adoption.validation_sha256", adoption["validation_sha256"], sha256_file(REPO / adoption["validation"]))
+    chk(
+        "manifest.support_report_sha256",
+        manifest["support_report_sha256"],
+        sha256_file(REPO / manifest["support_report"]),
+    )
 
     # 11 个冻结文件
     for ent in manifest["files"]:
@@ -108,19 +108,18 @@ def verify_freeze() -> dict:
         chk(f"case:{cid}", fp, canonical_case_hash(cases[cid]))
 
     # oracle 引用文件（cases.json 内全部 path+sha256 引用 + oracle_bindings 一致性）
-    bindings = json.loads(
-        (CASES_DIR / "oracle/oracle_bindings.json").read_text(encoding="utf-8"))
-    rec["oracle_bindings_sha256"] = sha256_file(
-        CASES_DIR / "oracle/oracle_bindings.json")
-    rec["semantic_mapping_sha256"] = sha256_file(
-        CASES_DIR / "oracle/semantic_status_mapping.json")
+    bindings = json.loads((CASES_DIR / "oracle/oracle_bindings.json").read_text(encoding="utf-8"))
+    rec["oracle_bindings_sha256"] = sha256_file(CASES_DIR / "oracle/oracle_bindings.json")
+    rec["semantic_mapping_sha256"] = sha256_file(CASES_DIR / "oracle/semantic_status_mapping.json")
     ref_files: dict[str, str] = {}
 
     def collect(obj):
         if isinstance(obj, dict):
-            if isinstance(obj.get("path"), str) and \
-                    isinstance(obj.get("sha256"), str) and \
-                    not str(obj["path"]).endswith(".py"):
+            if (
+                isinstance(obj.get("path"), str)
+                and isinstance(obj.get("sha256"), str)
+                and not str(obj["path"]).endswith(".py")
+            ):
                 ref_files[obj["path"]] = obj["sha256"]
             for v in obj.values():
                 collect(v)
@@ -134,15 +133,13 @@ def verify_freeze() -> dict:
     for rel, expect in sorted(ref_files.items()):
         p = REPO / rel
         if not p.is_file():
-            rec["checks"].append({"item": f"oracle_ref:{rel}", "expect": expect,
-                                   "actual": "MISSING", "ok": False})
+            rec["checks"].append({"item": f"oracle_ref:{rel}", "expect": expect, "actual": "MISSING", "ok": False})
             rec["ok"] = False
             continue
         actual = sha256_file(p)
         rec["oracle_ref_files"][rel] = actual
         if actual != expect:
-            rec["checks"].append({"item": f"oracle_ref:{rel}", "expect": expect,
-                                   "actual": actual, "ok": False})
+            rec["checks"].append({"item": f"oracle_ref:{rel}", "expect": expect, "actual": actual, "ok": False})
             rec["ok"] = False
 
     # contract.py / legacy compat 快照与当前源码一致（semantic_compatibility 承诺；
@@ -179,10 +176,17 @@ def port_pid(port: int) -> int | None:
     """Get-NetTCPConnection 查监听进程（仅观测，不触碰）。"""
     try:
         out = subprocess.run(
-            ["powershell", "-NoProfile", "-Command",
-             f"(Get-NetTCPConnection -LocalPort {port} -State Listen "
-             f"-ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess"],
-            capture_output=True, text=True, timeout=20).stdout.strip()
+            [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                f"(Get-NetTCPConnection -LocalPort {port} -State Listen "
+                f"-ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=20,
+        ).stdout.strip()
         return int(out) if out.isdigit() else None
     except Exception:
         return None
@@ -190,8 +194,7 @@ def port_pid(port: int) -> int | None:
 
 def pid_alive(pid: int) -> bool:
     try:
-        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}"],
-                              capture_output=True, text=True, timeout=20).stdout
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True, timeout=20).stdout
         return str(pid) in out
     except Exception:
         return False
@@ -203,44 +206,52 @@ def pid_alive(pid: int) -> bool:
 class UnifiedServer:
     """单进程/单 worker 统一服务管理（绝不触碰 8772）。"""
 
-    def __init__(self, conversations_root: str | Path, runtime_dir: str | Path,
-                 model: str | None, log_path: str | Path):
+    def __init__(
+        self, conversations_root: str | Path, runtime_dir: str | Path, model: str | None, log_path: str | Path
+    ):
         self.conversations_root = Path(conversations_root)
         self.runtime_dir = Path(runtime_dir)
         self.model = model
         self.log_path = Path(log_path)
         self.proc: subprocess.Popen | None = None
-        self.pid: int | None = None          # 真实服务进程 pid（healthz∩端口属主实核）
+        self.pid: int | None = None  # 真实服务进程 pid（healthz∩端口属主实核）
         self.launcher_pid: int | None = None  # venv 启动器 pid（Popen 直返）
         self.started_at: str | None = None
 
     def start(self, timeout_s: float = 150.0) -> dict:
         if not port_free(HOST, PORT):
-            raise RuntimeError(f"PORT_CONFLICT: {HOST}:{PORT} occupied "
-                               f"(pid={port_pid(PORT)})——fail-closed")
+            raise RuntimeError(f"PORT_CONFLICT: {HOST}:{PORT} occupied (pid={port_pid(PORT)})——fail-closed")
         self.conversations_root.mkdir(parents=True, exist_ok=True)
         self.runtime_dir.mkdir(parents=True, exist_ok=True)
-        cmd = [str(VENV_PY), "-X", "utf8", str(SERVER_ENTRY),
-               "--conversations-root", str(self.conversations_root),
-               "--runtime-dir", str(self.runtime_dir),
-               "--host", HOST, "--port", str(PORT)]
+        cmd = [
+            str(VENV_PY),
+            "-X",
+            "utf8",
+            str(SERVER_ENTRY),
+            "--conversations-root",
+            str(self.conversations_root),
+            "--runtime-dir",
+            str(self.runtime_dir),
+            "--host",
+            HOST,
+            "--port",
+            str(PORT),
+        ]
         if self.model:
             cmd += ["--model", self.model]
         env = dict(os.environ)
         env.setdefault("PYTHONIOENCODING", "utf-8")
         logf = open(self.log_path, "ab", buffering=0)
         self.proc = subprocess.Popen(
-            cmd, cwd=str(REPO), stdout=logf, stderr=logf, env=env,
-            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+            cmd, cwd=str(REPO), stdout=logf, stderr=logf, env=env, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP
+        )
         self.launcher_pid = self.proc.pid
         self.started_at = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime())
         t0 = time.time()
         last = None
         while time.time() - t0 < timeout_s:
             if self.proc.poll() is not None:
-                raise RuntimeError(
-                    f"server exited rc={self.proc.returncode}；log tail: "
-                    f"{self.log_tail(2000)}")
+                raise RuntimeError(f"server exited rc={self.proc.returncode}；log tail: {self.log_tail(2000)}")
             try:
                 h = http_json("GET", "/healthz", timeout=8)
                 hp = (h.get("json") or {}).get("pid")
@@ -249,9 +260,12 @@ class UnifiedServer:
                     # 真实服务进程（venv 启动器会派生基础解释器子进程；
                     # pid 以 healthz∩端口属主双重实核为准）
                     self.pid = int(hp)
-                    return {"pid": self.pid, "launcher_pid": self.launcher_pid,
-                             "health": h["json"],
-                             "wait_s": round(time.time() - t0, 1)}
+                    return {
+                        "pid": self.pid,
+                        "launcher_pid": self.launcher_pid,
+                        "health": h["json"],
+                        "wait_s": round(time.time() - t0, 1),
+                    }
                 last = {"healthz_pid": hp, "port_owner": owner}
             except Exception as e:
                 last = f"{type(e).__name__}: {e}"
@@ -260,25 +274,25 @@ class UnifiedServer:
 
     def log_tail(self, n: int = 2000) -> str:
         try:
-            return self.log_path.read_text(encoding="utf-8",
-                                            errors="replace")[-n:]
+            return self.log_path.read_text(encoding="utf-8", errors="replace")[-n:]
         except Exception:
             return "<no log>"
 
     def kill(self, reason: str = "") -> dict:
         """真实进程终止（FL-08/MT-09 重启链路用；仅限本服务进程树）。"""
         pid = self.pid
-        out = {"pid": pid, "launcher_pid": self.launcher_pid, "reason": reason,
-               "alive_before": pid_alive(pid) if pid else False}
+        out = {
+            "pid": pid,
+            "launcher_pid": self.launcher_pid,
+            "reason": reason,
+            "alive_before": pid_alive(pid) if pid else False,
+        }
         targets = [p for p in {pid, self.launcher_pid} if p]
         for t in targets:
             if pid_alive(t):
-                subprocess.run(["taskkill", "/F", "/T", "/PID", str(t)],
-                                capture_output=True, text=True, timeout=30)
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(t)], capture_output=True, text=True, timeout=30)
         deadline = time.time() + 30
-        while time.time() < deadline and (pid_alive(pid) or
-                                           (self.launcher_pid and
-                                            pid_alive(self.launcher_pid))):
+        while time.time() < deadline and (pid_alive(pid) or (self.launcher_pid and pid_alive(self.launcher_pid))):
             time.sleep(0.3)
         out["alive_after"] = pid_alive(pid) if pid else False
         out["port_free_after"] = port_free(HOST, PORT)
@@ -295,6 +309,7 @@ class UnifiedServer:
         if self.proc is not None and self.proc.poll() is None:
             try:
                 import signal
+
                 self.proc.send_signal(signal.CTRL_BREAK_EVENT)
                 t0 = time.time()
                 while time.time() - t0 < min(12.0, timeout_s):
@@ -307,8 +322,7 @@ class UnifiedServer:
         targets = [p for p in {self.pid, self.launcher_pid} if p]
         for t in targets:
             if pid_alive(t):
-                subprocess.run(["taskkill", "/F", "/T", "/PID", str(t)],
-                                capture_output=True, text=True, timeout=30)
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(t)], capture_output=True, text=True, timeout=30)
         deadline = time.time() + 20
         while time.time() < deadline:
             if not any(pid_alive(t) for t in targets):
@@ -321,8 +335,7 @@ class UnifiedServer:
             pass
         out["graceful_ctrl_break"] = graceful
         out["port_free_after"] = port_free(HOST, PORT)
-        out["pid_alive_after"] = any(pid_alive(t) for t in targets) \
-            if targets else False
+        out["pid_alive_after"] = any(pid_alive(t) for t in targets) if targets else False
         self.proc = None
         self.pid = None
         self.launcher_pid = None
@@ -332,8 +345,7 @@ class UnifiedServer:
 # ---------------------------------------------------------------------------
 # HTTP / WS
 # ---------------------------------------------------------------------------
-def http_json(method: str, path: str, *, payload=None, timeout: float = 260,
-              base: str = BASE_URL) -> dict:
+def http_json(method: str, path: str, *, payload=None, timeout: float = 260, base: str = BASE_URL) -> dict:
     url = base + path
     data = None
     headers = {"Accept": "application/json"}
@@ -350,8 +362,7 @@ def http_json(method: str, path: str, *, payload=None, timeout: float = 260,
                 parsed = json.loads(body.decode("utf-8"))
             except ValueError:
                 parsed = {"_raw_head": body[:400].decode("utf-8", "replace")}
-            return {"http_status": resp.status, "latency_ms": latency_ms,
-                     "json": parsed}
+            return {"http_status": resp.status, "latency_ms": latency_ms, "json": parsed}
     except urllib.error.HTTPError as e:
         body = e.read()
         latency_ms = int((time.monotonic() - t0) * 1000)
@@ -362,46 +373,51 @@ def http_json(method: str, path: str, *, payload=None, timeout: float = 260,
         return {"http_status": e.code, "latency_ms": latency_ms, "json": parsed}
 
 
-def http_raw(method: str, path: str, *, timeout: float = 60,
-             base: str = BASE_URL) -> dict:
+def http_raw(method: str, path: str, *, timeout: float = 60, base: str = BASE_URL) -> dict:
     req = urllib.request.Request(base + path, method=method)
     t0 = time.monotonic()
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             body = resp.read()
-            return {"http_status": resp.status,
-                     "latency_ms": int((time.monotonic() - t0) * 1000),
-                     "bytes": len(body),
-                     "head": body[:600].decode("utf-8", "replace")}
+            return {
+                "http_status": resp.status,
+                "latency_ms": int((time.monotonic() - t0) * 1000),
+                "bytes": len(body),
+                "head": body[:600].decode("utf-8", "replace"),
+            }
     except urllib.error.HTTPError as e:
         body = e.read()
-        return {"http_status": e.code,
-                 "latency_ms": int((time.monotonic() - t0) * 1000),
-                 "bytes": len(body),
-                 "head": body[:600].decode("utf-8", "replace")}
+        return {
+            "http_status": e.code,
+            "latency_ms": int((time.monotonic() - t0) * 1000),
+            "bytes": len(body),
+            "head": body[:600].decode("utf-8", "replace"),
+        }
 
 
 def legacy_8772_health() -> dict:
     """旧 8772 只读健康观测（绝不写、绝不重启）。"""
     pid = port_pid(LEGACY_PORT)
-    out: dict = {"port": LEGACY_PORT, "pid": pid, "pid_alive": None,
-                  "http_health": None}
+    out: dict = {"port": LEGACY_PORT, "pid": pid, "pid_alive": None, "http_health": None}
     if pid:
         out["pid_alive"] = pid_alive(pid)
     try:
         r = http_json("GET", "/healthz", timeout=8, base=f"http://127.0.0.1:{LEGACY_PORT}")
-        out["http_health"] = {"http_status": r["http_status"],
-                               "keys": sorted(r["json"].keys())[:12]
-                               if isinstance(r["json"], dict) else None}
+        out["http_health"] = {
+            "http_status": r["http_status"],
+            "keys": sorted(r["json"].keys())[:12] if isinstance(r["json"], dict) else None,
+        }
     except Exception as e:
         out["http_health"] = {"error": f"{type(e).__name__}: {str(e)[:120]}"}
     return out
 
 
-def ws_conversation(base: str, thread_id: str, *, inbound: list[dict],
-                    recv_timeout: float = 20.0, max_frames: int = 200) -> dict:
+def ws_conversation(
+    base: str, thread_id: str, *, inbound: list[dict], recv_timeout: float = 20.0, max_frames: int = 200
+) -> dict:
     """WS 客户端（websockets.sync；真实连接/断线重连由调用方编排）。"""
     from websockets.sync.client import connect
+
     ws_url = base.replace("http://", "ws://") + f"/ws/{thread_id}"
     frames: list[dict] = []
     try:
@@ -410,12 +426,15 @@ def ws_conversation(base: str, thread_id: str, *, inbound: list[dict],
                 if item.get("wait_s"):
                     _ws_drain(ws, frames, item["wait_s"], max_frames)
                 ws.send(json.dumps(item["send"], ensure_ascii=False))
-                _ws_drain(ws, frames, item.get("recv_timeout", recv_timeout),
-                           max_frames)
+                _ws_drain(ws, frames, item.get("recv_timeout", recv_timeout), max_frames)
         return {"ok": True, "frames": frames[:max_frames], "n_frames": len(frames)}
     except Exception as e:
-        return {"ok": False, "error": f"{type(e).__name__}: {str(e)[:200]}",
-                 "frames": frames[:max_frames], "n_frames": len(frames)}
+        return {
+            "ok": False,
+            "error": f"{type(e).__name__}: {str(e)[:200]}",
+            "frames": frames[:max_frames],
+            "n_frames": len(frames),
+        }
 
 
 def _ws_drain(ws, frames: list, seconds: float, max_frames: int) -> None:
@@ -428,11 +447,9 @@ def _ws_drain(ws, frames: list, seconds: float, max_frames: int) -> None:
         if msg is None:
             return
         try:
-            frames.append({"t_offset_ms": int((time.time() - t0) * 1000),
-                            "frame": json.loads(msg)})
+            frames.append({"t_offset_ms": int((time.time() - t0) * 1000), "frame": json.loads(msg)})
         except ValueError:
-            frames.append({"t_offset_ms": int((time.time() - t0) * 1000),
-                            "frame_raw": str(msg)[:300]})
+            frames.append({"t_offset_ms": int((time.time() - t0) * 1000), "frame_raw": str(msg)[:300]})
 
 
 # ---------------------------------------------------------------------------
@@ -465,14 +482,12 @@ class ResultStore:
 
     def save_case(self, record: dict) -> Path:
         p = self.path_case(record["case_id"])
-        p.write_text(json.dumps(record, ensure_ascii=False, indent=1),
-                     encoding="utf-8")
+        p.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
         return p
 
     def save(self, name: str, obj) -> Path:
         p = self.run_dir / name
-        p.write_text(json.dumps(obj, ensure_ascii=False, indent=1),
-                     encoding="utf-8")
+        p.write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding="utf-8")
         return p
 
 
@@ -486,8 +501,7 @@ def task_row(run_root: Path, conversation_id: str, task_id: str) -> dict | None:
     conn = sqlite3.connect(str(db), timeout=5, isolation_level=None)
     conn.row_factory = sqlite3.Row
     try:
-        row = conn.execute("SELECT * FROM commerce_tasks WHERE task_id=?",
-                            (task_id,)).fetchone()
+        row = conn.execute("SELECT * FROM commerce_tasks WHERE task_id=?", (task_id,)).fetchone()
         return dict(row) if row else None
     except sqlite3.OperationalError:
         return None
@@ -502,8 +516,9 @@ def task_events(run_root: Path, conversation_id: str, task_id: str) -> list[dict
     conn = sqlite3.connect(str(db), timeout=5, isolation_level=None)
     conn.row_factory = sqlite3.Row
     try:
-        rows = conn.execute("SELECT seq, payload_json FROM commerce_events "
-                             "WHERE task_id=? ORDER BY seq", (task_id,)).fetchall()
+        rows = conn.execute(
+            "SELECT seq, payload_json FROM commerce_events WHERE task_id=? ORDER BY seq", (task_id,)
+        ).fetchall()
     except sqlite3.OperationalError:
         return []
     finally:
@@ -526,8 +541,7 @@ def conversation_events_all(run_root: Path, conversation_id: str) -> list[dict]:
     conn = sqlite3.connect(str(db), timeout=5, isolation_level=None)
     conn.row_factory = sqlite3.Row
     try:
-        rows = conn.execute("SELECT seq, task_id, payload_json FROM commerce_events "
-                             "ORDER BY seq").fetchall()
+        rows = conn.execute("SELECT seq, task_id, payload_json FROM commerce_events ORDER BY seq").fetchall()
     except sqlite3.OperationalError:
         return []
     finally:
@@ -559,8 +573,7 @@ def turn_rows(run_root: Path, conversation_id: str) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-def polls_task_terminal(task_id: str, *, timeout_s: float = 200,
-                         interval_s: float = 2.0) -> dict:
+def polls_task_terminal(task_id: str, *, timeout_s: float = 200, interval_s: float = 2.0) -> dict:
     """REST 轮询任务直至终态（观测面）。"""
     t0 = time.monotonic()
     samples = []
@@ -568,17 +581,30 @@ def polls_task_terminal(task_id: str, *, timeout_s: float = 200,
     while time.monotonic() - t0 < timeout_s:
         r = http_json("GET", f"/api/unified/task/{task_id}", timeout=15)
         last = r["json"]
-        samples.append({"t_s": round(time.monotonic() - t0, 1),
-                         "state": (last or {}).get("state"),
-                         "in_flight": (last or {}).get("in_flight")})
+        samples.append(
+            {
+                "t_s": round(time.monotonic() - t0, 1),
+                "state": (last or {}).get("state"),
+                "in_flight": (last or {}).get("in_flight"),
+            }
+        )
         st = (last or {}).get("state")
         if st in ("succeeded", "failed", "cancelled", "interrupted"):
-            return {"terminal": True, "state": st, "task": last,
-                     "samples": samples, "wait_s": round(time.monotonic() - t0, 1)}
+            return {
+                "terminal": True,
+                "state": st,
+                "task": last,
+                "samples": samples,
+                "wait_s": round(time.monotonic() - t0, 1),
+            }
         time.sleep(interval_s)
-    return {"terminal": False, "state": (last or {}).get("state"),
-             "task": last, "samples": samples,
-             "wait_s": round(time.monotonic() - t0, 1)}
+    return {
+        "terminal": False,
+        "state": (last or {}).get("state"),
+        "task": last,
+        "samples": samples,
+        "wait_s": round(time.monotonic() - t0, 1),
+    }
 
 
 def healthz_samples(stop_flag: dict, interval_s: float = 0.6) -> list[dict]:
@@ -589,13 +615,16 @@ def healthz_samples(stop_flag: dict, interval_s: float = 0.6) -> list[dict]:
         try:
             h = http_json("GET", "/healthz", timeout=5)
             j = h["json"]
-            out.append({"t_s": round(time.monotonic() - t0, 2),
-                         "active_business": j.get("active_business"),
-                         "inflight_total": j.get("inflight_total"),
-                         "queued_total": j.get("queued_total"),
-                         "capacity": j.get("dispatcher_capacity")})
+            out.append(
+                {
+                    "t_s": round(time.monotonic() - t0, 2),
+                    "active_business": j.get("active_business"),
+                    "inflight_total": j.get("inflight_total"),
+                    "queued_total": j.get("queued_total"),
+                    "capacity": j.get("dispatcher_capacity"),
+                }
+            )
         except Exception as e:
-            out.append({"t_s": round(time.monotonic() - t0, 2),
-                         "error": str(e)[:120]})
+            out.append({"t_s": round(time.monotonic() - t0, 2), "error": str(e)[:120]})
         time.sleep(interval_s)
     return out

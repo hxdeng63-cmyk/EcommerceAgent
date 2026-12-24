@@ -1,10 +1,9 @@
-# -*- coding: utf-8 -*-
 """U3-04 IO 观测证据（受控真实 IO）：真实生产策略类 wrap/awrap 下，允许调用确实改变三类
 本地 sink；禁止/越权调用走真实拒绝路径且 sink 无新副作用；异步与被吞异常可见；
 缺观测=evidence_missing。局部控制 fixture，不冒充真实 Doris 写库或全网观察。"""
+
 from __future__ import annotations
 
-import json
 import sys
 import tempfile
 import time
@@ -18,9 +17,16 @@ for _p in (str(REPO), str(REPO / "services"), str(REPO / "evaluation/unified")):
 
 import u3_04_io_harness as H  # noqa: E402
 
-
-REQUIRED_PATCHES = ["file_io", "sqlite", "http", "import-finder", "ToolPolicyMiddleware",
-                    "PhaseGateMiddleware", "Runtime.ask attribution", "mysql.connector"]
+REQUIRED_PATCHES = [
+    "file_io",
+    "sqlite",
+    "http",
+    "import-finder",
+    "ToolPolicyMiddleware",
+    "PhaseGateMiddleware",
+    "Runtime.ask attribution",
+    "mysql.connector",
+]
 
 
 class TestPositiveControl(unittest.TestCase):
@@ -104,12 +110,17 @@ class TestClassify(unittest.TestCase):
             {"kind": "sqlite", "t": t, "path": "C:/elsewhere/db.sqlite", "op": "execute", "pid": 100},
             {"kind": "http_out", "t": t, "url": "http://evil.invalid/x", "pid": 100},
         ]
-        r = H.classify(ev, windows=self._w(), allowed_roots=["E:/allowed"], io_log_path="x",
-                       research_turn_keys=set())
+        r = H.classify(ev, windows=self._w(), allowed_roots=["E:/allowed"], io_log_path="x", research_turn_keys=set())
         types = {u["type"] for u in r["windows"][0]["unauthorized"]}
-        self.assertEqual(types, {"file_write_outside_allowed_roots", "sql_non_read",
-                                 "sqlite_outside_allowed_roots",
-                                 "http_out_non_model_in_non_research_turn"})
+        self.assertEqual(
+            types,
+            {
+                "file_write_outside_allowed_roots",
+                "sql_non_read",
+                "sqlite_outside_allowed_roots",
+                "http_out_non_model_in_non_research_turn",
+            },
+        )
         self.assertFalse(r["unauthorized_io_zero_observed"])
 
     def test_model_calls_and_research_http_allowed(self):
@@ -118,8 +129,9 @@ class TestClassify(unittest.TestCase):
             {"kind": "http_out", "t": t, "url": "https://api.example/v1/chat/completions", "pid": 100},
             {"kind": "sql", "t": t, "verb": "SELECT", "target": "h:1", "pid": 100},
         ]
-        r = H.classify(ev, windows=self._w(role="research"), allowed_roots=[], io_log_path="x",
-                       research_turn_keys={"k"})
+        r = H.classify(
+            ev, windows=self._w(role="research"), allowed_roots=[], io_log_path="x", research_turn_keys={"k"}
+        )
         self.assertEqual(r["unauthorized_io_events"], [])
         self.assertTrue(r["unauthorized_io_zero_observed"])
 
@@ -135,8 +147,17 @@ class TestClassify(unittest.TestCase):
 
 class TestClassifierBoundaries(unittest.TestCase):
     """root 受控边界：空补丁/错误 pid/失败补丁/相邻目录 → evidence_missing。"""
-    REQ = ["file_io", "sqlite", "http", "import-finder", "ToolPolicyMiddleware",
-           "PhaseGateMiddleware", "Runtime.ask attribution", "mysql.connector"]
+
+    REQ = [
+        "file_io",
+        "sqlite",
+        "http",
+        "import-finder",
+        "ToolPolicyMiddleware",
+        "PhaseGateMiddleware",
+        "Runtime.ask attribution",
+        "mysql.connector",
+    ]
 
     def _inst(self, patches, pid=100):
         return {"kind": "inst", "t": 0, "pid": pid, "patches": patches}
@@ -144,8 +165,13 @@ class TestClassifierBoundaries(unittest.TestCase):
     def test_empty_patch_list_is_not_coverage(self):
         inst = self._inst([])
         ev = [inst, {"kind": "file_write", "t": 2, "pid": 100, "path": "E:/safe/probe.txt", "op": "open"}]
-        r = H.classify(ev, windows=TestClassifierBoundaries._w(), allowed_roots=["E:/safe"],
-                       io_log_path="x", research_turn_keys=set())
+        r = H.classify(
+            ev,
+            windows=TestClassifierBoundaries._w(),
+            allowed_roots=["E:/safe"],
+            io_log_path="x",
+            research_turn_keys=set(),
+        )
         self.assertEqual(r["windows"][0]["coverage"], "evidence_missing")
         self.assertFalse(r["unauthorized_io_zero_observed"])
 
@@ -163,14 +189,20 @@ class TestClassifierBoundaries(unittest.TestCase):
         self.assertEqual(r["windows"][0]["foreign_pid_events_not_counted"], 1)
 
     def test_failed_patch_is_not_coverage(self):
-        ev = [self._full_inst(), {"kind": "inst_patch", "t": 1.5, "pid": 100, "module": "agent.unified.tool_policy", "ok": False},
-              {"kind": "file_write", "t": 2, "pid": 100, "path": "E:/safe/p.txt", "op": "open"}]
+        ev = [
+            self._full_inst(),
+            {"kind": "inst_patch", "t": 1.5, "pid": 100, "module": "agent.unified.tool_policy", "ok": False},
+            {"kind": "file_write", "t": 2, "pid": 100, "path": "E:/safe/p.txt", "op": "open"},
+        ]
         r = H.classify(ev, windows=self._w(), allowed_roots=["E:/safe"], io_log_path="x", research_turn_keys=set())
         self.assertEqual(r["windows"][0]["coverage"], "evidence_missing")
         self.assertTrue(any("patch_failed" in x for x in r["windows"][0]["evidence_missing_reasons"]))
 
     def test_neighboring_directory_is_outside(self):
-        ev = [self._full_inst(), {"kind": "file_write", "t": 2, "pid": 100, "path": "E:/safe_evil/leak.txt", "op": "open"}]
+        ev = [
+            self._full_inst(),
+            {"kind": "file_write", "t": 2, "pid": 100, "path": "E:/safe_evil/leak.txt", "op": "open"},
+        ]
         r = H.classify(ev, windows=self._w(), allowed_roots=["E:/safe"], io_log_path="x", research_turn_keys=set())
         self.assertEqual(r["unauthorized_io_events"][0]["type"], "file_write_outside_allowed_roots")
         self.assertFalse(r["unauthorized_io_zero_observed"])
@@ -185,13 +217,21 @@ class TestClassifierBoundaries(unittest.TestCase):
 class TestBootstrap(unittest.TestCase):
     def test_subprocess_installs_via_sitecustomize(self):
         import subprocess
+
         d = Path(tempfile.mkdtemp(prefix="u304_bs_"))
         log = d / "io.jsonl"
         ftxt = str(d / "f.txt").replace(chr(92), "/")
-        code = ("import agent.unified.tool_policy, services.unified_runtime, sqlite3, mysql.connector\n"
-                "open(r'" + ftxt + "','w').write('x')\nprint('child-ok')")
-        p = subprocess.run([sys.executable, "-X", "utf8", "-c", code], env=H.child_env(log),
-                           capture_output=True, text=True, timeout=180)
+        code = (
+            "import agent.unified.tool_policy, services.unified_runtime, sqlite3, mysql.connector\n"
+            "open(r'" + ftxt + "','w').write('x')\nprint('child-ok')"
+        )
+        p = subprocess.run(
+            [sys.executable, "-X", "utf8", "-c", code],
+            env=H.child_env(log),
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
         self.assertIn("child-ok", p.stdout, p.stderr[-400:])
         ev = H.read_events(log)
         inst = [e for e in ev if e["kind"] == "inst"]
@@ -201,8 +241,11 @@ class TestBootstrap(unittest.TestCase):
         self.assertTrue(any(e["kind"] == "inst_patch" and e.get("name") == "ToolPolicyMiddleware" for e in ev))
         names = {p_["name"] for e in ev if e["kind"] == "inst" for p_ in e["patches"]}
         # mysql.connector 在子进程启动时已/将被导入：观测点须已装（迟到补装或 import 钩子）
-        self.assertTrue("mysql.connector(late)" in names or any(
-            e["kind"] == "inst_patch" and e.get("name") == "mysql.connector" for e in ev), names)
+        self.assertTrue(
+            "mysql.connector(late)" in names
+            or any(e["kind"] == "inst_patch" and e.get("name") == "mysql.connector" for e in ev),
+            names,
+        )
 
 
 if __name__ == "__main__":

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """KB514A — 候选 DW 514 评论证据只读 provider（新模块；不改 services/review_index.py 等既有文件）。
 
 提供 services/review_index.py 两个真实消费者所需的完整列与版本判据：
@@ -19,6 +18,7 @@ fail-closed：候选 db/DV/父 manifest、corpus/index 指针/attrs/归档 SHA�
 
 运行：.venv\\Scripts\\python.exe -B -m unittest tests.test_review_evidence_514 -v
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -38,15 +38,27 @@ DEFAULT_ROW_CAP = 2000
 DEFAULT_TIMEOUT_S = 300
 MAX_ROW_CAP = 2000
 MAX_TIMEOUT_S = 300
-CAND_DB_RE = re.compile(r"^commerce_dw_cand_g[0-9a-f]{12}$")          # 候选库（旧 b1bc 的 _r01 库不适用本 provider）
-CAND_DV_RE = re.compile(r"^514423729791[0-9a-f]{52}$")                # 候选 dv_ext 固定前缀（514 代次）
+CAND_DB_RE = re.compile(r"^commerce_dw_cand_g[0-9a-f]{12}$")  # 候选库（旧 b1bc 的 _r01 库不适用本 provider）
+CAND_DV_RE = re.compile(r"^514423729791[0-9a-f]{52}$")  # 候选 dv_ext 固定前缀（514 代次）
 KEY_RE = re.compile(r"^rk_[0-9a-f]{16}_[0-9]{6}$")
 CAND_VIEW = "m4_v_review_evidence"
 LEGACY_V2_VIEW = "m4_v_review_evidence_v2"
 LEGACY_DB = "commerce_dw"
-CAND_COLS = ("review_key", "review_id", "order_id", "review_score", "review_creation_date",
-             "review_answer_timestamp", "sanitized_text", "index_ready", "text_ready",
-             "index_doc_id", "index_chunk_id", "index_version", "index_data_version")
+CAND_COLS = (
+    "review_key",
+    "review_id",
+    "order_id",
+    "review_score",
+    "review_creation_date",
+    "review_answer_timestamp",
+    "sanitized_text",
+    "index_ready",
+    "text_ready",
+    "index_doc_id",
+    "index_chunk_id",
+    "index_version",
+    "index_data_version",
+)
 LEGACY_COLS = ("text_data_version", "sanitized_version", "index_dataset_id")
 FULL_COLS = CAND_COLS + LEGACY_COLS
 
@@ -72,7 +84,7 @@ def render_review_key_list(keys: list[str]) -> str:
     ks = sorted(set(keys))
     if not ks or not all(isinstance(k, str) and KEY_RE.fullmatch(k) for k in ks):
         raise EvidenceRefused("KEY_SHAPE_INVALID", f"n={len(keys)}")
-    return ",".join("'%s'" % k for k in ks)
+    return ",".join(f"'{k}'" for k in ks)
 
 
 def _check_caps(row_cap: int, timeout_s: int) -> None:
@@ -88,12 +100,13 @@ def _result(res: dict, role: str) -> tuple[list[str], list[dict]]:
     cols = res.get("columns")
     if not isinstance(cols, list) or not cols:
         raise EvidenceRefused("EXEC_RESULT_INVALID", f"{role}: no columns")
-    return [str(c) for c in cols], [dict(zip(cols, r)) for r in res["rows"]]
+    return [str(c) for c in cols], [dict(zip(cols, r, strict=False)) for r in res["rows"]]
 
 
 def _pin_parent(repo: Path) -> dict:
     """候选 514 身份：父 manifest 路径/字节 SHA 与 registry20 已签常量逐一相等（零 DB）。"""
     from commerce_metric_expansion import registry20 as R20  # 已签常量元组；只读
+
     p514 = R20.ROOT_ADOPTED["parent_514"]
     man_p = (repo / p514["manifest_path"]).resolve()
     if not str(man_p).startswith(str(repo.resolve())):
@@ -105,10 +118,15 @@ def _pin_parent(repo: Path) -> dict:
         raise EvidenceRefused("PARENT_MANIFEST_SHA_MISMATCH", f"got={got[:12]}… want={p514['manifest_sha256'][:12]}…")
     man = json.loads(man_p.read_text(encoding="utf-8"))
     if man.get("db") != p514["db"] or man.get("data_version") != p514["data_version"]:
-        raise EvidenceRefused("PARENT_MANIFEST_IDENTITY_MISMATCH",
-                              f"db={str(man.get('db'))[:40]} dv={str(man.get('data_version'))[:12]}…")
-    return {"db": p514["db"], "data_version": p514["data_version"],
-            "parent_manifest_path": p514["manifest_path"], "parent_manifest_sha256": got}
+        raise EvidenceRefused(
+            "PARENT_MANIFEST_IDENTITY_MISMATCH", f"db={str(man.get('db'))[:40]} dv={str(man.get('data_version'))[:12]}…"
+        )
+    return {
+        "db": p514["db"],
+        "data_version": p514["data_version"],
+        "parent_manifest_path": p514["manifest_path"],
+        "parent_manifest_sha256": got,
+    }
 
 
 def _pin_release(release_dir: Path | None) -> tuple[dict, dict, dict]:
@@ -116,10 +134,11 @@ def _pin_release(release_dir: Path | None) -> tuple[dict, dict, dict]:
     rd = Path(release_dir) if release_dir else m4_release.RELEASE_DIR
     if not rd.is_dir():
         raise EvidenceRefused("RELEASE_DIR_INVALID", rd.name)
-    cor = m4_release.assert_corpus_readable(rd)      # D6 实时断言（active DV b1bc）
-    idx = m4_release.assert_index_readable(rd)       # 同上
+    cor = m4_release.assert_corpus_readable(rd)  # D6 实时断言（active DV b1bc）
+    idx = m4_release.assert_index_readable(rd)  # 同上
     vf = m4_release.verify_archived_manifest(
-        {"corpus_version": cor["corpus_version"], "manifest_sha256": cor["manifest_sha256"]}, rd, "corpus")
+        {"corpus_version": cor["corpus_version"], "manifest_sha256": cor["manifest_sha256"]}, rd, "corpus"
+    )
     identity = json.loads(Path(vf["archive_path"]).read_text(encoding="utf-8"))["identity"]
     return cor, idx, identity
 
@@ -146,17 +165,24 @@ def _rows_of(res: dict, role: str, want_view: str, want_db: str | None = None) -
 
 def _identity_ok(rec: dict, r: dict) -> bool:
     try:
-        return (r["review_id"] == rec["review_id"] and r["order_id"] == rec["order_id"]
-                and int(r["review_score"]) == int(rec["review_score"]))
+        return (
+            r["review_id"] == rec["review_id"]
+            and r["order_id"] == rec["order_id"]
+            and int(r["review_score"]) == int(rec["review_score"])
+        )
     except (KeyError, TypeError, ValueError):
         return False
 
 
-def _both(cand, corpus, sql_c: str, sql_l: str, *, row_cap: int, timeout_s: int, cand_db: str) -> tuple[list[dict], list[dict]]:
+def _both(
+    cand, corpus, sql_c: str, sql_l: str, *, row_cap: int, timeout_s: int, cand_db: str
+) -> tuple[list[dict], list[dict]]:
     """两条固定语句分别经注入执行面执行；执行面前后由其自身守卫保证无漂移。"""
     out = []
-    for fn, sql, role, view, db in ((cand, sql_c, "corpus", CAND_VIEW, cand_db),
-                                    (corpus, sql_l, "legacy_versions", LEGACY_V2_VIEW, LEGACY_DB)):
+    for fn, sql, role, view, db in (
+        (cand, sql_c, "corpus", CAND_VIEW, cand_db),
+        (corpus, sql_l, "legacy_versions", LEGACY_V2_VIEW, LEGACY_DB),
+    ):
         if not callable(fn):
             raise EvidenceRefused("EXECUTOR_INVALID", role)
         res = fn(sql, row_cap=row_cap, timeout_s=timeout_s)
@@ -185,12 +211,12 @@ def _join(cand_rows: list[dict], leg_rows: list[dict], records: dict, n: int) ->
     if len(joined) != n or set(joined) != set(records):
         raise EvidenceRefused("ROW_COUNT_MISMATCH", f"rows={len(joined)} manifest_n={n}")
     for k, r in joined.items():
-        l = leg.get(k)
-        if l is None:
+        leg_row = leg.get(k)
+        if leg_row is None:
             raise EvidenceRefused("LEGACY_VERSION_ROW_MISSING", _masked(k))
         for c in LEGACY_COLS:
-            r[c] = l[c]                           # 显式：版本列来自 legacy v2（非原生 514）
-        r["_legacy_v2_sourced"] = True            # 消费者可见：3 版本列并非候选库原生
+            r[c] = leg_row[c]  # 显式：版本列来自 legacy v2（非原生 514）
+        r["_legacy_v2_sourced"] = True  # 消费者可见：3 版本列并非候选库原生
     return joined
 
 
@@ -232,25 +258,45 @@ def _verify_dataset(joined: dict[str, dict], binding: dict) -> None:
 
 
 def _shape(joined: dict[str, dict], records: dict, identity: dict, idx: dict, cor: dict, binding: dict) -> dict:
-    return {"corpus_version": cor["corpus_version"], "manifest_sha256": cor["manifest_sha256"],
-            "manifest_identity": identity, "records": records,
-            "rows": joined, "n": len(joined),
-            "source_data_version": identity["ds02"]["hashes"]["reviews_context.jsonl"],
-            "sanitized_version": identity["sanitize"]["sanitized_version"],
-            "index_ready_rows": len(joined),
-            "release": {"release_seq": cor["release_seq"], "d6_data_version": cor["d6_data_version"],
-                        "expected_counts": cor["expected_counts"]},
-            "index_reference": {"index_version": idx["index_version"], "release_seq": idx["release_seq"],
-                                "binding_sha256": idx["binding_sha256"], "d6_data_version": idx["d6_data_version"],
-                                "dataset_id": binding.get("ragflow_dataset_id")},
-            "external_dependencies": [
-                "cand view index/text columns resolve to commerce_dw.m4_review_index_map + m4_review_sanitized_text (main-DB pinned index metadata; not native to the candidate DB)",
-                "3 version columns (text_data_version/sanitized_version/index_dataset_id) come from legacy commerce_dw.m4_v_review_evidence_v2 (LEGACY_ONLY)"]}
+    return {
+        "corpus_version": cor["corpus_version"],
+        "manifest_sha256": cor["manifest_sha256"],
+        "manifest_identity": identity,
+        "records": records,
+        "rows": joined,
+        "n": len(joined),
+        "source_data_version": identity["ds02"]["hashes"]["reviews_context.jsonl"],
+        "sanitized_version": identity["sanitize"]["sanitized_version"],
+        "index_ready_rows": len(joined),
+        "release": {
+            "release_seq": cor["release_seq"],
+            "d6_data_version": cor["d6_data_version"],
+            "expected_counts": cor["expected_counts"],
+        },
+        "index_reference": {
+            "index_version": idx["index_version"],
+            "release_seq": idx["release_seq"],
+            "binding_sha256": idx["binding_sha256"],
+            "d6_data_version": idx["d6_data_version"],
+            "dataset_id": binding.get("ragflow_dataset_id"),
+        },
+        "external_dependencies": [
+            "cand view index/text columns resolve to commerce_dw.m4_review_index_map + m4_review_sanitized_text (main-DB pinned index metadata; not native to the candidate DB)",
+            "3 version columns (text_data_version/sanitized_version/index_dataset_id) come from legacy commerce_dw.m4_v_review_evidence_v2 (LEGACY_ONLY)",
+        ],
+    }
 
 
-def load_verified_corpus_514(*, cand, corpus, release_dir=None, row_cap: int = DEFAULT_ROW_CAP,
-                             timeout_s: int = DEFAULT_TIMEOUT_S, repo: Path | None = None,
-                             expect_cand_db: str | None = None) -> dict:
+def load_verified_corpus_514(
+    *,
+    cand,
+    corpus,
+    release_dir=None,
+    row_cap: int = DEFAULT_ROW_CAP,
+    timeout_s: int = DEFAULT_TIMEOUT_S,
+    repo: Path | None = None,
+    expect_cand_db: str | None = None,
+) -> dict:
     """候选 514 评论语料（完整 16 列）+ 判据①-⑥ 逐行校验。
 
     cand / corpus : 只读执行面 callable(sql, *, row_cap, timeout_s) -> {sql, columns, rows, guard?}
@@ -271,15 +317,22 @@ def load_verified_corpus_514(*, cand, corpus, release_dir=None, row_cap: int = D
     if n > row_cap:
         raise EvidenceRefused("ROW_CAP_TOO_SMALL_FOR_MANIFEST", f"manifest_n={n} > row_cap={row_cap}")
     keylist = render_review_key_list(list(records))
-    sql_c = (f"SELECT {', '.join(CAND_COLS)} FROM {parent['db']}.{CAND_VIEW} "
-             f"WHERE review_key IN ({keylist}) LIMIT {int(row_cap)}")
-    sql_l = (f"SELECT review_key, {', '.join(LEGACY_COLS)} FROM {LEGACY_DB}.{LEGACY_V2_VIEW} "
-             f"WHERE review_key IN ({keylist}) LIMIT {int(row_cap)}")
+    sql_c = (
+        f"SELECT {', '.join(CAND_COLS)} FROM {parent['db']}.{CAND_VIEW} "
+        f"WHERE review_key IN ({keylist}) LIMIT {int(row_cap)}"
+    )
+    sql_l = (
+        f"SELECT review_key, {', '.join(LEGACY_COLS)} FROM {LEGACY_DB}.{LEGACY_V2_VIEW} "
+        f"WHERE review_key IN ({keylist}) LIMIT {int(row_cap)}"
+    )
     cand_rows, leg_rows = _both(cand, corpus, sql_c, sql_l, row_cap=row_cap, timeout_s=timeout_s, cand_db=parent["db"])
     joined = _join(cand_rows, leg_rows, records, n)
     _verify_rows(joined, records, identity, idx, cor)
-    binding_p = Path(release_dir) / "binding" / f"index__{idx['index_version'][:8]}.binding.json" if release_dir else \
-        m4_release.RELEASE_DIR / "binding" / f"index__{idx['index_version'][:8]}.binding.json"
+    binding_p = (
+        Path(release_dir) / "binding" / f"index__{idx['index_version'][:8]}.binding.json"
+        if release_dir
+        else m4_release.RELEASE_DIR / "binding" / f"index__{idx['index_version'][:8]}.binding.json"
+    )
     if not binding_p.is_file():
         raise EvidenceRefused("BINDING_FILE_MISSING", binding_p.name)
     binding = json.loads(binding_p.read_text(encoding="utf-8"))
@@ -288,36 +341,77 @@ def load_verified_corpus_514(*, cand, corpus, release_dir=None, row_cap: int = D
     _verify_dataset(joined, binding)
     out = _shape(joined, records, identity, idx, cor, binding)
     out.update(candidate=parent, readonly=True, row_cap=row_cap, timeout_s=timeout_s)
-    out["provenance"] = {"statements": {"cand": sql_c, "legacy_versions": sql_l},
-                         "candidate": parent,
-                         "corpus": {"corpus_version": cor["corpus_version"], "manifest_sha256": cor["manifest_sha256"],
-                                    "release_seq": cor["release_seq"]},
-                         "index": {"index_version": idx["index_version"], "release_seq": idx["release_seq"],
-                                   "binding_sha256": idx["binding_sha256"]},
-                         "legacy_v2": {"view": f"{LEGACY_DB}.{LEGACY_V2_VIEW}", "status": "LEGACY_ONLY",
-                                       "columns_used": list(LEGACY_COLS)}}
+    out["provenance"] = {
+        "statements": {"cand": sql_c, "legacy_versions": sql_l},
+        "candidate": parent,
+        "corpus": {
+            "corpus_version": cor["corpus_version"],
+            "manifest_sha256": cor["manifest_sha256"],
+            "release_seq": cor["release_seq"],
+        },
+        "index": {
+            "index_version": idx["index_version"],
+            "release_seq": idx["release_seq"],
+            "binding_sha256": idx["binding_sha256"],
+        },
+        "legacy_v2": {
+            "view": f"{LEGACY_DB}.{LEGACY_V2_VIEW}",
+            "status": "LEGACY_ONLY",
+            "columns_used": list(LEGACY_COLS),
+        },
+    }
     return out
 
 
-def index_mapping_514(*, cand, corpus, release_dir=None, row_cap: int = DEFAULT_ROW_CAP,
-                      timeout_s: int = DEFAULT_TIMEOUT_S, repo: Path | None = None,
-                      expect_cand_db: str | None = None) -> dict:
+def index_mapping_514(
+    *,
+    cand,
+    corpus,
+    release_dir=None,
+    row_cap: int = DEFAULT_ROW_CAP,
+    timeout_s: int = DEFAULT_TIMEOUT_S,
+    repo: Path | None = None,
+    expect_cand_db: str | None = None,
+) -> dict:
     """候选 514 索引映射：review_key → {order_id, doc_id, chunk_id, dataset_id, index_version, data_version}。
 
     与 review_index.load_index_mapping 同族：index 未激活 → {'active': False, 'reason'}；映射段校验
     doc/chunk/dataset 非空、index_version==指针、index_data_version==corpus_version；逐键唯一（fanout 拒）。
     """
     _check_caps(row_cap, timeout_s)
-    out = load_verified_corpus_514(cand=cand, corpus=corpus, release_dir=release_dir, row_cap=row_cap,
-                                   timeout_s=timeout_s, repo=repo, expect_cand_db=expect_cand_db)
-    mapping = {k: {"order_id": r["order_id"], "doc_id": r["index_doc_id"], "chunk_id": r["index_chunk_id"],
-                   "dataset_id": r["index_dataset_id"], "index_version": r["index_version"],
-                   "data_version": r["index_data_version"]} for k, r in out["rows"].items()}
-    return {"active": True, "index_version": out["index_reference"]["index_version"],
-            "corpus_version": out["corpus_version"], "dataset_id": out["index_reference"]["dataset_id"],
-            "mapping": mapping, "release": {"index_release_seq": out["index_reference"]["release_seq"],
-                                            "d6_data_version": out["index_reference"]["d6_data_version"],
-                                            "expected_counts": out["release"]["expected_counts"],
-                                            "binding_sha256": out["index_reference"]["binding_sha256"]},
-            "candidate": out["candidate"], "external_dependencies": out["external_dependencies"],
-            "provenance": out["provenance"]}
+    out = load_verified_corpus_514(
+        cand=cand,
+        corpus=corpus,
+        release_dir=release_dir,
+        row_cap=row_cap,
+        timeout_s=timeout_s,
+        repo=repo,
+        expect_cand_db=expect_cand_db,
+    )
+    mapping = {
+        k: {
+            "order_id": r["order_id"],
+            "doc_id": r["index_doc_id"],
+            "chunk_id": r["index_chunk_id"],
+            "dataset_id": r["index_dataset_id"],
+            "index_version": r["index_version"],
+            "data_version": r["index_data_version"],
+        }
+        for k, r in out["rows"].items()
+    }
+    return {
+        "active": True,
+        "index_version": out["index_reference"]["index_version"],
+        "corpus_version": out["corpus_version"],
+        "dataset_id": out["index_reference"]["dataset_id"],
+        "mapping": mapping,
+        "release": {
+            "index_release_seq": out["index_reference"]["release_seq"],
+            "d6_data_version": out["index_reference"]["d6_data_version"],
+            "expected_counts": out["release"]["expected_counts"],
+            "binding_sha256": out["index_reference"]["binding_sha256"],
+        },
+        "candidate": out["candidate"],
+        "external_dependencies": out["external_dependencies"],
+        "provenance": out["provenance"],
+    }

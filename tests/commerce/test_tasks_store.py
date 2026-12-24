@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M5-05 任务/事件存储离线单测（真实 SQLite 文件重开；零网络零模型）：
 
 - 并发幂等（两线程同 crid 同 body：created+replay；异 body：409 语义冲突）；
@@ -6,9 +5,9 @@
 - after_seq 回放有序；重开持久可读；启动恢复 running/queued→interrupted 且不自动重放；
 - 状态机终态不可倒退；产物白名单路径防护（../、绝对路径、跨任务、非白名单）。
 """
+
 from __future__ import annotations
 
-import json
 import sys
 import tempfile
 import threading
@@ -21,16 +20,19 @@ for p in (str(REPO), str(REPO / "services")):
         sys.path.insert(0, p)
 
 from commerce_events import EventStore  # noqa: E402
-from commerce_tasks import (ClientRequestIdConflict, TaskStore,  # noqa: E402
-                             task_dto)
+from commerce_tasks import ClientRequestIdConflict, TaskStore, task_dto  # noqa: E402
 from commerce_tx import AtomicStore  # noqa: E402
 
 
 def _ev(i: int) -> dict:
-    return {"contract": "commerce_m5/task_event@1",
-             "event_id": f"ce_{i:016x}", "task_id": "ct_storetest00001",
-             "ts_utc": "2026-12-05T10:00:00+00:00", "node": "lifecycle",
-             "type": "task_created"}
+    return {
+        "contract": "commerce_m5/task_event@1",
+        "event_id": f"ce_{i:016x}",
+        "task_id": "ct_storetest00001",
+        "ts_utc": "2026-12-05T10:00:00+00:00",
+        "node": "lifecycle",
+        "type": "task_created",
+    }
 
 
 class TestTaskStoreIdempotency(unittest.TestCase):
@@ -41,8 +43,7 @@ class TestTaskStoreIdempotency(unittest.TestCase):
             lock = threading.Lock()
 
             def worker():
-                r = ts.create_or_reuse("问题甲", body_hash="h1",
-                                        client_request_id="crid-x")
+                r = ts.create_or_reuse("问题甲", body_hash="h1", client_request_id="crid-x")
                 with lock:
                     outcomes.append(r["outcome"])
 
@@ -130,18 +131,15 @@ class TestRecoveryAndTransitions(unittest.TestCase):
             ts.transition(r1["row"]["task_id"], "running")
             affected = []
             for tid in ts.list_unfinished_ids():
-                if at.mark_interrupted(tid, dict(_ev(1), type="task_interrupted",
-                                                    task_id=tid), note_masked="restart"):
+                if at.mark_interrupted(tid, dict(_ev(1), type="task_interrupted", task_id=tid), note_masked="restart"):
                     affected.append(tid)
-            self.assertEqual(sorted(affected), sorted([r1["row"]["task_id"],
-                                                        r2["row"]["task_id"]]))
+            self.assertEqual(sorted(affected), sorted([r1["row"]["task_id"], r2["row"]["task_id"]]))
             self.assertEqual(ts.get(r1["row"]["task_id"])["state"], "interrupted")
             self.assertEqual(ts.get(r2["row"]["task_id"])["state"], "interrupted")
             # 事件与状态同事务原子：两任务各恰一条 task_interrupted
             self.assertEqual(es.count(r1["row"]["task_id"]), 1)
             self.assertEqual(es.count(r2["row"]["task_id"]), 1)
-            self.assertEqual(es.query(r1["row"]["task_id"], 0, 10)[0]["type"],
-                              "task_interrupted")
+            self.assertEqual(es.query(r1["row"]["task_id"], 0, 10)[0]["type"], "task_interrupted")
             # 再次恢复幂等（无遗留）
             self.assertEqual(ts.list_unfinished_ids(), [])
 
@@ -152,23 +150,37 @@ class TestRecoveryAndTransitions(unittest.TestCase):
             r = ts.create_or_reuse("甲", body_hash="h1")
             tid = r["row"]["task_id"]
             self.assertTrue(ts.transition(tid, "running"))
-            ok, _ = AtomicStore(Path(td) / "t.sqlite",
-                                 Path(td) / "e.sqlite").finish_task(
-                tid, to_state="succeeded",
-                event={"contract": "commerce_m5/task_event@1", "event_id": "ce_" + "1" * 16,
-                        "task_id": tid, "ts_utc": "t", "node": "lifecycle",
-                        "type": "task_succeeded"},
-                error=None, result_ref="r")
+            ok, _ = AtomicStore(Path(td) / "t.sqlite", Path(td) / "e.sqlite").finish_task(
+                tid,
+                to_state="succeeded",
+                event={
+                    "contract": "commerce_m5/task_event@1",
+                    "event_id": "ce_" + "1" * 16,
+                    "task_id": tid,
+                    "ts_utc": "t",
+                    "node": "lifecycle",
+                    "type": "task_succeeded",
+                },
+                error=None,
+                result_ref="r",
+            )
             self.assertTrue(ok)
-            self.assertFalse(ts.transition(tid, "running"))       # 终态不可为源
-            ok2, _ = AtomicStore(Path(td) / "t.sqlite",
-                                  Path(td) / "e.sqlite").finish_task(
-                tid, to_state="failed",
-                event={"contract": "commerce_m5/task_event@1", "event_id": "ce_" + "2" * 16,
-                        "task_id": tid, "ts_utc": "t", "node": "lifecycle",
-                        "type": "task_failed"},
-                error={"code": "X", "message_masked": "y"}, result_ref=None)
-            self.assertFalse(ok2)                                  # 原子面同样不可倒退
+            self.assertFalse(ts.transition(tid, "running"))  # 终态不可为源
+            ok2, _ = AtomicStore(Path(td) / "t.sqlite", Path(td) / "e.sqlite").finish_task(
+                tid,
+                to_state="failed",
+                event={
+                    "contract": "commerce_m5/task_event@1",
+                    "event_id": "ce_" + "2" * 16,
+                    "task_id": tid,
+                    "ts_utc": "t",
+                    "node": "lifecycle",
+                    "type": "task_failed",
+                },
+                error={"code": "X", "message_masked": "y"},
+                result_ref=None,
+            )
+            self.assertFalse(ok2)  # 原子面同样不可倒退
             self.assertEqual(ts.get(tid)["state"], "succeeded")
 
     def test_cancel_states(self):
@@ -178,18 +190,18 @@ class TestRecoveryAndTransitions(unittest.TestCase):
             at = AtomicStore(Path(td) / "t.sqlite", Path(td) / "e.sqlite")
             # queued：终态取消走原子层（状态+事件同事务）
             r1 = ts.create_or_reuse("甲", body_hash="h1")
-            ok = at.cancel_terminal(r1["row"]["task_id"],
-                                     dict(_ev(1), type="task_cancelled",
-                                           task_id=r1["row"]["task_id"]))
+            ok = at.cancel_terminal(
+                r1["row"]["task_id"], dict(_ev(1), type="task_cancelled", task_id=r1["row"]["task_id"])
+            )
             self.assertTrue(ok)
             self.assertEqual(ts.get(r1["row"]["task_id"])["state"], "cancelled")
-            self.assertEqual(es.count(r1["row"]["task_id"]), 1)   # 事件与状态同事务已在
+            self.assertEqual(es.count(r1["row"]["task_id"]), 1)  # 事件与状态同事务已在
             # 终态不可再取消
-            ok2 = at.cancel_terminal(r1["row"]["task_id"],
-                                      dict(_ev(2), type="task_cancelled",
-                                            task_id=r1["row"]["task_id"]))
+            ok2 = at.cancel_terminal(
+                r1["row"]["task_id"], dict(_ev(2), type="task_cancelled", task_id=r1["row"]["task_id"])
+            )
             self.assertFalse(ok2)
-            self.assertEqual(es.count(r1["row"]["task_id"]), 1)   # 不重复落事件
+            self.assertEqual(es.count(r1["row"]["task_id"]), 1)  # 不重复落事件
             # running：置标志（边界生效语义）
             r2 = ts.create_or_reuse("乙", body_hash="h2")
             ts.transition(r2["row"]["task_id"], "running")
@@ -203,7 +215,7 @@ class TestRecoveryAndTransitions(unittest.TestCase):
             dto = task_dto(r["row"])
             self.assertEqual(dto["contract"], "commerce_m5/task_event@1")
             self.assertEqual(dto["state"], "queued")
-            self.assertIsNone(dto["chain"])                       # queued 允许 null（00 规则）
+            self.assertIsNone(dto["chain"])  # queued 允许 null（00 规则）
             self.assertEqual(dto["client_request_id"], "cr-1")
             self.assertEqual(dto["progress"], {"node": "none", "last_seq": 0})
             self.assertNotIn("plan_fingerprint", dto)
@@ -235,6 +247,7 @@ class TestCridAnchor(unittest.TestCase):
 
     def _bh(self, q: str) -> str:
         import hashlib
+
         return hashlib.sha256(q.strip().encode()).hexdigest()
 
     def test_b_alias_reuse_conflict_reuse_full_cycle(self):
@@ -247,11 +260,9 @@ class TestCridAnchor(unittest.TestCase):
             r2 = ts.create_or_reuse("q1", body_hash=self._bh("q1"), client_request_id="crid-B")
             self.assertEqual(r2["outcome"], "dedup_existing")
             self.assertIsNotNone(ts.find_by_request_id("crid-B"))  # B 立即登记（原缺口）
-            self.assertEqual(ts.find_by_request_id("crid-B")["task_id"],
-                              r1["row"]["task_id"])
+            self.assertEqual(ts.find_by_request_id("crid-B")["task_id"], r1["row"]["task_id"])
             with self.assertRaises(ClientRequestIdConflict) as cm:
-                ts.create_or_reuse("q2-different", body_hash=self._bh("q2-different"),
-                                    client_request_id="crid-B")
+                ts.create_or_reuse("q2-different", body_hash=self._bh("q2-different"), client_request_id="crid-B")
             self.assertEqual(cm.exception.task_id, r1["row"]["task_id"])  # 指向首次绑定
             r4 = ts.create_or_reuse("q1", body_hash=self._bh("q1"), client_request_id="crid-B")
             self.assertEqual(r4["outcome"], "client_request_id_replay")
@@ -276,27 +287,24 @@ class TestCridAnchor(unittest.TestCase):
                     outcomes[crid] = r["outcome"]
                     tids[crid] = r["row"]["task_id"]
 
-            threads = [threading.Thread(target=post, args=(c, "并发同问句X"))
-                        for c in ("cr-1", "cr-2", "cr-3")]
+            threads = [threading.Thread(target=post, args=(c, "并发同问句X")) for c in ("cr-1", "cr-2", "cr-3")]
             for t in threads:
                 t.start()
             for t in threads:
                 t.join()
-            self.assertEqual(len(set(tids.values())), 1)          # 恰一任务
+            self.assertEqual(len(set(tids.values())), 1)  # 恰一任务
             created_n = sum(1 for o in outcomes.values() if o == "created")
-            self.assertEqual(created_n, 1)                        # 并发同 norm 恰一 created
-            self.assertEqual(len(outcomes), 3)                    # 三个 crid 全部登记成功
+            self.assertEqual(created_n, 1)  # 并发同 norm 恰一 created
+            self.assertEqual(len(outcomes), 3)  # 三个 crid 全部登记成功
             for c in ("cr-1", "cr-2", "cr-3"):
                 found = ts.find_by_request_id(c)
                 self.assertIsNotNone(found)
-                self.assertEqual(found["task_id"], tids[c])       # 锚定到同一任务
+                self.assertEqual(found["task_id"], tids[c])  # 锚定到同一任务
             # 串行补测：同 crid 异 body 恒 409 指向首次绑定；回原 body 恒复用
             with self.assertRaises(ClientRequestIdConflict) as cm:
-                ts.create_or_reuse("并发异问句Y", body_hash=self._bh("并发异问句Y"),
-                                    client_request_id="cr-1")
+                ts.create_or_reuse("并发异问句Y", body_hash=self._bh("并发异问句Y"), client_request_id="cr-1")
             self.assertEqual(cm.exception.task_id, tids["cr-1"])
-            r_back = ts.create_or_reuse("并发同问句X", body_hash=self._bh("并发同问句X"),
-                                         client_request_id="cr-1")
+            r_back = ts.create_or_reuse("并发同问句X", body_hash=self._bh("并发同问句X"), client_request_id="cr-1")
             self.assertEqual(r_back["outcome"], "client_request_id_replay")
             self.assertEqual(r_back["row"]["task_id"], tids["cr-1"])
 
@@ -314,8 +322,7 @@ class TestCridAnchor(unittest.TestCase):
             ts.transition(r3["row"]["task_id"], "interrupted")
             r4 = ts.create_or_reuse("中断任务问句", body_hash="h3", client_request_id="cr-Z")
             self.assertEqual(r4["outcome"], "dedup_existing")
-            self.assertEqual(ts.find_by_request_id("cr-Z")["task_id"],
-                              r3["row"]["task_id"])  # interrupted 同样登记锚
+            self.assertEqual(ts.find_by_request_id("cr-Z")["task_id"], r3["row"]["task_id"])  # interrupted 同样登记锚
 
     def test_alias_survives_reopen(self):
         with tempfile.TemporaryDirectory() as td:
@@ -342,11 +349,20 @@ class TestTerminalEventAtomicity(unittest.TestCase):
             tid = r["row"]["task_id"]
             ts.transition(tid, "running")
             ok, seq = at.finish_task(
-                tid, to_state="succeeded",
-                event={"contract": "commerce_m5/task_event@1", "event_id": "ce_" + "9" * 16,
-                        "task_id": tid, "ts_utc": "t", "node": "lifecycle",
-                        "type": "task_succeeded"},
-                error=None, result_ref="r.json", plan_fingerprint="a" * 64)
+                tid,
+                to_state="succeeded",
+                event={
+                    "contract": "commerce_m5/task_event@1",
+                    "event_id": "ce_" + "9" * 16,
+                    "task_id": tid,
+                    "ts_utc": "t",
+                    "node": "lifecycle",
+                    "type": "task_succeeded",
+                },
+                error=None,
+                result_ref="r.json",
+                plan_fingerprint="a" * 64,
+            )
             self.assertTrue(ok)
             # 状态落定的一刻事件必然已在（同事务）：立即读，无等待
             self.assertEqual(es.last_seq(tid), seq)
@@ -357,7 +373,7 @@ class TestTerminalEventAtomicity(unittest.TestCase):
             self.assertEqual(row["result_ref"], "r.json")
 
     def test_observer_sees_state_then_event_immediately_hammer(self):
-        """ hammered：多观察者循环读状态/事件——任何看到终态者必然立刻看到终态事件。"""
+        """hammered：多观察者循环读状态/事件——任何看到终态者必然立刻看到终态事件。"""
         with tempfile.TemporaryDirectory() as td:
             ts = TaskStore(Path(td) / "t.sqlite")
             es = EventStore(Path(td) / "e.sqlite")
@@ -383,11 +399,19 @@ class TestTerminalEventAtomicity(unittest.TestCase):
             def finisher():
                 barrier.wait()
                 at.finish_task(
-                    tid, to_state="succeeded",
-                    event={"contract": "commerce_m5/task_event@1",
-                            "event_id": "ce_" + "8" * 16, "task_id": tid, "ts_utc": "t",
-                            "node": "lifecycle", "type": "task_succeeded"},
-                    error=None, result_ref=None)
+                    tid,
+                    to_state="succeeded",
+                    event={
+                        "contract": "commerce_m5/task_event@1",
+                        "event_id": "ce_" + "8" * 16,
+                        "task_id": tid,
+                        "ts_utc": "t",
+                        "node": "lifecycle",
+                        "type": "task_succeeded",
+                    },
+                    error=None,
+                    result_ref=None,
+                )
 
             ws = [threading.Thread(target=watcher) for _ in range(3)]
             ft = threading.Thread(target=finisher)

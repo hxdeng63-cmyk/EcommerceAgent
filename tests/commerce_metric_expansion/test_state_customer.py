@@ -1,8 +1,8 @@
-# -*- coding: utf-8 -*-
 """MC-03 B 批（M07/M08/M09）单元测试（unittest；零连接 fake；真实 Doris 验证在 Temp/mc_author/MC-03/）。
 
 运行：.venv\\Scripts\\python.exe -m unittest discover -s tests\\commerce_metric_expansion -t . -q
 """
+
 from __future__ import annotations
 
 import sys
@@ -17,8 +17,7 @@ from services.commerce_metric_expansion import catalog as catmod  # noqa: E402
 from services.commerce_metric_expansion import engine as eng  # noqa: E402
 from services.commerce_metric_expansion.engine import Refused  # noqa: E402
 
-B_METRICS = ("m07_order_cancel_rate", "m08_observed_distinct_customers",
-             "m09_observed_repeat_purchase_rate")
+B_METRICS = ("m07_order_cancel_rate", "m08_observed_distinct_customers", "m09_observed_repeat_purchase_rate")
 
 
 class ZeroCallFactory:
@@ -62,12 +61,10 @@ class TestProfileIsolation(unittest.TestCase):
 class TestBNegatives(unittest.TestCase):
     def test_status_variant_rejected_for_b(self):
         e = engine_v2()
-        for m in ("m07_order_cancel_rate", "m08_observed_distinct_customers",
-                  "m09_observed_repeat_purchase_rate"):
+        for m in ("m07_order_cancel_rate", "m08_observed_distinct_customers", "m09_observed_repeat_purchase_rate"):
             with self.subTest(metric=m):
                 with self.assertRaises(Refused) as ei:
-                    e.query(m, start="2017-06-01", end="2017-07-01",
-                            params={"status_scope": "delivered"})
+                    e.query(m, start="2017-06-01", end="2017-07-01", params={"status_scope": "delivered"})
                 self.assertEqual(ei.exception.code, "parameter_not_allowed")
                 self.assertEqual(e._factory.calls, 0)
 
@@ -89,6 +86,7 @@ class TestBNegatives(unittest.TestCase):
     def test_v2_identity_tamper_refused(self):
         raw = catmod.PROFILE_CATALOG_PATHS["v2"].read_text(encoding="utf-8")
         import json as _json
+
         d = _json.loads(raw)
         d["warehouse_binding"]["physical_db"] = "commerce_dw"
         p = REPO / "Temp/mc_author/MC-03/_tampered_v2.json"
@@ -149,21 +147,20 @@ class TestRatioAssembly(unittest.TestCase):
     """纯装配逻辑：零分母 NULL、fraction 精度（受控 fixture 行，非真实数据）。"""
 
     def _assemble(self, raw_rows, grouping="scalar"):
-        e = engine_v2()
+        engine_v2()
         # 复用 query 的装配分支：构造最小 ctx
-        import types
         rows, zero = [], False
         for r in raw_rows:
             month = str(r[0]) if grouping == "month" else None
             numerator, denominator = int(r[-2]), int(r[-1])
             if denominator == 0:
                 zero = True
-                rows.append({"month_start": month, "numerator": numerator,
-                             "denominator": denominator, "value": None})
+                rows.append({"month_start": month, "numerator": numerator, "denominator": denominator, "value": None})
             else:
                 frac = Decimal(numerator) / Decimal(denominator)
-                rows.append({"month_start": month, "numerator": numerator,
-                             "denominator": denominator, "value": str(frac)})
+                rows.append(
+                    {"month_start": month, "numerator": numerator, "denominator": denominator, "value": str(frac)}
+                )
         return rows, zero
 
     def test_zero_denominator_null_not_zero(self):

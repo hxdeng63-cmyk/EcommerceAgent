@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M5-07 grader_v3 机械校验器候选（预期所有权：evaluation/commerce/grader_v3/；
 候选由生产集成者拷入后运行；校验逻辑与 v2 逐字一致，仅 namespace 路径适配）。
 
@@ -12,6 +11,7 @@ D. freeze_manifest：每个登记 path 实算 sha256/bytes 一致（含 grader/h
    manifest 无自指（不含自身 hash）。
 E. 判分器自测三件套可收集（import 级检查）。
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -53,8 +53,10 @@ def main() -> int:
     # A1 ID 三方一致
     case_ids = {c["id"] for c in cases_doc["cases"]}
     api_ids = {cb["id"] for cb in api["case_bindings"]}
-    ck(len(case_ids) == 40 and len(api_ids) == 40 and len(policy) == 40,
-        f"A1 数量不对 cases={len(case_ids)} api={len(api_ids)} policy={len(policy)}")
+    ck(
+        len(case_ids) == 40 and len(api_ids) == 40 and len(policy) == 40,
+        f"A1 数量不对 cases={len(case_ids)} api={len(api_ids)} policy={len(policy)}",
+    )
     ck(case_ids == api_ids == set(policy.keys()), "A1 40 ID 三方不一致")
 
     # A2 月度模板 12 键
@@ -64,6 +66,7 @@ def main() -> int:
     # 模板 catalog_key 存在于冻结目录与证据
     sys.path.insert(0, str(REPO / "services"))
     import monthly_analysis as ma
+
     for cid, t in mts.items():
         ck(t["catalog_key"] in ma.QUESTION_CATALOG, f"A2 {cid} catalog_key 不存在")
         ck(t["catalog_key"] in evidence["intents"], f"A2 {cid} 列形状证据缺失")
@@ -73,12 +76,14 @@ def main() -> int:
     for cid, t in mts.items():
         for chk in t.get("checks") or []:
             kind = chk.get("ref_kind")
-            ck(re.search(rf"def _chk_{re.escape(kind)}\b", grader_src) is not None,
-                f"A3 {cid} ref_kind {kind} 在 grader.py 无处理器")
+            ck(
+                re.search(rf"def _chk_{re.escape(kind)}\b", grader_src) is not None,
+                f"A3 {cid} ref_kind {kind} 在 grader.py 无处理器",
+            )
 
     # A4 frozen_inputs SHA
     fi = binding["frozen_inputs"]
-    for key, spec in fi.items():
+    for _key, spec in fi.items():
         p = spec.get("path")
         want = spec.get("sha256")
         if not (p and want):
@@ -90,10 +95,8 @@ def main() -> int:
             ck(got == want, f"A4 frozen_input SHA 漂移 {p}")
 
     # B 证据覆盖
-    ck(set(evidence["intents"].keys()) >= {t["catalog_key"] for t in mts.values()},
-        "B 列形状证据未覆盖全部模板键")
-    ck(evidence.get("ok") is True and not evidence.get("failures"),
-        "B 探针证据标记失败")
+    ck(set(evidence["intents"].keys()) >= {t["catalog_key"] for t in mts.values()}, "B 列形状证据未覆盖全部模板键")
+    ck(evidence.get("ok") is True and not evidence.get("failures"), "B 探针证据标记失败")
 
     # C harness pins
     pin = hres["frozen_questions"]["pin"]
@@ -101,9 +104,9 @@ def main() -> int:
     ck(set(pin.keys()) == f_ids, f"C pin 覆盖 {f_ids ^ set(pin.keys())}")
     sys.path.insert(0, str(REPO / "evaluation/commerce/harness"))
     import commerce_fault_harness as fh
+
     for cid, spec in pin.items():
-        ck(fh.HARNESS_QUESTIONS.get(cid) == spec["question"],
-            f"C {cid} harness 模块问句与 resolution pin 不一致")
+        ck(fh.HARNESS_QUESTIONS.get(cid) == spec["question"], f"C {cid} harness 模块问句与 resolution pin 不一致")
 
     # D freeze manifest 全量核对
     fm_path = HERE / "freeze_manifest.json"
@@ -120,8 +123,10 @@ def main() -> int:
                 ck(p.exists(), f"D 层 {layer} 缺文件 {rel}")
                 if p.exists():
                     got = sha_bytes(p)
-                    ck(got["sha256"] == spec["sha256"],
-                        f"D SHA 漂移 {rel} want={spec['sha256'][:12]} got={got['sha256'][:12]}")
+                    ck(
+                        got["sha256"] == spec["sha256"],
+                        f"D SHA 漂移 {rel} want={spec['sha256'][:12]} got={got['sha256'][:12]}",
+                    )
                     ck(got["bytes"] == spec["bytes"], f"D bytes 漂移 {rel}")
                 n += 1
         ck(n >= 40, f"D manifest 登记文件数过少 n={n}")
@@ -130,13 +135,16 @@ def main() -> int:
     sys.path.insert(0, str(REPO))
     try:
         from evaluation.commerce.grader_v3.grader import Grader  # noqa: F401
+
         g = Grader()
         ck(not g.errors, "E Grader 初始化报错")
     except SystemExit as e:
         failures.append(f"E Grader 拒绝初始化: {e}")
-    for mod in ("tests.commerce.test_e2e_grader_offline",
-                 "tests.commerce.test_e2e_harness_guards",
-                 "tests.commerce.test_e2e_runner_static"):
+    for mod in (
+        "tests.commerce.test_e2e_grader_offline",
+        "tests.commerce.test_e2e_harness_guards",
+        "tests.commerce.test_e2e_runner_static",
+    ):
         try:
             __import__(mod)
             checks += 1

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """正式测试 helper（MC-07F；所有权 tests/_bundle_testkit.py）——零 HTTP 测试隔离，替代被忽略的 Temp r3 testkit。
 
 - 两路径模型传输隔离+计数：agent.unified.model.bounded_post_chat（知识汇总/supervisor 子层）与
@@ -9,6 +8,7 @@
 - 路由 stub：显式开启时首个 supervisor 父调用返回 task(business_knowledge_agent) tool_call（真实路由协议）。
 - 冷进程：关键正向以 `python -B <testfile> R3CASE <name> <out>` 自调用，PYTHONDONTWRITEBYTECODE=1 / PYTHONUTF8=1 继承。
 """
+
 from __future__ import annotations
 
 import builtins as _bi
@@ -28,14 +28,22 @@ for _p in (str(REPO), str(REPO / "services"), str(REPO / "api")):
         sys.path.insert(0, _p)
 
 LOCK = threading.Lock()
-COUNTS: dict = {"bounded_post_chat": 0, "charged_call_once": 0, "rf_retrieve": 0, "rf_chunks_returned": 0, "unexpected_transport": []}
+COUNTS: dict = {
+    "bounded_post_chat": 0,
+    "charged_call_once": 0,
+    "rf_retrieve": 0,
+    "rf_chunks_returned": 0,
+    "unexpected_transport": [],
+}
 ALLOW = {"bounded_post_chat": False, "charged_call_once": False}
 ROUTE = {"enabled": False, "description": "", "query": ""}
 RF_TABLE: dict = {"by_dataset": {}}
-TK_ROUTE = ROUTE          # 兼容别名（r3 测试文件沿用该名）
-TK_RF_TABLE = RF_TABLE    # 兼容别名
-_APPROVED_C_ROOT = Path("C:/Users/Administrator/.codex/visualizations/2026/12/02/01a234d9-68b8-72f3-9b26-3458367cb12e/mc07f_pro_review_r2")
-_DEFAULT_BATCH = REPO / "Temp/mc_author/MC-07F/revision3"   # revision3 默认（revision2/implementation 现为冻结原件）
+TK_ROUTE = ROUTE  # 兼容别名（r3 测试文件沿用该名）
+TK_RF_TABLE = RF_TABLE  # 兼容别名
+_APPROVED_C_ROOT = Path(
+    "C:/Users/Administrator/.codex/visualizations/2026/12/02/01a234d9-68b8-72f3-9b26-3458367cb12e/mc07f_pro_review_r2"
+)
+_DEFAULT_BATCH = REPO / "Temp/mc_author/MC-07F/revision3"  # revision3 默认（revision2/implementation 现为冻结原件）
 
 
 def resolve_batch_dir() -> Path:
@@ -46,8 +54,14 @@ def resolve_batch_dir() -> Path:
     for base in (REPO / "Temp/mc_author", _APPROVED_C_ROOT):
         try:
             p.relative_to(base.resolve())
-            if "MC-07E" in p.parts or p.name in ("implementation", "revision2", "revision2_source", "revision3_source", "MC-07F_source_before"):
-                break                                               # 冻结原件/归档目录一律拒（revision2 自 revision3 起冻结）
+            if "MC-07E" in p.parts or p.name in (
+                "implementation",
+                "revision2",
+                "revision2_source",
+                "revision3_source",
+                "MC-07F_source_before",
+            ):
+                break  # 冻结原件/归档目录一律拒（revision2 自 revision3 起冻结）
             p.mkdir(parents=True, exist_ok=True)
             return p
         except ValueError:
@@ -58,20 +72,34 @@ def resolve_batch_dir() -> Path:
 
 BATCH_DIR = resolve_batch_dir()
 
-import agent.unified.model as M  # noqa: E402
 import commerce_knowledge as CK  # noqa: E402
-import services.commerce_knowledge_v2 as K2  # noqa: E402
 import commerce_knowledge_release as CKR  # noqa: E402
 
+import agent.unified.model as M  # noqa: E402
+import services.commerce_knowledge_v2 as K2  # noqa: E402
+
 if not hasattr(_bi, "_MC07F_ORIG"):
-    _bi._MC07F_ORIG = {"bpc": M.bounded_post_chat, "once": M.BoundedChargedCommerceModel._call_once,
-                       "lq": CK.CommerceKnowledge.query, "v2q": K2.CommerceKnowledgeV2.query, "make_client": CKR.make_client}
+    _bi._MC07F_ORIG = {
+        "bpc": M.bounded_post_chat,
+        "once": M.BoundedChargedCommerceModel._call_once,
+        "lq": CK.CommerceKnowledge.query,
+        "v2q": K2.CommerceKnowledgeV2.query,
+        "make_client": CKR.make_client,
+    }
 _ORIG = _bi._MC07F_ORIG
 
 
 def reset_counts(allow_knowledge_model=False, allow_planner_model=False):
     with LOCK:
-        COUNTS.update({"bounded_post_chat": 0, "charged_call_once": 0, "rf_retrieve": 0, "rf_chunks_returned": 0, "unexpected_transport": []})
+        COUNTS.update(
+            {
+                "bounded_post_chat": 0,
+                "charged_call_once": 0,
+                "rf_retrieve": 0,
+                "rf_chunks_returned": 0,
+                "unexpected_transport": [],
+            }
+        )
         ALLOW["bounded_post_chat"] = allow_knowledge_model
         ALLOW["charged_call_once"] = allow_planner_model
 
@@ -92,13 +120,52 @@ def _bpc(base_url, model, messages, api_key, *a, **k):
         if not ALLOW["bounded_post_chat"]:
             COUNTS["unexpected_transport"].append("bounded_post_chat")
         n = COUNTS["bounded_post_chat"]
-    rec = {"url_path": "/chat/completions", "host": "local-stub", "request_summary": {"model": model, "messages_count": len(messages), "messages_total_chars": 0,
-            "headers_whitelist": {"Authorization": "stub"}, "tools_bound": 0, "transport": "LOCAL STUB (zero HTTP)"},
-            "attempts": [{"attempt": 1, "http_status": 200, "latency_ms": 0, "finish_reason": "stop", "usage": {"prompt_tokens": 1, "completion_tokens": 1}, "model_returned": "local-stub"}],
-            "request_count": 1, "ok": True, "content": "【本地有界 stub 汇总】基于 knowledge_explain 结构化结果；无网络。", "usage": {"prompt_tokens": 1, "completion_tokens": 1}, "model_returned": "local-stub"}
+    rec = {
+        "url_path": "/chat/completions",
+        "host": "local-stub",
+        "request_summary": {
+            "model": model,
+            "messages_count": len(messages),
+            "messages_total_chars": 0,
+            "headers_whitelist": {"Authorization": "stub"},
+            "tools_bound": 0,
+            "transport": "LOCAL STUB (zero HTTP)",
+        },
+        "attempts": [
+            {
+                "attempt": 1,
+                "http_status": 200,
+                "latency_ms": 0,
+                "finish_reason": "stop",
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1},
+                "model_returned": "local-stub",
+            }
+        ],
+        "request_count": 1,
+        "ok": True,
+        "content": "【本地有界 stub 汇总】基于 knowledge_explain 结构化结果；无网络。",
+        "usage": {"prompt_tokens": 1, "completion_tokens": 1},
+        "model_returned": "local-stub",
+    }
     if ROUTE["enabled"] and n == 1:
         rec["content"] = ""
-        rec["tool_calls_raw"] = [{"id": "call_f_route", "type": "function", "function": {"name": "task", "arguments": json.dumps({"subagent_type": "business_knowledge_agent", "description": ROUTE["description"], "query": ROUTE["query"]}, ensure_ascii=False)}}]
+        rec["tool_calls_raw"] = [
+            {
+                "id": "call_f_route",
+                "type": "function",
+                "function": {
+                    "name": "task",
+                    "arguments": json.dumps(
+                        {
+                            "subagent_type": "business_knowledge_agent",
+                            "description": ROUTE["description"],
+                            "query": ROUTE["query"],
+                        },
+                        ensure_ascii=False,
+                    ),
+                },
+            }
+        ]
     return rec
 
 
@@ -107,18 +174,39 @@ def _once(self, messages, *, temperature, max_tokens):
         COUNTS["charged_call_once"] += 1
         if not ALLOW["charged_call_once"]:
             COUNTS["unexpected_transport"].append("charged_call_once")
-    return {"ok": True, "content": json.dumps({"plan": {"contract": "commerce_m5/query_plan@1", "chain": "unsupported", "intent": "unsupported"}}),
-            "usage": {"prompt_tokens": 1, "completion_tokens": 1}, "model": "local-stub", "status_code": 200}
+    return {
+        "ok": True,
+        "content": json.dumps(
+            {"plan": {"contract": "commerce_m5/query_plan@1", "chain": "unsupported", "intent": "unsupported"}}
+        ),
+        "usage": {"prompt_tokens": 1, "completion_tokens": 1},
+        "model": "local-stub",
+        "status_code": 200,
+    }
 
 
 class RfStub:
     """忠实 RF 公开 retrieve 签名的本地替身（零 HTTP）。"""
+
     def __init__(self, table):
         self.table = table
         self.calls: list = []
 
-    def retrieve(self, *, dataset_ids, question, document_ids, top_k, page, page_size, similarity_threshold, vector_similarity_weight):
-        self.calls.append({"dataset_ids": list(dataset_ids), "document_ids": list(document_ids), "top_k": top_k, "question": question})
+    def retrieve(
+        self,
+        *,
+        dataset_ids,
+        question,
+        document_ids,
+        top_k,
+        page,
+        page_size,
+        similarity_threshold,
+        vector_similarity_weight,
+    ):
+        self.calls.append(
+            {"dataset_ids": list(dataset_ids), "document_ids": list(document_ids), "top_k": top_k, "question": question}
+        )
         with LOCK:
             COUNTS["rf_retrieve"] += 1
         out = []
@@ -149,10 +237,13 @@ def build_legacy_rf_table() -> dict:
 def install_stubs():
     M.bounded_post_chat = _bpc
     M.BoundedChargedCommerceModel._call_once = _once
+
     def _lq(self, *a, **k):
         return _ORIG["lq"](self, *a, **k)
+
     def _v2q(self, *a, **k):
         return _ORIG["v2q"](self, *a, **k)
+
     CK.CommerceKnowledge.query = _lq
     K2.CommerceKnowledgeV2.query = _v2q
     CKR.make_client = _make_client
@@ -175,7 +266,14 @@ def run_cold(test_file: str, name: str, out_path: Path, timeout=600) -> dict:
     """独立冷进程执行 `<test_file> R3CASE <name> <out>`，返回 out JSON。"""
     env = dict(os.environ, PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1", MC07F_BATCH_DIR=str(BATCH_DIR))
     py = str(REPO / ".venv/Scripts/python.exe")
-    r = subprocess.run([py, "-B", test_file, "R3CASE", name, str(out_path)], cwd=str(REPO), env=env, capture_output=True, text=True, timeout=timeout)
+    r = subprocess.run(
+        [py, "-B", test_file, "R3CASE", name, str(out_path)],
+        cwd=str(REPO),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
     if r.returncode != 0:
         raise AssertionError(f"cold case {name} rc={r.returncode}\n{r.stderr[-1500:]}")
     return json.loads(Path(out_path).read_text(encoding="utf-8"))

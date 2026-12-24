@@ -1,12 +1,11 @@
-# -*- coding: utf-8 -*-
 """M4-04 传输适配器隔离 fake HTTP 测试（零真实服务/零模型调用/短超时；root 反例语义的回归面）。
 
 覆盖：GET 重试次数与总预算、POST/变更型不暗重试（超时→TransportUnknownOutcome 且服务端恰 1 次）、
 Timeout/EOF 脱敏、注册 secret 零泄露、策略上限校验。
 """
+
 from __future__ import annotations
 
-import json
 import sys
 import threading
 import time
@@ -17,8 +16,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "services"))
 
-import m4_ragflow_transport as m4rt  # noqa: E402
 import m4_llm_client as llmc  # noqa: E402
+import m4_ragflow_transport as m4rt  # noqa: E402
 
 
 class _FakeServer:
@@ -35,7 +34,7 @@ class _FakeServer:
                 p = self.path
                 for pre in ("/api/v1", "/api/v2"):
                     if p.startswith(pre):
-                        p = p[len(pre):]
+                        p = p[len(pre) :]
                 q = p.find("?")
                 if q >= 0:
                     p = p[:q]
@@ -107,9 +106,13 @@ class _FakeServer:
 
 
 def _policy(**kw) -> m4rt.TransportPolicy:
-    base = dict(connect_timeout_s=0.3, read_timeout_s=0.3,
-                get_max_attempts=3, get_backoff_s=(0.05, 0.05),
-                get_total_budget_s=5.0)
+    base = dict(
+        connect_timeout_s=0.3,
+        read_timeout_s=0.3,
+        get_max_attempts=3,
+        get_backoff_s=(0.05, 0.05),
+        get_total_budget_s=5.0,
+    )
     base.update(kw)
     return m4rt.TransportPolicy(**base)
 
@@ -119,8 +122,8 @@ class TestTransportFake(unittest.TestCase):
         self.srv = _FakeServer()
         self.addCleanup(self.srv.close)
         self.rf = m4rt.make_bounded_ragflow(
-            api_key="fake-key-for-tests-only", base_url=f"http://127.0.0.1:{self.srv.port}",
-            policy=_policy())
+            api_key="fake-key-for-tests-only", base_url=f"http://127.0.0.1:{self.srv.port}", policy=_policy()
+        )
 
     def test_get_retry_then_success_counts_two_hits(self):
         self.srv.set("GET", "/slow_then_ok", [("delay", 200, "0.6"), ("ok", 200, '{"code":0}')])
@@ -143,8 +146,10 @@ class TestTransportFake(unittest.TestCase):
     def test_get_total_budget_bounds(self):
         self.srv.set("GET", "/budget", [("delay", 200, "0.6")])
         rf = m4rt.make_bounded_ragflow(
-            api_key="fake-key-for-tests-only", base_url=f"http://127.0.0.1:{self.srv.port}",
-            policy=_policy(get_total_budget_s=0.5))
+            api_key="fake-key-for-tests-only",
+            base_url=f"http://127.0.0.1:{self.srv.port}",
+            policy=_policy(get_total_budget_s=0.5),
+        )
         t0 = time.monotonic()
         with self.assertRaises(m4rt.TransportError) as ctx:
             rf.get("/budget")
@@ -184,8 +189,10 @@ class TestTransportFake(unittest.TestCase):
 
     def test_masking_of_registered_secret_and_headers(self):
         llmc.register_secret("another-canary-98765")
-        text = ("Authorization: Bearer another-canary-98765 "
-                "password=plain-pw-value url=http://h/p?token=another-canary-98765")
+        text = (
+            "Authorization: Bearer another-canary-98765 "
+            "password=plain-pw-value url=http://h/p?token=another-canary-98765"
+        )
         out = m4rt.mask_transport_detail(text)
         self.assertNotIn("another-canary-98765", out)
         self.assertNotIn("plain-pw-value", out)
@@ -199,11 +206,12 @@ class TestTransportFake(unittest.TestCase):
 
     def test_instance_scoped_only(self):
         from ragflow_sdk import RAGFlow
+
         plain = RAGFlow(api_key="x", base_url="http://127.0.0.1:1")
-        self.assertIs(type(plain).get, RAGFlow.get)              # 类未被改（无全局猴补）
-        self.assertIs(type(self.rf).get, RAGFlow.get)            # 适配仅在实例属性层
-        self.assertIn("get", self.rf.__dict__)                    # 实例覆写存在
-        self.assertIsNot(self.rf.__dict__["get"], plain.get)     # plain 实例不受影响
+        self.assertIs(type(plain).get, RAGFlow.get)  # 类未被改（无全局猴补）
+        self.assertIs(type(self.rf).get, RAGFlow.get)  # 适配仅在实例属性层
+        self.assertIn("get", self.rf.__dict__)  # 实例覆写存在
+        self.assertIsNot(self.rf.__dict__["get"], plain.get)  # plain 实例不受影响
 
 
 if __name__ == "__main__":

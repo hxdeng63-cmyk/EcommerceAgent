@@ -1,11 +1,11 @@
+import asyncio
+from pathlib import Path
+
+import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
 from fastapi.staticfiles import StaticFiles
-import asyncio
-import uvicorn
-import os
-from pathlib import Path
+from pydantic import BaseModel
 
 # ==========知识点1：FastAPI基础初始化==========
 # 创建FastAPI应用实例，title设置接口文档标题，自动生成/docs接口文档页面
@@ -16,6 +16,7 @@ app = FastAPI(title="min demo fastapi")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 app.mount("/test", StaticFiles(directory="test"), name="static")
+
 
 # ==========知识点8：生命周期 startup 启动事件==========
 # @app.on_event("startup") 绑定服务启动事件；字符串"startup"代表：服务启动完成、接收请求前执行
@@ -29,6 +30,7 @@ async def startup_init():
 
 INDEX_PATH = Path(__file__).parent / "static" / "index.html"
 
+
 # ==========知识点2：路由装饰器 GET/POST==========
 # GET路由，访问根路径 /，返回HTML页面
 @app.get("/", response_class=HTMLResponse)
@@ -39,10 +41,12 @@ async def root():
         return INDEX_PATH.read_text(encoding="utf-8")
     return "<h1>FastAPI极简Demo</h1>"
 
+
 # ==========知识点3：Pydantic BaseModel 请求体模型==========
 # 定义请求体结构，FastAPI自动校验json，自动生成文档
 class TaskReq(BaseModel):
     msg: str
+
 
 # POST路由，接收json请求体
 @app.post("/api/task")
@@ -52,8 +56,10 @@ async def run_task(req: TaskReq):
     async def background_job(content: str):
         await asyncio.sleep(3)
         print(f"后台任务完成：{content}")
+
     asyncio.create_task(background_job(req.msg))
     return {"status": "任务已提交", "receive_msg": req.msg}
+
 
 # ==========知识点10：WebSocket长连接==========
 # websocket路由，路径参数ws_id
@@ -72,10 +78,11 @@ async def ws_endpoint(websocket: WebSocket, ws_id: str):
         # 捕获客户端断开连接异常，做清理
         print(f"客户端 {ws_id} 断开websocket")
 
+
 @app.on_event("shutdown")
 async def shutdown_init():
 
-    print(f"shutdown_init 异步函数运行成功")
+    print("shutdown_init 异步函数运行成功")
 
 
 # ==========知识点12：uvicorn运行服务==========

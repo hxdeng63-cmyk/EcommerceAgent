@@ -1,15 +1,15 @@
 """Exercise loader publication and failure recovery without a database."""
+
 import contextlib
 import copy
 import importlib.util
 import io
-from pathlib import Path
 import re
 import tempfile
-from types import SimpleNamespace
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
-
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("olist_loader", ROOT / "big_data/load_olist_to_mysql.py")
@@ -17,10 +17,7 @@ loader = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(loader)
 
 NAMES = ("olist_order_items", "olist_products", "olist_category_translation")
-TABLES = {
-    name: (f"{name}.csv", f"CREATE TABLE {name} (\n id INT NOT NULL,\n PRIMARY KEY (id)\n)")
-    for name in NAMES
-}
+TABLES = {name: (f"{name}.csv", f"CREATE TABLE {name} (\n id INT NOT NULL,\n PRIMARY KEY (id)\n)") for name in NAMES}
 
 
 class FakeCursor:
@@ -130,7 +127,9 @@ class LoaderPublicationTests(unittest.TestCase):
         self.stack.enter_context(patch.object(loader, "CSV_DIR", self.csv_dir))
         self.stack.enter_context(patch.object(loader, "get_db_config", return_value={"database": "deep_search"}))
         self.connect = self.stack.enter_context(patch.object(loader, "connect", return_value=self.connection))
-        self.stack.enter_context(patch.object(loader.uuid, "uuid4", return_value=SimpleNamespace(hex="123456abcdef000000")))
+        self.stack.enter_context(
+            patch.object(loader.uuid, "uuid4", return_value=SimpleNamespace(hex="123456abcdef000000"))
+        )
         self.stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
 
     def assert_originals_preserved(self):
@@ -165,7 +164,9 @@ class LoaderPublicationTests(unittest.TestCase):
         with self.assertRaises(loader.Error):
             loader.main()
         self.assert_originals_preserved()
-        self.assertFalse(any(event[0] == "execute" and event[1].startswith("RENAME") for event in self.connection.events))
+        self.assertFalse(
+            any(event[0] == "execute" and event[1].startswith("RENAME") for event in self.connection.events)
+        )
 
     def test_loading_parse_failure_cleans_previously_loaded_staging(self):
         with patch.object(loader, "rows_from_csv", side_effect=[(["id"], [("1",)]), ValueError("parse failed")]):
@@ -210,7 +211,9 @@ class LoaderPublicationTests(unittest.TestCase):
         self.assertIn("`orders` TO `demo_orders_backup`", renames[0])
         for name in NAMES:
             self.assertEqual(self.connection.tables[name], [("1",)])
-            self.assertEqual(self.connection.tables[f"_olist_backup_123456abcdef_{name}"], self.connection.originals[name])
+            self.assertEqual(
+                self.connection.tables[f"_olist_backup_123456abcdef_{name}"], self.connection.originals[name]
+            )
         self.assertEqual(self.connection.tables["demo_orders_backup"], [("demo",)])
         self.assertFalse(any(name.startswith("_olist_stage_") for name in self.connection.tables))
 

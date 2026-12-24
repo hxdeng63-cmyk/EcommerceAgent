@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """commerce cohort_v2 生产启动入口（所有权：scripts/smoke/commerce_api_serve_cohort_v2.py，新文件）。
 
 授权：docs/implementation/runtime/M5-07_repair_v2_authorization.json（root 版本化整改授权）。
@@ -16,6 +15,7 @@
 
 正式 run 使用另外 fresh 命名空间/owned 端口（--data-dir/--output-dir 显式传入），不复用本默认目录。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,8 +30,7 @@ sys.path.insert(0, str(REPO / "services"))
 sys.path.insert(0, str(REPO / "scripts" / "smoke"))
 sys.dont_write_bytecode = True
 
-from commerce_report_surface_v2 import (DEFAULT_DATA_DIR, DEFAULT_OUTPUT_DIR,  # noqa: E402
-                                          VARIANT)
+from commerce_report_surface_v2 import DEFAULT_DATA_DIR, DEFAULT_OUTPUT_DIR, VARIANT  # noqa: E402
 
 
 def main() -> int:
@@ -43,17 +42,32 @@ def main() -> int:
     ap.add_argument("--max-workers", type=int, default=2)
     a = ap.parse_args()
     import os
-    from api.commerce_app import create_app
+
     from commerce_report_surface_v2 import production_runner_v2
-    app = create_app(data_dir=a.data_dir, output_root=a.output_dir,
-                      runner=production_runner_v2, max_workers=a.max_workers)
-    print(json.dumps({"serve": VARIANT, "host": a.host, "port": a.port,
-                       "pid": os.getpid(),
-                       "started_at_utc": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),
-                       "stop": f"Stop-Process -Id {os.getpid()}",
-                       "data_dir": a.data_dir, "output_dir": a.output_dir},
-                      ensure_ascii=False), flush=True)
+
+    from api.commerce_app import create_app
+
+    app = create_app(
+        data_dir=a.data_dir, output_root=a.output_dir, runner=production_runner_v2, max_workers=a.max_workers
+    )
+    print(
+        json.dumps(
+            {
+                "serve": VARIANT,
+                "host": a.host,
+                "port": a.port,
+                "pid": os.getpid(),
+                "started_at_utc": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),
+                "stop": f"Stop-Process -Id {os.getpid()}",
+                "data_dir": a.data_dir,
+                "output_dir": a.output_dir,
+            },
+            ensure_ascii=False,
+        ),
+        flush=True,
+    )
     import uvicorn
+
     uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
     return 0
 

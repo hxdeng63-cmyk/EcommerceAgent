@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M5-07 正式 40 runner v3（所有权：evaluation/commerce/runner_v3/run_formal40_v3.py，新文件）。
 
 授权：docs/implementation/runtime/M5-07_repair_round3_authorization.json（root round3 修复授权；
@@ -20,6 +19,7 @@ review-2 BF-03 minimal_fix (c)/(d)、BF-04/BF-05 修复后的正式轮入口）�
 职责状态：本文件创建于 round3 freeze 回合——正式 40 第三轮明令不在本回合运行（--dry-run
 预检可用；root 独立采用 round3 freeze 后由后续 turn 执行正式轮）。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -32,8 +32,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
-for p in (str(REPO / "services"), str(REPO / "scripts" / "smoke"),
-           str(REPO / "evaluation/commerce/harness_v3")):
+for p in (str(REPO / "services"), str(REPO / "scripts" / "smoke"), str(REPO / "evaluation/commerce/harness_v3")):
     if p not in sys.path:
         sys.path.insert(0, p)
 
@@ -44,13 +43,14 @@ CASES = REPO / "evaluation/commerce/cases/acceptance/cases.json"
 HARNESS_RESOLUTION_V3 = REPO / "evaluation/commerce/grader_v3/harness_resolution.json"
 RUN_ROOT = REPO / "output/commerce/formalrun40_v3"
 
-MAIN_CASES = [f"ACC-V-M-{i:02d}" for i in range(1, 13)] + \
-             [f"ACC-V-L-{i:02d}" for i in range(1, 13)] + \
-             [f"ACC-O-{i:02d}" for i in range(1, 9)]
+MAIN_CASES = (
+    [f"ACC-V-M-{i:02d}" for i in range(1, 13)]
+    + [f"ACC-V-L-{i:02d}" for i in range(1, 13)]
+    + [f"ACC-O-{i:02d}" for i in range(1, 9)]
+)
 BOUNDARY_CASES = ["ACC-F-05", "ACC-F-06"]
 FAULT_CASES = ["ACC-F-01", "ACC-F-02", "ACC-F-04", "ACC-F-03"]
-TIMEOUTS = {"ACC-V-M": 900.0, "ACC-V-L": 900.0, "ACC-O": 300.0, "ACC-F-05": 900.0,
-             "ACC-F-06": 900.0}
+TIMEOUTS = {"ACC-V-M": 900.0, "ACC-V-L": 900.0, "ACC-O": 300.0, "ACC-F-05": 900.0, "ACC-F-06": 900.0}
 
 
 def sha256_file(p: Path) -> str:
@@ -62,8 +62,7 @@ def _now() -> str:
 
 
 class ServeHandle:
-    def __init__(self, name: str, proc: subprocess.Popen, port: int, data_dir: Path,
-                 output_dir: Path, log_path: Path):
+    def __init__(self, name: str, proc: subprocess.Popen, port: int, data_dir: Path, output_dir: Path, log_path: Path):
         self.name = name
         self.proc = proc
         self.port = port
@@ -79,10 +78,15 @@ class ServeHandle:
             raise RuntimeError(f"serve {name} on port {port} failed health check")
 
     def evidence(self) -> dict:
-        return {"instance": self.name, "pid": self.pid, "port": self.port,
-                 "data_dir": self.data_dir, "output_dir": self.output_dir,
-                 "started_at_utc": self.started_at,
-                 "stop": f"Stop-Process -Id {self.pid}"}
+        return {
+            "instance": self.name,
+            "pid": self.pid,
+            "port": self.port,
+            "data_dir": self.data_dir,
+            "output_dir": self.output_dir,
+            "started_at_utc": self.started_at,
+            "stop": f"Stop-Process -Id {self.pid}",
+        }
 
     def stop(self) -> None:
         try:
@@ -95,8 +99,9 @@ class ServeHandle:
                 pass
 
 
-def spawn_production_serve_v3(name: str, port: int, data_dir: Path, output_dir: Path,
-                               log_path: Path, serve_entry: str = "cohort_v3") -> ServeHandle:
+def spawn_production_serve_v3(
+    name: str, port: int, data_dir: Path, output_dir: Path, log_path: Path, serve_entry: str = "cohort_v3"
+) -> ServeHandle:
     """生产 serve v3（正式 40 v3 主/边界实例）。cohort_v3=commerce_api_serve_cohort_v3.py
     （真实 v3 planner + Graph + SQL/RAG 全链 + surface v2 投影）；approved05=已批 05 原入口
     （仅兼容对照）。无注入/fake。"""
@@ -112,11 +117,27 @@ def spawn_production_serve_v3(name: str, port: int, data_dir: Path, output_dir: 
     env["PYTHONUTF8"] = "1"
     log = open(log_path, "ab")
     proc = subprocess.Popen(
-        [sys.executable, "-X", "utf8", str(script),
-         "--host", "127.0.0.1", "--port", str(port),
-         "--data-dir", str(data_dir), "--output-dir", str(output_dir),
-         "--max-workers", "2"],
-        cwd=str(REPO), env=env, stdout=log, stderr=subprocess.STDOUT)
+        [
+            sys.executable,
+            "-X",
+            "utf8",
+            str(script),
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            "--data-dir",
+            str(data_dir),
+            "--output-dir",
+            str(output_dir),
+            "--max-workers",
+            "2",
+        ],
+        cwd=str(REPO),
+        env=env,
+        stdout=log,
+        stderr=subprocess.STDOUT,
+    )
     return ServeHandle(name, proc, port, data_dir, output_dir, log_path)
 
 
@@ -129,9 +150,12 @@ def load_inputs() -> tuple[dict, dict, dict]:
 
 def question_for(cid: str, binding_api: dict, hres: dict) -> tuple[str, str]:
     cb = next((x for x in binding_api["case_bindings"] if x["id"] == cid), None)
-    if cb and isinstance(cb.get("request", {}).get("body"), dict) and \
-            isinstance(cb["request"]["body"].get("question"), str) and \
-            not cb["request"]["body"]["question"].startswith(("正常问句", "PENDING")):
+    if (
+        cb
+        and isinstance(cb.get("request", {}).get("body"), dict)
+        and isinstance(cb["request"]["body"].get("question"), str)
+        and not cb["request"]["body"]["question"].startswith(("正常问句", "PENDING"))
+    ):
         return cb["request"]["body"]["question"], "api_v1_binding"
     pin = (hres.get("frozen_questions", {}).get("pin") or {}).get(cid) or {}
     q = pin.get("question")
@@ -140,14 +164,18 @@ def question_for(cid: str, binding_api: dict, hres: dict) -> tuple[str, str]:
     return q, "grader_v3_harness_resolution"
 
 
-def run_normal_case(run: dict, handle: ServeHandle, cid: str, question: str, crid: str,
-                    run_dir: Path) -> dict:
+def run_normal_case(run: dict, handle: ServeHandle, cid: str, question: str, crid: str, run_dir: Path) -> dict:
     cli = handle.client
     st, body = cli.post_task(question, crid)
-    entry = {"id": cid, "crid": crid, "question": question,
-              "question_source": run["question_sources"][cid],
-              "http_status": st, "instance": handle.name,
-              "request_at_utc": _now()}
+    entry = {
+        "id": cid,
+        "crid": crid,
+        "question": question,
+        "question_source": run["question_sources"][cid],
+        "http_status": st,
+        "instance": handle.name,
+        "request_at_utc": _now(),
+    }
     if st != 202:
         entry["outcome"] = f"unexpected_http_{st}"
         entry["response"] = body
@@ -159,15 +187,13 @@ def run_normal_case(run: dict, handle: ServeHandle, cid: str, question: str, cri
     entry["task_id"] = task0.get("task_id")
     entry["created_at_utc"] = task0.get("created_at_utc")
     if outcome != "created":
-        run["abort"] = (f"{cid}: outcome={outcome}（首轮必须 created；dedup=命名空间污染信号，"
-                         "立即停止不继续）")
+        run["abort"] = f"{cid}: outcome={outcome}（首轮必须 created；dedup=命名空间污染信号，立即停止不继续）"
         return entry
     budget = next((v for k, v in TIMEOUTS.items() if cid.startswith(k)), 900.0)
     task, events = cli.wait_terminal(entry["task_id"], timeout_s=budget)
     entry["final_task_dto"] = task
     entry["finished_at_utc"] = _now()
-    entry["events_summary"] = {"count": len(events),
-                                "types": sorted({e.get("type") for e in events})}
+    entry["events_summary"] = {"count": len(events), "types": sorted({e.get("type") for e in events})}
     arts = cli.download_artifacts(entry["task_id"], run_dir / "artifacts" / cid)
     entry["artifacts"] = arts
     tp = run_dir / "artifacts" / cid / "trace.json"
@@ -191,8 +217,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--port-f07", type=int, default=8854)
     ap.add_argument("--port-f08", type=int, default=8855)
     ap.add_argument("--phase", default="all", choices=["all", "A", "B", "C"])
-    ap.add_argument("--serve-entry", default="cohort_v3",
-                     choices=["cohort_v3", "approved05"])
+    ap.add_argument("--serve-entry", default="cohort_v3", choices=["cohort_v3", "approved05"])
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
 
@@ -200,8 +225,9 @@ def main(argv: list[str]) -> int:
     run_id = f"r{a.round}_{stamp}"
     run_dir = RUN_ROOT / run_id
     if run_dir.exists():
-        print(json.dumps({"ok": False, "abort": f"run_dir exists: {run_dir}（不允许复用命名空间）"},
-                          ensure_ascii=False))
+        print(
+            json.dumps({"ok": False, "abort": f"run_dir exists: {run_dir}（不允许复用命名空间）"}, ensure_ascii=False)
+        )
         return 2
     for port in (a.port_main, a.port_boundary, a.port_fault, a.port_f07, a.port_f08):
         if not fh3.port_free(port):
@@ -212,48 +238,67 @@ def main(argv: list[str]) -> int:
     for cid in MAIN_CASES + BOUNDARY_CASES:
         question_sources[cid] = question_for(cid, binding_api, hres)[1]
 
-    run = {"run_id": run_id, "round": a.round, "started_at_utc": _now(),
-            "mode": "formal40_v3",
-            "frozen_inputs": {
-                "api_binding": sha256_file(BINDING_API),
-                "cases": sha256_file(CASES),
-                "harness_resolution_v3": sha256_file(HARNESS_RESOLUTION_V3)},
-            "v3_stack_source_fingerprints": {
-                "prompt_v3": sha256_file(REPO / "prompt/commerce/planner_system_v3.md"),
-                "policy_v3": sha256_file(REPO / "services/commerce_planner_policy_v3.py"),
-                "production_v3": sha256_file(REPO / "services/commerce_production_v3.py"),
-                "launcher_v3": sha256_file(REPO / "scripts/smoke/commerce_api_serve_cohort_v3.py"),
-                "surface_v2": sha256_file(REPO / "services/commerce_report_surface_v2.py"),
-                "grader_v3": sha256_file(REPO / "evaluation/commerce/grader_v3/grader.py"),
-                "harness_v3": sha256_file(REPO / "evaluation/commerce/harness_v3/commerce_fault_harness_v3.py"),
-                "health_probe_v3": sha256_file(REPO / "evaluation/commerce/harness_v3/health_probe_v3.py")},
-            "question_sources": question_sources,
-            "cases": {}, "harness": {}, "instances": {}, "abort": None,
-            "shared_evidence_before": fh3.shared_evidence()}
+    run = {
+        "run_id": run_id,
+        "round": a.round,
+        "started_at_utc": _now(),
+        "mode": "formal40_v3",
+        "frozen_inputs": {
+            "api_binding": sha256_file(BINDING_API),
+            "cases": sha256_file(CASES),
+            "harness_resolution_v3": sha256_file(HARNESS_RESOLUTION_V3),
+        },
+        "v3_stack_source_fingerprints": {
+            "prompt_v3": sha256_file(REPO / "prompt/commerce/planner_system_v3.md"),
+            "policy_v3": sha256_file(REPO / "services/commerce_planner_policy_v3.py"),
+            "production_v3": sha256_file(REPO / "services/commerce_production_v3.py"),
+            "launcher_v3": sha256_file(REPO / "scripts/smoke/commerce_api_serve_cohort_v3.py"),
+            "surface_v2": sha256_file(REPO / "services/commerce_report_surface_v2.py"),
+            "grader_v3": sha256_file(REPO / "evaluation/commerce/grader_v3/grader.py"),
+            "harness_v3": sha256_file(REPO / "evaluation/commerce/harness_v3/commerce_fault_harness_v3.py"),
+            "health_probe_v3": sha256_file(REPO / "evaluation/commerce/harness_v3/health_probe_v3.py"),
+        },
+        "question_sources": question_sources,
+        "cases": {},
+        "harness": {},
+        "instances": {},
+        "abort": None,
+        "shared_evidence_before": fh3.shared_evidence(),
+    }
     (run_dir / "artifacts").mkdir(parents=True, exist_ok=True)
 
     if a.dry_run:
         run["dry_run"] = True
-        run["plan"] = {"main": MAIN_CASES, "boundary": BOUNDARY_CASES,
-                        "fault_order": FAULT_CASES,
-                        "lifecycle": ["ACC-F-07", "ACC-F-08(v3 health)"],
-                        "ports": {"main": a.port_main, "boundary": a.port_boundary,
-                                   "fault": a.port_fault, "f07": a.port_f07, "f08": a.port_f08},
-                        "serve_entry": a.serve_entry,
-                        "note": "dry-run 预检（round3 freeze 回合禁止正式执行；正式轮由 root "
-                                 "独立采用新 freeze 后另 turn 执行）"}
-        (run_dir / "run_manifest.json").write_text(
-            json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
-        print(json.dumps({"ok": True, "dry_run": True, "run_dir": str(run_dir)},
-                          ensure_ascii=False))
+        run["plan"] = {
+            "main": MAIN_CASES,
+            "boundary": BOUNDARY_CASES,
+            "fault_order": FAULT_CASES,
+            "lifecycle": ["ACC-F-07", "ACC-F-08(v3 health)"],
+            "ports": {
+                "main": a.port_main,
+                "boundary": a.port_boundary,
+                "fault": a.port_fault,
+                "f07": a.port_f07,
+                "f08": a.port_f08,
+            },
+            "serve_entry": a.serve_entry,
+            "note": "dry-run 预检（round3 freeze 回合禁止正式执行；正式轮由 root 独立采用新 freeze 后另 turn 执行）",
+        }
+        (run_dir / "run_manifest.json").write_text(json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(json.dumps({"ok": True, "dry_run": True, "run_dir": str(run_dir)}, ensure_ascii=False))
         return 0
 
     handles: list[ServeHandle] = []
     try:
         # ---- Phase A：主实例（cohort_v3） ----
-        hmain = spawn_production_serve_v3("normal_main", a.port_main,
-                                           run_dir / "data_main", run_dir / "output_main",
-                                           run_dir / "serve_main.log", serve_entry=a.serve_entry)
+        hmain = spawn_production_serve_v3(
+            "normal_main",
+            a.port_main,
+            run_dir / "data_main",
+            run_dir / "output_main",
+            run_dir / "serve_main.log",
+            serve_entry=a.serve_entry,
+        )
         handles.append(hmain)
         run["instances"]["normal_main"] = hmain.evidence()
         run["phase_a_at_utc"] = _now()
@@ -265,15 +310,19 @@ def main(argv: list[str]) -> int:
                 ent = run_normal_case(run, hmain, cid, q, f"{cid}-r{a.round}", run_dir)
                 run["cases"][cid] = ent
                 (run_dir / "run_manifest.json").write_text(
-                    json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
+                    json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8"
+                )
                 if run["abort"]:
                     break
             if not run["abort"]:
-                hbound = spawn_production_serve_v3("boundary", a.port_boundary,
-                                                    run_dir / "data_boundary",
-                                                    run_dir / "output_boundary",
-                                                    run_dir / "serve_boundary.log",
-                                                    serve_entry=a.serve_entry)
+                hbound = spawn_production_serve_v3(
+                    "boundary",
+                    a.port_boundary,
+                    run_dir / "data_boundary",
+                    run_dir / "output_boundary",
+                    run_dir / "serve_boundary.log",
+                    serve_entry=a.serve_entry,
+                )
                 handles.append(hbound)
                 run["instances"]["boundary"] = hbound.evidence()
                 for cid in BOUNDARY_CASES:
@@ -281,7 +330,8 @@ def main(argv: list[str]) -> int:
                     ent = run_normal_case(run, hbound, cid, q, f"{cid}-r{a.round}", run_dir)
                     run["cases"][cid] = ent
                     (run_dir / "run_manifest.json").write_text(
-                        json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
+                        json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8"
+                    )
                     if run["abort"]:
                         break
 
@@ -292,58 +342,75 @@ def main(argv: list[str]) -> int:
             for cid in FAULT_CASES:
                 crid = f"{cid}-r{a.round}"
                 try:
-                    rec = fh3.run_fault_case_v2(cid, port=a.port_fault,
-                                                 workdir=run_dir / "harness_work",
-                                                 crid=crid, flip=(cid == "ACC-F-03"),
-                                                 copies=copies)
+                    rec = fh3.run_fault_case_v2(
+                        cid,
+                        port=a.port_fault,
+                        workdir=run_dir / "harness_work",
+                        crid=crid,
+                        flip=(cid == "ACC-F-03"),
+                        copies=copies,
+                    )
                 except Exception as e:  # noqa: BLE001 — harness 异常=该例如实失败记录
-                    rec = {"id": cid, "harness_error": type(e).__name__,
-                            "detail": str(e)[:200], "checks": {}}
+                    rec = {"id": cid, "harness_error": type(e).__name__, "detail": str(e)[:200], "checks": {}}
                 rec.setdefault("checks", {})
                 fh3.flavor_clean(copies)
                 run["harness"][cid] = rec
                 run["instances"][f"{cid}_instance"] = rec.get("instance")
                 (run_dir / "run_manifest.json").write_text(
-                    json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
+                    json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8"
+                )
             try:
-                rec7 = fh3.run_f07_case_v2(port=a.port_f07,
-                                            workdir=run_dir / "harness_work",
-                                            crid=f"ACC-F-07-r{a.round}")
+                rec7 = fh3.run_f07_case_v2(
+                    port=a.port_f07, workdir=run_dir / "harness_work", crid=f"ACC-F-07-r{a.round}"
+                )
                 run["harness"]["ACC-F-07"] = rec7
             except Exception as e:  # noqa: BLE001
-                run["harness"]["ACC-F-07"] = {"id": "ACC-F-07",
-                                               "harness_error": type(e).__name__,
-                                               "detail": str(e)[:200], "checks": {}}
-            (run_dir / "run_manifest.json").write_text(
-                json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
+                run["harness"]["ACC-F-07"] = {
+                    "id": "ACC-F-07",
+                    "harness_error": type(e).__name__,
+                    "detail": str(e)[:200],
+                    "checks": {},
+                }
+            (run_dir / "run_manifest.json").write_text(json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
             try:
-                rec8 = fh3.run_f08_case_v3(port=a.port_f08,
-                                            workdir=run_dir / "harness_work",
-                                            crid_a=f"ACC-F-08-r{a.round}",
-                                            crid_b=f"ACC-F-08B-r{a.round}",
-                                            evidence_dir=run_dir / "health_evidence" / "ACC-F-08")
+                rec8 = fh3.run_f08_case_v3(
+                    port=a.port_f08,
+                    workdir=run_dir / "harness_work",
+                    crid_a=f"ACC-F-08-r{a.round}",
+                    crid_b=f"ACC-F-08B-r{a.round}",
+                    evidence_dir=run_dir / "health_evidence" / "ACC-F-08",
+                )
                 run["harness"]["ACC-F-08"] = rec8
             except Exception as e:  # noqa: BLE001
-                run["harness"]["ACC-F-08"] = {"id": "ACC-F-08",
-                                               "harness_error": type(e).__name__,
-                                               "detail": str(e)[:200], "checks": {}}
-            (run_dir / "run_manifest.json").write_text(
-                json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
+                run["harness"]["ACC-F-08"] = {
+                    "id": "ACC-F-08",
+                    "harness_error": type(e).__name__,
+                    "detail": str(e)[:200],
+                    "checks": {},
+                }
+            (run_dir / "run_manifest.json").write_text(json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
     finally:
         # BF-03 minimal_fix (c)：单一填充路径（harness_v3 与 formal runner 同源）
         fh3.finalize_shared_evidence(run)
         for h in handles:
             h.stop()
         run["ended_at_utc"] = _now()
-        (run_dir / "run_manifest.json").write_text(
-            json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
+        (run_dir / "run_manifest.json").write_text(json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
 
     aborted = bool(run["abort"])
-    print(json.dumps({"ok": not aborted, "run_dir": str(run_dir),
-                       "cases_recorded": len(run["cases"]),
-                       "harness_recorded": len(run["harness"]),
-                       "abort": run["abort"],
-                       "shared_unchanged": run["shared_unchanged"]}, ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                "ok": not aborted,
+                "run_dir": str(run_dir),
+                "cases_recorded": len(run["cases"]),
+                "harness_recorded": len(run["harness"]),
+                "abort": run["abort"],
+                "shared_unchanged": run["shared_unchanged"],
+            },
+            ensure_ascii=False,
+        )
+    )
     return 1 if aborted else 0
 
 

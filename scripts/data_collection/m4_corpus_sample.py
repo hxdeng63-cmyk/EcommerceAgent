@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M4-03 真实评论小样与追溯映射：受控 SQL 候选统计 + 固定 seed 确定性抽样 + corpus/manifest 构建。
 
 子命令：
@@ -12,6 +11,7 @@
 - 文本复用 DS02 已脱敏 title/message（不二次脱敏）；raw 文本只取 hash，原文零落盘；
 - 抽样确定性：sha256(seed|review_key) 排序分层；重跑一致可独立复算。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -38,8 +38,9 @@ DS02_FROZEN = {
     "review_key_source_map.jsonl": "8b8095fbe1d7206a35ad6bd7f35242b0aeff94d649534e715cb7d67a2a84a85b",
 }
 
-SOURCE9 = sorted(p.name for p in (REPO / "big_data").glob("*.csv")
-                 if not p.name.startswith("olist_geolocation_dataset_part"))
+SOURCE9 = sorted(
+    p.name for p in (REPO / "big_data").glob("*.csv") if not p.name.startswith("olist_geolocation_dataset_part")
+)
 
 # 旧 3 视图 live 定义基线（02 已批注册表 definition_sha256；回归比对用）
 OLD_VIEW_BASELINE = {
@@ -54,13 +55,20 @@ NOW = lambda: datetime.now().astimezone().isoformat(timespec="seconds")  # noqa:
 def _admin_conn():
     import d06_load_doris  # noqa: E402
     import mysql.connector
+
     cfg = d06_load_doris.cfg_read()
     for k in ("DORIS_HOST", "DORIS_QUERY_PORT"):
         if not cfg.get(k):
             raise RuntimeError("ADMIN_CONFIG_MISSING")
-    return mysql.connector.connect(host=cfg["DORIS_HOST"], port=int(cfg["DORIS_QUERY_PORT"]),
-                                   user="root", password=cfg.get("DORIS_ROOT_PASSWORD", ""),
-                                   connection_timeout=20, read_timeout=60, charset="utf8mb4")
+    return mysql.connector.connect(
+        host=cfg["DORIS_HOST"],
+        port=int(cfg["DORIS_QUERY_PORT"]),
+        user="root",
+        password=cfg.get("DORIS_ROOT_PASSWORD", ""),
+        connection_timeout=20,
+        read_timeout=60,
+        charset="utf8mb4",
+    )
 
 
 def _sha_ddl(ddl: str) -> str:
@@ -72,13 +80,25 @@ def _sha_ddl(ddl: str) -> str:
 
 def cmd_probe() -> int:
     from doris_client import assert_queryable
+
     snap = assert_queryable()
-    out = {"record_type": "M4-03 build 前只读环境探针（诊断；凭据零记录）", "at": NOW(),
-           "d6": {"active_data_version": snap.active_data_version,
-                  "physical_db": snap.physical_db, "gate_state": snap.gate_state,
-                  "journal_state": snap.journal_state},
-           "ds02_frozen_hashes": {}, "tables": {}, "fixtures": {}, "old_views": {},
-           "m4_app_grants": [], "source9": {}, "checks": {}}
+    out = {
+        "record_type": "M4-03 build 前只读环境探针（诊断；凭据零记录）",
+        "at": NOW(),
+        "d6": {
+            "active_data_version": snap.active_data_version,
+            "physical_db": snap.physical_db,
+            "gate_state": snap.gate_state,
+            "journal_state": snap.journal_state,
+        },
+        "ds02_frozen_hashes": {},
+        "tables": {},
+        "fixtures": {},
+        "old_views": {},
+        "m4_app_grants": [],
+        "source9": {},
+        "checks": {},
+    }
     for f, want in DS02_FROZEN.items():
         got = cc.sha256_file(DS02_DIR / f)
         out["ds02_frozen_hashes"][f] = {"sha256": got, "match": got == want}
@@ -86,8 +106,7 @@ def cmd_probe() -> int:
     conn = _admin_conn()
     cur = conn.cursor()
     try:
-        for t in ("m4_review_sanitized_text", "m4_review_index_map",
-                  "m4_probe_dml_dup", "m4_probe_dml_uniq"):
+        for t in ("m4_review_sanitized_text", "m4_review_index_map", "m4_probe_dml_dup", "m4_probe_dml_uniq"):
             cur.execute(f"SELECT COUNT(*) FROM `commerce_dw`.`{t}`")
             n = int(cur.fetchone()[0])
             out["tables" if t.startswith("m4_review") else "fixtures"][t] = n
@@ -105,13 +124,26 @@ def cmd_probe() -> int:
         "operator_tables_present": set(out["tables"]) == {"m4_review_sanitized_text", "m4_review_index_map"},
         "fixtures_present": set(out["fixtures"]) == {"m4_probe_dml_dup", "m4_probe_dml_uniq"},
     }
-    out["all_ok"] = (out["checks"]["ds02_frozen_match"] and out["checks"]["old_views_unchanged"]
-                     and out["checks"]["operator_tables_present"] and out["checks"]["fixtures_present"])
+    out["all_ok"] = (
+        out["checks"]["ds02_frozen_match"]
+        and out["checks"]["old_views_unchanged"]
+        and out["checks"]["operator_tables_present"]
+        and out["checks"]["fixtures_present"]
+    )
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     p = REPORT_DIR / "m4_env_probe.json"
     p.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(json.dumps({"probe": "ok" if out["all_ok"] else "MISMATCH", "path": str(p),
-                      "sha256": cc.sha256_file(p), "all_ok": out["all_ok"]}, ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                "probe": "ok" if out["all_ok"] else "MISMATCH",
+                "path": str(p),
+                "sha256": cc.sha256_file(p),
+                "all_ok": out["all_ok"],
+            },
+            ensure_ascii=False,
+        )
+    )
     return 0 if out["all_ok"] else 4
 
 
@@ -160,7 +192,7 @@ LIMIT 200000
 
 def _rows_of(res) -> list[dict]:
     cols = res["columns"]
-    return [dict(zip(cols, r)) for r in res["rows"]]
+    return [dict(zip(cols, r, strict=False)) for r in res["rows"]]
 
 
 class BuildAbort(Exception):
@@ -173,8 +205,9 @@ class BuildAbort(Exception):
 
 
 def pipeline() -> dict:
-    from m4_doris_client import execute_m4
     from doris_client import assert_queryable
+    from m4_doris_client import execute_m4
+
     rules = cc.load_ds02_rules()
     snap = assert_queryable()
 
@@ -186,17 +219,16 @@ def pipeline() -> dict:
             raise BuildAbort("DS02_BASELINE_DRIFT", f"{f} sha={got}")
 
     source9 = {n: cc.sha256_file(REPO / "big_data" / n) for n in SOURCE9}
-    ds02_hashes = {f: cc.sha256_file(DS02_DIR / f)
-                   for f in ("reviews_context.jsonl", "review_key_source_map.jsonl",
-                             "validation_report.json", "qa_samples.jsonl")}
+    ds02_hashes = {
+        f: cc.sha256_file(DS02_DIR / f)
+        for f in ("reviews_context.jsonl", "review_key_source_map.jsonl", "validation_report.json", "qa_samples.jsonl")
+    }
     ds02_py_sha = cc.sha256_file(REPO / "scripts/data_collection/02_reviews.py")
     contracts = {
         "m4_contract_sha256": cc.sha256_file(REPO / "config/metrics/commerce_metrics_m4_v1.json"),
         "base_contract_sha256": cc.sha256_file(REPO / "config/metrics/commerce_metrics_v1.json"),
-        "m4_schema_registry_v1_sha256": cc.sha256_file(
-            REPO / "knowledge/generated/m4/m4_schema_registry.json"),
-        "m4_metrics_registry_v1_sha256": cc.sha256_file(
-            REPO / "knowledge/generated/m4/m4_metrics_registry.json"),
+        "m4_schema_registry_v1_sha256": cc.sha256_file(REPO / "knowledge/generated/m4/m4_schema_registry.json"),
+        "m4_metrics_registry_v1_sha256": cc.sha256_file(REPO / "knowledge/generated/m4/m4_metrics_registry.json"),
     }
     hc_index = REPO / "knowledge/staging/business/olist_help_center/index.json"
     hc = json.loads(hc_index.read_text(encoding="utf-8"))
@@ -208,8 +240,7 @@ def pipeline() -> dict:
     cand_by_key: dict[str, dict] = {r["review_key"]: r for r in cand_rows}
     cats_by_order: dict[str, list] = {}
     for c in cat_rows:
-        cats_by_order.setdefault(c["order_id"], []).append(
-            (c["category"], int(c["translated_flag"])))
+        cats_by_order.setdefault(c["order_id"], []).append((c["category"], int(c["translated_flag"])))
     doris_headline = {(r["lg"], r["elig"], r["band"]): int(r["n"]) for r in stats_rows}
 
     # D04 代表复制核验（全量候选面）
@@ -218,30 +249,33 @@ def pipeline() -> dict:
     for r in cand_rows:
         if r["rn_valid"] == 1:
             rep_by_order[r["order_id"]] = int(r["rn_score"])
-            if r["score_rated"] == 1 and r["rep_review_score_d04"] is not None \
-                    and int(r["rn_score"]) != int(r["rep_review_score_d04"]):
+            if (
+                r["score_rated"] == 1
+                and r["rep_review_score_d04"] is not None
+                and int(r["rn_score"]) != int(r["rep_review_score_d04"])
+            ):
                 rep_mismatch.append(r["review_key"])
     rated_orders = {r["order_id"] for r in cand_rows if r["score_rated"] == 1}
     missing_rep = sorted(o for o in rated_orders if o not in rep_by_order)
     if rep_mismatch or missing_rep:
-        raise BuildAbort("D04_REPLICATION_MISMATCH",
-                         f"mismatch={len(rep_mismatch)} missing={len(missing_rep)}")
+        raise BuildAbort("D04_REPLICATION_MISMATCH", f"mismatch={len(rep_mismatch)} missing={len(missing_rep)}")
 
     # DS02 pass1：流式最小上下文 + 序号一致性
     ordinal_by_key: dict[str, int] = {}
-    with open(map_path, "r", encoding="utf-8") as f:
+    with open(map_path, encoding="utf-8") as f:
         for line in f:
             o = json.loads(line)
             ordinal_by_key[o["review_key"]] = int(o["source_ordinal"])
     ds02_min: dict[str, dict] = {}
     ds02_total = 0
-    with open(ctx_path, "r", encoding="utf-8") as f:
+    with open(ctx_path, encoding="utf-8") as f:
         for i, line in enumerate(f):
             rec = json.loads(line)
             k = rec["review_key"]
             ds02_total += 1
             ds02_min[k] = {
-                "review_id": rec["review_id"], "order_id": rec["order_id"],
+                "review_id": rec["review_id"],
+                "order_id": rec["order_id"],
                 "review_score": rec["review_score"],
                 "review_creation_date": rec["review_creation_date"],
                 "review_answer_timestamp": rec["review_answer_timestamp"],
@@ -281,12 +315,22 @@ def pipeline() -> dict:
     for r in cand_rows:
         k = r["review_key"]
         d = ds02_min.get(k)
-        if d is None or not (d["has_title"] or d["has_message"]) \
-                or d["score_flag"] != "valid" or cc.crosscheck_fields(r, d):
+        if (
+            d is None
+            or not (d["has_title"] or d["has_message"])
+            or d["score_flag"] != "valid"
+            or cc.crosscheck_fields(r, d)
+        ):
             continue
-        pool.append({"review_key": k, "review_score": int(r["review_score"]),
-                     "m13_eligible": int(r["m13_eligible"]), "late_group": r["late_group"],
-                     "customer_state": r["customer_state"]})
+        pool.append(
+            {
+                "review_key": k,
+                "review_score": int(r["review_score"]),
+                "m13_eligible": int(r["m13_eligible"]),
+                "late_group": r["late_group"],
+                "customer_state": r["customer_state"],
+            }
+        )
     if len(pool) < cc.N_TARGET:
         raise BuildAbort("POOL_TOO_SMALL", f"pool={len(pool)}")
 
@@ -298,7 +342,7 @@ def pipeline() -> dict:
     # DS02 pass2：仅取 selected 的已脱敏文本
     need = set(selected)
     texts: dict[str, dict] = {}
-    with open(ctx_path, "r", encoding="utf-8") as f:
+    with open(ctx_path, encoding="utf-8") as f:
         for line in f:
             rec = json.loads(line)
             if rec["review_key"] in need:
@@ -306,6 +350,7 @@ def pipeline() -> dict:
 
     # 原始 CSV：仅 selected 序号行，原文只取 hash；并复算 DS02 变换抽查
     import pandas as pd
+
     rev_csv = REPO / "big_data/olist_order_reviews_dataset.csv"
     df = pd.read_csv(rev_csv, dtype=str, keep_default_na=False, na_filter=False, encoding="utf-8")
     if len(df) != ds02_total:
@@ -321,86 +366,133 @@ def pipeline() -> dict:
         raw_msg = df.iloc[ordv]["review_comment_message"]
         rec_title = rules.mask_pii_row(rules.normalize_text(raw_title))[0] or None
         rec_msg = rules.mask_pii_row(rules.normalize_text(raw_msg))[0] or None
-        if (rec_title or None) != (t["text"].get("title") or None) or \
-           (rec_msg or None) != (t["text"].get("message") or None):
+        if (rec_title or None) != (t["text"].get("title") or None) or (rec_msg or None) != (
+            t["text"].get("message") or None
+        ):
             ds02_recompute_diff += 1
         sanitized = cc.combine_sanitized(t["text"].get("title"), t["text"].get("message"))
         pii = cc.pii_scan(sanitized, rules)
         cats = sorted(cats_by_order.get(r["order_id"], []))
-        records.append({
-            "review_key": k, "source_ordinal": ordv, "review_id": r["review_id"],
-            "order_id": r["order_id"], "review_score": int(r["review_score"]),
-            "review_score_flag": d["score_flag"],
-            "review_creation_date": cc._norm_ts(r["review_creation_date"]),
-            "review_answer_timestamp": cc._norm_ts(r["review_answer_timestamp"]),
-            "is_representative_d04": r["rn_valid"] == 1,
-            "order_metadata": {
-                "rep_review_score_d04": (int(r["rep_review_score_d04"])
-                                          if r["rep_review_score_d04"] is not None else None),
-                "score_rated": int(r["score_rated"]),
-                "m13_eligible": int(r["m13_eligible"]), "late_group": r["late_group"],
-                "is_delivered": int(r["is_delivered"]),
-                "customer_state": r["customer_state"], "purchase_ym": r["purchase_ym"],
-                "categories": cats,
-            },
-            "text": {"has_title": d["has_title"], "has_message": d["has_message"],
-                     "sanitized_text": sanitized, "sanitized_version": cc.SANITIZED_VERSION},
-            "hashes": {
-                "raw_title_sha256": cc.sha256_text(raw_title),
-                "raw_message_sha256": cc.sha256_text(raw_msg),
-                "pt_title_sha256": cc.sha256_text(t["text"].get("title") or ""),
-                "pt_message_sha256": cc.sha256_text(t["text"].get("message") or ""),
-                "sanitized_text_sha256": cc.sha256_text(sanitized),
-            },
-            "pii": pii,
-            "transforms": {
-                "raw_to_pt": {"version": f"ds02-{ds02_py_sha}",
-                              "source": "scripts/data_collection/02_reviews.py"},
-                "pt_to_clean": {"version": cc.SANITIZED_VERSION, "spec": cc.SAN_COMBINE_SPEC},
-            },
-            "translation": None, "topics": None,
-            "index": {"doc_id": None, "chunk_id": None, "dataset_id": None,
-                      "index_version": None, "status": "pending"},
-            "strata": cc.strata_of({"review_score": int(r["review_score"]),
-                                    "m13_eligible": int(r["m13_eligible"]),
-                                    "late_group": r["late_group"]}),
-        })
+        records.append(
+            {
+                "review_key": k,
+                "source_ordinal": ordv,
+                "review_id": r["review_id"],
+                "order_id": r["order_id"],
+                "review_score": int(r["review_score"]),
+                "review_score_flag": d["score_flag"],
+                "review_creation_date": cc._norm_ts(r["review_creation_date"]),
+                "review_answer_timestamp": cc._norm_ts(r["review_answer_timestamp"]),
+                "is_representative_d04": r["rn_valid"] == 1,
+                "order_metadata": {
+                    "rep_review_score_d04": (
+                        int(r["rep_review_score_d04"]) if r["rep_review_score_d04"] is not None else None
+                    ),
+                    "score_rated": int(r["score_rated"]),
+                    "m13_eligible": int(r["m13_eligible"]),
+                    "late_group": r["late_group"],
+                    "is_delivered": int(r["is_delivered"]),
+                    "customer_state": r["customer_state"],
+                    "purchase_ym": r["purchase_ym"],
+                    "categories": cats,
+                },
+                "text": {
+                    "has_title": d["has_title"],
+                    "has_message": d["has_message"],
+                    "sanitized_text": sanitized,
+                    "sanitized_version": cc.SANITIZED_VERSION,
+                },
+                "hashes": {
+                    "raw_title_sha256": cc.sha256_text(raw_title),
+                    "raw_message_sha256": cc.sha256_text(raw_msg),
+                    "pt_title_sha256": cc.sha256_text(t["text"].get("title") or ""),
+                    "pt_message_sha256": cc.sha256_text(t["text"].get("message") or ""),
+                    "sanitized_text_sha256": cc.sha256_text(sanitized),
+                },
+                "pii": pii,
+                "transforms": {
+                    "raw_to_pt": {"version": f"ds02-{ds02_py_sha}", "source": "scripts/data_collection/02_reviews.py"},
+                    "pt_to_clean": {"version": cc.SANITIZED_VERSION, "spec": cc.SAN_COMBINE_SPEC},
+                },
+                "translation": None,
+                "topics": None,
+                "index": {
+                    "doc_id": None,
+                    "chunk_id": None,
+                    "dataset_id": None,
+                    "index_version": None,
+                    "status": "pending",
+                },
+                "strata": cc.strata_of(
+                    {
+                        "review_score": int(r["review_score"]),
+                        "m13_eligible": int(r["m13_eligible"]),
+                        "late_group": r["late_group"],
+                    }
+                ),
+            }
+        )
     if ds02_recompute_diff:
         raise BuildAbort("DS02_RECOMPUTE_DIFF", f"n={ds02_recompute_diff}")
-    residual_rows = [r["review_key"] for r in records
-                     if any(r["pii"][f"residual_{n}"] for n in ("url", "email", "cpf", "phone"))]
+    residual_rows = [
+        r["review_key"] for r in records if any(r["pii"][f"residual_{n}"] for n in ("url", "email", "cpf", "phone"))
+    ]
     if residual_rows:
         raise BuildAbort("PII_RESIDUAL", ",".join(residual_rows[:5]))
 
     identity = cc.build_identity(
-        selection_rule_id=cc.SELECTION_RULE_ID, seed=cc.SEED, n_target=cc.N_TARGET,
-        strata_def={"score_band": "bad=1-2/mid=3/good=4-5（raw review_score）",
-                     "logistics": "late/on_time=m13_eligible=1 且 late_group；other=其余",
-                     "control": cc.CONTROL_DEF},
-        phases_cfg={"p1_cell_quota": cc.P1_CELL_QUOTA, "p2_state_quota": cc.P2_STATE_QUOTA,
-                     "p3_control_target": cc.P3_CONTROL_TARGET, "order": "P1→P2→P3→P4(fill)",
-                     "rank": "sha256(seed|review_key) 升序"},
+        selection_rule_id=cc.SELECTION_RULE_ID,
+        seed=cc.SEED,
+        n_target=cc.N_TARGET,
+        strata_def={
+            "score_band": "bad=1-2/mid=3/good=4-5（raw review_score）",
+            "logistics": "late/on_time=m13_eligible=1 且 late_group；other=其余",
+            "control": cc.CONTROL_DEF,
+        },
+        phases_cfg={
+            "p1_cell_quota": cc.P1_CELL_QUOTA,
+            "p2_state_quota": cc.P2_STATE_QUOTA,
+            "p3_control_target": cc.P3_CONTROL_TARGET,
+            "order": "P1→P2→P3→P4(fill)",
+            "rank": "sha256(seed|review_key) 升序",
+        },
         source9=source9,
-        ds02={"hashes": ds02_hashes, "transform_version": f"ds02-{ds02_py_sha}",
-              "review_key_rule_prefix": "rk_012b61c7593e34f5_"},
+        ds02={
+            "hashes": ds02_hashes,
+            "transform_version": f"ds02-{ds02_py_sha}",
+            "review_key_rule_prefix": "rk_012b61c7593e34f5_",
+        },
         d6={"data_version": snap.active_data_version, "physical_db": snap.physical_db},
-        contracts=contracts, help_center_kb=help_center_kb,
-        sanitize={"ds02_rule_version": f"ds02-{ds02_py_sha}", "combine_spec": cc.SAN_COMBINE_SPEC,
-                  "sanitized_version": cc.SANITIZED_VERSION},
+        contracts=contracts,
+        help_center_kb=help_center_kb,
+        sanitize={
+            "ds02_rule_version": f"ds02-{ds02_py_sha}",
+            "combine_spec": cc.SAN_COMBINE_SPEC,
+            "sanitized_version": cc.SANITIZED_VERSION,
+        },
         population={
-            "doris_candidate_rows": len(cand_rows), "ds02_rows": ds02_total,
+            "doris_candidate_rows": len(cand_rows),
+            "ds02_rows": ds02_total,
             "pool_eligible": len(pool),
             "exclusions": {k: int(v) for k, v in sorted(exclusions.items())},
-            "doris_headline_strata": {f"{k[0]}|{k[1]}|{k[2]}": v
-                                       for k, v in sorted(doris_headline.items(),
-                                                          key=lambda x: str(x[0]))},
-            "rep_mismatch_n": 0, "missing_rep_orders_n": 0,
+            "doris_headline_strata": {
+                f"{k[0]}|{k[1]}|{k[2]}": v for k, v in sorted(doris_headline.items(), key=lambda x: str(x[0]))
+            },
+            "rep_mismatch_n": 0,
+            "missing_rep_orders_n": 0,
         },
-        records=[cc.identity_records_base(r) for r in records])
+        records=[cc.identity_records_base(r) for r in records],
+    )
     corpus_version = cc.content_sha256(identity)
-    return {"identity": identity, "corpus_version": corpus_version, "records": records,
-            "sel": sel, "exclusions": exclusions, "mismatch_examples": mismatch_examples,
-            "d6": {"data_version": snap.active_data_version, "physical_db": snap.physical_db}}
+    return {
+        "identity": identity,
+        "corpus_version": corpus_version,
+        "records": records,
+        "sel": sel,
+        "exclusions": exclusions,
+        "mismatch_examples": mismatch_examples,
+        "d6": {"data_version": snap.active_data_version, "physical_db": snap.physical_db},
+    }
 
 
 def cmd_build() -> int:
@@ -413,12 +505,17 @@ def cmd_build() -> int:
     n = len(records)
     corpus_version = out["corpus_version"]
     identity = out["identity"]
-    manifest = {"corpus_version": corpus_version, "identity": identity,
-                "envelope": {"generated_at": NOW(),
-                             "generator": "scripts/data_collection/m4_corpus_sample.py",
-                             "generator_sha256": cc.sha256_file(Path(__file__)),
-                             "out_dir": str(OUT_DIR.relative_to(REPO)),
-                             "identity_note": "identity 不含自身 hash/输出路径/pointer/墙钟/后生成 ID"}}
+    manifest = {
+        "corpus_version": corpus_version,
+        "identity": identity,
+        "envelope": {
+            "generated_at": NOW(),
+            "generator": "scripts/data_collection/m4_corpus_sample.py",
+            "generator_sha256": cc.sha256_file(Path(__file__)),
+            "out_dir": str(OUT_DIR.relative_to(REPO)),
+            "identity_note": "identity 不含自身 hash/输出路径/pointer/墙钟/后生成 ID",
+        },
+    }
     source_data_version = identity["ds02"]["hashes"]["reviews_context.jsonl"]
     for r in records:
         r["corpus"] = {"corpus_version": corpus_version, "source_data_version": source_data_version}
@@ -436,39 +533,55 @@ def cmd_build() -> int:
     logi_cnt = Counter(r["strata"]["logistics"] for r in records)
     st_cnt = Counter((r["order_metadata"]["customer_state"] or "NULL") for r in records)
     cat_cnt = Counter("has_cat" if r["order_metadata"]["categories"] else "no_cat" for r in records)
-    ctrl_n = sum(1 for r in records if r["strata"]["score_band"] == "good"
-                 and r["strata"]["logistics"] == "on_time")
+    ctrl_n = sum(1 for r in records if r["strata"]["score_band"] == "good" and r["strata"]["logistics"] == "on_time")
     rep_n = sum(1 for r in records if r["is_representative_d04"])
     dup_ids = [rid for rid, c in Counter(r["review_id"] for r in records).items() if c > 1]
     stats = {
         "record_type": "M4-03 抽样统计（覆盖率仅批次范围；不外推全量业务主题比例）",
-        "at": NOW(), "n": n, "corpus_version": corpus_version,
-        "seed": cc.SEED, "phases": out["sel"]["phases"],
-        "pool_cells": out["sel"]["cells"], "pool_states": out["sel"]["state_pool"],
+        "at": NOW(),
+        "n": n,
+        "corpus_version": corpus_version,
+        "seed": cc.SEED,
+        "phases": out["sel"]["phases"],
+        "pool_cells": out["sel"]["cells"],
+        "pool_states": out["sel"]["state_pool"],
         "control_pool": out["sel"]["control_pool"],
-        "batch": {"score_band": dict(sorted(band_cnt.items())),
-                   "logistics": dict(sorted(logi_cnt.items())),
-                   "category_membership": dict(sorted(cat_cnt.items())),
-                   "customer_state": dict(sorted(st_cnt.items())),
-                   "controls_good_on_time": ctrl_n, "representative_d04_rows": rep_n,
-                   "duplicate_review_id_pairs": len(dup_ids),
-                   "unique_review_keys": len({r["review_key"] for r in records}),
-                   "source_ordinal_min": min(r["source_ordinal"] for r in records),
-                   "pii_mask_rows": sum(1 for r in records if any(r["pii"]["mask_tokens"].values())),
-                   "pii_residual_rows": 0},
+        "batch": {
+            "score_band": dict(sorted(band_cnt.items())),
+            "logistics": dict(sorted(logi_cnt.items())),
+            "category_membership": dict(sorted(cat_cnt.items())),
+            "customer_state": dict(sorted(st_cnt.items())),
+            "controls_good_on_time": ctrl_n,
+            "representative_d04_rows": rep_n,
+            "duplicate_review_id_pairs": len(dup_ids),
+            "unique_review_keys": len({r["review_key"] for r in records}),
+            "source_ordinal_min": min(r["source_ordinal"] for r in records),
+            "pii_mask_rows": sum(1 for r in records if any(r["pii"]["mask_tokens"].values())),
+            "pii_residual_rows": 0,
+        },
         "exclusions": {k: int(v) for k, v in sorted(out["exclusions"].items())},
-        "crosscheck": {"mismatch_total": out["exclusions"].get("crosscheck_mismatch", 0),
-                        "examples": out["mismatch_examples"]},
-        "files": {p.name: {"sha256": cc.sha256_file(p), "bytes": p.stat().st_size}
-                  for p in (man_p, map_p)},
+        "crosscheck": {
+            "mismatch_total": out["exclusions"].get("crosscheck_mismatch", 0),
+            "examples": out["mismatch_examples"],
+        },
+        "files": {p.name: {"sha256": cc.sha256_file(p), "bytes": p.stat().st_size} for p in (man_p, map_p)},
         "self_reference_note": "selection_stats.json 不含自身 hash（避免自引用）",
     }
     stats_p.write_text(json.dumps(stats, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(json.dumps({"build": "ok", "n": n, "corpus_version": corpus_version,
-                      "manifest_sha256": cc.sha256_file(man_p),
-                      "map_sha256": cc.sha256_file(map_p),
-                      "stats_sha256": cc.sha256_file(stats_p),
-                      "exclusions": stats["exclusions"]}, ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                "build": "ok",
+                "n": n,
+                "corpus_version": corpus_version,
+                "manifest_sha256": cc.sha256_file(man_p),
+                "map_sha256": cc.sha256_file(map_p),
+                "stats_sha256": cc.sha256_file(stats_p),
+                "exclusions": stats["exclusions"],
+            },
+            ensure_ascii=False,
+        )
+    )
     return 0
 
 
@@ -485,14 +598,22 @@ def cmd_recompute() -> int:
         print(json.dumps({"recompute": "ABORT", "reason": e.code, "detail": e.detail}, ensure_ascii=False))
         return e.exit_code
     match = out["corpus_version"] == frozen["corpus_version"]
-    res = {"record_type": "M4-03 抽样重跑一致性（独立源复算；零写入）", "at": NOW(),
-           "frozen_corpus_version": frozen["corpus_version"],
-           "recomputed_corpus_version": out["corpus_version"], "match": match}
+    res = {
+        "record_type": "M4-03 抽样重跑一致性（独立源复算；零写入）",
+        "at": NOW(),
+        "frozen_corpus_version": frozen["corpus_version"],
+        "recomputed_corpus_version": out["corpus_version"],
+        "match": match,
+    }
     p = REPORT_DIR / "m4_corpus_recompute.json"
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(json.dumps({"recompute": "ok" if match else "MISMATCH", "match": match,
-                      "path": str(p), "sha256": cc.sha256_file(p)}, ensure_ascii=False))
+    print(
+        json.dumps(
+            {"recompute": "ok" if match else "MISMATCH", "match": match, "path": str(p), "sha256": cc.sha256_file(p)},
+            ensure_ascii=False,
+        )
+    )
     return 0 if match else 6
 
 

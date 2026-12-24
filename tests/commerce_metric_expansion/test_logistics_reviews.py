@@ -1,8 +1,8 @@
-# -*- coding: utf-8 -*-
 """MC-04 C 批（M12/M14/M17/M20）单元测试（unittest；零连接 fake；真实验证在 Temp/mc_author/MC-04/）。
 
 运行：.venv\\Scripts\\python.exe -m unittest discover -s tests\\commerce_metric_expansion -t . -q
 """
+
 from __future__ import annotations
 
 import sys
@@ -17,8 +17,12 @@ from services.commerce_metric_expansion import catalog as catmod  # noqa: E402
 from services.commerce_metric_expansion import engine as eng  # noqa: E402
 from services.commerce_metric_expansion.engine import Refused  # noqa: E402
 
-C_METRICS = ("m12_avg_delivery_duration", "m14_ontime_delivery_rate",
-             "m17_review_record_bad_rate", "m20_review_comment_coverage")
+C_METRICS = (
+    "m12_avg_delivery_duration",
+    "m14_ontime_delivery_rate",
+    "m17_review_record_bad_rate",
+    "m20_review_comment_coverage",
+)
 
 
 class ZeroCallFactory:
@@ -57,24 +61,31 @@ class TestCParamValidation(unittest.TestCase):
     def test_m12_unknown_caliber_rejected(self):
         e = engine_v3()
         with self.assertRaises(Refused) as ei:
-            e.query("m12_avg_delivery_duration", start="2017-06-01", end="2017-07-01",
-                    params={"duration_caliber": "hours"})
+            e.query(
+                "m12_avg_delivery_duration", start="2017-06-01", end="2017-07-01", params={"duration_caliber": "hours"}
+            )
         self.assertEqual(ei.exception.code, "duration_caliber_illegal")
         self.assertEqual(e._factory.calls, 0)
 
     def test_m20_unknown_caliber_rejected(self):
         e = engine_v3()
         with self.assertRaises(Refused) as ei:
-            e.query("m20_review_comment_coverage", start="2017-06-01", end="2017-07-01",
-                    params={"text_caliber": "title_only"})
+            e.query(
+                "m20_review_comment_coverage",
+                start="2017-06-01",
+                end="2017-07-01",
+                params={"text_caliber": "title_only"},
+            )
         self.assertEqual(ei.exception.code, "text_caliber_illegal")
 
     def test_wrong_param_cross_metric_rejected(self):
         e = engine_v3()
-        for m, p in (("m12_avg_delivery_duration", {"text_caliber": "any_text"}),
-                     ("m14_ontime_delivery_rate", {"status_scope": "delivered"}),
-                     ("m17_review_record_bad_rate", {"duration_caliber": "ts_precise"}),
-                     ("m20_review_comment_coverage", {"status_scope": "all_status"})):
+        for m, p in (
+            ("m12_avg_delivery_duration", {"text_caliber": "any_text"}),
+            ("m14_ontime_delivery_rate", {"status_scope": "delivered"}),
+            ("m17_review_record_bad_rate", {"duration_caliber": "ts_precise"}),
+            ("m20_review_comment_coverage", {"status_scope": "all_status"}),
+        ):
             with self.subTest(metric=m):
                 with self.assertRaises(Refused) as ei:
                     e.query(m, start="2017-06-01", end="2017-07-01", params=p)
@@ -99,14 +110,12 @@ class TestCSqlShapes(unittest.TestCase):
         self.assertIn("o.order_status = 'delivered'", s)
         self.assertIn("o.order_delivered_customer_date IS NOT NULL", s)
         self.assertIn("o.order_delivered_customer_date >= o.order_purchase_timestamp", s)
-        self.assertIn("TIMESTAMPDIFF(SECOND, o.order_purchase_timestamp, o.order_delivered_customer_date)",
-                      s)
+        self.assertIn("TIMESTAMPDIFF(SECOND, o.order_purchase_timestamp, o.order_delivered_customer_date)", s)
         self.assertIn("AVG(", s)
         self.assertIn("COUNT(*) AS n", s)
         self.assertIn("AS total_days", s)
         self.assertNotIn("delivery_duration_days", s)  # 全状态预计算列不入正式主值
-        sn = self._sql(e, "m12_avg_delivery_duration",
-                       params={"duration_caliber": "natural_day"})
+        sn = self._sql(e, "m12_avg_delivery_duration", params={"duration_caliber": "natural_day"})
         self.assertIn("DATEDIFF(o.order_delivered_customer_date, o.order_purchase_timestamp)", sn)
         self.assertIn("o.order_purchase_timestamp >= %(start)s", s)  # 窗口=购买日
 
@@ -131,8 +140,7 @@ class TestCSqlShapes(unittest.TestCase):
     def test_m20_calibers(self):
         e = engine_v3()
         s = self._sql(e, "m20_review_comment_coverage", params={"text_caliber": "body_text"})
-        self.assertIn("r.review_comment_message IS NOT NULL AND TRIM(r.review_comment_message) <> ''",
-                      s)
+        self.assertIn("r.review_comment_message IS NOT NULL AND TRIM(r.review_comment_message) <> ''", s)
         self.assertNotIn("review_comment_title", s)
         sa = self._sql(e, "m20_review_comment_coverage", params={"text_caliber": "any_text"})
         self.assertIn("review_comment_title IS NOT NULL", sa)
@@ -142,9 +150,7 @@ class TestCSqlShapes(unittest.TestCase):
         e = engine_v3()
         for m in C_METRICS:
             with self.subTest(metric=m):
-                s = self._sql(e, m, "month",
-                              params={"duration_caliber": "ts_precise"}
-                              if m.startswith("m12") else {})
+                s = self._sql(e, m, "month", params={"duration_caliber": "ts_precise"} if m.startswith("m12") else {})
                 self.assertIn("GROUP BY", s)
 
 
@@ -178,6 +184,7 @@ class TestAvgRowAssembly(unittest.TestCase):
 class TestCIdentity(unittest.TestCase):
     def test_v3_tamper_refused(self):
         import json as _json
+
         raw = catmod.PROFILE_CATALOG_PATHS["v3"].read_text(encoding="utf-8")
         d = _json.loads(raw)
         d["warehouse_binding"]["data_version"] = "0" * 64
@@ -192,6 +199,7 @@ class TestCIdentity(unittest.TestCase):
 
     def test_c_metric_set_tamper(self):
         import json as _json
+
         raw = catmod.PROFILE_CATALOG_PATHS["v3"].read_text(encoding="utf-8")
         d = _json.loads(raw)
         d["metrics"]["m99_fake"] = dict(d["metrics"]["m14_ontime_delivery_rate"])

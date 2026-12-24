@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M5-07 harness 真实护栏离线测试（副本隔离；零 DB/零 serve；所有权：tests/commerce/test_e2e_harness_guards.py）。
 
 验证对象=真实生产 guard 函数对 Temp 副本的拒绝行为 + 副本恢复 + 共享文件零触碰：
@@ -9,6 +8,7 @@
 - drift probe：真实 _require_same_snapshots 对副本漂移对 → REPORT_SNAPSHOT_DRIFT
 - 共享 D06/D07 真实文件全程字节不变
 这些是真实校验函数执行（非 fake runner 返回错误码）。"""
+
 from __future__ import annotations
 
 import sys
@@ -69,6 +69,7 @@ class TestHarnessGuardsReal(unittest.TestCase):
         copies = self._fresh_copies()
         real = {}
         from pathlib import Path as _P
+
         for f in fh.D06_FILES:
             p = _P(copies["copy_d06"]) / f
             real[p.name] = p.read_bytes()
@@ -85,11 +86,11 @@ class TestHarnessGuardsReal(unittest.TestCase):
         self.assertEqual(r["code"], "REPORT_SNAPSHOT_DRIFT")
 
     def test_pinned_questions_match_frozen_sources(self):
-        res = json.loads((REPO / "evaluation/commerce/grader_v2/"
-                           "harness_resolution.json").read_text(encoding="utf-8"))
+        res = json.loads((REPO / "evaluation/commerce/grader_v2/harness_resolution.json").read_text(encoding="utf-8"))
         pin = res["frozen_questions"]["pin"]
-        cases = json.loads((REPO / "evaluation/commerce/cases/acceptance/cases.json")
-                            .read_text(encoding="utf-8"))["cases"]
+        cases = json.loads((REPO / "evaluation/commerce/cases/acceptance/cases.json").read_text(encoding="utf-8"))[
+            "cases"
+        ]
         by_id = {c["id"]: c for c in cases}
         self.assertEqual(pin["ACC-F-01"]["question"], by_id["ACC-V-M-01"]["question"])
         self.assertEqual(pin["ACC-F-03"]["question"], by_id["ACC-V-M-02"]["question"])

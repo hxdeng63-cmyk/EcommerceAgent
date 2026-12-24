@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """D03 九表画像与关联核验（源文件只读）。
 
 - 流式 csv 解析：逻辑行数（嵌入换行由解析器计数，非物理行）、sha256/bytes、编码验证、
@@ -8,6 +7,7 @@
 - DS02 review_key 复算核对（rk_{sha16}_{ordinal:06d}，0 起；不读取评论明文）。
 - 输出：data/manifests/*.json、docs/implementation/D03/eda_stats.json。
 """
+
 from __future__ import annotations
 
 import csv
@@ -23,7 +23,11 @@ REPO = Path(__file__).resolve().parents[1]
 BIG = REPO / "big_data"
 MANI = REPO / "data" / "manifests"
 D03 = REPO / "docs" / "implementation" / "D03"
-NOW = lambda: datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def NOW():
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
 
 TS_FMT = "%Y-%m-%d %H:%M:%S"
 
@@ -36,11 +40,14 @@ def sha256_of(path: Path) -> str:
     return h.hexdigest()
 
 
-def profile_table(path: Path, *, key_candidates=(), distinct_cols=(), date_cols=(),
-                  money_cols=(), zip_cols=()) -> dict:
+def profile_table(path: Path, *, key_candidates=(), distinct_cols=(), date_cols=(), money_cols=(), zip_cols=()) -> dict:
     """流式画像单表。"""
-    info = {"file": str(path.relative_to(REPO)), "bytes": path.stat().st_size,
-             "sha256": sha256_of(path), "profiled_at": NOW()}
+    info = {
+        "file": str(path.relative_to(REPO)),
+        "bytes": path.stat().st_size,
+        "sha256": sha256_of(path),
+        "profiled_at": NOW(),
+    }
     # 编码验证（严格 utf-8）
     bom = path.read_bytes()[:3] == b"\xef\xbb\xbf"
     info["bom_present"] = bom
@@ -65,7 +72,6 @@ def profile_table(path: Path, *, key_candidates=(), distinct_cols=(), date_cols=
     bad_money = {c: 0 for c in money_cols}
     money_stats = {c: {"min": None, "max": None, "sum": 0.0, "nonpositive": 0} for c in money_cols}
     zip_leading_zero = {c: 0 for c in zip_cols}
-    out = None
     with open(path, encoding="utf-8-sig", newline="") as f:
         rd = csv.reader(f)
         header = next(rd)
@@ -111,15 +117,17 @@ def profile_table(path: Path, *, key_candidates=(), distinct_cols=(), date_cols=
                 i = idx.get(c)
                 if i is not None and i < len(cells) and cells[i].startswith("0"):
                     zip_leading_zero[c] += 1
-    info.update({
-        "header": header,
-        "logical_rows": rows,
-        "physical_lines_note": "逻辑行数由 csv 解析器计数（嵌入换行记录算 1 行）；不以物理行推导",
-        "missing": {c: missing.get(c, 0) for c in header},
-        "missing_detail": None,
-        "duplicate_rows": dup_rows,
-        "unique_rows": len(row_digests),
-    })
+    info.update(
+        {
+            "header": header,
+            "logical_rows": rows,
+            "physical_lines_note": "逻辑行数由 csv 解析器计数（嵌入换行记录算 1 行）；不以物理行推导",
+            "missing": {c: missing.get(c, 0) for c in header},
+            "missing_detail": None,
+            "duplicate_rows": dup_rows,
+            "unique_rows": len(row_digests),
+        }
+    )
     # 缺失按列重算需要第二遍——改为在首遍中缺失计数（上面 missing 用 Counter 但未累加；补做轻量第二遍仅缺失/空值）
     miss = {c: 0 for c in header}
     empt_rows = 0
@@ -139,16 +147,22 @@ def profile_table(path: Path, *, key_candidates=(), distinct_cols=(), date_cols=
     info["candidate_keys"] = {}
     for c in distinct_cols:
         n = len(distinct[c])
-        info["candidate_keys"][c] = {"distinct": n, "is_unique_over_rows": n == rows and rows > 0,
-                                       "duplicate_count": rows - n}
-    info["date_columns"] = {c: {"bad_parse": bad_dates[c],
-                                  "min": (date_range[c][0].isoformat(sep=" ") if date_range[c][0] else None),
-                                  "max": (date_range[c][1].isoformat(sep=" ") if date_range[c][1] else None)}
-                              for c in date_cols}
+        info["candidate_keys"][c] = {
+            "distinct": n,
+            "is_unique_over_rows": n == rows and rows > 0,
+            "duplicate_count": rows - n,
+        }
+    info["date_columns"] = {
+        c: {
+            "bad_parse": bad_dates[c],
+            "min": (date_range[c][0].isoformat(sep=" ") if date_range[c][0] else None),
+            "max": (date_range[c][1].isoformat(sep=" ") if date_range[c][1] else None),
+        }
+        for c in date_cols
+    }
     info["money_columns"] = {c: {**money_stats[c], "bad_parse": bad_money[c]} for c in money_cols}
     info["zip_leading_zero_rows"] = zip_leading_zero
-    info["sample_distinct_prefix"] = {c: sorted(distinct[c])[:3] for c in zip_cols
-                                        if c in distinct and distinct[c]}
+    info["sample_distinct_prefix"] = {c: sorted(distinct[c])[:3] for c in zip_cols if c in distinct and distinct[c]}
     return info
 
 
@@ -161,8 +175,7 @@ def profile_geo_inputs() -> dict:
         with open(path, encoding="utf-8-sig", newline="") as f:
             rd = csv.reader(f)
             next(rd)
-            for cells in rd:
-                yield cells
+            yield from rd
 
     def seq_hash_and_counter(paths):
         seq = hashlib.sha256()
@@ -183,13 +196,20 @@ def profile_geo_inputs() -> dict:
     decision = {
         "generated_at": NOW(),
         "candidates": {
-            "complete_csv": {"file": str(full.relative_to(REPO)), "bytes": full.stat().st_size,
-                              "sha256": sha256_of(full), "logical_rows": full_rows,
-                              "sequence_hash_row_md5_concat": full_seq},
-            "five_parts": {"files": [{"file": str(p.relative_to(REPO)), "bytes": p.stat().st_size,
-                                       "sha256": sha256_of(p)} for p in parts],
-                            "concat_logical_rows": part_rows,
-                            "concat_sequence_hash_row_md5_concat": part_seq}
+            "complete_csv": {
+                "file": str(full.relative_to(REPO)),
+                "bytes": full.stat().st_size,
+                "sha256": sha256_of(full),
+                "logical_rows": full_rows,
+                "sequence_hash_row_md5_concat": full_seq,
+            },
+            "five_parts": {
+                "files": [
+                    {"file": str(p.relative_to(REPO)), "bytes": p.stat().st_size, "sha256": sha256_of(p)} for p in parts
+                ],
+                "concat_logical_rows": part_rows,
+                "concat_sequence_hash_row_md5_concat": part_seq,
+            },
         },
         "content_relation": {
             "order_sensitive_sequence_equal": full_seq == part_seq,
@@ -197,17 +217,19 @@ def profile_geo_inputs() -> dict:
             "rows_only_in_complete": full_only,
             "rows_only_in_parts": part_only,
             "multiset_equal": full_only == 0 and part_only == 0,
-            "method": "逐逻辑行 md5；顺序敏感=拼接序列 sha256；多重集合差=Counter 差值求和（不落盘任何行内容）"
+            "method": "逐逻辑行 md5；顺序敏感=拼接序列 sha256；多重集合差=Counter 差值求和（不落盘任何行内容）",
         },
         "decision": {
             "canonical_input": "complete_csv",
             "canonical_file": str(full.relative_to(REPO)),
             "excluded": [str(p.relative_to(REPO)) for p in parts],
             "excluded_reason": "五分片与完整 CSV 多重集合等价（或分片为其子集——见 content_relation 实测值）；"
-                                "选择唯一规范输入以防完整文件+分片重复导入叠加",
-            "completeness_proof": ("分片集合差实测：complete 独有行=%d，parts 独有行=%d——选择 complete 不丢失内容；"
-                                     "excluded 分片不进入任何后续导入" % (full_only, part_only)),
-            "import_rule": "禁止 complete_csv 与分片同时导入；聚合仅基于 canonical_file"
+            "选择唯一规范输入以防完整文件+分片重复导入叠加",
+            "completeness_proof": (
+                f"分片集合差实测：complete 独有行={full_only}，parts 独有行={part_only}——选择 complete 不丢失内容；"
+                "excluded 分片不进入任何后续导入"
+            ),
+            "import_rule": "禁止 complete_csv 与分片同时导入；聚合仅基于 canonical_file",
         },
     }
     return decision
@@ -216,7 +238,6 @@ def profile_geo_inputs() -> dict:
 def geo_conflicts(path: Path) -> dict:
     """geolocation 冲突画像 + zip_prefix+state 规范维度候选方案统计。"""
     groups: dict[tuple, dict] = {}
-    cross_state_zips: dict[str, set] = {}
     zip_states: dict[str, set] = {}
     out_of_br = 0
     rows = 0
@@ -225,8 +246,13 @@ def geo_conflicts(path: Path) -> dict:
         rd = csv.reader(f)
         header = next(rd)
         ix = {c: i for i, c in enumerate(header)}
-        iz, ilat, ilng, icity, ist = (ix["geolocation_zip_code_prefix"], ix["geolocation_lat"],
-                                        ix["geolocation_lng"], ix["geolocation_city"], ix["geolocation_state"])
+        iz, ilat, ilng, icity, ist = (
+            ix["geolocation_zip_code_prefix"],
+            ix["geolocation_lat"],
+            ix["geolocation_lng"],
+            ix["geolocation_city"],
+            ix["geolocation_state"],
+        )
         for cells in rd:
             rows += 1
             z = cells[iz]
@@ -271,8 +297,11 @@ def geo_conflicts(path: Path) -> dict:
             "city_rule": "组内出现次数最多的 city；并列取字典序最小（确定性规则）",
             "unknown_conflicts": "未知/冲突组保留并标 flag（不丢弃、不静默合并）",
             "linking_rule": "事实表一律经 zip_prefix+state 关联本维度；禁止原多对多地理表直连事实表",
-            "measured": {"groups": len(groups), "multi_city_groups": len(g_multi_city),
-                          "multi_coord_groups": len(g_multi_coord)}
+            "measured": {
+                "groups": len(groups),
+                "multi_city_groups": len(g_multi_city),
+                "multi_coord_groups": len(g_multi_coord),
+            },
         },
     }
 
@@ -294,7 +323,10 @@ def relations_and_reviews() -> dict:
     with open(BIG / "olist_customers_dataset.csv", encoding="utf-8-sig", newline="") as f:
         rd = csv.reader(f)
         h = next(rd)
-        ic, iu = h.index("customer_id"), h.index("customer_unique_id"), 
+        ic, iu = (
+            h.index("customer_id"),
+            h.index("customer_unique_id"),
+        )
         for cells in rd:
             cust_ids.add(cells[ic])
             cust_unique_map[cells[iu]] += 1
@@ -391,46 +423,60 @@ def relations_and_reviews() -> dict:
             sellers_in_sellers.add(cells[isl])
 
     out["customers"] = {
-        "customer_id_distinct": len(cust_ids), "customer_unique_id_distinct": len(cust_unique_map),
+        "customer_id_distinct": len(cust_ids),
+        "customer_unique_id_distinct": len(cust_unique_map),
         "customers_with_multiple_customer_id": sum(1 for v in cust_unique_map.values() if v > 1),
         "max_customer_id_per_unique": max(cust_unique_map.values()) if cust_unique_map else None,
-        "note": "customer_unique_id 非唯一——基数按实测；关联用 customer_id（唯一）"
+        "note": "customer_unique_id 非唯一——基数按实测；关联用 customer_id（唯一）",
     }
     out["orders_to_customer"] = {
-        "orders": len(order_ids), "orphan_orders_customer_missing": len(cust_in_orders - cust_ids),
+        "orders": len(order_ids),
+        "orphan_orders_customer_missing": len(cust_in_orders - cust_ids),
         "customers_without_orders": len(cust_ids - cust_in_orders),
         "note": "customers_without_orders = cust_ids − cust_in_orders（同命名空间集合差）；"
-                 "round1 曾误用 cust_ids − order_ids（跨命名空间）得 99441 假值——review-1 B-01 订正"}
+        "round1 曾误用 cust_ids − order_ids（跨命名空间）得 99441 假值——review-1 B-01 订正",
+    }
     out["orders_to_items"] = {
-        "item_order_ids": len(item_order_ids), "orphan_items_orders_missing": len(item_order_ids - order_ids),
-        "orders_without_items": len(order_ids - item_order_ids)}
+        "item_order_ids": len(item_order_ids),
+        "orphan_items_orders_missing": len(item_order_ids - order_ids),
+        "orders_without_items": len(order_ids - item_order_ids),
+    }
     out["orders_to_payments"] = {
-        "payment_order_ids": len(pay_order_ids), "orphan_payments_orders_missing": len(pay_order_ids - order_ids),
-        "orders_without_payments": len(order_ids - pay_order_ids)}
+        "payment_order_ids": len(pay_order_ids),
+        "orphan_payments_orders_missing": len(pay_order_ids - order_ids),
+        "orders_without_payments": len(order_ids - pay_order_ids),
+    }
     out["orders_to_reviews"] = {
-        "review_rows": rev_rows, "review_order_ids": len(rev_order_ids),
+        "review_rows": rev_rows,
+        "review_order_ids": len(rev_order_ids),
         "orphan_reviews_orders_missing": len(rev_order_ids - order_ids),
         "orders_without_reviews": len(order_ids - rev_order_ids),
-        "review_id_distinct": len(rev_ids), "review_id_duplicated_values": sum(1 for v in rev_ids.values() if v > 1),
-        "review_id_not_unique_note": "review_id 有重复值——不假定唯一；源行寻址用 DS02 review_key"}
+        "review_id_distinct": len(rev_ids),
+        "review_id_duplicated_values": sum(1 for v in rev_ids.values() if v > 1),
+        "review_id_not_unique_note": "review_id 有重复值——不假定唯一；源行寻址用 DS02 review_key",
+    }
     out["items_shipping_limit_date_beyond_observation"] = {
         "beyond_purchase_max_count": item_sld_beyond["n"],
         "beyond_definition": "shipping_limit_date > orders.order_purchase_timestamp 全局最大值（观察期上界）",
         "items_shipping_limit_max": item_sld_beyond["max"].isoformat(sep=" ") if item_sld_beyond["max"] else None,
-        "handling": "保留源行+标记计数；是否纳入 D04 口径由下游裁决（不静默删除）"}
-    out["items_to_products"] = {
-        "orphan_items_products_missing": len(product_ids - prod_in_products)}
-    out["items_to_sellers"] = {
-        "orphan_items_sellers_missing": len(seller_ids - sellers_in_sellers)}
+        "handling": "保留源行+标记计数；是否纳入 D04 口径由下游裁决（不静默删除）",
+    }
+    out["items_to_products"] = {"orphan_items_products_missing": len(product_ids - prod_in_products)}
+    out["items_to_sellers"] = {"orphan_items_sellers_missing": len(seller_ids - sellers_in_sellers)}
     out["products_category_translation"] = {
         "categories_in_products": len(cats_in_products),
         "translation_rows": len(trans),
         "untranslated_categories": untranslated[:10],
-        "untranslated_count": len(untranslated)}
+        "untranslated_count": len(untranslated),
+    }
     out["orders_observation_by_status"] = {
-        st: {"count": v["count"], "purchase_min": v["min"].isoformat(sep=" "),
-              "purchase_max": v["max"].isoformat(sep=" ")}
-        for st, v in sorted(status_obsv.items())}
+        st: {
+            "count": v["count"],
+            "purchase_min": v["min"].isoformat(sep=" "),
+            "purchase_max": v["max"].isoformat(sep=" "),
+        }
+        for st, v in sorted(status_obsv.items())
+    }
     out["orders_time_coverage"] = {
         "purchase_min": pur_lo.isoformat(sep=" ") if pur_lo else None,
         "purchase_max": pur_hi.isoformat(sep=" ") if pur_hi else None,
@@ -439,9 +485,12 @@ def relations_and_reviews() -> dict:
         "months_count": len(monthly),
         "tail_last3_vs_median": {
             "last3": [monthly[k] for k in sorted(monthly)[-3:]],
-            "median_all_months": statistics.median(monthly.values()) if monthly else None},
-        "interpretation": ("观察期=订单时间字段实测范围；尾部月份稀疏/截尾可能（样本采集边界），"
-                            "仅看 MAX 日期不能证明整月业务完整；公开样本不视作企业全量")
+            "median_all_months": statistics.median(monthly.values()) if monthly else None,
+        },
+        "interpretation": (
+            "观察期=订单时间字段实测范围；尾部月份稀疏/截尾可能（样本采集边界），"
+            "仅看 MAX 日期不能证明整月业务完整；公开样本不视作企业全量"
+        ),
     }
 
     # DS02 review_key 复算
@@ -479,7 +528,7 @@ def relations_and_reviews() -> dict:
         "key_mismatches": mismatch_key,
         "order_review_pair_mismatches": mismatch_pair,
         "rule": "rk_{源CSV SHA256前16位}_{0起逻辑序号:06d}（与 scripts/data_collection/02_reviews.py 现实现精确兼容）",
-        "note": "仅比对键/序号/ID 对齐；不读取或落盘评论明文"
+        "note": "仅比对键/序号/ID 对齐；不读取或落盘评论明文",
     }
     return out
 
@@ -488,30 +537,53 @@ def main() -> int:
     MANI.mkdir(parents=True, exist_ok=True)
     D03.mkdir(parents=True, exist_ok=True)
     specs = {
-        "customers": dict(path=BIG / "olist_customers_dataset.csv",
-                           distinct_cols=("customer_id", "customer_unique_id"), zip_cols=("customer_zip_code_prefix",)),
-        "geolocation": dict(path=BIG / "olist_geolocation_dataset.csv",
-                             distinct_cols=("geolocation_zip_code_prefix",), zip_cols=("geolocation_zip_code_prefix",)),
-        "orders": dict(path=BIG / "olist_orders_dataset.csv",
-                        distinct_cols=("order_id", "customer_id"),
-                        date_cols=("order_purchase_timestamp", "order_approved_at",
-                                    "order_delivered_carrier_date", "order_delivered_customer_date",
-                                    "order_estimated_delivery_date")),
-        "order_items": dict(path=BIG / "olist_order_items_dataset.csv",
-                             distinct_cols=("order_id", "product_id", "seller_id"),
-                             date_cols=("shipping_limit_date",), money_cols=("price", "freight_value")),
-        "order_payments": dict(path=BIG / "olist_order_payments_dataset.csv",
-                                distinct_cols=("order_id",), money_cols=("payment_value",)),
-        "order_reviews": dict(path=BIG / "olist_order_reviews_dataset.csv",
-                               distinct_cols=("review_id", "order_id"),
-                               date_cols=("review_creation_date", "review_answer_timestamp")),
-        "products": dict(path=BIG / "olist_products_dataset.csv",
-                          distinct_cols=("product_id", "product_category_name"),
-                          money_cols=(), date_cols=()),
-        "sellers": dict(path=BIG / "olist_sellers_dataset.csv",
-                         distinct_cols=("seller_id",), zip_cols=("seller_zip_code_prefix",)),
-        "category_translation": dict(path=BIG / "product_category_name_translation.csv",
-                                      distinct_cols=("product_category_name",)),
+        "customers": dict(
+            path=BIG / "olist_customers_dataset.csv",
+            distinct_cols=("customer_id", "customer_unique_id"),
+            zip_cols=("customer_zip_code_prefix",),
+        ),
+        "geolocation": dict(
+            path=BIG / "olist_geolocation_dataset.csv",
+            distinct_cols=("geolocation_zip_code_prefix",),
+            zip_cols=("geolocation_zip_code_prefix",),
+        ),
+        "orders": dict(
+            path=BIG / "olist_orders_dataset.csv",
+            distinct_cols=("order_id", "customer_id"),
+            date_cols=(
+                "order_purchase_timestamp",
+                "order_approved_at",
+                "order_delivered_carrier_date",
+                "order_delivered_customer_date",
+                "order_estimated_delivery_date",
+            ),
+        ),
+        "order_items": dict(
+            path=BIG / "olist_order_items_dataset.csv",
+            distinct_cols=("order_id", "product_id", "seller_id"),
+            date_cols=("shipping_limit_date",),
+            money_cols=("price", "freight_value"),
+        ),
+        "order_payments": dict(
+            path=BIG / "olist_order_payments_dataset.csv", distinct_cols=("order_id",), money_cols=("payment_value",)
+        ),
+        "order_reviews": dict(
+            path=BIG / "olist_order_reviews_dataset.csv",
+            distinct_cols=("review_id", "order_id"),
+            date_cols=("review_creation_date", "review_answer_timestamp"),
+        ),
+        "products": dict(
+            path=BIG / "olist_products_dataset.csv",
+            distinct_cols=("product_id", "product_category_name"),
+            money_cols=(),
+            date_cols=(),
+        ),
+        "sellers": dict(
+            path=BIG / "olist_sellers_dataset.csv", distinct_cols=("seller_id",), zip_cols=("seller_zip_code_prefix",)
+        ),
+        "category_translation": dict(
+            path=BIG / "product_category_name_translation.csv", distinct_cols=("product_category_name",)
+        ),
     }
     manifests = {}
     for name, sp in specs.items():
@@ -543,7 +615,7 @@ def main() -> int:
         "dataset_version": dataset_version,
         "method": 'sha256( "|".join(f"{table}={sha256}" for table in sorted(tables)) )——表名字典序、无尾分隔符，与 etl/profile_sources.py 实现逐字一致',
         "selected_files": selected,
-        "geo_selected_is": "complete_csv（五分片 excluded，见 geolocation_decision.json）"
+        "geo_selected_is": "complete_csv（五分片 excluded，见 geolocation_decision.json）",
     }
 
     marketing = []
@@ -552,20 +624,49 @@ def main() -> int:
             rd = csv.reader(f)
             header = next(rd)
             n = sum(1 for _ in rd)
-        marketing.append({"file": str(p.relative_to(REPO)), "bytes": p.stat().st_size,
-                           "sha256": sha256_of(p), "logical_rows": n, "header": header,
-                           "scope_note": "已批覆盖登记；不在九表 MVP 范围（不改变范围）"})
+        marketing.append(
+            {
+                "file": str(p.relative_to(REPO)),
+                "bytes": p.stat().st_size,
+                "sha256": sha256_of(p),
+                "logical_rows": n,
+                "header": header,
+                "scope_note": "已批覆盖登记；不在九表 MVP 范围（不改变范围）",
+            }
+        )
 
-    MANI.joinpath("table_manifests.json").write_text(json.dumps(
-        {"generated_at": NOW(), "tables": manifests, "dataset_version_block": version_block,
-         "marketing_qualified_leads_registry": marketing}, indent=1, ensure_ascii=False), encoding="utf-8")
-    MANI.joinpath("geolocation_decision.json").write_text(json.dumps(
-        {**geo_decision, "conflicts_profile": geo_conf}, indent=1, ensure_ascii=False), encoding="utf-8")
-    MANI.joinpath("monthly_coverage_orders.json").write_text(json.dumps(
-        rel["orders_time_coverage"], indent=1, ensure_ascii=False), encoding="utf-8")
-    D03.joinpath("eda_stats.json").write_text(json.dumps(
-        {"generated_at": NOW(), "relations": rel, "geo_conflicts": geo_conf,
-         "dataset_version_block": version_block}, indent=1, ensure_ascii=False), encoding="utf-8")
+    MANI.joinpath("table_manifests.json").write_text(
+        json.dumps(
+            {
+                "generated_at": NOW(),
+                "tables": manifests,
+                "dataset_version_block": version_block,
+                "marketing_qualified_leads_registry": marketing,
+            },
+            indent=1,
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    MANI.joinpath("geolocation_decision.json").write_text(
+        json.dumps({**geo_decision, "conflicts_profile": geo_conf}, indent=1, ensure_ascii=False), encoding="utf-8"
+    )
+    MANI.joinpath("monthly_coverage_orders.json").write_text(
+        json.dumps(rel["orders_time_coverage"], indent=1, ensure_ascii=False), encoding="utf-8"
+    )
+    D03.joinpath("eda_stats.json").write_text(
+        json.dumps(
+            {
+                "generated_at": NOW(),
+                "relations": rel,
+                "geo_conflicts": geo_conf,
+                "dataset_version_block": version_block,
+            },
+            indent=1,
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
     print("MANIFESTS WRITTEN; dataset_version=", dataset_version[:16])
     return 0
 

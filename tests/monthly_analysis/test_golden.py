@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """D07 受控经营金标 + 治理/安全边界回归（真实 Doris 只读链）。
 
 期望值纪律（root 派发）：
@@ -10,6 +9,7 @@
 
 运行：.venv/Scripts/python.exe -X utf8 tests/monthly_analysis/test_golden.py
 """
+
 import json
 import shutil
 import sys
@@ -25,8 +25,7 @@ sys.path.insert(0, str(REPO / "etl"))
 
 import doris_client  # noqa: E402
 from doris_client import ClientRefused, VersionDrift  # noqa: E402
-from monthly_analysis import (MonthlyAnalyzer, QUESTION_CATALOG,  # noqa: E402
-                              SCOPE_NOTES, SQL_CATEGORY_TOTALS, SQL_MONTH_PAIR)
+from monthly_analysis import QUESTION_CATALOG, SCOPE_NOTES, MonthlyAnalyzer  # noqa: E402
 
 D06 = REPO / "docs/implementation/D06"
 APPROVED = json.loads((D06 / "d06_results.json").read_text(encoding="utf-8"))
@@ -78,16 +77,16 @@ class TestBusinessGoldens(_Base):
         ix = {c: col_ix(res, c) for c in res.executions[0]["columns"]}
         by_ym = {r[ix["ym"]]: r for r in rows}
         for ym in ("2018-06", "2018-07"):
-            self.assertEqual(dec(by_ym[ym][ix["revenue"]]), dec(M01M[ym]["revenue"]),
-                             f"{ym} revenue vs approved m01_monthly")
+            self.assertEqual(
+                dec(by_ym[ym][ix["revenue"]]), dec(M01M[ym]["revenue"]), f"{ym} revenue vs approved m01_monthly"
+            )
             self.assertEqual(int(by_ym[ym][ix["orders"]]), int(M01M[ym]["orders"]))
             self.assertEqual(int(by_ym[ym][ix["comparable"]]), 1)
             got = dec(by_ym[ym][ix["mom_pct"]]).quantize(Decimal("0.0001"))
             want = dec(M10["rows"][ym]["mom_pct"]).quantize(Decimal("0.0001"))
             self.assertEqual(got, want, f"{ym} mom 4dp vs approved m10")
             self.assertEqual(by_ym[ym][ix["coverage_status"]], "full_in_sample")
-        self.assertEqual(res.versions["before"]["active_data_version"],
-                         res.versions["after"]["active_data_version"])
+        self.assertEqual(res.versions["before"]["active_data_version"], res.versions["after"]["active_data_version"])
         self.assertIn(SCOPE_NOTES["m10_policy"], res.exclusions)
         self.assertIn(SCOPE_NOTES["category_monthly"], res.exclusions)
         self.assertEqual(res.model_invoked, False)
@@ -125,11 +124,11 @@ class TestBusinessGoldens(_Base):
         row = rows_of(res)[0]
         ix = {c: col_ix(res, c) for c in res.executions[0]["columns"]}
         self.assertGreater(int(row[ix["base_orders"]]), 0)
-        allm = AN.answer("late_rate_month") if False else None
+        AN.answer("late_rate_month") if False else None
         # 聚合核对：直接以受控模板同源 SQL 汇总（真实执行）比对已批 m13
         agg = doris_client.execute_approved(
-            "SELECT COUNT(*) n, SUM(late_orders) l, SUM(base_orders) b "
-            "FROM commerce_dw.dws_logistics_monthly LIMIT 2")
+            "SELECT COUNT(*) n, SUM(late_orders) l, SUM(base_orders) b FROM commerce_dw.dws_logistics_monthly LIMIT 2"
+        )
         cols = agg.columns
         r = agg.rows[0]
         self.assertEqual(int(r[cols.index("l")]), int(M13["late"]))
@@ -145,17 +144,20 @@ class TestBusinessGoldens(_Base):
         ix = {c: col_ix(res, c) for c in res.executions[0]["columns"]}
         amounts = [dec(r[ix["amount"]]) for r in rows_of(res)]
         self.assertNotIn("ads_v_category_ranking", res.executions[0]["sql"])  # 不得借旧全状态诊断
-        top1 = max(zip(amounts, rows_of(res)))[1]
+        top1 = max(zip(amounts, rows_of(res), strict=False))[1]
         self.assertEqual(top[ix["category"]], top1[ix["category"]])
         tot = doris_client.execute_approved(
             "SELECT COUNT(DISTINCT category) n_categories, ROUND(SUM(amount), 2) total, "
             "ROUND(SUM(CASE WHEN category = 'UNKNOWN' THEN amount ELSE 0 END), 2) unknown_amount "
-            "FROM commerce_dw.ads_v_category_monthly_d07 LIMIT 2")
+            "FROM commerce_dw.ads_v_category_monthly_d07 LIMIT 2"
+        )
         tc = tot.columns
         tr = tot.rows[0]
         self.assertEqual(dec(tr[tc.index("total")]), dec(M01_TOTAL))
-        self.assertEqual(dec(tr[tc.index("unknown_amount")]),
-                         dec(ORA["cases"]["C13_unknown_and_untranslated_full"]["unknown_full_cent"]))
+        self.assertEqual(
+            dec(tr[tc.index("unknown_amount")]),
+            dec(ORA["cases"]["C13_unknown_and_untranslated_full"]["unknown_full_cent"]),
+        )
         self.assertTrue(70 <= int(tr[tc.index("n_categories")]) <= 80)
 
     def test_G06_grain_orders_vs_logistics_view(self):
@@ -225,8 +227,7 @@ class TestBusinessGoldens(_Base):
                 self.assertTrue(res.versions["before"]["active_data_version"])
                 self.assertTrue(res.exclusions)
                 self.assertFalse(res.model_invoked)
-                self.assertEqual(res.versions["before"]["pointer_sha256"],
-                                 res.versions["after"]["pointer_sha256"])
+                self.assertEqual(res.versions["before"]["pointer_sha256"], res.versions["after"]["pointer_sha256"])
                 if key == "category_ranking_diagnostic":
                     self.assertEqual(res.metrics_used, [])  # 诊断口径不映射 M11
                 else:
@@ -236,13 +237,11 @@ class TestBusinessGoldens(_Base):
         """G12 误标回归：凡 metrics_used 含 m11 的意图，SQL 必须用 delivered 投影、
         绝不引用 ads_v_category_ranking；注册表 M11 端点=新投影。"""
         from monthly_analysis import METRIC_BY_INTENT
-        m11_intents = [i for i, ms in METRIC_BY_INTENT.items()
-                       if "m11_category_sales_contribution" in ms]
+
+        m11_intents = [i for i, ms in METRIC_BY_INTENT.items() if "m11_category_sales_contribution" in ms]
         self.assertTrue(m11_intents)
-        met = json.loads((REPO / "knowledge/generated/d07/d07_metrics_registry.json")
-                         .read_text(encoding="utf-8"))
-        m11 = next(m for m in met["metrics"]
-                   if m["metric_id"] == "m11_category_sales_contribution")
+        met = json.loads((REPO / "knowledge/generated/d07/d07_metrics_registry.json").read_text(encoding="utf-8"))
+        m11 = next(m for m in met["metrics"] if m["metric_id"] == "m11_category_sales_contribution")
         self.assertEqual(m11["d07_view_mapping"]["endpoint"], "ads_v_category_monthly_d07")
         for intent in m11_intents:
             for key, q in QUESTION_CATALOG.items():
@@ -250,19 +249,14 @@ class TestBusinessGoldens(_Base):
                     continue
                 res = self.results[key]
                 for e in res.executions:
-                    self.assertNotIn("ads_v_category_ranking", e["sql"],
-                                     f"{key}: M11 意图不得引用全状态诊断视图")
+                    self.assertNotIn("ads_v_category_ranking", e["sql"], f"{key}: M11 意图不得引用全状态诊断视图")
                     if "category" in e["sql"]:
-                        self.assertIn("ads_v_category_monthly_d07", e["sql"],
-                                      f"{key}: 品类 SQL 必须走 delivered 投影")
+                        self.assertIn("ads_v_category_monthly_d07", e["sql"], f"{key}: 品类 SQL 必须走 delivered 投影")
         # schema registry：6 视图 + 角色标注
-        sch = json.loads((REPO / "knowledge/generated/d07/d07_schema_registry.json")
-                         .read_text(encoding="utf-8"))
+        sch = json.loads((REPO / "knowledge/generated/d07/d07_schema_registry.json").read_text(encoding="utf-8"))
         roles = {e["view"]: e.get("d07_role") for e in sch["entries"]}
-        self.assertEqual(roles.get("ads_v_category_monthly_d07"),
-                         "m11_delivered_projection_d07_owned")
-        self.assertEqual(roles.get("ads_v_category_ranking"),
-                         "diagnostic_allstatus_not_m11")
+        self.assertEqual(roles.get("ads_v_category_monthly_d07"), "m11_delivered_projection_d07_owned")
+        self.assertEqual(roles.get("ads_v_category_ranking"), "diagnostic_allstatus_not_m11")
 
 
 class TestGovernanceSecurity(unittest.TestCase):
@@ -277,14 +271,14 @@ class TestGovernanceSecurity(unittest.TestCase):
 
     def test_S1_guard_blocks_nonwhitelist_before_db(self):
         with self.assertRaises(Exception) as cm:
-            doris_client.execute_approved(
-                "SELECT COUNT(*) FROM commerce_dw.dwd_fact_order LIMIT 1")
+            doris_client.execute_approved("SELECT COUNT(*) FROM commerce_dw.dwd_fact_order LIMIT 1")
         self.assertIn(type(cm.exception).__name__, ("SqlGuardError",))
 
     def test_S2_guard_blocks_candidate_physical(self):
         with self.assertRaises(Exception) as cm:
             doris_client.execute_approved(
-                "SELECT COUNT(*) FROM commerce_dw_cand_gb1bc516f5a49_r01.dws_sales_monthly_v1 LIMIT 1")
+                "SELECT COUNT(*) FROM commerce_dw_cand_gb1bc516f5a49_r01.dws_sales_monthly_v1 LIMIT 1"
+            )
         self.assertIn(type(cm.exception).__name__, ("SqlGuardError",))
 
     def test_S3_gate_closed_refused(self):
@@ -292,10 +286,10 @@ class TestGovernanceSecurity(unittest.TestCase):
             g = json.loads((tmp / "release_gate.json").read_text(encoding="utf-8"))
             g["gate_state"] = "closed"
             (tmp / "release_gate.json").write_text(json.dumps(g), encoding="utf-8")
+
         tmp = self._temp_state(mutate)
         with self.assertRaises(ClientRefused) as cm:
-            doris_client.execute_approved(
-                "SELECT ym FROM commerce_dw.dws_sales_monthly LIMIT 1", state_dir=tmp)
+            doris_client.execute_approved("SELECT ym FROM commerce_dw.dws_sales_monthly LIMIT 1", state_dir=tmp)
         # closed gate + active pointer = 状态矛盾 blocked（比 GATE_NOT_OPEN 更早 fail-closed）
         self.assertIn(cm.exception.code, ("GATE_NOT_OPEN", "RELEASE_STATE_BLOCKED"))
         shutil.rmtree(tmp, ignore_errors=True)
@@ -305,40 +299,32 @@ class TestGovernanceSecurity(unittest.TestCase):
             j = json.loads((tmp / "release_journal.json").read_text(encoding="utf-8"))
             j["state"] = "switching"
             (tmp / "release_journal.json").write_text(json.dumps(j), encoding="utf-8")
+
         tmp = self._temp_state(mutate)
         with self.assertRaises(ClientRefused) as cm:
-            doris_client.execute_approved(
-                "SELECT ym FROM commerce_dw.dws_sales_monthly LIMIT 1", state_dir=tmp)
+            doris_client.execute_approved("SELECT ym FROM commerce_dw.dws_sales_monthly LIMIT 1", state_dir=tmp)
         self.assertEqual(cm.exception.code, "RELEASE_STATE_BLOCKED")
         shutil.rmtree(tmp, ignore_errors=True)
 
     def test_S5_registry_version_mismatch_refused(self):
         tmp_reg = Path(tempfile.mkdtemp(prefix="d07_reg_"))
-        sch = json.loads((REPO / "knowledge/generated/d07/d07_schema_registry.json")
-                         .read_text(encoding="utf-8"))
+        sch = json.loads((REPO / "knowledge/generated/d07/d07_schema_registry.json").read_text(encoding="utf-8"))
         sch["data_version"] = "0" * 64
-        (tmp_reg / "d07_schema_registry.json").write_text(
-            json.dumps(sch, ensure_ascii=False), encoding="utf-8")
-        shutil.copy(REPO / "knowledge/generated/d07/d07_metrics_registry.json",
-                    tmp_reg / "d07_metrics_registry.json")
+        (tmp_reg / "d07_schema_registry.json").write_text(json.dumps(sch, ensure_ascii=False), encoding="utf-8")
+        shutil.copy(REPO / "knowledge/generated/d07/d07_metrics_registry.json", tmp_reg / "d07_metrics_registry.json")
         with self.assertRaises(ClientRefused) as cm:
-            doris_client.execute_approved(
-                "SELECT ym FROM commerce_dw.dws_sales_monthly LIMIT 1", registry_dir=tmp_reg)
+            doris_client.execute_approved("SELECT ym FROM commerce_dw.dws_sales_monthly LIMIT 1", registry_dir=tmp_reg)
         self.assertEqual(cm.exception.code, "SCHEMA_VERSION_MISMATCH")
         shutil.rmtree(tmp_reg, ignore_errors=True)
 
     def test_S6_metrics_config_drift_refused(self):
         tmp_reg = Path(tempfile.mkdtemp(prefix="d07_reg_"))
-        shutil.copy(REPO / "knowledge/generated/d07/d07_schema_registry.json",
-                    tmp_reg / "d07_schema_registry.json")
-        met = json.loads((REPO / "knowledge/generated/d07/d07_metrics_registry.json")
-                         .read_text(encoding="utf-8"))
+        shutil.copy(REPO / "knowledge/generated/d07/d07_schema_registry.json", tmp_reg / "d07_schema_registry.json")
+        met = json.loads((REPO / "knowledge/generated/d07/d07_metrics_registry.json").read_text(encoding="utf-8"))
         met["metrics_config_sha256"] = "f" * 64
-        (tmp_reg / "d07_metrics_registry.json").write_text(
-            json.dumps(met, ensure_ascii=False), encoding="utf-8")
+        (tmp_reg / "d07_metrics_registry.json").write_text(json.dumps(met, ensure_ascii=False), encoding="utf-8")
         with self.assertRaises(ClientRefused) as cm:
-            doris_client.execute_approved(
-                "SELECT ym FROM commerce_dw.dws_sales_monthly LIMIT 1", registry_dir=tmp_reg)
+            doris_client.execute_approved("SELECT ym FROM commerce_dw.dws_sales_monthly LIMIT 1", registry_dir=tmp_reg)
         self.assertEqual(cm.exception.code, "METRICS_CONFIG_MISMATCH")
         shutil.rmtree(tmp_reg, ignore_errors=True)
 
@@ -347,21 +333,22 @@ class TestGovernanceSecurity(unittest.TestCase):
         s1 = doris_client.snapshot_versions()
         changed = doris_client.VersionSnapshot(**{**s1.as_dict(), "pointer_sha256": "changed"})
         reg_stub = {"schema": {}, "metrics": {}, "snapshot": s1}
-        with mock.patch.object(doris_client, "load_registries", return_value=reg_stub), \
-             mock.patch.object(doris_client, "snapshot_versions", return_value=changed):
+        with (
+            mock.patch.object(doris_client, "load_registries", return_value=reg_stub),
+            mock.patch.object(doris_client, "snapshot_versions", return_value=changed),
+        ):
             # before=load_registries.stub(s1)；after=snapshot_versions()=changed → 漂移
             with self.assertRaises(VersionDrift):
-                doris_client.execute_approved(
-                    "SELECT ym FROM commerce_dw.dws_sales_monthly LIMIT 1")
+                doris_client.execute_approved("SELECT ym FROM commerce_dw.dws_sales_monthly LIMIT 1")
 
     def test_S7b_no_drift_passes_same_state(self):
         """同状态下查询正常返回（漂移检测不误伤）。"""
-        r = doris_client.execute_approved(
-            "SELECT COUNT(*) AS n FROM commerce_dw.dws_logistics_monthly LIMIT 1")
+        r = doris_client.execute_approved("SELECT COUNT(*) AS n FROM commerce_dw.dws_logistics_monthly LIMIT 1")
         self.assertEqual(r.rows[0][0], 23)
 
     def test_S8_bad_param_ym_refused(self):
         from monthly_analysis import _ym
+
         with self.assertRaises(ClientRefused):
             _ym("2021-13")
         with self.assertRaises(ClientRefused):
@@ -381,51 +368,53 @@ class TestGovernanceSecurity(unittest.TestCase):
         """NB03 正向追溯：合法替代注册表路径（同版本语义、字节不同）——registry_used 必须记录
         本次实际加载路径/条目与该文件字节 hash（≠ 默认目录 hash），查询放行；验证未被绕过。"""
         import hashlib
+
         tmp_reg = Path(tempfile.mkdtemp(prefix="d07_reg_alt_"))
         try:
             for name in ("d07_schema_registry.json", "d07_metrics_registry.json"):
-                obj = json.loads((REPO / "knowledge/generated/d07" / name)
-                                 .read_text(encoding="utf-8"))
-                (tmp_reg / name).write_text(json.dumps(obj, ensure_ascii=False, indent=2),
-                                            encoding="utf-8")
+                obj = json.loads((REPO / "knowledge/generated/d07" / name).read_text(encoding="utf-8"))
+                (tmp_reg / name).write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
             r = doris_client.execute_approved(
-                "SELECT COUNT(*) AS n FROM commerce_dw.dws_logistics_monthly LIMIT 2",
-                registry_dir=tmp_reg)
+                "SELECT COUNT(*) AS n FROM commerce_dw.dws_logistics_monthly LIMIT 2", registry_dir=tmp_reg
+            )
             ru = r.registry_used
             self.assertEqual(ru["registry_dir_used"], str(tmp_reg))
-            self.assertEqual(ru["registry_paths"]["schema"],
-                             str(tmp_reg / "d07_schema_registry.json"))
+            self.assertEqual(ru["registry_paths"]["schema"], str(tmp_reg / "d07_schema_registry.json"))
             default_sha = hashlib.sha256(
-                (REPO / "knowledge/generated/d07/d07_schema_registry.json").read_bytes()).hexdigest()
+                (REPO / "knowledge/generated/d07/d07_schema_registry.json").read_bytes()
+            ).hexdigest()
             self.assertNotEqual(ru["schema_registry_sha256"], default_sha)
-            self.assertEqual(ru["schema_registry_sha256"],
-                             hashlib.sha256((tmp_reg / "d07_schema_registry.json")
-                                            .read_bytes()).hexdigest())
+            self.assertEqual(
+                ru["schema_registry_sha256"],
+                hashlib.sha256((tmp_reg / "d07_schema_registry.json").read_bytes()).hexdigest(),
+            )
             self.assertTrue(ru["schema_entries"] and ru["metric_entries"])
-            self.assertIn("ads_v_category_monthly_d07",
-                          [e["view"] for e in ru["schema_entries"]])
+            self.assertIn("ads_v_category_monthly_d07", [e["view"] for e in ru["schema_entries"]])
         finally:
             shutil.rmtree(tmp_reg, ignore_errors=True)
 
     def test_S9_app_grant_denials_live(self):
         """真实授权收窄后的探针证据必须存在且 all_match（6 视图 SELECT 放行；
         写/DDL/基表/候选库拒绝）。5 视图阶段旧证据已 superseded 归档 history/。"""
-        p = json.loads((REPO / "docs/implementation/D07/d07_ads_view_install.json")
-                       .read_text(encoding="utf-8"))
+        p = json.loads((REPO / "docs/implementation/D07/d07_ads_view_install.json").read_text(encoding="utf-8"))
         self.assertTrue(p["all_match"])
         # 6 视图 SELECT + 1 元数据面（SHOW FULL COLUMNS）= 7 allowed
         self.assertEqual(len([x for x in p["probes"] if x["expect"] == "allowed"]), 7)
-        self.assertIn("write_insert_denied", [x["probe"] for x in p["probes"]
-                                              if x["expect"] == "denied" and x["match"]])
-        self.assertIn("ddl_create_denied", [x["probe"] for x in p["probes"]
-                                            if x["expect"] == "denied" and x["match"]])
-        self.assertIn("base_table_select_denied", [x["probe"] for x in p["probes"]
-                                                   if x["expect"] == "denied" and x["match"]])
-        self.assertIn("candidate_physical_denied", [x["probe"] for x in p["probes"]
-                                                    if x["expect"] == "denied" and x["match"]])
-        old = json.loads((REPO / "docs/implementation/D07/history/"
-                          "readonly_grant_probes_5view_superseded.json")
-                         .read_text(encoding="utf-8"))
+        self.assertIn(
+            "write_insert_denied", [x["probe"] for x in p["probes"] if x["expect"] == "denied" and x["match"]]
+        )
+        self.assertIn("ddl_create_denied", [x["probe"] for x in p["probes"] if x["expect"] == "denied" and x["match"]])
+        self.assertIn(
+            "base_table_select_denied", [x["probe"] for x in p["probes"] if x["expect"] == "denied" and x["match"]]
+        )
+        self.assertIn(
+            "candidate_physical_denied", [x["probe"] for x in p["probes"] if x["expect"] == "denied" and x["match"]]
+        )
+        old = json.loads(
+            (REPO / "docs/implementation/D07/history/readonly_grant_probes_5view_superseded.json").read_text(
+                encoding="utf-8"
+            )
+        )
         self.assertTrue(old["all_match"])  # 历史阶段证据保留可追溯
 
 
@@ -440,15 +429,17 @@ class TestIndependentOracleCross(unittest.TestCase):
         cls.cs = cls.ora["cases"]
         cls.road = doris_client.execute_approved(
             "SELECT ym, revenue, orders, coverage_status, comparable, m10_mom_pct, "
-            "avg_order_value FROM commerce_dw.ads_v_sales_overview ORDER BY ym LIMIT 40")
+            "avg_order_value FROM commerce_dw.ads_v_sales_overview ORDER BY ym LIMIT 40"
+        )
         cls.ix = {c: i for i, c in enumerate(cls.road.columns)}
         cls.by_ym = {r[cls.ix["ym"]]: r for r in cls.road.rows}
         cls.chain = doris_client.execute_approved(
-            "SELECT ym FROM commerce_dw.dws_sales_monthly WHERE comparable = 1 "
-            "ORDER BY ym LIMIT 40")
+            "SELECT ym FROM commerce_dw.dws_sales_monthly WHERE comparable = 1 ORDER BY ym LIMIT 40"
+        )
         cls.cat = doris_client.execute_approved(
             "SELECT ym, category, amount, share FROM commerce_dw.ads_v_category_monthly_d07 "
-            "WHERE ym IN ('2018-06', '2018-07') ORDER BY ym, category LIMIT 200")
+            "WHERE ym IN ('2018-06', '2018-07') ORDER BY ym, category LIMIT 200"
+        )
         cls.cix = {c: i for i, c in enumerate(cls.cat.columns)}
         cls.cat_rows = {}
         for r in cls.cat.rows:
@@ -458,8 +449,7 @@ class TestIndependentOracleCross(unittest.TestCase):
         c = self.cs[case_key]
         r = self.by_ym.get(ym)
         self.assertIsNotNone(r, f"{ym} 月行存在")
-        self.assertEqual(dec(r[self.ix["revenue"]]), dec(c["revenue_cent"]),
-                         f"{ym} 金额分 vs oracle {case_key}")
+        self.assertEqual(dec(r[self.ix["revenue"]]), dec(c["revenue_cent"]), f"{ym} 金额分 vs oracle {case_key}")
         self.assertEqual(int(r[self.ix["orders"]]), int(c["valid_orders"]))
         aov = dec(r[self.ix["avg_order_value"]]).quantize(Decimal("0.01"))
         if "aov_cent" in c:
@@ -496,8 +486,8 @@ class TestIndependentOracleCross(unittest.TestCase):
     def test_X05_C07_global_scalars(self):
         c = self.cs["C07_global_scalars"]
         agg = doris_client.execute_approved(
-            "SELECT ROUND(SUM(revenue),2) m01, SUM(orders) m02 "
-            "FROM commerce_dw.dws_sales_monthly LIMIT 2")
+            "SELECT ROUND(SUM(revenue),2) m01, SUM(orders) m02 FROM commerce_dw.dws_sales_monthly LIMIT 2"
+        )
         cols = agg.columns
         r = agg.rows[0]
         self.assertEqual(str(r[cols.index("m01")]), c["m01_cent"])
@@ -506,8 +496,8 @@ class TestIndependentOracleCross(unittest.TestCase):
     def test_X06_C08_m13_totals(self):
         c = self.cs["C08_m13"]
         agg = doris_client.execute_approved(
-            "SELECT SUM(late_orders) l, SUM(base_orders) b "
-            "FROM commerce_dw.dws_logistics_monthly LIMIT 2")
+            "SELECT SUM(late_orders) l, SUM(base_orders) b FROM commerce_dw.dws_logistics_monthly LIMIT 2"
+        )
         cols = agg.columns
         r = agg.rows[0]
         self.assertEqual(int(r[cols.index("l")]), int(c["late_orders"]))
@@ -522,10 +512,13 @@ class TestIndependentOracleCross(unittest.TestCase):
             "FROM commerce_dw.ads_v_category_monthly_d07 "
             "WHERE category IN ('UNKNOWN', 'pc_gamer', "
             "'portateis_cozinha_e_preparadores_de_alimentos') "
-            "GROUP BY category, translated_flag LIMIT 5")
+            "GROUP BY category, translated_flag LIMIT 5"
+        )
         cols = q.columns
-        got = {r[cols.index("category")]: (dec(r[cols.index("amount")]),
-                                           int(r[cols.index("translated_flag")])) for r in q.rows}
+        got = {
+            r[cols.index("category")]: (dec(r[cols.index("amount")]), int(r[cols.index("translated_flag")]))
+            for r in q.rows
+        }
         self.assertEqual(got["UNKNOWN"][1], -1)
         self.assertEqual(got["UNKNOWN"][0], dec(c["unknown_full_cent"]))
         for name in c["untranslated_pt_names_flag0"]:
@@ -548,8 +541,7 @@ class TestIndependentOracleCross(unittest.TestCase):
         """不可由批准端点表达的 case 如实记录（不冒称已核对）：
         C09/C10（M15 代表评分/x01 全行均值——reviews 未由批准视图暴露，两粒度分列）、
         C16（源行级防放大基准）。C11/C12 已由 X11/X12 正向核对（delivered 投影）。"""
-        for k in ("C09_m15_representative", "C10_x01_full_record",
-                  "C16_antifanout_preagg_baseline"):
+        for k in ("C09_m15_representative", "C10_x01_full_record", "C16_antifanout_preagg_baseline"):
             self.assertIn(k, self.cs)
 
     def _check_month_categories(self, case_key, ym):
@@ -559,10 +551,10 @@ class TestIndependentOracleCross(unittest.TestCase):
         for r in self.cat_rows.get(ym, []):
             got[r[self.cix["category"]]] = (
                 Decimal(r[self.cix["amount"]]),
-                Decimal(r[self.cix["share"]]).quantize(Decimal("0.000001")))
+                Decimal(r[self.cix["share"]]).quantize(Decimal("0.000001")),
+            )
         self.assertEqual(len(want), len(c["rows"]))
-        self.assertEqual(sorted(got), sorted(want),
-                         f"{ym} 月度品类键集合 vs oracle {case_key}")
+        self.assertEqual(sorted(got), sorted(want), f"{ym} 月度品类键集合 vs oracle {case_key}")
         bad_amt = [k for k in want if got[k][0] != want[k][0]]
         bad_share = [k for k in want if got[k][1] != want[k][1]]
         self.assertEqual(bad_amt, [], f"{ym} 金额 vs oracle")
@@ -583,7 +575,8 @@ class TestIndependentOracleCross(unittest.TestCase):
         q = doris_client.execute_approved(
             "SELECT ROUND(SUM(amount), 2) total, "
             "ROUND(SUM(CASE WHEN category = 'UNKNOWN' THEN amount ELSE 0 END), 2) unknown_amount "
-            "FROM commerce_dw.ads_v_category_monthly_d07 LIMIT 2")
+            "FROM commerce_dw.ads_v_category_monthly_d07 LIMIT 2"
+        )
         cols = q.columns
         r = q.rows[0]
         self.assertEqual(str(r[cols.index("total")]), c07["m01_cent"])
@@ -595,15 +588,16 @@ if __name__ == "__main__":
     total = 0
     failed = 0
     failures = []
-    for name, cls in sorted(dict(globals()).items()):
+    for _name, cls in sorted(dict(globals()).items()):
         if isinstance(cls, type) and issubclass(cls, unittest.TestCase):
             res = unittest.defaultTestLoader.loadTestsFromTestCase(cls)
             run = unittest.TextTestRunner(verbosity=0).run(res)
             total += run.testsRun
             f = len(run.failures) + len(run.errors)
             failed += f
-            failures += [(str(t), (f_ or e_)) for t, f_, e_ in
-                         ((str(test), tb, tb) for test, tb in
-                          list(run.failures) + list(run.errors))]
+            failures += [
+                (str(t), (f_ or e_))
+                for t, f_, e_ in ((str(test), tb, tb) for test, tb in list(run.failures) + list(run.errors))
+            ]
     print({"total": total, "passed": total - failed, "failed": failed})
     sys.exit(1 if failed else 0)

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Item 01 — Olist Marketing Funnel 采集与验证脚本（可重跑）。
 
 职责边界（只做第 01 项）：
@@ -56,9 +55,18 @@ DATASET_SLUG = "olistbr/marketing-funnel-olist"
 
 # 持久化白名单：响应头只保留内容相关字段（认证/cookie/上传 ID 一律不入盘）
 SAFE_RESPONSE_HEADERS = [
-    "Content-Type", "Content-Length", "Date", "Last-Modified", "ETag",
-    "Expires", "Cache-Control", "Server", "x-goog-hash",
-    "x-goog-stored-content-length", "x-goog-storage-class", "x-goog-generation",
+    "Content-Type",
+    "Content-Length",
+    "Date",
+    "Last-Modified",
+    "ETag",
+    "Expires",
+    "Cache-Control",
+    "Server",
+    "x-goog-hash",
+    "x-goog-stored-content-length",
+    "x-goog-storage-class",
+    "x-goog-generation",
 ]
 # URL 查询参数一律不持久化取值；仅记录参数名（含 X-Goog-* 临时签名参数）
 
@@ -121,9 +129,7 @@ def extract_page_evidence(page_html: str) -> dict:
     """从页面 HTML 提取结构化元数据（JSON-LD + meta），纯函数，供在线抓取与本地快照恢复共用。"""
     out: dict = {"jsonld": [], "extracted_fields": {}, "extract_ok": False}
     # JSON-LD 块（Kaggle 用它声明 Dataset schema：name/creator/license 等）
-    for m in re.finditer(
-        r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', page_html, re.S
-    ):
+    for m in re.finditer(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', page_html, re.S):
         try:
             out["jsonld"].append(json.loads(m.group(1)))
         except Exception:
@@ -131,7 +137,7 @@ def extract_page_evidence(page_html: str) -> dict:
     # 页面内嵌状态块中的关键字段（尽力提取；找不到就如实留空）
     patterns = {
         "dataset_name": r'"datasetName"\s*:\s*"([^"]*)"',
-        "title": r'<title>([^<]*)</title>',
+        "title": r"<title>([^<]*)</title>",
         "creator": r'"creatorName"\s*:\s*"([^"]*)"',
         "license_name": r'"licenseName"\s*:\s*"([^"]*)"',
         "license_url": r'"licenseUrl"\s*:\s*"([^"]*)"',
@@ -147,9 +153,9 @@ def extract_page_evidence(page_html: str) -> dict:
         if not vals:
             continue
         ext[key] = sorted(set(vals)) if key == "file_names" else vals[0]
-    og_desc = re.search(
-        r'<meta[^>]*name="description"[^>]*content="([^"]*)"', page_html
-    ) or re.search(r'<meta[^>]*content="([^"]*)"[^>]*name="description"', page_html)
+    og_desc = re.search(r'<meta[^>]*name="description"[^>]*content="([^"]*)"', page_html) or re.search(
+        r'<meta[^>]*content="([^"]*)"[^>]*name="description"', page_html
+    )
     if og_desc:
         ext["meta_description"] = og_desc.group(1)
     # JSON-LD 为官方结构化声明，标量字段直接并入（许可/版本/发布者/大小）
@@ -191,8 +197,12 @@ def fetch_dataset_page() -> dict:
         result["html_saved"] = str(html_path.relative_to(REPO_ROOT))
         result["fetched_at"] = now_cn()
         record_attempt(
-            "dataset_page_metadata_fetch", DATASET_PAGE_URL, resp.status_code == 200,
-            resp.status_code, f"{len(page_html)} chars", result["html_saved"],
+            "dataset_page_metadata_fetch",
+            DATASET_PAGE_URL,
+            resp.status_code == 200,
+            resp.status_code,
+            f"{len(page_html)} chars",
+            result["html_saved"],
         )
         if resp.status_code == 200:
             extracted = extract_page_evidence(page_html)
@@ -205,7 +215,10 @@ def fetch_dataset_page() -> dict:
             encoding="utf-8",
         )
         record_attempt(
-            "dataset_page_metadata_fetch", DATASET_PAGE_URL, False, None,
+            "dataset_page_metadata_fetch",
+            DATASET_PAGE_URL,
+            False,
+            None,
             f"exception_type={safe_exc_type(exc)}",
             str(err_path.relative_to(REPO_ROOT)),
         )
@@ -230,9 +243,10 @@ def restore_source_from_evidence() -> dict:
             "jsonld": extracted["jsonld"],
             "restored_from_snapshot": True,
             "snapshot_acquired_at": (
-                html_path.stat().st_mtime and datetime.fromtimestamp(
-                    html_path.stat().st_mtime, timezone(timedelta(hours=8))
-                ).isoformat(timespec="seconds")
+                html_path.stat().st_mtime
+                and datetime.fromtimestamp(html_path.stat().st_mtime, timezone(timedelta(hours=8))).isoformat(
+                    timespec="seconds"
+                )
             ),
         }
         jsonld = extracted["jsonld"]
@@ -253,9 +267,19 @@ def restore_source_from_evidence() -> dict:
             payload = json.loads(api_path.read_text(encoding="utf-8"))
             api_meta = {
                 "selected_fields": {
-                    k: payload[k] for k in
-                    ("title", "id", "ref", "currentVersionNumber", "lastUpdated",
-                     "licenseName", "ownerName", "ownerRef", "creatorName", "totalBytes")
+                    k: payload[k]
+                    for k in (
+                        "title",
+                        "id",
+                        "ref",
+                        "currentVersionNumber",
+                        "lastUpdated",
+                        "licenseName",
+                        "ownerName",
+                        "ownerRef",
+                        "creatorName",
+                        "totalBytes",
+                    )
                     if k in payload
                 },
                 "restored_from_saved_response": True,
@@ -286,13 +310,17 @@ def restore_source_from_evidence() -> dict:
                 "fetched_at": headers_evidence.get("fetched_at"),
                 "redaction_note": headers_evidence.get("redaction_note"),
             }
-            if headers_evidence else None
+            if headers_evidence
+            else None
         ),
         "network_attempts": [],  # 本地校验无网络尝试；原采集尝试记录保留于本次修复前的采集报告与审批记录
         "download_strategy_used": [
-            {"path": "validate_only_local_evidence_restored", "restored_from": restored_from,
-             "validated_at": now_cn(),
-             "note": "来源元数据自本地已保存官方证据恢复；original 获取时刻见各证据文件 fetched_at/快照 mtime，与本次校验时刻分开。"}
+            {
+                "path": "validate_only_local_evidence_restored",
+                "restored_from": restored_from,
+                "validated_at": now_cn(),
+                "note": "来源元数据自本地已保存官方证据恢复；original 获取时刻见各证据文件 fetched_at/快照 mtime，与本次校验时刻分开。",
+            }
         ],
     }
     targets_ok = (EXTRACT_DIR / MQL_FILE).exists() and (EXTRACT_DIR / DEALS_FILE).exists()
@@ -365,22 +393,40 @@ def fetch_metadata_api() -> dict:
             api_path = META_DIR / "kaggle_api_view.json"
             api_path.write_text(resp.text, encoding="utf-8")
             result["saved"] = str(api_path.relative_to(REPO_ROOT))
-            for k in ("title", "id", "ref", "currentVersionNumber", "lastUpdated",
-                      "licenseName", "ownerName", "ownerRef", "creatorName", "totalBytes"):
+            for k in (
+                "title",
+                "id",
+                "ref",
+                "currentVersionNumber",
+                "lastUpdated",
+                "licenseName",
+                "ownerName",
+                "ownerRef",
+                "creatorName",
+                "totalBytes",
+            ):
                 if k in payload:
                     result["selected_fields"][k] = payload[k]
             record_attempt(
-                "metadata_api_view", DATASET_VIEW_API_URL, True, resp.status_code,
-                f"{len(resp.text)} chars", result["saved"],
+                "metadata_api_view",
+                DATASET_VIEW_API_URL,
+                True,
+                resp.status_code,
+                f"{len(resp.text)} chars",
+                result["saved"],
             )
         else:
             err_path = META_DIR / "kaggle_api_view_error.txt"
             err_path.write_text(
                 f"{now_cn()}\nURL: {DATASET_VIEW_API_URL}\nHTTP {resp.status_code}\n"
-                f"content-type: {resp.headers.get('Content-Type')}\n", encoding="utf-8",
+                f"content-type: {resp.headers.get('Content-Type')}\n",
+                encoding="utf-8",
             )
             record_attempt(
-                "metadata_api_view", DATASET_VIEW_API_URL, False, resp.status_code,
+                "metadata_api_view",
+                DATASET_VIEW_API_URL,
+                False,
+                resp.status_code,
                 "非200或非JSON；单次访问失败按失败记录，不外推平台能力",
                 str(err_path.relative_to(REPO_ROOT)),
             )
@@ -392,7 +438,10 @@ def fetch_metadata_api() -> dict:
             encoding="utf-8",
         )
         record_attempt(
-            "metadata_api_view", DATASET_VIEW_API_URL, False, None,
+            "metadata_api_view",
+            DATASET_VIEW_API_URL,
+            False,
+            None,
             f"exception_type={safe_exc_type(exc)}",
             str(err_path.relative_to(REPO_ROOT)),
         )
@@ -419,8 +468,12 @@ def download_archive() -> list[Path]:
                 encoding="utf-8",
             )
             record_attempt(
-                "archive_download", DATASET_DOWNLOAD_URL, False, int(resp.status_code),
-                "error_type=http_non_200", str(err_path.relative_to(REPO_ROOT)),
+                "archive_download",
+                DATASET_DOWNLOAD_URL,
+                False,
+                int(resp.status_code),
+                "error_type=http_non_200",
+                str(err_path.relative_to(REPO_ROOT)),
             )
             return saved
 
@@ -433,8 +486,12 @@ def download_archive() -> list[Path]:
                 f.write(chunk)
                 total += len(chunk)
         record_attempt(
-            "archive_download", DATASET_DOWNLOAD_URL, True, 200,
-            f"{total} bytes -> {fname}", str(archive_path.relative_to(REPO_ROOT)),
+            "archive_download",
+            DATASET_DOWNLOAD_URL,
+            True,
+            200,
+            f"{total} bytes -> {fname}",
+            str(archive_path.relative_to(REPO_ROOT)),
         )
         saved.append(archive_path)
     except Exception as exc:
@@ -447,7 +504,10 @@ def download_archive() -> list[Path]:
             encoding="utf-8",
         )
         record_attempt(
-            "archive_download", DATASET_DOWNLOAD_URL, False, None,
+            "archive_download",
+            DATASET_DOWNLOAD_URL,
+            False,
+            None,
             f"exception_type={safe_exc_type(exc)}",
             str(err_path.relative_to(REPO_ROOT)),
         )
@@ -462,8 +522,12 @@ def kagglehub_download() -> tuple[Path | None, str]:
         path = Path(kagglehub.dataset_download(DATASET_SLUG))
         files = [p.name for p in sorted(path.rglob("*")) if p.is_file()]
         record_attempt(
-            "kagglehub_anonymous_download", f"kagglehub://{DATASET_SLUG}", True, None,
-            f"cache={path} files={files}", "",
+            "kagglehub_anonymous_download",
+            f"kagglehub://{DATASET_SLUG}",
+            True,
+            None,
+            f"cache={path} files={files}",
+            "",
         )
         (META_DIR / "kagglehub_result.json").write_text(
             json.dumps(
@@ -489,7 +553,10 @@ def kagglehub_download() -> tuple[Path | None, str]:
             encoding="utf-8",
         )
         record_attempt(
-            "kagglehub_anonymous_download", f"kagglehub://{DATASET_SLUG}", False, None,
+            "kagglehub_anonymous_download",
+            f"kagglehub://{DATASET_SLUG}",
+            False,
+            None,
             f"exception_type={safe_exc_type(exc)}",
             str(err_path.relative_to(REPO_ROOT)),
         )
@@ -568,9 +635,7 @@ def validate_target_csv(path: Path) -> dict:
             out["candidate_keys"][col] = {
                 "non_empty": int((df[col].str.strip() != "").sum()),
                 "distinct": int(df[col].str.strip().nunique()),
-                "duplicates_among_non_empty": int(
-                    df.loc[df[col].str.strip() != "", col].duplicated().sum()
-                ),
+                "duplicates_among_non_empty": int(df.loc[df[col].str.strip() != "", col].duplicated().sum()),
             }
         if col in ("first_contact_date", "won_date"):
             out["date_ranges"][col] = date_range(df[col])
@@ -697,9 +762,7 @@ def join_validation(mql: pd.DataFrame, deals: pd.DataFrame, report: dict) -> dic
     deals_t = deals[deals["seller_id"].isin(matched_sellers_vs_items)].copy()
     deals_t["won_dt"] = pd.to_datetime(deals_t["won_date"], errors="coerce", format="mixed")
     # first_contact_date 位于 leads 表（deals 表无此字段）：经 mql_id 关联补齐
-    contact_map = pd.to_datetime(
-        mql.set_index("mql_id")["first_contact_date"], errors="coerce", format="mixed"
-    )
+    contact_map = pd.to_datetime(mql.set_index("mql_id")["first_contact_date"], errors="coerce", format="mixed")
     deals_t["contact_dt"] = deals_t["mql_id"].map(contact_map)
     g = items2.groupby("seller_id")
     first_sale = pd.to_datetime(g["order_purchase_timestamp"].min(), errors="coerce", format="mixed")
@@ -707,8 +770,7 @@ def join_validation(mql: pd.DataFrame, deals: pd.DataFrame, report: dict) -> dic
     deals_t["first_sale_purchase"] = deals_t["seller_id"].map(first_sale)
     deals_t["first_ship_limit"] = deals_t["seller_id"].map(first_ship)
     deals_t["last_sale_purchase"] = deals_t["seller_id"].map(
-        pd.to_datetime(items2.groupby("seller_id")["order_purchase_timestamp"].max(),
-                       errors="coerce", format="mixed")
+        pd.to_datetime(items2.groupby("seller_id")["order_purchase_timestamp"].max(), errors="coerce", format="mixed")
     )
     matched_deals_total = int(len(deals_t))
     deals_t = deals_t.dropna(subset=["won_dt", "first_sale_purchase"])
@@ -732,7 +794,6 @@ def join_validation(mql: pd.DataFrame, deals: pd.DataFrame, report: dict) -> dic
     single_cal_day = int((first_day == last_day).sum())
     floor0_multi_day = int(((win_floor_days == 0) & (first_day != last_day)).sum())
     floor0_nonzero_sec = int(((win_floor_days == 0) & (win_seconds > 0)).sum())
-    obs_window = win_floor_days
 
     # 快照截断：全部 842 条成交中 won_date 晚于 orders 快照最后购买时刻的数量（不做成因解释）
     won_dt_all = pd.to_datetime(deals["won_date"], errors="coerce", format="mixed")
@@ -779,7 +840,7 @@ def join_validation(mql: pd.DataFrame, deals: pd.DataFrame, report: dict) -> dic
             "floor_days_median": float(win_floor_days.median()) if len(win_floor_days) else None,
             "floor_days_max": int(win_floor_days.max()) if len(win_floor_days) else None,
             "note": "floor_days==0 仅表示窗口不足一个完整24小时（84 家），"
-                    "与『仅一个自然日有单』（83 家）或『时差为 0』（82 家）是不同口径，不互相替代。",
+            "与『仅一个自然日有单』（83 家）或『时差为 0』（82 家）是不同口径，不互相替代。",
         },
         "deals_won_after_orders_snapshot_end_all_denominator_842": won_after_snapshot_end,
         "dataset_orders_purchase_max": dataset_max_purchase.isoformat(),
@@ -795,9 +856,7 @@ def join_validation(mql: pd.DataFrame, deals: pd.DataFrame, report: dict) -> dic
             f"{mql_match['denominators']['deals_distinct_mql_id']}）"
         )
     if mql_match["denominators"]["deals_rows_with_empty_mql_id"]:
-        anomalies.append(
-            f"{mql_match['denominators']['deals_rows_with_empty_mql_id']} 条成交记录 mql_id 为空"
-        )
+        anomalies.append(f"{mql_match['denominators']['deals_rows_with_empty_mql_id']} 条成交记录 mql_id 为空")
     if seller_cov["A_to_B_deal_sellers_in_sellers_table"]["unmatched"]:
         anomalies.append(
             f"{seller_cov['A_to_B_deal_sellers_in_sellers_table']['unmatched']} 个成交 distinct 商家不在 sellers 表"
@@ -807,9 +866,7 @@ def join_validation(mql: pd.DataFrame, deals: pd.DataFrame, report: dict) -> dic
             f"{seller_cov['A_to_C_deal_sellers_with_order_items']['unmatched']} 个成交 distinct 商家在数据窗口内无 order_items 记录"
         )
     if time_res["won_after_first_sale_anomaly"]:
-        anomalies.append(
-            f"{time_res['won_after_first_sale_anomaly']} 个商家 won_date 晚于其首次可观察销售"
-        )
+        anomalies.append(f"{time_res['won_after_first_sale_anomaly']} 个商家 won_date 晚于其首次可观察销售")
     if time_res["contact_to_won_days"]["negative_violations"]:
         anomalies.append(
             f"{time_res['contact_to_won_days']['negative_violations']} 条成交 won_date 早于 first_contact_date"
@@ -822,18 +879,28 @@ def join_validation(mql: pd.DataFrame, deals: pd.DataFrame, report: dict) -> dic
         "time_consistency": time_res,
         "anomalies": anomalies,
         "input_files_read_only": {
-            "sellers": {"bytes": SELLERS_FILE.stat().st_size, "sha256": sha256_of(SELLERS_FILE),
-                        "rows_excluding_header": int(len(sellers))},
-            "order_items": {"bytes": ORDER_ITEMS_FILE.stat().st_size, "sha256": sha256_of(ORDER_ITEMS_FILE),
-                            "rows_excluding_header": int(len(items))},
-            "orders": {"bytes": ORDERS_FILE.stat().st_size, "sha256": sha256_of(ORDERS_FILE),
-                       "rows_excluding_header": int(len(orders))},
+            "sellers": {
+                "bytes": SELLERS_FILE.stat().st_size,
+                "sha256": sha256_of(SELLERS_FILE),
+                "rows_excluding_header": int(len(sellers)),
+            },
+            "order_items": {
+                "bytes": ORDER_ITEMS_FILE.stat().st_size,
+                "sha256": sha256_of(ORDER_ITEMS_FILE),
+                "rows_excluding_header": int(len(items)),
+            },
+            "orders": {
+                "bytes": ORDERS_FILE.stat().st_size,
+                "sha256": sha256_of(ORDERS_FILE),
+                "rows_excluding_header": int(len(orders)),
+            },
         },
     }
     # 顺带记录关联基线 CSV 的整体时间范围（供观察窗口背景）
     ts_all = pd.to_datetime(orders["order_purchase_timestamp"], errors="coerce", format="mixed")
     joins_out["baseline_orders_purchase_range"] = {
-        "min": ts_all.min().isoformat(), "max": ts_all.max().isoformat(),
+        "min": ts_all.min().isoformat(),
+        "max": ts_all.max().isoformat(),
     }
     return joins_out
 
@@ -902,8 +969,7 @@ def collect_all(force: bool) -> dict:
     if not targets_ok:
         source["status"] = "blocked"
         source["blocked_reason"] = (
-            "官方匿名下载端点与 kagglehub 匿名路径均未取得目标 CSV；错误证据见 metadata/。"
-            "未使用镜像或合成替代。"
+            "官方匿名下载端点与 kagglehub 匿名路径均未取得目标 CSV；错误证据见 metadata/。未使用镜像或合成替代。"
         )
     else:
         source["status"] = "ok"
@@ -920,8 +986,9 @@ def file_inventory() -> list[dict]:
                         "path": str(p.relative_to(REPO_ROOT)),
                         "bytes": p.stat().st_size,
                         "sha256": sha256_of(p),
-                        "mtime": datetime.fromtimestamp(p.stat().st_mtime, timezone(timedelta(hours=8)))
-                        .isoformat(timespec="seconds"),
+                        "mtime": datetime.fromtimestamp(p.stat().st_mtime, timezone(timedelta(hours=8))).isoformat(
+                            timespec="seconds"
+                        ),
                     }
                 )
     return inv
@@ -990,13 +1057,19 @@ def main() -> int:
     sc = report["joins"]["seller_coverage"]
     mm = report["joins"]["mql_deal_match"]
     tc = report["joins"]["time_consistency"]
-    log(f"MQL rows={mql_report['record_count_excluding_header']} deals rows={deals_report['record_count_excluding_header']}")
+    log(
+        f"MQL rows={mql_report['record_count_excluding_header']} deals rows={deals_report['record_count_excluding_header']}"
+    )
     log(f"mql match: deals {mm['deals_mql_matched_to_leads']}/{mm['denominators']['deals_distinct_mql_id']}")
-    log(f"成交distinct商家={sc['A_closed_deal_sellers_distinct']} vs sellers表 matched={sc['A_to_B_deal_sellers_in_sellers_table']['matched']} "
+    log(
+        f"成交distinct商家={sc['A_closed_deal_sellers_distinct']} vs sellers表 matched={sc['A_to_B_deal_sellers_in_sellers_table']['matched']} "
         f"vs items matched={sc['A_to_C_deal_sellers_with_order_items']['matched']} "
-        f"反向覆盖 B_to_A={sc['B_to_A_sellers_dataset_hit_by_deals_marketing_coverage']['matched_pct_of_B']}%")
-    log(f"关联订单 distinct={report['joins']['linked_order_scale']['linked_distinct_orders']} "
-        f"items_rows={report['joins']['linked_order_scale']['linked_order_items_rows']}")
+        f"反向覆盖 B_to_A={sc['B_to_A_sellers_dataset_hit_by_deals_marketing_coverage']['matched_pct_of_B']}%"
+    )
+    log(
+        f"关联订单 distinct={report['joins']['linked_order_scale']['linked_distinct_orders']} "
+        f"items_rows={report['joins']['linked_order_scale']['linked_order_items_rows']}"
+    )
     log(f"won先于首销={tc['won_before_or_equal_first_sale']} 晚于首销(异常)={tc['won_after_first_sale_anomaly']}")
     log(f"report -> {args.json_out}")
     return exit_code

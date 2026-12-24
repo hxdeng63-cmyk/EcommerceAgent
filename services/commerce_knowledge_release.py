@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """commerce_m5 知识 KB 发布器（M5-01 所有权；独立 manifest/current/gate/journal，不复用 M4 路径写入）。
 
 远端 = RAGFlow 专用 dataset（唯一名 commerce_m5_knowledge_v1，每条目一 doc 一 chunk）；
@@ -12,6 +11,7 @@
 - 旧 KB/M4 dataset 零写触碰：只创建/写本批专用 dataset；发布前后取 dataset 公开清单比对基线。
 - 凭据只在内存从既有 env 读取；错误只留安全类型/状态/脱敏路径。
 """
+
 from __future__ import annotations
 
 import json
@@ -48,8 +48,10 @@ class KnowledgeReleaseError(Exception):
 
 # ---------- 小工具（本前缀私有实现；零字节改动既有模块） ----------
 
+
 def sha256_text(t: str) -> str:
     import hashlib
+
     return hashlib.sha256(t.encode("utf-8")).hexdigest()
 
 
@@ -73,11 +75,14 @@ def read_json(path: Path):
 
 # ---------- chunk 头行（唯一确证判据的载体） ----------
 
+
 def format_chunk_content(entry: dict) -> str:
     """manifest entry → chunk 全文（头行 + 正文）。正文由 entry.body_lines 确定性渲染。"""
     body = "\n".join(entry["body_lines"])
-    header = (f"{HEADER_TAG} entry_id={entry['entry_id']} | ktype={entry['ktype']}"
-              f" | kb_version={KB_VERSION} | content_sha256={entry['content_sha256']}")
+    header = (
+        f"{HEADER_TAG} entry_id={entry['entry_id']} | ktype={entry['ktype']}"
+        f" | kb_version={KB_VERSION} | content_sha256={entry['content_sha256']}"
+    )
     return header + "\n" + body
 
 
@@ -87,7 +92,7 @@ def parse_chunk_header(content: str) -> dict | None:
     if not first.startswith(HEADER_TAG):
         return None
     out = {}
-    for part in first[len(HEADER_TAG):].split("|"):
+    for part in first[len(HEADER_TAG) :].split("|"):
         if "=" not in part:
             return None
         k, v = part.strip().split("=", 1)
@@ -106,17 +111,20 @@ def classify_chunks(chunks: list, entry: dict) -> tuple[list, list]:
         cid = getattr(ch, "id", None) if not isinstance(ch, dict) else ch.get("id")
         head = parse_chunk_header(content or "")
         body = (content or "").split("\n", 1)[1] if "\n" in (content or "") else ""
-        ok = (head is not None
-              and head["entry_id"] == entry["entry_id"]
-              and head["ktype"] == entry["ktype"]
-              and head["kb_version"] == KB_VERSION
-              and head["content_sha256"] == entry["content_sha256"]
-              and sha256_text(body) == entry["content_sha256"])
+        ok = (
+            head is not None
+            and head["entry_id"] == entry["entry_id"]
+            and head["ktype"] == entry["ktype"]
+            and head["kb_version"] == KB_VERSION
+            and head["content_sha256"] == entry["content_sha256"]
+            and sha256_text(body) == entry["content_sha256"]
+        )
         (good if ok else stray).append({"id": cid, "content": content})
     return good, stray
 
 
 # ---------- 有界 RAGFlow 只读客户端（复用已验证实例级 transport） ----------
+
 
 def _load_env_creds():
     key, url = None, None
@@ -136,14 +144,15 @@ def _load_env_creds():
 
 
 def make_client():
-    from m4_ragflow_transport import make_bounded_ragflow, TransportPolicy
+    from m4_ragflow_transport import TransportPolicy, make_bounded_ragflow
+
     key, url = _load_env_creds()
-    pol = TransportPolicy(connect_timeout_s=5.0, read_timeout_s=30.0,
-                           get_max_attempts=3, get_total_budget_s=45.0)
+    pol = TransportPolicy(connect_timeout_s=5.0, read_timeout_s=30.0, get_max_attempts=3, get_total_budget_s=45.0)
     return make_bounded_ragflow(api_key=key, base_url=url, policy=pol)
 
 
 # ---------- 只读 GET 面 ----------
+
 
 def list_datasets_public(rf) -> list[dict]:
     res = rf.get("/datasets", params={"page": 1, "page_size": 100})
@@ -153,8 +162,14 @@ def list_datasets_public(rf) -> list[dict]:
     data = body.get("data") or []
     out = []
     for d in data:
-        out.append({"id": d.get("id"), "name": d.get("name"),
-                     "document_count": d.get("document_count"), "chunk_count": d.get("chunk_count")})
+        out.append(
+            {
+                "id": d.get("id"),
+                "name": d.get("name"),
+                "document_count": d.get("document_count"),
+                "chunk_count": d.get("chunk_count"),
+            }
+        )
     if len(data) >= 100:  # 单页上限：如实标 partial（本批对象远小于 100）
         raise KnowledgeReleaseError("DATASET_LIST_PARTIAL", ">=100 datasets，需分页扩展后再发布")
     return out
@@ -174,8 +189,7 @@ def list_documents(rf, dataset_id: str) -> list[dict]:
 
 
 def list_chunks(rf, dataset_id: str, doc_id: str) -> list[dict]:
-    res = rf.get(f"/datasets/{dataset_id}/documents/{doc_id}/chunks",
-                  params={"page": 1, "page_size": 50})
+    res = rf.get(f"/datasets/{dataset_id}/documents/{doc_id}/chunks", params={"page": 1, "page_size": 50})
     body = res.json()
     if body.get("code") != 0:
         raise KnowledgeReleaseError("CHUNK_LIST_FAILED", f"code={body.get('code')}")
@@ -189,6 +203,7 @@ def list_chunks(rf, dataset_id: str, doc_id: str) -> list[dict]:
 
 # ---------- ensure（create-or-lookup，未知 outcome 只读回读） ----------
 
+
 def ensure_dataset(rf, name: str) -> str:
     """唯一名确证 dataset id；不存在则创建；创建结果未知 → 回读唯一确证或 fail-closed。
 
@@ -201,8 +216,7 @@ def ensure_dataset(rf, name: str) -> str:
     if len(hits) > 1:
         raise KnowledgeReleaseError("DATASET_NAME_DUP", f"{len(hits)} 同名 dataset")
     try:
-        res = rf.post("/datasets", json={"name": name, "parse_type": 1,
-                                          "parser_id": "naive", "permission": "me"})
+        res = rf.post("/datasets", json={"name": name, "parse_type": 1, "parser_id": "naive", "permission": "me"})
         body = res.json() if hasattr(res, "json") else {}
     except Exception as e:  # TransportUnknownOutcome/TransportError → 只读回读
         code = getattr(e, "code", type(e).__name__)
@@ -211,8 +225,8 @@ def ensure_dataset(rf, name: str) -> str:
         if len(hits2) == 1:
             return hits2[0]["id"]  # 唯一确证：服务端已提交
         raise KnowledgeReleaseError(
-            "DATASET_CREATE_UNKNOWN",
-            f"{code} 且回读 hits={len(hits2)}——fail-closed 不盲重发") from None
+            "DATASET_CREATE_UNKNOWN", f"{code} 且回读 hits={len(hits2)}——fail-closed 不盲重发"
+        ) from None
     if body.get("code") != 0:
         raise KnowledgeReleaseError("DATASET_CREATE_FAILED", f"code={body.get('code')}")
     ds_id = (body.get("data") or {}).get("id")
@@ -236,8 +250,7 @@ def ensure_doc(rf, dataset_id: str, doc_name: str, blob: bytes, stats: dict) -> 
     if len(hits) > 1:
         raise KnowledgeReleaseError("DOC_NAME_DUP", f"{len(hits)} 同名 doc: {doc_name[:24]}…")
     try:
-        res = rf.post(f"/datasets/{dataset_id}/documents", json=None,
-                       files=[("file", (doc_name, blob))])
+        res = rf.post(f"/datasets/{dataset_id}/documents", json=None, files=[("file", (doc_name, blob))])
         body = res.json() if hasattr(res, "json") else {}
     except Exception as e:
         code = getattr(e, "code", type(e).__name__)
@@ -247,11 +260,10 @@ def ensure_doc(rf, dataset_id: str, doc_name: str, blob: bytes, stats: dict) -> 
             stats["committed_unconfirmed_resolved"] += 1
             return hits2[0]["id"]
         raise KnowledgeReleaseError(
-            "DOC_CREATE_UNKNOWN",
-            f"{code} 且回读 hits={len(hits2)}——fail-closed 不盲重发") from None
+            "DOC_CREATE_UNKNOWN", f"{code} 且回读 hits={len(hits2)}——fail-closed 不盲重发"
+        ) from None
     if body.get("code") != 0:
-        raise KnowledgeReleaseError("DOC_CREATE_FAILED",
-                                     f"code={body.get('code')} doc={doc_name[:24]}…")
+        raise KnowledgeReleaseError("DOC_CREATE_FAILED", f"code={body.get('code')} doc={doc_name[:24]}…")
     payload = body.get("data")
     doc_list = payload if isinstance(payload, list) else (payload or {}).get("list") or []
     doc_id = doc_list[0].get("id") if doc_list else None
@@ -269,8 +281,7 @@ def ensure_chunk(rf, dataset_id: str, doc_id: str, entry: dict, stats: dict) -> 
         ids = [s["id"] for s in stray if s["id"]]
         try:
             # 服务端契约：DELETE body 为 {"chunk_ids":[…]}（SDK delete_chunks 同形；裸列表会静默不删）
-            rf.delete(f"/datasets/{dataset_id}/documents/{doc_id}/chunks",
-                       {"chunk_ids": ids, "delete_all": False})
+            rf.delete(f"/datasets/{dataset_id}/documents/{doc_id}/chunks", {"chunk_ids": ids, "delete_all": False})
         except Exception as e:
             code = getattr(e, "code", type(e).__name__)
             chunks2 = list_chunks(rf, dataset_id, doc_id)
@@ -278,8 +289,7 @@ def ensure_chunk(rf, dataset_id: str, doc_id: str, entry: dict, stats: dict) -> 
             if not stray2:
                 good, stray = good2, stray2  # 删除已生效（含未知 outcome 后确证）
             else:
-                raise KnowledgeReleaseError(
-                    "STRAY_DELETE_UNKNOWN", f"{code} 且回读 stray={len(stray2)}") from None
+                raise KnowledgeReleaseError("STRAY_DELETE_UNKNOWN", f"{code} 且回读 stray={len(stray2)}") from None
         else:
             chunks3 = list_chunks(rf, dataset_id, doc_id)
             good, stray = classify_chunks(chunks3, entry)
@@ -288,13 +298,14 @@ def ensure_chunk(rf, dataset_id: str, doc_id: str, entry: dict, stats: dict) -> 
         return good[0]["id"]  # 幂等复用
     if good or stray:
         raise KnowledgeReleaseError(
-            "CHUNK_RECONCILE_FAILED",
-            f"entry={entry['entry_id']} good={len(good)} stray={len(stray)}")
+            "CHUNK_RECONCILE_FAILED", f"entry={entry['entry_id']} good={len(good)} stray={len(stray)}"
+        )
     content = format_chunk_content(entry)
     try:
-        res = rf.post(f"/datasets/{dataset_id}/documents/{doc_id}/chunks",
-                       json={"content": content, "important_keywords": ["commerce_m5_kb",
-                                                                         entry["ktype"]]})
+        res = rf.post(
+            f"/datasets/{dataset_id}/documents/{doc_id}/chunks",
+            json={"content": content, "important_keywords": ["commerce_m5_kb", entry["ktype"]]},
+        )
         body = res.json() if hasattr(res, "json") else {}
     except Exception as e:
         code = getattr(e, "code", type(e).__name__)
@@ -304,21 +315,20 @@ def ensure_chunk(rf, dataset_id: str, doc_id: str, entry: dict, stats: dict) -> 
             stats["committed_unconfirmed_resolved"] += 1
             return good2[0]["id"]  # 提交态未知但回读唯一确证
         raise KnowledgeReleaseError(
-            "CHUNK_ADD_UNKNOWN_OUTCOME",
-            f"{code} 且回读 good={len(good2)} stray={stray2}——fail-closed 不盲重发") from None
+            "CHUNK_ADD_UNKNOWN_OUTCOME", f"{code} 且回读 good={len(good2)} stray={stray2}——fail-closed 不盲重发"
+        ) from None
     if body.get("code") != 0:
-        raise KnowledgeReleaseError("CHUNK_ADD_FAILED",
-                                     f"code={body.get('code')} entry={entry['entry_id']}")
+        raise KnowledgeReleaseError("CHUNK_ADD_FAILED", f"code={body.get('code')} entry={entry['entry_id']}")
     stats["chunks_added"] += 1
     chunks4 = list_chunks(rf, dataset_id, doc_id)
     good4, stray4 = classify_chunks(chunks4, entry)
     if len(good4) == 1 and not stray4:
         return good4[0]["id"]
-    raise KnowledgeReleaseError("CHUNK_ADD_READBACK_MISMATCH",
-                                 f"good={len(good4)} stray={len(stray4)}")
+    raise KnowledgeReleaseError("CHUNK_ADD_READBACK_MISMATCH", f"good={len(good4)} stray={len(stray4)}")
 
 
 # ---------- 状态读/写 ----------
+
 
 def read_gate() -> dict | None:
     return read_json(GATE_PATH) if GATE_PATH.exists() else None
@@ -336,19 +346,23 @@ def load_manifest() -> dict:
 
 def manifest_file_sha256() -> str:
     import hashlib
+
     return hashlib.sha256(MANIFEST_PATH.read_bytes()).hexdigest()
 
 
 def _capture_dataset_baseline(rf, tag: str) -> None:
     sets = list_datasets_public(rf)
-    atomic_write_json(PRE_PUBLISH_BASELINE if tag == "pre" else
-                       RELEASE_DIR / "post_publish_datasets.json",
-                       {"tag": tag, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                        "capture_semantics":
-                            "本次调用（publish/rebind/repair）前采样；非首次发布前基线。"
-                            "首次发布前基线=Temp/m5_knowledge_live_inventory/live_inventory.json"
-                            "（turn21 只读清单，5 旧 dataset）；v1 首发布采样字节见归档 archive_v1。",
-                        "datasets": sets})
+    atomic_write_json(
+        PRE_PUBLISH_BASELINE if tag == "pre" else RELEASE_DIR / "post_publish_datasets.json",
+        {
+            "tag": tag,
+            "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "capture_semantics": "本次调用（publish/rebind/repair）前采样；非首次发布前基线。"
+            "首次发布前基线=Temp/m5_knowledge_live_inventory/live_inventory.json"
+            "（turn21 只读清单，5 旧 dataset）；v1 首发布采样字节见归档 archive_v1。",
+            "datasets": sets,
+        },
+    )
 
 
 def assert_old_kbs_unchanged(baseline: dict, live: list[dict]) -> None:
@@ -358,18 +372,25 @@ def assert_old_kbs_unchanged(baseline: dict, live: list[dict]) -> None:
         if d["id"] == M4_DATASET_ID or d["name"] == DATASET_NAME:
             continue  # M4 计数也核对；本批 dataset 排除
         live_d = by_id.get(d["id"])
-        if not live_d or live_d["name"] != d["name"] \
-                or live_d["document_count"] != d["document_count"] \
-                or live_d["chunk_count"] != d["chunk_count"]:
+        if (
+            not live_d
+            or live_d["name"] != d["name"]
+            or live_d["document_count"] != d["document_count"]
+            or live_d["chunk_count"] != d["chunk_count"]
+        ):
             raise KnowledgeReleaseError("OLD_KB_DRIFT", f"id={d['id'][:8]}…")
     m4_live = by_id.get(M4_DATASET_ID)
     m4_base = next((x for x in baseline["datasets"] if x["id"] == M4_DATASET_ID), None)
-    if m4_base and (not m4_live or m4_live["document_count"] != m4_base["document_count"]
-                     or m4_live["chunk_count"] != m4_base["chunk_count"]):
+    if m4_base and (
+        not m4_live
+        or m4_live["document_count"] != m4_base["document_count"]
+        or m4_live["chunk_count"] != m4_base["chunk_count"]
+    ):
         raise KnowledgeReleaseError("M4_DATASET_DRIFT", "800/800 基线漂移")
 
 
 # ---------- 发布主流程 ----------
+
 
 def publish(rf=None, *, allow_create: bool = True, force_new_seq: bool = False) -> dict:
     """staged manifest → 专用 dataset 全量条目 ensure → 原子激活 current/gate/journal。
@@ -385,19 +406,34 @@ def publish(rf=None, *, allow_create: bool = True, force_new_seq: bool = False) 
     assert_old_kbs_unchanged(baseline, baseline["datasets"])  # 发布前基线自检
 
     cur = read_current()
-    binding_content = sha256_text(json.dumps(
-        [{"eid": e["entry_id"], "csha": e["content_sha256"]} for e in entries],
-        ensure_ascii=False, sort_keys=True))
-    if not force_new_seq and cur and cur.get("state") == "released" \
-            and cur.get("gate") == "open" \
-            and cur.get("content_binding_sha256") == binding_content \
-            and cur.get("manifest_sha256") == m_sha:
+    binding_content = sha256_text(
+        json.dumps(
+            [{"eid": e["entry_id"], "csha": e["content_sha256"]} for e in entries], ensure_ascii=False, sort_keys=True
+        )
+    )
+    if (
+        not force_new_seq
+        and cur
+        and cur.get("state") == "released"
+        and cur.get("gate") == "open"
+        and cur.get("content_binding_sha256") == binding_content
+        and cur.get("manifest_sha256") == m_sha
+    ):
         _capture_dataset_baseline(rf, "post")
-        return {"status": "already_current", "release_seq": cur["release_seq"],
-                 "kb_version": cur["kb_version"], "remote_mutations": 0}
+        return {
+            "status": "already_current",
+            "release_seq": cur["release_seq"],
+            "kb_version": cur["kb_version"],
+            "remote_mutations": 0,
+        }
 
-    stats = {"chunks_added": 0, "stray_deleted": 0, "committed_unconfirmed_resolved": 0,
-              "docs_created": 0, "dataset_created": 0}
+    stats = {
+        "chunks_added": 0,
+        "stray_deleted": 0,
+        "committed_unconfirmed_resolved": 0,
+        "docs_created": 0,
+        "dataset_created": 0,
+    }
     dataset_id = ensure_dataset(rf, DATASET_NAME)
     pre_ids = {d["id"] for d in baseline["datasets"]}
     if dataset_id not in pre_ids:
@@ -410,40 +446,70 @@ def publish(rf=None, *, allow_create: bool = True, force_new_seq: bool = False) 
         blob = format_chunk_content(entry).encode("utf-8")
         doc_id = ensure_doc(rf, dataset_id, doc_name, blob, stats)
         chunk_id = ensure_chunk(rf, dataset_id, doc_id, entry, stats)
-        bindings[entry["entry_id"]] = {"doc_id": doc_id, "doc_name": doc_name,
-                                        "chunk_id": chunk_id,
-                                        "content_sha256": entry["content_sha256"],
-                                        "ktype": entry["ktype"]}
+        bindings[entry["entry_id"]] = {
+            "doc_id": doc_id,
+            "doc_name": doc_name,
+            "chunk_id": chunk_id,
+            "content_sha256": entry["content_sha256"],
+            "ktype": entry["ktype"],
+        }
     stats["docs_created"] = sum(1 for b in bindings.values() if b["doc_id"] not in docs_before)
     # 激活（原子：current 最后写；gate 先 closed 再 open 由同一 current 原子提交承载）
     prev_seq = (cur or {}).get("release_seq", 0)
     seq = prev_seq + 1
     now_utc = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    pointer = {"pointer_version": POINTER_VERSION, "release_seq": seq, "kind": "commerce_m5_knowledge",
-                "kb_version": KB_VERSION, "manifest_version": manifest["manifest_version"],
-                "manifest_sha256": m_sha, "dataset_id": dataset_id, "dataset_name": DATASET_NAME,
-                "content_binding_sha256": binding_content,
-                "entry_count": len(entries),
-                "bindings": bindings,
-                "data_version": manifest.get("data_version"),
-                "state": "released", "gate": "open",
-                "published_at": now_utc, "journal": "journal.jsonl",
-                "mechanism_drill": False}
+    pointer = {
+        "pointer_version": POINTER_VERSION,
+        "release_seq": seq,
+        "kind": "commerce_m5_knowledge",
+        "kb_version": KB_VERSION,
+        "manifest_version": manifest["manifest_version"],
+        "manifest_sha256": m_sha,
+        "dataset_id": dataset_id,
+        "dataset_name": DATASET_NAME,
+        "content_binding_sha256": binding_content,
+        "entry_count": len(entries),
+        "bindings": bindings,
+        "data_version": manifest.get("data_version"),
+        "state": "released",
+        "gate": "open",
+        "published_at": now_utc,
+        "journal": "journal.jsonl",
+        "mechanism_drill": False,
+    }
     atomic_write_json(CURRENT_PATH, pointer)
-    gate = {"gate_version": "commerce-m5-kb-gate-v1", "state": "open", "release_seq": seq,
-             "reason": "publish", "at": now_utc}
+    gate = {
+        "gate_version": "commerce-m5-kb-gate-v1",
+        "state": "open",
+        "release_seq": seq,
+        "reason": "publish",
+        "at": now_utc,
+    }
     atomic_write_json(GATE_PATH, gate)
-    append_journal({"seq": seq, "action": ("republish_rebind" if not stats["chunks_added"]
-                     and not stats["dataset_created"] else "publish"),
-                     "at": now_utc, "kb_version": KB_VERSION, "manifest_sha256": m_sha,
-                     "content_binding_sha256": binding_content, "dataset_id": dataset_id,
-                     "stats": stats})
+    append_journal(
+        {
+            "seq": seq,
+            "action": ("republish_rebind" if not stats["chunks_added"] and not stats["dataset_created"] else "publish"),
+            "at": now_utc,
+            "kb_version": KB_VERSION,
+            "manifest_sha256": m_sha,
+            "content_binding_sha256": binding_content,
+            "dataset_id": dataset_id,
+            "stats": stats,
+        }
+    )
     _capture_dataset_baseline(rf, "post")
     post = read_json(RELEASE_DIR / "post_publish_datasets.json")
     assert_old_kbs_unchanged(baseline, post["datasets"])
-    return {"status": "published", "release_seq": seq, "kb_version": KB_VERSION,
-             "dataset_id": dataset_id, "stats": stats, "entry_count": len(entries),
-             "content_binding_sha256": binding_content}
+    return {
+        "status": "published",
+        "release_seq": seq,
+        "kb_version": KB_VERSION,
+        "dataset_id": dataset_id,
+        "stats": stats,
+        "entry_count": len(entries),
+        "content_binding_sha256": binding_content,
+    }
 
 
 def rollback_drill(rf=None) -> dict:
@@ -453,41 +519,71 @@ def rollback_drill(rf=None) -> dict:
         raise KnowledgeReleaseError("NOTHING_TO_ROLLBACK", "无 released current")
     prev_seq = cur["release_seq"]
     target_seq = prev_seq - 1
-    journal = [json.loads(x) for x in
-                JOURNAL_PATH.read_text(encoding="utf-8").splitlines() if x.strip()]
-    prior = next((j for j in journal if j.get("seq") == target_seq
-                   and j.get("content_binding_sha256")), None)
+    journal = [json.loads(x) for x in JOURNAL_PATH.read_text(encoding="utf-8").splitlines() if x.strip()]
+    prior = next((j for j in journal if j.get("seq") == target_seq and j.get("content_binding_sha256")), None)
     if not prior:
         raise KnowledgeReleaseError("NO_PRIOR_BINDING", f"journal 无 seq={target_seq}")
     if prior["content_binding_sha256"] != cur.get("content_binding_sha256"):
         # 绑定（doc/chunk 映射）随 current 保存；仅同内容回指可保证映射有效——异内容回退需重新 publish
-        raise KnowledgeReleaseError("ROLLBACK_REQUIRES_SAME_CONTENT",
-                                     "安全回退仅支持同内容 binding 回指；异内容请重新 publish")
+        raise KnowledgeReleaseError(
+            "ROLLBACK_REQUIRES_SAME_CONTENT", "安全回退仅支持同内容 binding 回指；异内容请重新 publish"
+        )
     seq = prev_seq + 1
     now_utc = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     pointer = dict(cur)
-    pointer.update({"release_seq": seq, "content_binding_sha256": prior["content_binding_sha256"],
-                     "manifest_sha256": prior["manifest_sha256"],
-                     "kb_version": prior["kb_version"],
-                     "state": "released", "gate": "open", "published_at": now_utc,
-                     "mechanism_drill": True, "drill_note":
-                     "机制演练：binding=已核历史内容回指；非新增业务数据；远端零变更"})
+    pointer.update(
+        {
+            "release_seq": seq,
+            "content_binding_sha256": prior["content_binding_sha256"],
+            "manifest_sha256": prior["manifest_sha256"],
+            "kb_version": prior["kb_version"],
+            "state": "released",
+            "gate": "open",
+            "published_at": now_utc,
+            "mechanism_drill": True,
+            "drill_note": "机制演练：binding=已核历史内容回指；非新增业务数据；远端零变更",
+        }
+    )
     atomic_write_json(CURRENT_PATH, pointer)
-    atomic_write_json(GATE_PATH, {"gate_version": "commerce-m5-kb-gate-v1", "state": "open",
-                                    "release_seq": seq, "reason": "rollback_drill", "at": now_utc})
-    append_journal({"seq": seq, "action": "rollback_drill", "at": now_utc,
-                     "kb_version": prior["kb_version"],
-                     "manifest_sha256": prior["manifest_sha256"],
-                     "content_binding_sha256": prior["content_binding_sha256"],
-                     "dataset_id": cur["dataset_id"], "stats": {"remote_mutations": 0}})
-    return {"status": "rollback_drill_done", "release_seq": seq,
-             "bound_to_content_seq": target_seq, "remote_mutations": 0}
+    atomic_write_json(
+        GATE_PATH,
+        {
+            "gate_version": "commerce-m5-kb-gate-v1",
+            "state": "open",
+            "release_seq": seq,
+            "reason": "rollback_drill",
+            "at": now_utc,
+        },
+    )
+    append_journal(
+        {
+            "seq": seq,
+            "action": "rollback_drill",
+            "at": now_utc,
+            "kb_version": prior["kb_version"],
+            "manifest_sha256": prior["manifest_sha256"],
+            "content_binding_sha256": prior["content_binding_sha256"],
+            "dataset_id": cur["dataset_id"],
+            "stats": {"remote_mutations": 0},
+        }
+    )
+    return {
+        "status": "rollback_drill_done",
+        "release_seq": seq,
+        "bound_to_content_seq": target_seq,
+        "remote_mutations": 0,
+    }
 
 
 def status() -> dict:
     cur, gate = read_current(), read_gate()
     m = load_manifest() if MANIFEST_PATH.exists() else None
-    return {"current": cur, "gate": gate,
-             "manifest": {"kb_version": (m or {}).get("kb_version"),
-                           "entry_count": len((m or {}).get("entries", [])),
-                           "manifest_sha256": manifest_file_sha256() if m else None}}
+    return {
+        "current": cur,
+        "gate": gate,
+        "manifest": {
+            "kb_version": (m or {}).get("kb_version"),
+            "entry_count": len((m or {}).get("entries", [])),
+            "manifest_sha256": manifest_file_sha256() if m else None,
+        },
+    }

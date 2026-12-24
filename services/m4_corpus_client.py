@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M4-03 新增 v2 语料客户端（root 显式授权的版本化新增；不改 02 已批 m4_doris_client.py）。
 
 与 services/m4_doris_client.py 的关系：
@@ -10,9 +9,9 @@
   M4 corpus 发布态前后快照（经 services/m4_release.py，读者协议 fail-closed）。
 - 不使用 admin/旧 D7 fallback；凭据仅经 read_app_config 进程内读取，零打印零 argv。
 """
+
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import sys
@@ -22,12 +21,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "services"))
 
-from doris_client import ClientRefused, VersionDrift, assert_queryable, snapshot_versions  # noqa: E402,F401
-from sql_guard import validate_sql  # noqa: E402
 import m4_release  # noqa: E402
-
-from m4_doris_client import (BASE_CONTRACT, M4_CONTRACT, M4_VIEWS as M4_VIEWS_V1,  # noqa: E402
-                             _sha_file, read_app_config, render_template)
+from doris_client import ClientRefused, VersionDrift, assert_queryable, snapshot_versions  # noqa: E402,F401
+from m4_doris_client import BASE_CONTRACT, M4_CONTRACT, _sha_file, read_app_config  # noqa: E402
+from m4_doris_client import M4_VIEWS as M4_VIEWS_V1  # noqa: E402
+from sql_guard import validate_sql  # noqa: E402
 
 APP_DB = "commerce_dw"
 M4_DIR_V2 = REPO / "knowledge/generated/m4/v2"
@@ -69,15 +67,16 @@ def load_m4_registries_v2(registry_dir: Path | None = None) -> dict:
         raise ClientRefused("M4_REGISTRY_CORRUPT", type(e).__name__) from None
     snap = assert_queryable()
     if sch.get("data_version") != snap.active_data_version:
-        raise ClientRefused("M4_SCHEMA_VERSION_MISMATCH",
-                            f"registry={sch.get('data_version')} pointer={snap.active_data_version}")
+        raise ClientRefused(
+            "M4_SCHEMA_VERSION_MISMATCH", f"registry={sch.get('data_version')} pointer={snap.active_data_version}"
+        )
     if sch.get("captured_physical_db") != snap.physical_db:
-        raise ClientRefused("M4_SCHEMA_DB_MISMATCH",
-                            f"registry={sch.get('captured_physical_db')} pointer={snap.physical_db}")
+        raise ClientRefused(
+            "M4_SCHEMA_DB_MISMATCH", f"registry={sch.get('captured_physical_db')} pointer={snap.physical_db}"
+        )
     reg_views = {e["view"] for e in sch.get("entries", []) if e.get("kind") == "view"}
     if reg_views != set(M4_VIEWS_V2):
-        raise ClientRefused("M4_VIEWSET_MISMATCH",
-                            f"registry={sorted(reg_views)} whitelist={sorted(M4_VIEWS_V2)}")
+        raise ClientRefused("M4_VIEWSET_MISMATCH", f"registry={sorted(reg_views)} whitelist={sorted(M4_VIEWS_V2)}")
     for e in sch.get("entries", []):
         if e.get("kind") == "view":
             if not e.get("columns") or not e.get("definition_sha256"):
@@ -88,21 +87,23 @@ def load_m4_registries_v2(registry_dir: Path | None = None) -> dict:
         raise ClientRefused("M4_REGISTRY_VERSION_INVALID", str(sch.get("registry_version")))
     cfg_sha = met.get("m4_metrics_config_sha256")
     if cfg_sha != _sha_file(M4_CONTRACT):
-        raise ClientRefused("M4_CONTRACT_MISMATCH",
-                            f"registry pinned={cfg_sha} current m4 contract sha differs")
+        raise ClientRefused("M4_CONTRACT_MISMATCH", f"registry pinned={cfg_sha} current m4 contract sha differs")
     base = met.get("base_contract_sha256")
     if base != _sha_file(BASE_CONTRACT):
-        raise ClientRefused("BASE_CONTRACT_MISMATCH",
-                            f"base pinned={base} current base sha differs")
+        raise ClientRefused("BASE_CONTRACT_MISMATCH", f"base pinned={base} current base sha differs")
     if not met.get("metrics"):
         raise ClientRefused("M4_METRICS_REGISTRY_EMPTY")
-    return {"schema": sch, "metrics": met, "snapshot": snap,
-            "registry_dir_used": str(rd),
-            "sha": {"schema": _sha_file(sch_p), "metrics": _sha_file(met_p),
-                    "m4_contract": cfg_sha, "base_contract": base},
-            "m4_index_version": sch.get("m4_index_version"),
-            "view_entries": [{"view": e["view"], "fq_name": e.get("fq_name")}
-                             for e in sch.get("entries", []) if e.get("kind") == "view"]}
+    return {
+        "schema": sch,
+        "metrics": met,
+        "snapshot": snap,
+        "registry_dir_used": str(rd),
+        "sha": {"schema": _sha_file(sch_p), "metrics": _sha_file(met_p), "m4_contract": cfg_sha, "base_contract": base},
+        "m4_index_version": sch.get("m4_index_version"),
+        "view_entries": [
+            {"view": e["view"], "fq_name": e.get("fq_name")} for e in sch.get("entries", []) if e.get("kind") == "view"
+        ],
+    }
 
 
 def corpus_release_before_after():
@@ -111,10 +112,14 @@ def corpus_release_before_after():
     return before
 
 
-def execute_corpus(sql: str, *, row_cap: int = DEFAULT_ROW_CAP,
-                   timeout_s: int = DEFAULT_TIMEOUT_S,
-                   registry_dir: Path | None = None,
-                   require_readable: bool = True) -> dict:
+def execute_corpus(
+    sql: str,
+    *,
+    row_cap: int = DEFAULT_ROW_CAP,
+    timeout_s: int = DEFAULT_TIMEOUT_S,
+    registry_dir: Path | None = None,
+    require_readable: bool = True,
+) -> dict:
     """v2 受控只读查询全链：guard(v2 白名单) → v2 注册表校验 → D6+M4 前后快照 → M4 app 执行。
 
     require_readable=True（默认）：查询前后 M4 corpus 必须可读（gate open/journal released/绑定互核），
@@ -127,12 +132,18 @@ def execute_corpus(sql: str, *, row_cap: int = DEFAULT_ROW_CAP,
     before_m4 = m4_release.assert_corpus_readable() if require_readable else None
     cfg = read_app_config()
     import mysql.connector
+
     t0 = time.monotonic()
     try:
         conn = mysql.connector.connect(
-            host=cfg["DORIS_HOST"], port=int(cfg["DORIS_QUERY_PORT"]),
-            user=cfg["M4_APP_USER"], password=cfg["M4_APP_PASSWORD"],
-            connection_timeout=20, read_timeout=timeout_s, charset="utf8mb4")
+            host=cfg["DORIS_HOST"],
+            port=int(cfg["DORIS_QUERY_PORT"]),
+            user=cfg["M4_APP_USER"],
+            password=cfg["M4_APP_PASSWORD"],
+            connection_timeout=20,
+            read_timeout=timeout_s,
+            charset="utf8mb4",
+        )
     except Exception as e:
         raise ClientRefused("DB_CONNECT_FAILED", f"type={type(e).__name__};raw已抑制") from None
     try:
@@ -140,8 +151,9 @@ def execute_corpus(sql: str, *, row_cap: int = DEFAULT_ROW_CAP,
         try:
             cur.execute(sql)
         except Exception as e:
-            raise ClientRefused("EXECUTE_FAILED",
-                                f"type={type(e).__name__};raw已抑制（受控模板错误或引擎拒绝）") from None
+            raise ClientRefused(
+                "EXECUTE_FAILED", f"type={type(e).__name__};raw已抑制（受控模板错误或引擎拒绝）"
+            ) from None
         columns = [d[0] for d in cur.description] if cur.description is not None else []
         rows = cur.fetchmany(row_cap + 1)
         if len(rows) > row_cap:
@@ -153,22 +165,36 @@ def execute_corpus(sql: str, *, row_cap: int = DEFAULT_ROW_CAP,
         except Exception:
             pass
     after_d6 = snapshot_versions()
-    if (before_d6.pointer_sha256 != after_d6.pointer_sha256
-            or before_d6.gate_sha256 != after_d6.gate_sha256
-            or before_d6.active_data_version != after_d6.active_data_version):
+    if (
+        before_d6.pointer_sha256 != after_d6.pointer_sha256
+        or before_d6.gate_sha256 != after_d6.gate_sha256
+        or before_d6.active_data_version != after_d6.active_data_version
+    ):
         raise VersionDrift(
             f"D6 release state changed during query: before_dv={before_d6.active_data_version} "
-            f"after_dv={after_d6.active_data_version}（结果已丢弃）")
+            f"after_dv={after_d6.active_data_version}（结果已丢弃）"
+        )
     after_m4 = m4_release.assert_corpus_readable() if require_readable else None
     if before_m4 is not None:
         m4_release.before_after_drift(before_m4, after_m4)
     return {
-        "sql": sql, "columns": columns, "rows": rows, "row_cap": row_cap,
+        "sql": sql,
+        "columns": columns,
+        "rows": rows,
+        "row_cap": row_cap,
         "elapsed_ms": elapsed_ms,
-        "guard": {"statement_type": g.statement_type, "referenced_views": g.referenced_views,
-                  "cte_names": g.cte_names, "has_limit": g.has_limit},
-        "versions": {"before_d6": before_d6.as_dict(), "after_d6": after_d6.as_dict(),
-                     "before_m4_corpus": before_m4, "after_m4_corpus": after_m4},
+        "guard": {
+            "statement_type": g.statement_type,
+            "referenced_views": g.referenced_views,
+            "cte_names": g.cte_names,
+            "has_limit": g.has_limit,
+        },
+        "versions": {
+            "before_d6": before_d6.as_dict(),
+            "after_d6": after_d6.as_dict(),
+            "before_m4_corpus": before_m4,
+            "after_m4_corpus": after_m4,
+        },
         "registry_used": {
             "registry_dir_used": reg["registry_dir_used"],
             "schema_registry_sha256": reg["sha"]["schema"],

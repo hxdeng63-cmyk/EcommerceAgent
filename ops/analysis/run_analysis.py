@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M6-B2 ops/analysis/run_analysis.py — 可复现 CLI（M6-B1 新建；M6-B2 演进：新增 B2 工具参数；B1 行为不变）。
 
     # B1（不变）
@@ -17,6 +16,7 @@
   （所有守恒/校验/分档在完整人口上计算后再截断，并显式记录 rows_truncated）。
 - 退出码：0 = ok/empty_*；2 = refused / baseline_unavailable（B2 anomaly 基线不可用是显式状态，退出 2 以示未判定）。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -32,7 +32,10 @@ for _p in (str(REPO), str(REPO / "services")):
 
 import analysis_surface as A  # noqa: E402
 
-ALLOWED_OUT_DIRS = ("docs/implementation/M6-B1/implementation", "Temp/kb514_author/M6-B1/implementation")   # M6-B2：未扩大写域（NB-1 留 B5）
+ALLOWED_OUT_DIRS = (
+    "docs/implementation/M6-B1/implementation",
+    "Temp/kb514_author/M6-B1/implementation",
+)  # M6-B2：未扩大写域（NB-1 留 B5）
 
 
 def _out_path(out_dir: str | None, tool: str, params: dict) -> Path | None:
@@ -51,34 +54,88 @@ def _out_path(out_dir: str | None, tool: str, params: dict) -> Path | None:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="run_analysis", description="analysis_surface_v1 CLI (read-only DW via readonly_factory + sql_guard); M6-B1 five tools + M6-B2 three tools")
+    ap = argparse.ArgumentParser(
+        prog="run_analysis",
+        description="analysis_surface_v1 CLI (read-only DW via readonly_factory + sql_guard); M6-B1 five tools + M6-B2 three tools",
+    )
     ap.add_argument("--tool", required=True, choices=list(A.TOOLS))
-    ap.add_argument("--start"); ap.add_argument("--as-of"); ap.add_argument("--lookback", type=int)
-    ap.add_argument("--cohort-start"); ap.add_argument("--cohort-end"); ap.add_argument("--max-k", type=int); ap.add_argument("--activity")
-    ap.add_argument("--thresholds"); ap.add_argument("--unknown-key-policy")
+    ap.add_argument("--start")
+    ap.add_argument("--as-of")
+    ap.add_argument("--lookback", type=int)
+    ap.add_argument("--cohort-start")
+    ap.add_argument("--cohort-end")
+    ap.add_argument("--max-k", type=int)
+    ap.add_argument("--activity")
+    ap.add_argument("--thresholds")
+    ap.add_argument("--unknown-key-policy")
     # ---- M6-B2 ----
-    ap.add_argument("--low-n", type=int); ap.add_argument("--interval")
-    ap.add_argument("--target-month"); ap.add_argument("--metric"); ap.add_argument("--baseline-months", type=int); ap.add_argument("--k")
-    ap.add_argument("--start-a"); ap.add_argument("--end-a"); ap.add_argument("--start-b"); ap.add_argument("--end-b")
-    ap.add_argument("--out-dir", default=None, help="repo-relative, inside the two M6-B1 authorized output dirs only (frozen; existing files are never overwritten)")
-    ap.add_argument("--max-rows", type=int, default=5000, help="rows kept in the EVIDENCE FILE (computations use the full population)")
+    ap.add_argument("--low-n", type=int)
+    ap.add_argument("--interval")
+    ap.add_argument("--target-month")
+    ap.add_argument("--metric")
+    ap.add_argument("--baseline-months", type=int)
+    ap.add_argument("--k")
+    ap.add_argument("--start-a")
+    ap.add_argument("--end-a")
+    ap.add_argument("--start-b")
+    ap.add_argument("--end-b")
+    ap.add_argument(
+        "--out-dir",
+        default=None,
+        help="repo-relative, inside the two M6-B1 authorized output dirs only (frozen; existing files are never overwritten)",
+    )
+    ap.add_argument(
+        "--max-rows",
+        type=int,
+        default=5000,
+        help="rows kept in the EVIDENCE FILE (computations use the full population)",
+    )
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args(argv)
-    params = {"start": a.start, "as_of": a.as_of, "lookback_days": a.lookback, "cohort_start": a.cohort_start, "cohort_end": a.cohort_end,
-              "max_relative_month": a.max_k, "activity": a.activity, "thresholds": a.thresholds, "unknown_key_policy": a.unknown_key_policy,
-              "low_n": a.low_n, "interval": a.interval, "target_month": a.target_month, "metric": a.metric, "baseline_months": a.baseline_months, "k": a.k,
-              "start_a": a.start_a, "end_a": a.end_a, "start_b": a.start_b, "end_b": a.end_b}
+    params = {
+        "start": a.start,
+        "as_of": a.as_of,
+        "lookback_days": a.lookback,
+        "cohort_start": a.cohort_start,
+        "cohort_end": a.cohort_end,
+        "max_relative_month": a.max_k,
+        "activity": a.activity,
+        "thresholds": a.thresholds,
+        "unknown_key_policy": a.unknown_key_policy,
+        "low_n": a.low_n,
+        "interval": a.interval,
+        "target_month": a.target_month,
+        "metric": a.metric,
+        "baseline_months": a.baseline_months,
+        "k": a.k,
+        "start_a": a.start_a,
+        "end_a": a.end_a,
+        "start_b": a.start_b,
+        "end_b": a.end_b,
+    }
     params = {k: v for k, v in params.items() if v is not None}
     try:
         out_path = _out_path(a.out_dir, a.tool, params)
         if out_path is not None and out_path.exists():
-            raise A.SurfaceRefused("out_file_exists", str(out_path.relative_to(REPO)).replace("\\", "/"))   # 绝不覆盖（含冻结 B1 证据）
+            raise A.SurfaceRefused(
+                "out_file_exists", str(out_path.relative_to(REPO)).replace("\\", "/")
+            )  # 绝不覆盖（含冻结 B1 证据）
     except A.SurfaceRefused as e:
-        print(json.dumps({"status": "refused", "refusal": {"code": e.code, "detail": e.detail}}, ensure_ascii=False)); return 2
+        print(json.dumps({"status": "refused", "refusal": {"code": e.code, "detail": e.detail}}, ensure_ascii=False))
+        return 2
     env = A.run_tool(a.tool, **params)
     code = 0 if env.get("status") in ("ok", "empty_population", "empty_period") else 2
-    cli = {"argv": argv if argv is not None else sys.argv[1:], "tool": a.tool, "params": params, "exit_code": code, "mode": "stdout" if out_path is None else "file",
-           "rows_in_result": len(env.get("rows") or []), "rows_written": None, "rows_truncated": False, "out_file": None}
+    cli = {
+        "argv": argv if argv is not None else sys.argv[1:],
+        "tool": a.tool,
+        "params": params,
+        "exit_code": code,
+        "mode": "stdout" if out_path is None else "file",
+        "rows_in_result": len(env.get("rows") or []),
+        "rows_written": None,
+        "rows_truncated": False,
+        "out_file": None,
+    }
     if out_path is not None:
         rows = env.get("rows") or []
         if len(rows) > a.max_rows:
@@ -92,8 +149,19 @@ def main(argv=None) -> int:
         out_path.write_text(json.dumps(env, ensure_ascii=False, indent=1), encoding="utf-8")
     env["_cli"] = cli
     if a.quiet:
-        print(json.dumps({"tool": a.tool, "status": env.get("status"), "refusal": env.get("refusal"), "populations": env.get("populations"),
-                          "verification": [(v["check"], v["ok"]) for v in env.get("verification", [])], "cli": cli}, ensure_ascii=False))
+        print(
+            json.dumps(
+                {
+                    "tool": a.tool,
+                    "status": env.get("status"),
+                    "refusal": env.get("refusal"),
+                    "populations": env.get("populations"),
+                    "verification": [(v["check"], v["ok"]) for v in env.get("verification", [])],
+                    "cli": cli,
+                },
+                ensure_ascii=False,
+            )
+        )
     else:
         print(json.dumps(env, ensure_ascii=False, indent=1))
     return code

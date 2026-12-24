@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """U1-06 统一聊天界面 API 扩展（所有权：api/unified_ui_router.py，新文件）。
 
 Must-Fix 落地面（本文件全部为新增；零改动冻结件）：
@@ -37,6 +36,7 @@ Must-Fix 落地面（本文件全部为新增；零改动冻结件）：
   mode∈{conversation,supervisor}、timeout_s 为 1..180 整数（app 侧见
   api/unified_ui_app.py）。
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -90,8 +90,7 @@ def _now_utc() -> str:
 
 
 def _conn(db_path) -> sqlite3.Connection:
-    conn = sqlite3.connect(str(db_path), timeout=BUSY_TIMEOUT_MS / 1000,
-                            isolation_level=None, check_same_thread=False)
+    conn = sqlite3.connect(str(db_path), timeout=BUSY_TIMEOUT_MS / 1000, isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
     return conn
@@ -138,16 +137,25 @@ class SubmissionStore:
             conn.close()
 
     def create(self, rec: dict) -> None:
-        cols = ("submission_ref", "conversation_id", "thread_id", "mode",
-                 "capability", "timeout_s", "query", "status", "created_at_utc",
-                 "updated_at_utc")
+        cols = (
+            "submission_ref",
+            "conversation_id",
+            "thread_id",
+            "mode",
+            "capability",
+            "timeout_s",
+            "query",
+            "status",
+            "created_at_utc",
+            "updated_at_utc",
+        )
         conn = _conn(self.db_path)
         try:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute(
-                f"INSERT INTO ui_submissions({', '.join(cols)})"
-                f" VALUES({', '.join('?' for _ in cols)})",
-                tuple(rec[c] for c in cols))
+                f"INSERT INTO ui_submissions({', '.join(cols)}) VALUES({', '.join('?' for _ in cols)})",
+                tuple(rec[c] for c in cols),
+            )
             conn.execute("COMMIT")
         finally:
             conn.close()
@@ -160,8 +168,7 @@ class SubmissionStore:
         conn = _conn(self.db_path)
         try:
             conn.execute("BEGIN IMMEDIATE")
-            conn.execute(f"UPDATE ui_submissions SET {sets} WHERE submission_ref=?",
-                          tuple(fields.values()) + (ref,))
+            conn.execute(f"UPDATE ui_submissions SET {sets} WHERE submission_ref=?", tuple(fields.values()) + (ref,))
             conn.execute("COMMIT")
         finally:
             conn.close()
@@ -169,8 +176,7 @@ class SubmissionStore:
     def get(self, ref: str) -> dict | None:
         conn = _conn(self.db_path)
         try:
-            row = conn.execute("SELECT * FROM ui_submissions WHERE submission_ref=?",
-                                (ref,)).fetchone()
+            row = conn.execute("SELECT * FROM ui_submissions WHERE submission_ref=?", (ref,)).fetchone()
             return dict(row) if row is not None else None
         finally:
             conn.close()
@@ -179,8 +185,8 @@ class SubmissionStore:
         conn = _conn(self.db_path)
         try:
             rows = conn.execute(
-                "SELECT * FROM ui_submissions WHERE conversation_id=?"
-                " ORDER BY created_at_utc, submission_ref", (cid,)).fetchall()
+                "SELECT * FROM ui_submissions WHERE conversation_id=? ORDER BY created_at_utc, submission_ref", (cid,)
+            ).fetchall()
             return [dict(r) for r in rows]
         finally:
             conn.close()
@@ -199,8 +205,14 @@ class UIState:
     """进程内 UI 状态：提交登记 + 会话互斥锁 + 事件推送日志 + tail 游标。"""
 
     # MF-6/观测白名单投影键（绝不把内部 space/SDK 对象泄进 API 响应）
-    _IN_FLIGHT_KEYS = ("released", "worker_future_done", "runner_exited",
-                        "dispatched", "release_reason", "state_at_release")
+    _IN_FLIGHT_KEYS = (
+        "released",
+        "worker_future_done",
+        "runner_exited",
+        "dispatched",
+        "release_reason",
+        "state_at_release",
+    )
 
     def __init__(self, rt):
         self.rt = rt
@@ -305,8 +317,7 @@ def _task_row_raw(rt, cid: str, task_id: str) -> dict | None:
         return None
     conn = _conn(db)
     try:
-        row = conn.execute(f"SELECT * FROM {_TASKS_TABLE} WHERE task_id=?",
-                            (task_id,)).fetchone()
+        row = conn.execute(f"SELECT * FROM {_TASKS_TABLE} WHERE task_id=?", (task_id,)).fetchone()
         return dict(row) if row is not None else None
     except sqlite3.OperationalError:
         return None
@@ -324,7 +335,9 @@ def _newest_task_after(rt, cid: str, since_iso: str) -> dict | None:
         row = conn.execute(
             f"SELECT task_id, state, created_at_utc FROM {_TASKS_TABLE}"
             " WHERE created_at_utc>=? ORDER BY created_at_utc DESC, rowid DESC"
-            " LIMIT 1", (since_iso,)).fetchone()
+            " LIMIT 1",
+            (since_iso,),
+        ).fetchone()
         return dict(row) if row is not None else None
     except sqlite3.OperationalError:
         return None
@@ -332,17 +345,16 @@ def _newest_task_after(rt, cid: str, since_iso: str) -> dict | None:
         conn.close()
 
 
-def _events_rows_raw(rt, cid: str, task_id: str, after_seq: int,
-                     limit: int = 200) -> list[dict]:
+def _events_rows_raw(rt, cid: str, task_id: str, after_seq: int, limit: int = 200) -> list[dict]:
     db = rt.root / cid / "_system" / "commerce_events.sqlite"
     if not db.is_file():
         return []
     conn = _conn(db)
     try:
         rows = conn.execute(
-            f"SELECT seq, payload_json FROM {_EVENTS_TABLE}"
-            " WHERE task_id=? AND seq>? ORDER BY seq LIMIT ?",
-            (task_id, int(after_seq), int(limit))).fetchall()
+            f"SELECT seq, payload_json FROM {_EVENTS_TABLE} WHERE task_id=? AND seq>? ORDER BY seq LIMIT ?",
+            (task_id, int(after_seq), int(limit)),
+        ).fetchall()
     except sqlite3.OperationalError:
         return []
     finally:
@@ -369,7 +381,8 @@ def _owned_task_conversation(rt, task_id: str) -> tuple[str | None, dict | None]
                     "SELECT turn_id, capability, parent_task_id, capability_call_id"
                     " FROM unified_capability_calls WHERE child_task_id=?"
                     " AND conversation_id=? ORDER BY created_at_utc LIMIT 1",
-                    (task_id, cid)).fetchone()
+                    (task_id, cid),
+                ).fetchone()
             except sqlite3.OperationalError:
                 call = None
             finally:
@@ -397,15 +410,13 @@ def _error_masked_raw(rt, cid: str, row: dict) -> str | None:
             d = json.loads(dec.read_text(encoding="utf-8"))
             pe = d.get("planner_error") or {}
             if pe.get("code"):
-                parts.append(f"planner={pe['code']}:"
-                              f"{str(pe.get('detail_masked') or '')[:160]}")
+                parts.append(f"planner={pe['code']}:{str(pe.get('detail_masked') or '')[:160]}")
         except ValueError:
             pass
     return " | ".join(parts)[:400]
 
 
-def _tail_publish(state: UIState, rt, cid: str, thread_id: str, ref: str,
-                  task_id: str) -> int:
+def _tail_publish(state: UIState, rt, cid: str, thread_id: str, ref: str, task_id: str) -> int:
     """EventStore 尾随 → hub 推送（五事件名；进度字段在 data）+ 日志 + 登记进度。"""
     with state._tail_lock:
         last = state._tail.get(task_id, 0)
@@ -413,24 +424,32 @@ def _tail_publish(state: UIState, rt, cid: str, thread_id: str, ref: str,
     new = state.claim_seqs(task_id, rows)
     published = 0
     for row in new:
-        env = event_envelope_from_store_row(row)   # 五名映射（U1-05 已批语义）
+        env = event_envelope_from_store_row(row)  # 五名映射（U1-05 已批语义）
         data = dict(env.get("data") or {})
-        data.update({"submission_ref": ref, "conversation_id": cid,
-                      "thread_id": thread_id, "message": env.get("message")})
+        data.update(
+            {"submission_ref": ref, "conversation_id": cid, "thread_id": thread_id, "message": env.get("message")}
+        )
         hub.publish(thread_id, env["event"], data)
-        state.journal("publish", {"thread_id": thread_id, "event": env["event"],
-                                   "submission_ref": ref, "conversation_id": cid,
-                                   "task_id": task_id, "seq": row["seq"],
-                                   "node": row.get("node"), "type": row.get("type")})
+        state.journal(
+            "publish",
+            {
+                "thread_id": thread_id,
+                "event": env["event"],
+                "submission_ref": ref,
+                "conversation_id": cid,
+                "task_id": task_id,
+                "seq": row["seq"],
+                "node": row.get("node"),
+                "type": row.get("type"),
+            },
+        )
         published += 1
     if new:
-        state.store.update(ref, progress_node=str(new[-1].get("node") or ""),
-                            progress_last_seq=int(new[-1]["seq"]))
+        state.store.update(ref, progress_node=str(new[-1].get("node") or ""), progress_last_seq=int(new[-1]["seq"]))
     return published
 
 
-def _drain_all(state: UIState, rt, cid: str, thread_id: str, ref: str,
-               task_id: str) -> None:
+def _drain_all(state: UIState, rt, cid: str, thread_id: str, ref: str, task_id: str) -> None:
     """收口前清空尾随（循环至无新行；有界迭代）。"""
     for _ in range(20):
         if _tail_publish(state, rt, cid, thread_id, ref, task_id) == 0:
@@ -438,8 +457,7 @@ def _drain_all(state: UIState, rt, cid: str, thread_id: str, ref: str,
         time.sleep(0.15)
 
 
-def _watch_progress(state: UIState, rt, sub: dict, since_iso: str,
-                    stop: threading.Event) -> None:
+def _watch_progress(state: UIState, rt, sub: dict, since_iso: str, stop: threading.Event) -> None:
     """受理中→task_id 出现→EventStore 实时尾随（真实进度源；绝不虚构）。"""
     ref, cid, thread_id = sub["submission_ref"], sub["conversation_id"], sub["thread_id"]
     limit_s = (sub.get("timeout_s") or 180) + 150
@@ -452,9 +470,9 @@ def _watch_progress(state: UIState, rt, sub: dict, since_iso: str,
                 if row is not None:
                     task_id = row["task_id"]
                     state.store.update(ref, task_id=task_id)
-                    state.journal("task_discovered", {"submission_ref": ref,
-                                                       "conversation_id": cid,
-                                                       "task_id": task_id})
+                    state.journal(
+                        "task_discovered", {"submission_ref": ref, "conversation_id": cid, "task_id": task_id}
+                    )
             if task_id is not None:
                 _tail_publish(state, rt, cid, thread_id, ref, task_id)
                 trow = _task_row_raw(rt, cid, task_id)
@@ -479,16 +497,14 @@ async def ask_async(payload: dict):
     mode = payload.get("mode", "conversation")
     timeout_s = payload.get("timeout_s")
     if capability not in CAPABILITIES:
-        raise HTTPException(status_code=400,
-                             detail=f"unknown capability {capability!r}")
+        raise HTTPException(status_code=400, detail=f"unknown capability {capability!r}")
     if mode not in MODES:
         raise HTTPException(status_code=400, detail=f"unknown mode {mode!r}")
-    if timeout_s is not None and (not isinstance(timeout_s, int)
-                                   or not 1 <= timeout_s <= 180):
+    if timeout_s is not None and (not isinstance(timeout_s, int) or not 1 <= timeout_s <= 180):
         raise HTTPException(status_code=400, detail="timeout_s must be int 1..180")
     thread_id = payload.get("thread_id")
     if thread_id is None:
-        thread_id = str(uuid.uuid4())   # 预生成 uuid4（带连字符，legacy 同构）
+        thread_id = str(uuid.uuid4())  # 预生成 uuid4（带连字符，legacy 同构）
     elif not isinstance(thread_id, str) or not THREAD_RE.match(thread_id.strip()):
         raise HTTPException(status_code=400, detail="thread_id must be string")
     thread_id = thread_id.strip()
@@ -496,33 +512,53 @@ async def ask_async(payload: dict):
     rt = _runtime()
     state = _ui_state(rt)
     # MF-2：受理时即登记持久别名（返回的 thread_id 一定是服务端已登记值）
-    conv, _created = await anyio.to_thread.run_sync(
-        lambda: rt.resolve_conversation(thread_id))
+    conv, _created = await anyio.to_thread.run_sync(lambda: rt.resolve_conversation(thread_id))
     # MF-5：同会话串行化（进行中拒绝二次并发提交；不同会话并行）
     if not state.try_acquire(conv):
-        raise HTTPException(status_code=409,
-                             detail="当前会话有进行中轮次，请等待本轮完成后再提交"
-                                    "（conversation=" + conv + "）")
+        raise HTTPException(
+            status_code=409, detail="当前会话有进行中轮次，请等待本轮完成后再提交（conversation=" + conv + "）"
+        )
     ref = "sub_" + uuid.uuid4().hex[:24]
-    rec = {"submission_ref": ref, "conversation_id": conv, "thread_id": thread_id,
-            "mode": mode, "capability": capability, "timeout_s": timeout_s,
-            "query": query.strip(), "status": "accepted",
-            "created_at_utc": _now_utc(), "updated_at_utc": _now_utc()}
+    rec = {
+        "submission_ref": ref,
+        "conversation_id": conv,
+        "thread_id": thread_id,
+        "mode": mode,
+        "capability": capability,
+        "timeout_s": timeout_s,
+        "query": query.strip(),
+        "status": "accepted",
+        "created_at_utc": _now_utc(),
+        "updated_at_utc": _now_utc(),
+    }
     state.store.create(rec)
-    state.journal("submission_accepted", {"submission_ref": ref,
-                                           "conversation_id": conv,
-                                           "thread_id": thread_id,
-                                           "capability": capability, "mode": mode})
-    hub.publish(thread_id, "session_created",
-                 {"message": "submission accepted",
-                  "submission_ref": ref, "conversation_id": conv,
-                  "thread_id": thread_id, "capability": capability, "mode": mode,
-                  "stage": "accepted"})
-    threading.Thread(target=_run_submission,
-                      args=(state, rt, dict(rec)), daemon=True,
-                      name=f"u106-ask-{ref[:16]}").start()
-    return {"conversation_id": conv, "thread_id": thread_id,
-             "submission_ref": ref, "status": "accepted"}
+    state.journal(
+        "submission_accepted",
+        {
+            "submission_ref": ref,
+            "conversation_id": conv,
+            "thread_id": thread_id,
+            "capability": capability,
+            "mode": mode,
+        },
+    )
+    hub.publish(
+        thread_id,
+        "session_created",
+        {
+            "message": "submission accepted",
+            "submission_ref": ref,
+            "conversation_id": conv,
+            "thread_id": thread_id,
+            "capability": capability,
+            "mode": mode,
+            "stage": "accepted",
+        },
+    )
+    threading.Thread(
+        target=_run_submission, args=(state, rt, dict(rec)), daemon=True, name=f"u106-ask-{ref[:16]}"
+    ).start()
+    return {"conversation_id": conv, "thread_id": thread_id, "submission_ref": ref, "status": "accepted"}
 
 
 def _run_submission(state: UIState, rt, sub: dict) -> None:
@@ -530,35 +566,45 @@ def _run_submission(state: UIState, rt, sub: dict) -> None:
     cid, thread_id = sub["conversation_id"], sub["thread_id"]
     since_iso = _now_utc()
     stop = threading.Event()
-    watcher = threading.Thread(target=_watch_progress,
-                                args=(state, rt, sub, since_iso, stop),
-                                daemon=True, name=f"u106-watch-{ref[:16]}")
+    watcher = threading.Thread(
+        target=_watch_progress, args=(state, rt, sub, since_iso, stop), daemon=True, name=f"u106-watch-{ref[:16]}"
+    )
     watcher.start()
     try:
         state.store.update(ref, status="running")
         state.journal("submission_running", {"submission_ref": ref})
-        out = rt.ask(sub["query"], thread_id=thread_id, capability=sub["capability"],
-                      mode=sub["mode"], deadline_seconds=sub.get("timeout_s"))
+        out = rt.ask(
+            sub["query"],
+            thread_id=thread_id,
+            capability=sub["capability"],
+            mode=sub["mode"],
+            deadline_seconds=sub.get("timeout_s"),
+        )
         _finalize_submission(state, rt, sub, out, since_iso, stop)
     except Exception as e:  # noqa: BLE001 — 后台线程意外失败如实登记+推送（不 500 包装）
-        state.store.update(ref, status="error",
-                            error_json=json.dumps(
-                                {"code": type(e).__name__,
-                                 "detail_masked": str(e)[:240]}, ensure_ascii=False))
-        state.journal("submission_error", {"submission_ref": ref,
-                                            "error": f"{type(e).__name__}: {str(e)[:160]}"})
-        hub.publish(thread_id, "error",
-                     {"message": "submission failed",
-                      "submission_ref": ref, "conversation_id": cid,
-                      "thread_id": thread_id,
-                      "error": f"{type(e).__name__}: {str(e)[:200]}"})
+        state.store.update(
+            ref,
+            status="error",
+            error_json=json.dumps({"code": type(e).__name__, "detail_masked": str(e)[:240]}, ensure_ascii=False),
+        )
+        state.journal("submission_error", {"submission_ref": ref, "error": f"{type(e).__name__}: {str(e)[:160]}"})
+        hub.publish(
+            thread_id,
+            "error",
+            {
+                "message": "submission failed",
+                "submission_ref": ref,
+                "conversation_id": cid,
+                "thread_id": thread_id,
+                "error": f"{type(e).__name__}: {str(e)[:200]}",
+            },
+        )
     finally:
         stop.set()
-        state.release(cid)   # MF-5：收口释放会话互斥
+        state.release(cid)  # MF-5：收口释放会话互斥
 
 
-def _finalize_submission(state: UIState, rt, sub: dict, out: dict,
-                         since_iso: str, stop: threading.Event) -> None:
+def _finalize_submission(state: UIState, rt, sub: dict, out: dict, since_iso: str, stop: threading.Event) -> None:
     ref = sub["submission_ref"]
     cid, thread_id = sub["conversation_id"], sub["thread_id"]
     ctx = out.get("context") or {}
@@ -577,67 +623,114 @@ def _finalize_submission(state: UIState, rt, sub: dict, out: dict,
     answer = str(out.get("answer") or "")[:2000]
 
     updates = {
-        "turn_id": out.get("turn_id"), "turn_index": ctx.get("turn_index"),
-        "task_id": task_id, "turn_state": turn_state,
-        "capability_effective": cap_eff, "guard_status": guard.get("status"),
+        "turn_id": out.get("turn_id"),
+        "turn_index": ctx.get("turn_index"),
+        "task_id": task_id,
+        "turn_state": turn_state,
+        "capability_effective": cap_eff,
+        "guard_status": guard.get("status"),
         "answer_summary": answer[:400] or None,
         "error_json": json.dumps(error, ensure_ascii=False) if error else None,
         "cutoff_json": json.dumps(cutoff, ensure_ascii=False) if cutoff else None,
         "routed_json": json.dumps(routed, ensure_ascii=False) if routed else None,
-        "background_json": json.dumps(background, ensure_ascii=False)
-        if background else None,
-        "core_numbers_json": json.dumps(core_numbers, ensure_ascii=False)
-        if core_numbers else None,
+        "background_json": json.dumps(background, ensure_ascii=False) if background else None,
+        "core_numbers_json": json.dumps(core_numbers, ensure_ascii=False) if core_numbers else None,
         "retried_new_turn": 1 if out.get("retried_new_turn") else None,
     }
-    updates = {k: v for k, v in updates.items() if v is not None or k in
-                ("turn_id", "turn_index", "task_id", "turn_state",
-                 "capability_effective", "error_json", "cutoff_json",
-                 "routed_json", "background_json", "core_numbers_json",
-                 "answer_summary", "retried_new_turn")}
+    updates = {
+        k: v
+        for k, v in updates.items()
+        if v is not None
+        or k
+        in (
+            "turn_id",
+            "turn_index",
+            "task_id",
+            "turn_state",
+            "capability_effective",
+            "error_json",
+            "cutoff_json",
+            "routed_json",
+            "background_json",
+            "core_numbers_json",
+            "answer_summary",
+            "retried_new_turn",
+        )
+    }
     state.store.update(ref, **updates)
-    state.journal("submission_resolved", {"submission_ref": ref,
-                                           "conversation_id": cid,
-                                           "turn_id": out.get("turn_id"),
-                                           "turn_index": ctx.get("turn_index"),
-                                           "task_id": task_id,
-                                           "turn_state": turn_state,
-                                           "capability_effective": cap_eff})
+    state.journal(
+        "submission_resolved",
+        {
+            "submission_ref": ref,
+            "conversation_id": cid,
+            "turn_id": out.get("turn_id"),
+            "turn_index": ctx.get("turn_index"),
+            "task_id": task_id,
+            "turn_state": turn_state,
+            "capability_effective": cap_eff,
+        },
+    )
     # 收口前清空尾随（真实事件补齐推送；与 EventStore 逐条一致）
     if task_id:
         _drain_all(state, rt, cid, thread_id, ref, str(task_id))
         trow = _task_row_raw(rt, cid, str(task_id))
         if trow is not None:
-            state.store.update(ref, progress_node=str(trow["progress_node"] or ""),
-                                progress_last_seq=int(trow["progress_last_seq"] or 0),
-                                turn_state=trow["state"])
+            state.store.update(
+                ref,
+                progress_node=str(trow["progress_node"] or ""),
+                progress_last_seq=int(trow["progress_last_seq"] or 0),
+                turn_state=trow["state"],
+            )
     stop.set()
     # 五事件名收口推送（真实结果；assistant_name=实际专业能力/真实路由子代理）
-    assistant_name = cap_eff or (("supervisor:" + ",".join(routed)) if routed
-                                  else sub["capability"])
-    hub.publish(thread_id, "assistant_call",
-                 {"message": f"assistant resolved: {assistant_name}",
-                  "submission_ref": ref, "conversation_id": cid,
-                  "thread_id": thread_id, "turn_id": out.get("turn_id"),
-                  "task_id": task_id, "assistant_name": assistant_name,
-                  "requested_capability": sub["capability"], "mode": sub["mode"]})
+    assistant_name = cap_eff or (("supervisor:" + ",".join(routed)) if routed else sub["capability"])
+    hub.publish(
+        thread_id,
+        "assistant_call",
+        {
+            "message": f"assistant resolved: {assistant_name}",
+            "submission_ref": ref,
+            "conversation_id": cid,
+            "thread_id": thread_id,
+            "turn_id": out.get("turn_id"),
+            "task_id": task_id,
+            "assistant_name": assistant_name,
+            "requested_capability": sub["capability"],
+            "mode": sub["mode"],
+        },
+    )
     if error:
-        hub.publish(thread_id, "error",
-                     {"message": "turn error receipt",
-                      "submission_ref": ref, "conversation_id": cid,
-                      "thread_id": thread_id, "turn_id": out.get("turn_id"),
-                      "task_id": task_id,
-                      "error": f"{error.get('code')}: "
-                               f"{str(error.get('detail_masked') or '')[:200]}"})
+        hub.publish(
+            thread_id,
+            "error",
+            {
+                "message": "turn error receipt",
+                "submission_ref": ref,
+                "conversation_id": cid,
+                "thread_id": thread_id,
+                "turn_id": out.get("turn_id"),
+                "task_id": task_id,
+                "error": f"{error.get('code')}: {str(error.get('detail_masked') or '')[:200]}",
+            },
+        )
     else:
-        hub.publish(thread_id, "task_result",
-                     {"message": f"turn settled: {turn_state}",
-                      "submission_ref": ref, "conversation_id": cid,
-                      "thread_id": thread_id, "turn_id": out.get("turn_id"),
-                      "turn_index": ctx.get("turn_index"), "task_id": task_id,
-                      "state": turn_state, "guard_status": guard.get("status"),
-                      "cutoff": cutoff,
-                      "answer_head": answer[:300]})
+        hub.publish(
+            thread_id,
+            "task_result",
+            {
+                "message": f"turn settled: {turn_state}",
+                "submission_ref": ref,
+                "conversation_id": cid,
+                "thread_id": thread_id,
+                "turn_id": out.get("turn_id"),
+                "turn_index": ctx.get("turn_index"),
+                "task_id": task_id,
+                "state": turn_state,
+                "guard_status": guard.get("status"),
+                "cutoff": cutoff,
+                "answer_head": answer[:300],
+            },
+        )
     state.store.update(ref, status="resolved")
 
 
@@ -646,8 +739,7 @@ def _finalize_submission(state: UIState, rt, sub: dict, out: dict,
 # ---------------------------------------------------------------------------
 def _submission_view(state: UIState, rt, rec: dict) -> dict:
     out = dict(rec)
-    for k in ("error_json", "cutoff_json", "routed_json", "background_json",
-              "core_numbers_json"):
+    for k in ("error_json", "cutoff_json", "routed_json", "background_json", "core_numbers_json"):
         if rec.get(k):
             try:
                 out[k[:-5]] = json.loads(rec[k])
@@ -660,8 +752,10 @@ def _submission_view(state: UIState, rt, rec: dict) -> dict:
         trow = _task_row_raw(rt, cid, tid)
         if trow is not None:
             out["task_live"] = {
-                "task_id": tid, "child_task_id": tid,
-                "state": trow["state"], "cancel_requested": bool(trow["cancel_requested"]),
+                "task_id": tid,
+                "child_task_id": tid,
+                "state": trow["state"],
+                "cancel_requested": bool(trow["cancel_requested"]),
                 "progress_node": trow["progress_node"],
                 "progress_last_seq": int(trow["progress_last_seq"] or 0),
                 "chain": trow["chain"],
@@ -674,12 +768,13 @@ def _submission_view(state: UIState, rt, rec: dict) -> dict:
                 p = None
                 try:
                     from pathlib import Path as _P
+
                     p = _P(rr)
                 except (OSError, ValueError):
                     p = None
                 out["task_live"]["report_sha256"] = (
-                    hashlib.sha256(p.read_bytes()).hexdigest()
-                    if p is not None and p.is_file() else None)
+                    hashlib.sha256(p.read_bytes()).hexdigest() if p is not None and p.is_file() else None
+                )
     return out
 
 
@@ -692,8 +787,7 @@ async def get_submission(submission_ref: str):
     rec = state.store.get(submission_ref)
     if rec is None:
         raise HTTPException(status_code=404, detail="submission not found")
-    return await anyio.to_thread.run_sync(
-        lambda: _submission_view(state, rt, rec))
+    return await anyio.to_thread.run_sync(lambda: _submission_view(state, rt, rec))
 
 
 @ui_router.get("/api/unified/ui/submissions")
@@ -710,8 +804,7 @@ async def list_submissions(conversation_id: str = ""):
             recs.extend(state.store.list_for_conversation(cid))
     views = []
     for rec in recs:
-        views.append(await anyio.to_thread.run_sync(
-            lambda r=rec: _submission_view(state, rt, r)))
+        views.append(await anyio.to_thread.run_sync(lambda r=rec: _submission_view(state, rt, r)))
     return {"submissions": views}
 
 
@@ -731,16 +824,17 @@ def _conversation_summaries(rt) -> list[dict]:
             try:
                 cnt = conn.execute("SELECT COUNT(*) c FROM unified_turns").fetchone()
                 turns_count = int(cnt["c"])
-                row = conn.execute("SELECT * FROM unified_turns"
-                                    " ORDER BY turn_index DESC LIMIT 1").fetchone()
+                row = conn.execute("SELECT * FROM unified_turns ORDER BY turn_index DESC LIMIT 1").fetchone()
                 if row is not None:
                     last_turn = {
                         "turn_index": row["turn_index"],
                         "raw_question": row["raw_question"],
-                        "action": row["action"], "state": row["state"],
+                        "action": row["action"],
+                        "state": row["state"],
                         "task_id": row["task_id"],
                         "clarify_pending": bool(row["clarify_pending"]),
-                        "created_at_utc": row["created_at_utc"]}
+                        "created_at_utc": row["created_at_utc"],
+                    }
             except sqlite3.OperationalError:
                 pass
             finally:
@@ -750,9 +844,9 @@ def _conversation_summaries(rt) -> list[dict]:
         if tdb.is_file():
             conn = _conn(tdb)
             try:
-                row = conn.execute("SELECT task_id, state, updated_at_utc"
-                                    " FROM commerce_tasks"
-                                    " ORDER BY updated_at_utc DESC LIMIT 1").fetchone()
+                row = conn.execute(
+                    "SELECT task_id, state, updated_at_utc FROM commerce_tasks ORDER BY updated_at_utc DESC LIMIT 1"
+                ).fetchone()
                 if row is not None:
                     latest_task = dict(row)
             except sqlite3.OperationalError:
@@ -762,14 +856,20 @@ def _conversation_summaries(rt) -> list[dict]:
         clarify_pending = bool(last_turn and last_turn["clarify_pending"])
         if latest_task and latest_task["state"] == "awaiting_clarification":
             clarify_pending = True
-        out.append({"conversation_id": cid, "thread_id": alias.get(cid),
-                     "continuable": alias.get(cid) is not None,
-                     "turns_count": turns_count, "last_turn": last_turn,
-                     "latest_task": latest_task,
-                     "clarify_pending": clarify_pending,
-                     "last_activity_utc": ((last_turn or {}).get("created_at_utc")
-                                            or (latest_task or {})
-                                            .get("updated_at_utc") or "")})
+        out.append(
+            {
+                "conversation_id": cid,
+                "thread_id": alias.get(cid),
+                "continuable": alias.get(cid) is not None,
+                "turns_count": turns_count,
+                "last_turn": last_turn,
+                "latest_task": latest_task,
+                "clarify_pending": clarify_pending,
+                "last_activity_utc": (
+                    (last_turn or {}).get("created_at_utc") or (latest_task or {}).get("updated_at_utc") or ""
+                ),
+            }
+        )
     out.sort(key=lambda x: x["last_activity_utc"], reverse=True)
     return out
 
@@ -795,8 +895,7 @@ async def conversation_history(conversation_id: str):
         if tdb.is_file():
             conn = _conn(tdb)
             try:
-                rows = conn.execute(
-                    "SELECT * FROM unified_turns ORDER BY turn_index").fetchall()
+                rows = conn.execute("SELECT * FROM unified_turns ORDER BY turn_index").fetchall()
             except sqlite3.OperationalError:
                 rows = []
             finally:
@@ -804,24 +903,26 @@ async def conversation_history(conversation_id: str):
             for r in rows:
                 detail = json.loads(r["detail_json"] or "{}")
                 reg = tmap.get(r["turn_index"]) or {}
-                turns.append({
-                    "turn_id": reg.get("turn_id"),
-                    "turn_index": r["turn_index"],
-                    "raw_question": r["raw_question"],
-                    "resolved_question": r["resolved_question"],
-                    "capability": r["action"],
-                    "state": r["state"],
-                    "task_id": r["task_id"],
-                    "clarify_pending": bool(r["clarify_pending"]),
-                    "pending_clarification": json.loads(r["pending_json"])
-                    if r["pending_json"] else None,
-                    "explicit": json.loads(r["explicit_json"] or "{}"),
-                    "inherited": json.loads(r["inherited_json"] or "{}"),
-                    "refusal": detail if r["action"] == "unsupported" else None,
-                    "verified_result_refs": json.loads(r["refs_json"] or "[]"),
-                    "answer_summary": reg.get("answer_summary"),
-                    "submission_ref": reg.get("submission_ref"),
-                    "created_at_utc": r["created_at_utc"]})
+                turns.append(
+                    {
+                        "turn_id": reg.get("turn_id"),
+                        "turn_index": r["turn_index"],
+                        "raw_question": r["raw_question"],
+                        "resolved_question": r["resolved_question"],
+                        "capability": r["action"],
+                        "state": r["state"],
+                        "task_id": r["task_id"],
+                        "clarify_pending": bool(r["clarify_pending"]),
+                        "pending_clarification": json.loads(r["pending_json"]) if r["pending_json"] else None,
+                        "explicit": json.loads(r["explicit_json"] or "{}"),
+                        "inherited": json.loads(r["inherited_json"] or "{}"),
+                        "refusal": detail if r["action"] == "unsupported" else None,
+                        "verified_result_refs": json.loads(r["refs_json"] or "[]"),
+                        "answer_summary": reg.get("answer_summary"),
+                        "submission_ref": reg.get("submission_ref"),
+                        "created_at_utc": r["created_at_utc"],
+                    }
+                )
         return {"conversation_id": conversation_id, "turns": turns}
 
     return await anyio.to_thread.run_sync(_build)
@@ -835,7 +936,7 @@ async def ui_task_detail(task_id: str):
     if not TASK_RE.match(task_id):
         raise HTTPException(status_code=400, detail="invalid task id")
     rt = _runtime()
-    state = _ui_state(rt)
+    _ui_state(rt)
 
     def _build() -> dict:
         cid, found = _owned_task_conversation(rt, task_id)
@@ -847,24 +948,30 @@ async def ui_task_detail(task_id: str):
         report_sha = None
         if result_ref:
             from pathlib import Path as _P
+
             p = _P(result_ref)
             if p.is_file():
                 report_sha = hashlib.sha256(p.read_bytes()).hexdigest()
-        return {"task_id": task_id, "child_task_id": task_id,
-                 "conversation_id": cid,
-                 "call": found["call"], "state": row["state"],
-                 "cancel_requested": bool(row["cancel_requested"]),
-                 "progress_node": row["progress_node"],
-                 "progress_last_seq": int(row["progress_last_seq"] or 0),
-                 "chain": row["chain"],
-                 "error_code": row["error_code"],
-                 "error_message_masked": _error_masked_raw(rt, cid, row),
-                 "result_ref": result_ref, "report_sha256": report_sha,
-                 "created_at_utc": row["created_at_utc"],
-                 "updated_at_utc": row["updated_at_utc"],
-                 "in_flight": UIState.in_flight_view(obs),
-                 "is_terminal": row["state"] in TERMINAL_STATES,
-                 "is_settled": row["state"] in SETTLED_STATES}
+        return {
+            "task_id": task_id,
+            "child_task_id": task_id,
+            "conversation_id": cid,
+            "call": found["call"],
+            "state": row["state"],
+            "cancel_requested": bool(row["cancel_requested"]),
+            "progress_node": row["progress_node"],
+            "progress_last_seq": int(row["progress_last_seq"] or 0),
+            "chain": row["chain"],
+            "error_code": row["error_code"],
+            "error_message_masked": _error_masked_raw(rt, cid, row),
+            "result_ref": result_ref,
+            "report_sha256": report_sha,
+            "created_at_utc": row["created_at_utc"],
+            "updated_at_utc": row["updated_at_utc"],
+            "in_flight": UIState.in_flight_view(obs),
+            "is_terminal": row["state"] in TERMINAL_STATES,
+            "is_settled": row["state"] in SETTLED_STATES,
+        }
 
     try:
         return await anyio.to_thread.run_sync(_build)
@@ -875,22 +982,22 @@ async def ui_task_detail(task_id: str):
 # ---------------------------------------------------------------------------
 # MF-8：Artifacts 严收白名单
 # ---------------------------------------------------------------------------
-@ui_router.get("/api/unified/conversations/{conversation_id}/tasks/{task_id}"
-                "/artifacts/{filename}")
-async def conversation_task_artifact(conversation_id: str, task_id: str,
-                                      filename: str):
+@ui_router.get("/api/unified/conversations/{conversation_id}/tasks/{task_id}/artifacts/{filename}")
+async def conversation_task_artifact(conversation_id: str, task_id: str, filename: str):
     if not CONV_RE.match(conversation_id):
         raise HTTPException(status_code=400, detail="invalid conversation_id")
     if not TASK_RE.match(task_id):
         raise HTTPException(status_code=400, detail="invalid task id")
     if not _FILENAME_RE.match(filename) or filename not in UI_ARTIFACT_WHITELIST:
-        raise HTTPException(status_code=404,
-                             detail="artifact not allowed（白名单仅 report.json/"
-                                    "charts.json/report.md/plan.json/decision.json）")
+        raise HTTPException(
+            status_code=404,
+            detail="artifact not allowed（白名单仅 report.json/charts.json/report.md/plan.json/decision.json）",
+        )
     rt = _runtime()
 
     def _resolve():
         from pathlib import Path as _P
+
         # ① 会话归属校验（links 库；raw 只读，不构造 Session）
         links = rt.root / conversation_id / "_system" / "unified_links.sqlite"
         if not links.is_file():
@@ -900,7 +1007,8 @@ async def conversation_task_artifact(conversation_id: str, task_id: str,
             call = conn.execute(
                 "SELECT capability_call_id FROM unified_capability_calls"
                 " WHERE child_task_id=? AND conversation_id=? LIMIT 1",
-                (task_id, conversation_id)).fetchone()
+                (task_id, conversation_id),
+            ).fetchone()
         except sqlite3.OperationalError:
             call = None
         finally:
@@ -918,5 +1026,4 @@ async def conversation_task_artifact(conversation_id: str, task_id: str,
         target = await anyio.to_thread.run_sync(_resolve)
     except LookupError as e:
         raise HTTPException(status_code=404, detail=str(e)) from None
-    return FileResponse(str(target), media_type=UI_ARTIFACT_WHITELIST[filename],
-                         filename=filename)
+    return FileResponse(str(target), media_type=UI_ARTIFACT_WHITELIST[filename], filename=filename)

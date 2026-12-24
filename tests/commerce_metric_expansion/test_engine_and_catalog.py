@@ -1,9 +1,9 @@
-# -*- coding: utf-8 -*-
 """MC-02 单元测试（unittest；受控 fixture：零连接 fake factory；真实 Doris 验证在 Temp/mc_author/MC-02/verify_real.py）。
 
 运行：.venv\\Scripts\\python.exe -m unittest discover -s tests\\commerce_metric_expansion -t . -q
 覆盖：catalog 机器校验 + 全负向面（执行前拒绝 + factory 零调用证据）+ 正路径 SQL 形状断言（不连库）。
 """
+
 from __future__ import annotations
 
 import json
@@ -54,8 +54,10 @@ NEG = [
     ("parameter_not_allowed", dict(params={"database": "other_db"})),
     ("parameter_not_allowed", dict(params={"status_scope": "delivered"})),  # M03 不收该参数
     ("status_scope_illegal", dict(metric_id="m05_payment_value_sum", params={"status_scope": "all"})),
-    ("freight_caliber_illegal", dict(metric_id="m06_freight_amount_delivered",
-                                      params={"freight_caliber": "item_freight --"})),
+    (
+        "freight_caliber_illegal",
+        dict(metric_id="m06_freight_amount_delivered", params={"freight_caliber": "item_freight --"}),
+    ),
 ]
 
 
@@ -63,9 +65,10 @@ class TestCatalog(unittest.TestCase):
     def test_loads_and_binds(self):
         cat = catmod.load_catalog()
         self.assertEqual(cat["catalog_version"], "v1")
-        self.assertEqual(set(cat["metrics"]),
-                         {"m03_goods_unit_sales_delivered", "m05_payment_value_sum",
-                          "m06_freight_amount_delivered"})
+        self.assertEqual(
+            set(cat["metrics"]),
+            {"m03_goods_unit_sales_delivered", "m05_payment_value_sum", "m06_freight_amount_delivered"},
+        )
         self.assertEqual(cat["runtime_capability"]["supported_groupings"], ["scalar", "month"])
 
     def _tamper(self, mutate, expect):
@@ -83,34 +86,41 @@ class TestCatalog(unittest.TestCase):
 
     def test_rejects_tampered_manifest_binding(self):
         # root case：catalog 自称 manifest SHA 改动 → 与固定已签期望不符即拒（非仅文件比对）
-        self._tamper(lambda r: r["warehouse_binding"].__setitem__("manifest_sha256", "0" * 64),
-                     "identity_mismatch:manifest_sha256")
+        self._tamper(
+            lambda r: r["warehouse_binding"].__setitem__("manifest_sha256", "0" * 64),
+            "identity_mismatch:manifest_sha256",
+        )
 
     def test_root_case_spoofed_data_version(self):
         # root 预检 case 1：data_version 全 0 仍带真 manifest SHA → 必须拒
-        self._tamper(lambda r: r["warehouse_binding"].__setitem__(
-            "data_version", "0" * 64), "identity_mismatch:data_version")
+        self._tamper(
+            lambda r: r["warehouse_binding"].__setitem__("data_version", "0" * 64), "identity_mismatch:data_version"
+        )
 
     def test_root_case_spoofed_physical_db(self):
         # root 预检 case 2：physical_db=commerce_dw → 装载即拒；引擎不可构造 → 不可能编译主库 SQL
-        self._tamper(lambda r: r["warehouse_binding"].__setitem__(
-            "physical_db", "commerce_dw"), "identity_mismatch:physical_db")
+        self._tamper(
+            lambda r: r["warehouse_binding"].__setitem__("physical_db", "commerce_dw"), "identity_mismatch:physical_db"
+        )
 
     def test_root_case_upstream_repoint(self):
         # 可信上游路径不可被 catalog 改指
         def m(r):
             r["authority"]["upstream_contract"]["path"] = "config/metrics/commerce_metrics_v1.json"
+
         self._tamper(m, "identity_mismatch:upstream_contract_path")
 
     def test_rejects_runtime_enum_set_expansion(self):
         # 运行时枚举集合必须与已批集合全等（新增任意 enum 不落入 else）
         def m(r):
             r["runtime_capability"]["parameter_enums"]["m05_status_scope"].append("super_scope")
+
         self._tamper(m, "enum_set_mismatch:m05_status_scope")
 
     def test_rejects_enum_prose(self):
         def m(r):
             r["metrics"]["m05_payment_value_sum"]["parameters"][0]["enum"] = ["delivered（默认）", "all_status"]
+
         self._tamper(m, "enum_value_illegal")
 
 
@@ -208,16 +218,14 @@ class TestSqlShapes(unittest.TestCase):
         s6m = self._sql_of(e, metric_id="m06_freight_amount_delivered", grouping="month")
         self.assertIn("DATE_TRUNC", s6m)
         self.assertIn("GROUP BY", s6m)
-        s6i = self._sql_of(e, metric_id="m06_freight_amount_delivered",
-                           params={"freight_caliber": "item_freight"})
+        s6i = self._sql_of(e, metric_id="m06_freight_amount_delivered", params={"freight_caliber": "item_freight"})
         self.assertIn("i.freight_value", s6i)
         self.assertIn("i.price_valid = 1", s6i)
 
     def test_final_guard_rejects_unqualified(self):
         e = make_engine()
         with self.assertRaises(Refused) as ei:
-            e._final_guard("SELECT COUNT(*) FROM `dwd_fact_order_item` i",
-                           "m03_goods_unit_sales_delivered")
+            e._final_guard("SELECT COUNT(*) FROM `dwd_fact_order_item` i", "m03_goods_unit_sales_delivered")
         self.assertEqual(ei.exception.code, "qualification_missing")
 
 

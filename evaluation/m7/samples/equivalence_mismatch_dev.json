@@ -1,0 +1,20 @@
+{
+  "synthetic": true,
+  "note": "SYNTHETIC mismatch sample for CLI verification only: MySQL rows violate the sort contract, one amount is off by 0.01, and one row is duplicated.",
+  "sql_id": "dev-sql-03",
+  "decimal_columns": ["price", "freight_value"],
+  "sort_contract": [["order_date", "asc"]],
+  "doris_rows": [
+    {"order_id": "dev-o-1003", "order_date": "2018-03-01", "price": "123.450", "freight_value": 15.2, "customer_state": "SP"},
+    {"order_id": "dev-o-1001", "order_date": "2018-03-01", "price": "89.90", "freight_value": null, "customer_state": "RJ"},
+    {"order_id": "dev-o-1002", "order_date": "2018-03-02", "price": 250, "freight_value": "0.000", "customer_state": "MG"},
+    {"order_id": "dev-o-1004", "order_date": "2018-03-02", "price": "10.01", "freight_value": 8.5, "customer_state": null}
+  ],
+  "mysql_rows": [
+    {"order_id": "dev-o-1002", "order_date": "2018-03-02", "price": 250, "freight_value": 0, "customer_state": "MG"},
+    {"order_id": "dev-o-1001", "order_date": "2018-03-01", "price": "89.90", "freight_value": null, "customer_state": "RJ"},
+    {"order_id": "dev-o-1003", "order_date": "2018-03-01", "price": "123.46", "freight_value": 15.2, "customer_state": "SP"},
+    {"order_id": "dev-o-1004", "order_date": "2018-03-02", "price": "10.01", "freight_value": 8.5, "customer_state": null},
+    {"order_id": "dev-o-1002", "order_date": "2018-03-02", "price": 250, "freight_value": 0, "customer_state": "MG"}
+  ]
+}

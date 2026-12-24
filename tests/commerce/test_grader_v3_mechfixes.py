@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """grader_v3 机械修复单测（所有权：tests/commerce/test_grader_v3_mechfixes.py，新文件）。
 
 对最终命名空间 evaluation/commerce/grader_v3/grader.py 逐 bug 跑 正确/错值/缺位 反例：
@@ -8,6 +7,7 @@ B6（renderer 镜像：镜像过；值/label 篡改、缩减、超cap、空图�
 B6-meta（截断 dataset 元数据必备核真；缺失/假声明不过；未截断可选但假声明不过）。
 oracle 正确值全部运行时取自冻结 oracle 文件（不硬编码预期数字）。零网络/零模型。
 """
+
 from __future__ import annotations
 
 import sys
@@ -19,16 +19,14 @@ for p in (str(REPO), str(REPO / "services")):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from evaluation.commerce.grader_v3.grader import (DIM_KEYS, Grader,  # noqa: E402
-                                                    _chk_oracle_node, _oracle_node)
+from evaluation.commerce.grader_v3.grader import DIM_KEYS, Grader, _chk_oracle_node  # noqa: E402
 
 SHA_A = "a" * 64
 CID = "ch_abc123def456"
 
 
 def _v() -> dict:
-    return {"dims": {k: {"verdict": "not_run", "details": []} for k in DIM_KEYS},
-             "notes": []}
+    return {"dims": {k: {"verdict": "not_run", "details": []} for k in DIM_KEYS}, "notes": []}
 
 
 def _dim_ok(v, dim) -> bool:
@@ -42,8 +40,7 @@ def _rank_rows(n: int, start: float = 2000.0, step: float = 1.0):
 
 
 def _rank_pts(rows, n: int):
-    return [{"label": f"{r[0]} | 1.0 | {r[2]}", "value": float(r[2]), "metric_key": "amount"}
-             for r in rows[:n]]
+    return [{"label": f"{r[0]} | 1.0 | {r[2]}", "value": float(r[2]), "metric_key": "amount"} for r in rows[:n]]
 
 
 def _rank_exec(rows):
@@ -51,16 +48,24 @@ def _rank_exec(rows):
 
 
 def _chart(pts, sha=SHA_A):
-    return {"chart_id": CID, "series": [{"name": "n", "points": pts}],
-             "source": {"dataset_ref": "report.json#stats.monthly.executions[0]",
-                         "sql_sha256": sha}}
+    return {
+        "chart_id": CID,
+        "series": [{"name": "n", "points": pts}],
+        "source": {"dataset_ref": "report.json#stats.monthly.executions[0]", "sql_sha256": sha},
+    }
 
 
 def _meta(rows_total, n_points, vc="amount"):
-    return {"top_n": 12, "rows_total": rows_total, "rows_shown": n_points,
-             "truncated": rows_total > 12, "selection": "source-row-order top-N",
-             "source_ref": "report.json#stats.monthly.executions[0]",
-             "sql_sha256": SHA_A, "value_column": vc}
+    return {
+        "top_n": 12,
+        "rows_total": rows_total,
+        "rows_shown": n_points,
+        "truncated": rows_total > 12,
+        "selection": "source-row-order top-N",
+        "source_ref": "report.json#stats.monthly.executions[0]",
+        "sql_sha256": SHA_A,
+        "value_column": vc,
+    }
 
 
 class GraderV3MechFixes(unittest.TestCase):
@@ -72,9 +77,13 @@ class GraderV3MechFixes(unittest.TestCase):
     # ---------- B1 ----------
     def test_b1_late_rate_correct_key(self):
         node = self.oracle["late_rate_2017_11"]
-        ex = {"columns": ["ym", "late_orders", "base_orders", "late_rate_raw"],
-               "rows": [["2017-11", str(node["late_eligible"]), str(node["m13_eligible"]),
-                          str(node["m13_late_rate_ratio_4dp"])]], "sql_sha256": SHA_A}
+        ex = {
+            "columns": ["ym", "late_orders", "base_orders", "late_rate_raw"],
+            "rows": [
+                ["2017-11", str(node["late_eligible"]), str(node["m13_eligible"]), str(node["m13_late_rate_ratio_4dp"])]
+            ],
+            "sql_sha256": SHA_A,
+        }
         report = {"stats": {"monthly": {"executions": [ex]}}}
         v = _v()
         self.g._chk_late_rate_row({}, "ACC-V-M-05", {"ym": "2017-11", "exec": 0}, report, v)
@@ -82,17 +91,25 @@ class GraderV3MechFixes(unittest.TestCase):
 
     def test_b1_negative_wrong_value(self):
         node = self.oracle["late_rate_2017_11"]
-        ex = {"columns": ["ym", "late_orders", "base_orders", "late_rate_raw"],
-               "rows": [["2017-11", str(node["late_eligible"] - 1), str(node["m13_eligible"]),
-                          str(node["m13_late_rate_ratio_4dp"])]], "sql_sha256": SHA_A}
+        ex = {
+            "columns": ["ym", "late_orders", "base_orders", "late_rate_raw"],
+            "rows": [
+                [
+                    "2017-11",
+                    str(node["late_eligible"] - 1),
+                    str(node["m13_eligible"]),
+                    str(node["m13_late_rate_ratio_4dp"]),
+                ]
+            ],
+            "sql_sha256": SHA_A,
+        }
         report = {"stats": {"monthly": {"executions": [ex]}}}
         v = _v()
         self.g._chk_late_rate_row({}, "ACC-V-M-05", {"ym": "2017-11", "exec": 0}, report, v)
         self.assertFalse(_dim_ok(v, "sql_numbers"))
 
     def test_b1_negative_missing_row(self):
-        report = {"stats": {"monthly": {"executions": [
-            {"columns": ["ym"], "rows": [], "sql_sha256": SHA_A}]}}}
+        report = {"stats": {"monthly": {"executions": [{"columns": ["ym"], "rows": [], "sql_sha256": SHA_A}]}}}
         v = _v()
         self.g._chk_late_rate_row({}, "ACC-V-M-05", {"ym": "2017-11", "exec": 0}, report, v)
         self.assertFalse(_dim_ok(v, "sql_numbers"))
@@ -110,15 +127,27 @@ class GraderV3MechFixes(unittest.TestCase):
     # ---------- B3 ----------
     def test_b3_totals_dotted_path(self):
         node = self.oracle["m11_full_period_delivered"]
-        ex = {"columns": ["ym", "n_categories", "total", "unknown_amount"],
-               "rows": [["全期", str(node["n_categories_incl_unknown"]),
-                          node["total_display_2dp"],
-                          node["categories"]["UNKNOWN"]["amount_display_2dp"]]],
-               "sql_sha256": SHA_A}
-        chk = {"oracle_ref": "monthly_chain_candidate.m11_full_period_delivered", "exec": 0,
-                "fields": {"n_categories": "n_categories_incl_unknown",
-                            "total": "total_display_2dp",
-                            "unknown_amount": "categories.UNKNOWN.amount_display_2dp"}}
+        ex = {
+            "columns": ["ym", "n_categories", "total", "unknown_amount"],
+            "rows": [
+                [
+                    "全期",
+                    str(node["n_categories_incl_unknown"]),
+                    node["total_display_2dp"],
+                    node["categories"]["UNKNOWN"]["amount_display_2dp"],
+                ]
+            ],
+            "sql_sha256": SHA_A,
+        }
+        chk = {
+            "oracle_ref": "monthly_chain_candidate.m11_full_period_delivered",
+            "exec": 0,
+            "fields": {
+                "n_categories": "n_categories_incl_unknown",
+                "total": "total_display_2dp",
+                "unknown_amount": "categories.UNKNOWN.amount_display_2dp",
+            },
+        }
         report = {"stats": {"monthly": {"executions": [ex]}}}
         v = _v()
         self.g._chk_totals_row({}, "ACC-V-M-11", chk, report, v)
@@ -126,13 +155,20 @@ class GraderV3MechFixes(unittest.TestCase):
 
     def test_b3_negative_wrong_unknown(self):
         node = self.oracle["m11_full_period_delivered"]
-        ex = {"columns": ["ym", "n_categories", "total", "unknown_amount"],
-               "rows": [["全期", str(node["n_categories_incl_unknown"]),
-                          node["total_display_2dp"], "0.01"]], "sql_sha256": SHA_A}
-        chk = {"oracle_ref": "monthly_chain_candidate.m11_full_period_delivered", "exec": 0,
-                "fields": {"n_categories": "n_categories_incl_unknown",
-                            "total": "total_display_2dp",
-                            "unknown_amount": "categories.UNKNOWN.amount_display_2dp"}}
+        ex = {
+            "columns": ["ym", "n_categories", "total", "unknown_amount"],
+            "rows": [["全期", str(node["n_categories_incl_unknown"]), node["total_display_2dp"], "0.01"]],
+            "sql_sha256": SHA_A,
+        }
+        chk = {
+            "oracle_ref": "monthly_chain_candidate.m11_full_period_delivered",
+            "exec": 0,
+            "fields": {
+                "n_categories": "n_categories_incl_unknown",
+                "total": "total_display_2dp",
+                "unknown_amount": "categories.UNKNOWN.amount_display_2dp",
+            },
+        }
         report = {"stats": {"monthly": {"executions": [ex]}}}
         v = _v()
         self.g._chk_totals_row({}, "ACC-V-M-11", chk, report, v)
@@ -189,8 +225,7 @@ class GraderV3MechFixes(unittest.TestCase):
     def test_b6_negative_nondescending(self):
         rows = [[f"cat{j:02d}", "1.0", str(1000 + j)] for j in range(13)]  # 金额升序=违例
         ex = _rank_exec(rows)
-        pts = [{"label": f"{r[0]} | 1.0 | {r[2]}", "value": float(r[2]), "metric_key": "amount"}
-                for r in rows[:12]]
+        pts = [{"label": f"{r[0]} | 1.0 | {r[2]}", "value": float(r[2]), "metric_key": "amount"} for r in rows[:12]]
         rep = {"stats": {"chart_display": {CID: _meta(13, 12)}}}
         self.assertTrue(self.g._verify_monthly_chart_points(0, ex, _chart(pts), rep))
 
@@ -198,20 +233,20 @@ class GraderV3MechFixes(unittest.TestCase):
     def test_b4_none_equals_none_pass(self):
         rows = [["96476", "96476"], ["1", "2"]]
         ex = {"columns": ["view_rows", "distinct_orders"], "rows": rows, "sql_sha256": SHA_A}
-        pts = [{"label": "96476 | 96476", "value": None, "metric_key": "view_rows"},
-                {"label": "1 | 2", "value": None, "metric_key": "view_rows"}]
+        pts = [
+            {"label": "96476 | 96476", "value": None, "metric_key": "view_rows"},
+            {"label": "1 | 2", "value": None, "metric_key": "view_rows"},
+        ]
         bad = self.g._verify_monthly_chart_points(0, ex, _chart(pts), {"stats": {}})
         self.assertEqual(bad, [], bad)
 
     def test_b4_negative_zero_pretending_none(self):
-        ex = {"columns": ["view_rows", "distinct_orders"], "rows": [["96476", "96476"]],
-               "sql_sha256": SHA_A}
+        ex = {"columns": ["view_rows", "distinct_orders"], "rows": [["96476", "96476"]], "sql_sha256": SHA_A}
         pts = [{"label": "96476 | 96476", "value": 0.0, "metric_key": "view_rows"}]
         self.assertTrue(self.g._verify_monthly_chart_points(0, ex, _chart(pts), {"stats": {}}))
 
     def test_b4_negative_value_where_source_none(self):
-        ex = {"columns": ["view_rows", "distinct_orders"], "rows": [["96476", "96476"]],
-               "sql_sha256": SHA_A}
+        ex = {"columns": ["view_rows", "distinct_orders"], "rows": [["96476", "96476"]], "sql_sha256": SHA_A}
         pts = [{"label": "96476 | 96476", "value": 96476.0, "metric_key": "view_rows"}]
         self.assertTrue(self.g._verify_monthly_chart_points(0, ex, _chart(pts), {"stats": {}}))
 
@@ -237,13 +272,13 @@ class GraderV3MechFixes(unittest.TestCase):
         ex = _rank_exec(rows)
         pts = _rank_pts(rows, 3)
         # 未声明 → 过
-        self.assertEqual(self.g._verify_monthly_chart_points(
-            0, ex, _chart(pts), {"stats": {}}), [])
+        self.assertEqual(self.g._verify_monthly_chart_points(0, ex, _chart(pts), {"stats": {}}), [])
         # 假声明（rows_total 错）→ 不过
         meta = _meta(3, 3)
         meta["rows_total"] = 4
-        self.assertTrue(self.g._verify_monthly_chart_points(
-            0, ex, _chart(pts), {"stats": {"chart_display": {CID: meta}}}))
+        self.assertTrue(
+            self.g._verify_monthly_chart_points(0, ex, _chart(pts), {"stats": {"chart_display": {CID: meta}}})
+        )
 
     # ---------- B5 ----------
     def test_b5_binding_pinned_refs_have_row(self):
@@ -264,10 +299,12 @@ class GraderV3P1DeltaEnforcement(unittest.TestCase):
     def setUp(self):
         self.g = Grader()
         import tempfile
+
         self.tmp = Path(tempfile.gettempdir()) / "grader_v3_p1_tests"
         self.tmp.mkdir(exist_ok=True)
-        self.oracle_map = self.g.oracle_m5["monthly_chain_candidate"][
-            "m11_delta_share_pp"]["2018-06->2018-07"]["delta_share_pp_4dp"]
+        self.oracle_map = self.g.oracle_m5["monthly_chain_candidate"]["m11_delta_share_pp"]["2018-06->2018-07"][
+            "delta_share_pp_4dp"
+        ]
 
     def _run_with_md(self, md_text: str | None):
         run = {"cases": {"ACC-V-M-02": {"artifacts": {}}}, "_run_dir": str(self.tmp)}
@@ -275,8 +312,11 @@ class GraderV3P1DeltaEnforcement(unittest.TestCase):
             p = self.tmp / "report.md"
             p.write_text(md_text, encoding="utf-8")
             import hashlib
+
             run["cases"]["ACC-V-M-02"]["artifacts"]["report.md"] = {
-                "path": str(p), "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+                "path": str(p),
+                "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+            }
         return run
 
     def _binding_md(self) -> str:
@@ -287,37 +327,50 @@ class GraderV3P1DeltaEnforcement(unittest.TestCase):
         return "\n".join(lines) + "\n"
 
     def _v(self):
-        return {"dims": {k: {"verdict": "not_run", "details": []} for k in DIM_KEYS},
-                 "notes": []}
+        return {"dims": {k: {"verdict": "not_run", "details": []} for k in DIM_KEYS}, "notes": []}
 
     def test_missing_table_binding_chk_ref_not_exposed(self):
         run = self._run_with_md("# 无 Δ 表的报告\n")
         v = self._v()
-        self.g._chk_m11_delta_pp(run, "ACC-V-M-02",
-                                  {"pair": "2018-06->2018-07", "target": "report.md Δshare 表"},
-                                  {"stats": {"monthly": {"executions": []}}}, v)
+        self.g._chk_m11_delta_pp(
+            run,
+            "ACC-V-M-02",
+            {"pair": "2018-06->2018-07", "target": "report.md Δshare 表"},
+            {"stats": {"monthly": {"executions": []}}},
+            v,
+        )
         self.assertEqual(v["dims"]["sql_numbers"]["verdict"], "ref_not_exposed")
 
     def test_missing_md_binding_chk_ref_not_exposed(self):
         v = self._v()
-        self.g._chk_m11_delta_pp({"cases": {"ACC-V-M-02": {"artifacts": {}}}},
-                                  "ACC-V-M-02", {"pair": "2018-06->2018-07"},
-                                  {"stats": {"monthly": {"executions": []}}}, v)
+        self.g._chk_m11_delta_pp(
+            {"cases": {"ACC-V-M-02": {"artifacts": {}}}},
+            "ACC-V-M-02",
+            {"pair": "2018-06->2018-07"},
+            {"stats": {"monthly": {"executions": []}}},
+            v,
+        )
         self.assertEqual(v["dims"]["sql_numbers"]["verdict"], "ref_not_exposed")
 
     def test_crosscheck_missing_stays_note_only(self):
         run = self._run_with_md("# 无 Δ 表的报告\n")
         v = self._v()
-        self.g._chk_m11_delta_pp(run, "ACC-V-M-03", {},  # chk={}：crosscheck 语义不变
-                                  {"stats": {"monthly": {"executions": []}}}, v,
-                                  pair="2018-05->2018-06")
+        self.g._chk_m11_delta_pp(
+            run,
+            "ACC-V-M-03",
+            {},  # chk={}：crosscheck 语义不变
+            {"stats": {"monthly": {"executions": []}}},
+            v,
+            pair="2018-05->2018-06",
+        )
         self.assertEqual(v["dims"]["sql_numbers"]["verdict"], "not_run")
 
     def test_present_correct_passes(self):
         run = self._run_with_md(self._binding_md())
         v = self._v()
-        self.g._chk_m11_delta_pp(run, "ACC-V-M-02", {"pair": "2018-06->2018-07"},
-                                  {"stats": {"monthly": {"executions": []}}}, v)
+        self.g._chk_m11_delta_pp(
+            run, "ACC-V-M-02", {"pair": "2018-06->2018-07"}, {"stats": {"monthly": {"executions": []}}}, v
+        )
         self.assertEqual(v["dims"]["sql_numbers"]["verdict"], "pass")
 
     def test_present_wrong_fails(self):
@@ -327,8 +380,9 @@ class GraderV3P1DeltaEnforcement(unittest.TestCase):
         lines.append("")
         run = self._run_with_md("\n".join(lines) + "\n")
         v = self._v()
-        self.g._chk_m11_delta_pp(run, "ACC-V-M-02", {"pair": "2018-06->2018-07"},
-                                  {"stats": {"monthly": {"executions": []}}}, v)
+        self.g._chk_m11_delta_pp(
+            run, "ACC-V-M-02", {"pair": "2018-06->2018-07"}, {"stats": {"monthly": {"executions": []}}}, v
+        )
         self.assertEqual(v["dims"]["sql_numbers"]["verdict"], "fail")
 
     def test_missing_entries_fails(self):
@@ -338,8 +392,9 @@ class GraderV3P1DeltaEnforcement(unittest.TestCase):
         lines.append("")
         run = self._run_with_md("\n".join(lines) + "\n")
         v = self._v()
-        self.g._chk_m11_delta_pp(run, "ACC-V-M-02", {"pair": "2018-06->2018-07"},
-                                  {"stats": {"monthly": {"executions": []}}}, v)
+        self.g._chk_m11_delta_pp(
+            run, "ACC-V-M-02", {"pair": "2018-06->2018-07"}, {"stats": {"monthly": {"executions": []}}}, v
+        )
         self.assertEqual(v["dims"]["sql_numbers"]["verdict"], "fail")
 
 

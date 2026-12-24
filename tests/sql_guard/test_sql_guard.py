@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """D07 SQL Guard 隔离回归（零 DB/零网络；纯解析层）。
 
 运行：.venv/Scripts/python.exe -X utf8 tests/sql_guard/test_sql_guard.py
@@ -8,6 +7,7 @@
      递归 CTE（with_.recursive 显式 + 无关键字自引用）；LIMIT 缺失（require_readonly_select）；
      版本固定（模拟错误版本模块 fail-closed）；空/纯注释。
 """
+
 import sys
 import types
 import unittest
@@ -16,8 +16,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "services"))
 
-import sql_guard
-from sql_guard import SqlGuardError, require_readonly_select, validate_sql
+from sql_guard import SqlGuardError, require_readonly_select, validate_sql  # noqa: E402
 
 V = "commerce_dw.dws_sales_monthly"
 V2 = "commerce_dw.v_order_logistics"
@@ -53,8 +52,8 @@ class TestAllow(unittest.TestCase):
 
     def test_scalar_funcs_modeled(self):
         r = validate_sql(
-            f"SELECT ym, ROUND(SUM(revenue),2), COALESCE(NULLIF(mom_pct,0),0) "
-            f"FROM {V} GROUP BY ym, revenue LIMIT 5")
+            f"SELECT ym, ROUND(SUM(revenue),2), COALESCE(NULLIF(mom_pct,0),0) FROM {V} GROUP BY ym, revenue LIMIT 5"
+        )
         self.assertTrue(r.ok)
 
 
@@ -65,7 +64,7 @@ class TestReject(unittest.TestCase):
         self.assertEqual(cm.exception.code, code, str(cm.exception))
 
     def test_multi_statement(self):
-        self._rej(f"SELECT 1; SELECT 2", "MULTI_STATEMENT")
+        self._rej("SELECT 1; SELECT 2", "MULTI_STATEMENT")
 
     def test_multi_with_drop(self):
         self._rej(f"SELECT * FROM {V} LIMIT 1; DROP TABLE {V}", "MULTI_STATEMENT")
@@ -105,12 +104,10 @@ class TestReject(unittest.TestCase):
         self._rej(f"SELECT @x FROM {V} LIMIT 1", "FORBIDDEN_NODE")
 
     def test_three_part_internal_catalog(self):
-        self._rej("SELECT * FROM `internal`.`commerce_dw`.`dws_sales_monthly` LIMIT 1",
-                  "THREE_PART_NAME")
+        self._rej("SELECT * FROM `internal`.`commerce_dw`.`dws_sales_monthly` LIMIT 1", "THREE_PART_NAME")
 
     def test_candidate_physical_db(self):
-        self._rej("SELECT COUNT(*) FROM commerce_dw_cand_gb1bc516f5a49_r01.dwd_fact_order LIMIT 1",
-                  "NON_WHITELIST_DB")
+        self._rej("SELECT COUNT(*) FROM commerce_dw_cand_gb1bc516f5a49_r01.dwd_fact_order LIMIT 1", "NON_WHITELIST_DB")
 
     def test_main_db_base_table(self):
         self._rej("SELECT COUNT(*) FROM commerce_dw.dwd_fact_order LIMIT 1", "NON_WHITELIST_OBJECT")
@@ -128,18 +125,18 @@ class TestReject(unittest.TestCase):
 
     def test_cte_body_non_whitelist(self):
         self._rej(
-            "WITH x AS (SELECT order_id FROM commerce_dw.dwd_fact_order) "
-            "SELECT * FROM x LIMIT 1", "NON_WHITELIST_OBJECT")
+            "WITH x AS (SELECT order_id FROM commerce_dw.dwd_fact_order) SELECT * FROM x LIMIT 1",
+            "NON_WHITELIST_OBJECT",
+        )
 
     def test_union_mixed(self):
         self._rej(
-            f"SELECT ym FROM {V} LIMIT 1 UNION ALL SELECT table_name FROM "
-            "information_schema.tables LIMIT 1", "NON_WHITELIST_DB")
+            f"SELECT ym FROM {V} LIMIT 1 UNION ALL SELECT table_name FROM information_schema.tables LIMIT 1",
+            "NON_WHITELIST_DB",
+        )
 
     def test_recursive_cte_keyword(self):
-        self._rej(
-            "WITH RECURSIVE t AS (SELECT 1 UNION ALL SELECT 1 FROM t) SELECT * FROM t LIMIT 1",
-            "RECURSIVE_CTE")
+        self._rej("WITH RECURSIVE t AS (SELECT 1 UNION ALL SELECT 1 FROM t) SELECT * FROM t LIMIT 1", "RECURSIVE_CTE")
 
     def test_recursive_cte_self_reference_no_keyword(self):
         # 无 RECURSIVE 关键字自引用：本机实测解析为裸名物理表（NON_WHITELIST_DB）——同为拒绝，
@@ -165,13 +162,10 @@ class TestReject(unittest.TestCase):
         self._rej("SELECT * FROM UNNEST(ARRAY(1,2)) LIMIT 1", "FORBIDDEN_NODE")
 
     def test_nb01_unnest_mixed_with_approved_view_rejected(self):
-        self._rej(
-            "SELECT x.n FROM commerce_dw.dws_sales_monthly m, UNNEST(ARRAY(1,2)) AS x LIMIT 1",
-            "FORBIDDEN_NODE")
+        self._rej("SELECT x.n FROM commerce_dw.dws_sales_monthly m, UNNEST(ARRAY(1,2)) AS x LIMIT 1", "FORBIDDEN_NODE")
 
     def test_nb01_unnest_inside_cte_rejected(self):
-        self._rej("WITH t AS (SELECT 1 FROM UNNEST(ARRAY(1))) SELECT * FROM t LIMIT 1",
-                  "FORBIDDEN_NODE")
+        self._rej("WITH t AS (SELECT 1 FROM UNNEST(ARRAY(1))) SELECT * FROM t LIMIT 1", "FORBIDDEN_NODE")
 
     def test_nb01_lateral_udtf_rejected(self):
         # LATERAL FLATTEN：Lateral 节点显式拒绝（内含建模 UDTF Flatten 由继承检测覆盖）
@@ -185,7 +179,8 @@ class TestReject(unittest.TestCase):
         """正常窗口/聚合/CTE 不被 UDTF 检测误伤（已用模板形态）。"""
         r = validate_sql(
             f"SELECT ym, SUM(revenue) OVER (PARTITION BY ym) s, "
-            f"CAST(orders AS DOUBLE) o FROM {V} WHERE comparable = 1 ORDER BY ym LIMIT 5")
+            f"CAST(orders AS DOUBLE) o FROM {V} WHERE comparable = 1 ORDER BY ym LIMIT 5"
+        )
         self.assertTrue(r.ok and r.referenced_views == ["commerce_dw.dws_sales_monthly"])
         r2 = validate_sql(f"WITH m AS (SELECT ym FROM {V}) SELECT ym FROM m LIMIT 5")
         self.assertTrue(r2.ok)
@@ -195,6 +190,7 @@ class TestVersionPin(unittest.TestCase):
     def test_pinned_version_mismatch_refused(self):
         """解析器版本漂移必须 fail-closed（静态调研结论不跨版本复用）。"""
         import importlib
+
         real = importlib.import_module("sqlglot")
         fake = types.ModuleType("sqlglot")
         fake.__version__ = "99.0.0"
@@ -211,7 +207,7 @@ class TestVersionPin(unittest.TestCase):
 if __name__ == "__main__":
     total = 0
     failed = 0
-    for name, cls in sorted(dict(globals()).items()):
+    for _name, cls in sorted(dict(globals()).items()):
         if isinstance(cls, type) and issubclass(cls, unittest.TestCase):
             res = unittest.defaultTestLoader.loadTestsFromTestCase(cls)
             run = unittest.TextTestRunner(verbosity=0).run(res)

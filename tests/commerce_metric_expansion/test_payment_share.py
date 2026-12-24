@@ -1,8 +1,8 @@
-# -*- coding: utf-8 -*-
 """MC-05 M18 专属测试（unittest；零连接 fake 走真实 query/装配路径；真实验证在 Temp/mc_author/MC-05/）。
 
 运行：.venv\\Scripts\\python.exe -m unittest discover -s tests\\commerce_metric_expansion -t . -q
 """
+
 from __future__ import annotations
 
 import sys
@@ -107,6 +107,7 @@ class TestM18Negatives(unittest.TestCase):
 
     def test_identity_tamper(self):
         import json as _json
+
         raw = catmod.PROFILE_CATALOG_PATHS["v4"].read_text(encoding="utf-8")
         d = _json.loads(raw)
         d["warehouse_binding"]["physical_db"] = "commerce_dw"
@@ -141,6 +142,7 @@ class TestM18SqlShapes(unittest.TestCase):
 
     def test_month_denominator_not_partitioned_by_type(self):
         import re
+
         sm = self._sql(grouping="month")
         # tot 按月求和（分母=该月全方式总额）——不含 payment_type 分组
         m = re.search(r"tot AS \(.*?GROUP BY month_start\)", sm, re.S)
@@ -159,10 +161,12 @@ class TestM18Assembly(unittest.TestCase):
     """走真实 query 装配路径（受控 fixture 行）。"""
 
     def test_scalar_multirow_preserved(self):
-        rows = [("boleto", Decimal("2769932.58"), Decimal("15422461.77")),
-                ("credit_card", Decimal("12101094.88"), Decimal("15422461.77")),
-                ("debit_card", Decimal("208421.12"), Decimal("15422461.77")),
-                ("voucher", Decimal("343013.19"), Decimal("15422461.77"))]
+        rows = [
+            ("boleto", Decimal("2769932.58"), Decimal("15422461.77")),
+            ("credit_card", Decimal("12101094.88"), Decimal("15422461.77")),
+            ("debit_card", Decimal("208421.12"), Decimal("15422461.77")),
+            ("voucher", Decimal("343013.19"), Decimal("15422461.77")),
+        ]
         e, f = engine_v4_with(rows, ["payment_type", "numerator_amount", "denominator_amount"])
         out = e.query(M18, start="2016-01-01", end="2019-01-01")
         self.assertEqual(len(out["rows"]), 4)  # scalar 全行保留（无 [:1] 截断）
@@ -188,14 +192,16 @@ class TestM18Assembly(unittest.TestCase):
         self.assertTrue(out["provenance"]["zero_denominator_null"])
 
     def test_month_rows(self):
-        rows = [("2017-06-01", "credit_card", Decimal("100.00"), Decimal("160.00")),
-                ("2017-06-01", "boleto", Decimal("60.00"), Decimal("160.00"))]
-        e, _ = engine_v4_with(rows, ["month_start", "payment_type",
-                                      "numerator_amount", "denominator_amount"])
+        rows = [
+            ("2017-06-01", "credit_card", Decimal("100.00"), Decimal("160.00")),
+            ("2017-06-01", "boleto", Decimal("60.00"), Decimal("160.00")),
+        ]
+        e, _ = engine_v4_with(rows, ["month_start", "payment_type", "numerator_amount", "denominator_amount"])
         out = e.query(M18, start="2017-06-01", end="2017-07-01", grouping="month")
         self.assertEqual(len(out["rows"]), 2)
-        self.assertEqual(Decimal(out["rows"][0]["value"]) + Decimal(out["rows"][1]["value"]),
-                         Decimal(1))  # 每月和=1（该月内精确可除）
+        self.assertEqual(
+            Decimal(out["rows"][0]["value"]) + Decimal(out["rows"][1]["value"]), Decimal(1)
+        )  # 每月和=1（该月内精确可除）
 
 
 if __name__ == "__main__":

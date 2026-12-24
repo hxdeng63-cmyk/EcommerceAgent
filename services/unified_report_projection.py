@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """U2-02 只读报告投影 helper（root 五路径+context 第六授权；所有权：本文件）。
 
 rev3（U2-02-R2）：多月显式请求（如 ['2018-05','2018-06']）逐月绑定——每个月分别
@@ -8,6 +7,7 @@ rev3（U2-02-R2）：多月显式请求（如 ['2018-05','2018-06']）逐月绑�
 单月形态不变；请求月缺失=提取失败（调用面按 verification_failed/partial 诚实
 拒绝，绝不空数字 published）。
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -23,10 +23,10 @@ _TOL = Decimal("0.01")
 @dataclass
 class Projection:
     core: list = field(default_factory=list)
-    months_seen: list = field(default_factory=list)      # 报告实际执行月份（升序）
-    months_bound: list = field(default_factory=list)     # 本次绑定月份（升序）
-    bound_month: str | None = None                       # 兼容单月消费面（唯一时=该月）
-    scope_expanded: bool = False                         # 报告执行月份超出请求集合
+    months_seen: list = field(default_factory=list)  # 报告实际执行月份（升序）
+    months_bound: list = field(default_factory=list)  # 本次绑定月份（升序）
+    bound_month: str | None = None  # 兼容单月消费面（唯一时=该月）
+    scope_expanded: bool = False  # 报告执行月份超出请求集合
     extraction_ok: bool = False
     conservation_ok: bool | None = None
     conservation_detail: dict = field(default_factory=dict)
@@ -48,9 +48,9 @@ def _month_like(v) -> bool:
     return isinstance(v, str) and len(v) == 7 and v[4] == "-"
 
 
-def project_category_factrefs(rep: dict, *, requested_period,
-                              child_task_id: str, report_sha: str,
-                              report_path: str) -> Projection:
+def project_category_factrefs(
+    rep: dict, *, requested_period, child_task_id: str, report_sha: str, report_path: str
+) -> Projection:
     p = Projection()
     execs = (rep.get("stats") or {}).get("monthly", {}).get("executions") or []
     fixed = (rep.get("stats") or {}).get("monthly", {}).get("fixed_params") or {}
@@ -65,31 +65,31 @@ def project_category_factrefs(rep: dict, *, requested_period,
         req_set = {requested_period}
     else:
         req_set = set()
-    p.bound_month = (sorted(req_set)[0] if len(req_set) == 1 else None)
+    p.bound_month = sorted(req_set)[0] if len(req_set) == 1 else None
 
     # ---- 块分类：概览（ym+revenue）与品类（category+amount+share+month_total） ----
-    overview_rows: dict = {}          # ym -> (exec_idx, row_idx, {col:val})
-    cat_execs: list = []              # 按执行顺序的品类块
+    overview_rows: dict = {}  # ym -> (exec_idx, row_idx, {col:val})
+    cat_execs: list = []  # 按执行顺序的品类块
     for ei, ex in enumerate(execs):
         cols = ex.get("columns") or []
         if "ym" in cols and "revenue" in cols:
             for ri, row in enumerate(ex.get("rows") or []):
-                rd = dict(zip(cols, row))
+                rd = dict(zip(cols, row, strict=False))
                 ym = rd.get("ym")
                 if _month_like(ym):
                     overview_rows.setdefault(ym, (ei, ri, rd))
         elif {"category", "amount", "share", "month_total"} <= set(cols):
-            rows = [dict(zip(cols, r)) for r in (ex.get("rows") or [])]
-            cat_execs.append({"exec_idx": ei, "cols": cols,
-                               "ci": {c: i for i, c in enumerate(cols)}, "rows": rows})
+            rows = [dict(zip(cols, r, strict=False)) for r in (ex.get("rows") or [])]
+            cat_execs.append({"exec_idx": ei, "cols": cols, "ci": {c: i for i, c in enumerate(cols)}, "rows": rows})
 
     # ---- U3-03：全期品类 Top-N（报告 SHA 绑定元数据：fixed_params 含 n 且无月份参数；
     # 块列=category/flag/amount/share）。不缺月份就当全期、不退回最大月份、不读
     # plan.json/用户问句；元数据不足（下方分支）仍诚实不可验证。 ----
     fp_blocks = [ei for ei, ex in enumerate(execs) if is_full_period_category_block(rep, ex)]
     if fp_blocks and not cat_execs and not overview_rows:
-        return _project_full_period_topn(p, rep, execs, fp_blocks, child_task_id=child_task_id,
-                                         report_sha=report_sha, report_path=report_path)
+        return _project_full_period_topn(
+            p, rep, execs, fp_blocks, child_task_id=child_task_id, report_sha=report_sha, report_path=report_path
+        )
 
     # ---- 月份来源（rev6：执行顺序↔fixed_params 排序列表（含重复值，a/b对应原
     # 冻结模板先a后b固定顺序）；不凭数值相等猜月；块数与参数数不对应→不绑定
@@ -101,8 +101,10 @@ def project_category_factrefs(rep: dict, *, requested_period,
             blk["month"] = param_months[i]
             seen.add(param_months[i])
     else:
-        p.note = ("category-exec count != fixed-param month count; category "
-                   "months left unbound (honest, no value-match guessing)")
+        p.note = (
+            "category-exec count != fixed-param month count; category "
+            "months left unbound (honest, no value-match guessing)"
+        )
     for ym in overview_rows:
         seen.add(ym)
     p.months_seen = sorted(seen)
@@ -114,8 +116,7 @@ def project_category_factrefs(rep: dict, *, requested_period,
             p.bound_month = p.months_seen[0]
         else:
             p.scope_expanded = len(p.months_seen) > 1
-            p.note = ("multi-month report without explicit requested period; "
-                       "refusing to pick")
+            p.note = "multi-month report without explicit requested period; refusing to pick"
             return p
     p.scope_expanded = not set(p.months_seen) <= req_set
     bind_months = sorted(req_set & set(p.months_seen))
@@ -130,8 +131,7 @@ def project_category_factrefs(rep: dict, *, requested_period,
     core: list = []
     per_month: dict = {}
     all_ok = True
-    duplicate_blocks = sum(1 for b in cat_execs
-                            if sum(1 for x in cat_execs if x["month"] == b["month"]) > 1)
+    duplicate_blocks = sum(1 for b in cat_execs if sum(1 for x in cat_execs if x["month"] == b["month"]) > 1)
     for month in bind_months:
         ov = overview_rows.get(month)
         blk = next((b for b in cat_execs if b["month"] == month), None)
@@ -142,13 +142,20 @@ def project_category_factrefs(rep: dict, *, requested_period,
             rev = _dec(rd_o.get("revenue"))
             if rev is not None:
                 m01_val = rev
-                core.append(FactRef(
-                    metric_id=_M01, value=f"{rev:.2f}", unit="BRL",
-                    period=month, filters={"period": month},
-                    source_field=(f"stats.monthly.executions[{ei_o}]"
-                                   f".rows[{ri_o}].revenue"),
-                    child_task_id=child_task_id, report_sha=report_sha,
-                    report_path=report_path, category=""))
+                core.append(
+                    FactRef(
+                        metric_id=_M01,
+                        value=f"{rev:.2f}",
+                        unit="BRL",
+                        period=month,
+                        filters={"period": month},
+                        source_field=(f"stats.monthly.executions[{ei_o}].rows[{ri_o}].revenue"),
+                        child_task_id=child_task_id,
+                        report_sha=report_sha,
+                        report_path=report_path,
+                        category="",
+                    )
+                )
         parts_sum = Decimal("0")
         n_rows = 0
         if blk:
@@ -160,66 +167,85 @@ def project_category_factrefs(rep: dict, *, requested_period,
                     continue
                 n_rows += 1
                 parts_sum += amt
-                core.append(FactRef(
-                    metric_id=_M11, value=f"{amt:.2f}", unit="BRL",
-                    period=month, filters={"period": month},
-                    source_field=(f"stats.monthly.executions[{blk['exec_idx']}]"
-                                   f".rows[{ri}].amount"),
-                    child_task_id=child_task_id, report_sha=report_sha,
-                    report_path=report_path,
-                    category=str(rd.get("category") or "")))
-                if sh is not None:
-                    core.append(FactRef(
-                        metric_id=_M11, value=_q4(sh), unit="share", display="dp4",
-                        period=month, filters={"period": month},
-                        source_field=(f"stats.monthly.executions[{blk['exec_idx']}]"
-                                       f".rows[{ri}].share"),
-                        child_task_id=child_task_id, report_sha=report_sha,
+                core.append(
+                    FactRef(
+                        metric_id=_M11,
+                        value=f"{amt:.2f}",
+                        unit="BRL",
+                        period=month,
+                        filters={"period": month},
+                        source_field=(f"stats.monthly.executions[{blk['exec_idx']}].rows[{ri}].amount"),
+                        child_task_id=child_task_id,
+                        report_sha=report_sha,
                         report_path=report_path,
-                        category=str(rd.get("category") or "")))
+                        category=str(rd.get("category") or ""),
+                    )
+                )
+                if sh is not None:
+                    core.append(
+                        FactRef(
+                            metric_id=_M11,
+                            value=_q4(sh),
+                            unit="share",
+                            display="dp4",
+                            period=month,
+                            filters={"period": month},
+                            source_field=(f"stats.monthly.executions[{blk['exec_idx']}].rows[{ri}].share"),
+                            child_task_id=child_task_id,
+                            report_sha=report_sha,
+                            report_path=report_path,
+                            category=str(rd.get("category") or ""),
+                        )
+                    )
             month_ok = month_ok and n_rows > 0
-            if mt_dec is not None and parts_sum != mt_dec and \
-                    abs(parts_sum - mt_dec) > _TOL:
+            if mt_dec is not None and parts_sum != mt_dec and abs(parts_sum - mt_dec) > _TOL:
                 month_ok = False
-            if rev_ok := (m01_val is not None and m01_val == mt_dec):
+            if m01_val is not None and m01_val == mt_dec:
                 pass
             else:
                 month_ok = False
         else:
             month_ok = False
-        per_month[month] = {"rows": n_rows, "sum_category_amounts": str(parts_sum),
-                             "conservation_ok": month_ok}
+        per_month[month] = {"rows": n_rows, "sum_category_amounts": str(parts_sum), "conservation_ok": month_ok}
         all_ok = all_ok and month_ok and (m01_val is not None)
 
     p.core = core
     p.extraction_ok = bool(bind_months) and all_ok
     p.conservation_ok = all_ok
-    p.conservation_detail = {"per_month": per_month, "months_bound": bind_months,
-                              "tolerance": str(_TOL), "topn_truncated": False,
-                              "exact_sum_by_month": True,
-                              "duplicate_category_execs_skipped": duplicate_blocks}
+    p.conservation_detail = {
+        "per_month": per_month,
+        "months_bound": bind_months,
+        "tolerance": str(_TOL),
+        "topn_truncated": False,
+        "exact_sum_by_month": True,
+        "duplicate_category_execs_skipped": duplicate_blocks,
+    }
     # 单月形态兼容聚合字段（旧探针/消费面同形）
     if len(bind_months) == 1:
         pm = per_month[bind_months[0]]
         ov = overview_rows.get(bind_months[0])
-        p.conservation_detail.update({
-            "rows_bound": pm["rows"],
-            "sum_category_amounts": pm["sum_category_amounts"],
-            "overview_revenue": (str(_dec(ov[2].get("revenue")))
-                                  if ov else None),
-            "exact_match": (pm["conservation_ok"]
-                             and pm["sum_category_amounts"] ==
-                             str(_dec(ov[2].get("revenue"))) if ov else False),
-        })
+        p.conservation_detail.update(
+            {
+                "rows_bound": pm["rows"],
+                "sum_category_amounts": pm["sum_category_amounts"],
+                "overview_revenue": (str(_dec(ov[2].get("revenue"))) if ov else None),
+                "exact_match": (
+                    pm["conservation_ok"] and pm["sum_category_amounts"] == str(_dec(ov[2].get("revenue")))
+                    if ov
+                    else False
+                ),
+            }
+        )
     p.months_bound = bind_months
     return p
+
 
 # ---------------------------------------------------------------------------
 # U3-02（MT-04）：cohort（delivered_valid 订单总体）真实结果投影
 # ---------------------------------------------------------------------------
 from decimal import ROUND_HALF_UP  # noqa: E402
 
-_COHORT_POP = "cohort_delivered_valid_orders"     # 内部计数指标（非原 20 编码）
+_COHORT_POP = "cohort_delivered_valid_orders"  # 内部计数指标（非原 20 编码）
 _M16 = "m16_order_bad_review_rate"
 
 
@@ -263,12 +289,11 @@ def cohort_scope_filters(applied: dict) -> dict:
         out["period"] = months[-1]
     w = applied.get("window") or {}
     if w.get("start") or w.get("end_exclusive"):
-        out["window"] = dict(w)      # 原样携带（与守卫 _effective_filters 同值）
+        out["window"] = dict(w)  # 原样携带（与守卫 _effective_filters 同值）
     return out
 
 
-def project_cohort_factrefs(rep: dict, *, child_task_id: str, report_sha: str,
-                            report_path: str) -> CohortProjection:
+def project_cohort_factrefs(rep: dict, *, child_task_id: str, report_sha: str, report_path: str) -> CohortProjection:
     """把 report.stats.cohort 的真实字段绑定为 FactRef：
     - 品类并集订单样本（已送达）= delivered_valid_orders（内部 count 指标；非 M02，
       M02 定义另含 has_valid_items；非 M16 分母）；
@@ -277,8 +302,8 @@ def project_cohort_factrefs(rep: dict, *, child_task_id: str, report_sha: str,
     守恒：bad==m16.bad、rated==m16.rated、rated+unrated==population、
     rate_4dp==round(bad/rated,4)。任一不成立 → 不发布任何 cohort 行（诚实失败）。"""
     cp = CohortProjection()
-    cohort = ((rep.get("stats") or {}).get("cohort") or {})
-    applied = (((rep.get("stats") or {}).get("_filters") or {}).get("applied") or {})
+    cohort = (rep.get("stats") or {}).get("cohort") or {}
+    applied = ((rep.get("stats") or {}).get("_filters") or {}).get("applied") or {}
     cp.categories = sorted(applied.get("categories") or [])
     cp.period = cohort_period_label(applied)
     ov = cohort.get("m16_overall") or {}
@@ -287,8 +312,12 @@ def project_cohort_factrefs(rep: dict, *, child_task_id: str, report_sha: str,
         v = _dec(cohort.get(key))
         return v if v is not None and v == v.to_integral_value() else None
 
-    pop, rated, unrated, bad = (_int("delivered_valid_orders"), _int("rated_orders"),
-                                _int("unrated_orders"), _int("bad_1_2_orders"))
+    pop, rated, unrated, bad = (
+        _int("delivered_valid_orders"),
+        _int("rated_orders"),
+        _int("unrated_orders"),
+        _int("bad_1_2_orders"),
+    )
     checks = {
         "population_present": pop is not None,
         "rated_present": rated is not None and rated > 0,
@@ -296,16 +325,19 @@ def project_cohort_factrefs(rep: dict, *, child_task_id: str, report_sha: str,
         "bad_present": bad is not None,
         "m16_bad_equals_bad": _dec(ov.get("bad")) == bad,
         "m16_rated_equals_rated": _dec(ov.get("rated")) == rated,
-        "population_partition": None if None in (pop, rated, unrated)
-        else (rated + unrated == pop),
-        "rate_4dp_conserved": None if None in (bad, rated)
-        else str(ov.get("rate_4dp")) == str((bad / rated).quantize(
-            Decimal("0.0001"), rounding=ROUND_HALF_UP)),
+        "population_partition": None if None in (pop, rated, unrated) else (rated + unrated == pop),
+        "rate_4dp_conserved": None
+        if None in (bad, rated)
+        else str(ov.get("rate_4dp")) == str((bad / rated).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)),
     }
-    cp.conservation_detail = {"checks": checks,
-                              "population": str(pop), "rated": str(rated),
-                              "unrated": str(unrated), "bad": str(bad),
-                              "rate_4dp": ov.get("rate_4dp")}
+    cp.conservation_detail = {
+        "checks": checks,
+        "population": str(pop),
+        "rated": str(rated),
+        "unrated": str(unrated),
+        "bad": str(bad),
+        "rate_4dp": ov.get("rate_4dp"),
+    }
     cp.conservation_ok = all(v is True for v in checks.values())
     if not cp.conservation_ok:
         cp.note = "cohort 字段缺失或 M16 分子/分母守恒不成立；不发布 cohort 行"
@@ -317,10 +349,19 @@ def project_cohort_factrefs(rep: dict, *, child_task_id: str, report_sha: str,
     filters = cohort_scope_filters(applied)
 
     def _ref(mid, value, unit, locator, component="", display="raw"):
-        return FactRef(metric_id=mid, value=value, unit=unit, period=cp.period,
-                       filters=dict(filters), source_field=locator,
-                       child_task_id=child_task_id, report_sha=report_sha,
-                       report_path=report_path, display=display, component=component)
+        return FactRef(
+            metric_id=mid,
+            value=value,
+            unit=unit,
+            period=cp.period,
+            filters=dict(filters),
+            source_field=locator,
+            child_task_id=child_task_id,
+            report_sha=report_sha,
+            report_path=report_path,
+            display=display,
+            component=component,
+        )
 
     cp.core = [
         _ref(_COHORT_POP, str(pop), "count", "stats.cohort.delivered_valid_orders"),
@@ -328,15 +369,15 @@ def project_cohort_factrefs(rep: dict, *, child_task_id: str, report_sha: str,
         _ref("unrated_orders", str(unrated), "count", "stats.cohort.unrated_orders"),
         _ref(_M16, str(bad), "count", "stats.cohort.bad_1_2_orders", component="numerator"),
         _ref(_M16, str(rated), "count", "stats.cohort.rated_orders", component="denominator"),
-        _ref(_M16, str(ov.get("rate_4dp")), "ratio", "stats.cohort.m16_overall.rate_4dp",
-             display="dp4"),
+        _ref(_M16, str(ov.get("rate_4dp")), "ratio", "stats.cohort.m16_overall.rate_4dp", display="dp4"),
     ]
     cp.extraction_ok = True
     return cp
 
 
-def _project_full_period_topn(p: "Projection", rep: dict, execs: list, fp_blocks: list, *,
-                              child_task_id: str, report_sha: str, report_path: str) -> "Projection":
+def _project_full_period_topn(
+    p: Projection, rep: dict, execs: list, fp_blocks: list, *, child_task_id: str, report_sha: str, report_path: str
+) -> Projection:
     """全期品类 Top-N：逐行绑定 amount（BRL）与 share（ratio，分母=全部品类总额，见受控
     模板 SQL_CATEGORY_FULL 的 SUM/SUM OVER ()）。Top-N 之和不必等于全类别总额，
     故不做求和守恒（conservation_ok=None，如实标注不可由报告单独验证）。"""
@@ -346,25 +387,43 @@ def _project_full_period_topn(p: "Projection", rep: dict, execs: list, fp_blocks
     core: list = []
     n_rows = 0
     for ri, row in enumerate(ex.get("rows") or []):
-        rd = dict(zip(cols, row))
+        rd = dict(zip(cols, row, strict=False))
         amt = _dec(rd.get("amount"))
         sh = _dec(rd.get("share"))
         if amt is None:
             continue
         n_rows += 1
         cat = str(rd.get("category") or "")
-        core.append(FactRef(
-            metric_id=_M11, value=f"{amt:.2f}", unit="BRL", period="full_period",
-            filters={}, source_field=f"stats.monthly.executions[{ei}].rows[{ri}].amount",
-            child_task_id=child_task_id, report_sha=report_sha, report_path=report_path,
-            category=cat))
+        core.append(
+            FactRef(
+                metric_id=_M11,
+                value=f"{amt:.2f}",
+                unit="BRL",
+                period="full_period",
+                filters={},
+                source_field=f"stats.monthly.executions[{ei}].rows[{ri}].amount",
+                child_task_id=child_task_id,
+                report_sha=report_sha,
+                report_path=report_path,
+                category=cat,
+            )
+        )
         if sh is not None:
-            core.append(FactRef(
-                metric_id=_M11, value=_q4(sh), unit="ratio", display="dp4",
-                period="full_period", filters={},
-                source_field=f"stats.monthly.executions[{ei}].rows[{ri}].share",
-                child_task_id=child_task_id, report_sha=report_sha, report_path=report_path,
-                category=cat))
+            core.append(
+                FactRef(
+                    metric_id=_M11,
+                    value=_q4(sh),
+                    unit="ratio",
+                    display="dp4",
+                    period="full_period",
+                    filters={},
+                    source_field=f"stats.monthly.executions[{ei}].rows[{ri}].share",
+                    child_task_id=child_task_id,
+                    report_sha=report_sha,
+                    report_path=report_path,
+                    category=cat,
+                )
+            )
     fp = ((rep.get("stats") or {}).get("monthly") or {}).get("fixed_params") or {}
     p.core = core
     p.months_seen = []
@@ -373,12 +432,17 @@ def _project_full_period_topn(p: "Projection", rep: dict, execs: list, fp_blocks
     p.scope_expanded = False
     p.extraction_ok = n_rows > 0
     p.conservation_ok = None
-    p.conservation_detail = {"kind": "full_period_category_top_n", "rows_bound": n_rows,
-                             "top_n_param": fp.get("n"),
-                             "share_denominator": "全部品类总额（受控模板窗口合计；非 Top-N 之和）",
-                             "sum_conservation": "not_applicable_top_n"}
-    p.note = ("full-period category Top-N bound by report metadata (fixed_params n, no month "
-              "params); no sum conservation required for Top-N")
+    p.conservation_detail = {
+        "kind": "full_period_category_top_n",
+        "rows_bound": n_rows,
+        "top_n_param": fp.get("n"),
+        "share_denominator": "全部品类总额（受控模板窗口合计；非 Top-N 之和）",
+        "sum_conservation": "not_applicable_top_n",
+    }
+    p.note = (
+        "full-period category Top-N bound by report metadata (fixed_params n, no month "
+        "params); no sum conservation required for Top-N"
+    )
     return p
 
 
@@ -396,8 +460,7 @@ class M13Projection:
     note: str = ""
 
 
-def project_m13_factrefs(rep: dict, *, child_task_id: str, report_sha: str,
-                         report_path: str) -> M13Projection:
+def project_m13_factrefs(rep: dict, *, child_task_id: str, report_sha: str, report_path: str) -> M13Projection:
     """把月度链 M13 行绑定为 FactRef：分子=late_orders（count 组件）、分母=base_orders
     （count 组件；有效配送日期订单，非 M16 rated_orders、非 cohort population）、
     率=late_rate_raw（ratio，4dp 展示；不伪造更高精度）。分母为 0 → 不发布比率、如实
@@ -412,10 +475,9 @@ def project_m13_factrefs(rep: dict, *, child_task_id: str, report_sha: str,
         if not {"ym", "late_orders", "base_orders", "late_rate_raw"} <= set(cols):
             continue
         for ri, row in enumerate(ex.get("rows") or []):
-            rd = dict(zip(cols, row))
+            rd = dict(zip(cols, row, strict=False))
             ym = rd.get("ym")
-            late, base, rate = _dec(rd.get("late_orders")), _dec(rd.get("base_orders")), \
-                _dec(rd.get("late_rate_raw"))
+            late, base, rate = _dec(rd.get("late_orders")), _dec(rd.get("base_orders")), _dec(rd.get("late_rate_raw"))
             if not (_month_like(ym) and late is not None and base is not None and rate is not None):
                 continue
             if base <= 0:
@@ -427,17 +489,32 @@ def project_m13_factrefs(rep: dict, *, child_task_id: str, report_sha: str,
                 continue
             rows_n += 1
             loc = f"stats.monthly.executions[{ei}].rows[{ri}]"
-            common = dict(period=ym, filters={"period": ym}, child_task_id=child_task_id,
-                          report_sha=report_sha, report_path=report_path)
+            common = dict(
+                period=ym,
+                filters={"period": ym},
+                child_task_id=child_task_id,
+                report_sha=report_sha,
+                report_path=report_path,
+            )
 
-            def _ref(component, value, unit, field, display="raw"):
-                return FactRef(metric_id=_M13, value=value, unit=unit, source_field=f"{loc}.{field}",
-                               component=component, display=display, **common)
-            mp.core.extend([
-                _ref("numerator", str(late), "count", "late_orders"),
-                _ref("denominator", str(base), "count", "base_orders"),
-                _ref("", str(rate.quantize(q4, rounding=ROUND_HALF_UP)), "ratio", "late_rate_raw", "dp4"),
-            ])
+            def _ref(component, value, unit, field, display="raw", _loc=loc, _common=common):
+                return FactRef(
+                    metric_id=_M13,
+                    value=value,
+                    unit=unit,
+                    source_field=f"{_loc}.{field}",
+                    component=component,
+                    display=display,
+                    **_common,
+                )
+
+            mp.core.extend(
+                [
+                    _ref("numerator", str(late), "count", "late_orders"),
+                    _ref("denominator", str(base), "count", "base_orders"),
+                    _ref("", str(rate.quantize(q4, rounding=ROUND_HALF_UP)), "ratio", "late_rate_raw", "dp4"),
+                ]
+            )
     mp.extraction_ok = rows_n > 0
     mp.detail.update({"rows_bound": rows_n, "zero_denominators": zero_denominators})
     if zero_denominators:

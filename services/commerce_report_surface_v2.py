@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """commerce 报告面投影扩展 v2（cohort_v2 生产变体；所有权：services/commerce_report_surface_v2.py，新文件）。
 
 授权：docs/implementation/runtime/M5-07_repair_v2_authorization.json（root 版本化整改授权；
@@ -26,6 +25,7 @@ SHA=60eacac378d13de7a299a08519bd8817469cb20fb62586f8df28aca4875e1afb）。
 纪律：全部数字来自实时受控 Doris（已批原链）；不读 eval/oracle；不硬编码 case；不复制 Graph；
 不绕过真实 Planner（v2 planner 经 commerce_planner_policy_v2 注入）。
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -40,8 +40,8 @@ for p in (str(REPO / "services"),):
 
 import commerce_contracts as cc  # noqa: E402
 import commerce_facade as cf  # noqa: E402
-import commerce_reports as crpt  # noqa: E402
 import commerce_report_surface_v1 as s1  # noqa: E402  已批 v1（bytes 零改动）
+import commerce_reports as crpt  # noqa: E402
 from commerce_contracts import CommerceRefused  # noqa: E402
 
 VARIANT = "commerce_api_cohort_v2"
@@ -71,6 +71,7 @@ def _amount_col(columns: list) -> str | None:
 
 
 # ---------------------------------------------------------------- monthly 报告（包装）
+
 
 def build_monthly_report_display(task_id: str, plan: dict, steps: dict, versions: dict):
     """签名同已批 cf.build_monthly_report（4 参；report_node 调用点同构）：
@@ -143,9 +144,8 @@ def _build_category_delta(rep, plan) -> dict | None:
         iamt, itot = cols.index("amount"), cols.index("month_total")
         itr = cols.index("translated_flag") if "translated_flag" in cols else None
         out = {}
-        for r in (ex.get("rows") or []):
-            entry = {"share": _Decimal(str(r[ishare])),
-                      "amount": str(r[iamt]), "month_total": str(r[itot])}
+        for r in ex.get("rows") or []:
+            entry = {"share": _Decimal(str(r[ishare])), "amount": str(r[iamt]), "month_total": str(r[itot])}
             if itr is not None:
                 entry["translated_flag"] = str(r[itr])
             out[str(r[icat])] = entry
@@ -158,27 +158,37 @@ def _build_category_delta(rep, plan) -> dict | None:
         sa = ea["share"] if ea else _Decimal(0)
         sb = eb["share"] if eb else _Decimal(0)
         delta = ((sb.quantize(_DELTA_Q) - sa.quantize(_DELTA_Q)) * 100).quantize(_DELTA_Q)
-        rows.append({"category": c,
-                      "share_a_4dp": str(sa.quantize(_DELTA_Q)),
-                      "share_b_4dp": str(sb.quantize(_DELTA_Q)),
-                      "delta_share_pp": str(delta),
-                      "amount_a": ea["amount"] if ea else None,
-                      "amount_b": eb["amount"] if eb else None,
-                      "month_total_a": (ea or eb)["month_total"],
-                      "month_total_b": (eb or ea)["month_total"],
-                      "translated_flag": (ea or eb).get("translated_flag")})
+        rows.append(
+            {
+                "category": c,
+                "share_a_4dp": str(sa.quantize(_DELTA_Q)),
+                "share_b_4dp": str(sb.quantize(_DELTA_Q)),
+                "delta_share_pp": str(delta),
+                "amount_a": ea["amount"] if ea else None,
+                "amount_b": eb["amount"] if eb else None,
+                "month_total_a": (ea or eb)["month_total"],
+                "month_total_b": (eb or ea)["month_total"],
+                "translated_flag": (ea or eb).get("translated_flag"),
+            }
+        )
     rows.sort(key=lambda r: (-_Decimal(r["delta_share_pp"]).copy_abs(), r["category"]))
-    return {"block": "category_delta",
-             "months": {"a_exec": ia, "b_exec": ib},
-             "source": {"dataset_ref": f"report.json#stats.monthly.executions[{ia}],[{ib}]",
-                          "sql_sha256": [ex_a.get("sql_sha256"), ex_b.get("sql_sha256")],
-                          "note": "两月品类月表各为独立真实受控查询（SQL sha 分列，不假指单一来源）；"
-                                   "share 分母=视图内 month_total（M11 已批定义）"},
-             "formula": ("delta_share_pp = (round4(share_b) − round4(share_a)) × 100，"
-                          "quantize 0.0001（遵冻结 oracle m11_delta_share_pp 已批定义；"
-                          "缺月品类 share 按 0）；单位=百分点（percentage points）"),
-             "rows_total": len(rows),
-             "rows": rows}
+    return {
+        "block": "category_delta",
+        "months": {"a_exec": ia, "b_exec": ib},
+        "source": {
+            "dataset_ref": f"report.json#stats.monthly.executions[{ia}],[{ib}]",
+            "sql_sha256": [ex_a.get("sql_sha256"), ex_b.get("sql_sha256")],
+            "note": "两月品类月表各为独立真实受控查询（SQL sha 分列，不假指单一来源）；"
+            "share 分母=视图内 month_total（M11 已批定义）",
+        },
+        "formula": (
+            "delta_share_pp = (round4(share_b) − round4(share_a)) × 100，"
+            "quantize 0.0001（遵冻结 oracle m11_delta_share_pp 已批定义；"
+            "缺月品类 share 按 0）；单位=百分点（percentage points）"
+        ),
+        "rows_total": len(rows),
+        "rows": rows,
+    }
 
 
 def render_category_delta_md(rep) -> str | None:
@@ -187,20 +197,26 @@ def render_category_delta_md(rep) -> str | None:
     d = (rep.stats or {}).get("category_delta") or {}
     if not d.get("rows"):
         return None
-    lines = ["### 品类占比变化 Δshare（贡献占比变化，单位=百分点/percentage points；"
-              "由两月受控查询结果计算；公式与来源见同源 JSON stats.category_delta）",
-              "| category | Δshare_pp |", "|---|---|"]
+    lines = [
+        "### 品类占比变化 Δshare（贡献占比变化，单位=百分点/percentage points；"
+        "由两月受控查询结果计算；公式与来源见同源 JSON stats.category_delta）",
+        "| category | Δshare_pp |",
+        "|---|---|",
+    ]
     for r in d["rows"]:
         lines.append(f"| {r['category']} | {r['delta_share_pp']} |")
     lines.append("")
-    lines.append(f"- 共 {len(d['rows'])} 个品类（全部条目，不截断）；"
-                  "公式遵已批 M11 oracle 定义（round4 份额差×100，缺月品类按 0）；"
-                  "来源 SQL sha=" + "/".join(str(s)[:16] + "…" for s in d["source"]["sql_sha256"]))
+    lines.append(
+        f"- 共 {len(d['rows'])} 个品类（全部条目，不截断）；"
+        "公式遵已批 M11 oracle 定义（round4 份额差×100，缺月品类按 0）；"
+        "来源 SQL sha=" + "/".join(str(s)[:16] + "…" for s in d["source"]["sql_sha256"])
+    )
     lines.append("")
     return "\n".join(lines) + "\n"
 
 
 # ---------------------------------------------------------------- 图表（包装）
+
 
 def _annotate_monthly_titles(rep, charts: list) -> list:
     """仅对真实截断（rows_total>TOP_N）的月度 bar 图追加「前N项/共M项」标题后缀。
@@ -218,8 +234,8 @@ def _annotate_monthly_titles(rep, charts: list) -> list:
         meta = display.get(cid)
         if meta is None or meta.get("rows_total") != len(rows):
             raise CommerceRefused(
-                "PROJECTION_SHAPE_FAIL",
-                f"exec{i} chart_display 元数据缺失或不一致（chart_id={cid}，fail-closed）")
+                "PROJECTION_SHAPE_FAIL", f"exec{i} chart_display 元数据缺失或不一致（chart_id={cid}，fail-closed）"
+            )
     for ch in charts:
         ref = (ch.source or {}).get("dataset_ref") or ""
         if not ref.startswith("report.json#stats.monthly.executions["):
@@ -227,9 +243,8 @@ def _annotate_monthly_titles(rep, charts: list) -> list:
         try:
             idx = int(ref.split("[", 1)[1].split("]", 1)[0])
         except (IndexError, ValueError):
-            raise CommerceRefused("PROJECTION_SHAPE_FAIL",
-                                   f"chart dataset_ref 不可解析: {ref}") from None
-        rows_total = len((execs[idx].get("rows") or [])) if idx < len(execs) else -1
+            raise CommerceRefused("PROJECTION_SHAPE_FAIL", f"chart dataset_ref 不可解析: {ref}") from None
+        rows_total = len(execs[idx].get("rows") or []) if idx < len(execs) else -1
         if rows_total <= 0:
             continue
         n_points = len(ch.series[0]["points"]) if ch.series else 0
@@ -238,11 +253,13 @@ def _annotate_monthly_titles(rep, charts: list) -> list:
             raise CommerceRefused(
                 "PROJECTION_SHAPE_FAIL",
                 f"exec{idx} 点数{n_points}!=min(rows_total{rows_total},TOP_N{TOP_N})"
-                "（生产截断行为与元数据漂移，fail-closed）")
+                "（生产截断行为与元数据漂移，fail-closed）",
+            )
         meta = display.get(ch.chart_id)
         if meta is None or meta.get("rows_total") != rows_total:
-            raise CommerceRefused("PROJECTION_SHAPE_FAIL",
-                                   f"exec{idx} chart_display 元数据缺失或不一致（chart_id={ch.chart_id}）")
+            raise CommerceRefused(
+                "PROJECTION_SHAPE_FAIL", f"exec{idx} chart_display 元数据缺失或不一致（chart_id={ch.chart_id}）"
+            )
         if rows_total > TOP_N and "前" not in ch.title:
             suffix = f"（前{TOP_N}项/共{rows_total}项）"
             ch.title = (ch.title + suffix)[:120]  # 00 契约 title maxLength=120
@@ -258,6 +275,7 @@ def build_charts_v2(rep):
 
 # ---------------------------------------------------------------- MD（包装）
 
+
 def render_markdown_v2(rep, charts) -> str:
     if rep.chain == "logistics_bad_review":
         return s1.render_markdown_enriched(rep, charts)  # 已批 v1：对照节/全平台参照原样
@@ -271,13 +289,16 @@ def render_markdown_v2(rep, charts) -> str:
 
 # ---------------------------------------------------------------- fns 工厂 / 生产 runner
 
+
 def cohort_fns_v2() -> dict:
     """fns 覆盖表：5 键；其余键由 run_commerce_graph 从已批 default_fns() 取原值。"""
-    return {"logistics_stats": s1.enriched_logistics_stats,
-             "build_logistics_report": s1.build_logistics_report_enriched,
-             "build_charts": build_charts_v2,
-             "render_markdown": render_markdown_v2,
-             "build_monthly_report": build_monthly_report_display}
+    return {
+        "logistics_stats": s1.enriched_logistics_stats,
+        "build_logistics_report": s1.build_logistics_report_enriched,
+        "build_charts": build_charts_v2,
+        "render_markdown": render_markdown_v2,
+        "build_monthly_report": build_monthly_report_display,
+    }
 
 
 def production_runner_v2(question_raw: str, task_id: str, **kw):
@@ -285,10 +306,12 @@ def production_runner_v2(question_raw: str, task_id: str, **kw):
     已批 CommerceWorker._default_runner（其 **kw 透传真实 run_commerce_graph——
     真实 Graph/事件/checkpoint 全链不变；provider/model/预算/读超时全部旧默认）。"""
     from commerce_worker import CommerceWorker
+
     planner = kw.pop("planner", None)
     if planner is None:
         import commerce_knowledge as _ck
         import commerce_planner_policy_v2 as policy
+
         try:
             knowledge = _ck.CommerceKnowledge()
         except Exception:  # noqa: BLE001 — KB 未就绪同已批语义：记录局限不阻断统计链
@@ -296,14 +319,16 @@ def production_runner_v2(question_raw: str, task_id: str, **kw):
         planner = policy.build_v2_planner(knowledge=knowledge)
     user_fns = kw.pop("fns", None) or {}
     merged = {**cohort_fns_v2(), **user_fns}
-    return CommerceWorker._default_runner(question_raw, task_id, planner=planner,
-                                           fns=merged, **kw)
+    return CommerceWorker._default_runner(question_raw, task_id, planner=planner, fns=merged, **kw)
 
 
 def source_fingerprint() -> dict:
     """本模块自身指纹与变体标识（供报告/冻结索引引用；不静态嵌入他源 SHA）。"""
-    return {"variant": VARIANT, "module": "services/commerce_report_surface_v2.py",
-             "sha256": _sha_file(Path(__file__)),
-             "default_port": DEFAULT_PORT,
-             "reused_v1_module": "services/commerce_report_surface_v1.py",
-             "reused_v1_sha256": _sha_file(Path(s1.__file__))}
+    return {
+        "variant": VARIANT,
+        "module": "services/commerce_report_surface_v2.py",
+        "sha256": _sha_file(Path(__file__)),
+        "default_port": DEFAULT_PORT,
+        "reused_v1_module": "services/commerce_report_surface_v1.py",
+        "reused_v1_sha256": _sha_file(Path(s1.__file__)),
+    }

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """U1-00 旧 /api/task 与 WebSocket 实际字段/事件契约圈定（所有权：agent/unified/
 contract_legacy_compat.py，A 新增）。
 
@@ -9,6 +8,7 @@ U1-05 兼容范围=本文件声明的集合；不在集合内的旧端点不属�
 兼容语义（方案 §2）：新增独立统一 API 兼容旧 /api/task 的 query/thread_id 与经 U1-00
 核对的必要 WebSocket 字段/语义；旧 8772 保留回退，不迁移不借用。
 """
+
 from __future__ import annotations
 
 LEGACY_COMPAT_CONTRACT_ID = "commerce_u1/legacy_compat@1"
@@ -30,7 +30,7 @@ LEGACY_TASK_API = {
     },
     "response_json": {"status": "started", "thread_id": "<given or uuid4 hex-with-dashes>"},
     "semantics": "fire-and-forget：asyncio.create_task(run_deep_agent(query, thread_id))，"
-                  "立即返回；无持久任务行、无状态查询接口",
+    "立即返回；无持久任务行、无状态查询接口",
     "thread_id_generation": "request.thread_id or str(uuid.uuid4())",
 }
 
@@ -53,12 +53,15 @@ LEGACY_WS_EVENT_ENVELOPE = {
 }
 LEGACY_WS_EVENT_TYPES = {
     "session_created": {"data_keys": ["path"], "emitted_at": "run_deep_agent 开始（session_dir 建立后）"},
-    "assistant_call": {"data_keys": ["assistant_name", "args"], "emitted_at":
-                        "主模型节点流输出中 tool_call.name=='task' 时（main_agent.py L177-180）"},
+    "assistant_call": {
+        "data_keys": ["assistant_name", "args"],
+        "emitted_at": "主模型节点流输出中 tool_call.name=='task' 时（main_agent.py L177-180）",
+    },
     "tool_start": {"data_keys": ["tool_name", "args"], "emitted_at": "工具埋点上报（monitor.report_tool）"},
-    "task_result": {"data_keys": ["result"], "emitted_at":
-                     "主模型节点无 tool_call 且有 content（最终结果），或异常兜底"
-                     "（main_agent.py L181-189）"},
+    "task_result": {
+        "data_keys": ["result"],
+        "emitted_at": "主模型节点无 tool_call 且有 content（最终结果），或异常兜底（main_agent.py L181-189）",
+    },
     "error": {"data_keys": [], "emitted_at": "执行异常（monitor._emit('error', …)）"},
 }
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Doris Stream Load 安全传输模块（纯逻辑，可 mock 单测；不触网不落盘）。
 
 安全契约（D06 hold 修复 round2，对应 D06-security-review-1 B1/B2/NB-01/02）：
@@ -10,6 +9,7 @@
 - 值级脱敏大小写不敏感 + 递归 dict/list；ErrorURL 剥 query/fragment/userinfo（保留 host/path）。
 - 永久证据只存白名单字段与无 userinfo 重建 URL；错误对象仅布尔/允许值，不含恶意 host/path 原文。
 """
+
 from __future__ import annotations
 
 import base64
@@ -26,19 +26,48 @@ CURL_CONNECT_TIMEOUT = 10
 CURL_MAX_TIME = 1740  # < 宿主 subprocess timeout=1800
 ERROR_KEYS = {"Status", "note", "reason", "stage", "redirect_checks", "error_key"}
 
-RESPONSE_ALLOW = ("Status", "TxnId", "Label", "Message", "NumberTotalRows", "NumberLoadedRows",
-                   "NumberFilteredRows", "NumberUnselectedRows", "LoadBytes", "LoadTimeMs",
-                   "ErrorURL", "TwoPhaseCommit", "Comment")
+RESPONSE_ALLOW = (
+    "Status",
+    "TxnId",
+    "Label",
+    "Message",
+    "NumberTotalRows",
+    "NumberLoadedRows",
+    "NumberFilteredRows",
+    "NumberUnselectedRows",
+    "LoadBytes",
+    "LoadTimeMs",
+    "ErrorURL",
+    "TwoPhaseCommit",
+    "Comment",
+)
 
 # 大小写不敏感子串标记（lower 形态；B1）
 SENSITIVE_MARKERS_LOWER = (
-    "token", "sessionid", "session_id", "cookie", "accesskey", "access_key", "apikey", "api_key",
-    "signature", "sig=", "secret", "password", "passwd", "credential", "authorization",
-    "bearer ", "authz", "private_key", "auth=", "pwd=")
+    "token",
+    "sessionid",
+    "session_id",
+    "cookie",
+    "accesskey",
+    "access_key",
+    "apikey",
+    "api_key",
+    "signature",
+    "sig=",
+    "secret",
+    "password",
+    "passwd",
+    "credential",
+    "authorization",
+    "bearer ",
+    "authz",
+    "private_key",
+    "auth=",
+    "pwd=",
+)
 
 
-def build_stdin_config(user: str, password: str, label: str, table: str,
-                        url: str) -> str:
+def build_stdin_config(user: str, password: str, label: str, table: str, url: str) -> str:
     """构造 curl --config 内容（仅内存；调用方经 subprocess input 传入）。"""
     auth = "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
     return (
@@ -52,7 +81,8 @@ def build_stdin_config(user: str, password: str, label: str, table: str,
         'request = "PUT"\n'
         'upload-file = "/chunk.csv"\n'
         f'url = "{url}"\n'
-        'silent\nshow-error\n')
+        "silent\nshow-error\n"
+    )
 
 
 def parse_fe_redirect(stdout: str) -> tuple[int, str | None]:
@@ -60,11 +90,11 @@ def parse_fe_redirect(stdout: str) -> tuple[int, str | None]:
     if "CURL_EXIT=0" not in stdout:
         return 0, None
     hdrs = stdout.split("CURL_EXIT=0", 1)[1]
-    status_line = next((l for l in hdrs.splitlines()
-                         if l.strip().upper().startswith("HTTP/")), "")
+    status_line = next((line for line in hdrs.splitlines() if line.strip().upper().startswith("HTTP/")), "")
     fe_status = int(status_line.split()[1]) if status_line else 0
-    loc = next((l.split(":", 1)[1].strip() for l in hdrs.splitlines()
-                 if l.lower().startswith("location:")), None)
+    loc = next(
+        (line.split(":", 1)[1].strip() for line in hdrs.splitlines() if line.lower().startswith("location:")), None
+    )
     return fe_status, loc
 
 
@@ -74,9 +104,19 @@ def validate_redirect(location: str, table: str, db: str = "commerce_dw") -> dic
     拒绝对象仅含布尔/允许值 checks 与枚举 reason——不含恶意 host/path/scheme 原文/原始 location。
     """
     expected_path = f"/api/{db}/{table}/_stream_load"
-    checks = {"scheme": ALLOWED_SCHEME, "host": ALLOWED_BE_HOST, "port": ALLOWED_BE_PORT,
-               "explicit_port": False, "scheme_ok": False, "host_ok": False, "port_ok": False,
-               "path_ok": False, "no_query": False, "no_fragment": False, "had_userinfo": False}
+    checks = {
+        "scheme": ALLOWED_SCHEME,
+        "host": ALLOWED_BE_HOST,
+        "port": ALLOWED_BE_PORT,
+        "explicit_port": False,
+        "scheme_ok": False,
+        "host_ok": False,
+        "port_ok": False,
+        "path_ok": False,
+        "no_query": False,
+        "no_fragment": False,
+        "had_userinfo": False,
+    }
     if not isinstance(location, str):
         return {"ok": False, "reason": "url_parse_error", "checks": checks, "be_url": None}
     try:
@@ -92,19 +132,35 @@ def validate_redirect(location: str, table: str, db: str = "commerce_dw") -> dic
     explicit_port = (":" in host_part.rsplit("]", 1)[-1]) if host_part else False
     checks["explicit_port"] = explicit_port
     checks["had_userinfo"] = bool(u.username or u.password)
-    checks["scheme_ok"] = (u.scheme == ALLOWED_SCHEME)
-    checks["host_ok"] = (u.hostname == ALLOWED_BE_HOST)
-    checks["port_ok"] = (explicit_port and port_val == ALLOWED_BE_PORT)  # NB-01：缺省端口不臆作 8040
-    checks["path_ok"] = ((u.path or "") == expected_path)
-    checks["no_query"] = (not u.query)
-    checks["no_fragment"] = (not u.fragment)
-    if not all((checks["scheme_ok"], checks["host_ok"], checks["port_ok"], checks["path_ok"],
-                 checks["no_query"], checks["no_fragment"])):
-        reason = ("scheme_not_http" if not checks["scheme_ok"] else
-                   "host_not_whitelisted" if not checks["host_ok"] else
-                   "port_not_whitelisted" if not checks["port_ok"] else
-                   "path_mismatch" if not checks["path_ok"] else
-                   "query_present" if not checks["no_query"] else "fragment_present")
+    checks["scheme_ok"] = u.scheme == ALLOWED_SCHEME
+    checks["host_ok"] = u.hostname == ALLOWED_BE_HOST
+    checks["port_ok"] = explicit_port and port_val == ALLOWED_BE_PORT  # NB-01：缺省端口不臆作 8040
+    checks["path_ok"] = (u.path or "") == expected_path
+    checks["no_query"] = not u.query
+    checks["no_fragment"] = not u.fragment
+    if not all(
+        (
+            checks["scheme_ok"],
+            checks["host_ok"],
+            checks["port_ok"],
+            checks["path_ok"],
+            checks["no_query"],
+            checks["no_fragment"],
+        )
+    ):
+        reason = (
+            "scheme_not_http"
+            if not checks["scheme_ok"]
+            else "host_not_whitelisted"
+            if not checks["host_ok"]
+            else "port_not_whitelisted"
+            if not checks["port_ok"]
+            else "path_mismatch"
+            if not checks["path_ok"]
+            else "query_present"
+            if not checks["no_query"]
+            else "fragment_present"
+        )
         return {"ok": False, "reason": reason, "checks": checks, "be_url": None}
     be_url = f"{ALLOWED_SCHEME}://{ALLOWED_BE_HOST}:{ALLOWED_BE_PORT}{u.path}"  # userinfo 剥除
     return {"ok": True, "reason": None, "checks": checks, "be_url": be_url}
@@ -117,34 +173,45 @@ def new_container_name(label: str) -> str:
     return f"d06sl-{safe}-{suffix}"
 
 
-def docker_cmds(csv_path: str, container_name: str,
-                 network: str = "commerce-doris_net") -> tuple[list, list]:
+def docker_cmds(csv_path: str, container_name: str, network: str = "commerce-doris_net") -> tuple[list, list]:
     """两步 docker 命令（B2）：
     - 认证全部经 stdin（-i + curl --config -）；
     - 头文件写容器内专用有界 tmpfs（--tmpfs /tmp:rw,noexec,nosuid,size=1m）；
     - curl 硬超时 --connect-timeout/--max-time（< 宿主 timeout）；
     - 独立容器名（失败按精确名 docker rm -f 回收）。"""
-    step1_tail = (f"curl --connect-timeout {CURL_CONNECT_TIMEOUT} --max-time {CURL_MAX_TIME} "
-                   "--config - -D /tmp/h.txt -o /dev/null; echo CURL_EXIT=$?; "
-                   "cat /tmp/h.txt; rm -f /tmp/h.txt")
-    step2_tail = (f"curl --connect-timeout {CURL_CONNECT_TIMEOUT} --max-time {CURL_MAX_TIME} "
-                   "--config -")
-    common = ["docker", "run", "--rm", "-i", "--name", container_name,
-               "--network", network,
-               "--tmpfs", "/tmp:rw,noexec,nosuid,size=1m",
-               "-v", f"{csv_path}:/chunk.csv:ro",
-               "--entrypoint", "sh", "curlimages/curl:8.10.1",
-               "-c"]
+    step1_tail = (
+        f"curl --connect-timeout {CURL_CONNECT_TIMEOUT} --max-time {CURL_MAX_TIME} "
+        "--config - -D /tmp/h.txt -o /dev/null; echo CURL_EXIT=$?; "
+        "cat /tmp/h.txt; rm -f /tmp/h.txt"
+    )
+    step2_tail = f"curl --connect-timeout {CURL_CONNECT_TIMEOUT} --max-time {CURL_MAX_TIME} --config -"
+    common = [
+        "docker",
+        "run",
+        "--rm",
+        "-i",
+        "--name",
+        container_name,
+        "--network",
+        network,
+        "--tmpfs",
+        "/tmp:rw,noexec,nosuid,size=1m",
+        "-v",
+        f"{csv_path}:/chunk.csv:ro",
+        "--entrypoint",
+        "sh",
+        "curlimages/curl:8.10.1",
+        "-c",
+    ]
     return common + [step1_tail], common + [step2_tail]
 
 
 def cleanup_container(container_name: str) -> dict:
     """按精确容器名回收（结构化返回；不打印 docker stdout/stderr 原文）。"""
     import subprocess
-    r = subprocess.run(["docker", "rm", "-f", container_name], capture_output=True,
-                        text=True, timeout=120)
-    return {"cleanup_container": container_name, "exit_code": r.returncode,
-             "recovered": r.returncode == 0}
+
+    r = subprocess.run(["docker", "rm", "-f", container_name], capture_output=True, text=True, timeout=120)
+    return {"cleanup_container": container_name, "exit_code": r.returncode, "recovered": r.returncode == 0}
 
 
 def _scrub_str(v: str) -> str:
@@ -187,11 +254,9 @@ def sanitize_load_response(raw_stdout: str) -> dict:
         i = raw_stdout.find("{")
         j = json.loads(raw_stdout[i:])
     except Exception:
-        return {"Status": "BE_RESPONSE_UNPARSEABLE", "original_bytes_sha256": orig_sha,
-                 "sanitized": True}
+        return {"Status": "BE_RESPONSE_UNPARSEABLE", "original_bytes_sha256": orig_sha, "sanitized": True}
     if not isinstance(j, dict):
-        return {"Status": "BE_RESPONSE_UNPARSEABLE", "original_bytes_sha256": orig_sha,
-                 "sanitized": True}
+        return {"Status": "BE_RESPONSE_UNPARSEABLE", "original_bytes_sha256": orig_sha, "sanitized": True}
     out = {}
     for k in RESPONSE_ALLOW:
         if k not in j:

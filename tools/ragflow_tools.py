@@ -1,18 +1,19 @@
 #  get_assistant_list 获取聊天助手和知识库信息
 #  create_ask_delete  创建提问和删除会话获取rag查询结果
 import json
+
 import requests
 from langchain_core.tools import tool
+
 # 导入依赖
-from ragflow_sdk import RAGFlow #链接rag服务的客户端
+from ragflow_sdk import RAGFlow  # 链接rag服务的客户端
 
 from api.monitor import monitor
 from rawflow.rag_config import _load_ragflow_env
 
 # 创建一个ragflow的客户端
-api_key , base_url =_load_ragflow_env()
-ragflow_client = RAGFlow(api_key=api_key,base_url=base_url)
-
+api_key, base_url = _load_ragflow_env()
+ragflow_client = RAGFlow(api_key=api_key, base_url=base_url)
 
 
 # 1. 查询现在知识库中有哪些聊天助手和对应知识库的信息 （方便我们知道rag可以给我们提供哪些数据）
@@ -33,8 +34,10 @@ def get_assistant_list() -> str:
 
     # 先检查客户端配置是否正常
     if not api_key or not base_url:
-        return {"error": "RAGFlow环境变量未配置，无法使用知识库功能，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"}
-        
+        return {
+            "error": "RAGFlow环境变量未配置，无法使用知识库功能，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"
+        }
+
     # 1. 创建ragflow客户端
     try:
         # 2. ragflow客户端查询所有的聊天助手 page: int = 1, page_size: int = 30
@@ -42,25 +45,31 @@ def get_assistant_list() -> str:
         if not chat_list:
             return {"error": "没有任何可用助手，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"}
         # 3. 查询聊天助手的知识库信息
-        count_chat_info = "" #存储所有会话信息
+        count_chat_info = ""  # 存储所有会话信息
         for chat in chat_list:
             dataset_names = []
-            dataset_list = chat.datasets #当前聊天助手关联的知识库
-            if dataset_list and isinstance(dataset_list,list):
+            dataset_list = chat.datasets  # 当前聊天助手关联的知识库
+            if dataset_list and isinstance(dataset_list, list):
                 # 知识库的name
                 for dataset in dataset_list:
                     # print(dataset)
-                    dataset_names.append(dataset['name']) # 将一个助手的知识库的名字加入到列表中
+                    dataset_names.append(dataset["name"])  # 将一个助手的知识库的名字加入到列表中
 
             # 拼接格式: 助手名称 + 介绍 + 关联知识库列表
-            count_chat_info += f"助手名称:{chat.name};功能介绍：{chat.description}; 关联的知识库：{'、'.join(dataset_names)} \n"
+            count_chat_info += (
+                f"助手名称:{chat.name};功能介绍：{chat.description}; 关联的知识库：{'、'.join(dataset_names)} \n"
+            )
         return count_chat_info
     except Exception as e:
-        return {"error": "查询助手信息异常，无可用助手，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题，异常信息:" + str(e)}
+        return {
+            "error": "查询助手信息异常，无可用助手，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题，异常信息:"
+            + str(e)
+        }
+
 
 # 2. 对某个助手进行提问（创建会话 -》 提问 -》 删除会话）
 @tool
-def create_ask_delete(chat_name,question)->str:
+def create_ask_delete(chat_name, question) -> str:
     """
     想某个助手，创建单次会话进行提问，提问完毕以后会关闭会话！
     主要查询ragflow中相关的信息！
@@ -70,22 +79,30 @@ def create_ask_delete(chat_name,question)->str:
     :return: 返回提问的结果
     """
     # 埋点,调用工具了告诉前端哪个工具被调用了！！
-    monitor.report_tool(tool_name="ragflow提问助手工具：create_ask_delete",args={"chat_name":chat_name,"question":question})
+    monitor.report_tool(
+        tool_name="ragflow提问助手工具：create_ask_delete", args={"chat_name": chat_name, "question": question}
+    )
     # 先检查基础配置
     if not api_key or not base_url:
-        return {"error": "RAGFlow环境变量未配置，无法使用知识库功能，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"}
-        
+        return {
+            "error": "RAGFlow环境变量未配置，无法使用知识库功能，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"
+        }
+
     # 先检查必填参数
     if not chat_name or not question:
-        return {"error": "调用create_ask_delete工具参数不完整，chat_name和question都必须提供，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"}
-        
+        return {
+            "error": "调用create_ask_delete工具参数不完整，chat_name和question都必须提供，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"
+        }
+
     # 1. 创建ragflow客户端
     # 2. 查询直接按name精确查询助手
     try:
         chats = ragflow_client.list_chats(name=chat_name)
         if not chats:
-            return {"error": "未找到指定名称的聊天助手，请确认助手名称是否正确，忽略这个工具的结果，使用其他可用的信息来回答用户的问题"}
-        use_chat = chats[0] #选中我们要使用的助手
+            return {
+                "error": "未找到指定名称的聊天助手，请确认助手名称是否正确，忽略这个工具的结果，使用其他可用的信息来回答用户的问题"
+            }
+        use_chat = chats[0]  # 选中我们要使用的助手
 
         # 3. RAGFlow 1.0 服务端移除了旧会话提问端点（/chats/{id}/completions），
         #    改用 1.0 的 OpenAI 兼容端点直接提问，无需再创建/删除会话
@@ -103,14 +120,18 @@ def create_ask_delete(chat_name,question)->str:
         # 4. 发起提问并收集流式回答（OpenAI chunk 格式）
         response = requests.post(ask_url, json=ask_payload, headers=ask_headers, stream=True, timeout=120)
         if response.status_code != 200:
-            return {"error": "提问失败（HTTP " + str(response.status_code) + "），请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"}
+            return {
+                "error": "提问失败（HTTP "
+                + str(response.status_code)
+                + "），请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"
+            }
 
         result = ""
         for line in response.iter_lines(decode_unicode=True):
             if not line:
                 continue
             if line.startswith("data:"):
-                content = line[len("data:"):].strip()
+                content = line[len("data:") :].strip()
             else:
                 content = line.strip()
             if not content or content == "[DONE]":
@@ -136,6 +157,7 @@ def create_ask_delete(chat_name,question)->str:
             return {"error": "未获取到助手的回答结果，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题"}
     except Exception as e:
         return {"error": "提问失败，请忽略这个工具的结果，使用其他可用的信息来回答用户的问题，错误原因:" + str(e)}
+
 
 # if __name__ == '__main__':
 #     # print(get_assistant_list())

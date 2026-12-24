@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Item 06 — 巴西消费者保护法规（CDC Lei 8.078/1990 + Decreto 7.962/2013）条款知识库（可重跑）。
 
 职责边界（只做第 06 项）：
@@ -21,16 +20,15 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import re
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import requests
-
-import importlib.util
 
 _spec = importlib.util.spec_from_file_location(
     "collect01", str(Path(__file__).resolve().parent / "01_marketing_funnel.py")
@@ -78,48 +76,104 @@ SOURCES = [
 
 # 条款卡核选清单（art. 级；主题映射到项目原 9 表/指标）
 CARD_SELECTION = [
-    {"norm": "cdc", "art": "6º", "topics": ["信息披露", "基本消费者权利"],
-     "fields": ["orders(order_status/customer_communication)", "reviews(评分沟通)"],
-     "zh": "消费者基本权利：inciso III 信息权（2012 措辞）2018 已有效；XI–XIII（2021 新增）不得倒灌 2018。"},
-    {"norm": "cdc", "art": "18", "topics": ["商品缺陷", "替换/退款"],
-     "fields": ["orders(order_status=canceled/returned)", "order_payments(退款)"],
-     "zh": "商品瑕疵（vício）时消费者的替换/退款/减价选择权。"},
-    {"norm": "cdc", "art": "19", "topics": ["商品数量/内容不符", "替换/退款"],
-     "fields": ["order_items(数量/商品一致性)"],
-     "zh": "数量或内容与约定不符时的处理规则。"},
-    {"norm": "cdc", "art": "20", "topics": ["服务缺陷", "重做/退款"],
-     "fields": ["orders(service fulfillment)"],
-     "zh": "服务瑕疵（vício）的处理：重做/退款/减价。"},
-    {"norm": "cdc", "art": "30", "topics": ["服务供应者义务"],
-     "fields": ["sellers(服务类商家义务)"],
-     "zh": "服务供应者对瑕疵/虚假信息的责任归属。"},
-    {"norm": "cdc", "art": "33", "topics": ["信息披露/商品描述"],
-     "fields": ["products(product_description)", "products(product_photos_qty)"],
-     "zh": "商品/服务展示中强制信息披露与展示要求（含样品/说明书）。"},
-    {"norm": "cdc", "art": "39", "topics": ["abusivas 商业行为", "客服骚扰"],
-     "fields": ["reviews(差评/骚扰投诉)", "orders"],
-     "zh": "供应商滥用行为禁止清单（含 pressure/骚扰、无理由差别对待等）。"},
-    {"norm": "cdc", "art": "44", "topics": ["客服/投诉机构"],
-     "fields": ["reviews(投诉)", "customer_service"],
-     "zh": "投诉与申诉受理机构（官方/民间）的设置与职能。"},
-    {"norm": "cdc", "art": "48", "topics": ["预合同/书面约定约束力"],
-     "fields": ["orders(合同成立)", "website_disclosure"],
-     "zh": "书面约定、收据与预合同中的意思表示对供应商具约束力（网购合同成立环节）。"},
-    {"norm": "cdc", "art": "49", "topics": ["网购撤回/7天反思期", "退款时限"],
-     "fields": ["orders(order_status=canceled)", "order_payments(refund prazo)"],
-     "zh": "消费者可在签署或收到产品/服务后 7 天内反悔撤回（含合同目的为在场所以外——特别是电子渠道——供货的情形），并获费用退还；产品须返还。"},
-    {"norm": "decreto", "art": "1º", "topics": ["适用范围（电商）"],
-     "fields": ["website_disclosure(适用面声明)"],
-     "zh": "Decreto 7.962 的适用范围条款：将 arts.2º/3º/9º 规定的义务适用于电子商务（零售/其他形式的网络交易）。"},
-    {"norm": "decreto", "art": "2º", "topics": ["网购信息披露", "商品描述"],
-     "fields": ["products(product_description)", "website_disclosure"],
-     "zh": "电商网站须以清晰方式披露强制性基本信息（SAC 渠道、价格与付款条件、发货期、合同条款等），为信息披露义务本体条款。"},
-    {"norm": "decreto", "art": "3º", "topics": ["团购（compras coletivas）"],
-     "fields": ["orders(group_buying)"],
-     "zh": "团购（compras coletivas）交易的特别规则。"},
-    {"norm": "decreto", "art": "4º", "topics": ["客服/投诉", "电商服务"],
-     "fields": ["customer_service(channels/sla)"],
-     "zh": "电子客服（atendimento eletrônico）义务：须提供有效渠道解答消费者疑问/请求。"},
+    {
+        "norm": "cdc",
+        "art": "6º",
+        "topics": ["信息披露", "基本消费者权利"],
+        "fields": ["orders(order_status/customer_communication)", "reviews(评分沟通)"],
+        "zh": "消费者基本权利：inciso III 信息权（2012 措辞）2018 已有效；XI–XIII（2021 新增）不得倒灌 2018。",
+    },
+    {
+        "norm": "cdc",
+        "art": "18",
+        "topics": ["商品缺陷", "替换/退款"],
+        "fields": ["orders(order_status=canceled/returned)", "order_payments(退款)"],
+        "zh": "商品瑕疵（vício）时消费者的替换/退款/减价选择权。",
+    },
+    {
+        "norm": "cdc",
+        "art": "19",
+        "topics": ["商品数量/内容不符", "替换/退款"],
+        "fields": ["order_items(数量/商品一致性)"],
+        "zh": "数量或内容与约定不符时的处理规则。",
+    },
+    {
+        "norm": "cdc",
+        "art": "20",
+        "topics": ["服务缺陷", "重做/退款"],
+        "fields": ["orders(service fulfillment)"],
+        "zh": "服务瑕疵（vício）的处理：重做/退款/减价。",
+    },
+    {
+        "norm": "cdc",
+        "art": "30",
+        "topics": ["服务供应者义务"],
+        "fields": ["sellers(服务类商家义务)"],
+        "zh": "服务供应者对瑕疵/虚假信息的责任归属。",
+    },
+    {
+        "norm": "cdc",
+        "art": "33",
+        "topics": ["信息披露/商品描述"],
+        "fields": ["products(product_description)", "products(product_photos_qty)"],
+        "zh": "商品/服务展示中强制信息披露与展示要求（含样品/说明书）。",
+    },
+    {
+        "norm": "cdc",
+        "art": "39",
+        "topics": ["abusivas 商业行为", "客服骚扰"],
+        "fields": ["reviews(差评/骚扰投诉)", "orders"],
+        "zh": "供应商滥用行为禁止清单（含 pressure/骚扰、无理由差别对待等）。",
+    },
+    {
+        "norm": "cdc",
+        "art": "44",
+        "topics": ["客服/投诉机构"],
+        "fields": ["reviews(投诉)", "customer_service"],
+        "zh": "投诉与申诉受理机构（官方/民间）的设置与职能。",
+    },
+    {
+        "norm": "cdc",
+        "art": "48",
+        "topics": ["预合同/书面约定约束力"],
+        "fields": ["orders(合同成立)", "website_disclosure"],
+        "zh": "书面约定、收据与预合同中的意思表示对供应商具约束力（网购合同成立环节）。",
+    },
+    {
+        "norm": "cdc",
+        "art": "49",
+        "topics": ["网购撤回/7天反思期", "退款时限"],
+        "fields": ["orders(order_status=canceled)", "order_payments(refund prazo)"],
+        "zh": "消费者可在签署或收到产品/服务后 7 天内反悔撤回（含合同目的为在场所以外——特别是电子渠道——供货的情形），并获费用退还；产品须返还。",
+    },
+    {
+        "norm": "decreto",
+        "art": "1º",
+        "topics": ["适用范围（电商）"],
+        "fields": ["website_disclosure(适用面声明)"],
+        "zh": "Decreto 7.962 的适用范围条款：将 arts.2º/3º/9º 规定的义务适用于电子商务（零售/其他形式的网络交易）。",
+    },
+    {
+        "norm": "decreto",
+        "art": "2º",
+        "topics": ["网购信息披露", "商品描述"],
+        "fields": ["products(product_description)", "website_disclosure"],
+        "zh": "电商网站须以清晰方式披露强制性基本信息（SAC 渠道、价格与付款条件、发货期、合同条款等），为信息披露义务本体条款。",
+    },
+    {
+        "norm": "decreto",
+        "art": "3º",
+        "topics": ["团购（compras coletivas）"],
+        "fields": ["orders(group_buying)"],
+        "zh": "团购（compras coletivas）交易的特别规则。",
+    },
+    {
+        "norm": "decreto",
+        "art": "4º",
+        "topics": ["客服/投诉", "电商服务"],
+        "fields": ["customer_service(channels/sla)"],
+        "zh": "电子客服（atendimento eletrônico）义务：须提供有效渠道解答消费者疑问/请求。",
+    },
 ]
 
 UNREACHABLE = []  # 本轮 live 实测均为 200（F4 修正：不再以硬编码叙事声称 SSL/502 不可达）
@@ -137,10 +191,17 @@ def log(msg: str) -> None:
 
 
 def record_attempt(purpose, url, ok, status=None, detail="", evidence=""):
-    ATTEMPTS.append({
-        "purpose": purpose, "url": sanitize_url(url), "ok": bool(ok), "http_status": status,
-        "detail": detail, "evidence_path": evidence, "at": now_cn(),
-    })
+    ATTEMPTS.append(
+        {
+            "purpose": purpose,
+            "url": sanitize_url(url),
+            "ok": bool(ok),
+            "http_status": status,
+            "detail": detail,
+            "evidence_path": evidence,
+            "at": now_cn(),
+        }
+    )
 
 
 def fetch_with_retry(url: str, tries: int = 3) -> dict:
@@ -148,8 +209,7 @@ def fetch_with_retry(url: str, tries: int = 3) -> dict:
     for a in range(1, tries + 1):
         try:
             r = requests.get(url, headers=UA, timeout=REQUEST_TIMEOUT)
-            last.update({"status": r.status_code, "data": r.content, "headers": dict(r.headers),
-                         "final_url": r.url})
+            last.update({"status": r.status_code, "data": r.content, "headers": dict(r.headers), "final_url": r.url})
             if r.status_code == 200 and len(r.content) > 20000:
                 last["ok"] = True
                 return last
@@ -179,11 +239,14 @@ def visible_text(html: str) -> str:
 
 def parse_norm(text: str, src: dict) -> dict:
     flat = re.sub(r"[ \t]+", " ", text)
-    norm_head = re.search(r"(?:LEI N[oº][^,\n]{0,60}, DE [\d\sA-ZÇÀÉ]{6,30}|DECRETO N[oº][^,\n]{0,60}, DE [\d\sA-ZÇÀÉ]{6,30})", flat, re.I)
+    norm_head = re.search(
+        r"(?:LEI N[oº][^,\n]{0,60}, DE [\d\sA-ZÇÀÉ]{6,30}|DECRETO N[oº][^,\n]{0,60}, DE [\d\sA-ZÇÀÉ]{6,30})", flat, re.I
+    )
     dou = re.search(r"DOU de ([\d.]+)(\s*-\s*Edi[çc][ãa]o extra)?", flat)
     pub_date = re.search(r"DOU de ([\d.]+)", flat)
-    vig_rule = (re.search(r"Este [cC][óo]digo entrar[áa] em vigor[^\n]{0,90}", flat)
-                or re.search(r"Este Decreto entra em vigor[^\n]{0,80}", flat))
+    vig_rule = re.search(r"Este [cC][óo]digo entrar[áa] em vigor[^\n]{0,90}", flat) or re.search(
+        r"Este Decreto entra em vigor[^\n]{0,80}", flat
+    )
     vig = re.search(r"Vig[êe]ncia[^\n]{0,120}", flat)
     # 条文切分（F1 修复）：完整 key（含 54-A/104-A 字母后缀）；首现锚定——真实条文在前，
     # 引用块在后（如 CDC art.116 内对 Lei 7.347/1985 art.18 的引用、Decreto art.8º 内『Art. 10.』引用块）
@@ -200,12 +263,18 @@ def parse_norm(text: str, src: dict) -> dict:
         markers = []
         for mk in re.finditer(r"\((?:Reda[çc][ãa]o dada|Inclu[íi]do|Acrescentado)s? pela [^)]+\)", chunk, re.I):
             mtext = re.sub(r"\s+", " ", mk.group(0)).strip("()")
-            kind = ("redação" if mtext.startswith("Reda") else "incluído")
+            kind = "redação" if mtext.startswith("Reda") else "incluído"
             law = re.search(r"pela\s+(Lei|Medida Provis[óo]ria|Decreto)[\s nºº.]*([\d.,]+)", mtext, re.I)
             years = re.findall(r"(\d{4})", mtext)
             year = int(years[-1]) if years else None
-            markers.append({"marker": mtext, "kind": kind,
-                            "law": (f"{law.group(1)} {law.group(2)}" if law else None), "year": year})
+            markers.append(
+                {
+                    "marker": mtext,
+                    "kind": kind,
+                    "law": (f"{law.group(1)} {law.group(2)}" if law else None),
+                    "year": year,
+                }
+            )
         parsed[aid] = {
             "article_id": aid,
             "text_head": chunk[:600],
@@ -258,19 +327,25 @@ def article_2018_judgment(a: dict) -> dict:
     pre = [m for m in markers if (m.get("year") or 0) <= 2018]
     post = [m for m in markers if (m.get("year") or 0) > 2018]
     if not markers:
-        return {"2018_applicability": "yes（条文自原公布起无修订标记；现行整合文=原文，2018 已有效）",
-                "basis": "官方整合文本内无 Redação/Incluído 标记",
-                "elements_added_after_2018": []}
+        return {
+            "2018_applicability": "yes（条文自原公布起无修订标记；现行整合文=原文，2018 已有效）",
+            "basis": "官方整合文本内无 Redação/Incluído 标记",
+            "elements_added_after_2018": [],
+        }
     if not post:
         last = max(pre, key=lambda x: x.get("year") or 0)
-        return {"2018_applicability": (f"yes（全部修订标记年份 ≤2018；last={last.get('year')}，"
-                                        f"{last.get('law')}）"),
-                "basis": "官方整合文本 Redação/Incluído 标记",
-                "elements_added_after_2018": []}
-    return {"2018_applicability": (f"part（分元素：≤2018 标记 {len(pre)} 处已有效；"
-                                    f">2018 新增/改写 {len(post)} 处不得倒灌 2018）"),
+        return {
+            "2018_applicability": (f"yes（全部修订标记年份 ≤2018；last={last.get('year')}，{last.get('law')}）"),
             "basis": "官方整合文本 Redação/Incluído 标记",
-            "elements_added_after_2018": [m["marker"] for m in post]}
+            "elements_added_after_2018": [],
+        }
+    return {
+        "2018_applicability": (
+            f"part（分元素：≤2018 标记 {len(pre)} 处已有效；>2018 新增/改写 {len(post)} 处不得倒灌 2018）"
+        ),
+        "basis": "官方整合文本 Redação/Incluído 标记",
+        "elements_added_after_2018": [m["marker"] for m in post],
+    }
 
 
 # ---------------------------------------------------------------- 主流程
@@ -283,8 +358,7 @@ def collect() -> list[dict]:
     for s in SOURCES:
         live = fetch_with_retry(s["original_url"], tries=1)
         live_note = {"http_status": live.get("status"), "error_type": live.get("error_type")}
-        record_attempt("live_original", s["original_url"], False, live.get("status"),
-                       str(live_note)[:80], "")
+        record_attempt("live_original", s["original_url"], False, live.get("status"), str(live_note)[:80], "")
         arch = fetch_with_retry(s["archive_url"], tries=3)
         raw = arch.get("data") or b""
         snap = SNAP_DIR / f"{s['slug']}.html"
@@ -295,37 +369,63 @@ def collect() -> list[dict]:
         text = visible_text(html)
         meta = parse_norm(text, s)
         receipt = {
-            "slug": s["slug"], "norm_id": s["norm_id"],
+            "slug": s["slug"],
+            "norm_id": s["norm_id"],
             "original_url": sanitize_url(s["original_url"]),
-            "archive_url": sanitize_url(s["archive_url"]), "archive_ts": s["archive_ts"],
-            "retrieved_via": ("Planalto live HTTPS 200（本轮实测；Decreto 因 20k 阈值 guard 记失败但正文完整）"
-                              + "；解析正文使用 Wayback 官方页快照 " + s["archive_ts"] + " 作为版本边界"),
+            "archive_url": sanitize_url(s["archive_url"]),
+            "archive_ts": s["archive_ts"],
+            "retrieved_via": (
+                "Planalto live HTTPS 200（本轮实测；Decreto 因 20k 阈值 guard 记失败但正文完整）"
+                + "；解析正文使用 Wayback 官方页快照 "
+                + s["archive_ts"]
+                + " 作为版本边界"
+            ),
             "live_attempt": live_note,
-            "http_status": arch.get("status"), "bytes": snap.stat().st_size,
-            "sha256": sha256_of(snap), "retrieved_at": now_cn(),
+            "http_status": arch.get("status"),
+            "bytes": snap.stat().st_size,
+            "sha256": sha256_of(snap),
+            "retrieved_at": now_cn(),
             "http_response_date_header": (arch.get("headers") or {}).get("Date"),
-            "norm_head": meta["norm_head"], "dou_line": meta["dou_line"],
+            "norm_head": meta["norm_head"],
+            "dou_line": meta["dou_line"],
             "published_date_pt": meta["published_date_pt"],
-            "vigência_note": meta["vigência_note"], "vigência_rule_text": meta["vigência_rule_text"],
-            "vigência_effective_date_derived": (None if not (meta["published_date_pt"] and meta["vigência_rule_text"])
-                                                 else _derive_effective(meta["published_date_pt"],
-                                                                        meta["vigência_rule_text"])),
+            "vigência_note": meta["vigência_note"],
+            "vigência_rule_text": meta["vigência_rule_text"],
+            "vigência_effective_date_derived": (
+                None
+                if not (meta["published_date_pt"] and meta["vigência_rule_text"])
+                else _derive_effective(meta["published_date_pt"], meta["vigência_rule_text"])
+            ),
             "articles_count": meta["articles_count"],
             "text_version": f"Planalto 官方整合文本（Wayback 捕获 {s['archive_ts']}）",
             "capture_note": "2026 抓取的现行整合文本≠2018 生效原文；2018 适用逐条按官方修订标记判定（见 cards）",
         }
         (RECEIPT_DIR / f"{s['slug']}.receipt.json").write_text(
-            json.dumps(receipt, indent=2, ensure_ascii=False), encoding="utf-8")
+            json.dumps(receipt, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
         (SNAP_DIR / f"{s['slug']}_text.txt").write_text(text, encoding="utf-8")
         receipts.append({**receipt, "_meta": meta})
-        record_attempt("archive_fetch", s["archive_url"], arch["ok"], arch.get("status"),
-                       f"{receipt['bytes']} bytes, arts={meta['articles_count']}",
-                       str(snap.relative_to(REPO_ROOT)))
+        record_attempt(
+            "archive_fetch",
+            s["archive_url"],
+            arch["ok"],
+            arch.get("status"),
+            f"{receipt['bytes']} bytes, arts={meta['articles_count']}",
+            str(snap.relative_to(REPO_ROOT)),
+        )
         log(f"{'OK ' if arch['ok'] else 'FAIL'} {s['slug']} arts={meta['articles_count']} bytes={receipt['bytes']}")
     (OUT_DIR / "acquisition_index.json").write_text(
-        json.dumps({"artifacts": {r["slug"]: r["retrieved_at"] for r in receipts},
-                    "unreachable": UNREACHABLE, "saved_at": now_cn()}, indent=2, ensure_ascii=False),
-        encoding="utf-8")
+        json.dumps(
+            {
+                "artifacts": {r["slug"]: r["retrieved_at"] for r in receipts},
+                "unreachable": UNREACHABLE,
+                "saved_at": now_cn(),
+            },
+            indent=2,
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
     return receipts
 
 
@@ -341,16 +441,23 @@ def restore_receipts() -> list[dict]:
         r["dou_line"] = r.get("dou_line") or meta["dou_line"]
         r["vigência_rule_text"] = meta["vigência_rule_text"]
         # F4（RF1）：恢复路径同样改写 retrieved_via 叙事（与在线路径一致，消除旧硬断言残留）
-        r["retrieved_via"] = ("Planalto live HTTPS 200（本轮实测；Decreto 因 20k 阈值 guard 记失败但正文完整）"
-                              + "；解析正文使用 Wayback 官方页快照 " + r["archive_ts"] + " 作为版本边界")
+        r["retrieved_via"] = (
+            "Planalto live HTTPS 200（本轮实测；Decreto 因 20k 阈值 guard 记失败但正文完整）"
+            + "；解析正文使用 Wayback 官方页快照 "
+            + r["archive_ts"]
+            + " 作为版本边界"
+        )
         r["vigência_effective_date_derived"] = (
-            None if not (meta["published_date_pt"] and meta["vigência_rule_text"])
-            else _derive_effective(meta["published_date_pt"], meta["vigência_rule_text"]))
+            None
+            if not (meta["published_date_pt"] and meta["vigência_rule_text"])
+            else _derive_effective(meta["published_date_pt"], meta["vigência_rule_text"])
+        )
         # F5 修复：引用块（如 Decreto art.8º 内『Art. 10.』）不计入本体条数——原收据计数保留并追加校正字段
         if r["articles_count"] != meta["articles_count"]:
             r["articles_count_receipt_original"] = r["articles_count"]
             r["articles_count_correction_note"] = (
-                "DS-06-review-1 F5：原计数含 art.8º 引用块内的外来条文 key；按首现锚定+排除引用块后校正")
+                "DS-06-review-1 F5：原计数含 art.8º 引用块内的外来条文 key；按首现锚定+排除引用块后校正"
+            )
         r["articles_count"] = meta["articles_count"]
         snap = SNAP_DIR / f"{r['slug']}.html"
         r["hash_verified"] = snap.exists() and sha256_of(snap) == r["sha256"]
@@ -393,30 +500,43 @@ def build_cards(receipts: list[dict]) -> dict:
             "norm_vigência_note": rec["vigência_note"],
             "article_markers_count": art["marker_count"],
             "article_last_amendment": art["last_amendment"],
-            "valid_from": ("norm级：公布 DOU " + (rec["published_date_pt"] or "null")
-                            + "；官方施行规则：" + (rec.get("vigência_rule_text") or "null")
-                            + "；derived 生效日 " + (rec.get("vigência_effective_date_derived") or "null")),
+            "valid_from": (
+                "norm级：公布 DOU "
+                + (rec["published_date_pt"] or "null")
+                + "；官方施行规则："
+                + (rec.get("vigência_rule_text") or "null")
+                + "；derived 生效日 "
+                + (rec.get("vigência_effective_date_derived") or "null")
+            ),
             "valid_to": None,
             "2017_2018_applicability": judg,
             "retrieved_at": rec["retrieved_at"],
             "snapshot_sha256": rec["sha256"],
             "usage_conditions": "法规条文为公共法律文本（可保存核查全文）；本卡中文释义为自写、非法律意见；"
-                                 "不把 Olist 日期/差评自动判定违法；不编造企业内部制度",
+            "不把 Olist 日期/差评自动判定违法；不编造企业内部制度",
             "limitations": "valid_to 未知=null（不代表法律永久不变）；如官方修订标记缺失/解析失败，"
-                            "2018 适用性回退 unverified 而非猜测",
+            "2018 适用性回退 unverified 而非猜测",
         }
         (CARDS_DIR / f"{card['card_id']}.card.json").write_text(
-            json.dumps(card, indent=2, ensure_ascii=False), encoding="utf-8")
+            json.dumps(card, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
         built.append(card)
     topics = {}
     for c in built:
         for t in c["business_topics"]:
             topics.setdefault(t, []).append(c["card_id"])
-    TOPICS_PATH.write_text(json.dumps({
-        "topics": {k: v for k, v in sorted(topics.items())},
-        "cards_total": len(built),
-        "generated_at": now_cn(),
-    }, indent=2, ensure_ascii=False), encoding="utf-8")
+    TOPICS_PATH.write_text(
+        json.dumps(
+            {
+                "topics": {k: v for k, v in sorted(topics.items())},
+                "cards_total": len(built),
+                "generated_at": now_cn(),
+            },
+            indent=2,
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
     return {"cards": built}
 
 
@@ -430,30 +550,48 @@ def main() -> int:
 
     if args.validate_only:
         receipts = restore_receipts()
-        source = {"network_attempts": [],
-                  "note": "validate-only：不联网自本地快照/收据重建；获取时刻见收据"}
+        source = {"network_attempts": [], "note": "validate-only：不联网自本地快照/收据重建；获取时刻见收据"}
         # F4：离线重写 acquisition_index，叙事按收据 live_attempt 生成
         (OUT_DIR / "acquisition_index.json").write_text(
-            json.dumps({"artifacts": {r["slug"]: r["retrieved_at"] for r in receipts},
-                        "live_attempts": {r["slug"]: r.get("live_attempt") for r in receipts},
-                        "narrative": LIVE_NARRATIVE, "unreachable": UNREACHABLE,
-                        "saved_at": now_cn()}, indent=2, ensure_ascii=False), encoding="utf-8")
+            json.dumps(
+                {
+                    "artifacts": {r["slug"]: r["retrieved_at"] for r in receipts},
+                    "live_attempts": {r["slug"]: r.get("live_attempt") for r in receipts},
+                    "narrative": LIVE_NARRATIVE,
+                    "unreachable": UNREACHABLE,
+                    "saved_at": now_cn(),
+                },
+                indent=2,
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
     else:
         receipts = collect()
         source = {"network_attempts": ATTEMPTS}
     cards = build_cards(receipts)["cards"]
 
     topics_cov = json.loads(TOPICS_PATH.read_text(encoding="utf-8"))["topics"]
-    arts_count = {r["slug"]: r["articles_count"] for r in receipts}
     app_2018 = {c["card_id"]: c["2017_2018_applicability"]["2018_applicability"] for c in cards}
-    inventory_files = (sorted(SNAP_DIR.glob("*")) + sorted(RECEIPT_DIR.glob("*"))
-                       + sorted(CARDS_DIR.glob("*")) + [TOPICS_PATH, MANIFEST_PATH])
+    inventory_files = (
+        sorted(SNAP_DIR.glob("*"))
+        + sorted(RECEIPT_DIR.glob("*"))
+        + sorted(CARDS_DIR.glob("*"))
+        + [TOPICS_PATH, MANIFEST_PATH]
+    )
     manifest = {
         "kb_name": "br_consumer_law 条款知识库（Business_KB 底稿）",
         "generated_at": now_cn(),
-        "norms": {r["slug"]: {"norm_id": r["norm_id"], "sha256": r["sha256"], "bytes": r["bytes"],
-                               "articles_count": r["articles_count"],
-                               "text_version": r["text_version"]} for r in receipts},
+        "norms": {
+            r["slug"]: {
+                "norm_id": r["norm_id"],
+                "sha256": r["sha256"],
+                "bytes": r["bytes"],
+                "articles_count": r["articles_count"],
+                "text_version": r["text_version"],
+            }
+            for r in receipts
+        },
         "cards_total": len(cards),
         "topics": topics_cov,
         "license_status": "法规条文为公共法律文本（可保存核查全文）；中文释义为自写、非法律意见；不构成任何用途合规保证",
@@ -468,19 +606,41 @@ def main() -> int:
         "status": "ready_for_review" if (len(receipts) == 2 and len(cards) >= 8) else "blocked",
         "blocked_reason": None if (len(receipts) == 2 and len(cards) >= 8) else "获取或条款卡不足",
         "source": source,
-        "norms": [{k: r.get(k) for k in ("slug", "norm_id", "norm_head", "dou_line", "published_date_pt",
-                                          "vigência_note", "vigência_rule_text",
-                                          "vigência_effective_date_derived",
-                                          "articles_count", "bytes", "sha256",
-                                          "text_version", "retrieved_via", "retrieved_at")} for r in receipts],
-        "live_attempts_and_narrative": {"narrative": LIVE_NARRATIVE, "unreachable": UNREACHABLE,
-                                         "receipts_live_attempt": {r["slug"]: r.get("live_attempt")
-                                                                    for r in receipts}},
+        "norms": [
+            {
+                k: r.get(k)
+                for k in (
+                    "slug",
+                    "norm_id",
+                    "norm_head",
+                    "dou_line",
+                    "published_date_pt",
+                    "vigência_note",
+                    "vigência_rule_text",
+                    "vigência_effective_date_derived",
+                    "articles_count",
+                    "bytes",
+                    "sha256",
+                    "text_version",
+                    "retrieved_via",
+                    "retrieved_at",
+                )
+            }
+            for r in receipts
+        ],
+        "live_attempts_and_narrative": {
+            "narrative": LIVE_NARRATIVE,
+            "unreachable": UNREACHABLE,
+            "receipts_live_attempt": {r["slug"]: r.get("live_attempt") for r in receipts},
+        },
         "topic_coverage": topics_cov,
         "cards_2018_applicability": app_2018,
         "outputs": {
-            "files_inventory": [{"path": str(p.relative_to(REPO_ROOT)), "bytes": p.stat().st_size,
-                                 "sha256": sha256_of(p)} for p in inventory_files if Path(p).exists()],
+            "files_inventory": [
+                {"path": str(p.relative_to(REPO_ROOT)), "bytes": p.stat().st_size, "sha256": sha256_of(p)}
+                for p in inventory_files
+                if Path(p).exists()
+            ],
             "self_reference_note": "清单不含 validation_report.json 自身 hash",
         },
         "license_status": manifest["license_status"],

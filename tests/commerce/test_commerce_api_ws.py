@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M5-05 API 真实 WebSocket 集成测试（websockets 真网络栈；注入 fake runner）：
 
 - 先补历史再实时：连接后从 after_seq 单调续放，终态排空后 close(1000)；
@@ -6,6 +5,7 @@
 - 终态后重连（after_seq=N）只补尾部；不向客户端泄漏业务外字段。
 HTTP 基础面/幂等/重启恢复见 test_commerce_api_http.py；真实业务链由 smoke 另证。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -22,19 +22,19 @@ for p in (str(REPO), str(REPO / "services")):
     if p not in sys.path:
         sys.path.insert(0, p)
 
+# ---- 本文件自持 server 夹具（与 http 测试同形，独立不互导） ----
+import httpx  # noqa: E402
 import uvicorn  # noqa: E402
 import websockets  # noqa: E402
 
 from api.commerce_app import create_app  # noqa: E402
 
-# ---- 本文件自持 server 夹具（与 http 测试同形，独立不互导） ----
-import httpx  # noqa: E402
-
 
 class _Server:
     def __init__(self, data_dir, output_root, runner=None):
-        self.app = create_app(data_dir=data_dir, output_root=output_root, runner=runner,
-                               max_workers=2, drain_timeout_s=3.0)
+        self.app = create_app(
+            data_dir=data_dir, output_root=output_root, runner=runner, max_workers=2, drain_timeout_s=3.0
+        )
         self.config = uvicorn.Config(self.app, host="127.0.0.1", port=0, log_level="error")
         self.server = uvicorn.Server(self.config)
         self.thread = threading.Thread(target=self.server.run, daemon=True)
@@ -62,22 +62,30 @@ def _staged_runner(delays=(0.0, 0.3, 0.6)):
 
     def runner(question, task_id, **kw):
         import time as _t
+
         p = Path(kw["out_dir"])
         p.mkdir(parents=True, exist_ok=True)
         for i, d in enumerate(delays):
             if d:
                 _t.sleep(d)
-            kw["observer"]({"contract": "commerce_m5/task_event@1",
-                             "event_id": "ce_" + f"{(i + 1):016x}",
-                             "task_id": task_id,
-                             "ts_utc": "2026-12-05T10:00:00+00:00",
-                             "node": "planner", "type": "plan_planned",
-                             "payload_summary": {"chain": "monthly_ops"}})
+            kw["observer"](
+                {
+                    "contract": "commerce_m5/task_event@1",
+                    "event_id": "ce_" + f"{(i + 1):016x}",
+                    "task_id": task_id,
+                    "ts_utc": "2026-12-05T10:00:00+00:00",
+                    "node": "planner",
+                    "type": "plan_planned",
+                    "payload_summary": {"chain": "monthly_ops"},
+                }
+            )
         (p / "report.json").write_text("{}", encoding="utf-8")
-        return {"status": "complete_verified", "decision": {"status": "complete_verified"},
-                 "final_state": {"plan": {"chain": "monthly_ops",
-                                           "intent": "month_overview",
-                                           "params": {"a": "2018-06"}}}}
+        return {
+            "status": "complete_verified",
+            "decision": {"status": "complete_verified"},
+            "final_state": {"plan": {"chain": "monthly_ops", "intent": "month_overview", "params": {"a": "2018-06"}}},
+        }
+
     return runner
 
 
@@ -105,8 +113,7 @@ async def _collect(url: str, after_seq: int, max_wait: float = 15.0):
 class TestApiWebSocket(unittest.TestCase):
     def test_replay_then_live_no_gap_close_1000(self):
         with tempfile.TemporaryDirectory() as td:
-            with _Server(Path(td) / "_system", Path(td) / "out",
-                          runner=_staged_runner()) as srv:
+            with _Server(Path(td) / "_system", Path(td) / "out", runner=_staged_runner()) as srv:
                 with srv.client() as c:
                     r = c.post("/api/commerce/tasks", json={"question": "WS 实时回放任务"})
                     tid = r.json()["task"]["task_id"]
@@ -118,17 +125,16 @@ class TestApiWebSocket(unittest.TestCase):
                         time.sleep(0.02)
                     url = f"ws://127.0.0.1:{srv.port}/api/commerce/tasks/{tid}/events"
                     evs, code = asyncio.run(_collect(url, 0))
-                self.assertEqual(code, 1000)                      # 终态排空后正常关闭
+                self.assertEqual(code, 1000)  # 终态排空后正常关闭
                 seqs = [e["seq"] for e in evs]
-                self.assertEqual(seqs, sorted(set(seqs)))          # 单调无重
+                self.assertEqual(seqs, sorted(set(seqs)))  # 单调无重
                 self.assertEqual(seqs, list(range(1, len(seqs) + 1)))  # 无空洞
                 self.assertIn("task_succeeded", [e["type"] for e in evs])  # 终态事件不漏
                 self.assertEqual(evs[-1]["type"], "task_succeeded")
 
     def test_reconnect_after_seq_no_gap_no_dup(self):
         with tempfile.TemporaryDirectory() as td:
-            with _Server(Path(td) / "_system", Path(td) / "out",
-                          runner=_staged_runner(delays=(0.0, 0.5, 1.0))) as srv:
+            with _Server(Path(td) / "_system", Path(td) / "out", runner=_staged_runner(delays=(0.0, 0.5, 1.0))) as srv:
                 with srv.client() as c:
                     r = c.post("/api/commerce/tasks", json={"question": "WS 断线续传任务"})
                     tid = r.json()["task"]["task_id"]
@@ -158,7 +164,7 @@ class TestApiWebSocket(unittest.TestCase):
                 self.assertTrue(all(e["seq"] > cursor for e in got2))  # 续传不重
                 all_seqs = [e["seq"] for e in got1 + got2]
                 self.assertEqual(all_seqs, sorted(all_seqs))
-                self.assertEqual(len(set(all_seqs)), len(all_seqs))     # 全程无重复
+                self.assertEqual(len(set(all_seqs)), len(all_seqs))  # 全程无重复
                 self.assertEqual(code, 1000)
                 # 与 GET 全量对账：回放并集=全量
                 with srv.client() as c:
@@ -167,8 +173,7 @@ class TestApiWebSocket(unittest.TestCase):
 
     def test_after_seq_tail_only_and_404(self):
         with tempfile.TemporaryDirectory() as td:
-            with _Server(Path(td) / "_system", Path(td) / "out",
-                          runner=_staged_runner(delays=(0.0, 0.0, 0.0))) as srv:
+            with _Server(Path(td) / "_system", Path(td) / "out", runner=_staged_runner(delays=(0.0, 0.0, 0.0))) as srv:
                 with srv.client() as c:
                     r = c.post("/api/commerce/tasks", json={"question": "WS 尾部补放任务"})
                     tid = r.json()["task"]["task_id"]

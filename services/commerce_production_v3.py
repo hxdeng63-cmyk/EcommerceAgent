@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """commerce 生产组合 v3（cohort_v3 变体；所有权：services/commerce_production_v3.py，新文件）。
 
 授权：docs/implementation/runtime/M5-07_repair_round3_authorization.json
@@ -13,6 +12,7 @@ category_delta 投影）——零复制、零改数、零 Plan/Report override�
 VARIANT="commerce_api_cohort_v3"；默认端口 8772；独立持久命名空间
 output/commerce_cohort_v3（不命中 v1/v2 store dedup）。旧 8765/8770/8771 源与服务不动。
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -25,7 +25,6 @@ for p in (str(REPO / "services"),):
         sys.path.insert(0, p)
 
 import commerce_report_surface_v2 as s2  # noqa: E402  已采用 v2（bytes 零改动）
-from commerce_report_surface_v2 import TOP_N  # noqa: E402  (re-export 供文档引用)
 
 VARIANT = "commerce_api_cohort_v3"
 DEFAULT_PORT = 8772
@@ -46,6 +45,7 @@ def production_runner_v3(question_raw: str, task_id: str, **kw):
     if planner is None:
         import commerce_knowledge as _ck
         import commerce_planner_policy_v3 as policy3
+
         try:
             knowledge = _ck.CommerceKnowledge()
         except Exception:  # noqa: BLE001 — KB 未就绪同已批语义：记录局限不阻断统计链
@@ -55,8 +55,11 @@ def production_runner_v3(question_raw: str, task_id: str, **kw):
 
 
 def source_fingerprint() -> dict:
-    return {"variant": VARIANT, "module": "services/commerce_production_v3.py",
-             "sha256": _sha_file(Path(__file__)),
-             "default_port": DEFAULT_PORT,
-             "reused_surface_v2_sha256": _sha_file(Path(s2.__file__)),
-             "reused_fns": sorted(s2.cohort_fns_v2().keys())}
+    return {
+        "variant": VARIANT,
+        "module": "services/commerce_production_v3.py",
+        "sha256": _sha_file(Path(__file__)),
+        "default_port": DEFAULT_PORT,
+        "reused_surface_v2_sha256": _sha_file(Path(s2.__file__)),
+        "reused_fns": sorted(s2.cohort_fns_v2().keys()),
+    }

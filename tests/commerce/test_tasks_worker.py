@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M5-05 worker 离线单测（注入 fake runner；零网络零模型；04 真入口由真实链跑另证）：
 
 - 生命周期：queued→running→terminal；04 事件→00 枚举投影（plan_ok/versions 投影/中间事件不入流）；
@@ -8,6 +7,7 @@
 - checkpoint：文件在 worker 生命周期内创建/关闭；重开读回证据 checkpoint_reopen.json；
 - 意外异常 → 结构化 failed（掩码）。
 """
+
 from __future__ import annotations
 
 import json
@@ -25,15 +25,19 @@ for p in (str(REPO), str(REPO / "services")):
 from commerce_events import EventStore  # noqa: E402
 from commerce_tasks import TaskStore  # noqa: E402
 from commerce_tx import AtomicStore  # noqa: E402
-from commerce_worker import (CommerceWorker,  # noqa: E402
-                              project_event)
+from commerce_worker import CommerceWorker, project_event  # noqa: E402
 
 
 def _ev04(task_id, etype, *, node="planner", chain=None, versions=None):
-    ev = {"contract": "commerce_m5/task_event@1",
-           "event_id": "ce_" + (f"{abs(hash(etype)) % 16**16:016x}"),
-           "task_id": task_id, "ts_utc": "2026-12-05T10:00:00+00:00",
-           "node": node, "type": etype, "payload_summary": {}}
+    ev = {
+        "contract": "commerce_m5/task_event@1",
+        "event_id": "ce_" + (f"{abs(hash(etype)) % 16**16:016x}"),
+        "task_id": task_id,
+        "ts_utc": "2026-12-05T10:00:00+00:00",
+        "node": node,
+        "type": etype,
+        "payload_summary": {},
+    }
     if chain:
         ev["payload_summary"]["chain"] = chain
     if versions is not None:
@@ -43,6 +47,7 @@ def _ev04(task_id, etype, *, node="planner", chain=None, versions=None):
 
 def _wait_state(ts, tid, states, timeout=5.0):
     import time
+
     end = time.time() + timeout
     while time.time() < end:
         row = ts.get(tid)
@@ -55,6 +60,7 @@ def _wait_state(ts, tid, states, timeout=5.0):
 def _wait_terminal_event(es, tid, etype, timeout=5.0):
     """终态先落、lifecycle 事件紧随（跨库无原子）：轮询直到终态事件入流。"""
     import time
+
     end = time.time() + timeout
     while time.time() < end:
         evs = es.query(tid, 0, 1000)
@@ -69,12 +75,16 @@ class _Env:
         self.td = Path(td)
         self.tasks = TaskStore(self.td / "_system/commerce_tasks.sqlite")
         self.events = EventStore(self.td / "_system/commerce_events.sqlite")
-        self.atomic = AtomicStore(self.td / "_system/commerce_tasks.sqlite",
-                                   self.td / "_system/commerce_events.sqlite")
-        self.worker = CommerceWorker(task_store=self.tasks, event_store=self.events,
-                                      output_root=self.td / "out", max_workers=max_workers,
-                                      runner=runner, drain_timeout_s=10.0,
-                                      atomic=self.atomic)
+        self.atomic = AtomicStore(self.td / "_system/commerce_tasks.sqlite", self.td / "_system/commerce_events.sqlite")
+        self.worker = CommerceWorker(
+            task_store=self.tasks,
+            event_store=self.events,
+            output_root=self.td / "out",
+            max_workers=max_workers,
+            runner=runner,
+            drain_timeout_s=10.0,
+            atomic=self.atomic,
+        )
         self.worker.start()
 
     def submit(self, question: str) -> str:
@@ -91,17 +101,22 @@ def _ok_runner(question, task_id, **kw):
     kw["observer"](_ev04(task_id, "sql_ok", node="sql"))
     kw["observer"](_ev04(task_id, "analysis_ok", node="analysis"))
     kw["observer"](_ev04(task_id, "validate_ok", node="validate"))
-    kw["observer"](_ev04(task_id, "report_ok", node="report",
-                          versions={"kb_version": "kb", "corpus_version": "cv",
-                                     "index_version": "iv", "d6_data_version": "dv"}))
+    kw["observer"](
+        _ev04(
+            task_id,
+            "report_ok",
+            node="report",
+            versions={"kb_version": "kb", "corpus_version": "cv", "index_version": "iv", "d6_data_version": "dv"},
+        )
+    )
     p = Path(kw["out_dir"])
     p.mkdir(parents=True, exist_ok=True)
     (p / "report.json").write_text("{}", encoding="utf-8")
-    return {"status": "complete_verified",
-             "decision": {"status": "complete_verified"},
-             "final_state": {"plan": {"chain": "monthly_ops",
-                                       "intent": "month_overview",
-                                       "params": {"a": "2018-06"}}}}
+    return {
+        "status": "complete_verified",
+        "decision": {"status": "complete_verified"},
+        "final_state": {"plan": {"chain": "monthly_ops", "intent": "month_overview", "params": {"a": "2018-06"}}},
+    }
 
 
 class TestWorkerLifecycle(unittest.TestCase):
@@ -122,16 +137,17 @@ class TestWorkerLifecycle(unittest.TestCase):
         self.assertTrue(row["result_ref"].endswith("report.json"))
         evs = _wait_terminal_event(env.events, tid, "task_succeeded")
         # 00 枚举投影流：task_created/plan_ok/sql_ok/analysis_ok/validate_ok/report_ok/task_succeeded
-        self.assertEqual([e["type"] for e in evs],
-                          ["task_created", "plan_ok", "sql_ok", "analysis_ok",
-                            "validate_ok", "report_ok", "task_succeeded"])
+        self.assertEqual(
+            [e["type"] for e in evs],
+            ["task_created", "plan_ok", "sql_ok", "analysis_ok", "validate_ok", "report_ok", "task_succeeded"],
+        )
         self.assertEqual([e["seq"] for e in evs], list(range(1, 8)))  # 严格单调
         plan_ok = [e for e in evs if e["type"] == "plan_ok"][0]
         self.assertNotIn("versions", plan_ok)  # 三元不齐→不携带（00 required string 约束）
         report_ok = [e for e in evs if e["type"] == "report_ok"][0]
-        self.assertEqual(report_ok["versions"],
-                          {"d6_data_version": "dv", "corpus_version": "cv",
-                            "index_version": "iv"})               # kb 剔除+三元齐全才携带
+        self.assertEqual(
+            report_ok["versions"], {"d6_data_version": "dv", "corpus_version": "cv", "index_version": "iv"}
+        )  # kb 剔除+三元齐全才携带
         # checkpoint 证据：文件存在且重开证据落盘（artifact 白名单内）
         ck = Path(row["result_ref"]).parent / "checkpoint.sqlite"
         self.assertTrue(ck.exists())
@@ -141,12 +157,19 @@ class TestWorkerLifecycle(unittest.TestCase):
     def test_clarify_maps_awaiting(self):
         def runner(question, task_id, **kw):
             kw["observer"](_ev04(task_id, "plan_clarify", node="clarify"))
-            return {"status": "clarify", "decision": {"status": "clarify"},
-                     "final_state": {"plan": {"chain": "logistics_bad_review",
-                                               "intent": "clarify",
-                                               "params": {},
-                                               "clarifications": [{"code": "MISSING_MONTH",
-                                                                    "message": "请明确年月"}]}}}
+            return {
+                "status": "clarify",
+                "decision": {"status": "clarify"},
+                "final_state": {
+                    "plan": {
+                        "chain": "logistics_bad_review",
+                        "intent": "clarify",
+                        "params": {},
+                        "clarifications": [{"code": "MISSING_MONTH", "message": "请明确年月"}],
+                    }
+                },
+            }
+
         env = self._env(runner)
         tid = env.submit("上个月差评怎么样")
         row = _wait_state(env.tasks, tid, {"awaiting_clarification"})
@@ -158,14 +181,22 @@ class TestWorkerLifecycle(unittest.TestCase):
     def test_unsupported_maps_failed_not_success(self):
         def runner(question, task_id, **kw):
             kw["observer"](_ev04(task_id, "plan_rejected", node="rejected"))
-            return {"status": "unsupported",
-                     "decision": {"status": "unsupported",
-                                   "error": {"code": "UNSUPPORTED_INTENT",
-                                              "detail_masked": "out of scope"}},
-                     "final_state": {"plan": {"chain": "monthly_ops",
-                                               "intent": "unsupported",
-                                               "params": {},
-                                               "rejected_reason": "UNSUPPORTED_INTENT"}}}
+            return {
+                "status": "unsupported",
+                "decision": {
+                    "status": "unsupported",
+                    "error": {"code": "UNSUPPORTED_INTENT", "detail_masked": "out of scope"},
+                },
+                "final_state": {
+                    "plan": {
+                        "chain": "monthly_ops",
+                        "intent": "unsupported",
+                        "params": {},
+                        "rejected_reason": "UNSUPPORTED_INTENT",
+                    }
+                },
+            }
+
         env = self._env(runner)
         tid = env.submit("预测未来")
         row = _wait_state(env.tasks, tid, {"failed"})
@@ -179,6 +210,7 @@ class TestWorkerLifecycle(unittest.TestCase):
     def test_failed_runner_exception_masked(self):
         def runner(question, task_id, **kw):
             raise RuntimeError("boom secret SYNTH-XYZ")
+
         env = self._env(runner)
         tid = env.submit("坏任务")
         row = _wait_state(env.tasks, tid, {"failed"})
@@ -193,16 +225,20 @@ class TestWorkerLifecycle(unittest.TestCase):
         def runner(question, task_id, **kw):
             started.set()
             kw["observer"](_ev04(task_id, "plan_planned", chain="monthly_ops"))
-            for _ in range(100):                        # 模拟有界循环；边界处检查取消
+            for _ in range(100):  # 模拟有界循环；边界处检查取消
                 if kw["cancel_check"]():
                     # 04 真语义：ctx.checkpoint 发 task_cancelled 并抛 CommerceCancelled
                     kw["observer"](_ev04(task_id, "task_cancelled", node="sql"))
-                    return {"status": "cancelled",
-                             "decision": {"status": "cancelled", "cancelled_at_node": "sql"},
-                             "final_state": {}}
+                    return {
+                        "status": "cancelled",
+                        "decision": {"status": "cancelled", "cancelled_at_node": "sql"},
+                        "final_state": {},
+                    }
                 time.sleep(0.05)
             return {"status": "failed", "decision": {"status": "failed"}}
+
         import time
+
         env = self._env(runner)
         tid = env.submit("取消我")
         self.assertTrue(started.wait(5))
@@ -238,11 +274,21 @@ class TestProjectEvent(unittest.TestCase):
         self.assertIsNone(project_event({"type": "plan_failed"}, "ct_x"))
 
     def test_versions_partial_omitted(self):
-        ev = project_event({"type": "plan_planned", "event_id": "ce_" + "f" * 16,
-                             "ts_utc": "t", "node": "planner",
-                             "versions": {"kb_version": "kb", "corpus_version": None,
-                                           "index_version": "iv",
-                                           "d6_data_version": "dv"}}, "ct_x")
+        ev = project_event(
+            {
+                "type": "plan_planned",
+                "event_id": "ce_" + "f" * 16,
+                "ts_utc": "t",
+                "node": "planner",
+                "versions": {
+                    "kb_version": "kb",
+                    "corpus_version": None,
+                    "index_version": "iv",
+                    "d6_data_version": "dv",
+                },
+            },
+            "ct_x",
+        )
         self.assertEqual(ev["type"], "plan_ok")
         self.assertNotIn("versions", ev)  # 三元不齐→不携带（00 required string 约束）
 

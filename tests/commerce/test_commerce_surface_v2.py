@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """commerce_report_surface_v2 单测（所有权：tests/commerce/test_commerce_surface_v2.py，新文件）。
 
 覆盖：月度 chart_display 元数据投影（截断/未截断/无行 exec）、标题「前N/共M」仅截断时追加、
@@ -7,6 +6,7 @@ monthly render 直走原渲染（无空 cohort 节/未知版本尾注）、logis
 fns 工厂键集合、生产 runner 组装（不触发 LLM/DB）。
 全部数字为构造值；零 DB、零模型、零网络。
 """
+
 from __future__ import annotations
 
 import sys
@@ -19,9 +19,9 @@ for p in (str(REPO), str(REPO / "services")):
         sys.path.insert(0, p)
 
 import commerce_contracts as cc  # noqa: E402
-from commerce_contracts import CommerceRefused, Report  # noqa: E402
-import commerce_report_surface_v2 as s2  # noqa: E402
 import commerce_report_surface_v1 as s1  # noqa: E402
+import commerce_report_surface_v2 as s2  # noqa: E402
+from commerce_contracts import CommerceRefused  # noqa: E402
 
 SHA_A = "a" * 64
 
@@ -29,21 +29,38 @@ SHA_A = "a" * 64
 def monthly_report(rows_per_exec, task_id="ct_" + "0" * 16, with_display=True):
     execs = []
     for rows in rows_per_exec:
-        execs.append({"sql_sha256": SHA_A, "columns": ["category", "share_pct", "amount"],
-                       "rows": [[f"cat{j:02d}", "9.99", str(1000 + j * 7)] for j in range(rows)]})
-    payload = {"executions": execs, "metrics_used": ["m11_category_sales_contribution"],
-                "fixed_params": {}, "requested_metrics_aliases": ["category_share"],
-                "requested_metrics_resolved_ids": {"category_share": "m11_category_sales_contribution"},
-                "actual_metric_ids_produced": ["m11_category_sales_contribution"],
-                "metrics_note": "test"}
+        execs.append(
+            {
+                "sql_sha256": SHA_A,
+                "columns": ["category", "share_pct", "amount"],
+                "rows": [[f"cat{j:02d}", "9.99", str(1000 + j * 7)] for j in range(rows)],
+            }
+        )
+    payload = {
+        "executions": execs,
+        "metrics_used": ["m11_category_sales_contribution"],
+        "fixed_params": {},
+        "requested_metrics_aliases": ["category_share"],
+        "requested_metrics_resolved_ids": {"category_share": "m11_category_sales_contribution"},
+        "actual_metric_ids_produced": ["m11_category_sales_contribution"],
+        "metrics_note": "test",
+    }
     steps = {"analysis": cc.StepResult(step="analysis", ok=True, payload=payload)}
-    plan = {"contract": "commerce_m5/query_plan@1", "plan_id": "qp_x", "chain": "monthly_ops",
-             "intent": "category_top", "question_raw": "q", "status": "ready",
-             "params": {"d07_question_key": "category_top10"}, "evidence_policy": {},
-             "clarifications": [], "rejected_reason": None}
-    rep = s2.build_monthly_report_display(task_id, plan, steps,
-                                           {"d6_data_version": "v1", "corpus_version": "c",
-                                            "index_version": "i"})
+    plan = {
+        "contract": "commerce_m5/query_plan@1",
+        "plan_id": "qp_x",
+        "chain": "monthly_ops",
+        "intent": "category_top",
+        "question_raw": "q",
+        "status": "ready",
+        "params": {"d07_question_key": "category_top10"},
+        "evidence_policy": {},
+        "clarifications": [],
+        "rejected_reason": None,
+    }
+    rep = s2.build_monthly_report_display(
+        task_id, plan, steps, {"d6_data_version": "v1", "corpus_version": "c", "index_version": "i"}
+    )
     return rep
 
 
@@ -84,8 +101,7 @@ class TestMonthlyChartDisplay(unittest.TestCase):
         # 值镜像前 12 行（数字零改动）
         self.assertEqual(ch.series[0]["points"][0]["value"], 1000.0)
         self.assertEqual(ch.series[0]["points"][11]["value"], 1077.0)
-        self.assertEqual((ch.source or {}).get("dataset_ref"),
-                          "report.json#stats.monthly.executions[0]")
+        self.assertEqual((ch.source or {}).get("dataset_ref"), "report.json#stats.monthly.executions[0]")
         self.assertEqual((ch.source or {}).get("sql_sha256"), SHA_A)
 
     def test_non_truncated_title_untouched(self):
@@ -105,21 +121,44 @@ class TestMonthlyChartDisplay(unittest.TestCase):
 class TestFailClosed(unittest.TestCase):
     def _chart(self, rep, n_points):
         cid = s2._chart_id_for_exec(rep.task_id, 0)
-        return cc.ChartDataset(chart_id=cid, task_id=rep.task_id, type="bar", title="查询1",
-                                series=[{"name": "x", "points": [
-                                    {"label": f"l{j}", "value": 1.0, "metric_key": "amount"}
-                                    for j in range(n_points)]}],
-                                source={"dataset_ref": "report.json#stats.monthly.executions[0]",
-                                         "sql_sha256": SHA_A})
+        return cc.ChartDataset(
+            chart_id=cid,
+            task_id=rep.task_id,
+            type="bar",
+            title="查询1",
+            series=[
+                {
+                    "name": "x",
+                    "points": [{"label": f"l{j}", "value": 1.0, "metric_key": "amount"} for j in range(n_points)],
+                }
+            ],
+            source={"dataset_ref": "report.json#stats.monthly.executions[0]", "sql_sha256": SHA_A},
+        )
 
     def test_missing_metadata_fails(self):
-        rep = cc.Report(task_id="ct_" + "0" * 16, chain="monthly_ops", generated_at_utc="t",
-                         status="complete_verified", data_versions={}, sql_refs=[],
-                         stats={"monthly": {"executions": [
-                             {"sql_sha256": SHA_A, "columns": ["category", "share_pct", "amount"],
-                              "rows": [["x", "1", "2"] for _ in range(13)]},
-                         ], "metrics_used": [], "fixed_params": {}}},
-                         evidence={}, limitations=[])
+        rep = cc.Report(
+            task_id="ct_" + "0" * 16,
+            chain="monthly_ops",
+            generated_at_utc="t",
+            status="complete_verified",
+            data_versions={},
+            sql_refs=[],
+            stats={
+                "monthly": {
+                    "executions": [
+                        {
+                            "sql_sha256": SHA_A,
+                            "columns": ["category", "share_pct", "amount"],
+                            "rows": [["x", "1", "2"] for _ in range(13)],
+                        },
+                    ],
+                    "metrics_used": [],
+                    "fixed_params": {},
+                }
+            },
+            evidence={},
+            limitations=[],
+        )
         with self.assertRaises(CommerceRefused):
             s2._annotate_monthly_titles(rep, [self._chart(rep, 12)])
 
@@ -144,24 +183,40 @@ class TestCategoryDeltaP1(unittest.TestCase):
     def _pair_payload(self):
         # 构造两月品类月表（share 为 10dp 字符串，模拟真实视图输出；值经手工核算）
         cols = ["category", "translated_flag", "amount", "month_total", "share"]
-        rows_a = [["health_beauty", "1", "106745.72", "856077.86", "0.1246916022"],
-                   ["UNKNOWN", "0", "2401.50", "856077.86", "0.0028062222"],
-                   ["only_a_cat", "1", "100.00", "856077.86", "0.0001168145"]]
-        rows_b = [["health_beauty", "1", "103524.22", "867953.46", "0.1192739297"],
-                   ["UNKNOWN", "0", "4600.00", "867953.46", "0.0053004551"],
-                   ["only_b_cat", "1", "200.00", "867953.46", "0.0002304235"]]
-        return {"executions": [
-            {"sql_sha256": SHA_A, "columns": ["ym", "revenue"], "rows": [["2018-06", "1"]]},
-            {"sql_sha256": "b" * 64, "columns": cols, "rows": rows_a},
-            {"sql_sha256": "c" * 64, "columns": cols, "rows": rows_b},
-        ], "metrics_used": [], "fixed_params": {"a": "2018-06", "b": "2018-07"}}
+        rows_a = [
+            ["health_beauty", "1", "106745.72", "856077.86", "0.1246916022"],
+            ["UNKNOWN", "0", "2401.50", "856077.86", "0.0028062222"],
+            ["only_a_cat", "1", "100.00", "856077.86", "0.0001168145"],
+        ]
+        rows_b = [
+            ["health_beauty", "1", "103524.22", "867953.46", "0.1192739297"],
+            ["UNKNOWN", "0", "4600.00", "867953.46", "0.0053004551"],
+            ["only_b_cat", "1", "200.00", "867953.46", "0.0002304235"],
+        ]
+        return {
+            "executions": [
+                {"sql_sha256": SHA_A, "columns": ["ym", "revenue"], "rows": [["2018-06", "1"]]},
+                {"sql_sha256": "b" * 64, "columns": cols, "rows": rows_a},
+                {"sql_sha256": "c" * 64, "columns": cols, "rows": rows_b},
+            ],
+            "metrics_used": [],
+            "fixed_params": {"a": "2018-06", "b": "2018-07"},
+        }
 
     def _pair_report(self, payload):
         steps = {"analysis": cc.StepResult(step="analysis", ok=True, payload=payload)}
-        plan = {"contract": "commerce_m5/query_plan@1", "plan_id": "qp_x", "chain": "monthly_ops",
-                 "intent": "month_pair_compare", "question_raw": "q", "status": "ready",
-                 "params": {"d07_question_key": "compare_2018_06_07"},
-                 "evidence_policy": {}, "clarifications": [], "rejected_reason": None}
+        plan = {
+            "contract": "commerce_m5/query_plan@1",
+            "plan_id": "qp_x",
+            "chain": "monthly_ops",
+            "intent": "month_pair_compare",
+            "question_raw": "q",
+            "status": "ready",
+            "params": {"d07_question_key": "compare_2018_06_07"},
+            "evidence_policy": {},
+            "clarifications": [],
+            "rejected_reason": None,
+        }
         return s2.build_monthly_report_display("ct_" + "2" * 16, plan, steps, {})
 
     def test_delta_block_truthful(self):
@@ -176,8 +231,7 @@ class TestCategoryDeltaP1(unittest.TestCase):
         self.assertEqual(got["only_a_cat"], "-0.0100")
         self.assertEqual(got["only_b_cat"], "0.0200")
         # 溯源：真实共同 dataset_ref + 双 SQL sha 分列
-        self.assertEqual(d["source"]["dataset_ref"],
-                          "report.json#stats.monthly.executions[1],[2]")
+        self.assertEqual(d["source"]["dataset_ref"], "report.json#stats.monthly.executions[1],[2]")
         self.assertEqual(d["source"]["sql_sha256"], ["b" * 64, "c" * 64])
         # UNKNOWN/未译保留（translated_flag 原样携带）
         unk = next(r for r in d["rows"] if r["category"] == "UNKNOWN")
@@ -185,6 +239,7 @@ class TestCategoryDeltaP1(unittest.TestCase):
 
     def test_delta_md_matches_grader_parser(self):
         import re
+
         rep = self._pair_report(self._pair_payload())
         charts = s2.build_charts_v2(rep)
         md = s2.render_markdown_v2(rep, charts)
@@ -203,10 +258,18 @@ class TestCategoryDeltaP1(unittest.TestCase):
     def test_non_pair_intent_no_delta(self):
         payload = self._pair_payload()
         steps = {"analysis": cc.StepResult(step="analysis", ok=True, payload=payload)}
-        plan = {"contract": "commerce_m5/query_plan@1", "plan_id": "qp_x", "chain": "monthly_ops",
-                 "intent": "category_top", "question_raw": "q", "status": "ready",
-                 "params": {"d07_question_key": "category_top10"},
-                 "evidence_policy": {}, "clarifications": [], "rejected_reason": None}
+        plan = {
+            "contract": "commerce_m5/query_plan@1",
+            "plan_id": "qp_x",
+            "chain": "monthly_ops",
+            "intent": "category_top",
+            "question_raw": "q",
+            "status": "ready",
+            "params": {"d07_question_key": "category_top10"},
+            "evidence_policy": {},
+            "clarifications": [],
+            "rejected_reason": None,
+        }
         rep = s2.build_monthly_report_display("ct_" + "3" * 16, plan, steps, {})
         self.assertNotIn("category_delta", rep.stats)
 
@@ -222,14 +285,18 @@ class TestComposition(unittest.TestCase):
         fns = s2.cohort_fns_v2()
         self.assertIs(fns["logistics_stats"], s1.enriched_logistics_stats)
         self.assertIs(fns["build_logistics_report"], s1.build_logistics_report_enriched)
-        self.assertEqual(sorted(fns.keys()),
-                          sorted(["logistics_stats", "build_logistics_report",
-                                   "build_charts", "render_markdown", "build_monthly_report"]))
+        self.assertEqual(
+            sorted(fns.keys()),
+            sorted(
+                ["logistics_stats", "build_logistics_report", "build_charts", "render_markdown", "build_monthly_report"]
+            ),
+        )
         # v1 模块字节未动（复用而非复制）——SHA 由 freeze 面核；此处核函数对象同一性
         self.assertIs(s2.render_markdown_v2.__globals__.get("crpt"), __import__("commerce_reports"))
 
     def test_production_runner_v2_wiring(self):
         from commerce_worker import CommerceWorker
+
         seen = {}
 
         def fake_default_runner(question_raw, task_id, **kw):

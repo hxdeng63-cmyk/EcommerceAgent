@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M4 RAGFlow 实例级有界传输适配器（04 所有权；不改第三方 SDK 文件、不猴补全局）。
 
 事实基线（root 隔离反例 runtime/M4_sdk_timeout_counterexample.json + 已装包源码）：
@@ -18,11 +17,12 @@
   URL 去 query），零 Authorization/key/原始 auth 错误正文出本模块。
 - 不承担业务幂等：transport 只保证有界与语义分类；幂等由调用方（reconcile/审计）保证。
 """
+
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable, Optional
 from urllib.parse import urlsplit
 
 import requests
@@ -59,8 +59,10 @@ class TransportPolicy:
         for name in ("connect_timeout_s", "read_timeout_s"):
             v = float(getattr(self, name))
             if not (0 < v <= TRANSPORT_HARD_CAP_S):
-                raise ValueError(f"{name}={v} 必须在 (0,{TRANSPORT_HARD_CAP_S}] 秒（root 反例："
-                                 "socket 全局默认无约束力，只有显式 per-request timeout 才有界）")
+                raise ValueError(
+                    f"{name}={v} 必须在 (0,{TRANSPORT_HARD_CAP_S}] 秒（root 反例："
+                    "socket 全局默认无约束力，只有显式 per-request timeout 才有界）"
+                )
         if int(self.get_max_attempts) < 1:
             raise ValueError("get_max_attempts 必须 ≥1")
         if float(self.get_total_budget_s) <= 0:
@@ -75,26 +77,30 @@ def _mask_url(url: str) -> str:
         return "<url>"
 
 
-def mask_transport_detail(text: str, extra_values: Optional[list] = None) -> str:
+def mask_transport_detail(text: str, extra_values: list | None = None) -> str:
     """传输错误脱敏：注册秘密精确替换 + 敏感键赋值/Bearer/Cookie 形态掩码 + URL 去 query。"""
     import sys
     from pathlib import Path
+
     services = Path(__file__).resolve().parent
     if str(services) not in sys.path:
         sys.path.insert(0, str(services))
     import m4_llm_client as llmc
+
     out = llmc.mask_secrets(str(text), extra_values or [])
     # Bearer/Cookie 已由 llmc 补防线覆盖；这里再去 URL query（防 token 入 URL 形态）
     try:
         import re
+
         out = re.sub(r"(https?://[^?\s]+)\?[^\s]*", r"\1?…", out)
     except Exception:
         pass
     return out
 
 
-def make_bounded_ragflow(api_key: str, base_url: str, policy: Optional[TransportPolicy] = None,
-                         version: str = "v1") -> RAGFlow:
+def make_bounded_ragflow(
+    api_key: str, base_url: str, policy: TransportPolicy | None = None, version: str = "v1"
+) -> RAGFlow:
     """构造实例级有界 RAGFlow 客户端：仅覆写该实例的 5 个传输方法（不改 SDK 类/包）。
 
     SDK 全部模块（DataSet/Document/Chunk/Chunk update…）都经 self.rag.<method> 发请求，
@@ -110,52 +116,68 @@ def make_bounded_ragflow(api_key: str, base_url: str, policy: Optional[Transport
 
     def _one(method: str, path: str, *, json=None, params=None, stream=False, files=None):
         url = rf.api_url + path
-        return session.request(method, url, json=json, params=params, headers=headers,
-                                stream=stream, files=files, timeout=timeout)
+        return session.request(
+            method, url, json=json, params=params, headers=headers, stream=stream, files=files, timeout=timeout
+        )
 
     def _bounded(method: str, path: str, *, json=None, params=None, stream=False, files=None):
         retryable = method == "GET"
         attempts = int(pol.get_max_attempts) if retryable else 1
         started = time.monotonic()
-        last: Optional[TransportError] = None
+        last: TransportError | None = None
         masked_extra = pol.extra_mask_values + [api_key]
         for i in range(attempts):
             if retryable and i > 0:
                 remained = pol.get_total_budget_s - (time.monotonic() - started)
                 if remained <= 0:
-                    raise TransportError("GET_BUDGET_EXCEEDED",
-                                          mask_transport_detail(f"attempts={i} elapsed_exceeds_"
-                                                                 f"budget={pol.get_total_budget_s}s",
-                                                                 masked_extra))
-                pol.sleep(min(pol.get_backoff_s[i - 1] if i - 1 < len(pol.get_backoff_s)
-                               else pol.get_backoff_s[-1], max(remained, 0)))
+                    raise TransportError(
+                        "GET_BUDGET_EXCEEDED",
+                        mask_transport_detail(
+                            f"attempts={i} elapsed_exceeds_budget={pol.get_total_budget_s}s", masked_extra
+                        ),
+                    )
+                pol.sleep(
+                    min(
+                        pol.get_backoff_s[i - 1] if i - 1 < len(pol.get_backoff_s) else pol.get_backoff_s[-1],
+                        max(remained, 0),
+                    )
+                )
             try:
                 return _one(method, path, json=json, params=params, stream=stream, files=files)
             except requests.Timeout as e:
-                last = TransportError("HTTP_TIMEOUT",
-                                       mask_transport_detail(f"{type(e).__name__} "
-                                                              f"timeout={timeout} "
-                                                              f"url={_mask_url(getattr(getattr(e, 'request', None), 'url', '') or '')}",
-                                                              masked_extra))
+                last = TransportError(
+                    "HTTP_TIMEOUT",
+                    mask_transport_detail(
+                        f"{type(e).__name__} "
+                        f"timeout={timeout} "
+                        f"url={_mask_url(getattr(getattr(e, 'request', None), 'url', '') or '')}",
+                        masked_extra,
+                    ),
+                )
                 if not retryable:
                     raise TransportUnknownOutcome(
                         f"{method}_UNKNOWN_OUTCOME",
-                        last.masked + "（变更型请求结果未知：回读/幂等 reconcile 后再决定重发）") from None
+                        last.masked + "（变更型请求结果未知：回读/幂等 reconcile 后再决定重发）",
+                    ) from None
             except requests.RequestException as e:
                 req_url = getattr(getattr(e, "request", None), "url", "") or ""
-                last = TransportError("HTTP_TRANSPORT",
-                                       mask_transport_detail(f"{type(e).__name__} "
-                                                              f"url={_mask_url(req_url)}（传输中断已脱敏）",
-                                                              masked_extra))
+                last = TransportError(
+                    "HTTP_TRANSPORT",
+                    mask_transport_detail(
+                        f"{type(e).__name__} url={_mask_url(req_url)}（传输中断已脱敏）", masked_extra
+                    ),
+                )
                 if not retryable:
                     raise TransportUnknownOutcome(
                         f"{method}_UNKNOWN_OUTCOME",
-                        last.masked + "（变更型请求结果未知：回读/幂等 reconcile 后再决定重发）") from None
+                        last.masked + "（变更型请求结果未知：回读/幂等 reconcile 后再决定重发）",
+                    ) from None
         raise last if last is not None else TransportError("HTTP_TRANSPORT", "exhausted")
 
     rf.get = lambda path, params=None, json=None: _bounded("GET", path, params=params, json=json)  # noqa: E731
     rf.post = lambda path, json=None, stream=False, files=None: _bounded(  # noqa: E731
-        "POST", path, json=json, stream=stream, files=files)
+        "POST", path, json=json, stream=stream, files=files
+    )
     rf.delete = lambda path, json: _bounded("DELETE", path, json=json)  # noqa: E731
     rf.put = lambda path, json: _bounded("PUT", path, json=json)  # noqa: E731
     rf.patch = lambda path, json: _bounded("PATCH", path, json=json)  # noqa: E731

@@ -1,10 +1,10 @@
-# -*- coding: utf-8 -*-
 """M5-07 freeze manifest v2 生成器（所有权：evaluation/commerce/grader_v2/freeze_manifest_gen.py，新文件）。
 
 封存范围（root 指令）：40 字段/状态/partial 策略（binding v2）、故障 harness、生产 variant
 helper/launcher/所用已批模板、旧已批 sourceSHA、投影授权与本回合预检证据、独立审计来源。
 manifest 不含自身 hash（无自指）；不绑 root 动态状态文件。生成一次即封存候选；root 机械核验
 后作为首次正式 40 的判据基线。"""
+
 from __future__ import annotations
 
 import hashlib
@@ -130,13 +130,16 @@ def sha_bytes(p: Path) -> dict:
 def main() -> int:
     out = HERE / "freeze_manifest.json"
     if out.exists():
-        print(json.dumps({"ok": False,
-                           "abort": f"freeze_manifest.json 已存在（不可覆盖；变更须归档+受影响重审）: {out}"},
-                          ensure_ascii=False))
+        print(
+            json.dumps(
+                {"ok": False, "abort": f"freeze_manifest.json 已存在（不可覆盖；变更须归档+受影响重审）: {out}"},
+                ensure_ascii=False,
+            )
+        )
         return 2
     manifest = {
         "record_type": "M5-07 v2 freeze manifest（root 投影授权框架内候选封存；root 机械核验后作为首次"
-                        "正式 40 判据基线；非成绩非审批；不可自指；不绑 root 动态状态）",
+        "正式 40 判据基线；非成绩非审批；不可自指；不绑 root 动态状态）",
         "sealed_at_utc": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),
         "author_session": "session-4316ebee-7e21-4fd3-91b5-275620556914",
         "author_origin_job": "hub-24-mxalr9xv",
@@ -148,7 +151,7 @@ def main() -> int:
             "seam": "04 run_commerce_graph(fns=...) + 05 create_app(runner=...)（零已批源改动）",
             "new_sql_templates": "0 个（全部复用已批模板；授权可选模板未使用）",
             "live_evidence": "Temp/m5_07_projection_preflight/implementation_preflight.json",
-            "sql_verification": "evaluation/commerce/runner/projection_sql_verification.json（26/26 对独立锚）"
+            "sql_verification": "evaluation/commerce/runner/projection_sql_verification.json（26/26 对独立锚）",
         },
         "grader_v1_candidate_status": "root 未接受（superseded_candidates_layer 留史）；不可用于 formal",
         "frozen_inputs_consistency": {
@@ -156,10 +159,16 @@ def main() -> int:
             "api_binding_manifest_sha": sha_bytes(REPO / "evaluation/commerce/bindings/api_v1/manifest.json"),
         },
         "layers": {},
-        "not_binding": ["m5_status.json", "HANDOFF.md", "docs/implementation/M5_checklist.md",
-                         "leader_continuation/技术方案同步记录", "本阶段自身 review/completion/"
-                         "live-session/current pointer", "未来 release pointer/动态台账",
-                         "本 manifest 自身（无自指）", "execution_report（报告绑 freeze，反向不自指）"],
+        "not_binding": [
+            "m5_status.json",
+            "HANDOFF.md",
+            "docs/implementation/M5_checklist.md",
+            "leader_continuation/技术方案同步记录",
+            "本阶段自身 review/completion/live-session/current pointer",
+            "未来 release pointer/动态台账",
+            "本 manifest 自身（无自指）",
+            "execution_report（报告绑 freeze，反向不自指）",
+        ],
         "no_self_reference": "本 manifest 不含自身 hash",
         "validation_entry": "evaluation/commerce/grader_v2/validate_grader.py（exit 0=全过）",
     }
@@ -180,8 +189,12 @@ def main() -> int:
         return 1
     out.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     total = sum(len(v) for v in manifest["layers"].values())
-    print(json.dumps({"ok": True, "out": str(out), "files_sealed": total,
-                       "sealed_at": manifest["sealed_at_utc"]}, ensure_ascii=False))
+    print(
+        json.dumps(
+            {"ok": True, "out": str(out), "files_sealed": total, "sealed_at": manifest["sealed_at_utc"]},
+            ensure_ascii=False,
+        )
+    )
     return 0
 
 

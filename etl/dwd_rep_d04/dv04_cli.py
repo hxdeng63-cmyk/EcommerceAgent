@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """DV-04 可执行命令入口（新适配模块；不改已签源码）。
 
 命令：preflight / status / publish / recover / rollback / setup。
@@ -19,6 +18,7 @@
 production_mode_drill.py——真实 SQL 仅落在 DV-04 自有命名空间）；对真实生产对象的执行
 须 root 已审计划/执行许可，且本阶段任务明确不执行生产写入。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,9 +31,8 @@ for _p in (str(REPO / "etl"), str(REPO / "etl/dwd_rep_d04"), str(REPO / "service
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import release_ext as RX  # noqa: E402
 import d06_release as R6  # noqa: E402
-import dwd_rep_d04.dv04_binding as DB4  # noqa: E402
+import release_ext as RX  # noqa: E402
 
 VIEW_DB_DV04 = "commerce_dw_dv04_rehearsal"
 PROD_VIEW_DB = "commerce_dw"
@@ -116,9 +115,11 @@ def current_active_dv(ns: RX.Namespace) -> str | None:
 # preflight（只读）：目标/活动版本/计划 hash/文件范围 + 计划快照
 # ---------------------------------------------------------------------------
 
+
 def cmd_preflight(args) -> int:
     mode = getattr(args, "mode", "rehearsal")
     from dwd_rep_d04.verify_manifest_ext import verify_manifest_ext
+
     if mode == "production":
         # 生产只读预检：view_db=commerce_dw，state_dir=docs/implementation/D06，files_root=REPO；不写任何生产对象
         ns, view_db = _ns_for_mode(args)
@@ -135,7 +136,9 @@ def cmd_preflight(args) -> int:
         target_db, dv_ext = v.db, v.dv_ext
         if target_db == "commerce_dw" or target_db == view_db:
             raise GuardError(f"目标库 {target_db} 非法（主库/视图库不可作为发布目标）")
-        old_defs = adapter.fetch_view_defs(cur, views=[x for x in RX.VIEWS_ALL if x != "ads_v_category_monthly_d07"], db=view_db)
+        old_defs = adapter.fetch_view_defs(
+            cur, views=[x for x in RX.VIEWS_ALL if x != "ads_v_category_monthly_d07"], db=view_db
+        )
         try:
             old_defs.update(adapter.fetch_view_defs(cur, views=["ads_v_category_monthly_d07"], db=view_db))
         except R6.ReleaseError:
@@ -144,16 +147,22 @@ def cmd_preflight(args) -> int:
         m4_kb = RX.m4_kb_binding_summary(dv_ext, target_db)
         plan_hash = RX.deterministic_plan_hash(target_db, dv_ext, plan, m4_kb)
         active_dv = RX.current_active_dv(ns)
-        out = {"status": "preflight_ok", "mode": mode, "view_db": view_db,
-               "target_db": target_db, "dv_ext": dv_ext,
-               "expected_active": active_dv,
-               "manifest_sha256": RX._sha_file(Path(args.manifest)),
-               "ddl_plan_sha256": v.manifest.get("ddl_plan_sha256"),
-               "plan_hash": plan_hash,
-               "views": {k: {"class": p["class"], "sha256": p["sha256"]} for k, p in plan.items()},
-               "m4_kb_binding": m4_kb,
-               "state_dir": str(state_dir), "files_root": str(ns.files_root),
-               "writes": "none"}
+        out = {
+            "status": "preflight_ok",
+            "mode": mode,
+            "view_db": view_db,
+            "target_db": target_db,
+            "dv_ext": dv_ext,
+            "expected_active": active_dv,
+            "manifest_sha256": RX._sha_file(Path(args.manifest)),
+            "ddl_plan_sha256": v.manifest.get("ddl_plan_sha256"),
+            "plan_hash": plan_hash,
+            "views": {k: {"class": p["class"], "sha256": p["sha256"]} for k, p in plan.items()},
+            "m4_kb_binding": m4_kb,
+            "state_dir": str(state_dir),
+            "files_root": str(ns.files_root),
+            "writes": "none",
+        }
         print(json.dumps(out, ensure_ascii=False, indent=1))
         return EX_OK
     finally:
@@ -164,6 +173,7 @@ def cmd_preflight(args) -> int:
 # ---------------------------------------------------------------------------
 # publish / recover / rollback（写；需 --execute；身份校验下沉 RX 写边界）
 # ---------------------------------------------------------------------------
+
 
 def _require_execute(args, cmd: str) -> None:
     if not getattr(args, "execute", False):
@@ -179,9 +189,13 @@ def cmd_publish(args) -> int:
         raise GuardError("publish 必须提供 --expected-active（预期当前 active data_version）")
     if not getattr(args, "expected_plan_hash", None):
         raise GuardError("publish 必须提供 --expected-plan-hash（由 preflight 产出的确定性计划 hash）")
-    result = RX.cmd_publish(ns, args.manifest, fail_after=args.fail_after,
-                            expected_active=args.expected_active,
-                            expected_plan_hash=args.expected_plan_hash)
+    result = RX.cmd_publish(
+        ns,
+        args.manifest,
+        fail_after=args.fail_after,
+        expected_active=args.expected_active,
+        expected_plan_hash=args.expected_plan_hash,
+    )
     print(json.dumps(result, ensure_ascii=False, default=str, indent=1))
     return EX_OK
 
@@ -193,9 +207,12 @@ def cmd_recover(args) -> int:
         raise GuardError("recover 必须提供 --expected-epoch（status 读取的当前 journal epoch——防过期/错位恢复）")
     if not getattr(args, "expected_target", None):
         raise GuardError("recover 必须提供 --expected-target（journal 记录的目标物理库——防错 namespace 恢复）")
-    result = RX.cmd_recover(ns, retry_failed=args.retry_failed,
-                            expected_epoch=int(args.expected_epoch),
-                            expected_target=args.expected_target)
+    result = RX.cmd_recover(
+        ns,
+        retry_failed=args.retry_failed,
+        expected_epoch=int(args.expected_epoch),
+        expected_target=args.expected_target,
+    )
     print(json.dumps(result, ensure_ascii=False, default=str, indent=1))
     return EX_OK
 
@@ -207,8 +224,7 @@ def cmd_rollback(args) -> int:
         raise GuardError("rollback 必须提供 --expected-epoch（status 读取的当前 journal epoch——防过期 ABA 回退）")
     if not getattr(args, "expected_target", None):
         raise GuardError("rollback 必须提供 --expected-target（journal 记录的目标物理库——防错 namespace 回退）")
-    result = RX.cmd_rollback(ns, expected_epoch=int(args.expected_epoch),
-                             expected_target=args.expected_target)
+    result = RX.cmd_rollback(ns, expected_epoch=int(args.expected_epoch), expected_target=args.expected_target)
     print(json.dumps(result, ensure_ascii=False, default=str, indent=1))
     return EX_OK
 
@@ -218,18 +234,22 @@ def cmd_status(args) -> int:
     gate = RX.gate_read(ns)
     pointer = RX.read_json(ns.pointer_path())
     journal = RX.read_json(ns.journal_path())
-    st = {"mode": getattr(args, "mode", "rehearsal"),
-          "gate": (gate or {}).get("gate_state"),
-          "gate_reason": (gate or {}).get("reason"),
-          "journal_state": (journal or {}).get("state"),
-          "journal_epoch": (journal or {}).get("epoch"),
-          "journal_target": (journal or {}).get("target"),
-          "journal_mode": (journal or {}).get("mode"),
-          "pointer_physical_db": (pointer or {}).get("physical_db"),
-          "pointer_data_version": ((pointer or {}).get("active_data_version") or "")[:16] or None,
-          "m4_kb_binding": (journal or {}).get("m4_kb_binding"),
-          "steps_done": [s.get("step") for s in (journal or {}).get("steps_done", [])],
-          "state_dir": str(ns.state_dir), "view_db": view_db, "writes": "none"}
+    st = {
+        "mode": getattr(args, "mode", "rehearsal"),
+        "gate": (gate or {}).get("gate_state"),
+        "gate_reason": (gate or {}).get("reason"),
+        "journal_state": (journal or {}).get("state"),
+        "journal_epoch": (journal or {}).get("epoch"),
+        "journal_target": (journal or {}).get("target"),
+        "journal_mode": (journal or {}).get("mode"),
+        "pointer_physical_db": (pointer or {}).get("physical_db"),
+        "pointer_data_version": ((pointer or {}).get("active_data_version") or "")[:16] or None,
+        "m4_kb_binding": (journal or {}).get("m4_kb_binding"),
+        "steps_done": [s.get("step") for s in (journal or {}).get("steps_done", [])],
+        "state_dir": str(ns.state_dir),
+        "view_db": view_db,
+        "writes": "none",
+    }
     print(json.dumps(st, ensure_ascii=False, indent=1))
     return EX_OK
 
@@ -238,7 +258,9 @@ def cmd_status(args) -> int:
 # setup（写；需 --execute）：建 commerce_dw_dv04_rehearsal + 9 视图（指向旧 active）
 # ---------------------------------------------------------------------------
 
-SETUP_VIEWS = list(RX.VIEWS_REWRITE_DIRECT) + list(RX.VIEWS_REWRITE_M4) + list(RX.VIEWS_FOLLOW) + list(RX.VIEWS_REGENERATE_D07)
+SETUP_VIEWS = (
+    list(RX.VIEWS_REWRITE_DIRECT) + list(RX.VIEWS_REWRITE_M4) + list(RX.VIEWS_FOLLOW) + list(RX.VIEWS_REGENERATE_D07)
+)
 
 
 def cmd_setup(args) -> int:
@@ -274,8 +296,13 @@ def cmd_setup(args) -> int:
             created.append(v)
         # 所有权标记
         state_dir.mkdir(parents=True, exist_ok=True)
-        own = {"db": view_db, "stage": "DV-04", "created_at": _now(),
-               "created_views": {v: None for v in SETUP_VIEWS}, "note": "本阶段所有权标记；仅 DV-04 可写"}
+        own = {
+            "db": view_db,
+            "stage": "DV-04",
+            "created_at": _now(),
+            "created_views": {v: None for v in SETUP_VIEWS},
+            "note": "本阶段所有权标记；仅 DV-04 可写",
+        }
         RX.R6.atomic_write_json(state_dir / "OWNERSHIP.json", own)
         print(json.dumps({"status": "setup_ok", "db": view_db, "created": created}, ensure_ascii=False, indent=1))
         return EX_OK
@@ -287,6 +314,7 @@ def cmd_setup(args) -> int:
 # main
 # ---------------------------------------------------------------------------
 
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="dv04_cli", description="DV-04 发布/回退 CLI（默认只读预检，写入需 --execute）")
     sub = ap.add_subparsers(dest="cmd", required=True, metavar="{preflight,status,publish,recover,rollback,setup}")
@@ -295,16 +323,26 @@ def main(argv=None) -> int:
     p_pre.add_argument("--manifest", required=True)
     p_pre.add_argument("--state-dir", default=None)
     p_pre.add_argument("--view-db", default=None)
-    p_pre.add_argument("--mode", default="rehearsal", choices=["rehearsal", "production"],
-                       help="rehearsal=演练命名空间；production=生产只读预检（不写生产）")
+    p_pre.add_argument(
+        "--mode",
+        default="rehearsal",
+        choices=["rehearsal", "production"],
+        help="rehearsal=演练命名空间；production=生产只读预检（不写生产）",
+    )
 
     p_st = sub.add_parser("status", help="只读状态（rehearsal/production）")
     p_st.add_argument("--state-dir", default=None)
     p_st.add_argument("--view-db", default=None)
-    p_st.add_argument("--mode", default="rehearsal", choices=["rehearsal", "production"],
-                      help="production=读 docs/implementation/D06 生产状态（只读）")
+    p_st.add_argument(
+        "--mode",
+        default="rehearsal",
+        choices=["rehearsal", "production"],
+        help="production=读 docs/implementation/D06 生产状态（只读）",
+    )
 
-    p_pub = sub.add_parser("publish", help="发布（需 --execute + --expected-active + --expected-plan-hash；校验绑定写边界）")
+    p_pub = sub.add_parser(
+        "publish", help="发布（需 --execute + --expected-active + --expected-plan-hash；校验绑定写边界）"
+    )
     p_pub.add_argument("--manifest", required=True)
     p_pub.add_argument("--state-dir", default=None)
     p_pub.add_argument("--view-db", default=None)
@@ -356,8 +394,7 @@ def main(argv=None) -> int:
         print(json.dumps({"status": "guard_refused", "error": str(e)}, ensure_ascii=False))
         return EX_REFUSED
     except RX.ReleaseExtError as e:
-        print(json.dumps({"status": "fail_closed", "error": str(e), "note": "需 recover 收敛"},
-                         ensure_ascii=False))
+        print(json.dumps({"status": "fail_closed", "error": str(e), "note": "需 recover 收敛"}, ensure_ascii=False))
         return EX_FAILED
     except SystemExit as e:
         print(json.dumps({"status": "refused", "error": str(e)}, ensure_ascii=False))

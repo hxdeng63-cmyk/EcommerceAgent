@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """round3 v3 端到端预检（所有权：evaluation/commerce/runner_v3/preflight_round3_v3.py，新文件）。
 
 授权：M5-07_repair_round3_authorization.json（stop_boundary：最多 2 个 generic 真实模型
@@ -13,6 +12,7 @@
   owned 端口 8772；每问至多 1 次 POST（created 断言；不盲重试）；结束停自有 serve。
 若形状继续失败：保留 trace 诊断（不增预算/不换 provider/不静默 retry），回合结束交 root。
 """
+
 from __future__ import annotations
 
 import json
@@ -27,14 +27,25 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 PORT = 8772
 PREFLIGHTS = [
-    {"pid": "P1-unsupported-envelope",
-      "q": "店铺的营销活动ROI是多少？",
-      "expect": {"plan_status": "unsupported", "intent": "unsupported",
-                  "chain_non_null": True, "rejected_reason_present": True}},
-    {"pid": "P2-legal-monthly",
-      "q": "比较2018年5月与6月的商品金额",
-      "expect": {"plan_status": "ready", "intent": "month_pair_compare",
-                  "forbidden_params": ["compare", "needs_reviews", "metrics_logistics"]}},
+    {
+        "pid": "P1-unsupported-envelope",
+        "q": "店铺的营销活动ROI是多少？",
+        "expect": {
+            "plan_status": "unsupported",
+            "intent": "unsupported",
+            "chain_non_null": True,
+            "rejected_reason_present": True,
+        },
+    },
+    {
+        "pid": "P2-legal-monthly",
+        "q": "比较2018年5月与6月的商品金额",
+        "expect": {
+            "plan_status": "ready",
+            "intent": "month_pair_compare",
+            "forbidden_params": ["compare", "needs_reviews", "metrics_logistics"],
+        },
+    },
 ]
 
 
@@ -52,17 +63,38 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     log = open(run_dir / "serve.log", "ab")
     import os
+
     env = dict(os.environ)
     env["PYTHONUTF8"] = "1"
     proc = subprocess.Popen(
-        [sys.executable, "-X", "utf8", str(REPO / "scripts/smoke/commerce_api_serve_cohort_v3.py"),
-         "--host", "127.0.0.1", "--port", str(PORT),
-         "--data-dir", str(data_dir), "--output-dir", str(out_dir), "--max-workers", "1"],
-        cwd=str(REPO), env=env, stdout=log, stderr=subprocess.STDOUT)
+        [
+            sys.executable,
+            "-X",
+            "utf8",
+            str(REPO / "scripts/smoke/commerce_api_serve_cohort_v3.py"),
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(PORT),
+            "--data-dir",
+            str(data_dir),
+            "--output-dir",
+            str(out_dir),
+            "--max-workers",
+            "1",
+        ],
+        cwd=str(REPO),
+        env=env,
+        stdout=log,
+        stderr=subprocess.STDOUT,
+    )
     base = f"http://127.0.0.1:{PORT}"
-    result = {"record_type": "round3 v3 端到端预检（≤2 generic 真实模型；非正式成绩）",
-                "started_at_utc": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),
-                "run_dir": str(run_dir), "preflights": []}
+    result = {
+        "record_type": "round3 v3 端到端预检（≤2 generic 真实模型；非正式成绩）",
+        "started_at_utc": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),
+        "run_dir": str(run_dir),
+        "preflights": [],
+    }
     ok_all = True
     try:
         deadline = time.monotonic() + 90
@@ -80,16 +112,17 @@ def main() -> int:
 
         def req(method: str, path: str, body=None):
             data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
-            r = urllib.request.Request(base + path, data=data, method=method,
-                                        headers={"Content-Type": "application/json"} if data else {})
+            r = urllib.request.Request(
+                base + path, data=data, method=method, headers={"Content-Type": "application/json"} if data else {}
+            )
             with urllib.request.urlopen(r, timeout=30) as resp:
                 return resp.status, json.loads(resp.read().decode("utf-8"))
 
         for pf in PREFLIGHTS:
-            st, body = req("POST", "/api/commerce/tasks",
-                            {"question": pf["q"], "client_request_id": f"PRE-R3-{pf['pid']}-{stamp}"})
-            entry = {"pid": pf["pid"], "question": pf["q"], "http_status": st,
-                      "post_outcome": body.get("outcome")}
+            st, body = req(
+                "POST", "/api/commerce/tasks", {"question": pf["q"], "client_request_id": f"PRE-R3-{pf['pid']}-{stamp}"}
+            )
+            entry = {"pid": pf["pid"], "question": pf["q"], "http_status": st, "post_outcome": body.get("outcome")}
             if st != 202 or body.get("outcome") != "created":
                 entry["ok"] = False
                 entry["error"] = f"outcome={body.get('outcome')}（不盲重试）"
@@ -102,15 +135,15 @@ def main() -> int:
             while time.monotonic() - t0 < 900:
                 _, tb = req("GET", f"/api/commerce/tasks/{tid}")
                 task = tb.get("task") or {}
-                if task.get("state") in ("succeeded", "failed", "cancelled",
-                                          "awaiting_clarification", "interrupted"):
+                if task.get("state") in ("succeeded", "failed", "cancelled", "awaiting_clarification", "interrupted"):
                     break
                 time.sleep(2.0)
             entry["task_state"] = task.get("state")
             # plan.json 读取（终态任务产物面）
             try:
                 with urllib.request.urlopen(
-                        base + f"/api/commerce/tasks/{tid}/artifacts/plan.json", timeout=15) as resp:
+                    base + f"/api/commerce/tasks/{tid}/artifacts/plan.json", timeout=15
+                ) as resp:
                     plan = json.loads(resp.read().decode("utf-8"))
             except Exception as e:  # noqa: BLE001
                 plan = None
@@ -122,8 +155,7 @@ def main() -> int:
                 if "intent" in exp:
                     checks["intent"] = plan.get("intent") == exp["intent"]
                 if exp.get("chain_non_null"):
-                    checks["chain_non_null"] = plan.get("chain") in ("monthly_ops",
-                                                                      "logistics_bad_review")
+                    checks["chain_non_null"] = plan.get("chain") in ("monthly_ops", "logistics_bad_review")
                 if exp.get("rejected_reason_present"):
                     checks["rejected_reason_present"] = bool(plan.get("rejected_reason"))
                 params = plan.get("params") or {}
@@ -131,20 +163,36 @@ def main() -> int:
                     checks[f"no_{bad_field}"] = not params.get(bad_field)
             else:
                 checks["plan_artifact"] = False
-            entry["observed"] = {"status": (plan or {}).get("status"),
-                                  "chain": (plan or {}).get("chain"),
-                                  "intent": (plan or {}).get("intent"),
-                                  "rejected_reason": (plan or {}).get("rejected_reason"),
-                                  "params": {k: v for k, v in ((plan or {}).get("params") or {}).items()
-                                              if k in ("d07_question_key", "months", "compare",
-                                                        "needs_reviews", "metrics_monthly",
-                                                        "metrics_logistics")}}
+            entry["observed"] = {
+                "status": (plan or {}).get("status"),
+                "chain": (plan or {}).get("chain"),
+                "intent": (plan or {}).get("intent"),
+                "rejected_reason": (plan or {}).get("rejected_reason"),
+                "params": {
+                    k: v
+                    for k, v in ((plan or {}).get("params") or {}).items()
+                    if k
+                    in (
+                        "d07_question_key",
+                        "months",
+                        "compare",
+                        "needs_reviews",
+                        "metrics_monthly",
+                        "metrics_logistics",
+                    )
+                },
+            }
             entry["checks"] = checks
             entry["ok"] = all(checks.values()) if checks else False
             ok_all = ok_all and entry["ok"]
             result["preflights"].append(entry)
-            print(json.dumps({"pid": pf["pid"], "task_state": entry.get("task_state"),
-                               "ok": entry["ok"], "checks": checks}, ensure_ascii=False), flush=True)
+            print(
+                json.dumps(
+                    {"pid": pf["pid"], "task_state": entry.get("task_state"), "ok": entry["ok"], "checks": checks},
+                    ensure_ascii=False,
+                ),
+                flush=True,
+            )
         result["verdict_pass"] = ok_all
     except Exception as e:  # noqa: BLE001
         result["error"] = {"type": type(e).__name__, "detail": str(e)[:300]}
@@ -158,9 +206,9 @@ def main() -> int:
         log.close()
         result["ended_at_utc"] = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime())
         (run_dir / "preflight_result.json").write_text(
-            json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(json.dumps({"ok": result.get("verdict_pass"), "run_dir": str(run_dir)},
-                      ensure_ascii=False))
+            json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+    print(json.dumps({"ok": result.get("verdict_pass"), "run_dir": str(run_dir)}, ensure_ascii=False))
     return 0 if result.get("verdict_pass") else 1
 
 

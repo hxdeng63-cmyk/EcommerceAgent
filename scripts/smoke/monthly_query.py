@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """D07 受控月度经营问答 CLI（真实 Doris 执行链）。
 
 用法（解释器=项目 venv）：
@@ -10,6 +9,7 @@
 
 退出码：0 成功；2 拒绝（guard/治理/参数）；4 驱动失败；5 版本漂移（结果已丢弃）。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -34,17 +34,31 @@ def run_question(key: str, out: Path | None, analyzer: MonthlyAnalyzer) -> int:
     res = analyzer.answer(key)
     md = analyzer.render_markdown(res)
     record = {
-        "question_key": key, "question": res.question, "intent": res.intent,
-        "params": res.params, "executions": res.executions, "metrics_used": res.metrics_used,
-        "versions": res.versions, "registry_used": res.registry_used,
-        "exclusions": res.exclusions, "model_invoked": res.model_invoked,
-        "call_chain": res.call_chain, "generated_at": _now(),
+        "question_key": key,
+        "question": res.question,
+        "intent": res.intent,
+        "params": res.params,
+        "executions": res.executions,
+        "metrics_used": res.metrics_used,
+        "versions": res.versions,
+        "registry_used": res.registry_used,
+        "exclusions": res.exclusions,
+        "model_invoked": res.model_invoked,
+        "call_chain": res.call_chain,
+        "generated_at": _now(),
     }
-    print(json.dumps({"question_key": key, "status": "ok",
-                      "sqls": len(res.executions),
-                      "data_version": res.versions.get("before", {}).get("active_data_version"),
-                      "rows_total": sum(len(e["rows"]) for e in res.executions)},
-                     ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                "question_key": key,
+                "status": "ok",
+                "sqls": len(res.executions),
+                "data_version": res.versions.get("before", {}).get("active_data_version"),
+                "rows_total": sum(len(e["rows"]) for e in res.executions),
+            },
+            ensure_ascii=False,
+        )
+    )
     if out is not None:
         _write(out, md)
         _write(out.with_suffix(".json"), json.dumps(record, ensure_ascii=False, indent=1, default=str))
@@ -58,27 +72,28 @@ def run_all(out_dir: Path | None, analyzer: MonthlyAnalyzer) -> int:
         try:
             rc |= run_question(key, out, analyzer)
         except (ClientRefused, VersionDrift) as e:
-            print(json.dumps({"question_key": key, "status": "refused", "error": str(e)},
-                             ensure_ascii=False))
+            print(json.dumps({"question_key": key, "status": "refused", "error": str(e)}, ensure_ascii=False))
             rc |= 2
     return rc
 
 
 def _now() -> str:
     from datetime import datetime
+
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
 def run_nl_eval(out: Path | None) -> int:
     """自然语言意图理解测试（分列）：LLM 从受控问题文本选择 intent；模板执行不参与。"""
     from monthly_analysis import QUESTION_CATALOG
+
     cat = {k: v["intent"] for k, v in QUESTION_CATALOG.items()}
     questions = {k: v["question"] for k, v in QUESTION_CATALOG.items()}
     valid_intents = sorted(set(cat.values()))
-    prompt = ("你是意图分类器。对每个用户问题从候选意图中选择唯一 intent，只输出 JSON："
-              "{\"answers\": {\"key\": \"intent\"}}。候选 intent：%s。问题映射表：%s"
-              % (json.dumps(valid_intents, ensure_ascii=False),
-                 json.dumps(questions, ensure_ascii=False)))
+    prompt = (
+        "你是意图分类器。对每个用户问题从候选意图中选择唯一 intent，只输出 JSON："
+        f'{{"answers": {{"key": "intent"}}}}。候选 intent：{json.dumps(valid_intents, ensure_ascii=False)}。问题映射表：{json.dumps(questions, ensure_ascii=False)}'
+    )
     cfg = {}
     for envf in (REPO / "deploy/doris/.env.local", REPO / ".env"):
         if envf.exists():
@@ -89,25 +104,36 @@ def run_nl_eval(out: Path | None) -> int:
     model_id = cfg.get("LLM_QWEN_MAX") or "unconfigured"
     base = cfg.get("OPENAI_BASE_URL")
     key = cfg.get("OPENAI_API_KEY")
-    record = {"record_type": "D07 NL intent understanding eval (separate from template goldens)",
-              "at": _now(), "model_configured": bool(key and base),
-              "model_ref": model_id, "calls": 0, "status": None,
-              "answers": {}, "accuracy": None, "mismatches": [],
-              "note": "该测试仅评估意图理解文本→intent，不生成 SQL，不并入受控金标门禁"}
+    record = {
+        "record_type": "D07 NL intent understanding eval (separate from template goldens)",
+        "at": _now(),
+        "model_configured": bool(key and base),
+        "model_ref": model_id,
+        "calls": 0,
+        "status": None,
+        "answers": {},
+        "accuracy": None,
+        "mismatches": [],
+        "note": "该测试仅评估意图理解文本→intent，不生成 SQL，不并入受控金标门禁",
+    }
     if not (key and base):
         record["status"] = "not_run"
         record["note"] += "；OPENAI_API_KEY/OPENAI_BASE_URL 未配置，如实记录 not_run"
     else:
         import urllib.request
-        body = json.dumps({
-            "model": model_id,
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0,
-        }).encode("utf-8")
+
+        body = json.dumps(
+            {
+                "model": model_id,
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0,
+            }
+        ).encode("utf-8")
         req = urllib.request.Request(
-            base.rstrip("/") + "/chat/completions", data=body,
-            headers={"Content-Type": "application/json",
-                     "Authorization": "Bearer " + key})
+            base.rstrip("/") + "/chat/completions",
+            data=body,
+            headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
+        )
         t0 = time.monotonic()
         try:
             with urllib.request.urlopen(req, timeout=60) as resp:
@@ -116,7 +142,7 @@ def run_nl_eval(out: Path | None) -> int:
             content = payload["choices"][0]["message"]["content"]
             m = content.find("{")
             j = content.rfind("}")
-            answers = json.loads(content[m:j + 1]).get("answers", {})
+            answers = json.loads(content[m : j + 1]).get("answers", {})
             record["answers"] = answers
             mismatches = []
             for k, want in cat.items():
@@ -132,8 +158,11 @@ def run_nl_eval(out: Path | None) -> int:
             record["error"] = f"{type(e).__name__}; raw suppressed"
     if out is not None:
         _write(out, json.dumps(record, ensure_ascii=False, indent=1))
-    print(json.dumps({k: record[k] for k in ("status", "model_configured", "calls",
-                                             "accuracy", "model_ref")}, ensure_ascii=False))
+    print(
+        json.dumps(
+            {k: record[k] for k in ("status", "model_configured", "calls", "accuracy", "model_ref")}, ensure_ascii=False
+        )
+    )
     return 0 if record["status"] in ("ok", "not_run") else 4
 
 
@@ -162,12 +191,10 @@ def main(argv=None) -> int:
             return run_question(a.question, out, analyzer)
         return run_all(out_dir, analyzer)
     except ClientRefused as e:
-        print(json.dumps({"status": "refused", "code": e.code, "detail": e.detail},
-                         ensure_ascii=False))
+        print(json.dumps({"status": "refused", "code": e.code, "detail": e.detail}, ensure_ascii=False))
         return 2
     except VersionDrift as e:
-        print(json.dumps({"status": "version_drift_results_discarded", "detail": str(e)},
-                         ensure_ascii=False))
+        print(json.dumps({"status": "version_drift_results_discarded", "detail": str(e)}, ensure_ascii=False))
         return 5
 
 

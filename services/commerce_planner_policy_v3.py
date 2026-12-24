@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """commerce 通用规划策略 v3（M5-07 round3 修复；所有权：services/commerce_planner_policy_v3.py，新文件）。
 
 授权：docs/implementation/runtime/M5-07_repair_round3_authorization.json
@@ -15,6 +14,7 @@
 - build_v3_planner(...)：经既有公开接缝 CommercePlanner(prompt_path=v3) 建立真实规划器；
   provider/model/HTTP 预算/读超时全部旧默认（CommerceModel 不变）；不改 base planner/schema/gate。
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -35,10 +35,14 @@ PROMPT_V3_PATH = REPO / "prompt/commerce/planner_system_v3.md"
 PROMPT_V3_REL = "prompt/commerce/planner_system_v3.md"
 TABLE_BEGIN = "<!-- METRIC_REGISTRY_TABLE_V2 BEGIN -->"
 TABLE_END = "<!-- METRIC_REGISTRY_TABLE_V2 END -->"
-_LINE_RE = __import__("re").compile(
-    r"^- intent=([a-z_]+): (?:允许= ?(.+)|必须省略 metrics_monthly)$")
-LOGISTICS_CORE_METRICS = ("bad_review_rate_m16_d04", "rated_orders", "unrated_orders",
-                           "late_orders_full", "on_time_orders_full")
+_LINE_RE = __import__("re").compile(r"^- intent=([a-z_]+): (?:允许= ?(.+)|必须省略 metrics_monthly)$")
+LOGISTICS_CORE_METRICS = (
+    "bad_review_rate_m16_d04",
+    "rated_orders",
+    "unrated_orders",
+    "late_orders_full",
+    "on_time_orders_full",
+)
 SENTINEL_INTENTS = ("unsupported", "clarify")
 SHA = hashlib.sha256
 
@@ -61,8 +65,7 @@ def parse_prompt_metric_table(text: str) -> dict[str, list[str]]:
     try:
         block = text.split(TABLE_BEGIN, 1)[1].split(TABLE_END, 1)[0]
     except IndexError:
-        raise CommerceRefused("PROMPT_TABLE_MISSING",
-                               "prompt v3 内嵌 per-intent 表标记缺失") from None
+        raise CommerceRefused("PROMPT_TABLE_MISSING", "prompt v3 内嵌 per-intent 表标记缺失") from None
     table: dict[str, list[str]] = {}
     seen: set[str] = set()
     for raw in block.strip().splitlines():
@@ -71,8 +74,7 @@ def parse_prompt_metric_table(text: str) -> dict[str, list[str]]:
             continue
         m = _LINE_RE.match(line)
         if not m:
-            raise CommerceRefused("PROMPT_TABLE_MALFORMED",
-                                   f"无法解析内嵌表行: {line[:80]}")
+            raise CommerceRefused("PROMPT_TABLE_MALFORMED", f"无法解析内嵌表行: {line[:80]}")
         intent, aliases = m.group(1), m.group(2)
         if intent in seen:
             raise CommerceRefused("PROMPT_TABLE_DUP", f"intent 重复行: {intent}")
@@ -97,24 +99,26 @@ def verify_prompt_registry_consistency() -> dict:
         problems.append(f"intent 集不一致: prompt={sorted(embedded)} registry={sorted(actual)}")
     for intent in sorted(set(embedded) & set(actual)):
         if set(embedded[intent]) != set(actual[intent]):
-            problems.append(f"{intent}: prompt={sorted(embedded[intent])} "
-                             f"registry={sorted(actual[intent])}")
+            problems.append(f"{intent}: prompt={sorted(embedded[intent])} registry={sorted(actual[intent])}")
     if problems:
-        raise CommerceRefused("PROMPT_REGISTRY_MISMATCH",
-                               "内嵌 per-intent 表与实际注册映射不一致（fail-closed）："
-                               + "；".join(problems)[:400])
-    return {"ok": True, "prompt_rel": PROMPT_V3_REL,
-             "prompt_sha256": _sha_file(PROMPT_V3_PATH),
-             "embedded_table": {k: list(v) for k, v in sorted(embedded.items())},
-             "actual_table": {k: list(v) for k, v in sorted(actual.items())}}
+        raise CommerceRefused(
+            "PROMPT_REGISTRY_MISMATCH",
+            "内嵌 per-intent 表与实际注册映射不一致（fail-closed）：" + "；".join(problems)[:400],
+        )
+    return {
+        "ok": True,
+        "prompt_rel": PROMPT_V3_REL,
+        "prompt_sha256": _sha_file(PROMPT_V3_PATH),
+        "embedded_table": {k: list(v) for k, v in sorted(embedded.items())},
+        "actual_table": {k: list(v) for k, v in sorted(actual.items())},
+    }
 
 
 def verify_logistics_core_metrics() -> dict:
     wl = set(cc.METRICS_LOGISTICS)
     unknown = sorted(set(LOGISTICS_CORE_METRICS) - wl)
     if unknown:
-        raise CommerceRefused("POLICY_CORE_METRICS_INVALID",
-                               f"核心统计集含白名单外名字: {unknown}")
+        raise CommerceRefused("POLICY_CORE_METRICS_INVALID", f"核心统计集含白名单外名字: {unknown}")
     return {"ok": True, "core_metrics": list(LOGISTICS_CORE_METRICS), "whitelist": sorted(wl)}
 
 
@@ -124,18 +128,18 @@ def verify_sentinel_shape_rules(text: str) -> dict:
     这是文本面核验（真实形状语义由 21/21 离线机械检查与 gate 保证）；检查四条关键规则
     的稳定标记片段在 prompt 中在场。"""
     required_markers = (
-        'intent` 必须填哨兵 `"unsupported"`',           # BF-04 哨兵规则
-        '禁止编造上下文之外的任何 intent 名',           # BF-04 禁自拟 intent
-        '仅允许出现在 logistics_bad_review 链',          # BF-05 compare/needs_reviews 反约束
-        "禁止 null、禁止省略、禁止任何其它字符串",       # chain 非 null Literal
+        'intent` 必须填哨兵 `"unsupported"`',  # BF-04 哨兵规则
+        "禁止编造上下文之外的任何 intent 名",  # BF-04 禁自拟 intent
+        "仅允许出现在 logistics_bad_review 链",  # BF-05 compare/needs_reviews 反约束
+        "禁止 null、禁止省略、禁止任何其它字符串",  # chain 非 null Literal
         "`d07_question_key` 与 `months` **互斥二选一**",  # key/months 互斥
     )
     missing = [m for m in required_markers if m not in text]
     if missing:
-        raise CommerceRefused("PROMPT_SENTINEL_RULES_MISSING",
-                               "prompt v3 关键规则片段缺失（fail-closed）: " + "；".join(missing)[:300])
-    return {"ok": True, "markers_checked": len(required_markers),
-             "sentinel_intents": list(SENTINEL_INTENTS)}
+        raise CommerceRefused(
+            "PROMPT_SENTINEL_RULES_MISSING", "prompt v3 关键规则片段缺失（fail-closed）: " + "；".join(missing)[:300]
+        )
+    return {"ok": True, "markers_checked": len(required_markers), "sentinel_intents": list(SENTINEL_INTENTS)}
 
 
 def policy_metadata() -> dict:
@@ -143,22 +147,29 @@ def policy_metadata() -> dict:
     core = verify_logistics_core_metrics()
     text = PROMPT_V3_PATH.read_text(encoding="utf-8")
     sent = verify_sentinel_shape_rules(text)
-    return {"policy_id": POLICY_ID, "prompt_registry_check": reg,
-             "logistics_core_check": core, "sentinel_shape_check": sent,
-             "default_compare_groups": {"group_a": {"logistics": "late"},
-                                          "group_b": {"logistics": "on_time"}}}
+    return {
+        "policy_id": POLICY_ID,
+        "prompt_registry_check": reg,
+        "logistics_core_check": core,
+        "sentinel_shape_check": sent,
+        "default_compare_groups": {"group_a": {"logistics": "late"}, "group_b": {"logistics": "on_time"}},
+    }
 
 
 def build_v3_planner(*, model=None, knowledge=None):
     """经既有公开接缝建立 v3 真实规划器（旧 planner.py/旧 prompt/旧 gate 零改动）。"""
     meta = policy_metadata()
     from agent.commerce.planner import CommercePlanner
+
     planner = CommercePlanner(model=model, knowledge=knowledge, prompt_path=PROMPT_V3_PATH)
     planner.policy_v3 = meta
     return planner
 
 
 def source_fingerprint() -> dict:
-    return {"policy_id": POLICY_ID, "module": "services/commerce_planner_policy_v3.py",
-             "sha256": _sha_file(Path(__file__)),
-             "prompt_v3_sha256": _sha_file(PROMPT_V3_PATH)}
+    return {
+        "policy_id": POLICY_ID,
+        "module": "services/commerce_planner_policy_v3.py",
+        "sha256": _sha_file(Path(__file__)),
+        "prompt_v3_sha256": _sha_file(PROMPT_V3_PATH),
+    }

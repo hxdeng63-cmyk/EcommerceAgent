@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M5-05 API 真实 HTTP 集成测试（uvicorn 127.0.0.1 随机空闲端口真网络栈；注入 fake runner）：
 
 - 同 body 并发幂等（并发 POST 恰一 created）；同 crid 异 body 409；无效输入 4xx；
@@ -7,6 +6,7 @@
 - 静态目录挂载；health。
 真实业务链（真实模型→知识→Graph→Doris/RAG→报告）由 smoke/真实运行另证（不以 fake 冒充）。
 """
+
 from __future__ import annotations
 
 import json
@@ -15,7 +15,6 @@ import tempfile
 import threading
 import time
 import unittest
-import urllib.parse
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -23,38 +22,52 @@ for p in (str(REPO), str(REPO / "services")):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-import faulthandler  # noqa: E402
 import httpx  # noqa: E402
-import os  # noqa: E402
 import uvicorn  # noqa: E402
 
 from api.commerce_app import create_app  # noqa: E402
+
+
 def _ev04(task_id, etype, *, node="planner", chain=None):
-    ev = {"contract": "commerce_m5/task_event@1",
-           "event_id": "ce_" + f"{abs(hash(etype + task_id)) % 16**16:016x}",
-           "task_id": task_id, "ts_utc": "2026-12-05T10:00:00+00:00",
-           "node": node, "type": etype, "payload_summary": {}}
+    ev = {
+        "contract": "commerce_m5/task_event@1",
+        "event_id": "ce_" + f"{abs(hash(etype + task_id)) % 16**16:016x}",
+        "task_id": task_id,
+        "ts_utc": "2026-12-05T10:00:00+00:00",
+        "node": node,
+        "type": etype,
+        "payload_summary": {},
+    }
     if chain:
         ev["payload_summary"]["chain"] = chain
     return ev
+
+
 def _fake_runner(question, task_id, **kw):
     p = Path(kw["out_dir"])
     p.mkdir(parents=True, exist_ok=True)
     kw["observer"](_ev04(task_id, "plan_planned", chain="monthly_ops"))
     (p / "report.json").write_text(json.dumps({"ok": True}), encoding="utf-8")
     (p / "report.md").write_text("# 报告", encoding="utf-8")
-    return {"status": "complete_verified", "decision": {"status": "complete_verified"},
-             "final_state": {"plan": {"chain": "monthly_ops",
-                                       "intent": "month_overview",
-                                       "params": {"a": "2018-06"}}}}
+    return {
+        "status": "complete_verified",
+        "decision": {"status": "complete_verified"},
+        "final_state": {"plan": {"chain": "monthly_ops", "intent": "month_overview", "params": {"a": "2018-06"}}},
+    }
+
+
 def _blocking_runner(question, task_id, **kw):
     # 阻塞不退出（模拟运行中进程死亡；daemon 线程随测试进程存在，不污染断言面）
     _blocking_runner.hold.wait(timeout=60)
+
+
 def _dispatch_runner(question, task_id, **kw):
     """restart 专用：done 问句走 fast runner；遗留问句走 blocking runner。"""
     if "重启完成可读" in question:
         return _fake_runner(question, task_id, **kw)
     return _blocking_runner(question, task_id, **kw)
+
+
 def _wait_workers_idle(app, timeout: float = 20.0) -> None:
     """等待全部 worker future 收尾（future 完成 ⇒ _run_task finally 已执行 ⇒
     checkpoint 连接已关闭）——worker 生命周期收尾的真实断言。"""
@@ -64,10 +77,13 @@ def _wait_workers_idle(app, timeout: float = 20.0) -> None:
             return
         time.sleep(0.1)
     raise AssertionError(f"worker 未在 {timeout}s 内收尾（{len(app.state.worker._futs)} 个仍在）")
+
+
 def _rmtree_retry(path, timeout: float = 12.0) -> None:
     """Windows 现象：新落盘 sqlite 文件会被 AV/索引器瞬持——futures 已收尾后仍偶发
     PermissionError；带退避重试删除（超时则明确失败，不静默吞）。"""
     import shutil
+
     end = time.time() + timeout
     while True:
         try:
@@ -77,15 +93,16 @@ def _rmtree_retry(path, timeout: float = 12.0) -> None:
             if time.time() >= end:
                 raise
             time.sleep(0.3)
+
+
 class _Server:
     """真实 uvicorn 服务（非 TestClient；真 TCP 栈）。"""
 
-    def __init__(self, data_dir: Path, output_root: Path, runner=_fake_runner,
-                 drain_timeout_s: float = 3.0):
-        self.app = create_app(data_dir=data_dir, output_root=output_root, runner=runner,
-                               max_workers=2, drain_timeout_s=drain_timeout_s)
-        self.config = uvicorn.Config(self.app, host="127.0.0.1", port=0,
-                                      log_level="error")
+    def __init__(self, data_dir: Path, output_root: Path, runner=_fake_runner, drain_timeout_s: float = 3.0):
+        self.app = create_app(
+            data_dir=data_dir, output_root=output_root, runner=runner, max_workers=2, drain_timeout_s=drain_timeout_s
+        )
+        self.config = uvicorn.Config(self.app, host="127.0.0.1", port=0, log_level="error")
         self.server = uvicorn.Server(self.config)
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 
@@ -108,15 +125,18 @@ class _Server:
     def client(self) -> httpx.Client:
         # trust_env=False：真实回环直连，不经系统代理（栈证据曾现 http_proxy 帧）
         return httpx.Client(base_url=self.base, timeout=20, trust_env=False)
+
+
 def _wait_terminal(c: httpx.Client, tid: str, timeout=15.0) -> dict:
     end = time.time() + timeout
     while time.time() < end:
         t = c.get(f"/api/commerce/tasks/{tid}").json()["task"]
-        if t["state"] in ("succeeded", "failed", "cancelled", "interrupted",
-                           "awaiting_clarification"):
+        if t["state"] in ("succeeded", "failed", "cancelled", "interrupted", "awaiting_clarification"):
             return t
         time.sleep(0.05)
     return c.get(f"/api/commerce/tasks/{tid}").json()["task"]
+
+
 class TestApiHttpBasics(unittest.TestCase):
     """共用一个服务实例（类级）跑基础面。"""
 
@@ -141,19 +161,18 @@ class TestApiHttpBasics(unittest.TestCase):
         self.assertEqual(s.status_code, 200)
 
     def test_02_create_get_flow(self):
-        r = self.c.post("/api/commerce/tasks",
-                         json={"question": "2018年6月经营概况", "client_request_id": "c-a"})
+        r = self.c.post("/api/commerce/tasks", json={"question": "2018年6月经营概况", "client_request_id": "c-a"})
         self.assertEqual(r.status_code, 202)
         self.assertEqual(r.json()["outcome"], "created")
         t = r.json()["task"]
-        self.assertIn(t["state"], ("queued", "running"))    # 202=已接受；worker 可能已拾起
-        self.assertIsNone(t["chain"])                       # 规划前不假称已识别链
+        self.assertIn(t["state"], ("queued", "running"))  # 202=已接受；worker 可能已拾起
+        self.assertIsNone(t["chain"])  # 规划前不假称已识别链
         tid = t["task_id"]
         g = self.c.get(f"/api/commerce/tasks/{tid}")
         self.assertEqual(g.status_code, 200)
         fin = _wait_terminal(self.c, tid)
         self.assertEqual(fin["state"], "succeeded")
-        self.assertEqual(fin["chain"], "monthly_ops")       # plan_ok 后冻结
+        self.assertEqual(fin["chain"], "monthly_ops")  # plan_ok 后冻结
         self.assertIsNotNone(fin["plan_fingerprint"])
         self.assertNotIn("private_thought", json.dumps(fin))
 
@@ -178,16 +197,29 @@ class TestApiHttpBasics(unittest.TestCase):
         seqs = [e["seq"] for e in ev_all["events"]]
         self.assertEqual(seqs, list(range(1, len(seqs) + 1)))
         mid = seqs[len(seqs) // 2]
-        ev_part = self.c.get(f"/api/commerce/tasks/{tid}/events",
-                              params={"after_seq": mid}).json()
+        ev_part = self.c.get(f"/api/commerce/tasks/{tid}/events", params={"after_seq": mid}).json()
         self.assertEqual([e["seq"] for e in ev_part["events"]], seqs[mid:])
         for e in ev_all["events"]:
             self.assertTrue(e["event_id"].startswith("ce_"))
-            self.assertIn(e["type"], {"task_created", "plan_ok", "sql_ok", "retrieve_ok",
-                                       "analysis_ok", "validate_ok", "validate_fail",
-                                       "report_ok", "plan_clarify", "plan_rejected",
-                                       "task_succeeded", "task_failed", "task_cancelled",
-                                       "task_interrupted"})
+            self.assertIn(
+                e["type"],
+                {
+                    "task_created",
+                    "plan_ok",
+                    "sql_ok",
+                    "retrieve_ok",
+                    "analysis_ok",
+                    "validate_ok",
+                    "validate_fail",
+                    "report_ok",
+                    "plan_clarify",
+                    "plan_rejected",
+                    "task_succeeded",
+                    "task_failed",
+                    "task_cancelled",
+                    "task_interrupted",
+                },
+            )
 
     def test_05_artifacts_download_and_guards(self):
         r = self.c.post("/api/commerce/tasks", json={"question": "2018年8月概况"})
@@ -197,7 +229,7 @@ class TestApiHttpBasics(unittest.TestCase):
         ids = [a["artifact_id"] for a in arts]
         self.assertIn("report.md", ids)
         self.assertIn("checkpoint_reopen.json", ids)
-        self.assertNotIn("checkpoint.sqlite", ids)          # checkpoint 不在下载面
+        self.assertNotIn("checkpoint.sqlite", ids)  # checkpoint 不在下载面
         d = self.c.get(f"/api/commerce/tasks/{tid}/artifacts/report.md")
         self.assertEqual(d.status_code, 200)
         self.assertIn("text/markdown", d.headers.get("content-type", ""))
@@ -216,9 +248,9 @@ class TestApiHttpBasics(unittest.TestCase):
         lock = threading.Lock()
 
         def post():
-            r = self.c.post("/api/commerce/tasks",
-                             json={"question": "并发同问句 2018年4月",
-                                    "client_request_id": "c-conc"})
+            r = self.c.post(
+                "/api/commerce/tasks", json={"question": "并发同问句 2018年4月", "client_request_id": "c-conc"}
+            )
             with lock:
                 outcomes.append((r.status_code, r.json()["outcome"]))
                 tids.append(r.json()["task"]["task_id"])
@@ -228,7 +260,7 @@ class TestApiHttpBasics(unittest.TestCase):
             t.start()
         for t in threads:
             t.join()
-        self.assertEqual(len(set(tids)), 1)                  # 恰一任务
+        self.assertEqual(len(set(tids)), 1)  # 恰一任务
         created_n = sum(1 for s, o in outcomes if o == "created")
         self.assertEqual(created_n, 1)
         self.assertTrue(all(s in (200, 202) for s, _ in outcomes))
@@ -270,8 +302,7 @@ class TestApiCancelRaceAndRestart(unittest.TestCase):
                         self.assertIn(fin["state"], ("cancelled", "succeeded", "failed"))
                     else:
                         self.assertEqual(results[0].status_code, 409)
-                        self.assertIn(fin["state"],
-                                       ("succeeded", "failed", "cancelled"))
+                        self.assertIn(fin["state"], ("succeeded", "failed", "cancelled"))
         finally:
             _rmtree_retry(td)
 
@@ -282,16 +313,13 @@ class TestApiCancelRaceAndRestart(unittest.TestCase):
             data_dir = Path(td) / "_system"
             out_root = Path(td) / "out"
             # drain_timeout=0.5：shutdown 不等阻塞任务（模拟进程死亡时任务仍在运行）
-            with _Server(data_dir, out_root, runner=_dispatch_runner,
-                          drain_timeout_s=0.5) as srv1:
+            with _Server(data_dir, out_root, runner=_dispatch_runner, drain_timeout_s=0.5) as srv1:
                 with srv1.client() as c:
-                    r_done = c.post("/api/commerce/tasks",
-                                     json={"question": "重启完成可读 2018年1月"})
+                    r_done = c.post("/api/commerce/tasks", json={"question": "重启完成可读 2018年1月"})
                     tid_done = r_done.json()["task"]["task_id"]
-                    done_t = _wait_terminal(c, tid_done)
+                    _wait_terminal(c, tid_done)
                     # 阻塞任务：进入 running 后被进程"死亡"遗留（不完成）
-                    r_run = c.post("/api/commerce/tasks",
-                                    json={"question": "重启中断遗留任务"})
+                    r_run = c.post("/api/commerce/tasks", json={"question": "重启中断遗留任务"})
                     tid_run = r_run.json()["task"]["task_id"]
                     end = time.time() + 10
                     while time.time() < end:
@@ -304,7 +332,7 @@ class TestApiCancelRaceAndRestart(unittest.TestCase):
             with _Server(data_dir, out_root) as srv2:
                 with srv2.client() as c2:
                     done = c2.get(f"/api/commerce/tasks/{tid_done}").json()["task"]
-                    self.assertEqual(done["state"], "succeeded")   # 完成任务重开可读
+                    self.assertEqual(done["state"], "succeeded")  # 完成任务重开可读
                     rep = c2.get(f"/api/commerce/tasks/{tid_done}/artifacts/report.md")
                     self.assertEqual(rep.status_code, 200)
                     run = c2.get(f"/api/commerce/tasks/{tid_run}").json()["task"]
@@ -313,8 +341,7 @@ class TestApiCancelRaceAndRestart(unittest.TestCase):
                     evs_after = c2.get(f"/api/commerce/tasks/{tid_run}/events").json()
                     types_before = [e["type"] for e in evs_before["events"]]
                     types_after = [e["type"] for e in evs_after["events"]]
-                    self.assertEqual(types_after,
-                                      types_before + ["task_interrupted"])  # 无业务重放
+                    self.assertEqual(types_after, types_before + ["task_interrupted"])  # 无业务重放
                     # interrupted 后不可再取消（终态）
                     rc = c2.post(f"/api/commerce/tasks/{tid_run}/cancel")
                     self.assertEqual(rc.status_code, 409)
@@ -331,8 +358,7 @@ class TestApiCancelRaceAndRestart(unittest.TestCase):
         _blocking_runner.hold = threading.Event()
         td = tempfile.mkdtemp()
         try:
-            with _Server(Path(td) / "_system", Path(td) / "out",
-                          runner=_blocking_runner, drain_timeout_s=0.5) as srv:
+            with _Server(Path(td) / "_system", Path(td) / "out", runner=_blocking_runner, drain_timeout_s=0.5) as srv:
                 with srv.client() as c:
                     r = c.post("/api/commerce/tasks", json={"question": "阻塞验证"})
                     tid = r.json()["task"]["task_id"]
@@ -374,19 +400,20 @@ class TestTerminalAtomicRealHttp(unittest.TestCase):
             p = Path(kw["out_dir"])
             p.mkdir(parents=True, exist_ok=True)
             (p / "report.json").write_text("{}", encoding="utf-8")
-            return {"status": "complete_verified",
-                     "decision": {"status": "complete_verified"},
-                     "final_state": {"plan": {"chain": "monthly_ops",
-                                               "intent": "month_overview",
-                                               "params": {"a": "2018-06"}}}}
+            return {
+                "status": "complete_verified",
+                "decision": {"status": "complete_verified"},
+                "final_state": {
+                    "plan": {"chain": "monthly_ops", "intent": "month_overview", "params": {"a": "2018-06"}}
+                },
+            }
 
         with tempfile.TemporaryDirectory() as td:
-            with _Server(Path(td) / "_system", Path(td) / "out",
-                          runner=gated_runner) as srv:
+            with _Server(Path(td) / "_system", Path(td) / "out", runner=gated_runner) as srv:
                 with srv.client() as c:
-                    tid = c.post("/api/commerce/tasks",
-                                  json={"question": "原子终态 barrier 任务"}
-                                  ).json()["task"]["task_id"]
+                    tid = c.post("/api/commerce/tasks", json={"question": "原子终态 barrier 任务"}).json()["task"][
+                        "task_id"
+                    ]
                     self.assertTrue(started.wait(10))
                     end = time.time() + 10
                     while time.time() < end:
@@ -399,15 +426,13 @@ class TestTerminalAtomicRealHttp(unittest.TestCase):
                     states_seen: list[str] = []
 
                     def watcher():
-                        with httpx.Client(base_url=srv.base, timeout=10,
-                                           trust_env=False) as wc:
+                        with httpx.Client(base_url=srv.base, timeout=10, trust_env=False) as wc:
                             local_seen: list[str] = []
                             while not stop.is_set():
                                 t = wc.get(f"/api/commerce/tasks/{tid}").json()["task"]
                                 local_seen.append(t["state"])
                                 if t["state"] == "succeeded":
-                                    evs = wc.get(f"/api/commerce/tasks/{tid}/events"
-                                                  ).json()["events"]
+                                    evs = wc.get(f"/api/commerce/tasks/{tid}/events").json()["events"]
                                     if not evs or evs[-1]["type"] != "task_succeeded":
                                         violations.append("terminal state w/o event")
                                     seqs = [e["seq"] for e in evs]
@@ -415,17 +440,15 @@ class TestTerminalAtomicRealHttp(unittest.TestCase):
                                         violations.append(f"seq dup/gap {seqs}")
                                     # 单观察者视角：终态后不可回退
                                     for i in range(1, len(local_seen)):
-                                        if local_seen[i - 1] in ("succeeded", "failed",
-                                                                  "cancelled", "interrupted"):
-                                            violations.append(
-                                                f"terminal regress {local_seen[i - 1]}"
-                                                f"->{local_seen[i]}")
+                                        if local_seen[i - 1] in ("succeeded", "failed", "cancelled", "interrupted"):
+                                            violations.append(f"terminal regress {local_seen[i - 1]}->{local_seen[i]}")
                                     break
                                 time.sleep(0.01)
                             with lock_guard:
                                 states_seen.extend(local_seen)
 
                     import threading as _th
+
                     lock_guard = _th.Lock()
                     ws_list = [_th.Thread(target=watcher) for _ in range(4)]
                     for t in ws_list:

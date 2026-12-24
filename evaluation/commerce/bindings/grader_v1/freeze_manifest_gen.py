@@ -1,10 +1,10 @@
-# -*- coding: utf-8 -*-
 """M5-07 freeze manifest 生成器（所有权：evaluation/commerce/bindings/grader_v1/，新文件）。
 
 职责：生成/更新 freeze_manifest.json——对 grader_v1 层、harness 层、runner 层、测试层、
 被绑定生产源（字段映射依据，只读核）逐文件实算 sha256/bytes。manifest 不含自身 hash（无自指）。
 运行一次即封存；此后任何被绑文件字节变化都会被 validate_grader.py 检出。
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -112,13 +112,19 @@ def sha_bytes(p: Path) -> dict:
 def main() -> int:
     out = HERE / "freeze_manifest.json"
     if out.exists():
-        print(json.dumps({"ok": False,
-                           "abort": f"freeze_manifest.json 已存在（不可覆盖；如确需变更须走"
-                                     f"归档+重新审批流程）: {out}"}, ensure_ascii=False))
+        print(
+            json.dumps(
+                {
+                    "ok": False,
+                    "abort": f"freeze_manifest.json 已存在（不可覆盖；如确需变更须走归档+重新审批流程）: {out}",
+                },
+                ensure_ascii=False,
+            )
+        )
         return 2
     manifest = {
         "record_type": "M5-07 draft2 索引 manifest（root 纠偏后 v2 严格判据层字节索引；root 未接受前"
-                        "仅为草稿，非正式 freeze；含 superseded/prefreeze1 原字节留史层）",
+        "仅为草稿，非正式 freeze；含 superseded/prefreeze1 原字节留史层）",
         "sealed_at_utc": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),
         "author_session": "session-4316ebee-7e21-4fd3-91b5-275620556914",
         "author_origin_job": "hub-24-mxalr9xv",
@@ -129,9 +135,15 @@ def main() -> int:
             "adoption_records": {p: sha_bytes(REPO / p) for p in ADOPTION_RECORDS},
         },
         "layers": {},
-        "not_binding": ["m5_status.json", "HANDOFF.md", "docs/implementation/M5_checklist.md",
-                          "leader_continuation/技术方案同步记录", "本阶段自身 review/completion/live-session/current pointer",
-                          "未来 release pointer/动态台账", "报告自指"],
+        "not_binding": [
+            "m5_status.json",
+            "HANDOFF.md",
+            "docs/implementation/M5_checklist.md",
+            "leader_continuation/技术方案同步记录",
+            "本阶段自身 review/completion/live-session/current pointer",
+            "未来 release pointer/动态台账",
+            "报告自指",
+        ],
         "no_self_reference": "本 manifest 不含自身 hash",
         "validation_entry": "evaluation/commerce/bindings/grader_v1/validate_grader.py（exit 0=全过）",
     }
@@ -152,8 +164,12 @@ def main() -> int:
         return 1
     out.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     total = sum(len(v) for v in manifest["layers"].values())
-    print(json.dumps({"ok": True, "out": str(out), "files_sealed": total,
-                       "sealed_at": manifest["sealed_at_utc"]}, ensure_ascii=False))
+    print(
+        json.dumps(
+            {"ok": True, "out": str(out), "files_sealed": total, "sealed_at": manifest["sealed_at_utc"]},
+            ensure_ascii=False,
+        )
+    )
     return 0
 
 

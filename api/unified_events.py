@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """U1-05 统一事件面（所有权：api/unified_events.py，新文件）。
 
 - monitor_event 信封五键（type/event/message/data/timestamp）与五事件类型
@@ -12,6 +11,7 @@
   不做跨任务并发写同一 WS）；
 - 任意文本入站回 pong（type='pong'）兼容 legacy WS 语义。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -52,23 +52,26 @@ class EventHub:
                 lst.remove(client)
 
     def publish(self, thread_id: str, event_type: str, data: dict) -> None:
-        envelope = {"type": "monitor_event", "event": event_type,
-                     "message": str((data or {}).get("message") or event_type),
-                     "data": data or {},
-                     "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+        envelope = {
+            "type": "monitor_event",
+            "event": event_type,
+            "message": str((data or {}).get("message") or event_type),
+            "data": data or {},
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        }
         with self._lock:
             clients = list(self._clients.get(thread_id) or [])
         for c in clients:
             try:
                 c.loop.call_soon_threadsafe(c.aq.put_nowait, envelope)
-            except RuntimeError:   # loop closed
+            except RuntimeError:  # loop closed
                 pass
 
     def runtime_emitter(self):
         """供 unified_runtime.submit_task_background(on_event=…) 使用。"""
 
         class _Emitter:
-            def __init__(self, hub: "EventHub"):
+            def __init__(self, hub: EventHub):
                 self._hub = hub
 
             def __call__(self, thread_id: str, event_type: str, data: dict) -> None:
@@ -88,8 +91,7 @@ def event_envelope_from_store_row(row: dict) -> dict:
     etype = str(row.get("type") or "")
     if etype.endswith("_fail") or etype == "task_failed":
         name = "error"
-    elif node in ("sql", "report", "retrieve", "planner") and \
-            etype.endswith(("_start", "_ok")):
+    elif node in ("sql", "report", "retrieve", "planner") and etype.endswith(("_start", "_ok")):
         name = "tool_start"
     elif etype in ("task_created", "task_accepted"):
         name = "session_created"
@@ -97,15 +99,16 @@ def event_envelope_from_store_row(row: dict) -> dict:
         name = "task_result"
     else:
         name = "tool_start"
-    return {"type": "monitor_event", "event": name,
-             "message": f"{node}:{etype}",
-             "data": {"task_id": row.get("task_id"), "seq": row.get("seq"),
-                       "node": node, "type": etype},
-             "timestamp": str(row.get("ts_utc") or "")}
+    return {
+        "type": "monitor_event",
+        "event": name,
+        "message": f"{node}:{etype}",
+        "data": {"task_id": row.get("task_id"), "seq": row.get("seq"), "node": node, "type": etype},
+        "timestamp": str(row.get("ts_utc") or ""),
+    }
 
 
-async def replay_store_events(ws: WebSocket, store_query, task_id: str,
-                               after_seq: int) -> int:
+async def replay_store_events(ws: WebSocket, store_query, task_id: str, after_seq: int) -> int:
     """断连重连补发：真实 EventStore query(task_id, after_seq) → 逐条信封下发；
     返回最后 seq（客户端下次带 after_seq=last 续传，无丢无重）。"""
     rows = await asyncio.to_thread(store_query, task_id, after_seq, 200)

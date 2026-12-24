@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """DV-04 revision4 生产路径受控测试（hermetic——不触真实 Doris/生产对象）。
 
 覆盖：
@@ -12,7 +11,9 @@
 真实 SQL 的 production 模式演练（临时根 + DV-04 自有视图库）在
 Temp/dv_author/DV-04/revision4/production_mode_drill.py 执行，不在本 hermetic 套件内。
 """
+
 from __future__ import annotations
+
 import io
 import json
 import sys
@@ -26,8 +27,8 @@ for _p in (str(REPO / "etl"), str(REPO / "etl/dwd_rep_d04"), str(REPO / "service
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import release_ext as RX  # noqa: E402
 import dwd_rep_d04.dv04_cli as CLI  # noqa: E402
+import release_ext as RX  # noqa: E402
 
 
 def _run_cli(argv):
@@ -51,8 +52,14 @@ def _run_cli(argv):
 
 def _tmp_prod_ns(root: Path) -> RX.Namespace:
     """生产模式命名空间（临时 state/backup/files_root——仅测身份与备份逻辑，不触真实路径）。"""
-    return RX.Namespace("production", "commerce_dw", root / "state", root / "backup",
-                        root / "files_mirror", "services/sql/d07_category_monthly.sql")
+    return RX.Namespace(
+        "production",
+        "commerce_dw",
+        root / "state",
+        root / "backup",
+        root / "files_mirror",
+        "services/sql/d07_category_monthly.sql",
+    )
 
 
 class TestCliProductionEntry(unittest.TestCase):
@@ -60,9 +67,18 @@ class TestCliProductionEntry(unittest.TestCase):
 
     def test_rollback_mode_production_parses_and_guards(self):
         # 可解析（root 预检缺口①：原版 rollback 无 --mode 不可解析）
-        code, body = _run_cli(["rollback", "--mode", "production", "--execute",
-                               "--expected-epoch", "3",
-                               "--expected-target", "commerce_dw_cand_g514423729791"])
+        code, body = _run_cli(
+            [
+                "rollback",
+                "--mode",
+                "production",
+                "--execute",
+                "--expected-epoch",
+                "3",
+                "--expected-target",
+                "commerce_dw_cand_g514423729791",
+            ]
+        )
         # 真实生产 journal 无 mode=production → 混 journal 拒绝（期望 exit=2 refused，而非 argparse 错误）
         self.assertIn(code, (2, 4))
         self.assertIn(str(body.get("status") or body.get("error") or ""), ("refused", "guard_refused", "fail_closed"))
@@ -92,8 +108,9 @@ class TestCliProductionEntry(unittest.TestCase):
         self.assertEqual(body.get("status"), "guard_refused")
 
     def test_production_namespace_overrides_refused(self):
-        code, body = _run_cli(["status", "--mode", "production",
-                               "--state-dir", str(REPO / "docs/implementation/DV-04/rehearsal")])
+        code, body = _run_cli(
+            ["status", "--mode", "production", "--state-dir", str(REPO / "docs/implementation/DV-04/rehearsal")]
+        )
         self.assertEqual(code, 2)
         self.assertIn("固定", str(body.get("error")))
         code, body = _run_cli(["status", "--mode", "production", "--view-db", "commerce_dw_dv04_rehearsal"])
@@ -123,32 +140,32 @@ class TestWriteBoundaryIdentity(unittest.TestCase):
         return ns, journal
 
     def test_mixed_journal_refused_on_production_ns(self):
-        ns, _ = self._ns_with_journal({"state": "released", "epoch": 7, "target": "db_x",
-                                       "mode": "rehearsal"})
+        ns, _ = self._ns_with_journal({"state": "released", "epoch": 7, "target": "db_x", "mode": "rehearsal"})
         with self.assertRaises(SystemExit):
-            RX._assert_journal_identity(ns, {"state": "released", "epoch": 7, "target": "db_x",
-                                             "mode": "rehearsal"}, expected_epoch=7, expected_target="db_x")
+            RX._assert_journal_identity(
+                ns,
+                {"state": "released", "epoch": 7, "target": "db_x", "mode": "rehearsal"},
+                expected_epoch=7,
+                expected_target="db_x",
+            )
 
     def test_stale_epoch_and_wrong_target_refused(self):
-        ns, j = self._ns_with_journal({"state": "released", "epoch": 7, "target": "db_x",
-                                       "mode": "production"})
+        ns, j = self._ns_with_journal({"state": "released", "epoch": 7, "target": "db_x", "mode": "production"})
         with self.assertRaises(SystemExit):  # epoch 过期（ABA）
             RX._assert_journal_identity(ns, j, expected_epoch=6, expected_target="db_x")
         with self.assertRaises(SystemExit):  # 错 target
             RX._assert_journal_identity(ns, j, expected_epoch=7, expected_target="db_other")
 
     def test_rollback_requires_released_state(self):
-        ns, j = self._ns_with_journal({"state": "switching", "epoch": 7, "target": "db_x",
-                                       "mode": "production"})
+        ns, j = self._ns_with_journal({"state": "switching", "epoch": 7, "target": "db_x", "mode": "production"})
         with self.assertRaises(SystemExit):
-            RX._assert_journal_identity(ns, j, expected_epoch=7, expected_target="db_x",
-                                        require_released=True)
+            RX._assert_journal_identity(ns, j, expected_epoch=7, expected_target="db_x", require_released=True)
 
     def test_matching_identity_passes(self):
-        ns, j = self._ns_with_journal({"state": "released", "epoch": 7, "target": "db_x",
-                                       "mode": "production"})
-        RX._assert_journal_identity(ns, j, expected_epoch=7, expected_target="db_x",
-                                    require_released=True)  # 不抛即通过
+        ns, j = self._ns_with_journal({"state": "released", "epoch": 7, "target": "db_x", "mode": "production"})
+        RX._assert_journal_identity(
+            ns, j, expected_epoch=7, expected_target="db_x", require_released=True
+        )  # 不抛即通过
 
 
 class TestBackupStatePre(unittest.TestCase):
@@ -163,8 +180,9 @@ class TestBackupStatePre(unittest.TestCase):
             gbody = {"gate_state": "open", "reason": "released"}
             RX.R6.atomic_write_json(ns.journal_path(), jbody)
             RX.R6.atomic_write_json(ns.gate_path(), gbody)
-            rec = RX.backup_old_bytes(ns, 1, old_view_defs={"v": "CREATE VIEW v AS SELECT 1"},
-                                      old_pointer={"active_data_version": "d"})
+            rec = RX.backup_old_bytes(
+                ns, 1, old_view_defs={"v": "CREATE VIEW v AS SELECT 1"}, old_pointer={"active_data_version": "d"}
+            )
             self.assertIn("journal", rec["state_pre"])
             self.assertIn("gate", rec["state_pre"])
             jp = Path(rec["state_pre"]["journal"]["path"])
@@ -172,6 +190,7 @@ class TestBackupStatePre(unittest.TestCase):
             self.assertEqual(json.loads(jp.read_text(encoding="utf-8")), jbody)
             self.assertEqual(json.loads(gp.read_text(encoding="utf-8")), gbody)
             import hashlib
+
             self.assertEqual(hashlib.sha256(jp.read_bytes()).hexdigest(), rec["state_pre"]["journal"]["sha256"])
             self.assertEqual(hashlib.sha256(gp.read_bytes()).hexdigest(), rec["state_pre"]["gate"]["sha256"])
 
@@ -182,15 +201,19 @@ class TestBackupStatePre(unittest.TestCase):
             ns = _tmp_prod_ns(root)
             ns.state_dir.mkdir(parents=True, exist_ok=True)
             RX.R6.atomic_write_json(ns.gate_path(), {"gate_state": "open", "reason": "released"})
-            pre_gate = (ns.gate_path()).read_bytes()                    # 关门前捕获
-            RX.gate_write(ns, "closed", "publish_start")                # 现场已是关门字节
-            rec = RX.backup_old_bytes(ns, 1, old_view_defs={}, old_pointer=None,
-                                      state_pre_bytes={"gate": pre_gate, "journal": None})
+            pre_gate = (ns.gate_path()).read_bytes()  # 关门前捕获
+            RX.gate_write(ns, "closed", "publish_start")  # 现场已是关门字节
+            rec = RX.backup_old_bytes(
+                ns, 1, old_view_defs={}, old_pointer=None, state_pre_bytes={"gate": pre_gate, "journal": None}
+            )
             import hashlib
+
             self.assertIn("gate", rec["state_pre"])
-            self.assertNotIn("journal", rec["state_pre"])               # 无 journal 且未预载 → 不入
-            self.assertEqual(hashlib.sha256(Path(rec["state_pre"]["gate"]["path"]).read_bytes()).hexdigest(),
-                             hashlib.sha256(pre_gate).hexdigest())      # 预载字节（开门态）胜出
+            self.assertNotIn("journal", rec["state_pre"])  # 无 journal 且未预载 → 不入
+            self.assertEqual(
+                hashlib.sha256(Path(rec["state_pre"]["gate"]["path"]).read_bytes()).hexdigest(),
+                hashlib.sha256(pre_gate).hexdigest(),
+            )  # 预载字节（开门态）胜出
 
 
 class TestOpLock(unittest.TestCase):
@@ -212,12 +235,16 @@ class TestPlanHashDelegation(unittest.TestCase):
     """CLI 薄委托与 RX 权威实现输出逐字节一致（preflight 与 publish 同源）。"""
 
     def test_delegation_identical(self):
-        plan = {"v": {"class": "rewrite", "sha256": "a" * 64},
-                "w": {"class": "follow", "sha256": "b" * 64}}
-        m4 = {"new_corpus_version": "1" * 64, "new_index_version": "2" * 64,
-              "new_corpus_manifest_sha256": "3" * 64, "new_index_manifest_sha256": "4" * 64}
-        self.assertEqual(CLI.deterministic_plan_hash("db", "dv", plan, m4),
-                         RX.deterministic_plan_hash("db", "dv", plan, m4))
+        plan = {"v": {"class": "rewrite", "sha256": "a" * 64}, "w": {"class": "follow", "sha256": "b" * 64}}
+        m4 = {
+            "new_corpus_version": "1" * 64,
+            "new_index_version": "2" * 64,
+            "new_corpus_manifest_sha256": "3" * 64,
+            "new_index_manifest_sha256": "4" * 64,
+        }
+        self.assertEqual(
+            CLI.deterministic_plan_hash("db", "dv", plan, m4), RX.deterministic_plan_hash("db", "dv", plan, m4)
+        )
 
 
 if __name__ == "__main__":

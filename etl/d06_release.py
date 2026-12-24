@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """D06 发布/回退真正 CLI（fail-closed 状态机 + 持久 journal/gate/pointer；本模块不冒称已实测）。
 
 命令面（准确用法见 docs/implementation/D06/lifecycle_implementation.md）：
@@ -36,6 +35,7 @@
   4 执行失败（fail-closed 已收敛）；5 恢复遇到未知定义拒绝收敛。
 - 跨对象非原子（Doris 无此保证）——如实依赖 fail-closed+恢复，不做原子宣称。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -57,21 +57,40 @@ GATE = DEFAULT_STATE_DIR / "release_gate.json"
 JOURNAL = DEFAULT_STATE_DIR / "release_journal.json"
 POINTER = DEFAULT_STATE_DIR / "active_data_version.json"
 
-STABLE_VIEWS = ["dws_sales_monthly", "dws_logistics_monthly", "v_order_logistics",
-                "ads_v_category_ranking", "ads_v_sales_overview"]
+STABLE_VIEWS = [
+    "dws_sales_monthly",
+    "dws_logistics_monthly",
+    "v_order_logistics",
+    "ads_v_category_ranking",
+    "ads_v_sales_overview",
+]
 # 直接引用主库物理表、需要改定义切到候选库的视图；ads_v_sales_overview 经传递依赖跟随
-SWITCH_VIEWS = ["dws_sales_monthly", "dws_logistics_monthly", "v_order_logistics",
-                "ads_v_category_ranking"]
+SWITCH_VIEWS = ["dws_sales_monthly", "dws_logistics_monthly", "v_order_logistics", "ads_v_category_ranking"]
 FOLLOW_VIEWS = ["ads_v_sales_overview"]
 PHYSICAL_23 = [
-    "ods_orders", "ods_order_items", "ods_order_payments", "ods_order_reviews",
-    "ods_customers", "ods_products", "ods_sellers", "ods_geolocation",
+    "ods_orders",
+    "ods_order_items",
+    "ods_order_payments",
+    "ods_order_reviews",
+    "ods_customers",
+    "ods_products",
+    "ods_sellers",
+    "ods_geolocation",
     "ods_category_translation",
-    "dim_date", "dim_category", "dim_product", "dim_customer", "dim_seller",
+    "dim_date",
+    "dim_category",
+    "dim_product",
+    "dim_customer",
+    "dim_seller",
     "dim_geo_zip_state",
-    "dwd_fact_order", "dwd_fact_order_item", "dwd_fact_payment", "dwd_fact_review",
-    "bridge_order_category", "bridge_order_seller",
-    "dws_sales_monthly_v1", "dws_logistics_monthly_v1",
+    "dwd_fact_order",
+    "dwd_fact_order_item",
+    "dwd_fact_payment",
+    "dwd_fact_review",
+    "bridge_order_category",
+    "bridge_order_seller",
+    "dws_sales_monthly_v1",
+    "dws_logistics_monthly_v1",
 ]
 PROTECTED_MAIN = "commerce_dw"
 PROBE_PREFIX = "d02_"
@@ -85,9 +104,12 @@ DQ_REQUIRED = [
     "DQ07_payment_vs_items_diff_distribution",
     "DQ01_geo_content_integrity_double",
 ]
-FAIL_AFTER_STEPS = {"gate_close", "journal_write", "graph_verify",
-                    "pointer_write", "gate_open"} | {f"view:{v}" for v in SWITCH_VIEWS}
-CAND_DB_RE = re.compile(r"^commerce_dw_cand_g[0-9a-f]{12}(_r01)?$")  # generation 枚举派生形态（primary=base；rehearsal_b=base_r01）
+FAIL_AFTER_STEPS = {"gate_close", "journal_write", "graph_verify", "pointer_write", "gate_open"} | {
+    f"view:{v}" for v in SWITCH_VIEWS
+}
+CAND_DB_RE = re.compile(
+    r"^commerce_dw_cand_g[0-9a-f]{12}(_r01)?$"
+)  # generation 枚举派生形态（primary=base；rehearsal_b=base_r01）
 QUAL_REF = re.compile(r"`([A-Za-z0-9_]+)`\.`([A-Za-z0-9_]+)`\.`([A-Za-z0-9_]+)`")
 
 # 退出码
@@ -205,8 +227,7 @@ def check_dq10_evidence(results_doc: dict, dq10_doc, dv: str, db: str) -> list[s
         else:
             problems.append(f"无 DQ10 pass 证据（results.dq10.status={canon_status!r}，独立实测文件缺）")
     else:
-        if canon_status == "pass" and (str(canon.get("data_version")) != str(dv)
-                                        or canon.get("db") != db):
+        if canon_status == "pass" and (str(canon.get("data_version")) != str(dv) or canon.get("db") != db):
             problems.append("results.dq10 与独立 dq10_result 冲突（绑定不一致）——拒绝")
     return problems
 
@@ -224,8 +245,9 @@ def validate_publish_gates(results_doc, dq10_doc, dv: str, db: str) -> dict:
     for name in DQ_REQUIRED:
         e = dq.get(name)
         if not (isinstance(e, dict) and e.get("ok") is True):
-            problems.append(f"DQ {name}: 缺失或 ok 非 true（现值={e.get('ok')!r}）" if isinstance(e, dict)
-                            else f"DQ {name}: 缺失")
+            problems.append(
+                f"DQ {name}: 缺失或 ok 非 true（现值={e.get('ok')!r}）" if isinstance(e, dict) else f"DQ {name}: 缺失"
+            )
     p1, missing = validate_metric_gates(results_doc)
     problems += p1 + missing
     problems += check_dq10_evidence(results_doc, dq10_doc, dv, db)
@@ -233,6 +255,7 @@ def validate_publish_gates(results_doc, dq10_doc, dv: str, db: str) -> dict:
 
 
 # ---------------- manifest 绑定（A：候选 manifest 必须与当前 identity 全等） ----------------
+
 
 def bind_manifest(manifest_path: str) -> tuple[str, str, dict]:
     """resolve_loaded_target + 加强：identity_inputs 必须存在且逐键全等；九源 sha 复核。"""
@@ -259,11 +282,13 @@ def bind_manifest(manifest_path: str) -> tuple[str, str, dict]:
 
 # ---------------- 视图定义改写 / 依赖图（C：真实 Doris 三段名格式） ----------------
 
+
 def rewrite_def_to_cand(def_text: str, cand_db: str) -> str:
     """把定义中指向 23 物理对象的库限定引用统一改写到候选库（internal 三段名）。
     同时覆盖：主库引用（首发）、旧候选代次引用（二代次发布）；兼容旧 mock 裸限定形式。
     非物理对象引用（如 ads_v_sales_overview → 主库视图 dws_sales_monthly）不改动。"""
-    def _repl(m: "re.Match") -> str:
+
+    def _repl(m: re.Match) -> str:
         cat, db, obj = m.group(1), m.group(2), m.group(3)
         if cat == "internal" and obj in PHYSICAL_23 and db != cand_db:
             return f"`internal`.`{cand_db}`.`{obj}`"
@@ -273,8 +298,11 @@ def rewrite_def_to_cand(def_text: str, cand_db: str) -> str:
     if new != def_text:
         return new
     # 无变化：若全部物理引用已指向本候选（同代次重发布 no-op），原样返回
-    phys_refs = [(m.group(2), m.group(3)) for m in QUAL_REF.finditer(def_text)
-                 if m.group(1) == "internal" and m.group(3) in PHYSICAL_23]
+    phys_refs = [
+        (m.group(2), m.group(3))
+        for m in QUAL_REF.finditer(def_text)
+        if m.group(1) == "internal" and m.group(3) in PHYSICAL_23
+    ]
     if phys_refs and all(db_ == cand_db for db_, _ in phys_refs):
         return def_text
     if "commerce_dw" in def_text:  # 旧 mock 裸限定形式
@@ -294,7 +322,7 @@ def make_switch_ddl(def_text: str, view: str) -> str:
     m = re.match(r"^CREATE (?:OR REPLACE )?VIEW (?:`[^`]+`\.)?`([^`]+)`", body)
     if not m or m.group(1) != view:
         raise ReleaseError(f"{view} 定义头不符 SHOW CREATE VIEW 预期格式")
-    return "CREATE OR REPLACE VIEW `" + PROTECTED_MAIN + "`.`" + view + "`" + body[len(m.group(0)):]
+    return "CREATE OR REPLACE VIEW `" + PROTECTED_MAIN + "`.`" + view + "`" + body[len(m.group(0)) :]
 
 
 def plan_new_defs(old_defs: dict[str, str], cand_db: str) -> dict[str, dict]:
@@ -342,7 +370,9 @@ def resolve_view_graph(defs: dict[str, str], cand_db: str) -> dict:
                 if obj in defs:
                     bases |= resolve(obj, stack + (name,))
                 else:
-                    violations.append(f"{name}:残留主库对象{obj}（{obj.startswith(PROBE_PREFIX) and '探针' or '物理表'}）")
+                    violations.append(
+                        f"{name}:残留主库对象{obj}（{obj.startswith(PROBE_PREFIX) and '探针' or '物理表'}）"
+                    )
             else:
                 violations.append(f"{name}:未批准库{db}.{obj}")
         resolved_bases[name] = bases
@@ -353,8 +383,11 @@ def resolve_view_graph(defs: dict[str, str], cand_db: str) -> dict:
     for v, b in resolved_bases.items():
         if not b:
             violations.append(f"{v}:无候选终点")
-    return {"consistent": not violations, "violations": violations,
-            "resolved_bases": {k: sorted(v) for k, v in resolved_bases.items()}}
+    return {
+        "consistent": not violations,
+        "violations": violations,
+        "resolved_bases": {k: sorted(v) for k, v in resolved_bases.items()},
+    }
 
 
 def check_dependency_graph_consistency(conn_cur, cand_db: str) -> dict:
@@ -365,8 +398,12 @@ def check_dependency_graph_consistency(conn_cur, cand_db: str) -> dict:
         row = conn_cur.fetchone()
         text = row[1] if row and len(row) > 1 and row[1] is not None else (str(row[0]) if row else None)
         if not text:
-            return {"consistent": False, "violations": [f"{v}:SHOW_CREATE_EMPTY"],
-                    "definitions_sha": {}, "resolved_bases": {}}
+            return {
+                "consistent": False,
+                "violations": [f"{v}:SHOW_CREATE_EMPTY"],
+                "definitions_sha": {},
+                "resolved_bases": {},
+            }
         defs[v] = text
     g = resolve_view_graph(defs, cand_db)
     g["definitions_sha"] = {k: _h(v)[:16] for k, v in defs.items()}
@@ -383,18 +420,29 @@ def verify_candidate_objects(conn_cur, cand_db: str) -> dict:
     probes = [e for e in extra if e.startswith(PROBE_PREFIX)]
     non_probe_extra = [e for e in extra if not e.startswith(PROBE_PREFIX)]
     ok = not missing and not extra and not views
-    return {"ok": ok, "missing": missing, "extra": non_probe_extra,
-            "probes_in_cand": probes, "views_in_cand": sorted(views),
-            "base_count": len(bases)}
+    return {
+        "ok": ok,
+        "missing": missing,
+        "extra": non_probe_extra,
+        "probes_in_cand": probes,
+        "views_in_cand": sorted(views),
+        "base_count": len(bases),
+    }
 
 
 # ---------------- journal / gate / pointer（B：持久+原子） ----------------
 
+
 def build_journal(old_defs: dict[str, str], old_pointer: dict | None) -> dict:
     """legacy 签名保留。返回 switching 初始 journal（旧定义含 sha；steps_done 空表）。"""
-    return {"state": "switching", "started_at": now_iso(), "updated_at": now_iso(),
-            "old_view_defs": {k: {"definition": v, "sha256": _h(v)} for k, v in old_defs.items()},
-            "old_pointer": old_pointer, "steps_done": []}
+    return {
+        "state": "switching",
+        "started_at": now_iso(),
+        "updated_at": now_iso(),
+        "old_view_defs": {k: {"definition": v, "sha256": _h(v)} for k, v in old_defs.items()},
+        "old_pointer": old_pointer,
+        "steps_done": [],
+    }
 
 
 def gate_state(conn_cur) -> dict:
@@ -402,8 +450,11 @@ def gate_state(conn_cur) -> dict:
     try:
         conn_cur.execute("SELECT gate_state, active_data_version, physical_db FROM d06_release_gate")
         r = conn_cur.fetchone()
-        return {"gate_state": r[0], "active_data_version": r[1], "physical_db": r[2]} if r else {
-            "gate_state": "never_released", "active_data_version": None, "physical_db": None}
+        return (
+            {"gate_state": r[0], "active_data_version": r[1], "physical_db": r[2]}
+            if r
+            else {"gate_state": "never_released", "active_data_version": None, "physical_db": None}
+        )
     except Exception:
         return {"gate_state": "no_gate_table", "active_data_version": None, "physical_db": None}
 
@@ -423,8 +474,11 @@ def restore_from_journal(journal: dict, exec_ddl) -> dict:
         if not meta:
             continue
         try:
-            exec_ddl(make_switch_ddl(meta["definition"], name)
-                     if not meta["definition"].startswith("CREATE OR REPLACE") else meta["definition"])
+            exec_ddl(
+                make_switch_ddl(meta["definition"], name)
+                if not meta["definition"].startswith("CREATE OR REPLACE")
+                else meta["definition"]
+            )
             done.append(name)
         except Exception:
             done.append(f"{name}:RESTORE_FAIL")
@@ -437,9 +491,14 @@ def apply_switch(journal: dict, cand_db: str, dv: str, exec_ddl) -> dict:
     """legacy 签名：逐切换视图执行（4 个直接引用视图；ads_v_sales_overview 传递跟随）。
     全成功 → state=released；失败 → restore_from_journal。"""
     if "new_view_defs" not in journal:
-        journal["new_view_defs"] = {v: {"definition": rewrite_def_to_cand(journal["old_view_defs"][v]["definition"],
-                                            cand_db), "sha256": None, "switch": True}
-                                    for v in SWITCH_VIEWS}
+        journal["new_view_defs"] = {
+            v: {
+                "definition": rewrite_def_to_cand(journal["old_view_defs"][v]["definition"], cand_db),
+                "sha256": None,
+                "switch": True,
+            }
+            for v in SWITCH_VIEWS
+        }
     try:
         for v in SWITCH_VIEWS:
             exec_ddl(make_switch_ddl(journal["new_view_defs"][v]["definition"], v))
@@ -455,6 +514,7 @@ def apply_switch(journal: dict, cand_db: str, dv: str, exec_ddl) -> dict:
 
 # ---------------- DB 适配（真实实现；测试注入 fake） ----------------
 
+
 class RealAdapter:
     """进程内凭据连接；错误只暴露类型，不打印 raw/异常文本/环境。"""
 
@@ -464,15 +524,19 @@ class RealAdapter:
 
     def connect(self):
         import mysql.connector
+
         cfg = cfg_read()
         for k in ("DORIS_HOST", "DORIS_QUERY_PORT"):
             if not cfg.get(k):
                 raise ReleaseError(f"配置缺少 {k}（ignored env 文件）——拒绝连接")
         try:
             self._conn = mysql.connector.connect(
-                host=cfg["DORIS_HOST"], port=int(cfg["DORIS_QUERY_PORT"]),
-                user="root", password=cfg.get("DORIS_ROOT_PASSWORD", ""),
-                connection_timeout=20)
+                host=cfg["DORIS_HOST"],
+                port=int(cfg["DORIS_QUERY_PORT"]),
+                user="root",
+                password=cfg.get("DORIS_ROOT_PASSWORD", ""),
+                connection_timeout=20,
+            )
         except Exception as e:
             raise ReleaseError(f"DB_CONNECT_FAILED(type={type(e).__name__};raw已抑制)") from None
         return self._conn.cursor()
@@ -496,9 +560,11 @@ class RealAdapter:
     def fetch_view_defs(self, cur, views=STABLE_VIEWS, db=PROTECTED_MAIN) -> dict:
         out = {}
         for v in views:
+
             def q(v=v):
                 cur.execute(f"SHOW CREATE VIEW `{db}`.`{v}`")
                 return cur.fetchone()
+
             row = self._wrap(f"SHOW_CREATE_VIEW_{v}", q)
             text = row[1] if row and len(row) > 1 and row[1] is not None else (str(row[0]) if row else None)
             if not text:
@@ -519,8 +585,13 @@ class RealAdapter:
 class FakeAdapter:
     """测试/演练注入：全内存，零 DB I/O。"""
 
-    def __init__(self, view_defs: dict[str, str], cand_tables: set[str] | None = None,
-                 fail_on: set[str] | None = None, cand_views: set[str] | None = None):
+    def __init__(
+        self,
+        view_defs: dict[str, str],
+        cand_tables: set[str] | None = None,
+        fail_on: set[str] | None = None,
+        cand_views: set[str] | None = None,
+    ):
         self.view_defs = dict(view_defs)
         self.cand_tables = set(cand_tables if cand_tables is not None else PHYSICAL_23)
         self.cand_views = set(cand_views or ())
@@ -549,13 +620,15 @@ class FakeAdapter:
             self._last = (m.group(2), v)
             return
         if sql.startswith("SHOW FULL TABLES"):
-            self._last = [(t, "BASE TABLE" if t in self.cand_tables else "VIEW")
-                          for t in sorted(self.cand_tables | self.cand_views)]
+            self._last = [
+                (t, "BASE TABLE" if t in self.cand_tables else "VIEW")
+                for t in sorted(self.cand_tables | self.cand_views)
+            ]
             return
         self._maybe_fail(f"ddl:{sql[:60]}")
         m2 = re.match(r"^CREATE OR REPLACE VIEW `([A-Za-z0-9_]+)`\.`([A-Za-z0-9_]+)`", sql)
         if not m2:
-            raise ReleaseError(f"UNRECOGNIZED_DDL(type=FakeAdapter)")
+            raise ReleaseError("UNRECOGNIZED_DDL(type=FakeAdapter)")
         self.view_defs[m2.group(2)] = sql
         self.ddl_log.append(sql)
 
@@ -583,9 +656,14 @@ class FakeAdapter:
         missing = sorted(set(PHYSICAL_23) - bases)
         extra = sorted(bases - set(PHYSICAL_23))
         probes = [e for e in extra if e.startswith(PROBE_PREFIX)]
-        return {"ok": not missing and not extra and not views, "missing": missing,
-                "extra": [e for e in extra if not e.startswith(PROBE_PREFIX)],
-                "probes_in_cand": probes, "views_in_cand": sorted(views), "base_count": len(bases)}
+        return {
+            "ok": not missing and not extra and not views,
+            "missing": missing,
+            "extra": [e for e in extra if not e.startswith(PROBE_PREFIX)],
+            "probes_in_cand": probes,
+            "views_in_cand": sorted(views),
+            "base_count": len(bases),
+        }
 
     def execute_ddl(self, cur, sql, step="ddl"):
         self.execute(sql)
@@ -596,10 +674,14 @@ class FakeAdapter:
 
 # ---------------- 状态文件 helpers ----------------
 
+
 def state_paths(state_dir: Path) -> dict:
     d = Path(state_dir)
-    return {"gate": d / "release_gate.json", "journal": d / "release_journal.json",
-            "pointer": d / "active_data_version.json"}
+    return {
+        "gate": d / "release_gate.json",
+        "journal": d / "release_journal.json",
+        "pointer": d / "active_data_version.json",
+    }
 
 
 def read_state(state_dir: Path) -> dict:
@@ -609,8 +691,7 @@ def read_state(state_dir: Path) -> dict:
 
 def gate_write(state_dir: Path, gate_state: str, reason: str, extra: dict | None = None) -> None:
     p = state_paths(Path(state_dir))
-    atomic_write_json(p["gate"], {"gate_state": gate_state, "reason": reason,
-                                  "updated_at": now_iso(), **(extra or {})})
+    atomic_write_json(p["gate"], {"gate_state": gate_state, "reason": reason, "updated_at": now_iso(), **(extra or {})})
 
 
 def pointer_restore(state_dir: Path, old_pointer) -> str:
@@ -626,6 +707,7 @@ def pointer_restore(state_dir: Path, old_pointer) -> str:
 
 # ---------------- 发布 / 恢复 / 回退 / 状态 ----------------
 
+
 def _def_body(text: str) -> str:
     """定义规范化体（仅判等用，不改写任何持久 DDL）：剥头（CREATE [OR REPLACE] VIEW
     [db.]`v`）+剥尾分号+压空白+剥冗余自别名（`c` AS `c` → `c`）。
@@ -638,7 +720,7 @@ def _def_body(text: str) -> str:
         t = t[:-1].rstrip()
     m = re.match(r"^CREATE (?:OR REPLACE )?VIEW (?:`[^`]+`\.)?`[^`]+`", t)
     if m:
-        t = t[m.end():]
+        t = t[m.end() :]
     t = re.sub(r"\s+", " ", t).strip()
     t = re.sub(r"`([A-Za-z0-9_]+)` AS `\1`", r"`\1`", t)
     return t
@@ -661,15 +743,19 @@ def _classify(journal: dict, live_defs: dict[str, str]) -> dict:
 
 def sync_gate_table(cur, gate_state: str, dv: str, db: str) -> None:
     """可选镜像（--gate-table 才启用；会在主库新增对象，须登记指纹——默认不建）。"""
-    cur.execute("CREATE TABLE IF NOT EXISTS `commerce_dw`.`d06_release_gate` ("
-                "gate_state varchar(16) NOT NULL, active_data_version varchar(64) NULL, "
-                "physical_db varchar(128) NULL, updated_at datetime NULL) "
-                "DISTRIBUTED BY HASH(`gate_state`) BUCKETS 1 "
-                "PROPERTIES (\"replication_allocation\" = \"tag.location.default: 1\")")
+    cur.execute(
+        "CREATE TABLE IF NOT EXISTS `commerce_dw`.`d06_release_gate` ("
+        "gate_state varchar(16) NOT NULL, active_data_version varchar(64) NULL, "
+        "physical_db varchar(128) NULL, updated_at datetime NULL) "
+        "DISTRIBUTED BY HASH(`gate_state`) BUCKETS 1 "
+        'PROPERTIES ("replication_allocation" = "tag.location.default: 1")'
+    )
     cur.execute("TRUNCATE TABLE `commerce_dw`.`d06_release_gate`")
-    cur.execute("INSERT INTO `commerce_dw`.`d06_release_gate` "
-                "(gate_state, active_data_version, physical_db, updated_at) VALUES (%s, %s, %s, NOW())",
-                (gate_state, dv, db))
+    cur.execute(
+        "INSERT INTO `commerce_dw`.`d06_release_gate` "
+        "(gate_state, active_data_version, physical_db, updated_at) VALUES (%s, %s, %s, NOW())",
+        (gate_state, dv, db),
+    )
 
 
 def converge_closed(state_dir: Path, journal: dict, adapter, cur) -> dict:
@@ -697,8 +783,7 @@ def converge_closed(state_dir: Path, journal: dict, adapter, cur) -> dict:
     restored = []
     for v in reversed([v for v in SWITCH_VIEWS if cls.get(v) == "new"]):
         try:
-            adapter.execute_ddl(cur, make_switch_ddl(journal["old_view_defs"][v]["definition"], v),
-                                step=f"restore:{v}")
+            adapter.execute_ddl(cur, make_switch_ddl(journal["old_view_defs"][v]["definition"], v), step=f"restore:{v}")
             journal["steps_done"].append({"step": f"restore:{v}", "at": now_iso()})
             restored.append(v)
         except ReleaseError as e:
@@ -713,8 +798,13 @@ def converge_closed(state_dir: Path, journal: dict, adapter, cur) -> dict:
     journal["updated_at"] = now_iso()
     atomic_write_json(state_paths(Path(state_dir))["journal"], journal)
     gate_write(state_dir, "closed", "converged_closed" if not restore_errors else "restore_failed")
-    return {"converged": not restore_errors, "exit_code": EX_FAILED if restore_errors else EX_FAILED,
-            "class": cls, "restored": restored, "pointer": pointer_action}
+    return {
+        "converged": not restore_errors,
+        "exit_code": EX_FAILED if restore_errors else EX_FAILED,
+        "class": cls,
+        "restored": restored,
+        "pointer": pointer_action,
+    }
 
 
 def run_publish(args) -> int:
@@ -726,24 +816,38 @@ def run_publish(args) -> int:
     adapter = None
     try:
         if args.fail_after and not args.rehearsal:
-            print(json.dumps({"status": "refused",
-                              "problems": ["--fail-after 必须与 --rehearsal 成对（受控演练）"]},
-                             ensure_ascii=False))
+            print(
+                json.dumps(
+                    {"status": "refused", "problems": ["--fail-after 必须与 --rehearsal 成对（受控演练）"]},
+                    ensure_ascii=False,
+                )
+            )
             return EX_REFUSED
         # 1) manifest 绑定（identity 全等；旧代次/漂移/主库一律拒绝）
         db, dv, manifest = bind_manifest(args.manifest)  # SystemExit → 2
         # 2) 门禁：DQ01-07 + 9 metric + DQ10
         results_doc = read_json_opt(Path(args.results))
         if results_doc is None or results_doc == "__CORRUPT__":
-            print(json.dumps({"status": "refused", "problems": [f"results 缺失或损坏: {args.results}"]},
-                             ensure_ascii=False))
+            print(
+                json.dumps(
+                    {"status": "refused", "problems": [f"results 缺失或损坏: {args.results}"]}, ensure_ascii=False
+                )
+            )
             return EX_REFUSED
         dq10_path = args.dq10_result or (state_dir / "dq10_result.json")
         dq10_doc = read_json_opt(Path(dq10_path)) if Path(dq10_path).exists() else None
         gates = validate_publish_gates(results_doc, dq10_doc, dv, db)
         if not gates["ok"]:
-            print(json.dumps({"status": "refused", "gate_problems": gates["problems"],
-                              "missing_metrics": gates["missing_metrics"]}, ensure_ascii=False))
+            print(
+                json.dumps(
+                    {
+                        "status": "refused",
+                        "gate_problems": gates["problems"],
+                        "missing_metrics": gates["missing_metrics"],
+                    },
+                    ensure_ascii=False,
+                )
+            )
             return EX_REFUSED
         # 3) 连接 + 候选对象集恰为 23
         adapter = RealAdapter() if args.adapter is None else args.adapter
@@ -756,44 +860,54 @@ def run_publish(args) -> int:
         old_defs = adapter.fetch_view_defs(cur)
         old_pointer = read_json_opt(sp["pointer"])
         if old_pointer == "__CORRUPT__":
-            print(json.dumps({"status": "refused", "problems": ["pointer 文件损坏——先人工核查"]},
-                             ensure_ascii=False))
+            print(json.dumps({"status": "refused", "problems": ["pointer 文件损坏——先人工核查"]}, ensure_ascii=False))
             return EX_REFUSED
         # 5) 计划新定义（4 改写 + 1 传递跟随；越界引用拒绝）
         new_defs = plan_new_defs(old_defs, db)
         # 6) 半切换 fail-closed
         prev_journal = read_json_opt(sp["journal"])
         if prev_journal == "__CORRUPT__":
-            print(json.dumps({"status": "refused", "problems": ["journal 文件损坏——先人工核查"]},
-                             ensure_ascii=False))
+            print(json.dumps({"status": "refused", "problems": ["journal 文件损坏——先人工核查"]}, ensure_ascii=False))
             return EX_REFUSED
         plan = plan_release(prev_journal or {"state": "idle"}, dv, db)
         if not plan["ok"]:
             print(json.dumps({"status": "fail_closed", "reason": plan["reason"]}, ensure_ascii=False))
             return EX_HALF_SWITCH
         # 7) gate closed
-        gate_write(state_dir, "closed", "publish_start", {"journal_ref": sp["journal"].name,
-                                                          "physical_db": db, "data_version": dv})
+        gate_write(
+            state_dir,
+            "closed",
+            "publish_start",
+            {"journal_ref": sp["journal"].name, "physical_db": db, "data_version": dv},
+        )
         if args.gate_table:
             sync_gate_table(cur, "closed", dv, db)
         if args.fail_after == "gate_close":
             raise ReleaseError("INJECTED fail-after gate_close (rehearsal)")
         # 8) journal 持久（旧定义/旧 pointer/计划新定义）
         journal = build_journal(old_defs, old_pointer)
-        journal.update({"new_view_defs": {v: {"definition": d["definition"], "sha256": d["sha256"],
-                                              "switch": d["switch"]} for v, d in new_defs.items()},
-                        "db": db, "data_version": dv, "batch_id": manifest.get("batch_id"),
-                        "manifest_path": str(args.manifest), "results_path": str(args.results),
-                        "rehearsal": bool(args.rehearsal),
-                        "fail_after": args.fail_after or None})
+        journal.update(
+            {
+                "new_view_defs": {
+                    v: {"definition": d["definition"], "sha256": d["sha256"], "switch": d["switch"]}
+                    for v, d in new_defs.items()
+                },
+                "db": db,
+                "data_version": dv,
+                "batch_id": manifest.get("batch_id"),
+                "manifest_path": str(args.manifest),
+                "results_path": str(args.results),
+                "rehearsal": bool(args.rehearsal),
+                "fail_after": args.fail_after or None,
+            }
+        )
         atomic_write_json(sp["journal"], journal)
         if args.fail_after == "journal_write":
             raise ReleaseError("INJECTED fail-after journal_write (rehearsal)")
         # 9) 逐视图切换（每步 DDL 成功后立即持久）
         for v in SWITCH_VIEWS:
             adapter.execute_ddl(cur, new_defs[v]["ddl"], step=f"switch:{v}")
-            journal["steps_done"].append({"step": f"view:{v}", "at": now_iso(),
-                                          "sha256": new_defs[v]["sha256"]})
+            journal["steps_done"].append({"step": f"view:{v}", "at": now_iso(), "sha256": new_defs[v]["sha256"]})
             atomic_write_json(sp["journal"], journal)
             if args.fail_after == f"view:{v}":
                 raise ReleaseError(f"INJECTED fail-after view:{v} (rehearsal)")
@@ -806,10 +920,16 @@ def run_publish(args) -> int:
         if args.fail_after == "graph_verify":
             raise ReleaseError("INJECTED fail-after graph_verify (rehearsal)")
         # 11) pointer 最后写
-        atomic_write_json(sp["pointer"], {"active_data_version": dv, "physical_db": db,
-                                          "batch_id": manifest.get("batch_id"),
-                                          "released_at": now_iso(),
-                                          "journal": sp["journal"].name})
+        atomic_write_json(
+            sp["pointer"],
+            {
+                "active_data_version": dv,
+                "physical_db": db,
+                "batch_id": manifest.get("batch_id"),
+                "released_at": now_iso(),
+                "journal": sp["journal"].name,
+            },
+        )
         journal["steps_done"].append({"step": "pointer_write", "at": now_iso()})
         atomic_write_json(sp["journal"], journal)
         if args.fail_after == "pointer_write":
@@ -823,8 +943,12 @@ def run_publish(args) -> int:
             sync_gate_table(cur, "open", dv, db)
         if args.fail_after == "gate_open":
             raise ReleaseError("INJECTED fail-after gate_open (rehearsal)")
-        print(json.dumps({"status": "released", "db": db, "data_version": dv,
-                          "switched": SWITCH_VIEWS, "follow": FOLLOW_VIEWS}, ensure_ascii=False))
+        print(
+            json.dumps(
+                {"status": "released", "db": db, "data_version": dv, "switched": SWITCH_VIEWS, "follow": FOLLOW_VIEWS},
+                ensure_ascii=False,
+            )
+        )
         return EX_OK
     except SystemExit as e:
         print(str(e), file=sys.stderr)
@@ -832,12 +956,10 @@ def run_publish(args) -> int:
     except ReleaseError as e:
         if journal is not None:
             conv = converge_closed(state_dir, journal, adapter, cur)
-            print(json.dumps({"status": "fail_closed", "error": str(e), "converge": conv},
-                             ensure_ascii=False))
+            print(json.dumps({"status": "fail_closed", "error": str(e), "converge": conv}, ensure_ascii=False))
             return conv["exit_code"]
         gate_write(state_dir, "closed", f"pre_journal_failure:{e}")
-        print(json.dumps({"status": "fail_closed", "error": str(e), "converge": "pre_journal"},
-                         ensure_ascii=False))
+        print(json.dumps({"status": "fail_closed", "error": str(e), "converge": "pre_journal"}, ensure_ascii=False))
         return EX_FAILED
     finally:
         if adapter is not None:
@@ -850,19 +972,25 @@ def run_recover(args) -> int:
     is_explicit_rollback = getattr(args, "cmd", "recover") == "rollback"
     journal = read_json_opt(sp["journal"])
     if journal is None or journal == "__CORRUPT__":
-        print(json.dumps({"status": "refused", "problems": ["journal 缺失或损坏——无可恢复状态"]},
-                         ensure_ascii=False))
+        print(json.dumps({"status": "refused", "problems": ["journal 缺失或损坏——无可恢复状态"]}, ensure_ascii=False))
         return EX_REFUSED
     if journal.get("state") == "released" and not is_explicit_rollback:
-        print(json.dumps({"status": "refused", "problems": ["journal=released 已收敛；如需回退用 rollback"]},
-                         ensure_ascii=False))
+        print(
+            json.dumps(
+                {"status": "refused", "problems": ["journal=released 已收敛；如需回退用 rollback"]}, ensure_ascii=False
+            )
+        )
         return EX_REFUSED
     gate = read_json_opt(sp["gate"])
     if journal.get("state") == "released" and is_explicit_rollback:
         gate_write(state_dir, "closed", "rollback_start")  # 回退起点：先关入口
     elif isinstance(gate, dict) and gate.get("gate_state") == "open":
-        print(json.dumps({"status": "refused", "problems": ["gate=open 但 journal 未收敛——状态矛盾，人工核查"]},
-                         ensure_ascii=False))
+        print(
+            json.dumps(
+                {"status": "refused", "problems": ["gate=open 但 journal 未收敛——状态矛盾，人工核查"]},
+                ensure_ascii=False,
+            )
+        )
         return EX_REFUSED
     direction = args.direction
     adapter = RealAdapter() if getattr(args, "adapter", None) is None else args.adapter
@@ -872,9 +1000,15 @@ def run_recover(args) -> int:
         if direction == "forward":
             # forward 必须重新过门禁（缺 --manifest/--results 拒绝）
             if not (args.manifest and args.results):
-                print(json.dumps({"status": "refused",
-                                  "problems": ["recover forward 必须带 --manifest 与 --results（重新过门禁）"]},
-                                 ensure_ascii=False))
+                print(
+                    json.dumps(
+                        {
+                            "status": "refused",
+                            "problems": ["recover forward 必须带 --manifest 与 --results（重新过门禁）"],
+                        },
+                        ensure_ascii=False,
+                    )
+                )
                 return EX_REFUSED
             try:
                 db, dv, manifest = bind_manifest(args.manifest)
@@ -886,15 +1020,13 @@ def run_recover(args) -> int:
             dq10_doc = read_json_opt(Path(dq10_path)) if Path(dq10_path).exists() else None
             gates = validate_publish_gates(results_doc, dq10_doc, dv, db)
             if not gates["ok"]:
-                print(json.dumps({"status": "refused", "gate_problems": gates["problems"]},
-                                 ensure_ascii=False))
+                print(json.dumps({"status": "refused", "gate_problems": gates["problems"]}, ensure_ascii=False))
                 return EX_REFUSED
         else:
             db = journal.get("db")
             dv = journal.get("data_version")
             if not db:
-                print(json.dumps({"status": "refused", "problems": ["journal 缺 db——无法收敛"]},
-                                 ensure_ascii=False))
+                print(json.dumps({"status": "refused", "problems": ["journal 缺 db——无法收敛"]}, ensure_ascii=False))
                 return EX_REFUSED
         live = adapter.fetch_view_defs(cur)
         cls = _classify(journal, live)
@@ -905,16 +1037,24 @@ def run_recover(args) -> int:
             journal["updated_at"] = now_iso()
             atomic_write_json(sp["journal"], journal)
             gate_write(state_dir, "closed", f"recover_unknown_defs:{','.join(unknown)}")
-            print(json.dumps({"status": "refused_converge", "unknown_views": unknown,
-                              "note": "未知定义拒绝覆盖——保持 closed，人工核查后重试"},
-                             ensure_ascii=False))
+            print(
+                json.dumps(
+                    {
+                        "status": "refused_converge",
+                        "unknown_views": unknown,
+                        "note": "未知定义拒绝覆盖——保持 closed，人工核查后重试",
+                    },
+                    ensure_ascii=False,
+                )
+            )
             return EX_UNKNOWN_STATE
         if direction == "rollback":
             restore_errors = []
             for v in reversed([v for v in SWITCH_VIEWS if cls[v] == "new"]):
                 try:
-                    adapter.execute_ddl(cur, make_switch_ddl(journal["old_view_defs"][v]["definition"], v),
-                                        step=f"recover_restore:{v}")
+                    adapter.execute_ddl(
+                        cur, make_switch_ddl(journal["old_view_defs"][v]["definition"], v), step=f"recover_restore:{v}"
+                    )
                     journal["steps_done"].append({"step": f"recover_restore:{v}", "at": now_iso()})
                     atomic_write_json(sp["journal"], journal)
                 except ReleaseError as e:
@@ -926,8 +1066,7 @@ def run_recover(args) -> int:
                 journal["updated_at"] = now_iso()
                 atomic_write_json(sp["journal"], journal)
                 gate_write(state_dir, "closed", "recover_restore_failed")
-                print(json.dumps({"status": "fail_closed", "restore_errors": restore_errors},
-                                 ensure_ascii=False))
+                print(json.dumps({"status": "fail_closed", "restore_errors": restore_errors}, ensure_ascii=False))
                 return EX_FAILED
             action = pointer_restore(state_dir, journal.get("old_pointer"))
             journal["steps_done"].append({"step": action, "at": now_iso()})
@@ -935,15 +1074,24 @@ def run_recover(args) -> int:
             journal["updated_at"] = now_iso()
             atomic_write_json(sp["journal"], journal)
             gate_write(state_dir, "closed", "recover_rolled_back")
-            print(json.dumps({"status": "rolled_back", "restored": [v for v in SWITCH_VIEWS if cls[v] == "new"],
-                              "pointer": action}, ensure_ascii=False))
+            print(
+                json.dumps(
+                    {
+                        "status": "rolled_back",
+                        "restored": [v for v in SWITCH_VIEWS if cls[v] == "new"],
+                        "pointer": action,
+                    },
+                    ensure_ascii=False,
+                )
+            )
             return EX_OK
         # forward：补完切换
         switch_errors = []
         for v in [v for v in SWITCH_VIEWS if cls[v] == "old"]:
             try:
-                adapter.execute_ddl(cur, make_switch_ddl(journal["new_view_defs"][v]["definition"], v),
-                                    step=f"recover_switch:{v}")
+                adapter.execute_ddl(
+                    cur, make_switch_ddl(journal["new_view_defs"][v]["definition"], v), step=f"recover_switch:{v}"
+                )
                 journal["steps_done"].append({"step": f"recover_switch:{v}", "at": now_iso()})
                 atomic_write_json(sp["journal"], journal)
             except ReleaseError as e:
@@ -955,26 +1103,34 @@ def run_recover(args) -> int:
             journal["updated_at"] = now_iso()
             atomic_write_json(sp["journal"], journal)
             gate_write(state_dir, "closed", "recover_forward_failed")
-            print(json.dumps({"status": "fail_closed", "restore_errors": switch_errors},
-                             ensure_ascii=False))
+            print(json.dumps({"status": "fail_closed", "restore_errors": switch_errors}, ensure_ascii=False))
             return EX_FAILED
         g = adapter.graph_check(cur, db)
         if not g["consistent"]:
-            print(json.dumps({"status": "refused_converge", "violations": g["violations"]},
-                             ensure_ascii=False))
+            print(json.dumps({"status": "refused_converge", "violations": g["violations"]}, ensure_ascii=False))
             gate_write(state_dir, "closed", "recover_forward_graph_inconsistent")
             return EX_FAILED
-        atomic_write_json(sp["pointer"], {"active_data_version": dv, "physical_db": db,
-                                          "batch_id": journal.get("batch_id"),
-                                          "released_at": now_iso(), "journal": sp["journal"].name,
-                                          "recovered_forward": True})
+        atomic_write_json(
+            sp["pointer"],
+            {
+                "active_data_version": dv,
+                "physical_db": db,
+                "batch_id": journal.get("batch_id"),
+                "released_at": now_iso(),
+                "journal": sp["journal"].name,
+                "recovered_forward": True,
+            },
+        )
         journal["steps_done"].append({"step": "pointer_write", "at": now_iso()})
         journal["state"] = "released"
         journal["updated_at"] = now_iso()
         atomic_write_json(sp["journal"], journal)
         gate_write(state_dir, "open", "recover_forward_released", {"physical_db": db, "data_version": dv})
-        print(json.dumps({"status": "released", "via": "recover_forward", "db": db,
-                          "data_version": dv}, ensure_ascii=False))
+        print(
+            json.dumps(
+                {"status": "released", "via": "recover_forward", "db": db, "data_version": dv}, ensure_ascii=False
+            )
+        )
         return EX_OK
     except ReleaseError as e:
         gate_write(state_dir, "closed", f"recover_error:{e}")
@@ -1016,9 +1172,14 @@ def run_status(args) -> int:
             live = {"error": str(e)}
         finally:
             adapter.close()
-    out = {"gate": gstate, "journal_state": jstate, "pointer": st["pointer"],
-           "journal_updated_at": journal.get("updated_at") if isinstance(journal, dict) else None,
-           "problems": problems, "live_graph": live}
+    out = {
+        "gate": gstate,
+        "journal_state": jstate,
+        "pointer": st["pointer"],
+        "journal_updated_at": journal.get("updated_at") if isinstance(journal, dict) else None,
+        "problems": problems,
+        "live_graph": live,
+    }
     print(json.dumps(out, ensure_ascii=False))
     if problems:
         return EX_REFUSED
@@ -1036,11 +1197,18 @@ def main(argv=None) -> int:
     p_pub.add_argument("--results", required=True, help="canonical d06_results.json")
     p_pub.add_argument("--dq10-result", default=None, help="独立 DQ10 实测结果（默认 state-dir 下）")
     p_pub.add_argument("--state-dir", default=str(DEFAULT_STATE_DIR))
-    p_pub.add_argument("--fail-after", default=None, choices=sorted(FAIL_AFTER_STEPS),
-                       help="受控演练：在该步完成后注入失败（必须配 --rehearsal）")
+    p_pub.add_argument(
+        "--fail-after",
+        default=None,
+        choices=sorted(FAIL_AFTER_STEPS),
+        help="受控演练：在该步完成后注入失败（必须配 --rehearsal）",
+    )
     p_pub.add_argument("--rehearsal", action="store_true", help="标记演练（fail-after 必需成对）")
-    p_pub.add_argument("--gate-table", action="store_true",
-                       help="额外同步主库 d06_release_gate 表（会新增主库对象，需登记指纹；默认不建）")
+    p_pub.add_argument(
+        "--gate-table",
+        action="store_true",
+        help="额外同步主库 d06_release_gate 表（会新增主库对象，需登记指纹；默认不建）",
+    )
 
     p_rec = sub.add_parser("recover", help="半切换收敛（默认 rollback；forward 需 --manifest/--results 重过门禁）")
     p_rec.add_argument("--direction", default="rollback", choices=["rollback", "forward"])
@@ -1082,8 +1250,7 @@ def read_release_state(outd: Path | None = None) -> dict:
     gate_p = outd / "release_gate.json"
     act_p = outd / "active_data_version.json"
     j_p = outd / "release_journal.json"
-    st = {"gate_exists": gate_p.exists(), "active_exists": act_p.exists(),
-           "journal_exists": j_p.exists()}
+    st = {"gate_exists": gate_p.exists(), "active_exists": act_p.exists(), "journal_exists": j_p.exists()}
     try:
         if gate_p.exists():
             st["gate"] = json.loads(gate_p.read_text(encoding="utf-8"))

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """M5 正式验收集机械检查（只读；stdlib only；不 import services/*；不连 Doris/LLM/RAG）。
 
 检查面：
@@ -12,6 +11,7 @@
 exit：0=全过；1=存在失败（逐条列出）。
 运行：python -X utf8 validate_cases.py [repo_root]
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -76,7 +76,9 @@ def main() -> int:
     dev = json.loads((CASES / "development/cases.json").read_text(encoding="utf-8"))
     acc = json.loads((CASES / "acceptance/cases.json").read_text(encoding="utf-8"))
     man = json.loads((CASES / "manifest.json").read_text(encoding="utf-8"))
-    approved = json.loads((REPO / "docs/implementation/runtime/M4_independent_oracles/oracles.json").read_text(encoding="utf-8"))
+    approved = json.loads(
+        (REPO / "docs/implementation/runtime/M4_independent_oracles/oracles.json").read_text(encoding="utf-8")
+    )
     public = json.loads((CASES / "oracle/results/m5_source_oracles.json").read_text(encoding="utf-8"))
     qp = json.loads((REPO / "config/contracts/commerce_m5/query_plan.contract.json").read_text(encoding="utf-8"))
 
@@ -84,15 +86,18 @@ def main() -> int:
     qp_intents = set(qp["properties"]["intent"]["enum"])
     qp_chains = set(qp["properties"]["chain"]["enum"])
     qp_param_keys = set(qp["properties"]["params"]["properties"])
-    mm = set(qp["properties"]["params"]["properties"]["metrics_monthly"]["items"]["enum"])
+    set(qp["properties"]["params"]["properties"]["metrics_monthly"]["items"]["enum"])
     ml = set(qp["properties"]["params"]["properties"]["metrics_logistics"]["items"]["enum"])
     # catalog key→intent（只读文本切片，不执行被测代码）
     cat_text = (REPO / "services/monthly_analysis.py").read_text(encoding="utf-8")
     b0 = cat_text.index("QUESTION_CATALOG: dict[str, dict] = {")
     b1 = cat_text.index("METRIC_BY_INTENT", b0)
-    key_intent = {m.group(1): m.group(3) for m in
-                  re.finditer(r'"([A-Za-z0-9_]+)": \{\s*"question": "(.*?)",\s*"intent": "([A-Za-z_]+)"',
-                              cat_text[b0:b1], re.S)}
+    key_intent = {
+        m.group(1): m.group(3)
+        for m in re.finditer(
+            r'"([A-Za-z0-9_]+)": \{\s*"question": "(.*?)",\s*"intent": "([A-Za-z_]+)"', cat_text[b0:b1], re.S
+        )
+    }
 
     def label_ok(d) -> bool:
         return d.get("label_source") == "agent_assisted" and d.get("human_confirmed") is False
@@ -236,8 +241,13 @@ def main() -> int:
     # ---- D manifest ----
     def walk_bindings(node, prefix=""):
         if isinstance(node, dict):
-            if "path" in node and "sha256" in node and isinstance(node["path"], str) \
-                    and isinstance(node["sha256"], str) and len(node["sha256"]) == 64:
+            if (
+                "path" in node
+                and "sha256" in node
+                and isinstance(node["path"], str)
+                and isinstance(node["sha256"], str)
+                and len(node["sha256"]) == 64
+            ):
                 yield prefix, node["path"], node["sha256"]
             for k, v in node.items():
                 yield from walk_bindings(v, f"{prefix}.{k}" if prefix else k)
@@ -272,8 +282,10 @@ def main() -> int:
         if not p.exists() or sha256_file(p) != want:
             fails.append(f"00 门禁锚不符: {rel}")
     refs_json = json.dumps(dev.get("refs", {})) + json.dumps(acc.get("refs", {}))
-    if GATE_ANCHORS["docs/implementation/M5-00/execution_report.json"] not in refs_json \
-            or GATE_ANCHORS["docs/implementation/reviews/M5-00_review.json"] not in refs_json:
+    if (
+        GATE_ANCHORS["docs/implementation/M5-00/execution_report.json"] not in refs_json
+        or GATE_ANCHORS["docs/implementation/reviews/M5-00_review.json"] not in refs_json
+    ):
         fails.append("cases refs 未绑当前 00 契约门禁 SHA")
 
     # ---- F 故障/生命周期 + 文本卫生 ----
@@ -294,8 +306,13 @@ def main() -> int:
                 fails.append(f"acc: {cid} 行为题不应含 numeric_refs")
     for name, obj in (("development", dev), ("acceptance", acc)):
         blob = json.dumps(obj, ensure_ascii=False)
-        for bad in ("services/monthly_analysis.py", "services/m4_query_filters.py",
-                    "services/logistics_review_analysis.py", "m5_status", "HANDOFF"):
+        for bad in (
+            "services/monthly_analysis.py",
+            "services/m4_query_filters.py",
+            "services/logistics_review_analysis.py",
+            "m5_status",
+            "HANDOFF",
+        ):
             if bad in blob:
                 fails.append(f"{name}: 含禁止引用 {bad}")
     oracle_src = (CASES / "oracle/m5_source_oracles.py").read_text(encoding="utf-8")
@@ -303,15 +320,22 @@ def main() -> int:
         if bad in oracle_src:
             fails.append(f"oracle 源码: 含禁止引用 {bad}")
 
-    print(json.dumps({
-        "dev_cases": len(dc), "acc_cases": len(ac),
-        "business_24": len(business),
-        "manifest_bindings_checked": len(bindings),
-        "original_bytes_checked": len(ORIGINAL_BYTES),
-        "gate_anchors_checked": len(GATE_ANCHORS),
-        "failures": fails,
-        "pass": not fails,
-    }, ensure_ascii=False, indent=1))
+    print(
+        json.dumps(
+            {
+                "dev_cases": len(dc),
+                "acc_cases": len(ac),
+                "business_24": len(business),
+                "manifest_bindings_checked": len(bindings),
+                "original_bytes_checked": len(ORIGINAL_BYTES),
+                "gate_anchors_checked": len(GATE_ANCHORS),
+                "failures": fails,
+                "pass": not fails,
+            },
+            ensure_ascii=False,
+            indent=1,
+        )
+    )
     return 0 if not fails else 1
 
 

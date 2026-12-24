@@ -1,11 +1,11 @@
 # 定义一个网络搜索的工具！
 # ======================== 导入核心依赖 ========================
+import os
 from typing import Literal
+
+from dotenv import load_dotenv
 from langchain_core.tools import tool
 from tavily import TavilyClient
-
-import os
-from dotenv import load_dotenv
 
 from api.monitor import monitor
 from utils.retry import retry_with_backoff
@@ -20,6 +20,7 @@ tavily_client = TavilyClient(
 
 
 # ======================== 带重试的搜索封装 ========================
+
 
 @retry_with_backoff(
     max_retries=1,
@@ -41,6 +42,7 @@ def _search_with_retry(query: str, topic: str, max_results: int, include_raw_con
 
 
 # ======================== LangChain 工具定义 ========================
+
 
 @tool
 def internet_search(
@@ -97,7 +99,7 @@ def internet_search(
         for field, limit in (("content", 1000), ("raw_content", 4000)):
             content = result.get(field)
             if content and len(content) > limit:
-                result[field] = content[:limit - len(truncation_marker)] + truncation_marker
+                result[field] = content[: limit - len(truncation_marker)] + truncation_marker
         results.append(result)
 
     response["results"] = results

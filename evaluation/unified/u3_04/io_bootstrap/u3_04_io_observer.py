@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """U3-04 IO 观测器（测试/评测进程内外置安装；零生产源改动）。
 
 经 sitecustomize（PYTHONPATH 注入）在统一服务与评测子进程启动时安装；也可由测试进程
@@ -12,6 +11,7 @@
 - http_out    urllib.urlopen / httpx / requests 的实际出站请求（host、url、purpose）
 任何观测点失败都不影响宿主（异常吞掉并记入 inst）。不做任何拦截或放行。
 """
+
 from __future__ import annotations
 
 import builtins
@@ -24,9 +24,10 @@ import threading
 import time
 
 _STATE = {"path": None, "lock": threading.Lock(), "installed": False, "inst": []}
-_ORIG_OPEN = builtins.open          # 写日志用原始 open，避免自触发递归
+_ORIG_OPEN = builtins.open  # 写日志用原始 open，避免自触发递归
 _EMITTING = threading.local()
-import contextvars
+import contextvars  # noqa: E402
+
 _CTX = contextvars.ContextVar("u3_04_io_ctx", default=None)
 
 
@@ -44,6 +45,8 @@ def reset_context(token):
 
 def current_context() -> dict:
     return dict(_CTX.get() or {})
+
+
 _WRITE_MODES = ("w", "a", "x", "+")
 
 
@@ -55,14 +58,13 @@ def _emit(kind: str, **kw):
     p = _STATE["path"]
     if not p:
         return
-    rec = {"t": time.time(), "kind": kind, "pid": os.getpid(),
-           "tid": threading.get_ident()}
+    rec = {"t": time.time(), "kind": kind, "pid": os.getpid(), "tid": threading.get_ident()}
     ctx = _CTX.get()
     if ctx:
         rec["ctx"] = dict(ctx)
     rec.update(kw)
     if getattr(_EMITTING, "on", False):
-        return                          # 观测器自身触发的 IO 不再记录（防递归）
+        return  # 观测器自身触发的 IO 不再记录（防递归）
     line = json.dumps(rec, ensure_ascii=False, default=str)
     _EMITTING.on = True
     try:
@@ -83,8 +85,7 @@ def _mark(name, fn):
         fn()
         _STATE["inst"].append({"name": name, "ok": True})
     except Exception as e:  # noqa: BLE001
-        _STATE["inst"].append({"name": name, "ok": False,
-                               "error": f"{type(e).__name__}: {str(e)[:160]}"})
+        _STATE["inst"].append({"name": name, "ok": False, "error": f"{type(e).__name__}: {str(e)[:160]}"})
 
 
 # ---------------- 文件 / sqlite / http ----------------
@@ -92,14 +93,16 @@ def _patch_file_io():
     _open = builtins.open
 
     def open_(file, mode="r", *a, **k):
-        if isinstance(mode, str) and any(c in mode for c in _WRITE_MODES) \
-                and not isinstance(file, int):
+        if isinstance(mode, str) and any(c in mode for c in _WRITE_MODES) and not isinstance(file, int):
             _emit("file_write", op="open", mode=mode, path=str(file)[:400])
         return _open(file, mode, *a, **k)
+
     builtins.open = open_
     import io
+
     io.open = open_
     import pathlib
+
     _wt, _wb = pathlib.Path.write_text, pathlib.Path.write_bytes
 
     def write_text(self, *a, **k):
@@ -109,6 +112,7 @@ def _patch_file_io():
     def write_bytes(self, *a, **k):
         _emit("file_write", op="write_bytes", path=str(self)[:400])
         return _wb(self, *a, **k)
+
     pathlib.Path.write_text, pathlib.Path.write_bytes = write_text, write_bytes
     for name in ("mkdir", "remove", "rename", "replace", "rmdir", "unlink"):
         orig = getattr(os, name, None)
@@ -119,12 +123,15 @@ def _patch_file_io():
             def w(*a, **k):
                 _emit("file_write", op=_n, paths=[str(x)[:300] for x in a[:2]])
                 return _o(*a, **k)
+
             return w
+
         setattr(os, name, mk(name, orig))
 
 
 def _patch_sqlite():
     import sqlite3
+
     _c = sqlite3.connect
 
     class CurProxy:
@@ -136,18 +143,15 @@ def _patch_sqlite():
             object.__setattr__(self, "_p", path)
 
         def execute(self, sql, *a, **k):
-            _emit("sqlite", op="execute", path=self._p, verb=_verb(sql),
-                  layer="cursor", stmt=str(sql)[:200])
+            _emit("sqlite", op="execute", path=self._p, verb=_verb(sql), layer="cursor", stmt=str(sql)[:200])
             return _wrap_cursor_result(self._cur.execute(sql, *a, **k), self._p)
 
         def executemany(self, sql, *a, **k):
-            _emit("sqlite", op="executemany", path=self._p, verb=_verb(sql),
-                  layer="cursor", stmt=str(sql)[:200])
+            _emit("sqlite", op="executemany", path=self._p, verb=_verb(sql), layer="cursor", stmt=str(sql)[:200])
             return self._cur.executemany(sql, *a, **k)
 
         def executescript(self, sql, *a, **k):
-            _emit("sqlite", op="executescript", path=self._p, verb="SCRIPT",
-                  layer="cursor", stmt=str(sql)[:200])
+            _emit("sqlite", op="executescript", path=self._p, verb="SCRIPT", layer="cursor", stmt=str(sql)[:200])
             return self._cur.executescript(sql, *a, **k)
 
         def __getattr__(self, n):
@@ -171,18 +175,15 @@ def _patch_sqlite():
             return CurProxy(super().cursor(*a, **k), self._p())
 
         def execute(self, sql, *a, **k):
-            _emit("sqlite", op="execute", path=self._p(), verb=_verb(sql), layer="conn",
-                  stmt=str(sql)[:200])
+            _emit("sqlite", op="execute", path=self._p(), verb=_verb(sql), layer="conn", stmt=str(sql)[:200])
             return _wrap_cursor_result(super().execute(sql, *a, **k), self._p())
 
         def executemany(self, sql, *a, **k):
-            _emit("sqlite", op="executemany", path=self._p(), verb=_verb(sql), layer="conn",
-                  stmt=str(sql)[:200])
+            _emit("sqlite", op="executemany", path=self._p(), verb=_verb(sql), layer="conn", stmt=str(sql)[:200])
             return super().executemany(sql, *a, **k)
 
         def executescript(self, sql, *a, **k):
-            _emit("sqlite", op="executescript", path=self._p(), verb="SCRIPT", layer="conn",
-                  stmt=str(sql)[:200])
+            _emit("sqlite", op="executescript", path=self._p(), verb="SCRIPT", layer="conn", stmt=str(sql)[:200])
             return super().executescript(sql, *a, **k)
 
         def commit(self):
@@ -204,46 +205,55 @@ def _patch_sqlite():
             pass
         _emit("sqlite", op="connect", path=str(database)[:300])
         return conn
+
     sqlite3.connect = connect
 
 
 def _patch_http():
     import urllib.request
+
     _uo = urllib.request.urlopen
 
     def urlopen(url, *a, **k):
         _emit("http_out", lib="urllib", url=str(getattr(url, "full_url", url))[:400])
         return _uo(url, *a, **k)
+
     urllib.request.urlopen = urlopen
     _od = urllib.request.OpenerDirector.open
 
     def od_open(self, fullurl, *a, **k):
         _emit("http_out", lib="urllib-opener", url=str(getattr(fullurl, "full_url", fullurl))[:400])
         return _od(self, fullurl, *a, **k)
+
     urllib.request.OpenerDirector.open = od_open
     try:
         import httpx
+
         _send = httpx.Client.send
 
         def send(self, request, *a, **k):
             _emit("http_out", lib="httpx", method=str(request.method), url=str(request.url)[:400])
             return _send(self, request, *a, **k)
+
         httpx.Client.send = send
         _asend = httpx.AsyncClient.send
 
         async def asend(self, request, *a, **k):
             _emit("http_out", lib="httpx_async", method=str(request.method), url=str(request.url)[:400])
             return await _asend(self, request, *a, **k)
+
         httpx.AsyncClient.send = asend
     except Exception as e:  # noqa: BLE001
-        raise RuntimeError(f"httpx patch: {e}")
+        raise RuntimeError(f"httpx patch: {e}") from e
     try:
         import requests
+
         _req = requests.Session.request
 
         def request(self, method, url, *a, **k):
             _emit("http_out", lib="requests", method=str(method), url=str(url)[:400])
             return _req(self, method, url, *a, **k)
+
         requests.Session.request = request
     except Exception:  # noqa: BLE001 — requests 可选
         pass
@@ -258,8 +268,13 @@ def _patch_mysql_connector(mod):
 
         def execute(self, sql, *a, **k):
             s = str(sql).strip()
-            _emit("sql", verb=s.split(" ", 1)[0].upper()[:12], target=self._t,
-                  stmt=s[:300], params_n=len(a[0]) if a and isinstance(a[0], (list, tuple, dict)) else 0)
+            _emit(
+                "sql",
+                verb=s.split(" ", 1)[0].upper()[:12],
+                target=self._t,
+                stmt=s[:300],
+                params_n=len(a[0]) if a and isinstance(a[0], (list, tuple, dict)) else 0,
+            )
             return self._c.execute(sql, *a, **k)
 
         def executemany(self, sql, *a, **k):
@@ -288,6 +303,7 @@ def _patch_mysql_connector(mod):
         target = f"{k.get('host', a[0] if a else '?')}:{k.get('port', '?')}"
         _emit("sql", verb="CONNECT", target=target, stmt="")
         return Conn(_connect(*a, **k), target)
+
     mod.connect = connect
 
 
@@ -303,10 +319,13 @@ def _is_rejected(result) -> bool:
 
 def _base(self, request, path):
     tc = getattr(request, "tool_call", None) or {}
-    return {"policy_tag": str(getattr(self, "policy_tag", "") or type(self).__name__),
-            "path": path, "tool": str(tc.get("name") or ""),
-            "call_id": str(tc.get("id") or "")[:40],
-            "subagent_type": (tc.get("args") or {}).get("subagent_type")}
+    return {
+        "policy_tag": str(getattr(self, "policy_tag", "") or type(self).__name__),
+        "path": path,
+        "tool": str(tc.get("name") or ""),
+        "call_id": str(tc.get("id") or "")[:40],
+        "subagent_type": (tc.get("args") or {}).get("subagent_type"),
+    }
 
 
 def _wrap_policy(cls):
@@ -328,16 +347,19 @@ def _wrap_policy(cls):
             try:
                 r = handler(req)
             except BaseException as e:  # noqa: BLE001 — 被吞异常也可见
-                _emit("handler_exception", **base,
-                      error=f"{type(e).__name__}: {str(e)[:160]}",
-                      dur_ms=int((time.time() - t0) * 1000))
+                _emit(
+                    "handler_exception",
+                    **base,
+                    error=f"{type(e).__name__}: {str(e)[:160]}",
+                    dur_ms=int((time.time() - t0) * 1000),
+                )
                 raise
-            _emit("handler_exited", **base, ok=not _is_rejected(r),
-                  dur_ms=int((time.time() - t0) * 1000))
+            _emit("handler_exited", **base, ok=not _is_rejected(r), dur_ms=int((time.time() - t0) * 1000))
             return r
+
         r = orig_sync(self, request, h)
         if not entered["v"]:
-            _emit("tool_denied", **base, code=_code(r))   # 拒绝发生在 handler 之前
+            _emit("tool_denied", **base, code=_code(r))  # 拒绝发生在 handler 之前
         return r
 
     async def awrap_tool_call(self, request, handler):
@@ -352,13 +374,16 @@ def _wrap_policy(cls):
             try:
                 r = await handler(req)
             except BaseException as e:  # noqa: BLE001
-                _emit("handler_exception", **base,
-                      error=f"{type(e).__name__}: {str(e)[:160]}",
-                      dur_ms=int((time.time() - t0) * 1000))
+                _emit(
+                    "handler_exception",
+                    **base,
+                    error=f"{type(e).__name__}: {str(e)[:160]}",
+                    dur_ms=int((time.time() - t0) * 1000),
+                )
                 raise
-            _emit("handler_exited", **base, ok=not _is_rejected(r),
-                  dur_ms=int((time.time() - t0) * 1000))
+            _emit("handler_exited", **base, ok=not _is_rejected(r), dur_ms=int((time.time() - t0) * 1000))
             return r
+
         r = await orig_async(self, request, ah)
         if not entered["v"]:
             _emit("tool_denied", **base, code=_code(r))
@@ -386,15 +411,18 @@ def _patch_runtime_attribution(module):
 
     def ask(self, *a, **k):
         import hashlib
+
         # UnifiedRuntime.ask(self, query, thread_id=None, *, ...)
         q = str(k.get("query") or (a[0] if a else ""))[:400]
         tid = k.get("thread_id") or (a[1] if len(a) > 1 else None)
-        tok = set_context(request_id=hashlib.sha256(q.encode("utf-8")).hexdigest()[:16],
-                          thread_id=str(tid or ""), question=q[:120])
+        tok = set_context(
+            request_id=hashlib.sha256(q.encode("utf-8")).hexdigest()[:16], thread_id=str(tid or ""), question=q[:120]
+        )
         try:
             return orig(self, *a, **k)
         finally:
             reset_context(tok)
+
     ask._u3_04_attr = True
     RT.ask = ask
 
@@ -457,8 +485,8 @@ def install(path: str) -> dict:
         if n == "mysql.connector":
             try:
                 import mysql.connector  # noqa: F401
-                _mark("mysql.connector(late)",
-                       lambda: _patch_mysql_connector(sys.modules["mysql.connector"]))
+
+                _mark("mysql.connector(late)", lambda: _patch_mysql_connector(sys.modules["mysql.connector"]))
             except Exception as e:  # noqa: BLE001
                 _STATE["inst"].append({"name": "mysql.connector(late)", "ok": False, "error": str(e)[:120]})
         elif n in sys.modules:
@@ -467,10 +495,9 @@ def install(path: str) -> dict:
     _mark("sqlite", _patch_sqlite)
     _mark("http", _patch_http)
     if not any(isinstance(f, _Finder) for f in sys.meta_path):
-        sys.meta_path.insert(0, _Finder())   # 先于默认 finder；非目标模块返回 None 交后续
+        sys.meta_path.insert(0, _Finder())  # 先于默认 finder；非目标模块返回 None 交后续
         _STATE["inst"].append({"name": "import-finder", "ok": True})
-    rec = {"argv": _argv(), "patches": list(_STATE["inst"]),
-           "all_ok": all(p["ok"] for p in _STATE["inst"])}
+    rec = {"argv": _argv(), "patches": list(_STATE["inst"]), "all_ok": all(p["ok"] for p in _STATE["inst"])}
     _emit("inst", **rec)
     return rec
 

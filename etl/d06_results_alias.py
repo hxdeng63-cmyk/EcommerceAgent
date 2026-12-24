@@ -1,6 +1,6 @@
-# -*- coding: utf-8 -*-
 """D06 results 接口别名适配（校验元数据；真实值派生零伪造；不入语义盐）。
 字面命令：python -X utf8 etl/d06_results_alias.py"""
+
 from __future__ import annotations
 
 import json
@@ -42,26 +42,45 @@ def main() -> int:
     for mid in METRIC_ALIAS_SRC:
         if mid in mc:
             e = mc[mid]
-            flat[mid] = {"match": bool(e.get("match")), "doris": e.get("actual"),
-                "oracle": e.get("expected"), "evidence": e.get("evidence")}
+            flat[mid] = {
+                "match": bool(e.get("match")),
+                "doris": e.get("actual"),
+                "oracle": e.get("expected"),
+                "evidence": e.get("evidence"),
+            }
             continue
         src_key, mode = METRIC_ALIAS_SRC[mid]
         if src_key in rec:
             v = rec[src_key]
             if mode == "policy_gate":
                 pol = v.get("policy", {})
-                ok = bool(v.get("doris_revenue_retained") == "838576.64"
-                    and pol.get("comparable") is False and pol.get("mom_pct") is None
-                    and pol.get("coverage_status") == "tail_coverage_unverified")
-                flat[mid] = {"match": ok, "doris": v.get("doris_revenue_retained"),
-                    "oracle": "2018-08 comparable=false/mom=NULL/838576.64 保留（policy-v2）", "evidence": v}
+                ok = bool(
+                    v.get("doris_revenue_retained") == "838576.64"
+                    and pol.get("comparable") is False
+                    and pol.get("mom_pct") is None
+                    and pol.get("coverage_status") == "tail_coverage_unverified"
+                )
+                flat[mid] = {
+                    "match": ok,
+                    "doris": v.get("doris_revenue_retained"),
+                    "oracle": "2018-08 comparable=false/mom=NULL/838576.64 保留（policy-v2）",
+                    "evidence": v,
+                }
             elif mid.startswith("m01_monthly"):
                 diffs = v.get("diffs", [])
-                flat[mid] = {"match": not diffs, "doris": f"{v.get('rows_doris')} months",
-                    "oracle": f"{v.get('rows_oracle')} months", "diffs": diffs}
+                flat[mid] = {
+                    "match": not diffs,
+                    "doris": f"{v.get('rows_doris')} months",
+                    "oracle": f"{v.get('rows_oracle')} months",
+                    "diffs": diffs,
+                }
             else:
-                flat[mid] = {"match": bool(v.get("match")), "doris": v.get("doris"),
-                    "oracle": v.get("oracle"), "evidence": v}
+                flat[mid] = {
+                    "match": bool(v.get("match")),
+                    "doris": v.get("doris"),
+                    "oracle": v.get("oracle"),
+                    "evidence": v,
+                }
         else:
             flat[mid] = {"match": False, "absent": True, "doris": None, "oracle": None}
     rec_flat = dict(rec)
@@ -71,16 +90,24 @@ def main() -> int:
     dq10p = REPO / "docs/implementation/D06/dq10_result.json"
     if dq10p.exists():
         d10 = json.loads(dq10p.read_text(encoding="utf-8"))
-        r["dq10"] = {"status": d10.get("status"), "diffs": d10.get("diffs", []),
-            "evidence": "dq10_result.json", "db": d10.get("db"),
+        r["dq10"] = {
+            "status": d10.get("status"),
+            "diffs": d10.get("diffs", []),
+            "evidence": "dq10_result.json",
+            "db": d10.get("db"),
             "data_version": d10.get("data_version"),
             "manifest_path": d10.get("manifest_path"),
-            "batch_id": d10.get("batch_id")}
+            "batch_id": d10.get("batch_id"),
+        }
         if d10.get("status") == "pass":
             r["publish"] = {"status": "gate_green_ready"}
     RP.write_text(json.dumps(r, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
-    print(json.dumps({"alias_dq": len(DQ_ALIAS), "flat_metrics": len(flat),
-        "dq10": r.get("dq10", {}).get("status")}, ensure_ascii=False))
+    print(
+        json.dumps(
+            {"alias_dq": len(DQ_ALIAS), "flat_metrics": len(flat), "dq10": r.get("dq10", {}).get("status")},
+            ensure_ascii=False,
+        )
+    )
     return 0
 
 

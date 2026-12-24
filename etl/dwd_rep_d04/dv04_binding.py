@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """DV-04 M4 corpus/index/KB 派生重绑定（新适配模块；不改已签 services/m4_release.py 等）。
 
 目的：DV-03 的 release_ext.plan_derived_files 只把 corpus_pointer/index_pointer 的
@@ -28,11 +27,11 @@ binding_sha256——而身份公式是
 
 本模块只做**计划与派生**（纯函数 + 显式写 ns 镜像目录），不连接、不执行 DDL、不改生产状态。
 """
+
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -64,8 +63,7 @@ class BindingError(Exception):
 
 def canonical_content_sha256(obj) -> str:
     """与 services/m4_release.canonical_content_sha256 完全一致的规范序列化 hash。"""
-    body = json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
-                      default=str).encode("utf-8")
+    body = json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
     return hashlib.sha256(body).hexdigest()
 
 
@@ -88,13 +86,13 @@ def _read_json(p: Path) -> dict:
 # 身份自证（复用 m4_release.verify_archived_manifest 的判据，独立重算供证据）
 # ---------------------------------------------------------------------------
 
+
 def verify_corpus_identity(manifest: dict) -> str:
     """实算 corpus identity 内容 hash；不等 manifest.corpus_version → BindingError。"""
     cv = manifest.get("corpus_version")
     recomputed = canonical_content_sha256(manifest.get("identity") or {})
     if cv != recomputed:
-        raise BindingError("CORPUS_IDENTITY_MISMATCH",
-                           f"declared={str(cv)[:12]} recomputed={recomputed[:12]}")
+        raise BindingError("CORPUS_IDENTITY_MISMATCH", f"declared={str(cv)[:12]} recomputed={recomputed[:12]}")
     return recomputed
 
 
@@ -102,14 +100,14 @@ def verify_index_identity(manifest: dict) -> str:
     iv = manifest.get("index_version")
     recomputed = canonical_content_sha256(manifest.get("identity") or {})
     if iv != recomputed:
-        raise BindingError("INDEX_IDENTITY_MISMATCH",
-                           f"declared={str(iv)[:12]} recomputed={recomputed[:12]}")
+        raise BindingError("INDEX_IDENTITY_MISMATCH", f"declared={str(iv)[:12]} recomputed={recomputed[:12]}")
     return recomputed
 
 
 # ---------------------------------------------------------------------------
 # 派生：corpus / index / binding / KB（内容复用 + identity.d6 重派生）
 # ---------------------------------------------------------------------------
+
 
 def rebind_corpus_manifest(old_manifest: dict, new_dv: str, new_db: str) -> tuple[dict, str]:
     """corpus identity.d6 → 新 dv/db；其余（800 records 等）原样。返回 (新 manifest, 新 corpus_version)。"""
@@ -125,8 +123,9 @@ def rebind_corpus_manifest(old_manifest: dict, new_dv: str, new_db: str) -> tupl
     return new_manifest, new_cv
 
 
-def rebind_index_manifest(old_manifest: dict, new_cv: str, new_cm_sha256: str,
-                          new_dv: str, new_db: str) -> tuple[dict, str]:
+def rebind_index_manifest(
+    old_manifest: dict, new_cv: str, new_cm_sha256: str, new_dv: str, new_db: str
+) -> tuple[dict, str]:
     """index identity 的 corpus_version / corpus_manifest_sha256 / d6 → 派生新值；其余原样。"""
     if not isinstance(old_manifest.get("identity"), dict):
         raise BindingError("INDEX_IDENTITY_MISSING")
@@ -143,8 +142,7 @@ def rebind_index_manifest(old_manifest: dict, new_cv: str, new_cm_sha256: str,
     return new_manifest, new_iv
 
 
-def rebind_binding_manifest(old_binding: dict, new_cv: str, new_iv: str,
-                            bound_at: str) -> tuple[dict, str]:
+def rebind_binding_manifest(old_binding: dict, new_cv: str, new_iv: str, bound_at: str) -> tuple[dict, str]:
     """binding 的 corpus_version/index_version/bound_at → 新值；doc_id_map_sha256 等原样复用。"""
     new_binding = json.loads(json.dumps(old_binding, ensure_ascii=False))
     new_binding["corpus_version"] = new_cv
@@ -167,6 +165,7 @@ def binding_bytes(binding: dict) -> bytes:
 # KB 派生（28 条内容复用；data_version / m4_index_observed / manifest_sha256 重算）
 # ---------------------------------------------------------------------------
 
+
 def rebind_kb_manifest(old_manifest: dict, new_dv: str, new_m4_index_observed: dict) -> tuple[dict, str]:
     """kb_manifest：data_version + 各 entry.versions.data_version + source_bindings.d*_registries
     sha（源注册表已由 release_ext 重绑定后重算）+ m4_index_observed 更新；entries 正文原样。"""
@@ -183,13 +182,15 @@ def rebind_kb_manifest(old_manifest: dict, new_dv: str, new_m4_index_observed: d
 
 def kb_content_binding_sha(entries: list) -> str:
     """content_binding_sha256 = sha256(entry_id + content_sha256 列表)（与 commerce_knowledge_release.publish 一致）。"""
-    payload = json.dumps([{"eid": e["entry_id"], "csha": e["content_sha256"]} for e in entries],
-                         ensure_ascii=False, sort_keys=True)
+    payload = json.dumps(
+        [{"eid": e["entry_id"], "csha": e["content_sha256"]} for e in entries], ensure_ascii=False, sort_keys=True
+    )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def rebind_kb_current(old_current: dict, new_manifest: dict, new_m4_index_observed: dict,
-                      new_seq: int, published_at: str) -> tuple[dict, str]:
+def rebind_kb_current(
+    old_current: dict, new_manifest: dict, new_m4_index_observed: dict, new_seq: int, published_at: str
+) -> tuple[dict, str]:
     """KB current.json：data_version/manifest_sha256/release_seq 更新；bindings（28 doc/chunk id）原样。"""
     new_current = json.loads(json.dumps(old_current, ensure_ascii=False))
     new_manifest_bytes = json.dumps(new_manifest, ensure_ascii=False, indent=1).encode("utf-8")
@@ -238,8 +239,7 @@ def load_old_artifacts(repo: Path = REPO) -> dict:
     }
 
 
-def derive_registry_files(new_dv: str, new_db: str, new_index_version: str,
-                          repo: Path = REPO) -> dict:
+def derive_registry_files(new_dv: str, new_db: str, new_index_version: str, repo: Path = REPO) -> dict:
     """重绑定 6 个注册表：data_version/captured_physical_db/m4_index_version（消除 m4-index-not-loaded）。"""
     out = {}
     for rel, fields in REGISTRY_FILES:
@@ -254,8 +254,7 @@ def derive_registry_files(new_dv: str, new_db: str, new_index_version: str,
     return out
 
 
-def derive_m4_kb_artifacts(new_dv: str, new_db: str, bound_at: str, published_at: str,
-                            repo: Path = REPO) -> dict:
+def derive_m4_kb_artifacts(new_dv: str, new_db: str, bound_at: str, published_at: str, repo: Path = REPO) -> dict:
     """派生全套 M4 corpus/index/KB 新工件（含新 corpus_version/index_version/binding_sha256/
     seq/epoch），复用内容。返回 {rel_path: file_bytes} 与关键派生值。"""
     art = load_old_artifacts(repo)
@@ -277,24 +276,51 @@ def derive_m4_kb_artifacts(new_dv: str, new_db: str, bound_at: str, published_at
 
     # 4) 新 pointer / gate / journal（release_seq 单调 +1）
     new_corpus_pointer = dict(art["corpus_pointer"])
-    new_corpus_pointer.update({
-        "release_seq": 2, "corpus_version": new_cv, "manifest_sha256": new_cm_sha,
-        "d6_data_version": new_dv, "d6_physical_db": new_db, "released_at": published_at,
-    })
+    new_corpus_pointer.update(
+        {
+            "release_seq": 2,
+            "corpus_version": new_cv,
+            "manifest_sha256": new_cm_sha,
+            "d6_data_version": new_dv,
+            "d6_physical_db": new_db,
+            "released_at": published_at,
+        }
+    )
     new_index_pointer = dict(art["index_pointer"])
-    new_index_pointer.update({
-        "release_seq": 3, "corpus_version": new_cv, "index_version": new_iv,
-        "binding_sha256": new_binding_sha, "manifest_sha256": new_im_sha,
-        "d6_data_version": new_dv, "d6_physical_db": new_db, "released_at": published_at,
-    })
+    new_index_pointer.update(
+        {
+            "release_seq": 3,
+            "corpus_version": new_cv,
+            "index_version": new_iv,
+            "binding_sha256": new_binding_sha,
+            "manifest_sha256": new_im_sha,
+            "d6_data_version": new_dv,
+            "d6_physical_db": new_db,
+            "released_at": published_at,
+        }
+    )
     new_corpus_gate = dict(art["corpus_gate"])
-    new_corpus_gate.update({"bound_release_seq": 2, "bound_manifest_sha256": new_cm_sha,
-                            "d6_data_version": new_dv, "bound_corpus_version": new_cv,
-                            "reason": "dv04 corpus rebind", "updated_at": published_at})
+    new_corpus_gate.update(
+        {
+            "bound_release_seq": 2,
+            "bound_manifest_sha256": new_cm_sha,
+            "d6_data_version": new_dv,
+            "bound_corpus_version": new_cv,
+            "reason": "dv04 corpus rebind",
+            "updated_at": published_at,
+        }
+    )
     new_index_gate = dict(art["index_gate"])
-    new_index_gate.update({"bound_release_seq": 3, "bound_manifest_sha256": new_im_sha,
-                           "bound_corpus_version": new_cv, "d6_data_version": new_dv,
-                           "reason": "dv04 index rebind", "updated_at": published_at})
+    new_index_gate.update(
+        {
+            "bound_release_seq": 3,
+            "bound_manifest_sha256": new_im_sha,
+            "bound_corpus_version": new_cv,
+            "d6_data_version": new_dv,
+            "reason": "dv04 index rebind",
+            "updated_at": published_at,
+        }
+    )
 
     # 5) 注册表重绑定（消除 m4-index-not-loaded；d07/m4 v1-v2 data_version/captured_physical_db）
     reg_files = derive_registry_files(new_dv, new_db, new_iv, repo)
@@ -302,15 +328,19 @@ def derive_m4_kb_artifacts(new_dv: str, new_db: str, bound_at: str, published_at
     index_pointer_bytes = json.dumps(new_index_pointer, ensure_ascii=False, indent=1).encode("utf-8")
 
     # 6) KB 重派生（release_seq 4 → 5；source_bindings 指向重绑定后注册表/指针新 sha）
-    new_m4_index_observed = {"release_seq": 3, "index_version": new_iv,
-                             "expected_counts": {"index_map_rows": 800, "document_count": 800,
-                                                 "dataset_chunk_count": 800}}
+    new_m4_index_observed = {
+        "release_seq": 3,
+        "index_version": new_iv,
+        "expected_counts": {"index_map_rows": 800, "document_count": 800, "dataset_chunk_count": 800},
+    }
     new_kb_manifest = rebind_kb_manifest(art["kb_manifest"], new_dv, new_m4_index_observed)
     sb = new_kb_manifest.get("source_bindings") or {}
-    sb_map = {"d07_schema": "knowledge/generated/d07/d07_schema_registry.json",
-              "d07_metrics": "knowledge/generated/d07/d07_metrics_registry.json",
-              "m4_schema_v2": "knowledge/generated/m4/v2/m4_schema_registry_v2.json",
-              "m4_metrics_v2": "knowledge/generated/m4/v2/m4_metrics_registry_v2.json"}
+    sb_map = {
+        "d07_schema": "knowledge/generated/d07/d07_schema_registry.json",
+        "d07_metrics": "knowledge/generated/d07/d07_metrics_registry.json",
+        "m4_schema_v2": "knowledge/generated/m4/v2/m4_schema_registry_v2.json",
+        "m4_metrics_v2": "knowledge/generated/m4/v2/m4_metrics_registry_v2.json",
+    }
     for key, rel in sb_map.items():
         if key in sb and rel in reg_sha:
             sb[key]["sha256"] = reg_sha[rel]
@@ -318,36 +348,70 @@ def derive_m4_kb_artifacts(new_dv: str, new_db: str, bound_at: str, published_at
         sb["m4_index_pointer"]["sha256"] = sha_bytes(index_pointer_bytes)
     new_kb_manifest_bytes = json.dumps(new_kb_manifest, ensure_ascii=False, indent=1).encode("utf-8")
     new_kb_manifest_sha = sha_bytes(new_kb_manifest_bytes)
-    new_kb_current, _ = rebind_kb_current(art["kb_current"], new_kb_manifest, new_m4_index_observed,
-                                          5, published_at)
-    new_kb_gate = {"gate_version": "commerce-m5-kb-gate-v1", "state": "open", "release_seq": 5,
-                   "reason": "dv04 kb rebind", "at": published_at}
+    new_kb_current, _ = rebind_kb_current(art["kb_current"], new_kb_manifest, new_m4_index_observed, 5, published_at)
+    new_kb_gate = {
+        "gate_version": "commerce-m5-kb-gate-v1",
+        "state": "open",
+        "release_seq": 5,
+        "reason": "dv04 kb rebind",
+        "at": published_at,
+    }
 
     # 7) journals 重派生（seq/版本回指新值；steps 保留历史语义）
     new_corpus_journal = dict(art["corpus_journal"])
-    new_corpus_journal.update({"state": "released", "release_seq": 2, "corpus_version": new_cv,
-                               "manifest_sha256": new_cm_sha, "updated_at": published_at})
+    new_corpus_journal.update(
+        {
+            "state": "released",
+            "release_seq": 2,
+            "corpus_version": new_cv,
+            "manifest_sha256": new_cm_sha,
+            "updated_at": published_at,
+        }
+    )
     new_index_journal = dict(art["index_journal"])
-    new_index_journal.update({"state": "released", "release_seq": 3, "index_version": new_iv,
-                              "binding_sha256": new_binding_sha, "corpus_version": new_cv,
-                              "updated_at": published_at})
+    new_index_journal.update(
+        {
+            "state": "released",
+            "release_seq": 3,
+            "index_version": new_iv,
+            "binding_sha256": new_binding_sha,
+            "corpus_version": new_cv,
+            "updated_at": published_at,
+        }
+    )
 
     files = {}
     files.update(reg_files)
-    files.update({
-        "knowledge/generated/m4/release/manifests/corpus__" + new_cv[:8] + ".json": corpus_manifest_bytes,
-        "knowledge/generated/m4/release/manifests/index__" + new_iv[:8] + ".json": index_manifest_bytes,
-        "knowledge/generated/m4/release/binding/index__" + new_iv[:8] + ".binding.json": new_binding_bytes,
-        "knowledge/generated/m4/release/corpus_pointer.json": json.dumps(new_corpus_pointer, ensure_ascii=False, indent=1).encode("utf-8"),
-        "knowledge/generated/m4/release/index_pointer.json": index_pointer_bytes,
-        "knowledge/generated/m4/release/corpus_gate.json": json.dumps(new_corpus_gate, ensure_ascii=False, indent=1).encode("utf-8"),
-        "knowledge/generated/m4/release/index_gate.json": json.dumps(new_index_gate, ensure_ascii=False, indent=1).encode("utf-8"),
-        "knowledge/generated/m4/release/corpus_journal.json": json.dumps(new_corpus_journal, ensure_ascii=False, indent=1).encode("utf-8"),
-        "knowledge/generated/m4/release/index_journal.json": json.dumps(new_index_journal, ensure_ascii=False, indent=1).encode("utf-8"),
-        "knowledge/generated/commerce_m5/kb_manifest.json": new_kb_manifest_bytes,
-        "knowledge/generated/commerce_m5/release/current.json": json.dumps(new_kb_current, ensure_ascii=False, indent=1).encode("utf-8"),
-        "knowledge/generated/commerce_m5/release/gate.json": json.dumps(new_kb_gate, ensure_ascii=False, indent=1).encode("utf-8"),
-    })
+    files.update(
+        {
+            "knowledge/generated/m4/release/manifests/corpus__" + new_cv[:8] + ".json": corpus_manifest_bytes,
+            "knowledge/generated/m4/release/manifests/index__" + new_iv[:8] + ".json": index_manifest_bytes,
+            "knowledge/generated/m4/release/binding/index__" + new_iv[:8] + ".binding.json": new_binding_bytes,
+            "knowledge/generated/m4/release/corpus_pointer.json": json.dumps(
+                new_corpus_pointer, ensure_ascii=False, indent=1
+            ).encode("utf-8"),
+            "knowledge/generated/m4/release/index_pointer.json": index_pointer_bytes,
+            "knowledge/generated/m4/release/corpus_gate.json": json.dumps(
+                new_corpus_gate, ensure_ascii=False, indent=1
+            ).encode("utf-8"),
+            "knowledge/generated/m4/release/index_gate.json": json.dumps(
+                new_index_gate, ensure_ascii=False, indent=1
+            ).encode("utf-8"),
+            "knowledge/generated/m4/release/corpus_journal.json": json.dumps(
+                new_corpus_journal, ensure_ascii=False, indent=1
+            ).encode("utf-8"),
+            "knowledge/generated/m4/release/index_journal.json": json.dumps(
+                new_index_journal, ensure_ascii=False, indent=1
+            ).encode("utf-8"),
+            "knowledge/generated/commerce_m5/kb_manifest.json": new_kb_manifest_bytes,
+            "knowledge/generated/commerce_m5/release/current.json": json.dumps(
+                new_kb_current, ensure_ascii=False, indent=1
+            ).encode("utf-8"),
+            "knowledge/generated/commerce_m5/release/gate.json": json.dumps(
+                new_kb_gate, ensure_ascii=False, indent=1
+            ).encode("utf-8"),
+        }
+    )
     derived = {
         "new_corpus_version": new_cv,
         "new_index_version": new_iv,
