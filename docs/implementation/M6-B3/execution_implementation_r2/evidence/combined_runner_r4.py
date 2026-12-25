@@ -40,10 +40,12 @@ SUITES = ["test_m4_multi_version_release.py", "test_m6_authority_v2.py", "test_m
 EXCLUDED_CLASSES = {"RealDwCorpusTests": "real f92 DW SELECT connection + temp dir under the old author's preparation tree (forbidden in r4; frozen corpus evidence reused)"}
 
 T0 = time.time(); START_ISO = datetime.now(timezone.utc).isoformat(); PID = os.getpid()
-log = {"record_type": "m6_b3_r4_process_log", "producer_session": "session-97d04c99-5270-4a8a-b1b7-a1de45995953", "actual_turn": 2, "pid": PID,
+ACTUAL_TURN = int(os.environ.get("M6_R4_ACTUAL_TURN", "3"))                                           # actual3 = verification closure (report revision 5)
+ROUND_NOTE = os.environ.get("M6_R4_ROUND_NOTE", "")                                                   # fix rationale / diff reason for THIS launch (recorded in the ledger)
+log = {"record_type": "m6_b3_r4_process_log", "producer_session": "session-97d04c99-5270-4a8a-b1b7-a1de45995953", "actual_turn": ACTUAL_TURN, "pid": PID,
        "argv": [sys.executable, "-B"] + list(sys.argv), "start_utc": START_ISO, "deadline_s": DEADLINE_S, "deadline_at_utc": None,
        "env": {"PYTHONDONTWRITEBYTECODE": os.environ.get("PYTHONDONTWRITEBYTECODE"), "dont_write_bytecode": sys.dont_write_bytecode},
-       "nested_subprocesses": 0, "tempdir_redirects": [], "excluded_test_classes": EXCLUDED_CLASSES, "phases": []}
+       "nested_subprocesses": 0, "tempdir_redirects": [], "excluded_test_classes": EXCLUDED_CLASSES, "phases": [], "round_note": ROUND_NOTE}
 log["deadline_at_utc"] = datetime.fromtimestamp(time.time() + DEADLINE_S, tz=timezone.utc).isoformat()
 
 
@@ -54,13 +56,21 @@ def _finish(exit_code: int, extra: dict) -> None:
     (EVID / "process_log.json").write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
     rounds_p = EVID / "process_rounds_r4.json"                                                      # append-only round ledger (every launch, every failed round)
     rounds = json.loads(rounds_p.read_text(encoding="utf-8")) if rounds_p.is_file() else {"record_type": "m6_b3_r4_process_rounds", "rounds": []}
-    if not any(r.get("pid") == PID and r.get("start_utc") == START_ISO for r in rounds["rounds"]):
-        rounds["rounds"].append({"round": len(rounds["rounds"]) + 1, "pid": PID, "argv": log["argv"], "start_utc": START_ISO, "end_utc": log["end_utc"], "elapsed_s": log["elapsed_s"],
+    rnd = next((r["round"] for r in rounds["rounds"] if r.get("pid") == PID and r.get("start_utc") == START_ISO), None)
+    if rnd is None:
+        rnd = len(rounds["rounds"]) + 1
+        rounds["rounds"].append({"round": rnd, "actual_turn": ACTUAL_TURN, "pid": PID, "argv": log["argv"], "start_utc": START_ISO, "end_utc": log["end_utc"], "elapsed_s": log["elapsed_s"],
                                  "exit_code": exit_code, "deadline_s": DEADLINE_S, "deadline_at_utc": log["deadline_at_utc"], "deadline_hit": log["deadline_hit"],
                                  "unittest": {k: v for k, v in (summary.get("unittest") or {}).items() if k in ("ran", "failures", "errors", "skipped", "ok")} if 'summary' in globals() else None,
                                  "cli_probes_ok": summary.get("cli_probes_ok") if 'summary' in globals() else None, "ok": summary.get("ok") if 'summary' in globals() else None,
-                                 "note": extra.get("note", "")})
+                                 "plan_digest_check_receipt": summary.get("plan_digest_check_receipt") if 'summary' in globals() else None,
+                                 "plan_consistent": summary.get("plan_consistent") if 'summary' in globals() else None, "note": ROUND_NOTE or extra.get("note", "")})
         rounds_p.write_text(json.dumps(rounds, ensure_ascii=False, indent=1), encoding="utf-8")
+    hist = EVID / "history"; hist.mkdir(exist_ok=True)                                                 # per-round evidence kept (never overwritten by a later round)
+    for name in ("combined_summary.json", "process_log.json", "unittest_output.txt"):
+        src = EVID / name
+        if src.is_file() and not (hist / f"round{rnd}_{name}").exists():
+            (hist / f"round{rnd}_{name}").write_bytes(src.read_bytes())
 
 
 def _watchdog():
@@ -106,8 +116,8 @@ def _sha(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-summary = {"record_type": "m6_b3_r4_combined_summary", "stage": "M6-B3", "phase": "execution_implementation", "revision": 4,
-           "producer_session": "session-97d04c99-5270-4a8a-b1b7-a1de45995953", "actual_turn": 2, "child_processes": 1, "pid": PID,
+summary = {"record_type": "m6_b3_r4_combined_summary", "stage": "M6-B3", "phase": "execution_implementation", "revision": 5, "candidate_revision": 4,
+           "producer_session": "session-97d04c99-5270-4a8a-b1b7-a1de45995953", "actual_turn": ACTUAL_TURN, "child_processes": 1, "pid": PID, "round_note": ROUND_NOTE,
            "real_db_connections": 0, "real_rf_calls": 0, "real_profile_writes": 0, "icacls_calls": 0, "nested_subprocesses": 0,
            "execution_approved": False, "actual_execution_authorized": False, "metadata_execution_approved": False, "ragflow_execution_approved": False}
 sys_path_before = list(sys.path)
@@ -187,7 +197,21 @@ try:
                         "copy_only": len(co), "copy_only_identical": len(co_ok), "pycache_dirs": sum(1 for p in CAND.rglob("__pycache__") if p.is_dir()),
                         "sys_path_unchanged": sys.path == sys_path_before, "candidate_in_sys_path": any("candidate_source" in q for q in sys.path),
                         "source_sha256": {p: _sha(REPO / p) for p in r4_files}}
-    summary["ok"] = bool(res.wasSuccessful() and summary["cli_probes_ok"] and summary["scope"]["exact_paths"] and len(co_ok) == len(co) and summary["scope"]["sys_path_unchanged"])
+    # ---------------------------------------------------------------- 4. plan binding vs the FINAL tree (actual3 condition 4): every candidate/live witness == current bytes; digest-check receipt == current plan
+    plan_obj = json.loads(plan_p.read_bytes()) if plan_p.is_file() else None
+    cand_w = (plan_obj or {}).get("candidate_source_witnesses") or {}
+    live_w = (plan_obj or {}).get("live_source_witnesses") or {}
+    cand_bad = sorted(set(r4_files) ^ set(cand_w)) + sorted(k for k in cand_w if k in r4_files and _sha(REPO / k) != cand_w[k])
+    live_bad = sorted(k for k, v in live_w.items() if not (REPO / k).is_file() or _sha(REPO / k) != v)
+    rec_p = OUT / "plan_digest_check_receipt.json"; rec_ok = False
+    if rec_p.is_file():
+        rec = json.loads(rec_p.read_bytes())
+        rec_ok = bool(plan_obj) and rec.get("plan_file_sha256") == _sha(plan_p) and rec.get("subplan_digests") == plan_obj.get("subplan_digests")
+    summary["plan_digest_check_receipt"] = bool(probes.get("execute_cli_plan", {}).get("status") == "plan_ok" and rec_ok)
+    summary["plan_consistent"] = {"candidate_witnesses": len(cand_w), "candidate_mismatch": cand_bad, "live_witnesses": len(live_w), "live_mismatch": live_bad,
+                                  "plan_file_sha256": _sha(plan_p) if plan_p.is_file() else None, "ok": bool(plan_obj and not cand_bad and not live_bad)}
+    summary["ok"] = bool(res.wasSuccessful() and summary["cli_probes_ok"] and summary["scope"]["exact_paths"] and len(co_ok) == len(co) and summary["scope"]["sys_path_unchanged"]
+                         and summary["plan_digest_check_receipt"] and summary["plan_consistent"]["ok"])
 except Exception:  # noqa: BLE001
     summary["ok"] = False; summary["runner_exception"] = traceback.format_exc()[-3000:]
 summary["tempdir_redirects"] = _redirects; summary["tempdir_redirect_count"] = len(_redirects)

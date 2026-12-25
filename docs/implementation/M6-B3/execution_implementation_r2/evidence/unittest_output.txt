@@ -51,6 +51,8 @@ test_identical_content_under_different_keys_kept_and_flagged (m6_r4_suite_3_test
 test_review_id_non_unique_never_merges_distinct_reviews (m6_r4_suite_3_test_m6_review_corpus_v2.AcceptancePolicyTests.test_review_id_non_unique_never_merges_distinct_reviews) ... ok
 test_same_key_duplicate_keeps_first_conflict_excludes_key (m6_r4_suite_3_test_m6_review_corpus_v2.AcceptancePolicyTests.test_same_key_duplicate_keeps_first_conflict_excludes_key) ... ok
 test_text_rules_empty_placeholder_residual (m6_r4_suite_3_test_m6_review_corpus_v2.AcceptancePolicyTests.test_text_rules_empty_placeholder_residual) ... ok
+test_b5_adapter_exception_in_later_batch_is_controlled_with_receipts (m6_r4_suite_4_test_m6_review_execution_v2.ApplyLoadTests.test_b5_adapter_exception_in_later_batch_is_controlled_with_receipts)
+review8 B-5：writer/reader 适配器异常与 guard 拒绝都在受控块内 → 返回带 receipts 的状态（已装批次保留、不发布），不再以原始异常逃逸。 ... ok
 test_expired_before_each_mutation_stops (m6_r4_suite_4_test_m6_review_execution_v2.ApplyLoadTests.test_expired_before_each_mutation_stops)
 IC4：每次 mutation 前核 expiry；过期后不能再 mutation（已插入的批保留，状态 stopped/unpublished）。 ... ok
 test_positive_full_chain_writer_insert_reader_readback (m6_r4_suite_4_test_m6_review_execution_v2.ApplyLoadTests.test_positive_full_chain_writer_insert_reader_readback) ... ok
@@ -80,24 +82,16 @@ test_installed_sdk_shapes_match_operator_assumptions (m6_r4_suite_6_test_m6_revi
 test_full_index_chain_resume_and_refusals (m6_r4_suite_6_test_m6_review_operator_v2.IndexViaOperatorTests.test_full_index_chain_resume_and_refusals) ... ok
 test_index_negative_paths (m6_r4_suite_6_test_m6_review_operator_v2.IndexViaOperatorTests.test_index_negative_paths) ... ok
 test_probe_then_full_resume_through_same_operator (m6_r4_suite_6_test_m6_review_operator_v2.LoadViaOperatorTests.test_probe_then_full_resume_through_same_operator) ... ok
+test_cli_positive_valid_permit_reaches_shared_operator (m6_r4_suite_6_test_m6_review_operator_v2.ProductionCliTests.test_cli_positive_valid_permit_reaches_shared_operator)
+review9 条件 7：**有效锚定许可**下 CLI main → registry → permit/plan 绑定 → 输入见证 → 共享 operator 的正向隔离可达性。 ... ok
 test_cli_production_refuses_before_adapters_and_delegates_only_under_anchor (m6_r4_suite_6_test_m6_review_operator_v2.ProductionCliTests.test_cli_production_refuses_before_adapters_and_delegates_only_under_anchor) ... ok
 test_production_adapters_are_lazy_and_witness_checked (m6_r4_suite_6_test_m6_review_operator_v2.ProductionCliTests.test_production_adapters_are_lazy_and_witness_checked) ... ok
+test_b3_provisioned_file_profile_feeds_reader_and_writer_factories_with_injected_connector (m6_r4_suite_6_test_m6_review_operator_v2.ProvisionViaOperatorTests.test_b3_provisioned_file_profile_feeds_reader_and_writer_factories_with_injected_connector)
+review8 B-3 正向 fixture：provisioning 写出的 profile（含 parent 三元组 + plan sha）经**实际** make_reader_factory / make_writer_factory 装载， ... ok
 test_provision_positive_fake_admin_and_real_anchor_refusal (m6_r4_suite_6_test_m6_review_operator_v2.ProvisionViaOperatorTests.test_provision_positive_fake_admin_and_real_anchor_refusal) ... ok
-test_release_positive_idempotent_and_replays (m6_r4_suite_6_test_m6_review_operator_v2.ReleaseAndSpotCheckTests.test_release_positive_idempotent_and_replays) ... FAIL
-
-======================================================================
-FAIL: test_release_positive_idempotent_and_replays (m6_r4_suite_6_test_m6_review_operator_v2.ReleaseAndSpotCheckTests.test_release_positive_idempotent_and_replays)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "E:\python\code\MultiAgent\docs\implementation\M6-B3\candidate_source_r4\tests\test_m6_review_operator_v2.py", line 453, in test_release_positive_idempotent_and_replays
-    self.assertEqual(cm.exception.code, "expired"); self.assertFalse((Path(d) / "rel3").exists())
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: 'receipts_incomplete' != 'expired'
-- receipts_incomplete
-+ expired
-
+test_release_positive_idempotent_and_replays (m6_r4_suite_6_test_m6_review_operator_v2.ReleaseAndSpotCheckTests.test_release_positive_idempotent_and_replays) ... ok
 
 ----------------------------------------------------------------------
-Ran 72 tests in 2.087s
+Ran 75 tests in 3.681s
 
-FAILED (failures=1)
+OK

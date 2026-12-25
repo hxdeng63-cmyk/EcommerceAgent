@@ -1,6 +1,6 @@
 # M6-B3 candidate_source_r4 — architecture (execution_implementation, revision 4)
 
-producer_session `session-97d04c99-5270-4a8a-b1b7-a1de45995953` · actual_turn 2 · implemented true · ready_for_review true (caveat in the report) · all approval flags false
+producer_session `session-97d04c99-5270-4a8a-b1b7-a1de45995953` · actual_turn 3 (report revision 5; candidate r4) · implemented true · ready_for_review true (caveat in the report) · all approval flags false
 
 **Principle.** One shared real operator path for the production CLI and for fixture tests. Trust is the protected root anchor plus its anchored registries (null now →
 every real call refuses **before any adapter is built**). Production adapters are lazy and only constructed after an anchored permit, a bound plan, recomputed input
@@ -19,6 +19,7 @@ Operator (services/m6_review_operator_v2)  ◄── fixtures inject ONLY the lo
   release   → receipts → payload digest → anchored release authority (tuple binds payload) → full64 atomic immutable version dir → reader-side reconstruction
   spot_check→ deterministic sample (854 for 42687)
 ```
+CLI reachability: `m6_execute_cli.main(argv, *, _anchor=None, _adapters_factory=None)` — keyword-only test seams (never settable from argv/env); with a synthetic anchored registry + fake adapters the production code path runs end to end (provision/load/index/release) and still refuses `registry_not_anchored` / `expired`.
 `*` every mutating RPC is preceded by `MutationGate.allow(action)` (real clock; expiry re-checked each time). Poll/read after expiry stays read-only.
 
 **Trust.** Anchor = protected root-owned file (not a signature). r4 does **not** pin its file SHA in code: pinning created a cycle (code → anchor → registry → plan → code)

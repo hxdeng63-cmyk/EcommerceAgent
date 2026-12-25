@@ -40,3 +40,51 @@
 五个阻断分别为：生产入口在有效许可后仍无条件拒绝、缺少完整RF索引编排、配置写读目标字段不一致、CREATE USER密码占位符重复引用，以及批次第二次许可检查/写入异常可能丢失已有回执。见[旧r3独立报告](../docs/implementation/M6-B3/independent_execution_implementation_review_v1/review.md)及[root处置](../docs/implementation/runtime/M6-B3_execution_implementation_review1_root_disposition.json)。
 
 新作者B第2回合仍在隔离r4目录实施，31个候选文件已齐，尚无最终停写报告；root已更新其只读prior-review回执，未向忙会话重复派发。待停写后核31源/11原样复用/保护链，再交原同一独审第9回合全面复审。root机械冻结与派审脚本已准备好，尚未对未完成代码执行。真实数据库/账号/配置文件/RF上传解析及发布仍未授权；B3未完成、完整V1未完成，M7人工标注仍延期。
+
+
+## 14:33 续接：新版补测与计划一致性闭合
+
+新作者第2回合已停写，但最后一轮72项测试中1项失败（71通过），最后四个文件的修复未复跑，执行计划也需重建以对应最终源码。root未将其送审或记为全绿，已封存31源文件和两套17项输出共65件，并核对2866保护项、33仓外项、11原样复用文件及60证据哈希。
+
+现已派同一作者第3回合做有限补测、真实失败的最小修复和最终计划哈希校验；前瞻最多3个串行验证子进程，各600秒，旧六轮失败完整保留。报告按revision5记录，只有当前源码测试与plan全部一致才冻结交原独审第9回合。默认服务、旧知识版本和真实数据库/索引均未由本轮改动。
+
+
+## 14:54 续接：75项通过，正式独审启动
+
+同一作者第3回合完成75/75测试与组合CLI检查，包含有效许可CLI到共享operator的正向场景。root核最终31源文件与最后测试source map、execution_plan的源见证完全相符，plan文件SHA回执一致。原六轮和新增首轮2失败1错误均保留。
+
+报告JSON重复字段（失败数量与描述共用failures）已由同一作者第4回合做记录修正，数量2和原描述分别保留，代码/计划/测试结果未变，未新增测试。root封存原83件字节并确认仅6授权文书变化；最终revision6冻结87文件，31源、11原样复用、3053保护哈希及33仓外原件全部通过。原同一独审第9回合已启动全面实现/计划审查。
+
+[当前冻结清单](../docs/implementation/runtime/M6-B3_execution_implementation_stopped_manifest_revision6.json)。当前尚未取得独立PASS，实际初始化、数据库写入、账号与profile创建、RAGFlow上传解析和默认激活均未授权。M7人工标注继续延期。
+
+
+## 当前暂停点：原生Pro七天额度耗尽
+
+第9回合独审因原生模型接口429“7天使用上限”结束，未生成最终review.json，结论为未完成。21份公开局部审查工件已逐字节归档；87停写文件、31源及3053保护/33仓外链未变。接口提示2026-12-21 14:37:47后可继续，未注明时区。
+
+root对最终冻结代码做隔离接口核验，发现三个须修正的问题：Doris官方SHOW GRANTS返回结构适配、新库不存在时的表预检、两次profile写入之间的实时许可复查。探针没有真实数据库/RF/profile调用；这是root补充阻断，不是原生独审结论，也不抹去75项通过的历史结果。实际初始化/索引/激活仍未授权。
+
+[额度阻断记录](../docs/implementation/runtime/M6-B3_review9_native_quota_block.json)、[三项执行阻断](../docs/implementation/runtime/M6-B3_revision6_root_provisioning_execution_hold.json)、[下一轮具体修复草案](../docs/implementation/runtime/M6-B3_next_targeted_repair_after_quota_draft.json)。
+
+用户选择恢复当前原生Pro额度后继续，当前路由保持yijing/glm-5.4。待用户通知额度确已恢复，再最小能力检查并按草案授权同作者下一第5回合修复、同原审查者下一第10回合完整复审。未更改模型、服务、付费或全局配置；不对硬额度持续重试。人工标注延期不变。
+
+
+## 额度恢复后续接：三项初始化契约修复已启动
+
+用户明确“已经恢复了”，当前原生Pro同一路由yijing/glm-5.4已通过route_callable和tool_call_verified检查。旧429与第9回合未完成审查历史保留。root重新核87冻结文件、3053保护项与33仓外项，并逐字节归档87件，原作者第5回合已启动revision7修复；仅7候选源允许演进，其他24候选与3249保护项固定，输出使用全新execution_implementation_r3两套目录。
+
+三项修复为真实Doris SHOW GRANTS返回形状及最小权限核验、未建库时的条件表预检、逐profile写入实时许可复查。修复后重新组合验证并重建source/plan哈希，再交同一原审查者第10回合全面独审。旧75项通过仅属当时版本；当前修复版未签收，真实数据库/RF/profile写和默认激活仍未授权。
+
+
+## 2026-12-16 15:34：初始化三项修复进入正式复审
+
+原作者第5回合完成revision7：真实Doris聚合权限行(dict/tuple)与精确对象/权限检查、absent-db条件预检、每次profile写入即时许可检查已实现。最新79项测试和组合CLI检查全过；本轮先4失败2错误、修正后通过，两轮及原因均留存。root核31最终源与测试/plan完全一致、6子计划规范化哈希和top plan SHA回执一致，冻结78文件；24原样候选、3249保护项与33仓外项均未变化。
+
+[最新冻结](../docs/implementation/runtime/M6-B3_execution_implementation_stopped_manifest_revision7.json)。原同一独审第10回合已启动完整复核；作者测试不替代独审，旧第9回合仍记录未完成。root补充阻断待独立证据和root单独处置；真实数据库/用户/profile创建、RF上传解析和默认激活均未授权。
+
+
+## 2026-12-16 16:03：正式独审FAIL两项，同作者继续修复
+
+原同一审查者第10回合正式FAIL，确认R7-F1：同一持久receipt store的样例3条+全量N条回执被重复求和，完整发布被误拒；R7-F2：权限行未知非空列被投影丢弃而通过。root已核77独审指纹、78冻结文件、3249保护项及33仓外项，归档22份独审原字节。
+
+[正式独审](../docs/implementation/M6-B3/independent_revision7_review_v1/review.md)。已封存旧78件，原作者第6回合正在revision8定点修复，7源允许演进、24候选保持原样；新增整链样例→全量→发布和重复续跑/截断/跨身份负控，最多6串行验证child。完成后原同一审查者第11回合复审。旧79项测试属于历史版本，不表示本轮通过；真实操作继续阻断。

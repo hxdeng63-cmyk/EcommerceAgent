@@ -205,17 +205,33 @@ def phase_fl05(roots: dict, params: dict) -> dict:
 # KB 块显式降级继续，knowledge 子层与知识查询路径如实失败。
 # ---------------------------------------------------------------------------
 def phase_fl06(roots: dict, params: dict) -> dict:
-    import commerce_knowledge as CK
-    orig_query = CK.CommerceKnowledge.query
+    import importlib
+    patched = []
+    for mod_name, cls_name in (
+        ("commerce_knowledge", "CommerceKnowledge"),
+        ("services.commerce_knowledge", "CommerceKnowledge"),
+        ("commerce_knowledge_v2", "CommerceKnowledgeV2"),
+        ("services.commerce_knowledge_v2", "CommerceKnowledgeV2"),
+    ):
+        try:
+            mod = importlib.import_module(mod_name)
+        except Exception:
+            continue
+        cls = getattr(mod, cls_name, None)
+        if cls is None or not hasattr(cls, "query"):
+            continue
+        orig = cls.query
+        err_cls = getattr(mod, "KnowledgeNotReady", None)
 
-    def _broken_query(self, knowledge_type, question, **kw):
-        code = getattr(CK, "KnowledgeNotReady", None)
-        if code is not None:
-            raise code("KNOWLEDGE_SEMANTIC_UNAVAILABLE",
-                        "u107-fixture: kb query path broken")
-        raise RuntimeError("u107-fixture: kb query path broken")
+        def _make_broken(ec):
+            def _broken(self, knowledge_type, question, **kw):
+                if ec is not None:
+                    raise ec("KNOWLEDGE_SEMANTIC_UNAVAILABLE", "u107-fixture: kb query path broken")
+                raise RuntimeError("u107-fixture: kb query path broken")
+            return _broken
 
-    CK.CommerceKnowledge.query = _broken_query
+        cls.query = _make_broken(err_cls)
+        patched.append((cls, orig))
     rec: dict = {"boundary": "fixture", "injection_point":
                   "commerce_knowledge.CommerceKnowledge.query → 进程内替换为真实"
                   "异常（KNOWLEDGE_SEMANTIC_UNAVAILABLE；KB manifest/版本文件零"
@@ -261,7 +277,8 @@ def phase_fl06(roots: dict, params: dict) -> dict:
             .get("rows", [])
         rt.shutdown()
     finally:
-        CK.CommerceKnowledge.query = orig_query
+        for cls, orig in patched:
+            cls.query = orig
     return rec
 
 

@@ -25,6 +25,15 @@ IC9 初始化驱动（仅未来精确初始化许可；r4 修订）：
     profile.target 绑定 parent_db/parent_data_version/parent_manifest_sha256（metadata factory 必需）；错误脱敏；绝不覆盖既有凭据；无 f92 扩权/回退；
   * 外来已存在对象 → 拒绝；每个 mutation 前**真实时钟**重核 expiry；每动作持久化脱敏 attempt/partial receipt；owned receipt 需 root 采纳（不自claimed）。
 IC7 发布目录：full64 版本身份或显式前缀冲突拒绝；独占 staging → 原子发布；同 full 版本 + 同字节幂等；不同 payload 不能覆盖既有发布；失败/部分写入保留旧 pin。
+revision7（targeted repair，producer actual5；ROOT-R6-P1..P3）：
+  * P1：SHOW [ALL] GRANTS 解析改为 Doris **官方聚合列形状**（UserIdentity/Comment/Password/Roles/GlobalPrivs/CatalogPrivs/DatabasePrivs/TablePrivs/ColPrivs/
+    ResourcePrivs/WorkloadGroupPrivs；dict 与 tuple 行）；主身份精确、catalog=internal、计划库、两张计划表**精确**、权限 = 该账号唯一允许的权限；
+    拒绝其它库/其它表（含同名后缀碰撞）/额外业务授权/全局/目录/列/资源/显式角色/未知权限/缺 catalog/畸形条目；
+    唯一允许的隐式系统默认：internal.information_schema 与 internal.mysql 的 SELECT_PRIV、normal 工作组的 USAGE_PRIV（文档记载；不是业务对象许可，不扩 f92）。
+    文档为已核 primary 来源（SHOW_GRANTS_DOC）；真实服务器输出形状仍未验证（待未来探针）。
+  * P2：计划库不存在时不再对不存在的库 SHOW TABLES（条件化预检）；查询失败 ≠ 不存在 → 受控码 preflight_query_failed（不吞异常）；外来对象仍拒绝。
+  * P3：每次**实际** profile mutation 前（含第二个 writer）即时重核 permit + initialize + now；reader 写后期满 → 拒绝 writer，记录被拒动作与脱敏 partial outcome
+    （profiles_written 仅文件名；不生成/不触碰真实 profile）。
 """
 from __future__ import annotations
 
@@ -37,7 +46,7 @@ import stat
 from datetime import datetime, timezone
 from pathlib import Path
 
-PROV_RULE = "m6-provisioning-v4"
+PROV_RULE = "m6-provisioning-v5"
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 # 受保护 root anchor：固定路径（相对真实仓库根）。r4：**不**在代码里钉死其文件 SHA（见模块说明的 hash 环分析）。
 ANCHOR_REL = "docs/implementation/runtime/M6-B3_ROOT_TRUST_ANCHOR.json"
@@ -65,7 +74,15 @@ DORIS_PRIVILEGES = frozenset({"ADMIN_PRIV", "GRANT_PRIV", "NODE_PRIV", "SELECT_P
                               "SHOW_VIEW_PRIV", "CREATE_VIEW_PRIV", "CREATE_ROUTINE_PRIV", "ALTER_ROUTINE_PRIV", "EXECUTE_ROUTINE_PRIV", "WORKLOAD_GROUP_PRIV",
                               "DATABASE_BLOCK_PRIV", "SHOW_PROC_PRIV", "REPOSITORY_PRIV", "BLACKLIST_PRIV", "FILE_PRIV", "IMPERSONATE_PRIV"})
 # `SHOW ALL GRANTS FOR '<user>'@'<host>'`（Doris 2.x/3.x/4.x 文档表格形状；dictionary cursor → dict 行；tuple 行按此列序位置映射）
-SHOW_GRANTS_COLUMNS = ("UserIdent", "Grantor", "Privilege", "CatalogName", "DbName", "TableName", "TableNameList", "ColumnTableName", "ColumnName", "IsGrantable")
+# Doris 官方 `SHOW [ALL] GRANTS` 输出列（3.x 文档；ROOT-R6-P1）：聚合权限字符串列，**不是**逐条 Privilege/DbName/TableName 行
+SHOW_GRANTS_DOC = "https://doris.apache.org/docs/3.x/sql-manual/sql-statements/account-management/SHOW-GRANTS/"
+SHOW_GRANTS_COLUMNS = ("UserIdentity", "Comment", "Password", "Roles", "GlobalPrivs", "CatalogPrivs", "DatabasePrivs", "TablePrivs", "ColPrivs", "ResourcePrivs", "WorkloadGroupPrivs")
+SHOW_GRANTS_SHAPE = "doris_show_grants_official@3.x"
+# 唯一显式允许的**隐式系统默认**（文档记载的新用户默认权限；不是任何业务对象的许可，也不是 f92 扩权）：
+#   internal.information_schema / internal.mysql 上的 SELECT_PRIV；默认 normal 工作组上的 USAGE_PRIV。
+IMPLICIT_DB_DEFAULTS = frozenset({("internal", "information_schema", "SELECT_PRIV"), ("internal", "mysql", "SELECT_PRIV")})
+IMPLICIT_WORKLOAD_DEFAULTS = frozenset({("normal", "USAGE_PRIV")})
+ALLOWED_TABLE_PRIV = {"reader": "SELECT_PRIV", "writer": "LOAD_PRIV"}
 
 
 class ProvisioningRefused(Exception):
@@ -221,9 +238,24 @@ EXEC_STATEMENTS = {
     "grant_reader_map": {"kind": "GRANT", "actor": "admin", "mutation": True, "sql": f"GRANT SELECT_PRIV ON `{PLANNED_NEW_DB}`.`{PLANNED_TABLES[1]}` TO '{READER_USER}'@'{ACCOUNT_HOST}';", "args": []},
     "grant_writer_text": {"kind": "GRANT", "actor": "admin", "mutation": True, "sql": f"GRANT LOAD_PRIV ON `{PLANNED_NEW_DB}`.`{PLANNED_TABLES[0]}` TO '{WRITER_USER}'@'{ACCOUNT_HOST}';", "args": []},
     "grant_writer_map": {"kind": "GRANT", "actor": "admin", "mutation": True, "sql": f"GRANT LOAD_PRIV ON `{PLANNED_NEW_DB}`.`{PLANNED_TABLES[1]}` TO '{WRITER_USER}'@'{ACCOUNT_HOST}';", "args": []},
-    "show_grants_reader": {"kind": "READBACK", "actor": "admin", "mutation": False, "sql": f"SHOW ALL GRANTS FOR '{READER_USER}'@'{ACCOUNT_HOST}';", "args": []},
-    "show_grants_writer": {"kind": "READBACK", "actor": "admin", "mutation": False, "sql": f"SHOW ALL GRANTS FOR '{WRITER_USER}'@'{ACCOUNT_HOST}';", "args": []},
+    "show_grants_reader": {"kind": "READBACK", "actor": "admin", "mutation": False, "sql": f"SHOW GRANTS FOR '{READER_USER}'@'{ACCOUNT_HOST}';", "args": []},
+    "show_grants_writer": {"kind": "READBACK", "actor": "admin", "mutation": False, "sql": f"SHOW GRANTS FOR '{WRITER_USER}'@'{ACCOUNT_HOST}';", "args": []},
+    # (revision12) owned-partial recovery mutations ONLY: parameterized ALTER USER … IDENTIFIED BY %s for the two fixed owned accounts
+    # (Doris basic ALTER USER; no 4.2 dual password clauses; secrets are process-local and never logged). No CREATE/DROP/GRANT/REVOKE/row DML.
+    "alter_user_reader": {"kind": "DCL", "actor": "admin", "mutation": True, "sql": f"ALTER USER '{READER_USER}'@'{ACCOUNT_HOST}' IDENTIFIED BY %s;", "args": ["<generated reader secret>"]},
+    "alter_user_writer": {"kind": "DCL", "actor": "admin", "mutation": True, "sql": f"ALTER USER '{WRITER_USER}'@'{ACCOUNT_HOST}' IDENTIFIED BY %s;", "args": ["<generated writer secret>"]},
 }
+RECOVERY_MUTATION_ORDER = ("alter_user_reader", "alter_user_writer")
+# read-only revalidation statements (recovery preflight; never mutating)
+RECOVERY_READ_STATEMENTS = {
+    "show_tables": f"SHOW TABLES FROM `{PLANNED_NEW_DB}`;",
+    "show_create_text": f"SHOW CREATE TABLE `{PLANNED_NEW_DB}`.`{PLANNED_TABLES[0]}`;",
+    "show_create_map": f"SHOW CREATE TABLE `{PLANNED_NEW_DB}`.`{PLANNED_TABLES[1]}`;",
+    "count_text": f"SELECT COUNT(*) AS n FROM `{PLANNED_NEW_DB}`.`{PLANNED_TABLES[0]}`;",
+    "count_map": f"SELECT COUNT(*) AS n FROM `{PLANNED_NEW_DB}`.`{PLANNED_TABLES[1]}`;",
+    "users_exist": f"SELECT user, host FROM mysql.user WHERE user IN ('{READER_USER}','{WRITER_USER}');",
+}
+RECOVERY_RULE = "m6-owned-partial-recovery@1"
 MUTATION_ORDER = ("create_db", "create_text", "create_map", "create_user_reader", "create_user_writer",
                   "grant_reader_text", "grant_reader_map", "grant_writer_text", "grant_writer_map")
 PREFLIGHT_STATEMENTS = {
@@ -251,48 +283,116 @@ def assert_connector_placeholders(sql: str, args: list) -> None:
         raise ProvisioningRefused("one_statement_per_action", sql[:60])
 
 
-# ---------------------------------------------------------------- Doris SHOW ALL GRANTS（表格形状）精确解析
-def _grant_row_fields(row) -> dict | None:
-    """dict 行（dictionary cursor）直接按列名；tuple/list 行按 SHOW_GRANTS_COLUMNS 位置映射；其它 → None。"""
+# ---------------------------------------------------------------- Doris SHOW [ALL] GRANTS：官方聚合列形状解析（ROOT-R6-P1）
+def _is_empty_cell(v) -> bool:
+    """显式空值：None / 空白 / 'NULL'（文档记载的空值表示）。仅此类未知列可按政策忽略；非空未知列 → 拒绝（R7-F2）。"""
+    return v is None or (isinstance(v, str) and v.strip() in ("", "NULL", "null", "Null")) or v == []
+
+
+def _unknown_columns(row: dict) -> list:
+    """(R7-F2) dict 行中不属于官方 11 列的键 → 非空者拒绝（仅返回字段名，不含值）；tuple 行按位置有界（arity 严格：超出官方 11 列的任何项——无论是否为空——都拒绝）。"""
+    return sorted(str(k) for k in row if k not in SHOW_GRANTS_COLUMNS and not _is_empty_cell(row.get(k)))
+
+
+def _grant_row_fields(row) -> tuple[dict | None, list]:
+    """dictionary cursor 行 → 先审未知键（R7-F2），再按官方列名投影（缺失列 = None）；tuple/list 行 → 按 SHOW_GRANTS_COLUMNS 位置映射（超出官方 arity 的非空项 → 拒绝）；其它 → None。"""
     if isinstance(row, dict):
-        return {k: row.get(k) for k in SHOW_GRANTS_COLUMNS if k in row} or None
+        if not any(k in row for k in SHOW_GRANTS_COLUMNS):
+            return None, []
+        return {k: row.get(k) for k in SHOW_GRANTS_COLUMNS}, _unknown_columns(row)
     if isinstance(row, (list, tuple)):
-        return {SHOW_GRANTS_COLUMNS[i]: row[i] for i in range(min(len(row), len(SHOW_GRANTS_COLUMNS)))}
-    return None
+        extra = [f"#{i}" for i in range(len(row)) if i >= len(SHOW_GRANTS_COLUMNS)]     # tuple arity is STRICT: any item beyond the 11 official columns refuses (value irrelevant)
+        return {SHOW_GRANTS_COLUMNS[i]: row[i] for i in range(min(len(row), len(SHOW_GRANTS_COLUMNS)))}, [f"positional:{e}" for e in extra]
+    return None, []
 
 
-def parse_show_grants(rows: list) -> dict:
-    """Doris `SHOW ALL GRANTS` 表格行 → {(priv, table)} 集合 + 异常清单（wildcard/role/未知权限/GRANT OPTION/禁用权限必须为空）。
-    行形状：{UserIdent, Grantor, Privilege, CatalogName, DbName, TableName, TableNameList, ColumnTableName, ColumnName, IsGrantable}（dictionary cursor）或同序 tuple。
-    DbName/TableName 为 '*' → wildcard；Privilege 不在 Doris 规范权限表（典型为角色名）→ role/unknown；IsGrantable 为 true → grant option。"""
-    privs, bad = set(), []
-    for r in rows or []:
-        f = _grant_row_fields(r)
+def _norm_priv(name) -> str:
+    """文档显示大小写（Select_priv / Load_priv / Usage_priv）→ 规范大写（SELECT_PRIV …）；空/NULL → ''。"""
+    n = re.sub(r"[^A-Z_]", "", str(name or "").strip().upper())
+    return "" if n in ("", "NULL") else n
+
+
+def _split_entries(cell) -> list:
+    """单元格内多条目：文档显示为换行分隔；兼容分号分隔。空/NULL → []。"""
+    return [e.strip() for e in re.split(r"[\n;]+", str(cell if cell is not None else "")) if e.strip() and e.strip().upper() != "NULL"]
+
+
+def _split_entry(entry: str):
+    """`scope: priv1, priv2` → (scope_parts, [PRIV_UPPER])；无冒号 → (None, [PRIV])（全局式条目）。完整解析，不做子串匹配。"""
+    if ":" in entry:
+        scope, privs = entry.split(":", 1)
+        parts = [x.strip().strip("`") for x in scope.strip().split(".")]
+        return parts, [p for p in (_norm_priv(x) for x in privs.split(",")) if p]
+    return None, [p for p in (_norm_priv(entry),) if p]
+
+
+def parse_show_grants(rows: list, *, user: str | None = None, host: str = ACCOUNT_HOST, allowed_priv: str | None = None) -> dict:
+    """官方 Doris `SHOW [ALL] GRANTS` 行（dict 或 tuple）→ {(PRIV, table)} 业务表权限集合 + 异常清单（必须为空）+ 隐式默认清单。
+    规则（fail-closed）：(R7-F2) dict 行的**未知键**非空 → 拒绝（仅字段名入码；显式 NULL/空按政策忽略），tuple 行超出官方 arity 的非空项 → 拒绝；
+    UserIdentity 必须**精确**等于 'user'@'host'；Roles 非空 → 拒绝；GlobalPrivs/CatalogPrivs/ColPrivs/ResourcePrivs 非空 → 拒绝；
+    DatabasePrivs 仅允许 internal.information_schema / internal.mysql 的 SELECT_PRIV（隐式默认），其余（含计划库的库级权限）→ 拒绝；
+    TablePrivs 必须 catalog=internal、db=计划新库、table=两张计划表**精确**（后缀碰撞/其它表/其它库/其它 catalog → 拒绝），权限 = 该账号唯一允许的权限；
+    WorkloadGroupPrivs 仅允许 normal: USAGE_PRIV；未知权限名/缺 catalog/畸形条目 → 拒绝。不解析则不做任何猜测。"""
+    rows = list(rows or [])
+    privs, bad, implicit, idents = set(), [], [], []
+    if not rows:
+        bad.append("no_rows")
+    for r in rows:
+        f, unknown = _grant_row_fields(r)
         if f is None:
-            bad.append("row_shape:" + type(r).__name__)
-            continue
-        priv = str(f.get("Privilege") or "").strip()
-        db, tbl = str(f.get("DbName") or "").strip(), str(f.get("TableName") or "").strip()
-        grantable = str(f.get("IsGrantable") or "").strip().lower()
-        if "*" in db or "*" in tbl or "all privileges" in priv.lower():
-            bad.append("wildcard:" + (priv or "*")[:40])
-        if priv not in DORIS_PRIVILEGES:
-            bad.append("role_or_unknown_privilege:" + priv[:60])
-        if grantable in ("true", "1", "yes"):
-            bad.append("grant_option:" + priv[:40])
-        if priv in GRANT_FORBIDDEN:
-            bad.append("forbidden:" + priv)
-        for t in PLANNED_TABLES:
-            if t in tbl:
-                privs.add((priv, t))
-    return {"privs": privs, "wildcards_or_roles": bad, "n_rows": len(rows or []), "shape": "doris_show_all_grants_table"}
+            bad.append("row_shape:" + type(r).__name__); continue
+        for u in unknown:
+            bad.append("unknown_nonempty_column:" + u)                   # (R7-F2) fail-closed: a permission-bearing column we do not model is never ignored
+        ident = str(f.get("UserIdentity") or "").strip()
+        idents.append(ident)
+        if user is not None and ident != f"'{user}'@'{host}'":
+            bad.append("principal_mismatch:" + (ident[:60] or "empty")); continue
+        if str(f.get("Roles") or "").strip():
+            bad.append("explicit_role:" + str(f.get("Roles")).strip()[:60])
+        for col, code in (("GlobalPrivs", "global_privilege"), ("CatalogPrivs", "catalog_privilege"), ("ColPrivs", "column_privilege"), ("ResourcePrivs", "resource_privilege")):
+            for e in _split_entries(f.get(col)):
+                bad.append(f"{code}:{e[:60]}")
+        for e in _split_entries(f.get("DatabasePrivs")):
+            scope, names = _split_entry(e)
+            if scope is None or len(scope) != 2 or not names:
+                bad.append("malformed_database_entry:" + e[:60]); continue
+            for pr in names:
+                if pr not in DORIS_PRIVILEGES: bad.append("unknown_privilege:" + pr[:40])
+                if tuple(scope) + (pr,) in IMPLICIT_DB_DEFAULTS: implicit.append(".".join(scope) + ":" + pr)
+                else: bad.append("database_privilege:" + e[:60])
+        for e in _split_entries(f.get("TablePrivs")):
+            scope, names = _split_entry(e)
+            if scope is None or len(scope) < 2 or not names:
+                bad.append("malformed_table_entry:" + e[:60]); continue
+            if len(scope) == 2:
+                bad.append("catalog_missing:" + e[:60]); continue
+            if len(scope) != 3:
+                bad.append("malformed_table_entry:" + e[:60]); continue
+            cat, db, tbl = scope
+            for pr in names:
+                if pr not in DORIS_PRIVILEGES: bad.append("unknown_privilege:" + pr[:40])
+                if cat != "internal": bad.append("table_other_catalog:" + e[:60]); continue
+                if db != PLANNED_NEW_DB: bad.append("table_other_db:" + e[:60]); continue
+                if tbl not in PLANNED_TABLES: bad.append("table_other:" + e[:60]); continue      # 其它表 / 同名后缀碰撞 / 额外业务表
+                if allowed_priv is not None and pr != allowed_priv: bad.append("table_priv_forbidden:" + pr); continue
+                if pr in GRANT_FORBIDDEN: bad.append("table_priv_forbidden:" + pr); continue
+                privs.add((pr, tbl))
+        for e in _split_entries(f.get("WorkloadGroupPrivs")):
+            scope, names = _split_entry(e)
+            if scope is None or len(scope) != 1 or len(names) != 1:
+                bad.append("workload_group_privilege:" + e[:60]); continue
+            if (scope[0], names[0]) in IMPLICIT_WORKLOAD_DEFAULTS: implicit.append(f"{scope[0]}:{names[0]}")
+            else: bad.append("workload_group_privilege:" + e[:60])
+    return {"privs": privs, "wildcards_or_roles": bad, "implicit_defaults": sorted(set(implicit)), "n_rows": len(rows), "shape": SHOW_GRANTS_SHAPE, "user_identities": idents}
 
 
 def verify_privileges(reader_rows: list, writer_rows: list) -> dict:
-    """精确核：reader == {SELECT_PRIV × 两表}，writer == {LOAD_PRIV × 两表}，无任何 wildcard/role/grant option，无禁止权限。"""
+    """精确核：reader == {SELECT_PRIV × 两表}，writer == {LOAD_PRIV × 两表}；主身份精确；任何其它权限/角色/全局/目录/列/资源/未知条目/**未知非空列** → 拒绝；
+    仅允许文档记载的隐式系统默认（information_schema/mysql SELECT；normal USAGE）。"""
     out = {}
     for name, rows in (("reader", reader_rows), ("writer", writer_rows)):
-        parsed = parse_show_grants(rows)
+        user = READER_USER if name == "reader" else WRITER_USER
+        parsed = parse_show_grants(rows, user=user, allowed_priv=ALLOWED_TABLE_PRIV[name])
         if parsed["wildcards_or_roles"]:
             raise ProvisioningRefused("privilege_wildcard_or_role", f"{name}: {parsed['wildcards_or_roles'][:3]}")
         if parsed["privs"] != EXPECTED_PRIVS[name]:
@@ -309,7 +409,17 @@ def generate_secret() -> str:
 
 
 def profile_path(kind: str, *, base_dir: Path) -> Path:
-    return Path(base_dir) / PROFILE_DIR_SUB / PROFILE_FILES[kind]
+    """默认合同：base_dir = LOCALAPPDATA 根（OP.production_adapters 传入）；此处追加 CommerceAgent **一次**。
+    revision12 修正：旧默认 base 已含 CommerceAgent 再被追加一次 → 双目录；现在若调用方传入的 base 已以 CommerceAgent 结尾则不再追加（显式 profile_base 约定保留）。"""
+    b = Path(base_dir)
+    if b.name.lower() == PROFILE_DIR_SUB.lower():
+        return b / PROFILE_FILES[kind]
+    return b / PROFILE_DIR_SUB / PROFILE_FILES[kind]
+
+
+def legacy_double_profile_path(kind: str, *, base_dir: Path) -> Path:
+    """revision11 实际布局（双目录 CommerceAgent/CommerceAgent/file）——恢复预检只做 exists 检查，绝不写入/覆盖。"""
+    return Path(base_dir) / PROFILE_DIR_SUB / PROFILE_DIR_SUB / PROFILE_FILES[kind]
 
 
 def profile_body(kind: str, *, user: str, password: str, host: str, port: int, account_host: str, target: dict, plan_sha256: str) -> bytes:
@@ -365,6 +475,10 @@ class FileProfileStore:
     def exists(self, kind: str) -> bool:
         return self.path_for(kind).is_file()
 
+    def exists_legacy_double(self, kind: str) -> bool:
+        """revision11 双目录布局的存在性（恢复预检 4 布尔之一；只 is_file，不读）。"""
+        return legacy_double_profile_path(kind, base_dir=self.base_dir).is_file()
+
     def read(self, kind: str) -> dict:
         p = self.path_for(kind)
         if not p.is_file():
@@ -402,6 +516,10 @@ class MemoryProfileStore:
     def exists(self, kind: str) -> bool:
         return kind in self.bodies
 
+    def exists_legacy_double(self, kind: str) -> bool:
+        """fixture：legacy 双目录布局默认不存在；测试可经 self.legacy_double 集合注入“已存在”负例。"""
+        return kind in getattr(self, "legacy_double", set())
+
     def read(self, kind: str) -> dict:
         if kind not in self.bodies:
             raise ProvisioningRefused("PROFILE_MISSING", PROFILE_FILES[kind])
@@ -428,6 +546,125 @@ class MemoryReceiptStore:
 
     def list(self, name: str) -> list:
         return list(self.items.get(name, []))
+
+
+def canonical_schema_sha(rows: list) -> str:
+    """SHOW CREATE TABLE 行（dict）的 canonical digest（sort_keys/compact/ensure_ascii=False），与 root adoption snapshot.schema_rows_sha256 同一算法。"""
+    return digest([{str(k): str(v) for k, v in dict(r).items()} for r in rows])
+
+
+def run_owned_partial_recovery(*, permit, anchor: RootAnchor, adoption: dict, admin_exec, parent: dict, profile_store, now_fn=None, receipt_store=None, log: list | None = None) -> dict:
+    """revision12 owned-partial 恢复驱动（仅未来精确 initialize_recovery 许可；测试用 fake admin + MemoryProfileStore + mock ACL）。
+    阶段 A（任何 mutation 前，全部只读 admin_exec）：两表名单精确、两表 SHOW CREATE canonical SHA == adoption.snapshot.schema_rows_sha256、两表 0 行、
+    仅两个指定 user@host、两用户 SHOW GRANTS FOR 经**现有**严格 verify_privileges 通过、adoption.snapshot/origin 与 grant 绑定一致、4 个 profile 布尔（canonical once /
+    legacy double）均不存在。任一不符 → 受控拒绝（0 mutation）。
+    阶段 B（仅恢复 mutation）：每个 mutation 前实时核 permit + action initialize_recovery + expiry；ALTER USER reader → writer（参数 %s，密码仅内存）；
+    FileProfileStore 独占写两 profile（现 ACL）；内部 public 字段验证；新 owned_initialization receipt（链接 origin_partial/文件 SHA/恢复尝试/当前 plan，待 root 采纳）。
+    任一失败：持久脱敏 attempt/partial context（谁已 rotation / profile；无 secret args/body），立即停，不重试、不删除。"""
+    log = log if log is not None else []
+    steps, attempts, written = [], [], {}
+    rotated: list = []
+
+    def _attempt(key, fn):
+        st = {"action": key, "at": utcnow().isoformat(), "status": "started"}
+        attempts.append(st)
+        try:
+            out = fn(); st["status"] = "ok"; return out
+        except Exception as e:  # noqa: BLE001 — 脱敏：只留类型/受控码
+            st["status"] = "failed"; st["error"] = getattr(e, "code", type(e).__name__); raise
+
+    def _gate():
+        exp = permit.get("expires_at")
+        if permit.get("execution_scope") != "initialize_recovery" or "initialize_recovery" not in (permit.get("allowed_actions") or []):
+            raise ProvisioningRefused("recovery_scope_required", "initialize_recovery scope + action required")
+        try:
+            anchor.approve_record("execution", permit, now=now_fn() if now_fn else None,
+                                  extra_checks=lambda rec: (_ for _ in ()).throw(ProvisioningRefused("recovery_action_forbidden", "initialize_recovery")) if "initialize_recovery" not in (rec.get("allowed_actions") or []) else None)
+        except ProvisioningRefused:
+            raise
+        except Exception as e:  # noqa: BLE001
+            raise ProvisioningRefused(getattr(e, "code", type(e).__name__), getattr(e, "detail", "")) from None
+
+    snap = adoption["snapshot"]
+    fail = None
+    try:
+        # ---------------- A. read-only revalidation (no mutation)
+        _gate()
+        tables = [str(list(dict(r).values())[0]) for r in _attempt("recovery.show_tables", lambda: admin_exec(RECOVERY_READ_STATEMENTS["show_tables"], []))]
+        steps.append({"phase": "recovery_revalidate", "object": "tables", "status": "ok" if sorted(tables) == sorted(PLANNED_TABLES) else "mismatch", "at": utcnow().isoformat()})
+        if sorted(tables) != sorted(PLANNED_TABLES):
+            raise ProvisioningRefused("recovery_tables_mismatch", f"expected exactly {sorted(PLANNED_TABLES)}, got {sorted(tables)}")
+        for key, tname in (("show_create_text", PLANNED_TABLES[0]), ("show_create_map", PLANNED_TABLES[1])):
+            rows = _attempt(f"recovery.{key}", lambda k=key: admin_exec(RECOVERY_READ_STATEMENTS[k], []))
+            got = canonical_schema_sha(rows)
+            if got != snap["schema_rows_sha256"][tname]:
+                raise ProvisioningRefused("recovery_schema_drift", f"{tname}: schema sha != adoption snapshot")
+            steps.append({"phase": "recovery_revalidate", "object": tname, "status": "schema_match", "at": utcnow().isoformat()})
+        for key, tname in (("count_text", PLANNED_TABLES[0]), ("count_map", PLANNED_TABLES[1])):
+            rows = _attempt(f"recovery.{key}", lambda k=key: admin_exec(RECOVERY_READ_STATEMENTS[k], []))
+            n = int((rows[0] if rows else {}).get("n", -1))
+            if n != 0:
+                raise ProvisioningRefused("recovery_rows_nonzero", f"{tname}: {n} rows (expected 0)")
+            steps.append({"phase": "recovery_revalidate", "object": tname, "status": "zero_rows", "at": utcnow().isoformat()})
+        users = _attempt("recovery.users", lambda: admin_exec(RECOVERY_READ_STATEMENTS["users_exist"], []))
+        got_pairs = sorted((str(r.get("user")), str(r.get("host"))) for r in users)
+        want_pairs = sorted((u["user"], u["host"]) for u in adoption["target"]["users"])
+        if got_pairs != want_pairs:
+            raise ProvisioningRefused("recovery_users_mismatch", f"expected exactly {want_pairs}, got {got_pairs}")
+        reader_rows = _attempt("recovery.show_grants_reader", lambda: admin_exec(EXEC_STATEMENTS["show_grants_reader"]["sql"], []))
+        writer_rows = _attempt("recovery.show_grants_writer", lambda: admin_exec(EXEC_STATEMENTS["show_grants_writer"]["sql"], []))
+        priv = verify_privileges(reader_rows, writer_rows)                                  # existing strict policy (16 named rows PASS; no loosening)
+        steps.append({"phase": "recovery_revalidate", "object": "privileges", "status": "ok", "privileges": priv, "at": utcnow().isoformat()})
+        profile_obs = []
+        for kind in ("reader", "writer"):
+            profile_obs.append({"kind": kind, "layout": "planned_once", "exists": bool(profile_store.exists(kind))})
+            profile_obs.append({"kind": kind, "layout": "current_production_twice", "exists": bool(profile_store.exists_legacy_double(kind))})
+        if any(o["exists"] for o in profile_obs):
+            raise ProvisioningRefused("recovery_profile_exists", f"profile already present: {[o for o in profile_obs if o['exists']]}")
+        steps.append({"phase": "recovery_revalidate", "object": "profiles", "status": "all_four_absent", "observations": profile_obs, "at": utcnow().isoformat()})
+        # ---------------- B. recovery mutations only
+        secrets_by_action = {"alter_user_reader": generate_secret(), "alter_user_writer": generate_secret()}
+        for key in RECOVERY_MUTATION_ORDER:
+            spec = EXEC_STATEMENTS[key]
+            assert_connector_placeholders(spec["sql"], [secrets_by_action[key]])
+            # (author17 fix) the per-mutation expiry/action gate runs INSIDE this action's attempt: an expired gate records THIS action as failed
+            # (refused_action == key) with 0 SQL executed for it, while earlier rotations / profiles facts are preserved in the partial receipt.
+            def _rotate(k=key, s=spec["sql"], a=[secrets_by_action[key]]):
+                _gate()
+                return admin_exec(s, a)
+            _attempt(key, _rotate)
+            rotated.append(key)
+            steps.append({"phase": "recovery_mutate", "object": key, "status": "rotated", "at": utcnow().isoformat()}); log.append(("rotate", key))
+
+        def _gated_write(kind: str, body: bytes):
+            _gate()
+            return profile_store.write_exclusive(kind, body)
+        for kind, user, pw in (("reader", READER_USER, secrets_by_action["alter_user_reader"]), ("writer", WRITER_USER, secrets_by_action["alter_user_writer"])):
+            body = profile_body(kind, user=user, password=pw, host="127.0.0.1", port=9030, account_host=ACCOUNT_HOST, target=profile_target(parent), plan_sha256=permit.get("execution_plan_sha256", ""))
+            written[kind] = _attempt(f"recovery.write_profile.{kind}", lambda k=kind, b=body: _gated_write(k, b))
+            steps.append({"phase": "recovery_profiles", "object": kind, "status": "written", "file": PROFILE_FILES[kind], "at": utcnow().isoformat()})
+        log.append(("recovery_profiles", "ok"))
+    except Exception as e:  # noqa: BLE001 — 受控拒绝（任何模块实例、携带 code）精确透传；其它（连接器/OS）→ 受控码（脱敏：仅类型）
+        code = getattr(e, "code", None)
+        if isinstance(code, str) and code and code.replace("_", "").isalnum():
+            fail = {"code": code, "detail": str(getattr(e, "detail", ""))[:240]}
+        else:
+            last = attempts[-1]["action"] if attempts else "?"
+            fail = {"code": "recovery_statement_failed", "detail": f"{last}:{type(e).__name__}"}
+    failure = None
+    if fail is not None:
+        failure = {**fail, "steps": steps, "attempts": attempts, "at": utcnow().isoformat(), "rotated": list(rotated), "profiles_written": [PROFILE_FILES[k] for k in written],
+                   "refused_action": next((a["action"] for a in reversed(attempts) if a["status"] == "failed"), None)}
+        if receipt_store is not None:
+            receipt_store.append("recovery_attempt_failed", {**failure, "permit_sha256": digest(permit), "adoption_sha256": permit.get("owned_partial_adoption_sha256"), "status": "recovery_failed"})
+        raise ProvisioningRefused(failure["code"], failure["detail"], context={**failure, "status": "recovery_failed"}) from None
+    receipt = {"record_type": "m6-owned-initialization@2", "rule": RECOVERY_RULE, "status": "PENDING ROOT ADOPTION", "origin_partial": {"attempt_id": adoption["origin_attempt_id"], "adoption_path": permit.get("owned_partial_adoption_path"),
+               "adoption_sha256": permit.get("owned_partial_adoption_sha256"), "snapshot_sha256": adoption["snapshot_sha256"]}, "recovery_attempt": {"rotated": list(rotated), "profiles": [PROFILE_FILES[k] for k in written], "n_readonly_statements": sum(1 for a in attempts if a["status"] == "ok" and a["action"].startswith("recovery."))},
+               "target": profile_target(parent), "privileges": priv, "execution_plan_sha256": permit.get("execution_plan_sha256"), "corpus_version": permit.get("corpus_version"), "index_version": permit.get("index_version")}
+    if receipt_store is not None:
+        receipt_store.append("owned_initialization", {**receipt, "adoption": "NONE (no current pointer moved; root decides)"})
+    return {"status": "recovered_pending_root_adoption", "rule": RECOVERY_RULE, "steps": steps, "attempts": attempts, "receipt": receipt, "receipt_sha256": digest(receipt),
+            "profiles": [PROFILE_FILES[k] for k in written], "profiles_written": [PROFILE_FILES[k] for k in written], "profile_store_calls": getattr(profile_store, "calls", []), "rotated": list(rotated)}
 
 
 def write_profile_exclusive(kind: str, *, base_dir: Path, user: str, password: str, host: str, port: int, account_host: str, target: dict, plan_sha256: str, acl_restrict=None) -> Path:
@@ -473,9 +710,16 @@ def run_provisioning(*, permit, anchor: RootAnchor, admin_exec, parent: dict, pr
         except Exception as e:  # noqa: BLE001 — 脱敏：只留类型/受控码
             st["status"] = "failed"; st["error"] = getattr(e, "code", type(e).__name__)
             raise
+    written: dict = {}                                                   # (ROOT-R6-P3) partial outcome: profiles actually created (file names only; no secrets)
     try:
+        # (ROOT-R6-P2) 条件化预检：计划库不存在时**绝不**对不存在的库执行 SHOW TABLES（忠实 adapter 会报 UnknownDatabase）；
+        # 查询失败 ≠ 不存在：adapter 异常映射为受控码 preflight_query_failed（不吞成 absent）；任何已存在对象 → foreign_existing_object。
         db_rows = _attempt("preflight.db_exists", lambda: admin_exec(PREFLIGHT_STATEMENTS["db_exists"], []))
-        tbl_rows = _attempt("preflight.tables_exist", lambda: admin_exec(PREFLIGHT_STATEMENTS["tables_exist"], []))
+        if db_rows:
+            tbl_rows = _attempt("preflight.tables_exist", lambda: admin_exec(PREFLIGHT_STATEMENTS["tables_exist"], []))
+        else:
+            tbl_rows = []
+            steps.append({"phase": "preflight_existence", "object": "planned_db", "status": "absent", "tables_query_skipped": True, "at": utcnow().isoformat()})
         usr_rows = _attempt("preflight.users_exist", lambda: admin_exec(PREFLIGHT_STATEMENTS["users_exist"], []))
         if db_rows or tbl_rows or usr_rows:
             raise ProvisioningRefused("foreign_existing_object", f"db={len(db_rows)} tables={len(tbl_rows)} users={len(usr_rows)} exist without an adopted owned receipt")
@@ -491,20 +735,27 @@ def run_provisioning(*, permit, anchor: RootAnchor, admin_exec, parent: dict, pr
             steps.append({"phase": "create_owned", "object": key, "status": "created", "at": utcnow().isoformat()}); log.append(("create", key))
         priv = _attempt("verify_privileges", lambda: verify_privileges(admin_exec(EXEC_STATEMENTS["show_grants_reader"]["sql"], []), admin_exec(EXEC_STATEMENTS["show_grants_writer"]["sql"], [])))
         steps.append({"phase": "verify_privileges", "status": "ok", "privileges": priv, "at": utcnow().isoformat()}); log.append(("verify_privileges", "ok"))
-        _gate()
-        written = {}
+
+        def _gated_write(kind: str, body: bytes):
+            _gate()                                                   # (ROOT-R6-P3) 每次**实际** profile mutation 前即时重核 permit + initialize + now（含第二个 profile）
+            return profile_store.write_exclusive(kind, body)
         for kind, user, pw in (("reader", READER_USER, rpw), ("writer", WRITER_USER, wpw)):
             body = profile_body(kind, user=user, password=pw, host="127.0.0.1", port=9030, account_host=ACCOUNT_HOST, target=tgt, plan_sha256=permit.get("execution_plan_sha256", ""))
-            written[kind] = _attempt(f"write_profile.{kind}", lambda k=kind, b=body: profile_store.write_exclusive(k, b))
-        steps.append({"phase": "write_profiles", "status": "ok", "files": [PROFILE_FILES["reader"], PROFILE_FILES["writer"]]}); log.append(("write_profiles", "ok"))
+            written[kind] = _attempt(f"write_profile.{kind}", lambda k=kind, b=body: _gated_write(k, b))
+            steps.append({"phase": "write_profiles", "object": kind, "status": "written", "file": PROFILE_FILES[kind], "at": utcnow().isoformat()})
+        log.append(("write_profiles", "ok"))
     except ProvisioningRefused as e:
-        failure = {"code": e.code, "detail": e.detail, "steps": steps, "attempts": attempts, "at": utcnow().isoformat()}
+        failure = {"code": e.code, "detail": e.detail, "steps": steps, "attempts": attempts, "at": utcnow().isoformat(),
+                   "profiles_written": [PROFILE_FILES[k] for k in written], "refused_action": next((a["action"] for a in reversed(attempts) if a["status"] == "failed"), None)}
         if receipt_store is not None:
             receipt_store.append("provisioning_attempt_failed", {**failure, "permit_sha256": digest(permit), "status": "provisioning_failed"})
         e.context = {**failure, "status": "provisioning_failed", "profile_store_calls": getattr(profile_store, "calls", [])}
         raise
     except Exception as e:  # noqa: BLE001 — connector/OS 异常 → 受控码（脱敏：仅类型）；partial attempts 已持久化
-        failure = {"code": "statement_failed", "detail": f"{attempts[-1]['action'] if attempts else '?'}:{type(e).__name__}", "steps": steps, "attempts": attempts, "at": utcnow().isoformat()}
+        last = attempts[-1]["action"] if attempts else "?"
+        code = "preflight_query_failed" if last.startswith("preflight.") else "statement_failed"      # 预检查询失败 ≠ 对象不存在
+        failure = {"code": code, "detail": f"{last}:{type(e).__name__}", "steps": steps, "attempts": attempts, "at": utcnow().isoformat(),
+                   "profiles_written": [PROFILE_FILES[k] for k in written], "refused_action": next((a["action"] for a in reversed(attempts) if a["status"] == "failed"), None)}
         if receipt_store is not None:
             receipt_store.append("provisioning_attempt_failed", {**failure, "permit_sha256": digest(permit), "status": "provisioning_failed"})
         raise ProvisioningRefused(failure["code"], failure["detail"], context={**failure, "status": "provisioning_failed", "profile_store_calls": getattr(profile_store, "calls", [])}) from None
@@ -514,7 +765,7 @@ def run_provisioning(*, permit, anchor: RootAnchor, admin_exec, parent: dict, pr
     if receipt_store is not None:
         receipt_store.append("owned_initialization", receipt)
     return {"status": "provisioned_pending_root_adoption", "steps": steps, "attempts": attempts, "receipt": receipt, "receipt_sha256": digest(receipt),
-            "profiles": [PROFILE_FILES["reader"], PROFILE_FILES["writer"]], "profile_store_calls": getattr(profile_store, "calls", [])}
+            "profiles": [PROFILE_FILES["reader"], PROFILE_FILES["writer"]], "profiles_written": [PROFILE_FILES[k] for k in written], "profile_store_calls": getattr(profile_store, "calls", [])}
 
 
 # ======================================================================================
@@ -557,7 +808,8 @@ def publish_version_dir(release_root: Path, *, kind: str, full_version: str, fil
 
 
 __all__ = ["PROV_RULE", "ANCHOR_REL", "ANCHOR_SHA256", "ANCHOR_SHA256_AT_REVIEW", "PLANNED_NEW_DB", "PLANNED_TABLES", "READER_USER", "WRITER_USER", "PROFILE_FILES", "INIT_PHASES",
-           "EXEC_STATEMENTS", "MUTATION_ORDER", "PLANNED_STATEMENTS", "PREFLIGHT_STATEMENTS", "SHOW_GRANTS_COLUMNS", "DORIS_PRIVILEGES",
+           "EXEC_STATEMENTS", "MUTATION_ORDER", "PLANNED_STATEMENTS", "PREFLIGHT_STATEMENTS", "SHOW_GRANTS_DOC", "SHOW_GRANTS_COLUMNS", "SHOW_GRANTS_SHAPE", "DORIS_PRIVILEGES",
+           "IMPLICIT_DB_DEFAULTS", "IMPLICIT_WORKLOAD_DEFAULTS", "ALLOWED_TABLE_PRIV", "RECOVERY_RULE", "RECOVERY_MUTATION_ORDER", "RECOVERY_READ_STATEMENTS", "run_owned_partial_recovery", "canonical_schema_sha", "legacy_double_profile_path",
            "ProvisioningRefused", "derived_repository_root", "utcnow", "RootAnchor", "load_root_anchor", "assert_connector_placeholders", "parse_show_grants", "verify_privileges",
            "generate_secret", "profile_body", "profile_target", "FileProfileStore", "MemoryProfileStore", "MemoryReceiptStore", "write_profile_exclusive",
            "run_provisioning", "publish_version_dir", "digest"]

@@ -1,55 +1,50 @@
-# M6-B3 execution_implementation (revision 4, isolated author B) — execution report
+# M6-B3 execution_implementation — revision 5 (r4 candidate, verification closure; isolated author B actual3)
 
-- producer_session `session-97d04c99-5270-4a8a-b1b7-a1de45995953` · actual_turn 2 · phase execution_implementation · revision 4 · native DSH Pro (yijing/glm-5.4)
-- implemented **true** · ready_for_review **true (with caveat below)** · stopped_writing **true** · self_approved false
+- producer_session `session-97d04c99-5270-4a8a-b1b7-a1de45995953` · actual_turn 3 · phase execution_implementation · revision 5 (candidate r4) · native DSH Pro (yijing/glm-5.4)
+- implemented **true** · ready_for_review **true** · stopped_writing **true** · self_approved **false**
 - actual_execution_authorized / execution_approved / metadata_execution_approved / ragflow_execution_approved / metadata_applied / ragflow_published / full_b3_complete / default_integration / default_activation / local_release_approved / full_project_complete **all false**
-- inputs verified: addendum `67d41d85…`, parent scope `9645c9f5…`, replacement brief `c9191b08…`; 29 copy sources SHA-verified; frozen corpus (42687 / 22 batches, `8da92c53…`) reused byte-identically.
-- write domain: 31 new paths under `candidate_source_r4` + the two `execution_implementation_r2` output dirs only. Old candidate_source / 76 frozen / live / KB53 / root anchor / policy / registry / ledger: **0 writes**.
+- closure scope `docs/implementation/runtime/M6-B3_r4_verification_closure_scope_and_ownership.json` (`0257c68d…`, verified); previous unverified archive `…/M6-B3_r4_author2_unverified_source/manifest.json` (`832dcdcb…`, 65 files byte-identical before this turn); write domain = the 20 evolvable r4 paths + the two output dirs only; copy_only 11/11, immutable 2937/2937, external 33 verified; no new product paths.
 
-## What was delivered
+## Result
 
-**One shared real operator** — `services/m6_review_operator_v2.py`. `Operator.provision / load / index / release / spot_check` are the single code path used by the production CLI
-and by the fixture tests (fixtures replace only the lowest-level IO adapters). The production CLI (`m6_execute_cli.py`) no longer refuses unconditionally after a valid
-permit: anchor → `registry_not_anchored` (null registries → refusal **before any adapter**) → record/plan binding (top-level plan file SHA + independently recomputed subplans
-incl. `inputs`/`probe`) → input witnesses (frozen corpus file SHAs recomputed) → lazy production adapters (admin = existing `engine.default_connection_factory`,
-writer/reader = the two NEW profiles, RF = existing `review_retrieval._rf_client`; live source witnesses verified first) → **dispatch to the operator**. `run_fixture` is gone.
+**Closed.** Final round (ledger round 8, actual3 round 2, PID 54960, exit 0, 7.78 s): **75 tests, 75 passed, 0 failures, 0 errors, 0 skipped**; CLI probes 8/8 expected codes with the REAL
+anchor (zero adapters); scope 31/31 exact, copy_only 11/11, sys.path unchanged, 0 pycache; **`plan_digest_check_receipt` = true and `plan_consistent` = true** — the top
+`execution_plan.json` was regenerated in-process by the real zero-connection plan builder *after* the last source change (file SHA `aa93e82d9d48068f…`), and all 31 candidate +
+7 live witnesses equal the current bytes; index_version `8a31199b…` unchanged (same parser_config / naming / embedding); probe keys `…003506 / …004420 / …004604`.
 
-Implemented chain (none executed for real): initialize (preflight → db/2 tables/2 users, one statement per action, `IDENTIFIED BY %s`, Doris `SHOW ALL GRANTS` table shape,
-exclusive profiles with the parent trio, owned receipt pending root adoption) → probe (≤3 deterministic batch-0 keys, text + index, reused) → full 22 batches (no admin) →
-spotcheck (854 rule) → post-GET release (payload digest bound by the anchored release registry; full64 atomic immutable version dir; **no current pointer** — B5 decides).
+What is proven on isolated fakes (zero real IO): provisioning end-to-end with profiles validated by the actual metadata factory and fed into `make_reader/writer_factory`
+with an injected connector (B-3); probe→full load with idempotent resume; the full RF chain (create → upload → parse → poll → one-chunk/content-SHA proof → subset/cumulative →
+index map); release with a payload-bound anchored authority (full64 atomic immutable dir, no activation); guarded adapter failures with receipts (B-5); and — new this turn —
+**positive valid-permit CLI reachability**: `m6_execute_cli.main` → registry → permit/plan binding → input witnesses → shared Operator for provision / load / index / release
+(exit 0, every receipt kind written), while the same CLI still refuses `registry_not_anchored` and `expired` (test-only keyword seams `_anchor` / `_adapters_factory`;
+argv/env can never set them; production path unchanged).
 
-Key repairs vs r3: CLI dispatch + RF orchestrator (review8 B-1/B-2); parent-bound profile target + actual-factory validation (B-3); `IDENTIFIED BY %s` with a faithful
-connector fake (B-4); guarded adapter calls with receipts (B-5, see caveat); full64 version dirs + reader-side payload reconstruction (artifact-binding hold); anchor SHA no
-longer pinned in code (breaks the code→anchor→registry→plan→code cycle); `CANONICAL` names shared across every module and asserted by a test; `%s`-only load plan with keys.
+## Process chain (honest)
 
-## Tests and process budget (honest accounting)
+- Budget actual3: ≤3 serial children, ≤600 s each → **used 2, 0 deadline hits, 0 nested processes**; ledger `evidence/process_rounds_r4.json`: rounds 1–6 (actual2, every failure
+  preserved verbatim) + rounds 7–8 (actual3); per-round evidence archived in `evidence/history/round{6,7,8}_*`. Six non-test launches disclosed in the JSON report.
+- Round 7 (PID 45200, exit 1): 75 ran, 2 failures + 1 error — **three test-fixture defects, no product defect**: expired-load expectation missing the new B-5
+  `stopped_expired` receipt; the B-5 reader-failure fake matched batches by readback SQL text (identical for same-size batches); the CLI-reachability payload replica used
+  placeholder input witnesses. Minimal fixes → round 8 green. No check was loosened; copy_only tests untouched; `RealDwCorpusTests` (5, real f92 SELECT) excluded as before.
 
-- Budget 6 verification/test/CLI/probe processes, serial, ≤600 s each: **6/6 used**, 0 deadline hits, every round in `evidence/process_rounds_r4.json` (incl. every failed round). 12 non-test launches disclosed there too (input inspection / edit hosts / the byte copy / final hashing).
-- Rounds #2–#5 failed for real reasons (runner temp-dir guard bug, missing import, typo, `digest()` on str, a float default for `monotonic`, dict-vs-SDK-object chunk access, clock consumption by receipts, fixture mistakes) — all recorded.
-- **Last executed round (#6): 72 tests, 71 passed, 1 failed** (fixture error: the expired-authority sub-case used fresh adapters without receipts → `receipts_incomplete` before the expiry check). CLI probes: 8/8 expected codes with the REAL anchor (zero adapters). Scope: 31/31 exact paths, copy_only 11/11 identical, sys.path unchanged, 0 pycache.
-- Excluded from execution: `RealDwCorpusTests` (5 tests, copy_only) — real f92 DW SELECT + temp dir in the old author's tree are forbidden in r4; frozen corpus evidence is reused.
-- icacls: never called by tests (mock, counted); production-only (2 calls per real provisioning run).
+## review8 dispositions
 
-### Caveat — final tree not re-executed
-Root updated the prior-review receipt at 11:17:13 (native review8 on r3: **fail**, B-1..B-5) and asked this author to incorporate the findings. B-1..B-4 were already addressed and
-executed in rounds #3–#6. **B-5 was implemented after round #6** (single guard + every writer/reader call inside one guarded block in `apply_load`/`apply_index_map`;
-controlled state with receipts `stopped_<code>` / `failed_batch`; operator persists `index_map_attempt_failed`; three new tests incl. the B-3 factory fixture), and the one
-failing fixture was fixed — **not re-executed: budget exhausted**. Four files changed after round #6, so the plan's `candidate_source_witnesses` are stale for them.
-**Before review9 / any grant: one combined-runner rerun (~7 s) and one plan regeneration.**
+B-1 fixed+executed (CLI → operator, incl. the new reachability scenario) · B-2 fixed+executed (RF orchestrator) · B-3 fixed+executed (parent-bound target + factory fixture) ·
+B-4 fixed+executed (`IDENTIFIED BY %s`) · **B-5 fixed+executed this turn** (guarded adapter calls with receipts) · NB-1..NB-4 confirmed. Root holds (execution r2 / artifact-binding
+r2) remain covered by the green suites.
 
-## Plan
+## Still unverified (by design, pending future grants)
 
-`execution_plan.json` file SHA `52dc802f1406f65e84358f959de98c2d334997ea19db42a55470089e479a2b7b` (generated in round #6; see stale-witness caveat) · index_version
-`8a31199bb3ef87d98ef2c91dd545177d663e4f1371c6fa910455f0df4c76ee70` (unchanged vs r3) · probe keys `rk_012b61c7593e34f5_003506`, `…_004420`, `…_004604`
-(`sha256('m6-probe-v1|'+key)` ascending over batch 0; actual IDs pending; server behaviour unverified until the probe). Spot-check rule: max(40, ceil(2%·N)) → 854 for 42687.
+Real parser one-chunk/content-SHA behaviour, run/progress values and pagination stability, `parser_config` acceptance on the real server; Doris `SHOW ALL GRANTS` shape on the
+real server; actual dataset/doc/chunk IDs. Real admin/DB/RF/profile/env/DDL/GRANT/model calls: **0**; anchor/registry untouched. Independent review9 pending — this report is
+not an approval. Machine-readable details: `execution_report.json`; mirrored byte-identically in `Temp/kb514_author/M6-B3/execution_implementation_r2/`.
 
-## Dispositions (details in execution_report.json)
+Notes: the plan's `actual_turn` stamp comes from the plan builder's constant (2) — the plan itself was regenerated in actual3 round 8 (file SHA `aa93e82d…`, witnesses current);
+left as-is (re-stamping would be a product edit without a justifying failure). The actual2 `contracts.json` had used set/ellipsis shorthand (not valid JSON); revision 5
+rewrites it as valid JSON with the same content.
 
-root observations r3 (6/6 addressed) · execution hold r2 (6/6) · artifact-binding hold r2 (5/5) · NB-R2-1..6 (kept) · review8 **B-1..B-4 fixed and executed, B-5 implemented
-(unexecuted)** · NB-1..NB-4 (fixed / confirmed / intentional). Prior review receipt re-read before stopping: `verified_native_review_available`, verdict fail on r3; this report is not an approval.
+## revision 6 — record-only correction (actual4; no code/test/plan change)
 
-## Not done / not claimed
-
-No real admin/DB/RF/profile/env/DDL/DML/GRANT/model call (all zeros). No real registry/authority/owned receipt. Server one-chunk/content-SHA/run values unverified; Doris
-`SHOW ALL GRANTS` shape per documentation, unverified until initialization. Trust = protected root-owned anchor file (not a signature); anchor evolution root-only.
-No activation; B5 consumer binding not done. Independent review9 of r4 pending.
+- Corrected the one JSON record defect: `/process_chain/actual3_rounds/0` carried the key `failures` twice (numeric `2` and a descriptive string). The descriptive string is now `failure_details`; `failures = 2` is preserved. Parsed with `object_pairs_hook` so no value was lost; any other duplicate key would have failed the rewrite.
+- Record metadata only: `actual_turn` 4 / `revision` 6; `record_only_correction=true`; `code_implementation_actual_turn=3`; `test_results_actual_turn=3`; flat flag fields copied from `flags` (identical values). All six actual2 rounds and both actual3 rounds (including the round-7 failure) are unchanged.
+- The 75/75 result belongs to actual3 (ledger round 8). The 31 candidate sources, tests, plan and every other output are byte-identical to the sealed revision-5 state (`docs/implementation/runtime/M6-B3_revision5_before_report_key_correction/manifest.json`, `1515bb66…`). No test/CLI/probe/OS child was started (budget 0); only local Python file-IO hosts were used.

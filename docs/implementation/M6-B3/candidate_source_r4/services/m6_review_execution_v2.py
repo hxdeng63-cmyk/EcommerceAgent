@@ -39,6 +39,155 @@ MAX_PAGES = 10000
 POLL_CAP_S = 2700
 POLL_INTERVAL_S = 5
 PROBE_KEYS_MAX = 3
+# (revision15) RF dataset create wire contract for the running server VERSION v1.0.0-484-g70ed4c95d (upstream 70ed4c95d, cached public handler/service tests):
+# the create handler allowlists exactly these fields and REQUIRES parse_type (BuiltIn = 1) + a registry-resolvable parser_id; the installed SDK 0.26
+# create_dataset sends avatar/description/chunk_method (rejected) and omits both required fields. Bound into the plan and validated BEFORE adapters.
+RF_CREATE_WIRE_CONTRACT = {
+    "server_version": "v1.0.0-484-g70ed4c95d", "upstream_commit": "70ed4c95d", "path": "/datasets", "method": "POST",
+    "allowlist": ["name", "embedding_model", "parser_config", "language", "permission", "parser_id", "pipeline_id", "pipeline_version_id", "parse_type"],
+    "required": ["name", "parse_type", "parser_id"], "parse_type_builtin": 1, "parser_id": "general", "parser_id_from_chunk_method": {"naive": "general"},
+    "forbidden_sdk_fields": ["avatar", "description", "chunk_method"], "transport": "existing instance bounded transport (self.rf.post); no fallback/probe/discovery/retry",
+    "response": "code == 0 and data.id required; otherwise controlled refusal with the numeric operation code only",
+}
+
+
+# (revision16, ROOT-R15-SCOPED-PARSER-CONFIG-SEMANTICS) The running server (upstream 70ed4c95d, cached dataset_helpers.go) DROPS every unscoped
+# (flat) parser_config key and merges the general pipeline DSL defaults (cached ingestion_pipeline_general.json). The legacy plan's flat keys therefore
+# never reach the components. This table is the EXACT component-scoped translation of the plan's logical parser settings for fixed plain-text .txt input.
+# Legacy logical setting -> scoped key (component IDs pinned from the cached general DSL):
+#   chunk_token_num: 512           -> GeneralChunker:SixApplesFall.chunk_token_size = 512          (same meaning)
+#   delimiter: "\n"               -> GeneralChunker:SixApplesFall.delimiters = ["\n"]             (overrides the DSL default ["\n","!","?",";","。","；","！","？"]: newline-only is kept)
+#   overlapped_percent 0 / children_delimiters [] : DSL defaults already equal the legacy intent (no overlap, no child splitting) -> not sent, VERIFIED by readback
+#   layout_recognize: Plain Text   -> NOT APPLICABLE for fixed .txt input: Parser:HipSignsRhyme has no layout_recognize for text&code (layout/DeepDOC applies to pdf/image)
+#   html4excel: false              -> NOT APPLICABLE: spreadsheet-only option; input is .txt
+#   raptor: {use_raptor: false}    -> NOT APPLICABLE as a key: the general DSL has no raptor component; extra transforms come from Extractor:AutoExtractDefault
+#                                    whose DSL defaults are keywords.top_n 0 / questions.top_n 0 / tags.top_n 0 / summary.enabled false / metadata.enabled false
+#                                    -> nothing is enabled by defaults; these are VERIFIED by readback (critical: no unexpected transform)
+#   task_page_size: 200            -> NOT APPLICABLE: legacy python parser batch size, not a component parameter of this Go pipeline
+# Critical settings that MUST be observed on the created dataset (GET) before upload/parse: chunk_token_size 512, delimiters == ["\n"],
+# overlapped_percent 0, children_delimiters [], extractor keywords/questions/tags top_n 0, summary.enabled false, metadata.enabled false, parser_id general.
+PARSER_WIRE_TRANSLATION = {
+    "schema": "m6-parser-wire-translation@1", "server_version": "v1.0.0-484-g70ed4c95d", "upstream_commit": "70ed4c95d", "parser_id": "general",
+    "dsl_source": "Temp/mc_root/M6_B3_probe_v4_server_contract/ingestion_pipeline_general.json", "dsl_source_sha256": "5e26b32aee307aa2fa097ace412fc0082a35aa1151778cf1da6712fbe03a3129",
+    "components": {"chunker": "GeneralChunker:SixApplesFall", "extractor": "Extractor:AutoExtractDefault", "tokenizer": "Tokenizer:LegalReadersDecide", "parser": "Parser:HipSignsRhyme"},
+    "legacy_to_scoped": {"chunk_token_num": "GeneralChunker:SixApplesFall.chunk_token_size", "delimiter": "GeneralChunker:SixApplesFall.delimiters"},
+    "scoped_settings": {"GeneralChunker:SixApplesFall": {"chunk_token_size": 512, "delimiters": ["\n"]}},
+    "legacy_not_applicable": {
+        "layout_recognize": "fixed .txt input: Parser:HipSignsRhyme text&code has no layout_recognize (layout/DeepDOC applies to pdf/image)",
+        "html4excel": "spreadsheet-only option; input is .txt",
+        "raptor": "no raptor component in the general DSL; extra transforms are Extractor:AutoExtractDefault keywords/questions/tags top_n 0 + summary/metadata disabled by DSL default (verified by readback)",
+        "task_page_size": "legacy python parser batch size; not a component parameter of this pipeline"},
+    "expected_critical_readback": {"parser_id": "general", "GeneralChunker:SixApplesFall": {"chunk_token_size": 512, "delimiters": ["\n"], "overlapped_percent": 0, "children_delimiters": []},
+                                   "Extractor:AutoExtractDefault": {"keywords": {"top_n": 0}, "questions": {"top_n": 0}, "tags": {"top_n": 0}, "summary": {"enabled": False}, "metadata": {"enabled": False}}},
+    "policy": "send only scoped keys; verify critical settings on the created dataset via GET BEFORE upload/parse; wrong/missing/tampered -> controlled stop, no extra query/retry/cleanup",
+}
+
+
+def parser_wire_translation(plan: dict) -> dict:
+    """(revision16) the plan must carry EXACTLY the frozen parser_config wire translation (schema / version / component IDs / legacy mapping /
+    not-applicable reasons / expected critical readback). Drift or absence -> ExecutionRefused BEFORE any adapter."""
+    if plan.get("parser_wire_translation") != PARSER_WIRE_TRANSLATION:
+        raise ExecutionRefused("parser_wire_translation_mismatch", "plan parser_wire_translation != frozen translation")
+    if plan.get("parser_readback_rule") != PARSER_READBACK_RULE:
+        raise ExecutionRefused("parser_readback_rule_mismatch", "plan parser_readback_rule != frozen projection rule")
+    return dict(PARSER_WIRE_TRANSLATION)
+
+
+def scoped_parser_config(plan: dict, tr: dict | None = None) -> dict:
+    """Translate the plan's logical (flat) parser_config into component-scoped keys. Only the two meaningful legacy keys are sent; every other
+    legacy key must be listed as not applicable (otherwise the translation is incomplete -> refuse)."""
+    tr = tr or parser_wire_translation(plan)
+    flat = dict((plan.get("index_identity") or {}).get("parser_config") or {})
+    out: dict = {}
+    for k, scoped in tr["legacy_to_scoped"].items():
+        if k not in flat:
+            raise ExecutionRefused("parser_translation_incomplete", f"plan parser_config lacks legacy key {k!r}")
+        node, field = scoped.split(".", 1)
+        v = flat[k]
+        if field == "delimiters":                                               # the component field is a LIST; the legacy scalar delimiter becomes a one-element list
+            v = list(v) if isinstance(v, (list, tuple)) else [str(v)]
+        out.setdefault(node, {})[field] = v
+    for k in flat:
+        if k not in tr["legacy_to_scoped"] and k not in tr["legacy_not_applicable"]:
+            raise ExecutionRefused("parser_translation_incomplete", f"legacy key {k!r} has neither a scoped mapping nor a not-applicable reason")
+    return out
+
+
+# (revision18, ROOT-R17 CRITICAL PROJECTION) The real server (probe-v5, root V34 audit) applies the general DSL with EXTRA default fields that the cached DSL
+# summary omitted: Extractor tags.tag_file_id="" , metadata.metadata=[] / built_in_metadata=[], llm_id non-empty, GeneralChunker image/table_context_size,
+# parent_child, File, Parser, Tokenizer nodes. The former whole-node "==" compared the nested critical SUBSET as a whole object and refused these benign extras.
+# Rule: recursively project ONLY the REQUIRED expected leaves; presence + exact type (bool is not int) + exact value; extra observed fields outside the
+# projection are tolerated. Missing / wrong / tampered critical leaves still fail closed. Mismatch output = path + type only (never observed values).
+PARSER_READBACK_RULE = {"schema": "m6-parser-readback-projection@2", "projection": "required_expected_leaves", "type_check": "exact (bool is not int)", "extras_outside_projection": "tolerated",
+                        "mismatch_output": "path+type only", "witness": "matching projection subset + full observed config digest", "matrix_version": PARSER_WIRE_TRANSLATION["schema"]}
+
+
+def _leaf_type(v) -> str:
+    if isinstance(v, bool): return "bool"
+    if isinstance(v, int): return "int"
+    if isinstance(v, float): return "float"
+    if isinstance(v, str): return "str"
+    if isinstance(v, list): return "list"
+    if isinstance(v, dict): return "dict"
+    return "none" if v is None else type(v).__name__
+
+
+def _project_mismatch(expected: object, observed: object, path: str, out: list) -> None:
+    """Recursively require every expected leaf under `path`; extra observed keys are tolerated (not compared). Appends 'path:type' entries (no values)."""
+    if isinstance(expected, dict):
+        if not isinstance(observed, dict):
+            out.append(f"{path}:expected_dict_observed_{_leaf_type(observed)}"); return
+        for k, sub in expected.items():
+            if k not in observed:
+                out.append(f"{path}.{k}:missing"); continue
+            _project_mismatch(sub, observed[k], f"{path}.{k}", out)
+        return
+    if isinstance(expected, list):
+        if not isinstance(observed, list):
+            out.append(f"{path}:expected_list_observed_{_leaf_type(observed)}"); return
+        if len(observed) != len(expected):
+            out.append(f"{path}:len_{len(observed)}_expected_{len(expected)}"); return
+        for i, (e_i, o_i) in enumerate(zip(expected, observed)): _project_mismatch(e_i, o_i, f"{path}[{i}]", out)
+        return
+    # leaf: presence (already), exact type (bool is not int), exact value
+    if _leaf_type(expected) != _leaf_type(observed):
+        out.append(f"{path}:type_{_leaf_type(observed)}_expected_{_leaf_type(expected)}"); return
+    if observed != expected:
+        out.append(f"{path}:value_mismatch")
+
+
+def verify_parser_readback(observed: dict, tr: dict | None = None) -> dict:
+    """Compare the server-OBSERVED parser_config (GET dataset) against the expected critical settings. Returns a safe witness
+    {ok, expected, observed_subset, mismatch}. Missing/wrong -> ExecutionRefused('parser_readback_mismatch') (fail closed; caller stops)."""
+    tr = tr or PARSER_WIRE_TRANSLATION
+    exp = tr["expected_critical_readback"]; observed = observed or {}
+    if not isinstance(observed, dict):
+        raise ExecutionRefused("parser_readback_mismatch", "observed:type_not_dict")
+    # (revision18) recursive REQUIRED-LEAF projection over the WHOLE expected tree (parser_id is a leaf): extras outside the projection are tolerated;
+    # missing / wrong type (bool is not int) / wrong value fail closed with PATH + TYPE only (never an observed value or secret in the detail).
+    mismatch: list = []
+    _project_mismatch(exp, observed, "observed", mismatch)
+    if mismatch:
+        raise ExecutionRefused("parser_readback_mismatch", "critical parser settings mismatch/missing: " + ",".join(mismatch)[:200])
+    def _project(e, o):
+        if isinstance(e, dict): return {k: _project(v, (o or {}).get(k)) for k, v in e.items()}
+        if isinstance(e, list): return [_project(ei, oi) for ei, oi in zip(e, o)]
+        return o
+    subset = _project(exp, observed)                                      # the MATCHING projection only (safe witness)
+    return {"ok": True, "expected": exp, "observed_subset": subset, "digest": digest(subset), "full_config_sha256": digest(observed), "rule": PARSER_READBACK_RULE["schema"]}
+
+
+def rf_create_wire_contract(plan: dict) -> dict:
+    """(revision15) the plan must carry EXACTLY the frozen create wire contract (allowlist / required / parse_type / parser_id alias). Any drift ->
+    ExecutionRefused BEFORE any adapter access. Returns the validated contract for the port."""
+    got = plan.get("rf_create_wire_contract")
+    if got != RF_CREATE_WIRE_CONTRACT:
+        raise ExecutionRefused("rf_create_contract_mismatch", "plan rf_create_wire_contract != frozen create wire contract")
+    # the only bound translation is the operator's legacy chunk_method 'naive' -> canonical builtin 'general' (alias; no semantics switch);
+    # index_identity / index_version are untouched by this contract (it lives at the plan top level, not inside the content-addressed identity)
+    if RF_CREATE_WIRE_CONTRACT["parser_id_from_chunk_method"] != {"naive": "general"} or RF_CREATE_WIRE_CONTRACT["parser_id"] != "general":
+        raise ExecutionRefused("rf_create_contract_mismatch", "parser translation is not the single bound naive->general alias")
+    return dict(RF_CREATE_WIRE_CONTRACT)
 PROBE_RULE = "sha256('m6-probe-v1|' + review_key) ascending over batch 0 keys; reused in batch 0 (never re-uploaded)"
 DOC_NAMING = "m6r_<review_key>.txt"
 # auth envelope：这些字段**不**进入 release payload digest（避免 hash 环）
@@ -121,6 +270,8 @@ def load_execution_plan(path: Path, *, expected_file_sha256: str) -> dict:
             raise ExecutionRefused("plan_invalid", f"statement {st.get('id')} contains a forbidden verb (rollback bounds are documentary, never planned statements)")
     if plan["inputs"].get("corpus_version") != cv:
         raise ExecutionRefused("plan_invalid", "inputs.corpus_version drift")
+    rf_create_wire_contract(plan)                                                # (revision15) exact create wire contract bound in the plan; refused before any adapter
+    parser_wire_translation(plan); scoped_parser_config(plan)                    # (revision16) frozen scoped parser translation + completeness; refused before any adapter
     # 子计划独立重算（以文件内容为准）
     sub = plan.get("subplan_digests") or {}
     recomputed = subplan_digests(plan)
@@ -268,7 +419,7 @@ def build_load_plan(plan: dict, batches: list, records_by_key: dict, *, stage: s
         all_keys.extend(keys)
         out_batches.append({"batch_index": b["batch_index"], "n_keys": b["n_keys"], "keys": keys, "key_first": keys[0], "key_last": keys[-1], "batch_sha256": b["batch_sha256"],
                             "insert_sql": (f"INSERT INTO `{new_db}`.`{text_table}` (corpus_version, review_key, sanitized_text, sanitized_version, text_sha256, "
-                                           f"source_data_version, dw_parent_data_version, batch_index, updated_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())"),
+                                           f"source_data_version, dw_parent_data_version, batch_index, updated_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW());"),   # (revision13) single terminal ';' — the strict one_statement_per_action guard requires it
                             "readback_sql": (f"SELECT review_key, corpus_version, sanitized_text, sanitized_version, text_sha256, source_data_version, dw_parent_data_version, batch_index "
                                              f"FROM `{new_db}`.`{text_table}` WHERE corpus_version = %s AND review_key IN ({', '.join(['%s'] * len(keys))}) ORDER BY review_key")})
     if len(set(all_keys)) != len(all_keys):
@@ -384,7 +535,7 @@ def build_index_map_plan(plan: dict, mapping_rows: list) -> dict:
             raise ExecutionRefused("index_map_invalid", "all rows must bind one dataset_id")
     keys = sorted(m["review_key"] for m in mapping_rows)
     sql = (f"INSERT INTO `{plan['new_db']}`.`{map_table}` (index_version, corpus_version, review_key, order_id, doc_id, chunk_id, dataset_id, status, updated_at) "
-           f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())")
+           f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW());")   # (revision13) single terminal ';'
     readback = (f"SELECT review_key, order_id, doc_id, chunk_id, dataset_id, status FROM `{plan['new_db']}`.`{map_table}` WHERE index_version = %s AND corpus_version = %s "
                 f"AND review_key IN ({', '.join(['%s'] * len(keys))}) ORDER BY review_key")
     counts = f"SELECT COUNT(*) AS n, COUNT(DISTINCT review_key) AS nd FROM `{plan['new_db']}`.`{map_table}` WHERE index_version = %s AND corpus_version = %s AND review_key IN ({', '.join(['%s'] * len(keys))})"

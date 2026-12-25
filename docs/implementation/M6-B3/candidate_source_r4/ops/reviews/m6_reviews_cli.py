@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """M6-B3 candidate r4: ops/reviews/m6_reviews_cli.py — candidate preparation entry (plan generation / offline corpus / pinned read). ISOLATED; own process.
 
-所有权：M6-B3 候选源 r4（revision4；producer session-97d04c99-5270-4a8a-b1b7-a1de45995953 / actual_turn 2）。live app 不导入；不改 live 模块/sys.path
+所有权：M6-B3 候选源 r4（revision23 artifact；producer session-a6285c77-77d5-42cc-9cf6-8ec0c135787d / actual_turn 2）。live app 不导入；不改 live 模块/sys.path
 （本文件不向 sys.path 插入任何目录；live 只读原件按文件路径 importlib 装载，repo 由 --repo 显式给出或由模块位置推导）。
 
 子命令：
@@ -22,9 +22,10 @@ from pathlib import Path as _P
 
 _CAND = _P(__file__).resolve().parents[2]
 _CAND_SERVICES = _CAND / "services"
-SESSION = "session-97d04c99-5270-4a8a-b1b7-a1de45995953"
+SESSION = "session-a6285c77-77d5-42cc-9cf6-8ec0c135787d"   # (revision23) fresh native author, actual turn 2 (the old author B session is closed; its failed actual33 scope is retained, never re-prompted)
 ACTUAL_TURN = 2
-REVISION = 4
+REVISION = 23                                  # report revision (candidate tree stays r4); logical artifact 23, actor/test/native turn 2
+CANDIDATE_REVISION = 4
 LEGACY_PARTS = ("knowledge/generated/m4/release", "knowledge/generated/commerce_kb_514", "output/unified", "m4_review_corpus_v1", "data/processed")
 FORBIDDEN_DIR_NAMES = frozenset({"execution_implementation", "preparation", "preparation_r2", "m6-b1", "m6-b2", "output", "unified", "candidate_source"})   # whole path components only (write targets)
 
@@ -85,17 +86,28 @@ def build_plan(*, repo: _P, corpus_dir: _P) -> dict:
     common = f"--repo {repo.as_posix()} --plan <out-dir>/execution_plan.json --corpus-dir {corpus_dir.relative_to(repo).as_posix()}"
     actions = list(A.CANONICAL["actions"])
     plan = {
-        "record_type": "m6_execution_plan@4", "stage": "M6-B3", "phase": "execution_implementation", "revision": REVISION, "producer_session": SESSION, "actual_turn": ACTUAL_TURN,
-        "status": "plan_only", **_flags(),
+        "record_type": "m6_execution_plan@23", "stage": "M6-B3", "phase": "execution_implementation", "revision": REVISION, "candidate_revision": CANDIDATE_REVISION, "producer_session": SESSION, "actual_turn": ACTUAL_TURN,
+        "status": "plan_only", "producer_actual_turn": ACTUAL_TURN, "code_implementation_actual_turn": ACTUAL_TURN, **_flags(),
         "operator": "docs/implementation/M6-B3/candidate_source_r4/services/m6_review_operator_v2.py (ONE path for CLI and fixture tests)",
         "new_db": meta.NEW_DB, "tables": list(meta.TABLES), "dataset_name": meta.DATASET_NAME_V2, "accounts": {"reader": meta.READER_USER, "writer": meta.WRITER_USER, "account_host": meta.ACCOUNT_HOST, "port": meta.PORT},
         "privileges": {"reader": "SELECT_PRIV on both tables", "writer": "LOAD_PRIV on both tables", "writer_readback": meta.WRITER_READBACK_POLICY, "forbidden": list(meta.GRANT_FORBIDDEN),
-                       "readback_shape": {"statement": P.SHOW_GRANTS_READER, "columns": list(P.SHOW_GRANTS_COLUMNS), "rule": "Privilege∈Doris canonical names, DbName/TableName exact, no wildcard/role/grant option"}},
+                       "readback_shape": {"statement": P.SHOW_GRANTS_READER, "columns": list(P.SHOW_GRANTS_COLUMNS), "shape": P.SHOW_GRANTS_SHAPE, "official_reference": P.SHOW_GRANTS_DOC,
+                                         "rule": "official aggregated privilege cells (UserIdentity/Roles/GlobalPrivs/CatalogPrivs/DatabasePrivs/TablePrivs/ColPrivs/ResourcePrivs/WorkloadGroupPrivs; dict or tuple rows); exact principal, catalog=internal, planned db, two exact tables, one privilege per account; refuse other db/table/suffix/extra business grants/global/catalog/column/resource/roles/unknown; "
+                                                 "implicit defaults allowed only: internal.information_schema & internal.mysql SELECT_PRIV, normal workload-group USAGE_PRIV", "implicit_db_defaults": sorted(":".join(x) for x in P.IMPLICIT_DB_DEFAULTS), "implicit_workload_defaults": sorted(":".join(x) for x in P.IMPLICIT_WORKLOAD_DEFAULTS),
+                                         "server_output_verified": False}},
         "parameter_binding": meta.PARAMETER_BINDING,
         "planned_statements": meta.planned_statements(),
         "provisioning_statements": [{"id": k, **{kk: vv for kk, vv in v.items() if kk != "args"}, "args": "none" if not v["args"] else "generated secret (connector-quoted)"} for k, v in P.EXEC_STATEMENTS.items()],
+        "preflight_semantics": {"absent_planned_db": "SHOW DATABASES LIKE returns no row → the planned db is absent → SHOW TABLES is NOT issued (ROOT-R6-P2); tables are queried only when the db exists", "query_failure": "a preflight query error is a controlled refusal (preflight_query_failed), never treated as absent", "profile_gate": "permit + initialize + real clock re-checked immediately before EACH profile write (ROOT-R6-P3); expiry after the reader refuses the writer with a sanitized partial outcome",
+                     "grants_unknown_columns": "dict rows: any key outside the 11 official columns whose value is non-empty after NULL/empty normalisation refuses (unknown_nonempty_column:<name>; value never logged); tuple rows: arity strict (R7-F2)"},
+        "execution_scope_contract": {"rule": "permit records declare execution_scope (initialize|probe|full), bound in the anchored registry tuple; probe binds scope_n_keys<=3 and scope_probe_keys_sha256; full stage requires scope full (shared RF actions never upgrade a probe-only record); enforced in the CLI before adapters, at the Operator entry and at every mutation with the real clock (ROOT-R8-PROBE-CAP)", "scopes": {"initialize": ["initialize"], "probe": ["initialize", "probe"], "full": ["full"]}, "probe_keys": list(probe_keys), "probe_keys_sha256": E.digest(list(probe_keys))},
+        "release_coverage": {"rule": "release() derives index coverage by IDENTITY from complete verified full-stage index_map_loaded receipts (status loaded_unpublished|resumed_verified, count==distinct==n_rows==len(keys), keys == all planned keys, batches == all plan batches, same dataset/CV/IV/plan); probe-stage and partial receipts never count; repeated full receipts must agree (coverage_conflict otherwise); raw sums are never used (R7-F1)",
+                             "receipt_identity_fields": ["dataset_id", "corpus_version", "index_version", "keys", "keys_sha256", "batches", "n_batches_plan", "stage", "probe_subset", "count", "distinct", "n_rows", "status", "source_binding"]},
         "preflight_statements": dict(P.PREFLIGHT_STATEMENTS),
         "public_policy": meta.PUBLIC_POLICY_PLAN, "initialization_phases": meta.INITIALIZATION_PHASES,
+        "rf_create_wire_contract": E.RF_CREATE_WIRE_CONTRACT,           # (revision15) exact create wire contract, validated before adapters
+        "parser_wire_translation": E.PARSER_WIRE_TRANSLATION,           # (revision16) component-scoped parser_config translation, validated before adapters
+        "parser_readback_rule": E.PARSER_READBACK_RULE,                   # (revision18) required-leaf projection rule, validated before adapters
         "index_identity": ident, "index_version": index_version, "corpus_version": man["corpus_version"], "n_accepted": man["n_accepted"],
         "load": {"batch_size": meta.LOAD_BATCH, "n_batches": len(batches), "n_rows": man["n_accepted"], "delete_statements": [],
                  "stages": ["probe (<=3 deterministic batch-0 keys; reused)", "full (all 22 batches; batch 0 resumes over the probe rows)"],
@@ -138,6 +150,12 @@ def build_plan(*, repo: _P, corpus_dir: _P) -> dict:
                          "raw_source_data_version": man["raw_source_data_version"], "n_accepted": man["n_accepted"], "n_batches": len(batches),
                          "note": "frozen accepted corpus reused byte-identically (not rebuilt, not re-sanitized); index identity unchanged vs r3 (same parser_config/naming/embedding)"},
     }
+    plan["recovery_contract"] = {"entry": "recover-initialize", "execution_scope": "initialize_recovery", "action": "initialize_recovery",
+                                 "grant_binding": "registry tuple binds owned_partial_adoption_path / sha256 / origin_attempt_id / snapshot_sha256; adoption loaded by exact file sha BEFORE adapters",
+                                 "revalidation": "exact 2 tables, SHOW CREATE canonical sha == adoption snapshot, 0 rows, exact 2 user@host, strict SHOW GRANTS FOR verify, 4 profile locations absent",
+                                 "mutations": ["ALTER USER reader IDENTIFIED BY %s", "ALTER USER writer IDENTIFIED BY %s", "exclusive profiles x2 + ACL", "public validation", "owned_initialization receipt (pending root adoption)"],
+                                 "no_create_drop_grant_or_row_DML": True, "root_adoption_reference": "docs/implementation/runtime/M6-B3_owned_partial_initialize_v3_root_adoption.json (6feb27ce...)",
+                                 "show_grants_form": "SHOW GRANTS FOR '<user>'@'<host>' (ALL+FOR rejected by the server)", "profile_default": "LOCALAPPDATA/CommerceAgent/<file> exactly once"}
     plan["subplan_digests"] = E.subplan_digests(plan)
     return plan
 
@@ -171,7 +189,7 @@ def main(argv=None) -> int:
         plan = build_plan(repo=repo, corpus_dir=cd)
         _out(out_dir, plan, "execution_plan.json")
         plan_sha = _hl.sha256((out_dir / "execution_plan.json").read_bytes()).hexdigest()        # 精确文件字节 SHA（无自引用：写旁边的 receipt）
-        _out(out_dir, {"record_type": "m6_execution_plan_receipt@4", "plan_file": "execution_plan.json", "execution_plan_sha256": plan_sha,
+        _out(out_dir, {"record_type": "m6_execution_plan_receipt@23", "plan_file": "execution_plan.json", "execution_plan_sha256": plan_sha,
                        "meaning": "exact file-byte SHA (what a future permit/authority must bind); subplan digests inside the plan are independently recomputed on load",
                        "subplan_digests": plan["subplan_digests"], "index_version": plan["index_version"], "corpus_version": plan["corpus_version"], "producer_session": SESSION, "actual_turn": ACTUAL_TURN}, "execution_plan_receipt.json")
         (out_dir / "planned_statements.sql").write_text("-- M6-B3 r4 planned statements (NOT executed in this phase; admin under a future exact initialize permit)\n"

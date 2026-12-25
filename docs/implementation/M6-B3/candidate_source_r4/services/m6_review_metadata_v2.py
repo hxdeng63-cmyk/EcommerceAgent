@@ -96,8 +96,8 @@ GRANT_WRITER = (f"GRANT LOAD_PRIV ON `{NEW_DB}`.`{TABLE_TEXT}` TO '{WRITER_USER}
                 f"GRANT LOAD_PRIV ON `{NEW_DB}`.`{TABLE_MAP}` TO '{WRITER_USER}'@'{ACCOUNT_HOST}';")
 WRITER_READBACK_POLICY = "verification runs through the reader identity (SELECT_PRIV); writer holds LOAD_PRIV only"
 GRANT_FORBIDDEN = ("CREATE_PRIV", "DROP_PRIV", "ALTER_PRIV", "GRANT_PRIV", "ADMIN_PRIV", "NODE_PRIV", "EXPORT_PRIV", "OPERATOR", "*")   # never granted; LOAD_PRIV is legitimate for the writer
-SHOW_GRANTS_READER = f"SHOW ALL GRANTS FOR '{READER_USER}'@'{ACCOUNT_HOST}';"
-SHOW_GRANTS_WRITER = f"SHOW ALL GRANTS FOR '{WRITER_USER}'@'{ACCOUNT_HOST}';"
+SHOW_GRANTS_READER = f"SHOW GRANTS FOR '{READER_USER}'@'{ACCOUNT_HOST}';"        # (revision12) `SHOW ALL GRANTS FOR` is rejected by the server (DatabaseError 1105/HY000); correct form is SHOW GRANTS FOR
+SHOW_GRANTS_WRITER = f"SHOW GRANTS FOR '{WRITER_USER}'@'{ACCOUNT_HOST}';"
 PUBLIC_POLICY_PLAN = {
     "accounts": {"reader": READER_USER, "writer": WRITER_USER, "account_host": ACCOUNT_HOST, "network_hosts": NETWORK_HOSTS, "port": PORT},
     "secrets": "placeholder only (<POLICY-PLACEHOLDER-*>) — generated/held by root at execution; never embedded here",
@@ -406,7 +406,7 @@ def plan_load(manifest: dict, records: list, batches: list, *, dw_parent: dict) 
         out_batches.append({"batch_index": b["batch_index"], "n_keys": b["n_keys"], "keys": keys, "key_first": b["key_first"], "key_last": b["key_last"],
                             "batch_sha256": b["batch_sha256"],
                             "insert_sql_template": (f"INSERT INTO `{NEW_DB}`.`{TABLE_TEXT}` (corpus_version, review_key, sanitized_text, sanitized_version, "
-                                                    f"text_sha256, source_data_version, dw_parent_data_version, batch_index, updated_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())"),
+                                                    f"text_sha256, source_data_version, dw_parent_data_version, batch_index, updated_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW());"),   # (revision13) aligned with EXEC + strict guard
                             "verify_sql": (f"SELECT COUNT(*) AS n, COUNT(DISTINCT review_key) AS nd FROM `{NEW_DB}`.`{TABLE_TEXT}` WHERE corpus_version = %s "
                                            f"AND review_key >= %s AND review_key <= %s")})
     plan = {"record_type": "m6_load_plan", "target": {"db": NEW_DB, "table": TABLE_TEXT}, "corpus_version": cv, "index_version": manifest.get("index_version"), "batch_size": LOAD_BATCH,

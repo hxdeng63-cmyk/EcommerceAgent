@@ -72,7 +72,8 @@ class PlanAndIdentityTests(unittest.TestCase):
         # RC2/B-2: Doris canonical privilege names (reader SELECT_PRIV; writer LOAD_PRIV; verification via reader)
         self.assertEqual(blob.count("GRANT SELECT_PRIV"), 2); self.assertEqual(blob.count("GRANT LOAD_PRIV"), 2)
         self.assertNotIn("GRANT SELECT ON", blob); self.assertNotIn("GRANT INSERT", blob); self.assertNotIn("UPDATE,", blob); self.assertNotIn("DELETE ON", blob)
-        self.assertIn("SHOW ALL GRANTS FOR 'commerce_kb514_m6ro'@'172.20.0.1'", blob); self.assertIn("SHOW ALL GRANTS FOR 'commerce_kb514_m6rw'@'172.20.0.1'", blob)
+        self.assertIn("SHOW GRANTS FOR 'commerce_kb514_m6ro'@'172.20.0.1'", blob); self.assertIn("SHOW GRANTS FOR 'commerce_kb514_m6rw'@'172.20.0.1'", blob)   # (revision12) ALL+FOR is invalid on the server
+        self.assertNotIn("SHOW ALL GRANTS FOR", blob)
         for priv in meta.GRANT_FORBIDDEN:                                                          # CREATE/DROP/ALTER/GRANT/ADMIN/NODE/EXPORT/* never granted
             self.assertNotIn("GRANT " + priv, blob)
         self.assertNotIn("Load_priv", meta.GRANT_FORBIDDEN)                                        # LOAD_PRIV is the writer's legitimate privilege (not forbidden)
@@ -81,7 +82,7 @@ class PlanAndIdentityTests(unittest.TestCase):
         ph = meta.INITIALIZATION_PHASES
         self.assertEqual([p["name"] for p in ph], ["preflight_existence", "create_owned", "verify_privileges", "rollback_bounds"])
         self.assertFalse(ph[0]["mutations"]); self.assertIn("foreign_existing_object", ph[0]["foreign_object_rule"]); self.assertIn("receipt", ph[1]["receipt"])
-        self.assertTrue(any("SHOW ALL GRANTS" in c for c in ph[2]["checks"])); self.assertIn("never old objects", ph[3]["rule"])
+        self.assertTrue(any("SHOW GRANTS" in c for c in ph[2]["checks"])); self.assertIn("never old objects", ph[3]["rule"])
         self.assertEqual(meta.EMBEDDING_MODEL, "BAAI/bge-m3@yijd@SILICONFLOW"); self.assertEqual(meta.DATASET_NAME_V2, "kb514_reviews_m6v2")
         self.assertNotEqual(meta.DATASET_NAME_V2, "m4_review_corpus_v1")
 

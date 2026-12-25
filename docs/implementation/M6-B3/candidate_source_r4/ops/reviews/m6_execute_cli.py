@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""M6-B3 candidate r4: ops/reviews/m6_execute_cli.py — production execution CLI (in-process main; production trust = protected root anchor).
+"""M6-B3 candidate r4 (revision10 CLI registry-order repair, producer actual12): ops/reviews/m6_execute_cli.py — production execution CLI (in-process main; production trust = protected root anchor).
 
 所有权：M6-B3 候选源 r4（revision4；producer session-97d04c99-5270-4a8a-b1b7-a1de45995953 / actual_turn 2）。live app 不导入；
 本阶段 root anchor 的 registries 为 null → 一切变更命令在**任何适配器构造之前**受控拒绝（registry_not_anchored，零连接）。
@@ -29,7 +29,7 @@ from pathlib import Path as _P
 
 _CAND = _P(__file__).resolve().parents[2]
 _SVC = _CAND / "services"
-SESSION = "session-97d04c99-5270-4a8a-b1b7-a1de45995953"
+SESSION = "session-a6285c77-77d5-42cc-9cf6-8ec0c135787d"   # (revision23) fresh native author, actual turn 2; the old author B session is closed (actual33 failed scope retained, never re-prompted)
 ACTUAL_TURN = 2
 REVISION = 4
 LEGACY_PARTS = ("knowledge/generated/m4/release", "knowledge/generated/commerce_kb_514", "output/unified", "m4_review_corpus_v1", "data/processed")
@@ -68,9 +68,18 @@ def _read_record(path: str, what: str) -> dict:
     return rec
 
 
-def main(argv=None) -> int:
+def AUTCLOCK():
+    """真实 UTC 时钟（CLI 不暴露任何注入时钟；与 Operator 生产默认一致）。"""
+    from datetime import datetime as _dt, timezone as _tz
+    return _dt.now(_tz.utc)
+
+
+def main(argv=None, *, _anchor=None, _adapters_factory=None) -> int:
+    """生产入口。`_anchor` / `_adapters_factory` 是**仅供测试**的关键字依赖缝（argv/env 永远无法设置；生产调用方不传）：
+    注入合成 anchor + fake 适配器时，main 仍完整经过 registry → permit/plan 绑定 → 输入见证 → 共享 operator 的同一代码路径（正向可达性证明）；
+    不传时 = 生产路径（受保护 anchor + 懒构造真实适配器），校验一个不少。"""
     ap = argparse.ArgumentParser(prog=f"m6_execute_cli (M6-B3 candidate r{REVISION})")
-    ap.add_argument("cmd", choices=["plan", "provision", "load", "index", "release", "spotcheck"])
+    ap.add_argument("cmd", choices=["plan", "provision", "load", "index", "release", "spotcheck", "recover-initialize"])   # (revision12) owned-partial recovery entry
     ap.add_argument("--repo", default=None, help="optional; must equal the derived repository root (redirection refused)")
     ap.add_argument("--plan", default=None, help="top-level execution_plan.json")
     ap.add_argument("--grant", default=None, help="anchored execution permit record JSON (approved only via the anchored execution registry)")
@@ -91,7 +100,7 @@ def main(argv=None) -> int:
         print(_json.dumps({**base, **obj}, ensure_ascii=False, default=str)); return code
     M = modules(); OP, E, P = M["op"], M["exec"], M["prov"]
     try:
-        anchor = P.load_root_anchor(a.repo)                              # 生产信任根：受保护 anchor；--repo 重定向拒绝；schema/issuer/仓库根核（不比较文件 SHA：无 hash 环）
+        anchor = _anchor if _anchor is not None else P.load_root_anchor(a.repo)   # 生产信任根：受保护 anchor；--repo 重定向拒绝；schema/issuer/仓库根核（不比较文件 SHA：无 hash 环）
     except P.ProvisioningRefused as e:
         return emit({"status": "REFUSED", "code": e.code, "detail": e.detail, "connections_opened": 0}, 2)
     if a.cmd == "plan":
@@ -120,7 +129,7 @@ def main(argv=None) -> int:
             if not a.corpus_dir:
                 raise E.ExecutionRefused("corpus_dir_required", "--corpus-dir")
             cd = _P(a.corpus_dir).resolve(strict=True); E.verify_plan_inputs(st["plan"], cd); records, batches = E.load_corpus_records(cd)
-            adapters = OP.Adapters(label="production", receipt_store=OP.FileReceiptStore(out_dir / "receipts"))
+            adapters = (_adapters_factory(st, out_dir) if _adapters_factory is not None else OP.Adapters(label="production", receipt_store=OP.FileReceiptStore(out_dir / "receipts")))
             op = OP.Operator(adapters=adapters, anchor=anchor)
             res = op.spot_check(plan_state=st, batches=batches, records_by_key=records)
         except E.ExecutionRefused as e:
@@ -132,7 +141,7 @@ def main(argv=None) -> int:
     kind = "release" if a.cmd == "release" else "execution"
     if anchor.registry(kind) is None:
         return emit({"status": "REFUSED", "code": "registry_not_anchored", "detail": f"root anchor {kind}_registry is null — no real execution is approved now; zero adapters, zero connections",
-                     "anchor_file_sha256": anchor.anchor_file_sha256, "connections_opened": 0}, 2)
+                     "anchor_file_sha256": anchor.anchor_file_sha256, "connections_opened": 0, "adapters_built": 0}, 2)
     record_name = "authority" if a.cmd == "release" else "grant"
     if getattr(a, record_name) is None:
         return emit({"status": "REFUSED", "code": f"{record_name}_required", "connections_opened": 0}, 2)
@@ -168,14 +177,86 @@ def main(argv=None) -> int:
         return emit({"status": "REFUSED", "code": e.code, "detail": e.detail, "connections_opened": 0}, 2)
     except OSError as e:
         return emit({"status": "REFUSED", "code": "corpus_dir_invalid", "detail": type(e).__name__, "connections_opened": 0}, 2)
+    # ---- (ROOT-R9-CLI-REGISTRY-ORDER / F14-1) REGISTRY-FIRST: validate the record against the SAME real RootAnchor / RegistryTrustView the shared Operator uses
+    # BEFORE any production adapter is constructed: anchored membership (canonical record SHA), registry tuple (plan sha / CV / IV / execution_scope + probe cap keys),
+    # finite expiry with the real clock. Expected identity values come from the LOADED APPROVED PLAN (never from the record's self-values). This early check is additive:
+    # the shared Operator re-checks membership/tuple/expiry/scope at its entry and again at every mutation.
+    AUTH = M["auth"]
+    try:
+        trust = AUTH.RegistryTrustView(anchor)                        # production trust view; no FixtureTrust / stubs
+    except AUTH.TrustRefused as e:
+        return emit({"status": "REFUSED", "code": e.code, "detail": e.detail, "connections_opened": 0, "adapters_built": 0}, 2)
+    if a.cmd == "release":
+        # registered authority / expiry / tuple (release_payload_sha256 bound) before adapters; the post-GET actual payload/IDs validation stays in Operator.release
+        try:
+            trust.approve_authority(record, now=AUTCLOCK())
+        except AUTH.TrustRefused as e:
+            return emit({"status": "REFUSED", "code": e.code, "detail": e.detail, "connections_opened": 0, "adapters_built": 0}, 2)
+    else:
+        try:
+            entry_action = {"provision": "initialize", "load": ("probe" if a.stage == "probe" else "load_text"), "index": ("probe" if a.stage == "probe" else "create_dataset"), "recover-initialize": "initialize_recovery"}[a.cmd]
+            trust.approve_grant(record, plan_sha256=st["plan_file_sha256"], corpus_version=st["corpus_version"], index_version=st["index_version"], action=entry_action, now=AUTCLOCK())
+        except AUTH.TrustRefused as e:
+            if e.code == "grant_action_forbidden":
+                # membership/tuple/expiry already passed; if the APPROVED scope also forbids the requested stage, report the scope code (precise, still 0 adapters)
+                try:
+                    req = "initialize" if a.cmd == "provision" else ("initialize_recovery" if a.cmd == "recover-initialize" else a.stage)
+                    AUTH.scope_allows(record, stage=req, action=entry_action, plan_state=st, n_keys=(len(st["plan"]["probe"]["keys"]) if req == "probe" else int(st["plan"]["inputs"]["n_accepted"]) if req == "full" else None))
+                except AUTH.TrustRefused as e2:
+                    return emit({"status": "REFUSED", "code": e2.code, "detail": e2.detail, "connections_opened": 0, "adapters_built": 0}, 2)
+            return emit({"status": "REFUSED", "code": e.code, "detail": e.detail, "connections_opened": 0, "adapters_built": 0}, 2)
+    if a.cmd in ("load", "index") and ("profile_plan_binding_path" in record or "profile_plan_binding_sha256" in record):
+        # (revision13) optional profile-plan compatibility pair: authenticated by the registry tuple (approve_grant above), then the public record + the exact
+        # accepted owned-initialization adoption are loaded by FILE SHA before any adapter; expected CURRENT values come from the LOADED plan only.
+        try:
+            AUTH.load_profile_plan_compatibility(P.derived_repository_root(), record, loaded_plan_state=st)
+        except AUTH.TrustRefused as e:
+            return emit({"status": "REFUSED", "code": e.code, "detail": e.detail, "connections_opened": 0, "adapters_built": 0}, 2)
+    if a.cmd in ("load", "index") and ("owned_partial_probe_adoption_path" in record or "owned_partial_probe_adoption_sha256" in record):
+        # (revision18 ROOT-R17 / revision23 typed dispatcher) owned-partial-probe pair: the record sha (anchored registry membership above) covers both keys;
+        # the root ownership doc is loaded by exact FILE sha through the SAME typed dispatcher the shared Operator uses (@1 legacy text-rows-only / @2
+        # owned-empty-RF; unknown or failed variant never falls back) and every identity is checked against the LOADED plan BEFORE any adapter / private
+        # factory is built. @1 grants text rows only — it never adopts an existing RF dataset (the operator's absent->create / foreign gate stays).
+        try:
+            AUTH.load_owned_partial_probe(P.derived_repository_root(), record, st)
+        except AUTH.TrustRefused as e:
+            return emit({"status": "REFUSED", "code": e.code, "detail": e.detail, "connections_opened": 0, "adapters_built": 0}, 2)
+    if a.cmd == "recover-initialize":
+        # (revision12) the root owned-partial adoption record is loaded by its grant-bound exact file SHA BEFORE any adapter (repo-relative public path; never .env/credential)
+        try:
+            AUTH.load_owned_partial_adoption(P.derived_repository_root(), record)
+        except AUTH.TrustRefused as e:
+            return emit({"status": "REFUSED", "code": e.code, "detail": e.detail, "connections_opened": 0, "adapters_built": 0}, 2)
+    # ---- (ROOT-R8-PROBE-CAP) stage gate BEFORE production adapters: the APPROVED record's execution_scope must admit the requested stage/cap.
+    # The scope is registry-bound (RegistryTrustView.approve_grant requires it in the anchored tuple), so a copied grant field without membership is not authorization;
+    # the shared Operator re-checks it independently (and again at every mutation).
+    if a.cmd in ("provision", "load", "index", "recover-initialize"):
+        try:
+            req_stage = "initialize" if a.cmd == "provision" else ("initialize_recovery" if a.cmd == "recover-initialize" else a.stage)
+            if a.cmd in ("load", "index") and not req_stage:
+                raise E.ExecutionRefused("stage_required", "--stage probe|full")
+            if req_stage == "probe":
+                n_keys = len(st["plan"]["probe"]["keys"])
+            elif req_stage == "full":
+                n_keys = int(st["plan"]["inputs"]["n_accepted"])
+            else:
+                n_keys = None
+            AUTH.scope_allows(record, stage=req_stage, action={"provision": "initialize", "load": "load_text", "index": "create_dataset", "recover-initialize": "initialize_recovery"}[a.cmd] if req_stage != "probe" else "probe", plan_state=st, n_keys=n_keys)
+        except AUTH.TrustRefused as e:
+            return emit({"status": "REFUSED", "code": e.code, "detail": e.detail, "connections_opened": 0, "adapters_built": 0}, 2)
+        except E.ExecutionRefused as e:
+            return emit({"status": "REFUSED", "code": e.code, "detail": e.detail, "connections_opened": 0}, 2)
     # ---- from here: an otherwise VALID anchored permit/authority → build production adapters (lazy) and DISPATCH to the shared operator ----
     adapters = None
     try:
-        adapters = OP.production_adapters(repo=P.derived_repository_root(), plan=st["plan"], plan_file_sha256=st["plan_file_sha256"], receipt_dir=out_dir / "receipts")
+        adapters = (_adapters_factory(st, out_dir) if _adapters_factory is not None
+                    else OP.production_adapters(repo=P.derived_repository_root(), plan=st["plan"], plan_file_sha256=st["plan_file_sha256"], receipt_dir=out_dir / "receipts"))
         op = OP.Operator(adapters=adapters, anchor=anchor)
         out_dir.mkdir(parents=True, exist_ok=True)
         if a.cmd == "provision":
             res = op.provision(plan_state=st, permit=record)
+        elif a.cmd == "recover-initialize":
+            res = op.recover_initialize(plan_state=st, permit=record)
         elif a.cmd == "load":
             if not a.stage:
                 raise OP.OperatorRefused("stage_required", "--stage probe|full")

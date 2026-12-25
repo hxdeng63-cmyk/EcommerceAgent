@@ -1,6 +1,6 @@
 # M6-B3 candidate_source_r4 — contracts (execution_implementation, revision 4)
 
-producer_session `session-97d04c99-5270-4a8a-b1b7-a1de45995953` · actual_turn 2 · all approval flags false · machine-readable form: `contracts.json`
+producer_session `session-97d04c99-5270-4a8a-b1b7-a1de45995953` · actual_turn 3 (report revision 5; candidate r4) · all approval flags false · machine-readable form: `contracts.json`
 
 **Canonical names (one table, asserted by a test).** permit `m6-execution-grant` · authority `m6-release-authority` · registries `m6-execution-registry@1` / `m6-release-registry@1`
 · anchor schema `m6-root-trust-anchor@1` at `docs/implementation/runtime/M6-B3_ROOT_TRUST_ANCHOR.json` · actions `initialize, probe, load_text, create_dataset, upload,
@@ -27,8 +27,9 @@ one chunk per review proven by enumeration + content SHA; `run`/`progress` per t
 **Adapters protocol / receipts / refusal codes / public API.** See `contracts.json`. Receipt kinds: load_plan, load_batch, dataset_created, doc_uploaded,
 doc_parse_requested, doc_parse_failed, doc_chunked, index_map_loaded, index_map_attempt_failed, published, owned_initialization, provisioning_attempt_failed.
 
+**CLI reachability seam.** `main(argv, *, _anchor=None, _adapters_factory=None)` are keyword-only TEST seams (never settable from argv/env); the positive valid-permit scenario (provision/load/index/release through the production code path on fakes) is executed green, and the same CLI still refuses `registry_not_anchored` / `expired`.
+
 **No bypass.** `grant=None`, `trust=None`, `batch_guard=None` refuse; no FixtureTrust / injected clock / caller policy-sha in production; `--repo` redirection refused;
 legacy and old-author output paths refused for write targets.
 
-**Disposition of findings.** `execution_report.json.dispositions`: root observations r3, execution hold r2, artifact-binding hold r2, NB-R2-1..6, review8 B-1..B-5
-(B-5 implemented but **not re-executed**), NB-1..NB-4.
+**Disposition of findings.** `execution_report.json.review8_dispositions`: B-1..B-5 all fixed **and executed** (75/75 green on the final tree); root holds r2 and NB-R2-1..6 preserved; NB-1..NB-4 confirmed.

@@ -67,8 +67,11 @@ def _plan(records, batches, *, cv="1" * 64, iv="2" * 64, raw="3" * 64, tamper=No
             "load": {"batch_size": 2000, "n_batches": len(batches), "n_rows": len(records), "delete_statements": []},
             "index_actions": {"steps": [{"seq": 1, "action": "create_dataset", "mutation": True, "requires": "trusted grant action=create_dataset"},
                                         {"seq": 12, "action": "async_parse_documents", "mutation": True, "requires": "trusted grant action=parse"}], "pagination": {"completion": "short page"}},
+            "rf_create_wire_contract": dict(E.RF_CREATE_WIRE_CONTRACT),
+            "parser_wire_translation": dict(E.PARSER_WIRE_TRANSLATION),
+            "parser_readback_rule": dict(E.PARSER_READBACK_RULE),
             "index_identity": {"index_rule": "m6-index-identity-v2", "corpus_version": cv, "index_manifest_sha256": "c" * 64, "dw_parent": PARENT, "dataset_name_planned": META.DATASET_NAME_V2,
-                               "embedding_model": META.EMBEDDING_MODEL, "parser_config": {"chunk_token_num": 512}, "doc_naming": "m6r_<review_key>.txt"},
+                               "embedding_model": META.EMBEDDING_MODEL, "parser_config": dict(META.PARSER_CONFIG), "doc_naming": "m6r_<review_key>.txt"},
             "planned_statements": META.planned_statements(),
             "inputs": {"corpus_version": cv, "corpus_manifest_sha256": "c" * 64, "accepted_keys_sha256": "a" * 64, "sanitized_reviews_sha256": "s" * 64, "raw_source_data_version": raw,
                        "n_accepted": len(records), "n_batches": len(batches), "batches": [{"batch_index": b["batch_index"], "file": f"batches/batch_{b['batch_index']:04d}.json", "n_keys": b["n_keys"], "batch_sha256": b["batch_sha256"]} for b in batches]},
@@ -126,6 +129,39 @@ class PlanBindingTests(unittest.TestCase):
         self.p = _write_plan(self.d, self.plan); self.sha = E.file_sha256(self.p)
 
     def tearDown(self): self.tmp.cleanup()
+
+    def test_parser_wire_translation_scoped_mapping_and_readback_verifier(self):
+        """(revision16) flat plan keys -> component-scoped keys; unknown legacy keys refuse; readback verifier compares the OBSERVED config against the expected
+        critical settings (missing/wrong -> parser_readback_mismatch; defaults alone are a mismatch)."""
+        st = E.load_execution_plan(self.p, expected_file_sha256=self.sha); plan = st["plan"]
+        self.assertEqual(E.scoped_parser_config(plan), {"GeneralChunker:SixApplesFall": {"chunk_token_size": 512, "delimiters": ["\n"]}})
+        self.assertEqual(sorted(E.PARSER_WIRE_TRANSLATION["legacy_not_applicable"]), ["html4excel", "layout_recognize", "raptor", "task_page_size"])
+        bad = json.loads(json.dumps(plan)); bad["index_identity"]["parser_config"]["unknown_knob"] = 1
+        with self.assertRaises(E.ExecutionRefused) as cm: E.scoped_parser_config(bad)
+        self.assertEqual(cm.exception.code, "parser_translation_incomplete")
+        missing = json.loads(json.dumps(plan)); del missing["index_identity"]["parser_config"]["delimiter"]
+        with self.assertRaises(E.ExecutionRefused) as cm: E.scoped_parser_config(missing)
+        self.assertEqual(cm.exception.code, "parser_translation_incomplete")
+        good = E.verify_parser_readback({"parser_id": "general", "GeneralChunker:SixApplesFall": {"chunk_token_size": 512, "delimiters": ["\n"], "overlapped_percent": 0, "children_delimiters": []},
+                                         "Extractor:AutoExtractDefault": {"keywords": {"top_n": 0}, "questions": {"top_n": 0}, "tags": {"top_n": 0}, "summary": {"enabled": False}, "metadata": {"enabled": False}}})
+        self.assertTrue(good["ok"]); self.assertEqual(good["digest"], E.digest(good["observed_subset"]))
+        for label, obs in (("defaults_only", {"parser_id": "general"}), ("wrong_size", {"parser_id": "general", "GeneralChunker:SixApplesFall": {"chunk_token_size": 256, "delimiters": ["\n"], "overlapped_percent": 0, "children_delimiters": []}}),
+                           ("missing_parser_id", {}), ("transform_on", {"parser_id": "general", "GeneralChunker:SixApplesFall": {"chunk_token_size": 512, "delimiters": ["\n"], "overlapped_percent": 0, "children_delimiters": []}, "Extractor:AutoExtractDefault": {"keywords": {"top_n": 3}, "questions": {"top_n": 0}, "tags": {"top_n": 0}, "summary": {"enabled": False}, "metadata": {"enabled": False}}})):
+            with self.assertRaises(E.ExecutionRefused, msg=label) as cm: E.verify_parser_readback(obs)
+            self.assertEqual(cm.exception.code, "parser_readback_mismatch", label)
+
+    def test_rf_create_wire_contract_bound_and_drift_refused(self):
+        """(revision15) the exact create wire contract is a plan field validated by load_execution_plan BEFORE any adapter; drift/absence -> rf_create_contract_mismatch."""
+        st = E.load_execution_plan(self.p, expected_file_sha256=self.sha)
+        self.assertEqual(E.rf_create_wire_contract(st["plan"])["parser_id"], "general")
+        for label, mutate in (("drift", lambda pl: pl["rf_create_wire_contract"].__setitem__("parser_id", "naive")),
+                              ("missing", lambda pl: pl.pop("rf_create_wire_contract")),
+                              ("allowlist", lambda pl: pl["rf_create_wire_contract"]["allowlist"].append("avatar"))):
+            plan = json.loads(json.dumps(st["plan"])); mutate(plan)
+            d = self.d / ("t_" + label); d.mkdir(parents=True, exist_ok=True)
+            pf = _write_plan(d, plan)
+            with self.assertRaises(E.ExecutionRefused) as cm: E.load_execution_plan(pf, expected_file_sha256=E.file_sha256(pf))
+            self.assertEqual(cm.exception.code, "rf_create_contract_mismatch", label)
 
     def test_load_plan_binds_file_sha_and_recomputes_subplans(self):
         st = E.load_execution_plan(self.p, expected_file_sha256=self.sha)
@@ -295,9 +331,9 @@ class ApplyLoadTests(unittest.TestCase):
         self.assertEqual(res["status"], "failed_batch"); self.assertEqual(res["loaded_batches"], [0]); self.assertFalse(res["published"])
         self.assertEqual([x["status"] for x in res["receipts"]], ["loaded_unpublished", "failed_batch"]); self.assertEqual(res["receipts"][1]["error_type"], "RuntimeError")
         self.assertTrue(res["receipts"][1]["mutation_attempted"]); self.assertEqual(len(w2.rows), 2)
-        w3 = FakeWriter(); r3 = FakeReader(w3)
-        def boom_reader(sql, args):                                               # reader fails on the pre-read of batch 1 (no mutation for batch 1)
-            if len(w3.rows) >= 2 and sql == lp["batches"][1]["readback_sql"]: raise RuntimeError("reader down")
+        w3 = FakeWriter(); r3 = FakeReader(w3); k1 = set(lp["batches"][1]["keys"])
+        def boom_reader(sql, args):                                               # reader fails on the pre-read of batch 1 (no mutation for batch 1); batches are told apart by keys (SQL text is identical)
+            if set(args[1:]) == k1: raise RuntimeError("reader down")
             return r3(sql, args)
         res = E.apply_load(lp, records, writer_exec=w3, reader_exec=boom_reader, now=NOW, batch_guard=lambda cur: gate.allow("load_text"))
         self.assertEqual(res["status"], "failed_batch"); self.assertEqual(res["receipts"][1]["mutation_attempted"], False); self.assertEqual(res["receipts"][1]["rows_inserted"], 0)
