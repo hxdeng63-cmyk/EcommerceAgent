@@ -496,12 +496,24 @@ async def ask_async(payload: dict):
     capability = payload.get("capability", "auto")
     mode = payload.get("mode", "conversation")
     timeout_s = payload.get("timeout_s")
+    similarity_threshold = payload.get("similarity_threshold")
     if capability not in CAPABILITIES:
         raise HTTPException(status_code=400, detail=f"unknown capability {capability!r}")
     if mode not in MODES:
         raise HTTPException(status_code=400, detail=f"unknown mode {mode!r}")
     if timeout_s is not None and (not isinstance(timeout_s, int) or not 1 <= timeout_s <= 180):
         raise HTTPException(status_code=400, detail="timeout_s must be int 1..180")
+    if similarity_threshold is not None:
+        if (
+            isinstance(similarity_threshold, bool)
+            or not isinstance(similarity_threshold, (int, float))
+            or not 0.05 <= float(similarity_threshold) <= 0.95
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="similarity_threshold must be float 0.05..0.95",
+            )
+        similarity_threshold = round(float(similarity_threshold), 4)
     thread_id = payload.get("thread_id")
     if thread_id is None:
         thread_id = str(uuid.uuid4())  # 预生成 uuid4（带连字符，legacy 同构）
@@ -526,6 +538,7 @@ async def ask_async(payload: dict):
         "mode": mode,
         "capability": capability,
         "timeout_s": timeout_s,
+        "similarity_threshold": similarity_threshold,
         "query": query.strip(),
         "status": "accepted",
         "created_at_utc": _now_utc(),
@@ -561,6 +574,33 @@ async def ask_async(payload: dict):
     return {"conversation_id": conv, "thread_id": thread_id, "submission_ref": ref, "status": "accepted"}
 
 
+def _recent_turns_for_intent(rt, cid: str, limit: int = 4) -> list[dict]:
+    """Read-only fetch of recent turns for multi-turn context resolution."""
+    turns_db = _turns_db(rt, cid)
+    if not turns_db.is_file():
+        return []
+    conn = _conn(turns_db)
+    try:
+        rows = conn.execute(
+            "SELECT turn_index, raw_question, action, state, clarify_pending"
+            " FROM unified_turns ORDER BY turn_index DESC LIMIT ?",
+            (int(limit),),
+        ).fetchall()
+        return [
+            {
+                "turn_index": r["turn_index"],
+                "raw_question": r["raw_question"],
+                "action": r["action"],
+                "state": "awaiting_clarification" if r["clarify_pending"] else r["state"],
+            }
+            for r in reversed(rows)
+        ]
+    except sqlite3.OperationalError:
+        return []
+    finally:
+        conn.close()
+
+
 def _run_submission(state: UIState, rt, sub: dict) -> None:
     ref = sub["submission_ref"]
     cid, thread_id = sub["conversation_id"], sub["thread_id"]
@@ -570,14 +610,95 @@ def _run_submission(state: UIState, rt, sub: dict) -> None:
         target=_watch_progress, args=(state, rt, sub, since_iso, stop), daemon=True, name=f"u106-watch-{ref[:16]}"
     )
     watcher.start()
+    sim_token = None
+    dec_token = None
     try:
         state.store.update(ref, status="running")
         state.journal("submission_running", {"submission_ref": ref})
-        out = rt.ask(
+        from services.intent_context_bridge import (
+            install_runtime_threshold_hook,
+            reset_turn_intent_decision,
+            reset_turn_similarity_threshold,
+            set_turn_intent_decision,
+            set_turn_similarity_threshold,
+        )
+        from services.intent_pipeline_v2 import analyze_intent
+
+        install_runtime_threshold_hook()
+
+        history = _recent_turns_for_intent(rt, cid, limit=4)
+        decision = analyze_intent(
             sub["query"],
-            thread_id=thread_id,
             capability=sub["capability"],
             mode=sub["mode"],
+            history=history,
+            similarity_threshold=sub.get("similarity_threshold"),
+            enable_l3_llm=True,
+        )
+        sim_token = set_turn_similarity_threshold(sub.get("similarity_threshold"))
+        dec_token = set_turn_intent_decision(decision.to_dict())
+        state.journal(
+            "intent_decision_v2",
+            {
+                "submission_ref": ref,
+                "conversation_id": cid,
+                **decision.to_dict(),
+            },
+        )
+        if decision.primary_route == "unsupported_dimension":
+            guidance = decision.boundary_guidance or {
+                "title": "当前问题超出了已认证经营数仓的支持维度",
+                "reason": decision.reasoning or "当前问题涉及经营数仓暂不支持的拆解维度或未定义指标，已诚实拦截。",
+                "alternatives": [
+                    "2018年8月每个商品分类的销售额",
+                    "2018年8月平均评分是多少",
+                    "2018年8月订单差评率是多少",
+                ],
+            }
+            routed_payload = {
+                "primary_route": decision.primary_route,
+                "router_layer": decision.router_layer,
+                "unsupported_dimensions": decision.unsupported_dimensions,
+                "boundary_guidance": guidance,
+            }
+            state.store.update(
+                ref,
+                status="resolved",
+                turn_state="unsupported_boundary",
+                capability_effective="boundary_guard",
+                guard_status="refused_boundary",
+                answer_summary=str(guidance.get("reason") or "")[:400],
+                routed_json=json.dumps(routed_payload, ensure_ascii=False),
+            )
+            state.journal(
+                "submission_boundary_short_circuit",
+                {
+                    "submission_ref": ref,
+                    "conversation_id": cid,
+                    "unsupported_dimensions": decision.unsupported_dimensions,
+                    "title": guidance.get("title"),
+                },
+            )
+            hub.publish(
+                thread_id,
+                "task_result",
+                {
+                    "message": "boundary guard short-circuit",
+                    "submission_ref": ref,
+                    "conversation_id": cid,
+                    "thread_id": thread_id,
+                    "turn_state": "unsupported_boundary",
+                    "guard_status": "refused_boundary",
+                    "routed": routed_payload,
+                    "answer_summary": str(guidance.get("reason") or "")[:400],
+                },
+            )
+            return
+        out = rt.ask(
+            decision.effective_query,
+            thread_id=thread_id,
+            capability=decision.effective_capability,
+            mode=decision.effective_mode,
             deadline_seconds=sub.get("timeout_s"),
         )
         _finalize_submission(state, rt, sub, out, since_iso, stop)
@@ -600,6 +721,20 @@ def _run_submission(state: UIState, rt, sub: dict) -> None:
             },
         )
     finally:
+        if dec_token is not None:
+            try:
+                from services.intent_context_bridge import reset_turn_intent_decision
+
+                reset_turn_intent_decision(dec_token)
+            except Exception:
+                pass
+        if sim_token is not None:
+            try:
+                from services.intent_context_bridge import reset_turn_similarity_threshold
+
+                reset_turn_similarity_threshold(sim_token)
+            except Exception:
+                pass
         stop.set()
         state.release(cid)  # MF-5：收口释放会话互斥
 
@@ -670,6 +805,26 @@ def _finalize_submission(state: UIState, rt, sub: dict, out: dict, since_iso: st
             "capability_effective": cap_eff,
         },
     )
+    # Defense-in-depth: audit warning if non-sales query ever lands on M11 category sales
+    raw_q_audit = str(sub.get("query") or "")
+    has_m11_res = any(
+        isinstance(r, dict) and str(r.get("metric_id") or "") == "m11_category_sales_contribution" for r in core_numbers
+    )
+    if (
+        has_m11_res
+        and re.search(r"好评|评分|差评|客单价|配送|取消率|复购", raw_q_audit)
+        and not re.search(r"销售额|商品收入|GMV|成交额|销售贡献|销售占比", raw_q_audit)
+    ):
+        state.journal(
+            "semantic_mismatch_warning",
+            {
+                "submission_ref": ref,
+                "conversation_id": cid,
+                "task_id": task_id,
+                "raw_query": raw_q_audit[:200],
+                "executed_metric_id": "m11_category_sales_contribution",
+            },
+        )
     # 收口前清空尾随（真实事件补齐推送；与 EventStore 逐条一致）
     if task_id:
         _drain_all(state, rt, cid, thread_id, ref, str(task_id))

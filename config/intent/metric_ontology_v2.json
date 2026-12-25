@@ -1,0 +1,410 @@
+{
+  "schema_version": "intent-ontology-v2.0",
+  "dataset_scope": "巴西电商 Olist 数仓（2016-09 至 2018-08，20 项已签指标 + 42,687 条评论知识库）",
+  "supported_dimensions": [
+    "全站汇总 (scalar)",
+    "自然月 (month)",
+    "一级商品品类 (category, 仅 M11)",
+    "支付方式 (payment_type, 仅 M18)",
+    "投诉主题 (theme, 仅 M19)"
+  ],
+  "unsupported_dimensions": [
+    {"label": "二级/三级细分类目", "patterns": ["子类", "子分类", "二级分类", "三级分类", "细分类目", "细分品类", "细分子类"]},
+    {"label": "单品 / SKU 明细", "patterns": ["sku", "单品明细", "单品销量", "商品id", "货号"]},
+    {"label": "品牌维度", "patterns": ["品牌销量", "按品牌", "各品牌", "小米品牌", "苹果品牌", "品牌排行"]},
+    {"label": "店铺 / 卖家维度", "patterns": ["各店铺", "店铺明细", "卖家所在州", "seller_state", "按卖家", "各商家"]},
+    {"label": "州 / 城市地域细分", "patterns": ["圣保罗州", "按州", "各州", "各城市", "分省", "按省份", "按地区", "区域分布"]},
+    {"label": "实时库存 / 站外渠道", "patterns": ["实时库存", "当前库存", "抖音", "快手", "直播间", "小红书", "淘宝", "京东", "拼多多"]}
+  ],
+  "metrics": [
+    {
+      "code": "M01",
+      "metric_id": "m01_monthly_goods_revenue_delivered_brl",
+      "cn_title": "已交付商品销售额（GMV）",
+      "unit": "BRL",
+      "multi_row": false,
+      "default_group": "scalar",
+      "keywords": ["销售额", "商品收入", "商品金额", "GMV", "营收", "成交额", "卖了多少钱", "流水", "入账"],
+      "positive_examples": [
+        "2018年8月全部商品的销售额是多少",
+        "2018年6月卖了多少钱",
+        "查一下2018年5月的总GMV和营收",
+        "上个月一共成交了多少商品金额",
+        "2018年7月已交付商品收入总额",
+        "2018年3月全站销售流水是多少",
+        "6月份入账的商品销售额"
+      ],
+      "negative_examples": [
+        "每个商品分类的销售额",
+        "各品类销售额占比",
+        "按支付方式统计支付金额占比",
+        "2018年8月销售额环比增长多少",
+        "支付金额合计是多少"
+      ]
+    },
+    {
+      "code": "M02",
+      "metric_id": "m02_valid_delivered_orders",
+      "cn_title": "已交付有效订单数",
+      "unit": "orders",
+      "multi_row": false,
+      "default_group": "scalar",
+      "keywords": ["订单数", "订单量", "有效订单", "交付订单数", "单量", "成交了多少单", "出了多少单"],
+      "positive_examples": [
+        "2018年8月有效订单数是多少",
+        "2018年6月一共成交了多少单",
+        "查一下2018年5月的总订单量",
+        "7月份交付了多少订单",
+        "2018年4月出了多少单"
+      ],
+      "negative_examples": [
+        "2018年8月卖了多少件商品",
+        "订单取消率是多少",
+        "独立客户数是多少",
+        "按支付方式统计订单占比"
+      ]
+    },
+    {
+      "code": "M03",
+      "metric_id": "m03_goods_unit_sales_delivered",
+      "cn_title": "已交付商品件数（销量）",
+      "unit": "units",
+      "multi_row": false,
+      "default_group": "scalar",
+      "keywords": ["商品件数", "销售件数", "已交付件数", "总销量", "商品销量", "卖了多少件", "出货件数"],
+      "positive_examples": [
+        "2018年8月总销量是多少件",
+        "2018年6月一共卖了多少件商品",
+        "查一下2018年5月已交付商品件数",
+        "7月份销售件数合计"
+      ],
+      "negative_examples": [
+        "美妆健康每个子类的销量是多少",
+        "2018年8月订单数是多少",
+        "各商品分类销售额"
+      ]
+    },
+    {
+      "code": "M04",
+      "metric_id": "m04_avg_order_value_delivered_brl",
+      "cn_title": "已交付平均客单价（AOV）",
+      "unit": "BRL_per_order",
+      "multi_row": false,
+      "default_group": "scalar",
+      "keywords": ["客单价", "平均客单价", "AOV", "每单多少钱", "单均金额", "笔单价"],
+      "positive_examples": [
+        "2018年8月平均客单价是多少",
+        "2018年6月每单平均花多少钱",
+        "查一下2018年5月的AOV笔单价",
+        "7月份单均商品金额"
+      ],
+      "negative_examples": [
+        "请按支付方式统计2018年5月的订单占比和平均客单价",
+        "2018年8月总销售额是多少",
+        "客单价和差评率对比"
+      ]
+    },
+    {
+      "code": "M05",
+      "metric_id": "m05_payment_value_sum",
+      "cn_title": "支付金额合计",
+      "unit": "BRL",
+      "multi_row": false,
+      "default_group": "scalar",
+      "keywords": ["支付金额合计", "总支付金额", "支付总额", "实付总额", "付款总额", "收款总额"],
+      "positive_examples": [
+        "2018年8月总支付金额是多少",
+        "2018年6月实付总额合计",
+        "查一下2018年5月支付金额合计"
+      ],
+      "negative_examples": [
+        "按支付方式统计支付金额占比",
+        "不同支付方式的份额分布",
+        "2018年8月商品销售额"
+      ]
+    },
+    {
+      "code": "M06",
+      "metric_id": "m06_freight_amount_delivered",
+      "cn_title": "已交付运费合计",
+      "unit": "BRL",
+      "multi_row": false,
+      "default_group": "scalar",
+      "keywords": ["运费合计", "总运费", "运费总额", "物流费总额", "快递费花了多少"],
+      "positive_examples": [
+        "2018年8月总运费是多少",
+        "2018年6月运费合计花了多少",
+        "查一下2018年5月物流运费总额"
+      ],
+      "negative_examples": [
+        "平均配送时长是多少天",
+        "配送超时率是多少",
+        "不要算运费的商品收入"
+      ]
+    },
+    {
+      "code": "M07",
+      "metric_id": "m07_order_cancel_rate",
+      "cn_title": "订单取消率",
+      "unit": "ratio",
+      "multi_row": false,
+      "default_group": "scalar",
+      "keywords": ["取消率", "订单取消率", "退单率", "退单多不多", "取消订单占比", "撤单率"],
+      "positive_examples": [
+        "2018年8月订单取消率是多少",
+        "2018年6月退单的多不多",
+        "查一下2018年5月的撤单率",
+        "7月份取消订单占总订单比例"
+      ],
+      "negative_examples": [
+        "不要算取消单的商品收入",
+        "2018年8月差评率是多少",
+        "配送超时率是多少"
+      ]
+    },
+    {
+      "code": "M08",
+      "metric_id": "m08_observed_distinct_customers",
+      "cn_title": "观测独立客户数",
+      "unit": "customers",
+      "multi_row": false,
+      "default_group": "scalar",
+      "keywords": ["独立客户数", "观测客户数", "独立买家数", "下单人数", "买家数", "去重用户数"],
+      "positive_examples": [
+        "2018年8月有多少独立客户下单",
+        "2018年6月去重买家数是多少",
+        "查一下2018年5月观测独立客户数"
+      ],
+      "negative_examples": [
+        "2018年8月复购率是多少",
+        "2018年8月订单数是多少"
+      ]
+    },
+    {
+      "code": "M09",
+      "metric_id": "m09_observed_repeat_purchase_rate",
+      "cn_title": "观测复购率",
+      "unit": "ratio",
+      "multi_row": false,
+      "default_group": "scalar",
+      "keywords": ["复购率", "回头客占比", "重复购买率", "老客复购", "二次购买比例"],
+      "positive_examples": [
+        "2018年8月复购率是多少",
+        "2018年6月回头客占比高不高",
+        "查一下2018年5月重复购买率",
+        "老客二次购买比例是多少"
+      ],
+      "negative_examples": [
+        "2018年8月独立客户数是多少",
+        "复购率在指标口径中是如何定义的"
+      ]
+    },
+    {
+      "code": "M10",
+      "metric_id": "m10_sales_mom_pct_goods_revenue",
+      "cn_title": "商品收入环比增长率",
+      "unit": "mom_pct_or_null",
+      "multi_row": true,
+      "default_group": "month",
+      "keywords": ["销售额环比", "商品收入环比", "收入环比", "月环比", "环比增长", "环比涨跌"],
+      "positive_examples": [
+        "2018年8月销售额环比是多少",
+        "2018年6月商品收入比上月涨了多少",
+        "查一下2018年5月的销售额月环比增长率"
+      ],
+      "negative_examples": [
+        "2018年8月销售额是多少",
+        "2018年8月差评率环比"
+      ]
+    },
+    {
+      "code": "M11",
+      "metric_id": "m11_category_sales_contribution",
+      "cn_title": "各商品品类销售额与贡献占比",
+      "unit": "share_of_month_category_amount",
+      "multi_row": true,
+      "default_group": "month",
+      "keywords": ["各品类销售额", "每个商品分类的销售额", "品类贡献占比", "类目销售分布", "品类排行", "哪个品类卖得最好"],
+      "positive_examples": [
+        "我需要2018年8月每个商品分类的销售额",
+        "2018年6月各品类销售额和贡献占比是多少",
+        "2018年5月哪个品类卖得最好",
+        "按商品类目拆解2018年7月销售额分布",
+        "不同分类的销售排行"
+      ],
+      "negative_examples": [
+        "2018年8月全部商品的总销售额",
+        "美妆健康每个子类的销量是多少",
+        "按支付方式统计销售额占比",
+        "2018年7月哪个品类好评最高",
+        "2018年7月哪个品类评分最高",
+        "2018年7月哪个品类差评最多",
+        "2018年7月哪个品类客单价最高",
+        "2018年7月哪个品类配送最慢",
+        "2018年7月哪个品类取消率最高"
+      ]
+    },
+    {
+      "code": "M12",
+      "metric_id": "m12_avg_delivery_duration",
+      "cn_title": "平均配送时长（天）",
+      "unit": "days",
+      "multi_row": false,
+      "default_group": "scalar",
+      "keywords": ["平均配送时长", "平均履约时长", "配送天数", "物流时长", "快递要几天", "发货到签收几天"],
+      "positive_examples": [
+        "2018年8月平均配送时长是多少天",
+        "2018年6月快递一般要几天送到",
+        "查一下2018年5月物流履约天数"
+      ],
+      "negative_examples": [
+        "2018年8月配送超时率是多少",
+        "2018年8月准时交付率是多少"
+      ]
+    },
+    {
+      "code": "M13",
+      "metric_id": "m13_delivery_late_rate_naturaldays",
+      "cn_title": "配送超时率（逾期率）",
+      "unit": "late_rate",
+      "multi_row": false,
+      "default_group": "scalar",
+      "keywords": ["超时率", "配送超时率", "延迟交付率", "逾期率", "晚点比例", "快递磨蹭比例", "延误率"],
+      "positive_examples": [
+        "2018年8月配送超时率是多少",
+        "2018年6月快递磨蹭晚点的比例有多高",
+        "查一下2018年5月物流逾期延误率"
+      ],
+      "negative_examples": [
+        "2018年8月准时交付率是多少",
+        "2018年8月平均配送时长"
+      ]
+    },
+    {
+      "code": "M14",
+      "metric_id": "m14_ontime_delivery_rate",
+      "cn_title": "准时交付率",
+      "unit": "ratio",
+      "multi_row": false,
+      "default_group": "scalar",
+      "keywords": ["准时交付率", "准时送达率", "准时率", "按时签收率", "如期送达比例"],
+      "positive_examples": [
+        "2018年8月准时交付率是多少",
+        "2018年6月按时送达的比例是多少",
+        "查一下2018年5月物流准时率"
+      ],
+      "negative_examples": [
+        "2018年8月配送超时率是多少",
+        "2018年8月平均配送时长"
+      ]
+    },
+    {
+      "code": "M15",
+      "metric_id": "m15_avg_representative_review_score",
+      "cn_title": "代表评价平均分",
+      "unit": "avg_representative_score",
+      "multi_row": false,
+      "default_group": "scalar",
+      "keywords": ["平均评分", "评价星级", "评分均值", "平均几星", "店铺评分", "满意度打分"],
+      "positive_examples": [
+        "2018年8月平均评分是多少",
+        "2018年6月买家评价平均打几星",
+        "查一下2018年5月代表评分均值"
+      ],
+      "negative_examples": [
+        "2018年8月差评率是多少",
+        "2018年8月投诉主题分布"
+      ]
+    },
+    {
+      "code": "M16",
+      "metric_id": "m16_order_bad_review_rate",
+      "cn_title": "低评分（1-2星）订单差评率",
+      "unit": "bad_review_rate",
+      "multi_row": false,
+      "default_group": "scalar",
+      "keywords": ["差评率", "订单差评率", "低评分占比", "1-2星订单占比", "坏评率"],
+      "positive_examples": [
+        "2018年8月订单差评率是多少",
+        "2018年6月低评分1-2星订单占比",
+        "查一下2018年5月坏评率高不高"
+      ],
+      "negative_examples": [
+        "2018年8月大家都在骂啥投诉原因",
+        "2018年8月平均评分是多少",
+        "2018年8月差评记录占比"
+      ]
+    },
+    {
+      "code": "M17",
+      "metric_id": "m17_review_record_bad_rate",
+      "cn_title": "差评记录占比",
+      "unit": "ratio",
+      "multi_row": false,
+      "default_group": "scalar",
+      "keywords": ["差评记录占比", "评论差评率", "评价记录低分占比"],
+      "positive_examples": [
+        "2018年8月差评记录占比是多少",
+        "按评价记录统计2018年6月低分评论占比"
+      ],
+      "negative_examples": [
+        "2018年8月订单差评率是多少"
+      ]
+    },
+    {
+      "code": "M18",
+      "metric_id": "m18_payment_type_value_share",
+      "cn_title": "按支付方式的支付金额占比",
+      "unit": "ratio",
+      "multi_row": true,
+      "default_group": "scalar",
+      "keywords": ["支付方式占比", "付款方式分布", "信用卡占比", "按支付方式统计", "各支付类型份额", "支付结构"],
+      "positive_examples": [
+        "请按支付方式统计2018年5月的订单占比和平均客单价",
+        "2018年8月各支付方式的支付金额占比是多少",
+        "2018年6月信用卡和票据支付份额分布",
+        "按付款方式看2018年7月的支付结构"
+      ],
+      "negative_examples": [
+        "2018年8月总支付金额合计",
+        "2018年8月平均客单价是多少"
+      ]
+    },
+    {
+      "code": "M19",
+      "metric_id": "m19_complaint_theme_share",
+      "cn_title": "投诉主题份额与差评原因分布",
+      "unit": "ratio",
+      "multi_row": true,
+      "default_group": "scalar",
+      "keywords": ["投诉主题", "差评原因", "投诉原因", "客诉主题", "负面主题", "大家都在骂啥", "买家吐槽最多"],
+      "positive_examples": [
+        "2018年8月差评原因和投诉主题分布是什么",
+        "2018年6月大家都在骂啥",
+        "买家吐槽最多的投诉主题占比",
+        "查一下2018年5月客诉原因结构"
+      ],
+      "negative_examples": [
+        "2018年8月订单差评率是多少",
+        "2018年8月评论覆盖率是多少"
+      ]
+    },
+    {
+      "code": "M20",
+      "metric_id": "m20_review_comment_coverage",
+      "cn_title": "评论内容覆盖率",
+      "unit": "ratio",
+      "multi_row": false,
+      "default_group": "scalar",
+      "keywords": ["评论覆盖率", "评论内容覆盖率", "留评率", "写文字评价的比例"],
+      "positive_examples": [
+        "2018年8月评论内容覆盖率是多少",
+        "2018年6月有多少比例的评价写了文字评论"
+      ],
+      "negative_examples": [
+        "2018年8月差评率是多少",
+        "2018年8月投诉主题分布"
+      ]
+    }
+  ]
+}
