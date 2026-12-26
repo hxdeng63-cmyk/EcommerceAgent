@@ -1007,7 +1007,7 @@ class AnswerV2Engine:
             "business_ok": v1_res.ok and v1_res.business_ok,
             "answer_truncated": v1_res.answer_truncated,
         }
-        return self._map_real_v1_result(principal, v1_res, audit=audit)
+        return self._map_real_v1_result(principal, v1_res, audit=audit, review_request=True)
 
     def _map_real_v1_result(
         self,
@@ -1015,6 +1015,7 @@ class AnswerV2Engine:
         v1_res: V1DelegateResult,
         *,
         extra_note: str | None = None,
+        review_request: bool = False,
         audit: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         result = v1_res
@@ -1022,6 +1023,7 @@ class AnswerV2Engine:
         if (
             not (result.processing_completed and result.ok and result.business_ok and result.v1_answer.strip())
             or result.error_code
+            or not result.valid_receipt()
         ):
             safe_codes = {
                 "V1_FAILED",
@@ -1082,13 +1084,28 @@ class AnswerV2Engine:
                         ("receipt", not result.valid_receipt()),
                         (
                             "route",
-                            result.v1_route not in {"reviews", "review_specialist", "auto", "v1_async", "v1_sync"},
+                            not review_request or result.v1_route not in {"reviews", "review_specialist", "commerce"},
                         ),
                         (
                             "references",
                             result.verified_refs or result.core_numbers or result.sources or result.boundary_guidance,
                         ),
-                        ("scope", not topics and not (boundary or clarify)),
+                        # commerce alone says nothing about the subject. Require a review
+                        # context and a concrete qualitative topic in the reply as well.
+                        (
+                            "scope",
+                            not (boundary or clarify)
+                            and (
+                                not topics
+                                or (
+                                    result.v1_route == "commerce"
+                                    and (
+                                        not re.search(r"买家|用户|评论|评价|反馈|吐槽", answer)
+                                        or not set(topics).difference({"评价", "评论", "反馈", "吐槽"})
+                                    )
+                                )
+                            ),
+                        ),
                     )
                     if bad
                 ),

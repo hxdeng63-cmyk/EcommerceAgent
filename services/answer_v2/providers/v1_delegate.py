@@ -97,10 +97,10 @@ class V1DelegateResult:
             )
             return items
 
-        if not self.business_ok:
+        if not self.business_ok or not self.valid_receipt():
             return items
 
-        prefix = f"V1-REF-{self.v1_ref}" if self.valid_receipt() else "V1-REF-real"
+        prefix = f"V1-REF-{self.v1_ref}"
         items.append(
             EvidenceItem(
                 id=prefix,
@@ -154,6 +154,7 @@ class V1DelegateBackend(Protocol):
 
 
 _SUBMISSION = re.compile(r"sub_[0-9a-f]{24}")
+_CONVERSATION = re.compile(r"conv_[0-9a-f]{32}")
 _TURN = re.compile(r"turn_[0-9a-f]{32}")
 
 
@@ -182,6 +183,33 @@ def _routed_route(routed: Any, fallback: str) -> str:
     return fallback
 
 
+def _valid_task_binding(data: dict[str, Any], poll: bool) -> bool:
+    """Validate optional child receipt metadata. Never open or expose its path."""
+    task = data.get("task_id")
+    live = data.get("task_live")
+    if not task:
+        return not live and not any(data.get(key) for key in ("owner_turn_id", "result_ref", "report_sha256"))
+    if not re.fullmatch(r"ct_[0-9a-f]{16}", str(task)):
+        return False
+    meta = _as_dict(live) if poll else data
+    if poll:
+        if (
+            meta.get("task_id") != task
+            or meta.get("child_task_id") != task
+            or meta.get("state") != data.get("turn_state")
+            or meta.get("error_message_masked")
+            or meta.get("cancel_requested")
+        ):
+            return False
+    elif data.get("owner_turn_id") != data.get("turn_id"):
+        return False
+    expected = [data["conversation_id"], "tasks", task, "report.json"]
+    return bool(
+        re.fullmatch(r"[a-f0-9]{64}", str(meta.get("report_sha256", "")))
+        and str(meta.get("result_ref", "")).replace("\\", "/").split("/")[-4:] == expected
+    )
+
+
 def _v1_failure(data: dict[str, Any], state: str, guard: str, answer: str) -> str | None:
     """Only return local codes. A terminal transport status never overrides a failed turn."""
     verification = _as_dict(data.get("guard")).get("verify")
@@ -190,7 +218,7 @@ def _v1_failure(data: dict[str, Any], state: str, guard: str, answer: str) -> st
     if (
         data.get("status") not in (None, "resolved")
         or data.get("ok", True) is not True
-        or any(data.get(k) for k in ("error", "error_code", "error_detail"))
+        or any(data.get(k) for k in ("error", "error_code", "error_detail", "cutoff"))
         or state in ("failed", "cancelled", "interrupted", "error")
         or guard == "failed"
     ):
@@ -219,7 +247,8 @@ def _v1_result_from_payload(
     *,
     endpoint: str,
     ref: str,
-    fallback_route: str,
+    request: dict[str, Any],
+    conversation_id: str | None = None,
     answer_limit: int,
 ) -> V1DelegateResult:
     if not isinstance(data, dict):
@@ -240,17 +269,72 @@ def _v1_result_from_payload(
     state = str(data.get("turn_state") or data.get("state") or "")
     guard_status = str(guard.get("status") or data.get("guard_status") or "")
     failure = _v1_failure(data, state, guard_status, answer)
+    poll = endpoint == "/api/unified/ask/async"
+    ctx = _as_dict(data.get("context"))
+    # Conversation mode has no routed list. Bind the answer to the scoped
+    # request and the producer's actual action, never a generic fallback.
+    action = data.get("capability_effective") if poll else data.get("action")
+    route = _routed_route(routed, "") if routed is not None else action
+    boundary = state == "unsupported_boundary" and guard_status == "refused_boundary"
+    if not failure and (
+        data.get("thread_id") != request["thread_id"]
+        or not _CONVERSATION.fullmatch(str(data.get("conversation_id", "")))
+        or (not boundary and not _TURN.fullmatch(str(data.get("turn_id", ""))))
+        or (
+            poll
+            and (
+                data.get("conversation_id") != conversation_id
+                or data.get("submission_ref") != ref
+                or data.get("status") != "resolved"
+                or any(data.get(key) != request[key] for key in ("query", "mode", "capability"))
+            )
+        )
+        or ("context" in data and not isinstance(data["context"], dict))
+        or ("context" in data and ctx.get("raw_question") != request["query"])
+        or (
+            route == "commerce"
+            and not poll
+            and (ctx.get("action") != route or ctx.get("resolved_question") != request["query"])
+        )
+        or (isinstance(routed, list) and len(routed) != 1)
+        or (route == "commerce" and state == "succeeded" and not _valid_task_binding(data, poll))
+        or not isinstance(route, str)
+        or not route
+        or (
+            not boundary
+            and any(
+                value is not None and value != route
+                for value in (data.get("action"), data.get("capability_effective"), ctx.get("action"))
+            )
+        )
+        or (
+            route == "commerce"
+            and not poll
+            and state == "succeeded"
+            and _as_dict(guard.get("verify")).get("ok") is not True
+        )
+    ):
+        failure = "V1_INVALID_PAYLOAD"
     # The UI submission view exposes background and core_numbers at the top
     # level. The synchronous router exposes evidence and guard.core_numbers.
     number_fields = (guard.get("core_numbers"), data.get("core_numbers"))
-    source_fields = (data.get("sources"), data.get("background"), data.get("evidence"))
-    fields = (data.get("verified_result_refs"), *number_fields, *source_fields)
+    source_fields = tuple(
+        container.get(key) for container in (data, guard, ctx) for key in ("sources", "background", "evidence")
+    )
+    reference_fields = (
+        data.get("verified_result_refs"),
+        ctx.get("verified_result_refs"),
+        guard.get("verified_result_refs"),
+    )
+    fields = (*reference_fields, *number_fields, *source_fields)
     if any(v is not None and (not isinstance(v, list) or any(not isinstance(x, dict) for x in v)) for v in fields):
         failure = "V1_INVALID_PAYLOAD"
-    if endpoint == "/api/unified/ask/async" and (
-        data.get("status") != "resolved"
-        or data.get("submission_ref", ref) != ref
-        or ("turn_id" in data and not _TURN.fullmatch(str(data["turn_id"])))
+    if not failure and "numbers_rows" in guard and guard["numbers_rows"] != len(guard.get("core_numbers") or []):
+        failure = "V1_INVALID_PAYLOAD"
+    if route == "commerce" and (
+        ctx.get("inherited_filters")
+        or ctx.get("explicit_filters")
+        or ctx.get("resolved_question", request["query"]) != request["query"]
     ):
         failure = "V1_INVALID_PAYLOAD"
     if failure:
@@ -268,13 +352,13 @@ def _v1_result_from_payload(
         ok=True,
         mapped_unified_endpoint=endpoint,
         v1_ref=ref,
-        v1_route=_routed_route(routed, fallback_route),
+        v1_route=route,
         v1_answer=answer,
         v1_state=state,
         guard_status=guard_status,
         v1_conversation_id=data.get("conversation_id"),
         v1_thread_id=data.get("thread_id"),
-        verified_refs=[x for x in (data.get("verified_result_refs") or []) if isinstance(x, dict)],
+        verified_refs=[x for field in reference_fields for x in (field or [])],
         boundary_guidance=routed.get("boundary_guidance") if isinstance(routed, dict) else None,
         answer_truncated=bool(data.get("answer_truncated")) or len(answer) >= answer_limit,
         core_numbers=[x for field in number_fields for x in (field or [])],
@@ -331,21 +415,21 @@ class HttpLoopbackV1Delegate:
                     error_code=f"V1_HTTP_{resp.status_code}",
                 )
             data = resp.json()
-        except Exception as exc:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             return V1DelegateResult(
                 ok=False,
                 mapped_unified_endpoint="/api/unified/ask",
                 v1_ref="transport_error",
                 v1_route="error",
-                v1_answer=f"真实 V1 同步委托调用异常（{type(exc).__name__}）。",
-                error_code=f"V1_TRANSPORT_{type(exc).__name__}",
+                v1_answer="真实 V1 同步委托调用异常。",
+                error_code="V1_TRANSPORT_ERROR",
             )
 
         return _v1_result_from_payload(
             data,
             endpoint="/api/unified/ask",
             ref=str(_as_dict(data).get("turn_id") or ""),
-            fallback_route=str(_as_dict(data).get("action") or "v1_sync"),
+            request=payload,
             answer_limit=2000,
         )
 
@@ -384,7 +468,9 @@ class HttpLoopbackV1Delegate:
                 if (
                     not _SUBMISSION.fullmatch(sub_ref)
                     or accepted.get("ok", True) is not True
-                    or accepted.get("status", "accepted") != "accepted"
+                    or accepted.get("status") != "accepted"
+                    or accepted.get("thread_id") != scoped_thread_id
+                    or not _CONVERSATION.fullmatch(str(accepted.get("conversation_id", "")))
                     or any(accepted.get(k) for k in ("error", "error_code", "error_detail"))
                 ):
                     return V1DelegateResult(
@@ -421,6 +507,12 @@ class HttpLoopbackV1Delegate:
                         "pending",
                     ):
                         break
+                    if (
+                        any(last_view.get(k) != accepted[k] for k in ("submission_ref", "thread_id", "conversation_id"))
+                        or last_view.get("ok", True) is not True
+                        or any(last_view.get(k) for k in ("error", "error_code", "error_detail"))
+                    ):
+                        break
                     time.sleep(sleep_s)
                     if sleep_s < 0.5:
                         sleep_s = 0.5
@@ -435,21 +527,22 @@ class HttpLoopbackV1Delegate:
                         v1_answer=f"真实 V1 异步委托在 {int(eff_timeout)}s 内未完成（TIMEOUT）。",
                         error_code="TIMEOUT",
                     )
-        except Exception as exc:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             return V1DelegateResult(
                 ok=False,
                 mapped_unified_endpoint="/api/unified/ask/async",
                 v1_ref="transport_error",
                 v1_route="error",
-                v1_answer=f"真实 V1 异步委托调用异常（{type(exc).__name__}）。",
-                error_code=f"V1_ASYNC_TRANSPORT_{type(exc).__name__}",
+                v1_answer="真实 V1 异步委托调用异常。",
+                error_code="V1_ASYNC_TRANSPORT_ERROR",
             )
 
         return _v1_result_from_payload(
             last_view,
             endpoint="/api/unified/ask/async",
             ref=sub_ref,
-            fallback_route=str(_as_dict(last_view).get("capability_effective") or "v1_async"),
+            request=payload,
+            conversation_id=accepted["conversation_id"],
             answer_limit=400,
         )
 

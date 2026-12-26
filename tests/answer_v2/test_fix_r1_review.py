@@ -158,6 +158,35 @@ def _patch_v1_http(handler: Any) -> Any:
     return mock.patch("services.answer_v2.providers.v1_delegate.httpx.Client", side_effect=client_factory)
 
 
+def _with_v1_envelope(handler: Any) -> Any:
+    """Add the request-bound V1 envelope to older, body-only fixtures."""
+    submitted: dict[str, Any] = {}
+
+    def framed(request: httpx.Request) -> httpx.Response:
+        response = handler(request)
+        data = response.json()
+        if not isinstance(data, dict):
+            return response
+        if request.method == "POST":
+            submitted.update(json.loads(request.content))
+        fields = {"thread_id": submitted["thread_id"], "conversation_id": "conv_" + "1" * 32}
+        if request.url.path.endswith("/async"):
+            fields["status"] = "accepted"
+        elif request.method == "GET":
+            fields.update(
+                query=submitted["query"],
+                mode="conversation",
+                capability="auto",
+                turn_id="turn_" + "2" * 32,
+                submission_ref=request.url.path.split("/")[-1],
+            )
+            if "routed" not in data:
+                fields["capability_effective"] = "reviews"
+        return httpx.Response(response.status_code, json={**fields, **data})
+
+    return framed
+
+
 def _v1_payload(answer: str = "买家评论摘要：物流与商品描述基本一致。") -> dict[str, Any]:
     return {
         "turn_id": "turn_" + "ab" * 16,
@@ -213,7 +242,7 @@ def test_v1_benign_real_delegation_remains_available(tmp_path: Path, role: str) 
 
     delegate = HttpLoopbackV1Delegate(base_url="http://127.0.0.1:8774")
     engine = _engine(tmp_path, v1=delegate)
-    with _patch_v1_http(handler):
+    with _patch_v1_http(_with_v1_envelope(handler)):
         code, data, audit = _execute(engine, role, "评论里买家吐槽什么？")
     assert code == 200
     assert data["status"] == "answered"
@@ -273,7 +302,7 @@ def test_v1_async_routed_list_and_truncated_summary_is_partial(tmp_path: Path) -
 
     delegate = HttpLoopbackV1Delegate(base_url="http://127.0.0.1:8774")
     engine = _engine(tmp_path, v1=delegate)
-    with _patch_v1_http(handler):
+    with _patch_v1_http(_with_v1_envelope(handler)):
         code, data, _audit = _execute(engine, "ops", "评论里买家吐槽什么？", "async")
     assert code == 200
     assert data["status"] == "partial"
@@ -308,7 +337,7 @@ def test_v1_response_sentinels_are_scanned_and_denied(
 
     delegate = HttpLoopbackV1Delegate(base_url="http://127.0.0.1:8774")
     engine = _engine(tmp_path, v1=delegate)
-    with _patch_v1_http(handler):
+    with _patch_v1_http(_with_v1_envelope(handler)):
         code, data, audit = _execute(engine, role, "评论里买家吐槽什么？", channel)
     assert code == 200
     assert data["status"] == "denied"
@@ -324,7 +353,9 @@ def test_v1_response_sentinels_are_scanned_and_denied(
 def test_analyst_v1_sentinel_remains_available(tmp_path: Path) -> None:
     delegate = HttpLoopbackV1Delegate(base_url="http://127.0.0.1:8774")
     engine = _engine(tmp_path, v1=delegate)
-    with _patch_v1_http(lambda request: httpx.Response(200, json=_v1_payload("全站销售额 999999 BRL，toys 占比 20%"))):
+    with _patch_v1_http(
+        _with_v1_envelope(lambda request: httpx.Response(200, json=_v1_payload("全站销售额 999999 BRL，toys 占比 20%")))
+    ):
         _code, data, _audit = _execute(engine, "analyst", "评论里买家吐槽什么？")
     assert data["status"] == "answered"
     assert "999999" in data["answer"]
@@ -333,12 +364,13 @@ def test_analyst_v1_sentinel_remains_available(tmp_path: Path) -> None:
 def test_v1_untrusted_route_and_reference_fields_are_scanned(tmp_path: Path) -> None:
     payload = {
         **_v1_payload(),
-        "turn_id": "books_technical",
+        "turn_id": "turn_" + "a" * 32,
+        "verified_result_refs": [{"entry_id": "books_technical"}],
         "routed": ["month_total=999999"],
     }
     delegate = HttpLoopbackV1Delegate(base_url="http://127.0.0.1:8774")
     engine = _engine(tmp_path, v1=delegate)
-    with _patch_v1_http(lambda request: httpx.Response(200, json=payload)):
+    with _patch_v1_http(_with_v1_envelope(lambda request: httpx.Response(200, json=payload))):
         _code, data, audit = _execute(engine, "manager", "评论里买家吐槽什么？")
     assert data["status"] == "denied"
     assert audit["v1_output_blocked"] == "V1_OUTPUT_PERMISSION_SCAN"

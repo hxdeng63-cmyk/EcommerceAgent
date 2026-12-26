@@ -26,6 +26,7 @@ from services.answer_v2.nlu_llm import BoundedNluLlmClient, NluLlmSlotResult
 from services.answer_v2.permissions import (
     ALL_METRICS,
     CN_CATEGORY_ALIASES,
+    KNOWN_OLIST_CATEGORIES,
     extract_explicit_metric_codes,
     extract_real_categories_from_query,
     unresolved_category_scope,
@@ -50,7 +51,7 @@ _NEGATED_METRIC_LOOKBEHIND_RE = re.compile(
     r"(?:看|查|算|要|展示|列出)?\s*[：:]?\s*$"
 )
 _RELATIVE_TIME_RE = re.compile(
-    r"今年|去年|本季度|上季度|上季|上月|本月|下月|最近|近\s*\d+\s*[天日月]|过去\s*\d+\s*[天日月]",
+    r"今年|去年|(?:上+|前|本|这|下|当)(?:一?个)?(?:自然)?(?:月|季|周|星期|年)|最近|近\s*\d+\s*[天日月]|过去\s*\d+\s*[天日月]",
     re.I,
 )
 _UNSUPPORTED_DIMENSION_RE = re.compile(
@@ -61,16 +62,19 @@ _UNSUPPORTED_DIMENSION_RE = re.compile(
     re.I,
 )
 
+_SALES_NAME = re.compile(
+    r"已交付有效明细商品收入|商品收入|商品销售额|销售额|成交额|(?<![a-z0-9_])GMV(?![a-z0-9_])|总营收|营收", re.I
+)
 _METRIC_KEYWORD_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (
         re.compile(r"品类月贡献份额|品类销售贡献|品类占比|品类贡献|分品类|按品类|品类销售额|类目销售额|各品类", re.I),
         "M11",
     ),
     (re.compile(r"(?:(?:商品)?销售额|商品收入|营收)?环比|(?<![a-z])mom(?![a-z])", re.I), "M10"),
-    (re.compile(r"投诉主题", re.I), "M19"),
-    (re.compile(r"支付类型|支付方式.{0,4}份额|支付方式占比", re.I), "M18"),
+    (re.compile(r"投诉主题(?:份额)?", re.I), "M19"),
+    (re.compile(r"支付(?:类型|方式)(?:金额)?(?:份额|占比)?", re.I), "M18"),
     (re.compile(r"差评记录占比|评论差评率", re.I), "M17"),
-    (re.compile(r"订单差评率|低评分.{0,4}订单|差评率", re.I), "M16"),
+    (re.compile(r"订单差评率|低评分订单占比|差评率", re.I), "M16"),
     (re.compile(r"代表评分|平均评分|评价星级", re.I), "M15"),
     (re.compile(r"准时交付率|准时率", re.I), "M14"),
     (re.compile(r"配送超时率|超时率|延迟率|迟延率", re.I), "M13"),
@@ -81,14 +85,20 @@ _METRIC_KEYWORD_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"订单取消率|取消率", re.I), "M07"),
     (re.compile(r"运费合计|总运费|运费总额|运费", re.I), "M06"),
     (re.compile(r"支付金额合计|总支付金额|支付总额", re.I), "M05"),
-    (re.compile(r"客单价|\bAOV\b|平均订单价值", re.I), "M04"),
+    (re.compile(r"客单价|(?<![a-z0-9_])AOV(?![a-z0-9_])|平均订单价值", re.I), "M04"),
     (re.compile(r"商品件数|销售件数|已交付件数|总件数", re.I), "M03"),
-    (re.compile(r"已交付有效订单数|有效订单数|订单数|订单量|总单量", re.I), "M02"),
-    (re.compile(r"已交付有效明细商品收入|商品收入|商品销售额|销售额|成交额|\bGMV\b|总营收|营收", re.I), "M01"),
+    (
+        re.compile(
+            r"已交付有效订单数|有效订单数|订单总数|总订单数|订单数量|订单数|订单量|总单量|成交单数|多少(?:笔订单|单)",
+            re.I,
+        ),
+        "M02",
+    ),
+    (_SALES_NAME, "M01"),
 )
 
 _CONCEPT_CUE_RE = re.compile(
-    r"什么是|解释一下|介绍一下|科普|定义|计算口径|统计口径|口径是什么|口径说明|公式|怎么算|如何计算|原理|方法论|含义|规则口径",
+    r"什么是|解释一下|解释|介绍一下|科普|定义|计算口径|统计口径|口径是什么|口径说明|公式|怎么算|如何计算|原理|方法论|含义|规则口径",
     re.I,
 )
 _ACTUAL_VALUE_CUE_RE = re.compile(
@@ -150,7 +160,7 @@ def _extract_date_window(query: str) -> tuple[str | None, str | None, str | None
     return None, None, None, False
 
 
-def _metric_mentions(query: str) -> tuple[list[str], list[str]]:
+def _metric_mentions(query: str) -> tuple[list[str], list[str], dict[int, int]]:
     """Combine code and name spans. A compound like 销售额环比 consumes its nested 销售额."""
     spans = [(m.start(), m.end(), m.group().upper()) for m in _METRIC_CODE_RE.finditer(query)]
     for rx, code in _METRIC_KEYWORD_RULES:
@@ -158,20 +168,27 @@ def _metric_mentions(query: str) -> tuple[list[str], list[str]]:
     positive: list[str] = []
     negative: list[str] = []
     end = 0
+    consumed = {}
     previous = None
     for start, stop, code in sorted(spans, key=lambda x: (x[0], -x[1])):
         if start < end:
             continue
         prefix = query[end:start]
-        negated = bool(_NEGATED_METRIC_LOOKBEHIND_RE.search(prefix))
-        if previous in negative and not prefix.strip():
+        exclusion = _NEGATED_METRIC_LOOKBEHIND_RE.search(prefix)
+        negated = bool(exclusion)
+        # A negation belongs only to the immediately following metric. All
+        # other exclusions (including category/date clauses) remain unconsumed.
+        consumed[end + exclusion.start() if exclusion else start] = stop
+        # A list following an exclusion stays excluded until a new positive
+        # request starts. A comma or conjunction alone cannot change polarity.
+        if previous in negative and not re.search(r"只要|只看|只查|仅看|查询|查|统计|看|展示|列出", prefix):
             negated = True
         target = negative if negated else positive
         if code not in target:
             target.append(code)
         previous = code
         end = stop
-    return positive, negative
+    return positive, negative, consumed
 
 
 def _invalid_period(raw: str, start: str | None, end: str | None) -> bool:
@@ -198,22 +215,61 @@ def _invalid_period(raw: str, start: str | None, end: str | None) -> bool:
     return bool(re.search(r"\d+\s*月|20\d\d[-/.]\d+|\d+\s*[日号]|季度|同比|按天|按日|按周", remaining))
 
 
-def _unresolved_sales_filter(raw: str) -> bool:
-    """A bare metric requests all rows. Unparsed filter words cannot do so."""
-    for alias in sorted(CN_CATEGORY_ALIASES, key=len, reverse=True):
-        raw = raw.replace(alias, "")
-    for rx, _ in _METRIC_KEYWORD_RULES:
-        raw = rx.sub("", raw)
-    residue = re.sub(r"[a-zA-Z0-9_]+|[^\w]", "", raw)
-    residue = re.sub(
-        r"不要|不看|不查|只看|只要|已交付|有效明细|实际|定义|口径|计算|公式|解释|请问|帮我|查一下|查一查|查询|统计|看看|看一下|展示|列出|显示|一下|分别|每个|所有|全部|授权|"
-        r"商品收入|商品销售额|销售额|成交额|营收|销售贡献|贡献份额|贡献率|贡献|占比|份额|金额|明细|分布|拆分|"
-        r"品类|类目|全站|全店|汇总|合计|总额|多少|如何|情况|按月|月度|逐月|每月|"
-        r"[请查问看各按分全的和与及为是多少呢吗年月到至有]",
-        "",
-        residue,
-    )
-    return bool(residue)
+# Accept only grammatical glue between recognized spans. Never erase all
+# ASCII words, punctuation or Chinese single characters from a residual string.
+_GLUE = re.compile(
+    r"\s+|[，,、。？！?!：:（）()]|请问|请|帮我|麻烦|查一下|查一查|查询|查|统计|看看|看一下|看|"
+    r"展示|列出|显示|一下|分别|只看|只查|只要|仅看|是多少|有多少|多少|情况|怎么样|"
+    r"按月|月度|逐月|每月|各月|的|以及|和|与|及|是|为|呢|吗|实际|"
+    r"(?<![a-z0-9_])and(?![a-z0-9_])",
+    re.I,
+)
+_CATEGORY_TOKEN = re.compile(
+    "|".join(sorted(CN_CATEGORY_ALIASES, key=len, reverse=True))
+    + r"|(?<![a-z0-9_])(?:category\s*[:=]\s*)?(?:"
+    + "|".join(sorted(KNOWN_OLIST_CATEGORIES))
+    + r")(?![a-z0-9_])",
+    re.I,
+)
+_CATEGORY_LABEL = re.compile(r"授权品类|品类|类目|销售贡献|贡献份额|占比|金额")
+_SITE = re.compile(r"全站|全店|整体")
+_ALL_CATEGORIES = re.compile(r"(?:所有|全部|全|每个)品类")
+
+
+def _complete_scope(raw: str, code: str, consumed: dict[int, int], cats: list[str], concept: bool) -> bool:
+    """Prove full coverage by the same slots used in the plan, before any provider."""
+    if not consumed or unresolved_category_scope(raw):
+        return False
+    if cats and (code != "M11" or re.search(r"全站|全店|全品类|所有品类|全部品类|每个品类|各品类|整体", raw)):
+        return False
+    if re.search(r"(?:以及|和|与|及|、|(?<![a-z])and)\s*[？?。！!\s]*$", raw, re.I):
+        return False
+    if not cats and re.search(r"授权品类|(?:只|仅)(?:查|要|看)\s*(?:品类|类目)\s*[？?。！!\s]*$", raw):
+        return False
+    tokens = [_GLUE]
+    if code == "M11":
+        tokens.extend((_CATEGORY_TOKEN, _CATEGORY_LABEL, _ALL_CATEGORIES))
+    else:
+        tokens.append(_SITE)
+    if concept:
+        tokens.append(_CONCEPT_CUE_RE)
+    # Exactly one window is allowed. Reject split lists and period fragments.
+    spans = consumed.copy()
+    for pattern in (_ISO_DATE_RANGE_RE, _YM_PAIR_RE, _SINGLE_YM_RE, _YEAR_ONLY_RE):
+        window = pattern.search(raw)
+        if window:
+            spans[window.start()] = window.end()
+            break
+    pos = 0
+    while pos < len(raw):
+        if pos in spans:
+            pos = spans[pos]
+            continue
+        match = next((m for rx in tokens if (m := rx.match(raw, pos))), None)
+        if not match:
+            return False
+        pos = match.end()
+    return True
 
 
 @dataclass
@@ -251,29 +307,58 @@ def parse_real_turn(
     """Parse real-mode query with L1/L2 deterministic rules + bounded glm-5.4 NLU fallback."""
     raw = str(query or "").strip()
     explicit_codes = extract_explicit_metric_codes(raw)
-    positive_codes, negated_codes = _metric_mentions(raw)
+    positive_codes, negated_codes, consumed = _metric_mentions(raw)
     mentioned_cats = extract_real_categories_from_query(raw)
     start, end, group_hint, explicit_date = _extract_date_window(raw)
-    if re.search(r"逐月|按月|每月|各月", raw):
+    if re.search(r"逐月|按月|每月|各月|月度", raw):
         group_hint = "month"
 
     asks_concept = bool(_CONCEPT_CUE_RE.search(raw))
     asks_actual = bool(_ACTUAL_VALUE_CUE_RE.search(raw))
     wants_public = bool(_PUBLIC_EXTERNAL_CUE_RE.search(raw) or _EXTERNAL_WEB_CUE_RE.search(raw))
 
-    # Sales by category is M11 only when no different code was requested.
-    if (
-        "M01" in positive_codes
-        and "M01" not in explicit_codes
-        and (mentioned_cats or "M11" in positive_codes)
-        and not re.search(r"全站|全店|整体|(?:和|以及|与)\s*(?:商品)?销售额", raw)
-    ):
-        positive_codes = list(dict.fromkeys("M11" if code == "M01" else code for code in positive_codes))
+    # Only a sales-amount label can describe M11. Other M01 aliases
+    # (e.g. total revenue) or a separately requested amount remain distinct.
+    if "M01" in positive_codes and "M01" not in explicit_codes and (mentioned_cats or "M11" in positive_codes):
+        labels = [m for m in _SALES_NAME.finditer(raw)]
+        if (
+            labels
+            and all(
+                m.group() in {"销售额", "商品销售额"}
+                and not re.search(r"(?:和|以及|与|及|、|and|，|,)\s*$", raw[: m.start()], re.I)
+                for m in labels
+            )
+            and not re.search(r"全站|全店|整体|销售额\s*(?:以及|和|与|及|、|and)", raw, re.I)
+        ):
+            positive_codes = list(dict.fromkeys("M11" if code == "M01" else code for code in positive_codes))
     metric_code = next(iter(positive_codes or negated_codes), None)
+
+    if (
+        metric_code is None
+        and asks_concept
+        and (
+            mentioned_cats
+            or re.search(r"品类|类目|SKU|维度|金额|订单|销售", raw, re.I)
+            or _RELATIVE_TIME_RE.search(raw)
+        )
+    ):
+        return RealParsedTurn(raw_query=raw, intent="clarify", gaps=["无法确认定义对应的指标或维度，未执行检索。"])
 
     # 2. Pure concept definition (e.g. "M04 客单价的定义和计算口径是什么？" / "什么是复购率？")
     # Strict isolation: ONLY if asks_concept is True and asks_actual is False!
     if asks_concept and not asks_actual and not wants_public:
+        if metric_code and (
+            len(positive_codes) != 1
+            or negated_codes
+            or mentioned_cats
+            or not _complete_scope(raw, metric_code, consumed, mentioned_cats, True)
+        ):
+            return RealParsedTurn(
+                raw_query=raw,
+                intent="clarify",
+                metric_code=metric_code,
+                gaps=["指标定义或限定条件不明确，未执行检索。"],
+            )
         return RealParsedTurn(
             raw_query=raw,
             intent="knowledge_concept",
@@ -439,10 +524,9 @@ def parse_real_turn(
 
         if (
             (group_hint == "month" and code in ("M15", "M16"))
-            or (cats and re.search(r"不要|不看|排除|除去|除外|去掉", raw) and not negated_codes)
+            or (cats and negated_codes)
             or _invalid_period(raw, start, end)
-            or unresolved_category_scope(raw)
-            or (code in ("M01", "M11") and _unresolved_sales_filter(raw))
+            or not _complete_scope(raw, code, consumed, mentioned_cats, asks_concept)
         ):
             return RealParsedTurn(
                 raw_query=raw,
@@ -490,6 +574,11 @@ def parse_real_turn(
     # 6. High-confidence warehouse metric query
     if metric_code is not None and metric_code in ALL_METRICS:
         return _metric_turn_or_clarify(metric_code, reasoning="L1_rule")
+
+    # An unrecognized metric/dimension is not an invitation to infer a
+    # broader data scope from a model. Unrelated enterprise questions retain L3.
+    if re.search(r"订单|销售|品类|类目|单量|几单|多少单|维度|SKU|(?<![a-z0-9_])M\d+", raw, re.I):
+        return RealParsedTurn(raw_query=raw, intent="clarify", gaps=["无法确定指标或维度，未执行查询。"])
 
     # 7. Enrich with V1 intent_pipeline_v2 (L1+L2 deterministic, enable_l3_llm=False)
     v1_meta: dict[str, Any] | None = None

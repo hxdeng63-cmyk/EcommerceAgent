@@ -966,13 +966,6 @@ def authorize_real_v1_delegation(
     is still scanned again by :func:`scan_v1_text_for_role` before it can be shown.
     """
     raw = str(query or "").strip()
-    if principal.role == "analyst":
-        return True, "ok"
-    if principal.role not in ("ops", "manager"):
-        return False, f"未知角色 {principal.role!r}，禁止委托。"
-    if extract_explicit_metric_codes(raw):
-        return False, "权限不足：受限角色不得通过 V1 委托查询内部指标代码，请使用已签指标直查。"
-    cats = extract_real_categories_from_query(raw)
     # Only delegate an unscoped qualitative review request. Unknown Chinese
     # modifiers (including unrecognized brands) must not cross the boundary.
     if capability == "auto":
@@ -986,6 +979,13 @@ def authorize_real_v1_delegation(
         )
         if residue:
             return False, "无法核实评论查询范围，已在委托前拒绝。"
+    if principal.role == "analyst":
+        return True, "ok"
+    if principal.role not in ("ops", "manager"):
+        return False, f"未知角色 {principal.role!r}，禁止委托。"
+    if extract_explicit_metric_codes(raw):
+        return False, "权限不足：受限角色不得通过 V1 委托查询内部指标代码，请使用已签指标直查。"
+    cats = extract_real_categories_from_query(raw)
     if unresolved_category_scope(raw) or re.search(r"品类|类目|金额|销量|销售|营收|订单|收入|占比|份额|分母|\d", raw):
         return False, "无法核实委托范围，已在调用前拒绝。"
     if cats:
@@ -1011,6 +1011,9 @@ def scan_v1_text_for_role(principal: Principal, text: str) -> str | None:
         extract_real_categories_from_query(text)
         or _V1_WHOLE_SITE_CUE_RE.search(text)
         or _OPS_REAL_SIDE_CHANNEL_RE.search(text)
+        or re.search(
+            r"[零〇一二三四五六七八九十百千万亿两]+(?:点[零一二三四五六七八九]+)?\s*(?:元|单|件|万|亿|成)|百分之", text
+        )
         or re.search(r"[a-zA-Z0-9_％%￥$]|\d|金额|收入|销售|营收|品类|类目|订单数|分母|万元|亿元|利润|单价|销量", text)
     ):
         return "无法核实委托内容的授权范围"

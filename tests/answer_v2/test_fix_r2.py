@@ -19,6 +19,7 @@ from tests.answer_v2.test_fix_r1_review import (
     _execute,
     _patch_v1_http,
     _principal,
+    _with_v1_envelope,
     _wres,
 )
 from tests.answer_v2.test_stage_c1_real_adapters import _build_spy_stack, _SpyTracker
@@ -66,7 +67,7 @@ def both(client, role, q):
         ("route", "denied"),
         ("ref", "denied"),
         ("numbers", "denied"),
-        ("invalid_id", "denied"),
+        ("invalid_id", "error"),
         ("hidden_evidence", "denied"),
         ("verify_failed", "error"),
     ],
@@ -131,7 +132,7 @@ def test_http_contract(stack, role, case, expected):
             data["turn_id"] = "turn_" + marker
         return httpx.Response(200, json=data)
 
-    with _patch_v1_http(handle):
+    with _patch_v1_http(_with_v1_envelope(handle)):
         responses = both(client, role, REVIEW)
     if expected == "denied" and role == "analyst":
         expected = "answered"
@@ -346,7 +347,7 @@ def test_poll_contract(stack, case):
             data["answer_summary"] = "评" * 400
         return httpx.Response(200, json=[] if case == "non_object_poll" else data)
 
-    with _patch_v1_http(handle):
+    with _patch_v1_http(_with_v1_envelope(handle)):
         out = _async_terminal(client, "analyst", REVIEW, uuid4().hex)
     if case == "truncated":
         assert out["status"] == "partial" and len(out["answer"]) == 400 and out["gaps"]
