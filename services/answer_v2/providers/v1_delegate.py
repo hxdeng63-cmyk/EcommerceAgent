@@ -21,6 +21,7 @@ external research is ever enabled (strips internal figures and unauthorized cate
 from __future__ import annotations
 
 import re
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -183,7 +184,7 @@ def _routed_route(routed: Any, fallback: str) -> str:
     return fallback
 
 
-def _valid_task_binding(data: dict[str, Any], poll: bool) -> bool:
+def _valid_task_binding(data: dict[str, Any], poll: bool, *, reuse_owner: str | None = None) -> bool:
     """Validate optional child receipt metadata. Never open or expose its path."""
     task = data.get("task_id")
     live = data.get("task_live")
@@ -197,18 +198,23 @@ def _valid_task_binding(data: dict[str, Any], poll: bool) -> bool:
             meta.get("task_id") != task
             or meta.get("child_task_id") != task
             or meta.get("state") != data.get("turn_state")
-            or meta.get("error_message_masked")
+            or (
+                meta.get("error_message_masked")
+                not in (None, f"state={data.get('turn_state')}")
+            )
             or meta.get("cancel_requested")
+            or meta.get("error_code")
         ):
             return False
-    elif data.get("owner_turn_id") != data.get("turn_id"):
+    elif data.get("owner_turn_id") != data.get("turn_id") and data.get("owner_turn_id") != reuse_owner:
         return False
     expected = [data["conversation_id"], "tasks", task, "report.json"]
-    return bool(
+    ok = bool(
         re.fullmatch(r"[a-f0-9]{64}", str(meta.get("report_sha256", "")))
         and str(meta.get("result_ref", "")).replace("\\", "/").split("/")[-4:] == expected
     )
 
+    return ok
 
 def _v1_failure(data: dict[str, Any], state: str, guard: str, answer: str) -> str | None:
     """Only return local codes. A terminal transport status never overrides a failed turn."""
@@ -250,6 +256,7 @@ def _v1_result_from_payload(
     request: dict[str, Any],
     conversation_id: str | None = None,
     answer_limit: int,
+    reuse_owner: str | None = None,
 ) -> V1DelegateResult:
     if not isinstance(data, dict):
         return V1DelegateResult(
@@ -297,7 +304,7 @@ def _v1_result_from_payload(
             and (ctx.get("action") != route or ctx.get("resolved_question") != request["query"])
         )
         or (isinstance(routed, list) and len(routed) != 1)
-        or (route == "commerce" and state == "succeeded" and not _valid_task_binding(data, poll))
+        or (route == "commerce" and state == "succeeded" and not _valid_task_binding(data, poll, reuse_owner=reuse_owner))
         or not isinstance(route, str)
         or not route
         or (
@@ -314,6 +321,8 @@ def _v1_result_from_payload(
             and _as_dict(guard.get("verify")).get("ok") is not True
         )
     ):
+        failure = "V1_INVALID_PAYLOAD"
+    if not failure and reuse_owner == "" and not poll:
         failure = "V1_INVALID_PAYLOAD"
     # The UI submission view exposes background and core_numbers at the top
     # level. The synchronous router exposes evidence and guard.core_numbers.
@@ -376,6 +385,7 @@ class HttpLoopbackV1Delegate:
         base_url: str = "http://127.0.0.1:8774",
         *,
         default_timeout_s: float = 120.0,
+        qualitative_capability: bool = True,
     ) -> None:
         parsed = urlparse(base_url)
         host = (parsed.hostname or "").lower()
@@ -383,6 +393,42 @@ class HttpLoopbackV1Delegate:
             raise ValueError(f"HttpLoopbackV1Delegate only allows loopback base_url; got {base_url!r}")
         self.base_url = base_url.rstrip("/")
         self.default_timeout_s = max(5.0, min(180.0, float(default_timeout_s)))
+        self.qualitative_capability = bool(qualitative_capability)
+        self._binding_lock = threading.Lock()
+        self._bindings: dict[tuple[str, str, str, str, str], dict[str, str]] = {}
+
+    def _binding_key(self, principal: Principal, scoped_thread_id: str, query: str, capability: str) -> tuple[str, str, str, str, str]:
+        return (
+            principal.subject_id, principal.role, principal.auth_mode,
+            scoped_thread_id, f"{capability}|{query}",
+        )
+
+    def _reuse_owner(self, key: tuple[str, str, str, str, str], data: dict[str, Any]) -> str | None:
+        if not isinstance(data, dict):
+            return None
+        task = str(data.get("task_id") or _as_dict(data.get("task_live")).get("task_id") or "")
+        if not task:
+            return None
+        with self._binding_lock:
+            prior = self._bindings.get(key)
+            if prior is None:
+                if any(item["task_id"] == task and item["conversation_id"] == str(data.get("conversation_id") or "")
+                       for item in self._bindings.values()):
+                    return ""
+                return None
+            if prior["task_id"] != task or prior["conversation_id"] != str(data.get("conversation_id") or ""):
+                return ""
+            return prior["owner_turn_id"]
+
+    def _remember_binding(self, key: tuple[str, str, str, str, str], data: dict[str, Any]) -> None:
+        if not isinstance(data, dict):
+            return
+        task = str(data.get("task_id") or _as_dict(data.get("task_live")).get("task_id") or "")
+        conv = str(data.get("conversation_id") or "")
+        turn = str(data.get("turn_id") or "")
+        if task and conv and turn:
+            with self._binding_lock:
+                self._bindings.setdefault(key, {"task_id": task, "conversation_id": conv, "owner_turn_id": turn})
 
     def delegate_sync(
         self,
@@ -425,13 +471,19 @@ class HttpLoopbackV1Delegate:
                 error_code="V1_TRANSPORT_ERROR",
             )
 
-        return _v1_result_from_payload(
+        key = self._binding_key(principal, scoped_thread_id, query, capability)
+        reuse_owner = self._reuse_owner(key, data)
+        result = _v1_result_from_payload(
             data,
             endpoint="/api/unified/ask",
             ref=str(_as_dict(data).get("turn_id") or ""),
             request=payload,
             answer_limit=2000,
+            reuse_owner=reuse_owner,
         )
+        if result.ok:
+            self._remember_binding(key, data)
+        return result
 
     def delegate_async(
         self,
@@ -537,14 +589,20 @@ class HttpLoopbackV1Delegate:
                 error_code="V1_ASYNC_TRANSPORT_ERROR",
             )
 
-        return _v1_result_from_payload(
+        key = self._binding_key(principal, scoped_thread_id, query, capability)
+        reuse_owner = self._reuse_owner(key, last_view)
+        result = _v1_result_from_payload(
             last_view,
             endpoint="/api/unified/ask/async",
             ref=sub_ref,
             request=payload,
             conversation_id=accepted["conversation_id"],
             answer_limit=400,
+            reuse_owner=reuse_owner,
         )
+        if result.ok:
+            self._remember_binding(key, last_view)
+        return result
 
 
 class InProcessV1Delegate:

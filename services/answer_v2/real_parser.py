@@ -219,7 +219,7 @@ def _invalid_period(raw: str, start: str | None, end: str | None) -> bool:
 # ASCII words, punctuation or Chinese single characters from a residual string.
 _GLUE = re.compile(
     r"\s+|[，,、。？！?!：:（）()]|请问|请|帮我|麻烦|查一下|查一查|查询|查|统计|看看|看一下|看|"
-    r"展示|列出|显示|一下|分别|只看|只查|只要|仅看|是多少|有多少|多少|情况|怎么样|"
+    r"展示|列出|显示|一下|分别|只看|只查|只要|仅看|是多少|多少|有(?=多少(?:笔订单|单))|情况|怎么样|"
     r"按月|月度|逐月|每月|各月|的|以及|和|与|及|是|为|呢|吗|实际|"
     r"(?<![a-z0-9_])and(?![a-z0-9_])",
     re.I,
@@ -245,6 +245,10 @@ def _complete_scope(raw: str, code: str, consumed: dict[int, int], cats: list[st
     if re.search(r"(?:以及|和|与|及|、|(?<![a-z])and)\s*[？?。！!\s]*$", raw, re.I):
         return False
     if not cats and re.search(r"授权品类|(?:只|仅)(?:查|要|看)\s*(?:品类|类目)\s*[？?。！!\s]*$", raw):
+        return False
+    if re.search(r"(?:以及|和|与|及|(?<![a-z])and)\s*(?:授权)?(?:品类|类目)\s*[？?。！!\s]*$", raw, re.I):
+        return False
+    if re.search(r"(?:以及|和|与|及|(?<![a-z])and)\s*(?:以及|和|与|及|(?<![a-z])and)", raw, re.I):
         return False
     tokens = [_GLUE]
     if code == "M11":
