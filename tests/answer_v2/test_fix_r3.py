@@ -316,3 +316,34 @@ def test_conversation_receipts(stack, role, case):
         else:
             assert x["status"] in ("denied", "error")
             assert marker not in json.dumps(x) and not x["evidence"] and not x["rows"]
+
+
+def test_kb_evidence_identity_is_not_a_rounded_ranking_score():
+    from unittest.mock import Mock
+    from services.answer_v2.providers.ragflow_provider import RealRagflowKnowledgeAdapter
+
+    reader = Mock()
+    provider = RealRagflowKnowledgeAdapter(kb_reader_factory=lambda: reader)
+    details = []
+    for score in (0.29849, 0.29851):
+        reader.query.return_value = {"entries": [{"entry_id": "m11", "content_sha256": "a" * 64, "similarity": score}]}
+        result = provider.search("M11 定义")
+        assert result.entries[0]["similarity"] == score
+        assert result.evidence[0].id == "KB-m11" and "a" * 12 in result.evidence[0].detail
+        details.append(result.evidence[0].detail)
+    assert details[0] == details[1]
+
+
+def test_kb_exception_code_is_not_public():
+    from unittest.mock import Mock
+    from services.answer_v2.providers.ragflow_provider import RealRagflowKnowledgeAdapter
+
+    reader = Mock()
+    provider = RealRagflowKnowledgeAdapter(kb_reader_factory=lambda: reader)
+    error = ValueError("UNTRUSTED")
+    error.code = "UNTRUSTED"
+    reader.query.side_effect = reader.capabilities.side_effect = error
+    result = provider.search("M11 定义")
+    ready, meta = provider.is_ready()
+    assert not ready and not result.ok
+    assert "UNTRUSTED" not in str((result.error_code, result.error_detail, meta))

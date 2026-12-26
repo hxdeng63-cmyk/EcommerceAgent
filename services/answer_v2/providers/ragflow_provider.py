@@ -6,7 +6,7 @@ Strictly reuses the locked V1 knowledge chain without modifying any locked files
   authority validation + post-query drift verification + fail-closed evidence check)
 
 Guarantees:
-1. Maps `entry_id`, `provenance`, `content_sha256`, `similarity` into V2 `EvidenceItem` (`KB-*`).
+1. Maps `entry_id`, `provenance`, `content_sha256` into V2 `EvidenceItem` (`KB-*`).
 2. Preserves `KnowledgeNotReady` and transport exception fail-closed semantics.
 3. Explicitly tags all returned hits as `evidence_kind="concept_definition"` so the
    engine NEVER substitutes a concept definition for an actual company metric value
@@ -77,9 +77,8 @@ class RealRagflowKnowledgeAdapter:
             reader = self._get_reader()
             caps = reader.capabilities() if hasattr(reader, "capabilities") else {}
             return True, dict(caps)
-        except Exception as exc:  # noqa: BLE001
-            code = getattr(exc, "code", type(exc).__name__)
-            return False, {"error_code": str(code)}
+        except Exception:  # noqa: BLE001
+            return False, {"error_code": "KNOWLEDGE_SEMANTIC_UNAVAILABLE"}
 
     def search(
         self,
@@ -104,13 +103,12 @@ class RealRagflowKnowledgeAdapter:
                 top_k=int(top_k),
                 similarity_threshold=float(similarity_threshold),
             )
-        except Exception as exc:  # noqa: BLE001 — fail-closed on KnowledgeNotReady / TransportError
-            err_code = str(getattr(exc, "code", None) or type(exc).__name__)
+        except Exception:  # noqa: BLE001 — fail-closed on KnowledgeNotReady / TransportError
             return KnowledgeSearchResult(
                 ok=False,
-                error_code=f"KNOWLEDGE_SEMANTIC_UNAVAILABLE:{err_code}",
+                error_code="KNOWLEDGE_SEMANTIC_UNAVAILABLE",
                 error_detail=(
-                    f"KNOWLEDGE_SEMANTIC_UNAVAILABLE：知识库检索服务暂不可用或权威校验漂移（{err_code}），"
+                    "KNOWLEDGE_SEMANTIC_UNAVAILABLE：知识库检索服务暂不可用或权威校验漂移，"
                     "已按 fail-closed 原则阻断返回，不回退未认证来源。"
                 ),
             )
@@ -142,7 +140,7 @@ class RealRagflowKnowledgeAdapter:
             sha = str(entry.get("content_sha256") or "")
             code = entry.get("code") or "-"
             sim = entry.get("similarity")
-            sim_str = f"{float(sim):.3f}" if isinstance(sim, (int, float)) else "-"
+            # Ranking scores vary across calls. Preserve them in entries only.
             excerpt = text[:260] + ("…" if len(text) > 260 else "")
 
             ev_id = eid if eid.startswith("KB-") else f"KB-{eid}"
@@ -150,7 +148,7 @@ class RealRagflowKnowledgeAdapter:
                 EvidenceItem(
                     id=ev_id,
                     source=f"ragflow:{namespace}:{kb_version}@seq{release_seq}:{ktype}",
-                    detail=f"[{title}] {excerpt} (metric={code}, sim={sim_str}, sha={sha[:12]})",
+                    detail=f"[{title}] {excerpt} (metric={code}, sha={sha[:12]})",
                     retrieved_at=retrieved_at,
                 )
             )
