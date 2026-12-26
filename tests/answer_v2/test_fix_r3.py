@@ -2,12 +2,14 @@
 
 import json
 import re
+from unittest.mock import Mock
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from agent.unified.context import resolve_turn
+from services.answer_v2.providers.ragflow_provider import RealRagflowKnowledgeAdapter
 from services.answer_v2.providers.v1_delegate import HttpLoopbackV1Delegate
 from tests.answer_v2.test_fix_r1_review import _patch_v1_http
 from tests.answer_v2.test_fix_r2 import REVIEW, SAFE, SUB, TURN, both
@@ -319,9 +321,6 @@ def test_conversation_receipts(stack, role, case):
 
 
 def test_kb_evidence_identity_is_not_a_rounded_ranking_score():
-    from unittest.mock import Mock
-    from services.answer_v2.providers.ragflow_provider import RealRagflowKnowledgeAdapter
-
     reader = Mock()
     provider = RealRagflowKnowledgeAdapter(kb_reader_factory=lambda: reader)
     details = []
@@ -335,9 +334,6 @@ def test_kb_evidence_identity_is_not_a_rounded_ranking_score():
 
 
 def test_kb_exception_code_is_not_public():
-    from unittest.mock import Mock
-    from services.answer_v2.providers.ragflow_provider import RealRagflowKnowledgeAdapter
-
     reader = Mock()
     provider = RealRagflowKnowledgeAdapter(kb_reader_factory=lambda: reader)
     error = ValueError("UNTRUSTED")
