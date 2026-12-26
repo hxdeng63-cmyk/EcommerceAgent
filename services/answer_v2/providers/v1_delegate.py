@@ -79,6 +79,11 @@ class V1DelegateResult:
     core_numbers: list[dict[str, Any]] = field(default_factory=list)
     sources: list[dict[str, Any]] = field(default_factory=list)
 
+    def valid_receipt(self) -> bool:
+        if self.mapped_unified_endpoint == "/api/unified/ask":
+            return bool(_TURN.fullmatch(self.v1_ref))
+        return self.mapped_unified_endpoint == "/api/unified/ask/async" and bool(_SUBMISSION.fullmatch(self.v1_ref))
+
     def to_evidence_items(self) -> list[EvidenceItem]:
         now = _utc_iso_now()
         items: list[EvidenceItem] = []
@@ -95,7 +100,7 @@ class V1DelegateResult:
         if not self.business_ok:
             return items
 
-        prefix = f"V1-REF-{self.v1_ref[:20]}" if self.v1_ref else "V1-REF-real"
+        prefix = f"V1-REF-{self.v1_ref}" if self.valid_receipt() else "V1-REF-real"
         items.append(
             EvidenceItem(
                 id=prefix,
@@ -148,8 +153,8 @@ class V1DelegateBackend(Protocol):
     ) -> V1DelegateResult: ...
 
 
-_V1_FAILURE_STATES = frozenset({"failed", "cancelled", "interrupted", "error"})
-_V1_FAILURE_GUARD = frozenset({"failed", "verification_failed"})
+_SUBMISSION = re.compile(r"sub_[0-9a-f]{24}")
+_TURN = re.compile(r"turn_[0-9a-f]{32}")
 
 
 def _as_dict(value: Any) -> dict[str, Any]:
@@ -177,57 +182,36 @@ def _routed_route(routed: Any, fallback: str) -> str:
     return fallback
 
 
-def _v1_error_code(data: dict[str, Any], fallback: str) -> str:
-    error = data.get("error")
-    if isinstance(error, dict):
-        return str(error.get("code") or fallback)
-    if isinstance(error, str) and error.strip():
-        return error.strip()[:80]
-    return str(data.get("error_code") or fallback)
-
-
-def _v1_outcome(
-    data: dict[str, Any],
-    *,
-    answer: str,
-    fallback_code: str,
-    answer_limit: int,
-) -> tuple[bool, bool, bool, str | None]:
-    """Return ``(processing_completed, business_ok, answer_truncated, error_code)``.
-
-    HTTP 200 / async ``resolved`` only prove transport/processing completion.  Business
-    success additionally requires an explicit V1 success signal (``ok=true``, a
-    successful turn state, or guard ``published``), a non-empty answer, and no
-    failure guard.  Ambiguous payloads are rejected instead of shown as success.
-    """
-    guard = _as_dict(data.get("guard"))
-    guard_status = str(guard.get("status") or data.get("guard_status") or "").strip()
-    state = str(data.get("turn_state") or data.get("state") or "").strip()
-    status = str(data.get("status") or "").strip()
-    error_code = _v1_error_code(data, fallback_code) if (data.get("error") or data.get("error_code")) else None
-    processing_completed = status != "error"
-    explicit_ok = (
-        data.get("ok") is True
-        or state in ("succeeded", "awaiting_clarification", "unsupported_boundary")
-        or guard_status in ("published", "partial_failure", "refused_boundary")
-    )
-    failure = (
-        data.get("ok") is False
-        or bool(data.get("error"))
-        or state in _V1_FAILURE_STATES
-        or guard_status in _V1_FAILURE_GUARD
-    )
-    ambiguous = not explicit_ok and not failure
-    business_ok = processing_completed and not failure and not ambiguous and bool(answer.strip())
-    truncated = bool(data.get("answer_truncated")) or len(answer.strip()) >= answer_limit
-    if failure:
-        failure_state = guard_status if guard_status in _V1_FAILURE_GUARD else state
-        error_code = error_code or f"V1_{failure_state.upper() or 'FAILED'}"
-    elif ambiguous:
-        error_code = error_code or "V1_BUSINESS_STATE_UNVERIFIED"
-    elif not answer.strip():
-        error_code = error_code or "V1_EMPTY_ANSWER"
-    return processing_completed, business_ok, truncated, error_code
+def _v1_failure(data: dict[str, Any], state: str, guard: str, answer: str) -> str | None:
+    """Only return local codes. A terminal transport status never overrides a failed turn."""
+    verification = _as_dict(data.get("guard")).get("verify")
+    if guard == "verification_failed" or (verification is not None and _as_dict(verification).get("ok") is not True):
+        return "V1_VERIFICATION_FAILED"
+    if (
+        data.get("status") not in (None, "resolved")
+        or data.get("ok", True) is not True
+        or any(data.get(k) for k in ("error", "error_code", "error_detail"))
+        or state in ("failed", "cancelled", "interrupted", "error")
+        or guard == "failed"
+    ):
+        return "V1_FAILED"
+    if state not in ("succeeded", "awaiting_clarification", "unsupported_boundary"):
+        return "V1_BUSINESS_STATE_UNVERIFIED"
+    if state == "succeeded" and guard not in ("published", "partial_failure"):
+        return "V1_BUSINESS_STATE_UNVERIFIED"
+    if state == "unsupported_boundary" and guard != "refused_boundary":
+        return "V1_BUSINESS_STATE_UNVERIFIED"
+    if state == "awaiting_clarification" and guard not in ("", "published", "awaiting_clarification"):
+        return "V1_BUSINESS_STATE_UNVERIFIED"
+    if (
+        any(data[k] != state for k in ("turn_state", "state") if k in data)
+        or data.get("guard_status", guard) != guard
+        or ("guard" in data and not isinstance(data["guard"], dict))
+    ):
+        return "V1_BUSINESS_STATE_UNVERIFIED"
+    if not answer.strip():
+        return "V1_EMPTY_ANSWER"
+    return None
 
 
 def _v1_result_from_payload(
@@ -251,17 +235,37 @@ def _v1_result_from_payload(
         )
     guard = _as_dict(data.get("guard"))
     routed = data.get("routed")
-    answer = str(data.get("answer") or data.get("answer_summary") or data.get("error_detail") or "")
+    value = data.get("answer_summary" if endpoint == "/api/unified/ask/async" else "answer")
+    answer = value if isinstance(value, str) else ""
     state = str(data.get("turn_state") or data.get("state") or "")
     guard_status = str(guard.get("status") or data.get("guard_status") or "")
-    processing_completed, business_ok, truncated, error_code = _v1_outcome(
-        data,
-        answer=answer,
-        fallback_code="V1_BUSINESS_FAILED",
-        answer_limit=answer_limit,
-    )
+    failure = _v1_failure(data, state, guard_status, answer)
+    # The UI submission view exposes background and core_numbers at the top
+    # level. The synchronous router exposes evidence and guard.core_numbers.
+    number_fields = (guard.get("core_numbers"), data.get("core_numbers"))
+    source_fields = (data.get("sources"), data.get("background"), data.get("evidence"))
+    fields = (data.get("verified_result_refs"), *number_fields, *source_fields)
+    if any(v is not None and (not isinstance(v, list) or any(not isinstance(x, dict) for x in v)) for v in fields):
+        failure = "V1_INVALID_PAYLOAD"
+    if endpoint == "/api/unified/ask/async" and (
+        data.get("status") != "resolved"
+        or data.get("submission_ref", ref) != ref
+        or ("turn_id" in data and not _TURN.fullmatch(str(data["turn_id"])))
+    ):
+        failure = "V1_INVALID_PAYLOAD"
+    if failure:
+        return V1DelegateResult(
+            ok=False,
+            mapped_unified_endpoint=endpoint,
+            v1_ref="",
+            v1_route="error",
+            v1_answer="",
+            error_code=failure,
+            processing_completed=False,
+            business_ok=False,
+        )
     return V1DelegateResult(
-        ok=processing_completed,
+        ok=True,
         mapped_unified_endpoint=endpoint,
         v1_ref=ref,
         v1_route=_routed_route(routed, fallback_route),
@@ -272,12 +276,9 @@ def _v1_result_from_payload(
         v1_thread_id=data.get("thread_id"),
         verified_refs=[x for x in (data.get("verified_result_refs") or []) if isinstance(x, dict)],
         boundary_guidance=routed.get("boundary_guidance") if isinstance(routed, dict) else None,
-        error_code=error_code,
-        processing_completed=processing_completed,
-        business_ok=business_ok,
-        answer_truncated=truncated,
-        core_numbers=[x for x in (guard.get("core_numbers") or []) if isinstance(x, dict)],
-        sources=[x for x in (data.get("sources") or []) if isinstance(x, dict)],
+        answer_truncated=bool(data.get("answer_truncated")) or len(answer) >= answer_limit,
+        core_numbers=[x for field in number_fields for x in (field or [])],
+        sources=[x for field in source_fields for x in (field or [])],
     )
 
 
@@ -343,8 +344,8 @@ class HttpLoopbackV1Delegate:
         return _v1_result_from_payload(
             data,
             endpoint="/api/unified/ask",
-            ref=str(data.get("turn_id") or data.get("conversation_id") or "sync_turn"),
-            fallback_route=str(data.get("action") or "v1_sync"),
+            ref=str(_as_dict(data).get("turn_id") or ""),
+            fallback_route=str(_as_dict(data).get("action") or "v1_sync"),
             answer_limit=2000,
         )
 
@@ -379,8 +380,13 @@ class HttpLoopbackV1Delegate:
                         error_code=f"V1_ASYNC_HTTP_{sub_resp.status_code}",
                     )
                 accepted = sub_resp.json()
-                sub_ref = str(accepted.get("submission_ref") or "")
-                if not sub_ref:
+                sub_ref = str(_as_dict(accepted).get("submission_ref") or "")
+                if (
+                    not _SUBMISSION.fullmatch(sub_ref)
+                    or accepted.get("ok", True) is not True
+                    or accepted.get("status", "accepted") != "accepted"
+                    or any(accepted.get(k) for k in ("error", "error_code", "error_detail"))
+                ):
                     return V1DelegateResult(
                         ok=False,
                         mapped_unified_endpoint="/api/unified/ask/async",
@@ -396,10 +402,25 @@ class HttpLoopbackV1Delegate:
                 last_view: dict[str, Any] = {}
                 while time.monotonic() < deadline:
                     poll_resp = client.get(f"{self.base_url}/api/unified/ui/submission/{sub_ref}")
-                    if poll_resp.status_code == 200:
-                        last_view = poll_resp.json()
-                        if last_view.get("status") in ("resolved", "error"):
-                            break
+                    if poll_resp.status_code != 200:
+                        return V1DelegateResult(
+                            ok=False,
+                            mapped_unified_endpoint="/api/unified/ask/async",
+                            v1_ref="",
+                            v1_route="error",
+                            v1_answer="",
+                            error_code="V1_FAILED",
+                            processing_completed=False,
+                            business_ok=False,
+                        )
+                    last_view = poll_resp.json()
+                    if not isinstance(last_view, dict) or last_view.get("status") not in (
+                        "accepted",
+                        "queued",
+                        "running",
+                        "pending",
+                    ):
+                        break
                     time.sleep(sleep_s)
                     if sleep_s < 0.5:
                         sleep_s = 0.5
@@ -428,7 +449,7 @@ class HttpLoopbackV1Delegate:
             last_view,
             endpoint="/api/unified/ask/async",
             ref=sub_ref,
-            fallback_route=str(last_view.get("capability_effective") or "v1_async"),
+            fallback_route=str(_as_dict(last_view).get("capability_effective") or "v1_async"),
             answer_limit=400,
         )
 

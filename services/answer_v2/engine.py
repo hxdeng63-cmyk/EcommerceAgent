@@ -19,7 +19,6 @@ Mode 2 (`runtime_mode="offline_synthetic"`):
 
 from __future__ import annotations
 
-import math
 import os
 import re
 from collections.abc import Callable
@@ -591,7 +590,7 @@ class AnswerV2Engine:
             )
 
         if not wres.ok:
-            if code == "M19":
+            if code == "M19" and wres.refused_code == "m19_query:ready_missing":
                 return TerminalResponse(
                     status="error",
                     answer=(
@@ -640,10 +639,15 @@ class AnswerV2Engine:
 
         if any(r.after is None for r in result_rows):
             gaps.append("结构化 rows 中存在 NULL 值（遵循已签 null_conventions，不补零）。")
+        unit = wres.unit
+        if code in ("M10", "M11") and principal.role != "ops":
+            field = "mom_pct" if code == "M10" else "share"
+            unit = f"BRL | {field}=ratio（原始比值，显示百分数时乘 100）"
+            if any(row.to_dict().get(field) is None for row in result_rows):
+                gaps.append(f"{field} 有 NULL 值，未补零。")
         if code == "M11" and len(result_rows) > 10:
             advice.append(
-                f"M11 结构化 rows 保留全部 {len(result_rows)} 个品类；正文仅列前 10 个品类，"
-                "完整明细可在工作台表格查看。"
+                f"M11 结构化 rows 保留全部 {len(result_rows)} 行；正文仅列前 10 行，完整明细可在工作台表格查看。"
             )
 
         if wres.out_of_window:
@@ -666,9 +670,7 @@ class AnswerV2Engine:
                 kb_degraded = True
                 gaps.append(kres.error_detail or "RAGFlow 口径检索暂不可用，本次仅返回已验证的数仓数值。")
 
-        status = (
-            "partial" if (wres.out_of_window or bool(wres.null_gaps) or not wres.rows or kb_degraded) else "answered"
-        )
+        status = "partial" if (wres.out_of_window or bool(gaps) or not wres.rows or kb_degraded) else "answered"
         if not advice:
             advice.append("以上数值来自真实 Apache Doris 只读账户（commerce_dev514_ro）与已签 20 指标注册表。")
 
@@ -677,7 +679,7 @@ class AnswerV2Engine:
             answer="\n".join(answer_lines),
             scope=self._real_scope(
                 principal,
-                f"真实 Doris 只读 | 指标={wres.metric_code}({wres.grain}) | 窗口=[{start},{end}) | 单位={wres.unit}",
+                f"真实 Doris 只读 | 指标={wres.metric_code}({wres.grain}) | 窗口=[{start},{end}) | 单位={unit}",
             ),
             gaps=_dedup(gaps),
             hypotheses=[],
@@ -705,134 +707,56 @@ class AnswerV2Engine:
             )
             return rows_out, lines
 
+        # The category and period jointly identify a row. Never aggregate or
+        # compare endpoints in the presentation layer.
+        parts = []
+        ratio_field = {"M10": "mom_pct", "M11": "share"}.get(code) if principal.role != "ops" else None
+        for raw in wres.rows:
+            period = next((str(raw[k]) for k in ("ym", "month_start", "month_key") if raw.get(k)), None)
+            category = "TOTAL"
+            if code == "M11":
+                category = str(raw["category"])
+            elif raw.get("payment_type"):
+                category = f"payment_type:{raw['payment_type']}"
+            elif raw.get("theme"):
+                category = f"theme:{raw['theme']}"
+            elif period and (len(wres.rows) > 1 or code == "M10"):
+                category = f"month:{period}"
+            if code in ("M10", "M11"):
+                value = raw.get("amount")
+            elif code == "M19":
+                value = raw.get("ratio", raw.get("coverage"))
+            else:
+                value = raw.get("value")
+            row = ResultRow(
+                category=category,
+                period=period,
+                after=value,
+                allow_real_category=True,
+                ratio_field=ratio_field,
+                ratio=raw.get(ratio_field) if ratio_field else None,
+            )
+            rows_out.append(row)
+            display = row.to_dict()
+            label = category if not period or category.startswith("month:") else f"{period} {category}"
+            unit = "BRL" if code in ("M10", "M11") else wres.unit
+            amount = "NULL（不补零）" if display["after"] is None else f"{display['after']} {unit}"
+            part = f"{label}={amount}"
+            if ratio_field:
+                ratio = display[ratio_field]
+                name = "环比" if code == "M10" else "占比"
+                shown = f"{ratio:.2%}" if ratio is not None else "NULL（不可比）"
+                part += f"（{name} {shown}）"
+            parts.append(part)
         if code == "M11":
-            # Preserve every returned category in rows.  The answer is a readable
-            # top-10 view, while the workbench receives the complete authorized set.
-            by_cat: dict[str, list[dict[str, Any]]] = {}
-            for r in wres.rows:
-                cat = str(r.get("category") or "UNKNOWN")
-                by_cat.setdefault(cat, []).append(r)
-
-            def _amount_key(r: dict[str, Any]) -> float:
-                try:
-                    value = float(r.get("amount"))
-                except (TypeError, ValueError):
-                    return float("-inf")
-                return value
-
-            for cat, items in by_cat.items():
-                items_sorted = sorted(items, key=lambda x: (str(x.get("ym") or ""), _amount_key(x)))
-                before_val = items_sorted[0].get("amount") if len(items_sorted) > 1 else None
-                after_val = items_sorted[-1].get("amount")
-                rows_out.append(
-                    ResultRow(
-                        category=cat,
-                        before=before_val,
-                        after=after_val,
-                        volume=None,
-                        price=None,
-                        allow_real_category=True,
-                    )
-                )
-
-            sorted_rows = sorted(
-                wres.rows,
-                key=lambda r: (str(r.get("ym") or ""), _amount_key(r)),
-                reverse=True,
-            )
-            parts: list[str] = []
-            for r in sorted_rows[:10]:
-                cat = str(r.get("category") or "UNKNOWN")
-                amt = r.get("amount")
-                if principal.role == "ops":
-                    # Strictly category absolute amount only; never mention share or
-                    # month_total for ops.
-                    parts.append(f"{r.get('ym')} {cat}: {amt} BRL")
-                else:
-                    shr = r.get("share")
-                    try:
-                        shr_num = float(shr)
-                    except (TypeError, ValueError):
-                        shr_num = math.nan
-                    shr_str = f"{shr_num * 100:.2f}%" if math.isfinite(shr_num) else "NULL"
-                    parts.append(f"{r.get('ym')} {cat}: {amt} BRL（占比 {shr_str}）")
-
-            total_note = ""
-            if principal.role != "ops":
-                mt = next((r.get("month_total") for r in wres.rows if r.get("month_total") is not None), None)
-                if mt is not None:
-                    total_note = f"，参考月度全品类总额 {mt} BRL"
-            lines.append(
-                f"【真实 Doris 结论】M11 品类销售贡献（窗口 [{start}, {end})，"
-                f"结构化 rows 保留 {len(rows_out)} 个品类 / {len(wres.rows)} 行{total_note}）："
-                f"{'；'.join(parts)}。"
-            )
-            return rows_out, lines
-
-        def _extract_val(r: dict[str, Any]) -> Any:
-            if code == "M10":
-                return r.get("amount")
-            if code == "M19":
-                return r.get("ratio") if "ratio" in r else r.get("coverage")
-            return r.get("value")
-
-        def _dimension_label(r: dict[str, Any]) -> str:
-            for key, prefix in (
-                ("payment_type", "payment_type"),
-                ("theme", "theme"),
-                ("month_key", "month"),
-                ("ym", "month"),
-                ("month_start", "month"),
-            ):
-                value = r.get(key)
-                if value not in (None, ""):
-                    return f"{prefix}:{value}"
-            return "TOTAL"
-
-        # M18/M19 (and other multi-row metric outputs) must retain every dimension
-        # label instead of collapsing the first/last row into one TOTAL row.
-        if code in ("M18", "M19") or len(wres.rows) > 1:
-            seg_parts: list[str] = []
-            for r in wres.rows:
-                cat = _dimension_label(r)
-                val = _extract_val(r)
-                rows_out.append(
-                    ResultRow(
-                        category=cat,
-                        before=None,
-                        after=val,
-                        volume=None,
-                        price=None,
-                        allow_real_category=True,
-                    )
-                )
-                seg_parts.append(f"{cat}={'NULL' if val is None else val}")
-            lines.append(
-                f"【真实 Doris 结论】{code} {wres.metric_name}（窗口 [{start}, {end})，"
-                f"单位 {wres.unit}，共 {len(wres.rows)} 行）：{'；'.join(seg_parts)}。"
-            )
-            return rows_out, lines
-
-        if len(wres.rows) == 1:
-            val = _extract_val(wres.rows[0])
-            rows_out.append(
-                ResultRow(
-                    category=_dimension_label(wres.rows[0]) if code in ("M10", "M18", "M19") else "TOTAL",
-                    before=None,
-                    after=val,
-                    volume=None,
-                    price=None,
-                    allow_real_category=True,
-                )
-            )
-            val_str = "NULL（不补零）" if val is None else f"{val} {wres.unit}"
-            extra_m10 = ""
-            if code == "M10":
-                mom = wres.rows[0].get("mom_pct")
-                extra_m10 = f"，环比 mom_pct={'NULL（不可比）' if mom is None else f'{mom:.4f}'}"
-            lines.append(
-                f"【真实 Doris 结论】{code} {wres.metric_name}（窗口 [{start}, {end})，粒度 {wres.grain}）：{val_str}{extra_m10}。"
-            )
+            count = len({row.category for row in rows_out})
+            title = f"品类销售金额，结构化 rows 保留 {count} 个品类 / {len(rows_out)} 行"
+            parts = parts[:10]
+        else:
+            title = wres.metric_name
+        lines.append(
+            f"【真实 Doris 结论】{code} {title}（窗口 [{start}, {end})，粒度 {wres.grain}）：{'；'.join(parts)}。"
+        )
         return rows_out, lines
 
     def _handle_real_knowledge(
@@ -1078,11 +1002,9 @@ class AnswerV2Engine:
             )
         )
         audit["v1_entry_meta"] = {
-            "mapped_unified_endpoint": v1_res.mapped_unified_endpoint,
-            "v1_ref": v1_res.v1_ref,
-            "v1_route": v1_res.v1_route,
-            "v1_state": v1_res.v1_state,
-            "guard_status": v1_res.guard_status,
+            "channel": entry_channel,
+            "processing_completed": v1_res.processing_completed,
+            "business_ok": v1_res.ok and v1_res.business_ok,
             "answer_truncated": v1_res.answer_truncated,
         }
         return self._map_real_v1_result(principal, v1_res, audit=audit)
@@ -1095,168 +1017,115 @@ class AnswerV2Engine:
         extra_note: str | None = None,
         audit: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        if not v1_res.processing_completed or not v1_res.ok:
+        result = v1_res
+        scope = self._real_scope(principal, "V1 委托")
+        if (
+            not (result.processing_completed and result.ok and result.business_ok and result.v1_answer.strip())
+            or result.error_code
+        ):
+            safe_codes = {
+                "V1_FAILED",
+                "V1_VERIFICATION_FAILED",
+                "V1_BUSINESS_STATE_UNVERIFIED",
+                "V1_EMPTY_ANSWER",
+                "V1_INVALID_PAYLOAD",
+            }
+            code = result.error_code if result.error_code in safe_codes else "V1_DELEGATION_FAILED"
             return TerminalResponse(
                 status="error",
-                answer=f"真实 V1 委托传输或处理失败（{v1_res.error_code or 'V1_TRANSPORT_ERROR'}）：{v1_res.v1_answer}",
-                scope=self._real_scope(principal, f"真实 V1 委托失败 ({v1_res.mapped_unified_endpoint})"),
-                gaps=[f"V1 委托错误码：{v1_res.error_code or 'V1_TRANSPORT_ERROR'}"],
-                hypotheses=[],
-                needed=["请检查 127.0.0.1:8774 服务状态或稍后重试。"],
-                advice=[],
-                follow_up=None,
-                evidence=[],
-                rows=[],
+                answer="V1 委托未返回可核实的结果。",
+                scope=scope,
+                gaps=[code],
+                needed=["请稍后重试或改用已签指标查询。"],
             ).to_dict()
 
-        if not v1_res.business_ok:
-            return TerminalResponse(
-                status="error",
-                answer=f"真实 V1 委托未返回可核实的业务成功状态（{v1_res.error_code or 'V1_BUSINESS_FAILED'}），已按 fail-closed 阻断。",
-                scope=self._real_scope(
-                    principal,
-                    f"真实 V1 委托业务状态未通过 ({v1_res.mapped_unified_endpoint} | "
-                    f"state={v1_res.v1_state or '-'} | guard={v1_res.guard_status or '-'})",
-                ),
-                gaps=[
-                    "V1 回包缺少明确成功状态、guard 为失败、答案为空或状态无法核实；未将传输成功包装为业务成功。",
-                    f"V1 状态码：{v1_res.error_code or 'V1_BUSINESS_FAILED'}",
-                ],
-                hypotheses=[],
-                needed=["请检查 V1 委托链路状态后重试，或改用当前角色已签指标直查。"],
-                advice=[],
-                follow_up=None,
-                evidence=[],
-                rows=[],
-            ).to_dict()
-
-        answer_text = str(v1_res.v1_answer or "").strip()
-        if not answer_text:
-            return TerminalResponse(
-                status="error",
-                answer="真实 V1 委托返回空答案，已按 fail-closed 阻断（未补造内容）。",
-                scope=self._real_scope(principal, f"真实 V1 委托空答案 ({v1_res.mapped_unified_endpoint})"),
-                gaps=["V1 委托业务状态虽已完成，但答案为空。"],
-                hypotheses=[],
-                needed=["请检查 V1 委托链路后重试。"],
-                advice=[],
-                follow_up=None,
-                evidence=[],
-                rows=[],
-            ).to_dict()
-
-        def _scan_surfaces(surfaces: list[tuple[str, str]]) -> str | None:
-            for field_name, text in surfaces:
-                if not text:
-                    continue
-                violation = scan_v1_text_for_role(principal, text)
-                if violation:
-                    if audit is not None:
-                        audit["v1_output_blocked"] = "V1_OUTPUT_PERMISSION_SCAN"
-                        audit["v1_output_blocked_field"] = field_name
-                    return violation
-            return None
-
-        def _response_has_v1_violation(response: dict[str, Any]) -> bool:
-            surfaces: list[tuple[str, str]] = [
-                (field, str(response.get(field) or "")) for field in ("answer", "follow_up")
+        answer = result.v1_answer.strip()
+        if extra_note and principal.role == "analyst":
+            answer = f"【{extra_note}】{answer}"
+        boundary = result.v1_state == "unsupported_boundary" or result.guard_status == "refused_boundary"
+        clarify = result.v1_state == "awaiting_clarification"
+        if principal.role != "analyst":
+            # Only project qualitative review topics. A published guard is not an
+            # authorization proof for arbitrary prose, citations, or nested data.
+            topics = [
+                topic
+                for topic in (
+                    "物流",
+                    "配送",
+                    "快递",
+                    "包装",
+                    "质量",
+                    "客服",
+                    "服务",
+                    "商品描述",
+                    "发货",
+                    "退款",
+                    "退货",
+                    "售后",
+                    "体验",
+                    "时效",
+                    "破损",
+                    "延迟",
+                    "价格",
+                    "评价",
+                    "评论",
+                    "反馈",
+                    "吐槽",
+                )
+                if topic in answer
             ]
-            surfaces.append(("scope.endpoint", str(v1_res.mapped_unified_endpoint or "")))
-            for list_key in ("gaps", "hypotheses", "needed", "advice"):
-                surfaces.extend(
-                    (f"{list_key}[{idx}]", str(item)) for idx, item in enumerate(response.get(list_key) or [])
-                )
-            for idx, item in enumerate(response.get("evidence") or []):
-                for field in ("id", "source", "detail", "published_at", "retrieved_at"):
-                    surfaces.append((f"evidence[{idx}].{field}", str(item.get(field) or "")))
-            return _scan_surfaces(surfaces) is not None
-
-        if v1_res.v1_state == "unsupported_boundary" or v1_res.guard_status == "refused_boundary":
-            guidance = v1_res.boundary_guidance or {}
-            reason = str(guidance.get("reason") or v1_res.v1_answer or "请求超出边界支持范围。")
-            alts = guidance.get("alternatives") if isinstance(guidance.get("alternatives"), list) else []
-            evidence_items = v1_res.to_evidence_items()
-            response = TerminalResponse(
-                status="fallback",
-                answer=f"【真实 V1 边界拦截】{reason}",
-                scope=self._real_scope(principal, f"真实 V1 委托 ({v1_res.mapped_unified_endpoint}) | boundary_guard"),
-                gaps=[reason],
-                hypotheses=[],
-                needed=[],
-                advice=[str(a) for a in alts] or ["请调整至已认证的指标或知识口径范围。"],
-                follow_up=None,
-                evidence=evidence_items,
-                rows=[],
-            ).to_dict()
-            if _response_has_v1_violation(response):
-                return make_denied_response(
-                    "真实 V1 委托回包未通过当前角色服务端权限校验，已阻断答案与证据。",
-                    scope=self._real_scope(principal, "V1 回包权限扫描拦截（答案/证据已清空）"),
-                    advice=["请缩小至当前角色可核实的授权口径，或由 analyst 发起该委托。"],
-                )
-            return response
-
-        if v1_res.v1_state == "awaiting_clarification":
-            evidence_items = v1_res.to_evidence_items()
-            response = TerminalResponse(
-                status="clarify",
-                answer=answer_text or "请补充澄清信息。",
-                scope=self._real_scope(principal, f"真实 V1 委托 ({v1_res.mapped_unified_endpoint}) | clarify"),
-                gaps=[],
-                hypotheses=[],
-                needed=["请根据提示补充缺失参数。"],
-                advice=[],
-                follow_up=answer_text or None,
-                evidence=evidence_items,
-                rows=[],
-            ).to_dict()
-            if _response_has_v1_violation(response):
-                return make_denied_response(
-                    "真实 V1 澄清回包未通过当前角色服务端权限校验，已阻断答案与证据。",
-                    scope=self._real_scope(principal, "V1 澄清回包权限扫描拦截（答案/证据已清空）"),
-                    advice=["请缩小至当前角色可核实的授权口径，或由 analyst 发起该委托。"],
-                )
-            return response
-
-        evidence_items = v1_res.to_evidence_items()
-        note_prefix = f"【{extra_note}】" if extra_note else "【真实 V1 委托结果】"
-        response = TerminalResponse(
-            status="partial" if (v1_res.answer_truncated or v1_res.guard_status == "partial_failure") else "answered",
-            answer=f"{note_prefix}{answer_text}",
-            scope=self._real_scope(
-                principal,
-                f"真实 V1 委托 ({v1_res.mapped_unified_endpoint})",
-            ),
-            gaps=[
-                *(
-                    ["V1 异步回包仅保留 400 字摘要，完整答案未核实；本次按 partial 展示，不标记完整成功。"]
-                    if v1_res.answer_truncated
-                    else []
+            blocked = next(
+                (
+                    field
+                    for field, bad in (
+                        ("answer", scan_v1_text_for_role(principal, answer)),
+                        ("receipt", not result.valid_receipt()),
+                        (
+                            "route",
+                            result.v1_route not in {"reviews", "review_specialist", "auto", "v1_async", "v1_sync"},
+                        ),
+                        (
+                            "references",
+                            result.verified_refs or result.core_numbers or result.sources or result.boundary_guidance,
+                        ),
+                        ("scope", not topics and not (boundary or clarify)),
+                    )
+                    if bad
                 ),
-                *(
-                    ["V1 guard=partial_failure：部分子能力或证据未完整交付，本次按 partial 展示。"]
-                    if v1_res.guard_status == "partial_failure"
-                    else []
-                ),
-                *([f"V1 回包附带的非致命状态码：{v1_res.error_code}"] if v1_res.error_code else []),
-            ],
-            hypotheses=[],
-            needed=[],
-            advice=[
-                "该结果由真实 V1 统一服务委托生成，并已通过 V2 服务端权限扫描；"
-                "partial 表示仍有截断或子能力缺口，不表示完整成功。"
-            ],
-            follow_up=None,
-            evidence=evidence_items,
-            rows=[],
-        ).to_dict()
-        if _response_has_v1_violation(response):
-            return make_denied_response(
-                "真实 V1 委托回包未通过当前角色服务端权限校验，已阻断答案与证据。",
-                scope=self._real_scope(principal, "V1 回包权限扫描拦截（答案/证据已清空）"),
-                advice=["请缩小至当前角色可核实的授权口径，或由 analyst 发起该委托。"],
+                None,
             )
-        return response
+            if blocked:
+                if audit is not None:
+                    audit.update(v1_output_blocked="V1_OUTPUT_PERMISSION_SCAN", v1_output_blocked_field=blocked)
+                return make_denied_response("无法核实 V1 回包的授权范围，已阻断答案与证据。", scope=scope)
+            answer = "买家评论摘要提及以下主题：" + "、".join(topics) + "。"
+            evidence = [
+                EvidenceItem(id="V1-REF-" + result.v1_ref, source="v1_unified:reviews", detail="买家评论主题回执")
+            ]
+        else:
+            evidence = result.to_evidence_items()
+        if boundary:
+            return TerminalResponse(
+                status="fallback",
+                answer="此请求超出已支持的业务范围。",
+                scope=scope,
+                gaps=["请调整至已认证的指标或知识口径。"],
+            ).to_dict()
+        if clarify:
+            prompt = answer if principal.role == "analyst" else "请补充需要查询的评论主题。"
+            return TerminalResponse(status="clarify", answer=prompt, scope=scope, follow_up=prompt).to_dict()
+        gaps = []
+        if result.answer_truncated:
+            gaps.append(
+                "V1 异步回包仅保留 400 字摘要，完整答案未核实。"
+                if result.mapped_unified_endpoint.endswith("/async")
+                else "V1 回包可能截断，完整答案未核实。"
+            )
+        if result.guard_status == "partial_failure":
+            gaps.append("V1 部分子能力或证据未完整交付。")
+        return TerminalResponse(
+            status="partial" if gaps else "answered", answer=answer, scope=scope, gaps=gaps, evidence=evidence
+        ).to_dict()
 
     # ==========================================================================
     # OFFLINE SYNTHETIC MODE (R4 Regression Compatibility)

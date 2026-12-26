@@ -53,6 +53,8 @@ def _utc_iso_now() -> str:
 def _mask_safe_error(exc: Exception) -> str:
     """Return a concise, credential-free error summary."""
     code = getattr(exc, "code", None)
+    if code in ("query20:m19_query:ready_missing", "m19_query:ready_missing"):
+        return "m19_query:ready_missing"
     if code:
         return f"{type(exc).__name__}({code})"
     return type(exc).__name__
@@ -279,7 +281,7 @@ class RealDorisWarehouseAdapter:
 
         metric_id = str(entry["metric_id"])
         metric_name = str(entry["name"])
-        unit = str(entry["unit"])
+        unit = "BRL" if code in ("M10", "M11") else str(entry["unit"])
         time_attr = str(entry.get("time_attribution") or "order_purchase_timestamp")
         grain = req.grouping or str(entry["default_group"])
         if grain not in entry["groups_allowed"]:
@@ -388,6 +390,7 @@ class RealDorisWarehouseAdapter:
                     null_gaps.append(f"品类 {cat} 在窗口 [{req.start}, {req.end}) 内无 M11 已交付记录（空集不补零）。")
                 for rr in raw_rows:
                     if str(rr.get("category") or "") != cat:
+                        null_gaps.append("签约结果包含筛选范围外的记录，已丢弃。")
                         continue
                     row_out = self._strip_ops_m11_row(rr, cat) if is_ops else dict(rr)
                     all_rows.append(row_out)
@@ -554,11 +557,13 @@ class RealDorisWarehouseAdapter:
         parts: list[str] = []
         for r in rows[:5]:
             if code == "M11":
-                parts.append(f"{r.get('ym')} {r.get('category')}: amount={r.get('amount')}, share={r.get('share')}")
+                parts.append(
+                    f"{r.get('ym')} {r.get('category')}: amount={r.get('amount')} BRL, share(ratio)={r.get('share')}"
+                )
             elif code == "M10":
-                parts.append(f"{r.get('ym')}: amount={r.get('amount')}, mom_pct={r.get('mom_pct')}")
+                parts.append(f"{r.get('ym')}: amount={r.get('amount')} BRL, mom_pct(ratio)={r.get('mom_pct')}")
             elif code == "M18":
-                parts.append(f"{r.get('payment_type')}: value={r.get('value')}")
+                parts.append(f"{r.get('month_start') or 'window'} {r.get('payment_type')}: value={r.get('value')}")
             elif code == "M19":
                 lbl = r.get("theme") or r.get("month_key") or "scalar"
                 val = r.get("ratio") if "ratio" in r else r.get("coverage")

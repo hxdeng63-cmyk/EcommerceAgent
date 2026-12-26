@@ -160,7 +160,7 @@ def _patch_v1_http(handler: Any) -> Any:
 
 def _v1_payload(answer: str = "买家评论摘要：物流与商品描述基本一致。") -> dict[str, Any]:
     return {
-        "turn_id": "isolated-turn",
+        "turn_id": "turn_" + "ab" * 16,
         "routed": ["review_specialist"],
         "state": "succeeded",
         "guard": {"status": "published"},
@@ -254,12 +254,12 @@ def test_v1_http_200_failure_never_becomes_success(
 
 
 def test_v1_async_routed_list_and_truncated_summary_is_partial(tmp_path: Path) -> None:
-    answer = "评" * 400
+    answer = "买家评论摘要：物流及时。" * 33 + "包装完好"
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/unified/ask/async":
-            return httpx.Response(200, json={"submission_ref": "isolated-sub"})
-        assert request.url.path == "/api/unified/ui/submission/isolated-sub"
+            return httpx.Response(200, json={"submission_ref": "sub_" + "ef" * 12})
+        assert request.url.path == "/api/unified/ui/submission/sub_efefefefefefefefefefefef"
         return httpx.Response(
             200,
             json={
@@ -278,7 +278,7 @@ def test_v1_async_routed_list_and_truncated_summary_is_partial(tmp_path: Path) -
     assert code == 200
     assert data["status"] == "partial"
     assert "400 字摘要" in "".join(data["gaps"])
-    assert len(data["answer"]) >= 400
+    assert "物流" in data["answer"] and "包装" in data["answer"]
 
 
 @pytest.mark.parametrize("role", ["ops", "manager"])
@@ -292,8 +292,8 @@ def test_v1_response_sentinels_are_scanned_and_denied(
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/unified/ask/async":
-            return httpx.Response(200, json={"submission_ref": "sentinel-sub"})
-        if request.url.path.endswith("/sentinel-sub"):
+            return httpx.Response(200, json={"submission_ref": "sub_" + "ef" * 12})
+        if request.url.path.endswith("/sub_efefefefefefefefefefefef"):
             return httpx.Response(
                 200,
                 json={

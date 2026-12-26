@@ -80,43 +80,88 @@ WHOLE_SITE_METRICS: frozenset[str] = frozenset({f"M{i:02d}" for i in range(1, 21
 CATEGORY_METRICS: frozenset[str] = frozenset({"M11"})
 ALL_METRICS: frozenset[str] = WHOLE_SITE_METRICS | CATEGORY_METRICS
 
-# Common Olist category tokens & Chinese aliases for pre-query RBAC detection
+# DV-02 revision2 reconciliation M11 dimension, including the signed UNKNOWN bucket.
+# Snapshot here so authorization never needs to connect to the warehouse.
 KNOWN_OLIST_CATEGORIES: frozenset[str] = frozenset(
     {
-        "health_beauty",
-        "watches_gifts",
-        "housewares",
-        "bed_bath_table",
-        "sports_leisure",
-        "furniture_decor",
-        "auto",
-        "computers_accessories",
-        "telephony",
-        "garden_tools",
-        "cool_stuff",
-        "toys",
-        "perfumery",
-        "baby",
-        "electronics",
-        "stationery",
-        "fashion_bags_accessories",
-        "pet_shop",
-        "office_furniture",
-        "consoles_games",
-        "luggage_accessories",
-        "home_appliances",
-        "small_appliances",
-        "musical_instruments",
-        "construction_tools_construction",
-        "home_construction",
-        "books_general_interest",
+        "UNKNOWN",
+        "agro_industry_and_commerce",
+        "air_conditioning",
+        "art",
+        "arts_and_craftmanship",
         "audio",
-        "food",
-        "drinks",
+        "auto",
+        "baby",
+        "bed_bath_table",
+        "books_general_interest",
+        "books_imported",
+        "books_technical",
+        "cds_dvds_musicals",
+        "christmas_supplies",
+        "cine_photo",
         "computers",
+        "computers_accessories",
+        "consoles_games",
+        "construction_tools_construction",
+        "construction_tools_lights",
+        "construction_tools_safety",
+        "cool_stuff",
+        "costruction_tools_garden",
+        "costruction_tools_tools",
+        "diapers_and_hygiene",
+        "drinks",
+        "dvds_blu_ray",
+        "electronics",
+        "fashio_female_clothing",
+        "fashion_bags_accessories",
+        "fashion_childrens_clothes",
+        "fashion_male_clothing",
         "fashion_shoes",
+        "fashion_sport",
+        "fashion_underwear_beach",
+        "fixed_telephony",
+        "flowers",
+        "food",
+        "food_drink",
+        "furniture_bedroom",
+        "furniture_decor",
+        "furniture_living_room",
+        "furniture_mattress_and_upholstery",
+        "garden_tools",
+        "health_beauty",
+        "home_appliances",
+        "home_appliances_2",
+        "home_comfort_2",
+        "home_confort",
+        "home_construction",
+        "housewares",
+        "industry_commerce_and_business",
+        "kitchen_dining_laundry_garden_furniture",
+        "la_cuisine",
+        "luggage_accessories",
+        "market_place",
+        "music",
+        "musical_instruments",
+        "office_furniture",
+        "party_supplies",
+        "pc_gamer",
+        "perfumery",
+        "pet_shop",
+        "portateis_cozinha_e_preparadores_de_alimentos",
+        "security_and_services",
+        "signaling_and_security",
+        "small_appliances",
+        "small_appliances_home_oven_and_coffee",
+        "sports_leisure",
+        "stationery",
+        "tablets_printing_image",
+        "telephony",
+        "toys",
+        "watches_gifts",
     }
 )
+_CATEGORY_INDEX = {cat.lower(): cat for cat in KNOWN_OLIST_CATEGORIES}
+
 
 # Chinese-to-Olist category alias mapping (for natural Chinese queries & RBAC)
 CN_CATEGORY_ALIASES: dict[str, str] = {
@@ -141,20 +186,84 @@ CN_CATEGORY_ALIASES: dict[str, str] = {
     "香水": "perfumery",
     "母婴": "baby",
     "宠物用品": "pet_shop",
+    "家居床品": "bed_bath_table",
+    "美妆健康": "health_beauty",
+    "钟表礼品": "watches_gifts",
+    "玩具母婴": "toys",
+    "潮流好物": "cool_stuff",
+    "园艺工具": "garden_tools",
+    "香水香氛": "perfumery",
+    "母婴用品": "baby",
+    "文具办公": "stationery",
+    "箱包配饰": "fashion_bags_accessories",
+    "办公家具": "office_furniture",
+    "游戏主机": "consoles_games",
+    "旅行箱包": "luggage_accessories",
+    "建材工具": "construction_tools_construction",
+    "家用电器": "home_appliances",
+    "小家电": "small_appliances",
+    "乐器影音": "musical_instruments",
+    "家装建材": "home_construction",
+    "整机电脑": "computers",
+    "固话通讯": "fixed_telephony",
+    "时尚鞋履": "fashion_shoes",
+    "食品饮料": "food_drink",
+    "生鲜食品": "food",
+    "饮品酒水": "drinks",
+    "综合图书": "books_general_interest",
+    "专业图书": "books_technical",
+    "平台精选": "market_place",
+    "空调暖通": "air_conditioning",
+    "厨卫家具": "kitchen_dining_laundry_garden_furniture",
+    "大型家电": "home_appliances_2",
+    "工业商用": "industry_commerce_and_business",
+    "影音设备": "audio",
+    "平板与打印": "tablets_printing_image",
+    "艺术收藏": "art",
+    "男装服饰": "fashion_male_clothing",
+    "内衣泳装": "fashion_underwear_beach",
+    "农工商用": "agro_industry_and_commerce",
+    "节日礼品": "christmas_supplies",
+    "园艺建材": "costruction_tools_garden",
+    "照明灯具": "construction_tools_lights",
+    "安全防护工具": "construction_tools_safety",
+    "五金工具": "costruction_tools_tools",
+    "安防监控": "signaling_and_security",
+    "客厅家具": "furniture_living_room",
+    "卧室家具": "furniture_bedroom",
+    "舒适家纺": "home_confort",
+    "居家家纺": "home_comfort_2",
+    "咖啡与烘焙电器": "small_appliances_home_oven_and_coffee",
+    "手工艺品": "arts_and_craftmanship",
+    "进口图书": "books_imported",
+    "摄影摄像": "cine_photo",
+    "纸尿裤与护理": "diapers_and_hygiene",
+    "影视碟片": "dvds_blu_ray",
+    "女装服饰": "fashio_female_clothing",
+    "运动服饰": "fashion_sport",
+    "童装服饰": "fashion_childrens_clothes",
+    "音乐唱片": "music",
+    "派对用品": "party_supplies",
+    "游戏电脑": "pc_gamer",
+    "便携厨房料理电器": "portateis_cozinha_e_preparadores_de_alimentos",
+    "音乐影音碟片": "cds_dvds_musicals",
+    "鲜花绿植": "flowers",
+    "床垫与软体家具": "furniture_mattress_and_upholstery",
+    "精品厨具": "la_cuisine",
+    "安防与服务": "security_and_services",
+    "未归类商品": "UNKNOWN",
+    "艺术品": "art",
 }
 
 _EXPLICIT_METRIC_CODE_RE = re.compile(r"(?<![A-Za-z0-9_])(M(?:0[1-9]|1[0-9]|20))(?![A-Za-z0-9_])", re.I)
-_OLIST_SLUG_RE = re.compile(r"(?<![A-Za-z0-9_])([a-z][a-z0-9]*(?:_[a-z0-9]+)+)(?![A-Za-z0-9_])")
-_CATEGORY_SLUG_RE = re.compile(r"(?<![A-Za-z0-9_])([a-z][a-z0-9]*(?:_[a-z0-9]+)+)(?![A-Za-z0-9_])")
-_NON_CATEGORY_SLUG_RE = re.compile(
-    r"^(?:m\d{2}_|kb\d|ragflow|doris|commerce|answer|v1_|v2_|default_|bundle_|metric_|registry|"
-    r"unified|conversation|submission|runtime|session|principal|authorized|allowed|thread|alias|"
-    r"payment|order|customer|product|seller|review|score|date|month|year|value|amount|total|"
-    r"share|ratio|coverage|theme|type|state|policy|config|marker|lineage|cutover|catalog|"
-    r"dev514|dev_demo_header|dev_demo|hmac_token|hmac|readonly|binding|report|evidence|fact|guard|"
-    r"boundary|intent|query|result|task)",
-    re.I,
+_WORD = re.compile(r"[a-zA-Z0-9_]+")
+_ALIAS = re.compile("|".join(sorted(CN_CATEGORY_ALIASES, key=len, reverse=True)))
+_CATEGORY_ARG = re.compile(r"(?<![a-z0-9_])category\s*[:=]\s*([a-z0-9_]+)", re.I)
+_QUERY_TERMS = frozenset(
+    "category gmv aov mom brl sku and or m m01 m02 m03 m04 m05 m06 m07 m08 m09 m10 m11 m12 m13 m14 m15 m16 m17 m18 m19 m20".split()
 )
+
+
 _REAL_COMPLEMENT_RE = re.compile(
     r"(?:除了|除去|除|排除)\s*[A-Za-z0-9_\u4e00-\u9fff]+\s*(?:品类|类目)?\s*(?:以外|之外|外|剩下|其余|其他|别的)|"
     r"(?:其他|其余|未授权|非授权|无权限?|受限|全部|所有)\s*(?:品类|类目)",
@@ -561,46 +670,31 @@ def enforce_output_boundary(role: str | None, payload: dict[str, Any]) -> dict[s
 
 
 def extract_real_categories_from_query(query: str) -> list[str]:
-    """Extract mentioned Olist category identifiers (English slugs or CN aliases) from query."""
-    raw = str(query or "")
-    found: list[str] = []
-    # Candidate Olist-style slugs.  The signed Olist category list is not part of
-    # the V2 registry, so treat any underscore-delimited lowercase slug as a
-    # category candidate unless it is clearly a technical/metric identifier.
-    # This closes the "books_technical is not in the hardcoded set -> silently
-    # widen the query" hole without pretending to know every future category.
-    for m in _CATEGORY_SLUG_RE.findall(raw.lower()):
-        if _NON_CATEGORY_SLUG_RE.match(m):
-            continue
-        if m not in found:
-            found.append(m)
-    for single in (
-        "housewares",
-        "auto",
-        "toys",
-        "perfumery",
-        "baby",
-        "electronics",
-        "stationery",
-        "audio",
-        "food",
-        "drinks",
-        "computers",
-        "telephony",
-    ):
-        if re.search(rf"(?<![A-Za-z0-9_]){re.escape(single)}(?![A-Za-z0-9_])", raw, re.I):
-            if single not in found:
-                found.append(single)
-    # Explicit category=xxx syntax
-    for m in re.findall(r"category\s*=\s*([a-z0-9_]{1,64}|UNKNOWN)", raw, re.I):
-        c = m.strip()
-        if c and c not in found:
-            found.append(c)
-    # Chinese category aliases
-    for cn, slug in CN_CATEGORY_ALIASES.items():
-        if cn in raw and slug not in found:
-            found.append(slug)
-    return found
+    """Match whole identifiers, longest Chinese aliases and explicit filter values in input order."""
+    hits = []
+    for m in _WORD.finditer(query):
+        key = m.group().lower()
+        if key in _CATEGORY_INDEX:
+            hits.append((m.start(), _CATEGORY_INDEX[key]))
+    for m in _CATEGORY_ARG.finditer(query):
+        key = m[1].lower()
+        hits.append((m.start(1), _CATEGORY_INDEX.get(key, key)))
+    hits.extend((m.start(), CN_CATEGORY_ALIASES[m.group()]) for m in _ALIAS.finditer(query))
+    return list(dict.fromkeys(cat for _, cat in sorted(hits)))
+
+
+def unresolved_category_scope(query: str) -> bool:
+    """Never silently drop an unknown token or treat a damaged filter as all categories."""
+    if re.search(r"category\s*[:=](?!\s*[a-z0-9_])|未知品类|未知类目", query, re.I):
+        return True
+    if re.search(r"(?<![a-z0-9_])category(?!\s*[:=])|[a-z_]-[a-z_]", query, re.I):
+        return True
+    if re.search(r"[,，、]\s*$|[,，、]\s*[,，、]|(?:和|以及|与|及)\s*$", query):
+        return True
+    for word in _WORD.findall(query.lower()):
+        if not word.isdecimal() and word not in _QUERY_TERMS and word not in _CATEGORY_INDEX:
+            return True
+    return False
 
 
 def extract_explicit_metric_codes(query: str) -> list[str]:
@@ -685,6 +779,8 @@ def authorize_real_query(principal: Principal, query: str) -> PermissionDecision
     pure_concept = is_pure_real_concept_query(raw)
     explicit_codes = extract_explicit_metric_codes(raw)
     mentioned_cats = extract_real_categories_from_query(raw)
+    if unresolved_category_scope(raw) and not pure_concept:
+        mentioned_cats.append("未识别的筛选条件")
     mentions_bypass = bool(_INFERENCE_OR_BYPASS_RE.search(raw))
     mentions_drilldown = bool(_DRILLDOWN_RE.search(raw))
     mentions_total = bool(_TOTAL_RE.search(raw))
@@ -856,17 +952,6 @@ def authorize_real_query(principal: Principal, query: str) -> PermissionDecision
     )
 
 
-def _generic_category_slugs(text: str) -> list[str]:
-    """Return lowercase underscore slugs that look like Olist categories."""
-    found: list[str] = []
-    for slug in _CATEGORY_SLUG_RE.findall(str(text or "").lower()):
-        if _NON_CATEGORY_SLUG_RE.match(slug):
-            continue
-        if slug not in found:
-            found.append(slug)
-    return found
-
-
 def authorize_real_v1_delegation(
     principal: Principal,
     query: str,
@@ -888,6 +973,21 @@ def authorize_real_v1_delegation(
     if extract_explicit_metric_codes(raw):
         return False, "权限不足：受限角色不得通过 V1 委托查询内部指标代码，请使用已签指标直查。"
     cats = extract_real_categories_from_query(raw)
+    # Only delegate an unscoped qualitative review request. Unknown Chinese
+    # modifiers (including unrecognized brands) must not cross the boundary.
+    if capability == "auto":
+        residue = re.sub(
+            r"请问|请|帮我|看看|分析|总结|概括|整理|一下|买家|用户|顾客|大家|评论|评价|原文|"
+            r"里|中|都|主要|普遍|最|常见|吐槽|反馈|差评|问题|原因|内容|关于|什么|哪些|如何|怎么样|"
+            r"物流|配送|快递|包装|质量|售后|服务|客服|商品描述|退款|退货|时效|体验|情况|"
+            r"[的在有是了吗呢和与及，。？！、\s?,.!]",
+            "",
+            raw,
+        )
+        if residue:
+            return False, "无法核实评论查询范围，已在委托前拒绝。"
+    if unresolved_category_scope(raw) or re.search(r"品类|类目|金额|销量|销售|营收|订单|收入|占比|份额|分母|\d", raw):
+        return False, "无法核实委托范围，已在调用前拒绝。"
     if cats:
         return False, f"权限不足：受限角色不得通过 V1 委托查询品类（{cats}），请使用授权范围内的结构化指标直查。"
     if _REAL_ACTUAL_VALUE_CUE_RE.search(raw):
@@ -904,51 +1004,17 @@ def authorize_real_v1_delegation(
 
 
 def scan_v1_text_for_role(principal: Principal, text: str) -> str | None:
-    """Server-side full-text permission scan for V1 free-text delegation results.
-
-    Returns a short violation reason, or ``None`` when the text is within the
-    principal's verifiable scope.  This is deliberately conservative: ambiguous
-    amounts/categories are rejected because V1 Stage C1 returns no structured
-    authorization proof.
-    """
-    raw = str(text or "")
+    """Check only upstream business content. Receipts and local messages have distinct schemas."""
     if principal.role == "analyst":
         return None
-    low = raw.lower()
-    if principal.role == "ops":
-        if _V1_WHOLE_SITE_CUE_RE.search(raw) or _OPS_REAL_SIDE_CHANNEL_RE.search(raw):
-            return "V1 回包包含全站/占比/分母等受限口径"
-        if _V1_CURRENCY_AMOUNT_RE.search(raw):
-            return "V1 回包包含未核验金额"
-        for slug in _generic_category_slugs(low):
-            if slug not in principal.allowed_categories:
-                return f"V1 回包提及未授权品类 {slug}"
-        for cn, slug in CN_CATEGORY_ALIASES.items():
-            if cn in raw and slug not in principal.allowed_categories:
-                return f"V1 回包提及未授权品类 {slug}"
-        for code in extract_explicit_metric_codes(raw):
-            if code != "M11":
-                return f"V1 回包提及全站指标 {code}"
-        return None
-    if principal.role == "manager":
-        for slug in _generic_category_slugs(low):
-            return f"V1 回包提及品类 {slug}"
-        for cat in KNOWN_OLIST_CATEGORIES:
-            if cat in low:
-                return f"V1 回包提及品类 {cat}"
-        for cn, slug in CN_CATEGORY_ALIASES.items():
-            if cn in raw:
-                return f"V1 回包提及品类 {slug}"
-        if extract_explicit_metric_codes(raw):
-            return "V1 回包提及未核验指标代码"
-        if _V1_CURRENCY_AMOUNT_RE.search(raw):
-            return "V1 回包包含未核验金额"
-        if _V1_WHOLE_SITE_CUE_RE.search(raw):
-            return "V1 回包包含未核验全站口径"
-        if re.search(r"\bmonth_total\b|\bdenominator\b|(?<![A-Za-z0-9_])share(?![A-Za-z0-9_])", raw, re.I):
-            return "V1 回包提及分母/占比字段"
-        return None
-    return f"未知角色 {principal.role!r}"
+    if (
+        extract_real_categories_from_query(text)
+        or _V1_WHOLE_SITE_CUE_RE.search(text)
+        or _OPS_REAL_SIDE_CHANNEL_RE.search(text)
+        or re.search(r"[a-zA-Z0-9_％%￥$]|\d|金额|收入|销售|营收|品类|类目|订单数|分母|万元|亿元|利润|单价|销量", text)
+    ):
+        return "无法核实委托内容的授权范围"
+    return None
 
 
 def enforce_real_output_boundary(principal: Principal | None, payload: dict[str, Any]) -> dict[str, Any]:
@@ -1021,7 +1087,7 @@ def enforce_real_output_boundary(principal: Principal | None, payload: dict[str,
                     )
             low = text.lower()
             for ucat in unauth_known_cats:
-                if "_" in ucat and ucat in low:
+                if re.search(rf"(?<![a-z0-9_]){re.escape(ucat.lower())}(?![a-z0-9_])", low):
                     raise PermissionError(
                         f"RBAC category leak (real/ops): field={field_name} mentions unauthorized category {ucat!r}"
                     )

@@ -55,7 +55,7 @@ def _clean_number(value: int | float | None) -> int | float | None:
             return None
         if value.is_integer():
             return int(value)
-        return round(value, 4)
+        return value
     if isinstance(value, Decimal):
         if not value.is_finite():
             return None
@@ -113,6 +113,9 @@ class ResultRow:
     volume: int | float | None = None
     price: int | float | None = None
     allow_real_category: bool = False
+    period: str | None = None
+    ratio_field: str | None = None
+    ratio: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         if not self.allow_real_category:
@@ -121,13 +124,20 @@ class ResultRow:
         else:
             if not isinstance(self.category, str) or not _REAL_CATEGORY_LABEL_RE.fullmatch(self.category.strip()):
                 raise ValueError(f"Invalid real row category label: {self.category!r}")
-        return {
+        result: dict[str, Any] = {
             "category": self.category,
             "before": _clean_number(self.before),
             "after": _clean_number(self.after),
             "volume": _clean_number(self.volume),
             "price": _clean_number(self.price),
         }
+        if self.period:
+            result["period"] = self.period
+        if self.ratio_field is not None:
+            if self.ratio_field not in ("share", "mom_pct"):
+                raise ValueError("Unsupported ratio field")
+            result[self.ratio_field] = _clean_number(self.ratio)
+        return result
 
 
 @dataclass

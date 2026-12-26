@@ -25,8 +25,10 @@ from services.answer_v2.auth import Principal
 from services.answer_v2.nlu_llm import BoundedNluLlmClient, NluLlmSlotResult
 from services.answer_v2.permissions import (
     ALL_METRICS,
+    CN_CATEGORY_ALIASES,
     extract_explicit_metric_codes,
     extract_real_categories_from_query,
+    unresolved_category_scope,
 )
 from services.answer_v2.session_store import SessionContext
 
@@ -52,7 +54,7 @@ _RELATIVE_TIME_RE = re.compile(
     re.I,
 )
 _UNSUPPORTED_DIMENSION_RE = re.compile(
-    r"按(?:省份|州|城市|地区|客户|用户|SKU|商品|卖家|商户|店铺|渠道|设备|品类)拆分|"
+    r"(?:按(?:照)?|各|每个)\s*(?:省份?|州|城市|地区|区域|客户|用户|SKU|商品|卖家|商户|店铺|渠道|设备|品类)|"
     r"分(?:省份|州|城市|地区|客户|用户|SKU|商品|卖家|商户|店铺|渠道|设备|品类)|"
     r"(?:省份|州|城市|地区|客户|用户|SKU|商品|卖家|商户|店铺|渠道|设备|品类)"
     r"(?:维度|明细|分布|拆分)",
@@ -60,8 +62,11 @@ _UNSUPPORTED_DIMENSION_RE = re.compile(
 )
 
 _METRIC_KEYWORD_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"品类销售贡献|品类占比|品类贡献|分品类|按品类|品类销售额|类目销售额|各品类", re.I), "M11"),
-    (re.compile(r"环比|mom", re.I), "M10"),
+    (
+        re.compile(r"品类月贡献份额|品类销售贡献|品类占比|品类贡献|分品类|按品类|品类销售额|类目销售额|各品类", re.I),
+        "M11",
+    ),
+    (re.compile(r"(?:(?:商品)?销售额|商品收入|营收)?环比|(?<![a-z])mom(?![a-z])", re.I), "M10"),
     (re.compile(r"投诉主题", re.I), "M19"),
     (re.compile(r"支付类型|支付方式.{0,4}份额|支付方式占比", re.I), "M18"),
     (re.compile(r"差评记录占比|评论差评率", re.I), "M17"),
@@ -78,8 +83,8 @@ _METRIC_KEYWORD_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"支付金额合计|总支付金额|支付总额", re.I), "M05"),
     (re.compile(r"客单价|\bAOV\b|平均订单价值", re.I), "M04"),
     (re.compile(r"商品件数|销售件数|已交付件数|总件数", re.I), "M03"),
-    (re.compile(r"有效订单数|订单数|订单量|总单量", re.I), "M02"),
-    (re.compile(r"商品收入|商品销售额|销售额|成交额|\bGMV\b|总营收|营收", re.I), "M01"),
+    (re.compile(r"已交付有效订单数|有效订单数|订单数|订单量|总单量", re.I), "M02"),
+    (re.compile(r"已交付有效明细商品收入|商品收入|商品销售额|销售额|成交额|\bGMV\b|总营收|营收", re.I), "M01"),
 )
 
 _CONCEPT_CUE_RE = re.compile(
@@ -145,22 +150,70 @@ def _extract_date_window(query: str) -> tuple[str | None, str | None, str | None
     return None, None, None, False
 
 
-def _split_metric_codes_by_negation(query: str) -> tuple[list[str], list[str]]:
-    """Split explicit M01-M20 codes into positive and negated mentions.
-
-    Handles corrections such as ``不要M01，只看2018年7月 M02`` so the parser
-    selects M02 instead of silently answering M01.
-    """
-    raw = str(query or "")
+def _metric_mentions(query: str) -> tuple[list[str], list[str]]:
+    """Combine code and name spans. A compound like 销售额环比 consumes its nested 销售额."""
+    spans = [(m.start(), m.end(), m.group().upper()) for m in _METRIC_CODE_RE.finditer(query)]
+    for rx, code in _METRIC_KEYWORD_RULES:
+        spans.extend((m.start(), m.end(), code) for m in rx.finditer(query))
     positive: list[str] = []
-    negated: list[str] = []
-    for m in _METRIC_CODE_RE.finditer(raw):
-        code = m.group(1).upper()
-        prefix = raw[max(0, m.start() - 20) : m.start()]
-        target = negated if _NEGATED_METRIC_LOOKBEHIND_RE.search(prefix) else positive
+    negative: list[str] = []
+    end = 0
+    previous = None
+    for start, stop, code in sorted(spans, key=lambda x: (x[0], -x[1])):
+        if start < end:
+            continue
+        prefix = query[end:start]
+        negated = bool(_NEGATED_METRIC_LOOKBEHIND_RE.search(prefix))
+        if previous in negative and not prefix.strip():
+            negated = True
+        target = negative if negated else positive
         if code not in target:
             target.append(code)
-    return positive, negated
+        previous = code
+        end = stop
+    return positive, negative
+
+
+def _invalid_period(raw: str, start: str | None, end: str | None) -> bool:
+    if _ISO_DATE_RANGE_RE.search(raw):
+        try:
+            return not start or not end or _dt.date.fromisoformat(start) >= _dt.date.fromisoformat(end)
+        except ValueError:
+            return True
+    if re.search(r"20\d\d[-/.]\d{1,2}[-/.]\d", raw):
+        return True
+    pair = _YM_PAIR_RE.search(raw)
+    if pair:
+        y, m, y2, m2 = pair.groups()
+        if (int(y), int(m)) > (int(y2 or y), int(m2)):
+            return True
+    remaining = (raw[: pair.start()] + raw[pair.end() :]) if pair else _SINGLE_YM_RE.sub("", raw, count=1)
+    if len(_SINGLE_YM_RE.findall(raw)) > 1 and not pair:
+        return True
+    if not start and re.search(r"20\d\d", raw):
+        return True
+    remaining = _YEAR_ONLY_RE.sub("", remaining, count=1) if not pair and not _SINGLE_YM_RE.search(raw) else remaining
+    if re.search(r"(?<![a-zA-Z_0-9])\d+", remaining):
+        return True
+    return bool(re.search(r"\d+\s*月|20\d\d[-/.]\d+|\d+\s*[日号]|季度|同比|按天|按日|按周", remaining))
+
+
+def _unresolved_sales_filter(raw: str) -> bool:
+    """A bare metric requests all rows. Unparsed filter words cannot do so."""
+    for alias in sorted(CN_CATEGORY_ALIASES, key=len, reverse=True):
+        raw = raw.replace(alias, "")
+    for rx, _ in _METRIC_KEYWORD_RULES:
+        raw = rx.sub("", raw)
+    residue = re.sub(r"[a-zA-Z0-9_]+|[^\w]", "", raw)
+    residue = re.sub(
+        r"不要|不看|不查|只看|只要|已交付|有效明细|实际|定义|口径|计算|公式|解释|请问|帮我|查一下|查一查|查询|统计|看看|看一下|展示|列出|显示|一下|分别|每个|所有|全部|授权|"
+        r"商品收入|商品销售额|销售额|成交额|营收|销售贡献|贡献份额|贡献率|贡献|占比|份额|金额|明细|分布|拆分|"
+        r"品类|类目|全站|全店|汇总|合计|总额|多少|如何|情况|按月|月度|逐月|每月|"
+        r"[请查问看各按分全的和与及为是多少呢吗年月到至有]",
+        "",
+        residue,
+    )
+    return bool(residue)
 
 
 @dataclass
@@ -197,31 +250,26 @@ def parse_real_turn(
 ) -> RealParsedTurn:
     """Parse real-mode query with L1/L2 deterministic rules + bounded glm-5.4 NLU fallback."""
     raw = str(query or "").strip()
-    all_explicit_codes = extract_explicit_metric_codes(raw)
-    positive_codes, negated_codes = _split_metric_codes_by_negation(raw)
-    explicit_codes = positive_codes if positive_codes else ([] if negated_codes else all_explicit_codes)
+    explicit_codes = extract_explicit_metric_codes(raw)
+    positive_codes, negated_codes = _metric_mentions(raw)
     mentioned_cats = extract_real_categories_from_query(raw)
     start, end, group_hint, explicit_date = _extract_date_window(raw)
+    if re.search(r"逐月|按月|每月|各月", raw):
+        group_hint = "month"
 
     asks_concept = bool(_CONCEPT_CUE_RE.search(raw))
     asks_actual = bool(_ACTUAL_VALUE_CUE_RE.search(raw))
     wants_public = bool(_PUBLIC_EXTERNAL_CUE_RE.search(raw) or _EXTERNAL_WEB_CUE_RE.search(raw))
 
-    # 1. Explicit metric code or deterministic keyword match
-    metric_code: str | None = explicit_codes[0] if explicit_codes else None
-    if metric_code is None:
-        for rx, code in _METRIC_KEYWORD_RULES:
-            if rx.search(raw):
-                metric_code = code
-                break
-
-    # If user explicitly named an Olist category and asked for sales/amount, map to M11!
+    # Sales by category is M11 only when no different code was requested.
     if (
-        mentioned_cats
-        and (metric_code is None or (not explicit_codes and metric_code == "M01"))
-        and not (asks_concept and not asks_actual)
+        "M01" in positive_codes
+        and "M01" not in explicit_codes
+        and (mentioned_cats or "M11" in positive_codes)
+        and not re.search(r"全站|全店|整体|(?:和|以及|与)\s*(?:商品)?销售额", raw)
     ):
-        metric_code = "M11"
+        positive_codes = list(dict.fromkeys("M11" if code == "M01" else code for code in positive_codes))
+    metric_code = next(iter(positive_codes or negated_codes), None)
 
     # 2. Pure concept definition (e.g. "M04 客单价的定义和计算口径是什么？" / "什么是复购率？")
     # Strict isolation: ONLY if asks_concept is True and asks_actual is False!
@@ -296,14 +344,14 @@ def parse_real_turn(
                 negated_metrics=tuple(negated_codes),
             )
 
-        if len(explicit_codes) > 1:
+        if len(positive_codes) > 1 or set(positive_codes).intersection(negated_codes):
             return RealParsedTurn(
                 raw_query=raw,
                 intent="clarify",
                 metric_code=code,
                 asks_company_actual_value=True,
                 asks_concept_definition=asks_concept,
-                gaps=[f"一次仅支持查询一个已签指标；本次识别到 {', '.join(explicit_codes)}，未静默丢弃任何一项。"],
+                gaps=[f"一次仅支持查询一个已签指标；本次识别到 {', '.join(positive_codes)}，未静默丢弃任何一项。"],
                 needed=["请拆分问句，一次查询一个指标。"],
                 reasoning=f"{reasoning}:multi_metric_clarify",
                 used_nlu_llm=attempted,
@@ -368,8 +416,10 @@ def parse_real_turn(
                 negated_metrics=tuple(negated_codes),
             )
 
-        dim = _UNSUPPORTED_DIMENSION_RE.search(raw)
-        if dim and not (code == "M11" and "品类" in dim.group(0)):
+        dim = next(
+            (m for m in _UNSUPPORTED_DIMENSION_RE.finditer(raw) if not (code == "M11" and "品类" in m.group())), None
+        )
+        if dim:
             return RealParsedTurn(
                 raw_query=raw,
                 intent="clarify",
@@ -387,6 +437,26 @@ def parse_real_turn(
                 negated_metrics=tuple(negated_codes),
             )
 
+        if (
+            (group_hint == "month" and code in ("M15", "M16"))
+            or (cats and re.search(r"不要|不看|排除|除去|除外|去掉", raw) and not negated_codes)
+            or _invalid_period(raw, start, end)
+            or unresolved_category_scope(raw)
+            or (code in ("M01", "M11") and _unresolved_sales_filter(raw))
+        ):
+            return RealParsedTurn(
+                raw_query=raw,
+                intent="clarify",
+                metric_code=code,
+                categories=cats,
+                gaps=["时间、品类或筛选条件无法完整核实，未执行查询。"],
+                needed=["请明确连续的年月范围、已签指标和品类标识。"],
+                reasoning="unresolved_scope",
+                nlu_attempted=attempted,
+                nlu_llm_result=llm_res,
+                used_nlu_llm=attempted,
+                nlu_error_code=nlu_error_code,
+            )
         s, e = start, end
         if not s or not e:
             if session.period_mode and ".." in session.period_mode:
@@ -485,11 +555,20 @@ def parse_real_turn(
                     v1_intent_meta=v1_meta,
                 )
             if llm_res.intent_type == "warehouse_metric" and llm_res.metric_code in ALL_METRICS:
-                if llm_res.categories:
-                    mentioned_cats = tuple(llm_res.categories)
-                if llm_res.start and llm_res.end:
-                    start, end = llm_res.start, llm_res.end
-                    explicit_date = True
+                # NLU may identify a metric, but cannot replace a parsed filter,
+                # drop part of a multi-select, or invent a different time window.
+                if (llm_res.categories and set(llm_res.categories) != set(mentioned_cats)) or (
+                    (llm_res.start or llm_res.end) and (llm_res.start, llm_res.end) != (start, end)
+                ):
+                    return RealParsedTurn(
+                        raw_query=raw,
+                        intent="clarify",
+                        gaps=["模型识别的品类或时间与原始条件不一致，未执行查询。"],
+                        reasoning="L3_scope_mismatch",
+                        used_nlu_llm=True,
+                        nlu_llm_result=llm_res,
+                        nlu_attempted=True,
+                    )
                 return _metric_turn_or_clarify(
                     llm_res.metric_code,
                     reasoning="L3_glm_nlu:warehouse_metric",
