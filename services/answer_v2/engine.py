@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """CommerceAgent Answer Engine V2 — Dual-mode (Real Doris/RAGFlow/glm-5.4 & Offline Synthetic).
 
 Mode 1 (`runtime_mode="real"`):
@@ -17,18 +16,21 @@ Mode 1 (`runtime_mode="real"`):
 Mode 2 (`runtime_mode="offline_synthetic"`):
 - Preserves 100% of R4 offline synthetic behavior for offline regression compatibility.
 """
+
 from __future__ import annotations
 
+import math
 import os
 import re
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from services.answer_v2.auth import Principal, principal_from_role_header
 from services.answer_v2.models import (
+    VALID_SCENARIOS,
     EvidenceItem,
     ResultRow,
     TerminalResponse,
-    VALID_SCENARIOS,
     make_denied_response,
     make_error_response,
 )
@@ -39,8 +41,10 @@ from services.answer_v2.permissions import (
     authorize_query,
     authorize_real_metric_access,
     authorize_real_query,
+    authorize_real_v1_delegation,
     enforce_output_boundary,
     enforce_real_output_boundary,
+    scan_v1_text_for_role,
     validate_role,
 )
 from services.answer_v2.providers.doris_provider import (
@@ -176,18 +180,26 @@ def _build_manager_hypotheses(total: CategoryCalc, *, is_missing: bool) -> list[
 
     if vol is not None:
         if vol < 0:
-            hyps.append(f"整体量贡献为负（{_fmt_signed(vol)} 元），可能源于全站流量回落、下单转化率下降或部分货盘缺货（待验证）。")
+            hyps.append(
+                f"整体量贡献为负（{_fmt_signed(vol)} 元），可能源于全站流量回落、下单转化率下降或部分货盘缺货（待验证）。"
+            )
         elif vol > 0:
-            hyps.append(f"整体量贡献为正（{_fmt_signed(vol)} 元），可能源于大促拉新、曝光放量或转化率提升带动成交件数增长（待验证）。")
+            hyps.append(
+                f"整体量贡献为正（{_fmt_signed(vol)} 元），可能源于大促拉新、曝光放量或转化率提升带动成交件数增长（待验证）。"
+            )
         else:
             hyps.append("整体净量贡献为 0 元，可能反映了内部不同货盘销量一增一减的结构抵消（待授权明细层核验）。")
 
     if is_missing or prc is None:
         hyps.append("因6月部分单价数据缺失，整体价格贡献与完整总额方向尚待补齐单价后复算确认（待验证）。")
     elif prc < 0:
-        hyps.append(f"整体价贡献为负（{_fmt_signed(prc)} 元），可能源于6月促销折扣让利扩大或低客单商品销售占比上升（待验证）。")
+        hyps.append(
+            f"整体价贡献为负（{_fmt_signed(prc)} 元），可能源于6月促销折扣让利扩大或低客单商品销售占比上升（待验证）。"
+        )
     elif prc > 0:
-        hyps.append(f"整体价贡献为正（{_fmt_signed(prc)} 元），可能源于商品提价、折扣收窄或高客单结构占比提升（待验证）。")
+        hyps.append(
+            f"整体价贡献为正（{_fmt_signed(prc)} 元），可能源于商品提价、折扣收窄或高客单结构占比提升（待验证）。"
+        )
     else:
         hyps.append("整体净价贡献为 0 元，需核查不同价格带折扣与商品结构是否相互抵消（待验证）。")
 
@@ -252,10 +264,10 @@ class AnswerV2Engine:
 
         # Decision D4a: HARD REJECT SyntheticPublicCorpus when runtime_mode == "real"!
         eff_public_source = (
-            public_source
-            if public_source is not None
-            else os.environ.get("COMMERCE_V2_PUBLIC_SOURCE", "disabled")
-        ).strip().lower()
+            (public_source if public_source is not None else os.environ.get("COMMERCE_V2_PUBLIC_SOURCE", "disabled"))
+            .strip()
+            .lower()
+        )
         if self.runtime_mode == "real":
             if isinstance(public_corpus, SyntheticPublicCorpus) or public_corpus is not None:
                 raise ValueError(
@@ -352,7 +364,9 @@ class AnswerV2Engine:
             auth_desc = "全站指标 M01-M10/M12-M20（无品类明细）"
         else:
             auth_desc = "全量指标 M01-M20"
-        return f"主体={principal.subject_id} | 角色={principal.role}({principal.auth_mode}) | 口径={auth_desc} | {extra}"
+        return (
+            f"主体={principal.subject_id} | 角色={principal.role}({principal.auth_mode}) | 口径={auth_desc} | {extra}"
+        )
 
     def _execute_real(
         self,
@@ -394,14 +408,18 @@ class AnswerV2Engine:
             return self._safe_return_real(
                 principal,
                 400,
-                make_error_response("参数错误：query 必须为非空字符串。", scope=self._real_scope(principal, "参数校验失败")),
+                make_error_response(
+                    "参数错误：query 必须为非空字符串。", scope=self._real_scope(principal, "参数校验失败")
+                ),
                 audit,
             )
         if not isinstance(thread_id, str) or not thread_id.strip():
             return self._safe_return_real(
                 principal,
                 400,
-                make_error_response("参数错误：thread_id 必须为非空字符串。", scope=self._real_scope(principal, "参数校验失败")),
+                make_error_response(
+                    "参数错误：thread_id 必须为非空字符串。", scope=self._real_scope(principal, "参数校验失败")
+                ),
                 audit,
             )
 
@@ -432,14 +450,39 @@ class AnswerV2Engine:
 
         # Step 5: Real hybrid NLU (L1/L2 rules -> bounded glm-5.4 fallback only on low confidence)
         parsed = parse_real_turn(clean_query, principal, session, nlu_llm=self.nlu_llm)
-        audit["llm_nlu_called"] = parsed.used_nlu_llm
+        audit["llm_nlu_called"] = parsed.nlu_attempted
+        audit["llm_nlu_attempted"] = parsed.nlu_attempted
         if parsed.nlu_llm_result is not None:
             audit["llm_nlu_model"] = parsed.nlu_llm_result.model
             audit["llm_nlu_latency_ms"] = parsed.nlu_llm_result.latency_ms
             audit["llm_nlu_intent"] = parsed.nlu_llm_result.intent_type
+            audit["llm_nlu_result_ok"] = bool(parsed.nlu_llm_result.ok)
+            audit["llm_nlu_error_code"] = parsed.nlu_error_code
+        elif parsed.nlu_error_code:
+            audit["llm_nlu_error_code"] = parsed.nlu_error_code
+
+        # Restricted roles never reach an external LLM on an unrecognized request.
+        # If deterministic parsing could not establish any positive metric scope,
+        # refuse before session data is used or any provider is called.
+        if (
+            principal.role in ("ops", "manager")
+            and parsed.intent == "clarify"
+            and parsed.metric_code is None
+            and not parsed.gaps
+        ):
+            return self._safe_return_real(
+                principal,
+                200,
+                make_denied_response(
+                    "无法在调用外部模型或委托前确认受限角色的查询范围，已按 fail-closed 拒绝。",
+                    scope=self._real_scope(principal, "低置信度受限意图拦截（0 调模型 / 0 查询 / 0 委托）"),
+                    advice=["请明确已签指标代码、时间窗及授权品类后重试。"],
+                ),
+                audit,
+            )
 
         # Step 6: Code-layer defense-in-depth RBAC re-check AFTER NLU (blocks LLM prompt injection!)
-        if parsed.metric_code and parsed.intent in ("warehouse_metric", "hybrid"):
+        if parsed.metric_code and not (parsed.intent == "knowledge_concept" and not parsed.asks_company_actual_value):
             ok_m, m_reason = authorize_real_metric_access(principal, parsed.metric_code, parsed.categories)
             if not ok_m:
                 resp = make_denied_response(
@@ -448,6 +491,25 @@ class AnswerV2Engine:
                     advice=["请限定在当前角色授权指标与品类范围内查询。"],
                 )
                 return self._safe_return_real(principal, 200, resp, audit)
+            # ops must name an authorized category before any M11 query; never widen
+            # an unspecified category request to the whole allowlist.
+            if principal.role == "ops" and parsed.metric_code == "M11" and not parsed.categories:
+                resp_dict = TerminalResponse(
+                    status="clarify",
+                    answer=(
+                        "请明确要查询的授权品类（M11 仅支持逐品类查询）。"
+                        f"当前可选品类：{sorted(principal.allowed_categories)}。"
+                    ),
+                    scope=self._real_scope(principal, "M11 品类未指定（0 查库）"),
+                    gaps=["M11 查询缺少明确品类，未自动扩大到全部授权品类。"],
+                    hypotheses=[],
+                    needed=["请指定一个授权品类，例如：2018年7月 M11 housewares。"],
+                    advice=["多品类查询请逐项列出品类，系统会逐项下推。"],
+                    follow_up="请问要查询哪个授权品类的 M11 销售额？",
+                    evidence=[],
+                    rows=[],
+                ).to_dict()
+                return self._safe_return_real(principal, 200, resp_dict, audit)
 
         # Step 7: Execute authorized branch
         if parsed.intent in ("warehouse_metric", "hybrid"):
@@ -482,13 +544,17 @@ class AnswerV2Engine:
         resp_dict = TerminalResponse(
             status="clarify",
             answer=(
-                "为保证查询口径准确，请补充您想查询的具体指标（如 M01 商品销售额、M02 有效订单数、M11 品类销售额）"
-                "或电商概念定义，以及时间范围（当前 Olist 数仓覆盖 2016-09 至 2018-08）。"
+                "；".join(parsed.gaps)
+                if parsed.gaps
+                else (
+                    "为保证查询口径准确，请补充您想查询的具体指标（如 M01 商品销售额、M02 有效订单数、M11 品类销售额）"
+                    "或电商概念定义，以及时间范围（当前 Olist 数仓覆盖 2016-09 至 2018-08）。"
+                )
             ),
             scope=self._real_scope(principal, f"路由=澄清 ({parsed.reasoning})"),
-            gaps=["缺少明确的已认证指标或概念主题。"],
+            gaps=parsed.gaps or ["缺少明确的已认证指标或概念主题。"],
             hypotheses=[],
-            needed=["请明确指标名称/代码（M01–M20）或知识口径主题与时间范围。"],
+            needed=parsed.needed or ["请明确指标名称/代码（M01–M20）或知识口径主题与时间范围。"],
             advice=["例如：查询 2018年7月 M01 商品销售额，或询问「什么是 M04 客单价口径」。"],
             follow_up="请问您想查询哪项指标及哪个时间段？",
             evidence=[],
@@ -525,6 +591,26 @@ class AnswerV2Engine:
             )
 
         if not wres.ok:
+            if code == "M19":
+                return TerminalResponse(
+                    status="error",
+                    answer=(
+                        "M19 投诉主题份额在当前迁移工作区缺少已签绑定产物"
+                        "（m19_query:ready_missing），V2 按诚实缺口阻断，不补造数据、不改签约链。"
+                    ),
+                    scope=self._real_scope(principal, f"真实 Doris M19 既有绑定缺口 ({wres.refused_code})"),
+                    gaps=[
+                        "M19 依赖的 ready_0b5eedc0ffee.json / journal.jsonl 未迁入当前工作区，"
+                        "既有 V1 测试同样受 ready_missing 影响；本次仅做 V2 诚实缺口处理。",
+                        *list(wres.null_gaps),
+                    ],
+                    hypotheses=[],
+                    needed=["恢复经签核的 M19 绑定产物后另行验证；V2 不补造、不绕过。"],
+                    advice=["M19 单列为既有环境缺口，不作为本次 V2 新增能力签署。"],
+                    follow_up=None,
+                    evidence=[],
+                    rows=[],
+                ).to_dict()
             return TerminalResponse(
                 status="error",
                 answer=f"真实 Doris 只读查询失败（已按 fail-closed 阻断，不编造数值）：{'; '.join(wres.null_gaps)}",
@@ -552,10 +638,20 @@ class AnswerV2Engine:
         needed: list[str] = []
         advice: list[str] = []
 
+        if any(r.after is None for r in result_rows):
+            gaps.append("结构化 rows 中存在 NULL 值（遵循已签 null_conventions，不补零）。")
+        if code == "M11" and len(result_rows) > 10:
+            advice.append(
+                f"M11 结构化 rows 保留全部 {len(result_rows)} 个品类；正文仅列前 10 个品类，"
+                "完整明细可在工作台表格查看。"
+            )
+
         if wres.out_of_window:
             needed.append("请将查询时间窗调整至 Olist 数仓覆盖区间（2016-09 至 2018-08）")
         if not parsed.explicit_date:
-            advice.append(f"本次未指定月份，默认查询 Olist 代表完整月 [{start}, {end})；您可指定 2016-09 至 2018-08 任意月份。")
+            advice.append(
+                f"本次未指定月份，默认查询 Olist 代表完整月 [{start}, {end})；您可指定 2016-09 至 2018-08 任意月份。"
+            )
 
         # Optional hybrid KB concept supplement (NEVER replaces Doris facts!)
         kb_degraded = False
@@ -570,7 +666,9 @@ class AnswerV2Engine:
                 kb_degraded = True
                 gaps.append(kres.error_detail or "RAGFlow 口径检索暂不可用，本次仅返回已验证的数仓数值。")
 
-        status = "partial" if (wres.out_of_window or bool(wres.null_gaps) or not wres.rows or kb_degraded) else "answered"
+        status = (
+            "partial" if (wres.out_of_window or bool(wres.null_gaps) or not wres.rows or kb_degraded) else "answered"
+        )
         if not advice:
             advice.append("以上数值来自真实 Apache Doris 只读账户（commerce_dev514_ro）与已签 20 指标注册表。")
 
@@ -607,63 +705,70 @@ class AnswerV2Engine:
             )
             return rows_out, lines
 
-        # ops on M11: strictly category amount only, ZERO mention of month_total / share / denominator!
-        if principal.role == "ops" and code == "M11":
+        if code == "M11":
+            # Preserve every returned category in rows.  The answer is a readable
+            # top-10 view, while the workbench receives the complete authorized set.
             by_cat: dict[str, list[dict[str, Any]]] = {}
             for r in wres.rows:
-                cat = str(r.get("category") or "")
+                cat = str(r.get("category") or "UNKNOWN")
                 by_cat.setdefault(cat, []).append(r)
 
-            parts: list[str] = []
-            for cat, items in by_cat.items():
-                items_sorted = sorted(items, key=lambda x: str(x.get("ym") or ""))
-                if len(items_sorted) >= 2:
-                    b_val = items_sorted[0].get("amount")
-                    a_val = items_sorted[-1].get("amount")
-                    rows_out.append(
-                        ResultRow(category=cat, before=b_val, after=a_val, volume=None, price=None, allow_real_category=True)
-                    )
-                    seg = "、".join(f"{it.get('ym')} {it.get('amount')} BRL" for it in items_sorted)
-                    parts.append(f"{cat}：{seg}")
-                else:
-                    a_val = items_sorted[0].get("amount")
-                    rows_out.append(
-                        ResultRow(category=cat, before=None, after=a_val, volume=None, price=None, allow_real_category=True)
-                    )
-                    parts.append(f"{cat}（{items_sorted[0].get('ym')}）：{a_val} BRL")
-            lines.append(
-                f"【真实 Doris 结论】授权品类已交付商品销售额（BRL，窗口 [{start}, {end})）：{'；'.join(parts)}。"
-            )
-            return rows_out, lines
+            def _amount_key(r: dict[str, Any]) -> float:
+                try:
+                    value = float(r.get("amount"))
+                except (TypeError, ValueError):
+                    return float("-inf")
+                return value
 
-        # analyst on M11 (full category breakdown permitted)
-        if code == "M11":
-            # Sort by latest month amount descending, cap top 10 rows for readability
+            for cat, items in by_cat.items():
+                items_sorted = sorted(items, key=lambda x: (str(x.get("ym") or ""), _amount_key(x)))
+                before_val = items_sorted[0].get("amount") if len(items_sorted) > 1 else None
+                after_val = items_sorted[-1].get("amount")
+                rows_out.append(
+                    ResultRow(
+                        category=cat,
+                        before=before_val,
+                        after=after_val,
+                        volume=None,
+                        price=None,
+                        allow_real_category=True,
+                    )
+                )
+
             sorted_rows = sorted(
                 wres.rows,
-                key=lambda x: (str(x.get("ym") or ""), float(x.get("amount") or 0.0)),
+                key=lambda r: (str(r.get("ym") or ""), _amount_key(r)),
                 reverse=True,
             )
-            top = sorted_rows[:10]
-            parts = []
-            for r in top:
+            parts: list[str] = []
+            for r in sorted_rows[:10]:
                 cat = str(r.get("category") or "UNKNOWN")
                 amt = r.get("amount")
-                shr = r.get("share")
-                rows_out.append(
-                    ResultRow(category=cat, before=None, after=amt, volume=None, price=None, allow_real_category=True)
-                )
-                shr_str = f"{float(shr) * 100:.2f}%" if isinstance(shr, (int, float)) else "NULL"
-                parts.append(f"{r.get('ym')} {cat}: {amt} BRL（占比 {shr_str}）")
-            mt = top[0].get("month_total") if top else None
+                if principal.role == "ops":
+                    # Strictly category absolute amount only; never mention share or
+                    # month_total for ops.
+                    parts.append(f"{r.get('ym')} {cat}: {amt} BRL")
+                else:
+                    shr = r.get("share")
+                    try:
+                        shr_num = float(shr)
+                    except (TypeError, ValueError):
+                        shr_num = math.nan
+                    shr_str = f"{shr_num * 100:.2f}%" if math.isfinite(shr_num) else "NULL"
+                    parts.append(f"{r.get('ym')} {cat}: {amt} BRL（占比 {shr_str}）")
+
+            total_note = ""
+            if principal.role != "ops":
+                mt = next((r.get("month_total") for r in wres.rows if r.get("month_total") is not None), None)
+                if mt is not None:
+                    total_note = f"，参考月度全品类总额 {mt} BRL"
             lines.append(
-                f"【真实 Doris 结论】M11 品类销售贡献（窗口 [{start}, {end})，共 {len(wres.rows)} 行"
-                + (f"，参考月度全品类总额 {mt} BRL" if mt is not None else "")
-                + f"）：{'；'.join(parts[:6])}。"
+                f"【真实 Doris 结论】M11 品类销售贡献（窗口 [{start}, {end})，"
+                f"结构化 rows 保留 {len(rows_out)} 个品类 / {len(wres.rows)} 行{total_note}）："
+                f"{'；'.join(parts)}。"
             )
             return rows_out, lines
 
-        # Whole-site metrics M01-M10 / M12-M20 (manager & analyst)
         def _extract_val(r: dict[str, Any]) -> Any:
             if code == "M10":
                 return r.get("amount")
@@ -671,10 +776,54 @@ class AnswerV2Engine:
                 return r.get("ratio") if "ratio" in r else r.get("coverage")
             return r.get("value")
 
+        def _dimension_label(r: dict[str, Any]) -> str:
+            for key, prefix in (
+                ("payment_type", "payment_type"),
+                ("theme", "theme"),
+                ("month_key", "month"),
+                ("ym", "month"),
+                ("month_start", "month"),
+            ):
+                value = r.get(key)
+                if value not in (None, ""):
+                    return f"{prefix}:{value}"
+            return "TOTAL"
+
+        # M18/M19 (and other multi-row metric outputs) must retain every dimension
+        # label instead of collapsing the first/last row into one TOTAL row.
+        if code in ("M18", "M19") or len(wres.rows) > 1:
+            seg_parts: list[str] = []
+            for r in wres.rows:
+                cat = _dimension_label(r)
+                val = _extract_val(r)
+                rows_out.append(
+                    ResultRow(
+                        category=cat,
+                        before=None,
+                        after=val,
+                        volume=None,
+                        price=None,
+                        allow_real_category=True,
+                    )
+                )
+                seg_parts.append(f"{cat}={'NULL' if val is None else val}")
+            lines.append(
+                f"【真实 Doris 结论】{code} {wres.metric_name}（窗口 [{start}, {end})，"
+                f"单位 {wres.unit}，共 {len(wres.rows)} 行）：{'；'.join(seg_parts)}。"
+            )
+            return rows_out, lines
+
         if len(wres.rows) == 1:
             val = _extract_val(wres.rows[0])
             rows_out.append(
-                ResultRow(category="TOTAL", before=None, after=val, volume=None, price=None, allow_real_category=True)
+                ResultRow(
+                    category=_dimension_label(wres.rows[0]) if code in ("M10", "M18", "M19") else "TOTAL",
+                    before=None,
+                    after=val,
+                    volume=None,
+                    price=None,
+                    allow_real_category=True,
+                )
             )
             val_str = "NULL（不补零）" if val is None else f"{val} {wres.unit}"
             extra_m10 = ""
@@ -683,21 +832,6 @@ class AnswerV2Engine:
                 extra_m10 = f"，环比 mom_pct={'NULL（不可比）' if mom is None else f'{mom:.4f}'}"
             lines.append(
                 f"【真实 Doris 结论】{code} {wres.metric_name}（窗口 [{start}, {end})，粒度 {wres.grain}）：{val_str}{extra_m10}。"
-            )
-        else:
-            first_v = _extract_val(wres.rows[0])
-            last_v = _extract_val(wres.rows[-1])
-            rows_out.append(
-                ResultRow(category="TOTAL", before=first_v, after=last_v, volume=None, price=None, allow_real_category=True)
-            )
-            seg_parts = []
-            for r in wres.rows[:8]:
-                lbl = r.get("ym") or r.get("month_start") or r.get("payment_type") or r.get("theme") or "row"
-                v = _extract_val(r)
-                seg_parts.append(f"{lbl}={('NULL' if v is None else v)}")
-            lines.append(
-                f"【真实 Doris 结论】{code} {wres.metric_name}（窗口 [{start}, {end})，单位 {wres.unit}，共 {len(wres.rows)} 行）："
-                f"{'；'.join(seg_parts)}。"
             )
         return rows_out, lines
 
@@ -755,7 +889,9 @@ class AnswerV2Engine:
             gaps=[],
             hypotheses=[],
             needed=[],
-            advice=["以上为已发布知识库（kb514）中的口径/概念定义；如需具体时期业务数值，请指定时间窗查询 Doris 指标。"],
+            advice=[
+                "以上为已发布知识库（kb514）中的口径/概念定义；如需具体时期业务数值，请指定时间窗查询 Doris 指标。"
+            ],
             follow_up="是否需要基于上述口径进一步查询授权范围内的真实 Doris 指标数值？",
             evidence=list(kres.evidence[:5]),
             rows=[],
@@ -809,7 +945,9 @@ class AnswerV2Engine:
                     "（COMMERCE_V2_PUBLIC_SOURCE=disabled），未加载虚构行业报告，也未向外网发送任何查询。"
                 ),
                 scope=self._real_scope(principal, "外部公开源=disabled（严禁合成语料）"),
-                gaps=["当前环境未开启外部公开资料检索（COMMERCE_V2_PUBLIC_SOURCE=disabled），仅提供内部数仓与已认证知识库内容。"],
+                gaps=[
+                    "当前环境未开启外部公开资料检索（COMMERCE_V2_PUBLIC_SOURCE=disabled），仅提供内部数仓与已认证知识库内容。"
+                ],
                 hypotheses=[],
                 needed=["如需引入外部公开参考，须由运维显式开启受控外部源（v1_web_research）并确认脱敏策略。"],
                 advice=["您可直接查询真实 Doris 已签指标或 RAGFlow（kb514）知识库口径。"],
@@ -818,8 +956,38 @@ class AnswerV2Engine:
                 rows=[],
             ).to_dict()
 
+        # Restricted roles must pass a deterministic pre-delegation gate.  This runs
+        # before sanitize/audit/delegate and therefore guarantees ZERO V1 calls on denial.
+        allowed, reason = authorize_real_v1_delegation(principal, parsed.raw_query, capability="research")
+        if not allowed:
+            return TerminalResponse(
+                status="denied",
+                answer=reason,
+                scope=self._real_scope(principal, "V1 委托前权限拦截（0 委托 / 0 外发）"),
+                gaps=[],
+                hypotheses=[],
+                needed=[],
+                advice=["请改用当前角色可校验的授权数据口径，或由 analyst 发起该委托。"],
+                follow_up=None,
+                evidence=[],
+                rows=[],
+            ).to_dict()
+
         # Explicit v1_web_research path: sanitize query BEFORE outbound delegation!
         safe_q = sanitize_public_query(parsed.raw_query, principal)
+        if not safe_q:
+            return TerminalResponse(
+                status="denied",
+                answer="外部研究问题在脱敏后为空，已拒绝委托（0 外发）。",
+                scope=self._real_scope(principal, "V1 委托前脱敏拦截（0 委托 / 0 外发）"),
+                gaps=["原始问题仅包含内部数值或受限品类，脱敏后无可外发内容。"],
+                hypotheses=[],
+                needed=[],
+                advice=["请改问不含企业内部数值的公开行业概念。"],
+                follow_up=None,
+                evidence=[],
+                rows=[],
+            ).to_dict()
         audit["v1_delegated"] = True
         v1_res = (
             self.v1_backend.delegate_async(
@@ -836,7 +1004,12 @@ class AnswerV2Engine:
                 capability="research",
             )
         )
-        return self._map_real_v1_result(principal, v1_res, extra_note="外部公开参考（已脱敏，非本企业实测数据）")
+        return self._map_real_v1_result(
+            principal,
+            v1_res,
+            extra_note="外部公开参考（已脱敏，非本企业实测数据）",
+            audit=audit,
+        )
 
     def _handle_real_v1_delegate(
         self,
@@ -861,7 +1034,35 @@ class AnswerV2Engine:
                 rows=[],
             ).to_dict()
 
+        allowed, reason = authorize_real_v1_delegation(principal, parsed.raw_query, capability="auto")
+        if not allowed:
+            return TerminalResponse(
+                status="denied",
+                answer=reason,
+                scope=self._real_scope(principal, "V1 委托前权限拦截（0 委托 / 0 外发）"),
+                gaps=[],
+                hypotheses=[],
+                needed=[],
+                advice=["请改用当前角色可校验的授权数据口径，或由 analyst 发起该专项委托。"],
+                follow_up=None,
+                evidence=[],
+                rows=[],
+            ).to_dict()
+
         safe_q = sanitize_public_query(parsed.raw_query, principal)
+        if not safe_q:
+            return TerminalResponse(
+                status="denied",
+                answer="专项问题在脱敏后为空，已拒绝委托（0 委托 / 0 外发）。",
+                scope=self._real_scope(principal, "V1 委托前脱敏拦截（0 委托 / 0 外发）"),
+                gaps=["原始问题仅包含内部数值或受限品类，脱敏后无可委托内容。"],
+                hypotheses=[],
+                needed=[],
+                advice=["请改问不含企业内部数值的专项问题。"],
+                follow_up=None,
+                evidence=[],
+                rows=[],
+            ).to_dict()
         audit["v1_delegated"] = True
         v1_res = (
             self.v1_backend.delegate_async(
@@ -881,8 +1082,10 @@ class AnswerV2Engine:
             "v1_ref": v1_res.v1_ref,
             "v1_route": v1_res.v1_route,
             "v1_state": v1_res.v1_state,
+            "guard_status": v1_res.guard_status,
+            "answer_truncated": v1_res.answer_truncated,
         }
-        return self._map_real_v1_result(principal, v1_res)
+        return self._map_real_v1_result(principal, v1_res, audit=audit)
 
     def _map_real_v1_result(
         self,
@@ -890,13 +1093,14 @@ class AnswerV2Engine:
         v1_res: V1DelegateResult,
         *,
         extra_note: str | None = None,
+        audit: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        if not v1_res.ok:
+        if not v1_res.processing_completed or not v1_res.ok:
             return TerminalResponse(
                 status="error",
-                answer=f"真实 V1 委托执行失败（{v1_res.error_code or 'V1_ERROR'}）：{v1_res.v1_answer}",
+                answer=f"真实 V1 委托传输或处理失败（{v1_res.error_code or 'V1_TRANSPORT_ERROR'}）：{v1_res.v1_answer}",
                 scope=self._real_scope(principal, f"真实 V1 委托失败 ({v1_res.mapped_unified_endpoint})"),
-                gaps=[f"V1 委托错误码：{v1_res.error_code or 'V1_ERROR'}"],
+                gaps=[f"V1 委托错误码：{v1_res.error_code or 'V1_TRANSPORT_ERROR'}"],
                 hypotheses=[],
                 needed=["请检查 127.0.0.1:8774 服务状态或稍后重试。"],
                 advice=[],
@@ -905,11 +1109,74 @@ class AnswerV2Engine:
                 rows=[],
             ).to_dict()
 
+        if not v1_res.business_ok:
+            return TerminalResponse(
+                status="error",
+                answer=f"真实 V1 委托未返回可核实的业务成功状态（{v1_res.error_code or 'V1_BUSINESS_FAILED'}），已按 fail-closed 阻断。",
+                scope=self._real_scope(
+                    principal,
+                    f"真实 V1 委托业务状态未通过 ({v1_res.mapped_unified_endpoint} | "
+                    f"state={v1_res.v1_state or '-'} | guard={v1_res.guard_status or '-'})",
+                ),
+                gaps=[
+                    "V1 回包缺少明确成功状态、guard 为失败、答案为空或状态无法核实；未将传输成功包装为业务成功。",
+                    f"V1 状态码：{v1_res.error_code or 'V1_BUSINESS_FAILED'}",
+                ],
+                hypotheses=[],
+                needed=["请检查 V1 委托链路状态后重试，或改用当前角色已签指标直查。"],
+                advice=[],
+                follow_up=None,
+                evidence=[],
+                rows=[],
+            ).to_dict()
+
+        answer_text = str(v1_res.v1_answer or "").strip()
+        if not answer_text:
+            return TerminalResponse(
+                status="error",
+                answer="真实 V1 委托返回空答案，已按 fail-closed 阻断（未补造内容）。",
+                scope=self._real_scope(principal, f"真实 V1 委托空答案 ({v1_res.mapped_unified_endpoint})"),
+                gaps=["V1 委托业务状态虽已完成，但答案为空。"],
+                hypotheses=[],
+                needed=["请检查 V1 委托链路后重试。"],
+                advice=[],
+                follow_up=None,
+                evidence=[],
+                rows=[],
+            ).to_dict()
+
+        def _scan_surfaces(surfaces: list[tuple[str, str]]) -> str | None:
+            for field_name, text in surfaces:
+                if not text:
+                    continue
+                violation = scan_v1_text_for_role(principal, text)
+                if violation:
+                    if audit is not None:
+                        audit["v1_output_blocked"] = "V1_OUTPUT_PERMISSION_SCAN"
+                        audit["v1_output_blocked_field"] = field_name
+                    return violation
+            return None
+
+        def _response_has_v1_violation(response: dict[str, Any]) -> bool:
+            surfaces: list[tuple[str, str]] = [
+                (field, str(response.get(field) or "")) for field in ("answer", "follow_up")
+            ]
+            surfaces.append(("scope.endpoint", str(v1_res.mapped_unified_endpoint or "")))
+            for list_key in ("gaps", "hypotheses", "needed", "advice"):
+                surfaces.extend(
+                    (f"{list_key}[{idx}]", str(item)) for idx, item in enumerate(response.get(list_key) or [])
+                )
+            for idx, item in enumerate(response.get("evidence") or []):
+                for field in ("id", "source", "detail", "published_at", "retrieved_at"):
+                    surfaces.append((f"evidence[{idx}].{field}", str(item.get(field) or "")))
+            return _scan_surfaces(surfaces) is not None
+
         if v1_res.v1_state == "unsupported_boundary" or v1_res.guard_status == "refused_boundary":
             guidance = v1_res.boundary_guidance or {}
             reason = str(guidance.get("reason") or v1_res.v1_answer or "请求超出边界支持范围。")
             alts = guidance.get("alternatives") if isinstance(guidance.get("alternatives"), list) else []
-            return TerminalResponse(
+            evidence_items = v1_res.to_evidence_items()
+            response = TerminalResponse(
                 status="fallback",
                 answer=f"【真实 V1 边界拦截】{reason}",
                 scope=self._real_scope(principal, f"真实 V1 委托 ({v1_res.mapped_unified_endpoint}) | boundary_guard"),
@@ -918,40 +1185,78 @@ class AnswerV2Engine:
                 needed=[],
                 advice=[str(a) for a in alts] or ["请调整至已认证的指标或知识口径范围。"],
                 follow_up=None,
-                evidence=v1_res.to_evidence_items(),
+                evidence=evidence_items,
                 rows=[],
             ).to_dict()
+            if _response_has_v1_violation(response):
+                return make_denied_response(
+                    "真实 V1 委托回包未通过当前角色服务端权限校验，已阻断答案与证据。",
+                    scope=self._real_scope(principal, "V1 回包权限扫描拦截（答案/证据已清空）"),
+                    advice=["请缩小至当前角色可核实的授权口径，或由 analyst 发起该委托。"],
+                )
+            return response
 
         if v1_res.v1_state == "awaiting_clarification":
-            return TerminalResponse(
+            evidence_items = v1_res.to_evidence_items()
+            response = TerminalResponse(
                 status="clarify",
-                answer=v1_res.v1_answer or "请补充澄清信息。",
+                answer=answer_text or "请补充澄清信息。",
                 scope=self._real_scope(principal, f"真实 V1 委托 ({v1_res.mapped_unified_endpoint}) | clarify"),
                 gaps=[],
                 hypotheses=[],
                 needed=["请根据提示补充缺失参数。"],
                 advice=[],
-                follow_up=v1_res.v1_answer or None,
-                evidence=[],
+                follow_up=answer_text or None,
+                evidence=evidence_items,
                 rows=[],
             ).to_dict()
+            if _response_has_v1_violation(response):
+                return make_denied_response(
+                    "真实 V1 澄清回包未通过当前角色服务端权限校验，已阻断答案与证据。",
+                    scope=self._real_scope(principal, "V1 澄清回包权限扫描拦截（答案/证据已清空）"),
+                    advice=["请缩小至当前角色可核实的授权口径，或由 analyst 发起该委托。"],
+                )
+            return response
 
+        evidence_items = v1_res.to_evidence_items()
         note_prefix = f"【{extra_note}】" if extra_note else "【真实 V1 委托结果】"
-        return TerminalResponse(
-            status="answered",
-            answer=f"{note_prefix}{v1_res.v1_answer}",
+        response = TerminalResponse(
+            status="partial" if (v1_res.answer_truncated or v1_res.guard_status == "partial_failure") else "answered",
+            answer=f"{note_prefix}{answer_text}",
             scope=self._real_scope(
                 principal,
-                f"真实 V1 委托 ({v1_res.mapped_unified_endpoint} | route={v1_res.v1_route})",
+                f"真实 V1 委托 ({v1_res.mapped_unified_endpoint})",
             ),
-            gaps=[],
+            gaps=[
+                *(
+                    ["V1 异步回包仅保留 400 字摘要，完整答案未核实；本次按 partial 展示，不标记完整成功。"]
+                    if v1_res.answer_truncated
+                    else []
+                ),
+                *(
+                    ["V1 guard=partial_failure：部分子能力或证据未完整交付，本次按 partial 展示。"]
+                    if v1_res.guard_status == "partial_failure"
+                    else []
+                ),
+                *([f"V1 回包附带的非致命状态码：{v1_res.error_code}"] if v1_res.error_code else []),
+            ],
             hypotheses=[],
             needed=[],
-            advice=["该结果由真实 V1 统一服务委托生成并已通过 V2 输出边界核验。"],
+            advice=[
+                "该结果由真实 V1 统一服务委托生成，并已通过 V2 服务端权限扫描；"
+                "partial 表示仍有截断或子能力缺口，不表示完整成功。"
+            ],
             follow_up=None,
-            evidence=v1_res.to_evidence_items(),
+            evidence=evidence_items,
             rows=[],
         ).to_dict()
+        if _response_has_v1_violation(response):
+            return make_denied_response(
+                "真实 V1 委托回包未通过当前角色服务端权限校验，已阻断答案与证据。",
+                scope=self._real_scope(principal, "V1 回包权限扫描拦截（答案/证据已清空）"),
+                advice=["请缩小至当前角色可核实的授权口径，或由 analyst 发起该委托。"],
+            )
+        return response
 
     # ==========================================================================
     # OFFLINE SYNTHETIC MODE (R4 Regression Compatibility)
@@ -1012,14 +1317,27 @@ class AnswerV2Engine:
             return self._safe_return(None, 403, resp, audit)
 
         if not isinstance(query, str) or not query.strip():
-            return self._safe_return(role, 400, make_error_response("参数错误：query 必须为非空字符串。", scope=f"角色={role} | 参数校验失败"), audit)
+            return self._safe_return(
+                role,
+                400,
+                make_error_response("参数错误：query 必须为非空字符串。", scope=f"角色={role} | 参数校验失败"),
+                audit,
+            )
         if not isinstance(thread_id, str) or not thread_id.strip():
-            return self._safe_return(role, 400, make_error_response("参数错误：thread_id 必须为非空字符串。", scope=f"角色={role} | 参数校验失败"), audit)
+            return self._safe_return(
+                role,
+                400,
+                make_error_response("参数错误：thread_id 必须为非空字符串。", scope=f"角色={role} | 参数校验失败"),
+                audit,
+            )
         if scenario not in VALID_SCENARIOS:
             return self._safe_return(
                 role,
                 400,
-                make_error_response(f"参数错误：scenario 必须为 complete 或 missing，收到 {scenario!r}。", scope=f"角色={role} | 参数校验失败"),
+                make_error_response(
+                    f"参数错误：scenario 必须为 complete 或 missing，收到 {scenario!r}。",
+                    scope=f"角色={role} | 参数校验失败",
+                ),
                 audit,
             )
 
@@ -1094,9 +1412,7 @@ class AnswerV2Engine:
             return self._safe_return(role, 200, resp_dict, audit)
 
         if parsed.intent == "knowledge":
-            resp_dict = self._handle_knowledge(
-                role, scenario, clean_tid, perm, parsed, audit, v1_delegate=delegate_fn
-            )
+            resp_dict = self._handle_knowledge(role, scenario, clean_tid, perm, parsed, audit, v1_delegate=delegate_fn)
             self._update_session(session, parsed, clear_pending=True)
             return self._safe_return(role, 200, resp_dict, audit)
 
@@ -1151,7 +1467,9 @@ class AnswerV2Engine:
     def _handle_out_of_window(self, role: str, scenario: str, parsed: ParsedTurn) -> dict[str, Any]:
         missing_str = "、".join(parsed.out_of_window_months)
         req_months = parsed.requested_months or parsed.out_of_window_months
-        req_period_str = "→".join(req_months) if len(req_months) >= 2 else (req_months[0] if req_months else missing_str)
+        req_period_str = (
+            "→".join(req_months) if len(req_months) >= 2 else (req_months[0] if req_months else missing_str)
+        )
         corr_tag = "显式更正，" if parsed.explicit_correction else ""
         return TerminalResponse(
             status="partial",
@@ -1166,7 +1484,9 @@ class AnswerV2Engine:
                 parsed,
                 extra=f"期间={req_period_str}（{corr_tag}含超出合成仓窗口月份 {missing_str}）",
             ),
-            gaps=[f"合成数仓缺少 {missing_str} 数据（仅覆盖 2026-05 与 2026-06），无法完成 {req_period_str} 口径计算。"],
+            gaps=[
+                f"合成数仓缺少 {missing_str} 数据（仅覆盖 2026-05 与 2026-06），无法完成 {req_period_str} 口径计算。"
+            ],
             hypotheses=[],
             needed=[f"{missing_str} 的销售量价原始记录"],
             advice=["可改查已收录窗口内的 2026年5月、2026年6月或 2026年5月→6月 对比。"],
@@ -1196,8 +1516,7 @@ class AnswerV2Engine:
             answer = (
                 f"【已委托 V1（离线模拟）】您询问的「{topics_str}」属于本企业内部事实/财务或经营指标，"
                 "超出 V2 首版合成数仓与知识库覆盖范围，当前缺少可核实依据（不编造、不外发）。"
-                "已通过隔离适配层委托至 V1 离线模拟基线处理。"
-                + (f" V1 离线回执：{v1_answer}" if v1_answer else "")
+                "已通过隔离适配层委托至 V1 离线模拟基线处理。" + (f" V1 离线回执：{v1_answer}" if v1_answer else "")
             )
             scope = (
                 f"角色={role}（本机合成测试身份） | 场景={scenario} | "
@@ -1211,17 +1530,15 @@ class AnswerV2Engine:
                 f"经核实的企业内部资料来源（对应「{topics_str}」，如财务报表、HR/工商台账或内部经营系统）。",
                 "如需真实历史数仓或企业知识检索，请在获授权的正式环境使用 V1 服务。",
             ]
-            ev_detail = f"离线模拟委托回执（route={v1_route}，未调用真实 Doris/RAGFlow/LLM，不编造企业事实）：{v1_answer[:240]}"
+            ev_detail = (
+                f"离线模拟委托回执（route={v1_route}，未调用真实 Doris/RAGFlow/LLM，不编造企业事实）：{v1_answer[:240]}"
+            )
         else:
             answer = (
                 "【已委托 V1（离线模拟）】该问题不在 V2 首版能力覆盖范围内，"
-                "已通过隔离适配层委托至 V1 离线模拟基线处理。"
-                + (f" V1 离线回执：{v1_answer}" if v1_answer else "")
+                "已通过隔离适配层委托至 V1 离线模拟基线处理。" + (f" V1 离线回执：{v1_answer}" if v1_answer else "")
             )
-            scope = (
-                f"角色={role}（本机合成测试身份） | 场景={scenario} | "
-                "路由=V1 离线模拟委托（未连接真实数仓/模型）"
-            )
+            scope = f"角色={role}（本机合成测试身份） | 场景={scenario} | 路由=V1 离线模拟委托（未连接真实数仓/模型）"
             gaps = ["当前运行在离线隔离模式，V1 委托结果由离线模拟基线生成，未查询真实 Doris/RAGFlow 或外部模型。"]
             needed = ["如需真实历史数仓或 RAGFlow 检索，请在获授权的正式环境使用 V1 服务。"]
             ev_detail = f"离线模拟委托回执（route={v1_route}，未调用真实 Doris/RAGFlow/LLM）：{v1_answer[:240]}"
@@ -1353,7 +1670,9 @@ class AnswerV2Engine:
                 "已将范围外子问题通过隔离适配层委托至 V1 离线模拟基线处理（不编造、不外发）；以上仅回答有依据的通用知识/公开资料部分。"
                 + (f" V1 离线回执：{v1_answer}" if v1_answer else "")
             )
-            gaps.append(f"「{oos_str}」不在合成数仓与 V2 首版支持范围内，已委托 V1 离线模拟处理并仅返回有依据的知识/公开资料部分。")
+            gaps.append(
+                f"「{oos_str}」不在合成数仓与 V2 首版支持范围内，已委托 V1 离线模拟处理并仅返回有依据的知识/公开资料部分。"
+            )
             needed.append(f"针对「{oos_str}」的对应业务系统数据源或获授权正式环境的 V1 专项能力。")
 
         if not advice:
@@ -1445,7 +1764,9 @@ class AnswerV2Engine:
                     )
 
             if parsed.intent in ("why_drop", "price_volume", "hybrid"):
-                facts.append("【归因边界】价量拆解属于会计恒等式（量贡献 + 价贡献 = 销售额变动），仅反映账面变动构成，不能直接等同于业务原因。")
+                facts.append(
+                    "【归因边界】价量拆解属于会计恒等式（量贡献 + 价贡献 = 销售额变动），仅反映账面变动构成，不能直接等同于业务原因。"
+                )
                 gaps.append("汇总视图不包含品类明细，且缺少流量、转化率、促销折扣、SKU价格带与退货等业务归因字段。")
                 hypotheses.extend(_build_manager_hypotheses(total, is_missing=is_missing))
                 needed.extend(
@@ -1558,14 +1879,18 @@ class AnswerV2Engine:
 
         if target_cats == ["H"]:
             if period == "single_05":
-                facts.append(f"【结论/事实】{h.category_name}(H) 2026年5月销售额为 {h.before} 元（{h.before_qty}件×{h.before_price}元）。")
+                facts.append(
+                    f"【结论/事实】{h.category_name}(H) 2026年5月销售额为 {h.before} 元（{h.before_qty}件×{h.before_price}元）。"
+                )
             elif period == "single_06":
                 if h.after is None:
                     facts.append(
                         f"【结论/事实】{h.category_name}(H) 2026年6月已知销量 {h.after_qty} 件但单价未知，6月销售额暂无法计算（不补零、不沿用5月 {h.before_price} 元单价）。"
                     )
                 else:
-                    facts.append(f"【结论/事实】{h.category_name}(H) 2026年6月销售额为 {h.after} 元（{h.after_qty}件×{h.after_price}元）。")
+                    facts.append(
+                        f"【结论/事实】{h.category_name}(H) 2026年6月销售额为 {h.after} 元（{h.after_qty}件×{h.after_price}元）。"
+                    )
             else:
                 if h.after is None:
                     facts.append(
@@ -1579,7 +1904,9 @@ class AnswerV2Engine:
                     )
         elif target_cats == ["D"]:
             if period == "single_05":
-                facts.append(f"【结论/事实】{d.category_name}(D) 2026年5月销售额为 {d.before} 元（{d.before_qty}件×{d.before_price}元）。")
+                facts.append(
+                    f"【结论/事实】{d.category_name}(D) 2026年5月销售额为 {d.before} 元（{d.before_qty}件×{d.before_price}元）。"
+                )
             elif period == "single_06":
                 if d.after is None:
                     facts.append(
@@ -1587,7 +1914,9 @@ class AnswerV2Engine:
                         f"故 6月销售额暂无法计算（不补零、不沿用5月 {d.before_price} 元单价）。"
                     )
                 else:
-                    facts.append(f"【结论/事实】{d.category_name}(D) 2026年6月销售额为 {d.after} 元（{d.after_qty}件×{d.after_price}元）。")
+                    facts.append(
+                        f"【结论/事实】{d.category_name}(D) 2026年6月销售额为 {d.after} 元（{d.after_qty}件×{d.after_price}元）。"
+                    )
             else:
                 if d.after is None:
                     facts.append(
@@ -1613,9 +1942,13 @@ class AnswerV2Engine:
                     miss_parts = []
                     for c in (h, d):
                         if c.after is not None:
-                            known_parts.append(f"{c.category_name}({c.category}) {c.after} 元（{c.after_qty}×{c.after_price}）")
+                            known_parts.append(
+                                f"{c.category_name}({c.category}) {c.after} 元（{c.after_qty}×{c.after_price}）"
+                            )
                         else:
-                            miss_parts.append(f"{c.category_name}({c.category}) 源记录 {c.evidence_ids[1]} 单价未知（仅知销量 {c.after_qty} 件）")
+                            miss_parts.append(
+                                f"{c.category_name}({c.category}) 源记录 {c.evidence_ids[1]} 单价未知（仅知销量 {c.after_qty} 件）"
+                            )
                     facts.append(
                         f"【结论/事实】2026年6月已核实部分：{'、'.join(known_parts) if known_parts else '无'}；"
                         f"缺失部分：{'、'.join(miss_parts)}。"
@@ -1662,12 +1995,18 @@ class AnswerV2Engine:
         if is_missing:
             for mc in missing_calcs:
                 gaps.extend(list(mc.missing_reasons))
-                needed.append(f"补齐 {mc.evidence_ids[1]}（2026年6月{mc.category_name}品类）实际成交单价与结算明细后重算完整总额与价贡献")
+                needed.append(
+                    f"补齐 {mc.evidence_ids[1]}（2026年6月{mc.category_name}品类）实际成交单价与结算明细后重算完整总额与价贡献"
+                )
             gaps.append("受缺失单价影响，对应品类6月销售额、全品类完整总额与总价格贡献均留空（null）。")
 
         if parsed.intent in ("why_drop", "price_volume", "hybrid"):
-            facts.append("【归因边界】价量拆解属于会计恒等式（量贡献 + 价贡献 = 销售额变动），仅说明账面结构，不能直接等同于业务原因。")
-            gaps.append("合成仓仅含品类级月度销量与单价，缺少流量/转化漏斗、促销折扣率、SKU价格带结构、库存缺货及退货原因数据。")
+            facts.append(
+                "【归因边界】价量拆解属于会计恒等式（量贡献 + 价贡献 = 销售额变动），仅说明账面结构，不能直接等同于业务原因。"
+            )
+            gaps.append(
+                "合成仓仅含品类级月度销量与单价，缺少流量/转化漏斗、促销折扣率、SKU价格带结构、库存缺货及退货原因数据。"
+            )
             if "H" in target_cats or target_cats == ["TOTAL"]:
                 hypotheses.extend(_build_category_hypotheses(h, is_missing=(h.after is None))[:1])
             if "D" in target_cats or target_cats == ["TOTAL"]:
@@ -1775,8 +2114,12 @@ class AnswerV2Engine:
                 "以上仅发布已核实且在当前角色权限范围内的销售数据。"
                 + (f" V1 离线回执：{v1_answer}" if v1_answer else "")
             )
-            gaps.append(f"「{oos_str}」不在合成数仓与 V2 首版支持范围内，已委托 V1 离线模拟处理并仅返回可核实的销售部分。")
-            gaps.append("当前运行在离线隔离模式，范围外子问题的 V1 委托结果由本地离线模拟基线生成，未查询真实业务系统。")
+            gaps.append(
+                f"「{oos_str}」不在合成数仓与 V2 首版支持范围内，已委托 V1 离线模拟处理并仅返回可核实的销售部分。"
+            )
+            gaps.append(
+                "当前运行在离线隔离模式，范围外子问题的 V1 委托结果由本地离线模拟基线生成，未查询真实业务系统。"
+            )
             needed.append(f"针对「{oos_str}」的对应业务系统数据源或获授权正式环境的 V1 专项能力。")
 
         if parsed.missing_enterprise_topics:

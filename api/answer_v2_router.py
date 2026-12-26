@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Outer FastAPI router exposing the Answer V2 collaboration API.
 
 Security invariants:
@@ -9,9 +8,11 @@ Security invariants:
    and `hmac_token` (`Authorization: Bearer v2.<payload>.<sig>`).
 3. Exposes non-sensitive `GET /api/v2/runtime/info` for the frontend top bar (zero secrets).
 """
+
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Isolated SQLite WAL session context store keyed by (subject_id, role, scenario, thread_id).
 
 Guarantees:
@@ -8,6 +7,7 @@ Guarantees:
 - Backward-compatible `get(role, scenario, thread_id)` defaults `subject_id` to `demo:<role>`
   for R4 offline synthetic regression tests.
 """
+
 from __future__ import annotations
 
 import json

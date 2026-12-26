@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Stage C1 Independent Shadow Server for CommerceAgent Answer V2 (`127.0.0.1:8776`).
 
 Architecture Decisions enforced here (see V2_MERGE_ARCHITECTURE_PROPOSAL.md):
@@ -27,9 +26,12 @@ Stage C2 Cutover Note (Future — requires separate user approval):
   using `InProcessV1Delegate(app.state.runtime)`, preserving `static/unified/` and
   `/unified` (or switchable flag) for one-click rollback.
 """
+
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 import socket
 import sys
@@ -67,6 +69,7 @@ from services.answer_v2.providers.v1_delegate import (  # noqa: E402
     V1DelegateBackend,
 )
 from services.answer_v2.session_store import SessionContextStore  # noqa: E402
+from services.commerce_bundle_runtime import validate_lineage_marker  # noqa: E402
 
 DEFAULT_SHADOW_HOST = "127.0.0.1"
 DEFAULT_SHADOW_PORT = 8776
@@ -97,6 +100,38 @@ def assert_port_free(host: str, port: int) -> None:
             raise RuntimeError(f"PORT_CONFLICT: {host}:{port} already in use ({exc})") from exc
 
 
+def _load_validated_lineage(*, required: bool) -> dict[str, Any]:
+    """Load the signed V1 lineage binding without modifying any runtime file."""
+    if not required:
+        return {"ok": False, "status": "not_checked", "detail": "lineage validation not requested"}
+    policy_path = Path(
+        os.environ.get(
+            "COMMERCE_DEFAULT_BUNDLE_POLICY",
+            str(REPO / "output" / "unified" / "_runtime" / "default_bundle_policy_v1.runtime.json"),
+        )
+    )
+    try:
+        policy_config = json.loads(policy_path.read_text(encoding="utf-8"))
+        marker = validate_lineage_marker(
+            REPO / "output" / "unified" / "conversations",
+            policy_config=policy_config,
+            require=True,
+        )
+        marker_path = REPO / "output" / "unified" / "_runtime" / "default_bundle_cutover_lineage_v2.json"
+        marker_sha = hashlib.sha256(marker_path.read_bytes()).hexdigest() if marker_path.is_file() else None
+        return {
+            "ok": True,
+            "status": "validated",
+            "policy_path": str(policy_path),
+            "marker_sha256": marker_sha,
+            "conversation_ids": len((marker or {}).get("conversation_ids") or []),
+        }
+    except Exception as exc:  # noqa: BLE001 — fail-closed, no secret output
+        raise RuntimeError(
+            f"V2 shadow lineage validation failed: {type(exc).__name__}({getattr(exc, 'code', '')})"
+        ) from exc
+
+
 def create_v2_shadow_app(
     *,
     state_dir: str | Path | None = None,
@@ -112,8 +147,11 @@ def create_v2_shadow_app(
     v1_backend: V1DelegateBackend | None = None,
     auth_provider: AuthProvider | None = None,
     enable_nlu_llm: bool = True,
+    require_lineage: bool = False,
+    probe_dependencies: bool = False,
 ) -> FastAPI:
     """Assemble the Stage C1 independent shadow FastAPI app with real dependencies."""
+    lineage = _load_validated_lineage(required=require_lineage)
     v2_state_path = Path(state_dir).resolve() if state_dir is not None else DEFAULT_SHADOW_STATE_DIR.resolve()
     v2_state_path.mkdir(parents=True, exist_ok=True)
 
@@ -131,6 +169,18 @@ def create_v2_shadow_app(
     eff_ragflow = ragflow_adapter or RealRagflowKnowledgeAdapter()
     eff_nlu = nlu_llm if nlu_llm is not None else BoundedNluLlmClient(model=model_name, enabled=enable_nlu_llm)
     eff_v1 = v1_backend if v1_backend is not None else HttpLoopbackV1Delegate(base_url=v1_base_url)
+    doris_probe: dict[str, Any] = {"ok": False, "current_user": None, "error_code": "NOT_PROBED"}
+    if probe_dependencies:
+        probe_fn = getattr(eff_doris, "probe_readonly_identity", None)
+        doris_probe = (
+            probe_fn()
+            if callable(probe_fn)
+            else {
+                "ok": False,
+                "current_user": None,
+                "error_code": "PROBE_UNSUPPORTED",
+            }
+        )
 
     session_store = SessionContextStore(v2_state_path / "v2_sessions.sqlite")
     async_store = AsyncSubmissionStore(v2_state_path / "v2_async_submissions.sqlite")
@@ -158,10 +208,23 @@ def create_v2_shadow_app(
             "public_source": engine.public_source,
             "ops_allowed_categories": sorted(eff_ops_cats),
             "model": model_name,
-            "doris_readonly_account": "commerce_dev514_ro",
-            "kb514_ready": kb_ready,
+            "doris_readonly_account_expected": "commerce_dev514_ro",
+            "doris_remote_verified": bool(doris_probe.get("ok")),
+            "doris_current_user": doris_probe.get("current_user"),
+            "doris_remote_status": (
+                "verified"
+                if doris_probe.get("ok")
+                else ("probe_failed" if doris_probe.get("error_code") != "NOT_PROBED" else "not_probed")
+            ),
+            "doris_probe_error_code": doris_probe.get("error_code"),
+            "kb514_local_ready": kb_ready,
+            "kb514_remote_verified": False,
+            "kb514_remote_status": "not_probed",
             "kb514_version": kb_caps.get("kb_version"),
             "kb514_entry_count": kb_caps.get("entry_count"),
+            "lineage_validated": bool(lineage.get("ok")),
+            "lineage_status": lineage.get("status"),
+            "lineage_marker_sha256": lineage.get("marker_sha256"),
             "state_dir": str(v2_state_path),
         }
 
@@ -245,6 +308,8 @@ def main() -> int:
         model_name=args.model,
         auth_mode=args.auth_mode,
         v1_base_url=args.v1_base_url,
+        require_lineage=True,
+        probe_dependencies=True,
     )
 
     import uvicorn

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Layer 1: Real Apache Doris Warehouse Adapter (Decision D3).
 
 Strictly reuses the signed V1 20-metric chain (zero modification to locked/MC-07C files):
@@ -23,12 +22,14 @@ Strictly reuses the signed V1 20-metric chain (zero modification to locked/MC-07
 4. Null conventions: strictly follows `commerce_metric_registry20_v1.json` `null_conventions`;
    NEVER fills None with 0; detects out-of-Olist-window queries (`2016-09`..`2018-08`).
 """
+
 from __future__ import annotations
 
 import datetime as _dt
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 
 from services.answer_v2.auth import Principal
 from services.answer_v2.models import EvidenceItem
@@ -91,8 +92,7 @@ class WarehouseProvider(Protocol):
         self,
         principal: Principal,
         req: MetricQueryRequest,
-    ) -> WarehouseQueryResult:
-        ...
+    ) -> WarehouseQueryResult: ...
 
 
 class RealDorisWarehouseAdapter:
@@ -137,6 +137,40 @@ class RealDorisWarehouseAdapter:
 
             self._cached_ro_factory = readonly_factory()
         return self._cached_ro_factory
+
+    def probe_readonly_identity(self) -> dict[str, Any]:
+        """Read-only startup probe: return the actual Doris ``CURRENT_USER()``.
+
+        This is deliberately separate from ``is_ready``-style local checks so the
+        shadow health surface cannot present a fixed account string as a remote
+        verification.  No query data is returned or persisted.
+        """
+        conn = None
+        cur = None
+        try:
+            conn = self._get_connection_factory()()
+            cur = conn.cursor()
+            cur.execute("SELECT CURRENT_USER()")
+            row = cur.fetchone()
+            current_user = str(row[0]) if row else ""
+            return {
+                "ok": bool(current_user),
+                "current_user": current_user,
+                "error_code": None,
+            }
+        except Exception as exc:  # noqa: BLE001 — masked, no credential output
+            return {"ok": False, "current_user": None, "error_code": _mask_safe_error(exc)}
+        finally:
+            try:
+                if cur is not None:
+                    cur.close()
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                if conn is not None:
+                    conn.close()
+            except Exception:  # noqa: BLE001
+                pass
 
     def _run_bridge_plan(self, plan: dict[str, Any], factory: Callable[[], Any]) -> dict[str, Any]:
         if self._execute_plan_fn is not None:
@@ -210,6 +244,23 @@ class RealDorisWarehouseAdapter:
                 refused_code="RBAC_DENIED",
             )
 
+        if code == "M11" and principal.role == "ops" and not req_cats:
+            return WarehouseQueryResult(
+                ok=False,
+                metric_code=code,
+                metric_id="",
+                metric_name="",
+                unit="BRL (category_amount_only)",
+                grain=req.grouping or "month",
+                window={"start": req.start, "end": req.end},
+                rows=[],
+                null_gaps=[],
+                evidence=[],
+                denied=True,
+                denied_reason="权限不足：ops 查询 M11 必须明确指定授权品类，未自动扩大到全部白名单。",
+                refused_code="RBAC_DENIED",
+            )
+
         entry = self._get_entry(code)
         if entry is None:
             return WarehouseQueryResult(
@@ -280,27 +331,31 @@ class RealDorisWarehouseAdapter:
         manifest_sha = str((snap_before.get("parent") or {}).get("manifest_sha256") or "")[:12]
         reg_sha = str(snap_before.get("registry_sha256") or "")
 
-        # Special Stage 2+3 path for ops on M11: mandatory per-category pushdown + column stripping!
-        if principal.role == "ops" and code == "M11":
-            target_cats = req_cats if req_cats else sorted(principal.allowed_categories)
-            # Double-check every target category is in allowlist (defense in depth)
-            for cat in target_cats:
-                if cat not in principal.allowed_categories:
-                    return WarehouseQueryResult(
-                        ok=False,
-                        metric_code=code,
-                        metric_id=metric_id,
-                        metric_name=metric_name,
-                        unit="BRL (category_amount_only)",
-                        grain="month",
-                        window={"start": req.start, "end": req.end},
-                        rows=[],
-                        null_gaps=[],
-                        evidence=[],
-                        denied=True,
-                        denied_reason=f"权限不足：品类 {cat!r} 不在 ops 授权白名单中。",
-                        refused_code="RBAC_DENIED",
-                    )
+        # M11 category filters must be pushed down one category at a time.  This
+        # applies to ops (with column stripping) and analyst (without stripping);
+        # a missing ops category is refused instead of silently widening to all
+        # authorized categories.
+        if code == "M11" and principal.role in ("ops", "analyst") and req_cats:
+            target_cats = list(dict.fromkeys(req_cats))
+            is_ops = principal.role == "ops"
+            if is_ops:
+                for cat in target_cats:
+                    if cat not in principal.allowed_categories:
+                        return WarehouseQueryResult(
+                            ok=False,
+                            metric_code=code,
+                            metric_id=metric_id,
+                            metric_name=metric_name,
+                            unit="BRL (category_amount_only)",
+                            grain="month",
+                            window={"start": req.start, "end": req.end},
+                            rows=[],
+                            null_gaps=[],
+                            evidence=[],
+                            denied=True,
+                            denied_reason=f"权限不足：品类 {cat!r} 不在 ops 授权白名单中。",
+                            refused_code="RBAC_DENIED",
+                        )
 
             for cat in target_cats:
                 plan = {
@@ -320,7 +375,7 @@ class RealDorisWarehouseAdapter:
                         metric_code=code,
                         metric_id=metric_id,
                         metric_name=metric_name,
-                        unit="BRL (category_amount_only)",
+                        unit="BRL (category_amount_only)" if is_ops else unit,
                         grain="month",
                         window={"start": req.start, "end": req.end},
                         rows=[],
@@ -330,34 +385,39 @@ class RealDorisWarehouseAdapter:
                     )
                 raw_rows = list(env.get("rows") or [])
                 if not raw_rows:
-                    null_gaps.append(
-                        f"授权品类 {cat} 在窗口 [{req.start}, {req.end}) 内无 M11 已交付记录（空集不补零）。"
-                    )
+                    null_gaps.append(f"品类 {cat} 在窗口 [{req.start}, {req.end}) 内无 M11 已交付记录（空集不补零）。")
                 for rr in raw_rows:
                     if str(rr.get("category") or "") != cat:
                         continue
-                    stripped = self._strip_ops_m11_row(rr, cat)
-                    all_rows.append(stripped)
-                    if stripped.get("amount") is None:
-                        null_gaps.append(
-                            f"授权品类 {cat} 在 {stripped.get('ym')} 金额为 NULL（不补零）。"
-                        )
+                    row_out = self._strip_ops_m11_row(rr, cat) if is_ops else dict(rr)
+                    all_rows.append(row_out)
+                    if row_out.get("amount") is None:
+                        null_gaps.append(f"品类 {cat} 在 {row_out.get('ym')} 金额为 NULL（不补零）。")
 
-                # Build strictly side-channel-free evidence for this category
+                # Build evidence for this category.  Ops evidence is strictly
+                # side-channel-free; analyst evidence retains the signed fields.
                 cat_rows = [r for r in all_rows if r.get("category") == cat]
-                amt_summary = (
-                    ", ".join(f"{r.get('ym')}: {r.get('amount')} BRL" for r in cat_rows)
-                    if cat_rows
-                    else "无记录(空集)"
-                )
+                if is_ops:
+                    amt_summary = (
+                        ", ".join(f"{r.get('ym')}: {r.get('amount')} BRL" for r in cat_rows)
+                        if cat_rows
+                        else "无记录(空集)"
+                    )
+                    detail = (
+                        f"授权品类 {cat} 已交付商品金额（BRL，已按 ops 权限仅保留品类绝对金额）: "
+                        f"{amt_summary} (window=[{req.start},{req.end}), manifest={manifest_sha})"
+                    )
+                else:
+                    amt_summary = self._summarize_rows("M11", cat_rows, unit)
+                    detail = (
+                        f"品类 {cat} M11 已交付商品金额（BRL，analyst 保留签约 amount/share 字段）: "
+                        f"{amt_summary} (window=[{req.start},{req.end}), manifest={manifest_sha})"
+                    )
                 evidence.append(
                     EvidenceItem(
                         id=f"DW-CAT-{cat}-M11-{req.start}_{req.end}",
                         source=f"doris:commerce_dev514_ro:M11:dv={data_ver}",
-                        detail=(
-                            f"授权品类 {cat} 已交付商品金额（BRL，已按 ops 权限仅保留品类绝对金额）: "
-                            f"{amt_summary} (window=[{req.start},{req.end}), manifest={manifest_sha})"
-                        ),
+                        detail=detail,
                         retrieved_at=retrieved_at,
                     )
                 )
@@ -371,7 +431,7 @@ class RealDorisWarehouseAdapter:
                     metric_code=code,
                     metric_id=metric_id,
                     metric_name=metric_name,
-                    unit="BRL (category_amount_only)",
+                    unit="BRL (category_amount_only)" if is_ops else unit,
                     grain="month",
                     window={"start": req.start, "end": req.end},
                     rows=[],
@@ -385,13 +445,17 @@ class RealDorisWarehouseAdapter:
                 metric_code=code,
                 metric_id=metric_id,
                 metric_name=metric_name,
-                unit="BRL (category_amount_only)",
+                unit="BRL (category_amount_only)" if is_ops else unit,
                 grain="month",
                 window={"start": req.start, "end": req.end},
                 rows=all_rows,
                 null_gaps=null_gaps,
                 evidence=evidence,
-                binding_meta={"data_version": data_ver, "manifest_sha256": manifest_sha, "columns_stripped": True},
+                binding_meta={
+                    "data_version": data_ver,
+                    "manifest_sha256": manifest_sha,
+                    "columns_stripped": is_ops,
+                },
             )
 
         # ---- Standard path for manager (whole-site M01-M10/M12-M20) and analyst (all M01-M20) ----
@@ -432,9 +496,7 @@ class RealDorisWarehouseAdapter:
 
         # Inspect null_conventions faithfully (NEVER fill None with 0!)
         if not all_rows:
-            null_gaps.append(
-                f"指标 {code}（{metric_name}）在窗口 [{req.start}, {req.end}) 内返回空集（不补零）。"
-            )
+            null_gaps.append(f"指标 {code}（{metric_name}）在窗口 [{req.start}, {req.end}) 内返回空集（不补零）。")
         else:
             for rr in all_rows:
                 ym_lbl = rr.get("ym") or rr.get("month_start") or f"{req.start}~{req.end}"
@@ -453,8 +515,10 @@ class RealDorisWarehouseAdapter:
                             f"指标 {code} 在 {ym_lbl} 的值为 NULL（遵循注册表 null_conventions={entry.get('null_conventions')}，不补零）。"
                         )
 
-        scope_prefix = "DW-TOTAL" if code != "M11" else (
-            f"DW-CAT-{clean_params['category']}" if clean_params.get("category") else "DW-ALL"
+        scope_prefix = (
+            "DW-TOTAL"
+            if code != "M11"
+            else (f"DW-CAT-{clean_params['category']}" if clean_params.get("category") else "DW-ALL")
         )
         summary_str = self._summarize_rows(code, all_rows, unit)
         evidence.append(
@@ -490,13 +554,9 @@ class RealDorisWarehouseAdapter:
         parts: list[str] = []
         for r in rows[:5]:
             if code == "M11":
-                parts.append(
-                    f"{r.get('ym')} {r.get('category')}: amount={r.get('amount')}, share={r.get('share')}"
-                )
+                parts.append(f"{r.get('ym')} {r.get('category')}: amount={r.get('amount')}, share={r.get('share')}")
             elif code == "M10":
-                parts.append(
-                    f"{r.get('ym')}: amount={r.get('amount')}, mom_pct={r.get('mom_pct')}"
-                )
+                parts.append(f"{r.get('ym')}: amount={r.get('amount')}, mom_pct={r.get('mom_pct')}")
             elif code == "M18":
                 parts.append(f"{r.get('payment_type')}: value={r.get('value')}")
             elif code == "M19":

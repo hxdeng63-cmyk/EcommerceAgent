@@ -1,9 +1,9 @@
-# -*- coding: utf-8 -*-
 """Deterministic intent, slot, negation, enterprise-gap, and multi-turn parser (R4 offline synthetic mode).
 
 Preserved cleanly for offline synthetic regression test compatibility.
 Real Doris/RAGFlow/glm-5.4 parsing lives in `services/answer_v2/real_parser.py`.
 """
+
 from __future__ import annotations
 
 import re
@@ -38,7 +38,9 @@ _REL_SAME_RE = re.compile(r"这个月|当月|同月|该月")
 
 _CAT_H_RE = re.compile(r"家居|(?<![A-Za-z0-9_-])H(?![A-Za-z0-9_-])|H\s*品类|H[-_\s]?0?[56](?![A-Za-z0-9])", re.I)
 _CAT_D_RE = re.compile(r"数码|(?<![A-Za-z0-9_-])D(?![A-Za-z0-9_-])|D\s*品类|D[-_\s]?0?[56](?![A-Za-z0-9])", re.I)
-_CAT_TOTAL_RE = re.compile(r"汇总|总计|总销售额|总额|全品类|全站|全店|整体|合计|全部品类|(?<![A-Za-z0-9_-])TOTAL(?![A-Za-z0-9_-])", re.I)
+_CAT_TOTAL_RE = re.compile(
+    r"汇总|总计|总销售额|总额|全品类|全站|全店|整体|合计|全部品类|(?<![A-Za-z0-9_-])TOTAL(?![A-Za-z0-9_-])", re.I
+)
 _DRILLDOWN_RE = re.compile(
     r"品类下钻|按品类|分品类|各品类|每个品类|各个品类|品类明细|品类拆解|品类对比|哪(?:个|些)品类|"
     r"类目下钻|按类目|分类目|各类目|下钻|明细|拆到品类",
@@ -58,7 +60,9 @@ _PV_RE = re.compile(
     re.I,
 )
 _TARGET_COMPOUND_RE = re.compile(r"(?:全年|年度|今年|2026年)?(?:营收|销售|业绩|GMV)\s*(?:目标|计划|预算|KPI)", re.I)
-_CONCEPT_SALES_COMPOUND_RE = re.compile(r"(?:公共|通用|行业)?(?:电商)?(?:销售额|成交额|GMV)\s*(?:统计)?(?:口径|定义|公式|概念)", re.I)
+_CONCEPT_SALES_COMPOUND_RE = re.compile(
+    r"(?:公共|通用|行业)?(?:电商)?(?:销售额|成交额|GMV)\s*(?:统计)?(?:口径|定义|公式|概念)", re.I
+)
 
 _SALES_RE = re.compile(
     r"销售额|商品收入|销售收入|成交额|GMV|营收|卖了多少钱|收入|金额|销量|单价|件数|总额|多少钱|表现",
@@ -136,7 +140,10 @@ _ENTERPRISE_FACT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
     (
         "企业年度/预算目标",
-        re.compile(r"(?:全年|年度|今年|公司|企业|贵司|我司|2026年)[^，,。？?；;！!和与]{0,8}(?:营收目标|销售目标|业绩目标|预算|KPI)", re.I),
+        re.compile(
+            r"(?:全年|年度|今年|公司|企业|贵司|我司|2026年)[^，,。？?；;！!和与]{0,8}(?:营收目标|销售目标|业绩目标|预算|KPI)",
+            re.I,
+        ),
     ),
     (
         "企业毛利/净利/财务成本指标",
@@ -183,9 +190,7 @@ _GENERIC_VAGUE_STEM_RE = re.compile(
     re.I,
 )
 
-_CN_CONJ_SPLIT_RE = re.compile(
-    r"(以及|顺便|另外|还有|同时|并且|并(?=查|看|提供|告诉)|再(?=查|看|算)|和|与|及)"
-)
+_CN_CONJ_SPLIT_RE = re.compile(r"(以及|顺便|另外|还有|同时|并且|并(?=查|看|提供|告诉)|再(?=查|看|算)|和|与|及)")
 
 
 @dataclass
@@ -229,8 +234,14 @@ def _is_unfamiliar_enterprise_clause(clause: str) -> bool:
     if not _FACTUAL_Q_CUE_RE.search(cl):
         return False
     stem = _ORG_EXPLICIT_SUBJ_RE.sub(" ", cl)
-    stem = re.sub(r"20\d{2}\s*年|\d{1,2}\s*月|去年|今年|目前|现在|最近|请问|顺便|另外|告诉我|问下|查一下|看看|帮我", " ", stem)
-    stem = re.sub(r"是多少|有多少|有多高|为多少|怎么样|如何|是什么|是哪家|在哪个|在哪|有哪些|有几位|有没有|是否|是谁|叫什么|多少|哪|谁|几|[？?。！!；;，,\s]+", " ", stem)
+    stem = re.sub(
+        r"20\d{2}\s*年|\d{1,2}\s*月|去年|今年|目前|现在|最近|请问|顺便|另外|告诉我|问下|查一下|看看|帮我", " ", stem
+    )
+    stem = re.sub(
+        r"是多少|有多少|有多高|为多少|怎么样|如何|是什么|是哪家|在哪个|在哪|有哪些|有几位|有没有|是否|是谁|叫什么|多少|哪|谁|几|[？?。！!；;，,\s]+",
+        " ",
+        stem,
+    )
     stem = re.sub(r"\s+", "", stem)
     if len(stem) < 2:
         return False
@@ -241,7 +252,10 @@ def _is_unfamiliar_enterprise_clause(clause: str) -> bool:
 
 def extract_unsupported_enterprise_facts(query: str) -> tuple[list[str], str]:
     raw = str(query or "").strip()
-    if re.match(r"^(?:什么是|解释一下|介绍一下|科普)\s*(?:毛利率|净利率|净利润率|利润率|营业利润|现金流|复购率|留存率|转化率)", raw):
+    if re.match(
+        r"^(?:什么是|解释一下|介绍一下|科普)\s*(?:毛利率|净利率|净利润率|利润率|营业利润|现金流|复购率|留存率|转化率)",
+        raw,
+    ):
         return [], raw
 
     hits: list[str] = []
@@ -460,7 +474,9 @@ def parse_turn(query: str, role: str, session: SessionContext) -> ParsedTurn:
     elif has_prc_focus and not has_vol_focus:
         metric_focus = "price"
 
-    negation_had_sales = (positive_q != raw) and bool(re.search(r"销售额|销售|成交额|销量|单价|收入", raw)) and not wants_sales
+    negation_had_sales = (
+        (positive_q != raw) and bool(re.search(r"销售额|销售|成交额|销量|单价|收入", raw)) and not wants_sales
+    )
 
     has_internal_warehouse_cue = bool(
         _MONTH_05_RE.search(warehouse_scan_q)
@@ -631,8 +647,15 @@ def parse_turn(query: str, role: str, session: SessionContext) -> ParsedTurn:
                 category_scope = pending.get("base_category")
                 inherited_category = True
 
-    if metric is None and session.metric is not None and (
-        explicit_period is not None or explicit_cat is not None or explicit_correction or re.search(r"那|再看|继续|呢|同样", raw)
+    if (
+        metric is None
+        and session.metric is not None
+        and (
+            explicit_period is not None
+            or explicit_cat is not None
+            or explicit_correction
+            or re.search(r"那|再看|继续|呢|同样", raw)
+        )
     ):
         metric = session.metric
         inherited_metric = True

@@ -16,6 +16,7 @@ $Entry = Join-Path $Repo "api\unified_v2_shadow_app.py"
 $RuntimeRoot = Join-Path $Repo "output\unified_v2_shadow\_runtime"
 $StateDir = Join-Path $RuntimeRoot "v2_state"
 $PidFile = Join-Path $RuntimeRoot ".v2_shadow_8776.pid"
+$StartupFile = Join-Path $RuntimeRoot "v2_shadow_8776_startup.json"
 $LogFile = Join-Path $RuntimeRoot "v2_shadow_8776.log"
 
 function Fail([string]$msg) {
@@ -86,10 +87,21 @@ while ((Get-Date) -lt $deadline) {
 
 if (-not $realPid) {
     Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $StartupFile -Force -ErrorAction SilentlyContinue
     Fail "shadow 8776 healthz not ready in ${WaitSeconds}s"
 }
 
 Set-Content -Path $PidFile -Value $realPid -Encoding ASCII
+$startupRecord = [ordered]@{
+    pid = $realPid
+    launcher_pid = [int]$proc.Id
+    repo = $Repo
+    entry = $Entry
+    state_dir = $StateDir
+    port = 8776
+    started_at = (Get-Date).ToUniversalTime().ToString("o")
+}
+Set-Content -LiteralPath $StartupFile -Value ($startupRecord | ConvertTo-Json -Compress) -Encoding UTF8
 $out = [ordered]@{
     ok = $true
     url = "http://127.0.0.1:8776"
@@ -97,6 +109,7 @@ $out = [ordered]@{
     pid = $realPid
     launcher_pid = [int]$proc.Id
     pid_file = $PidFile
+    startup_file = $StartupFile
     state_dir = $StateDir
     live_8774_pid_observed = $live8774Pid
     healthz = $health

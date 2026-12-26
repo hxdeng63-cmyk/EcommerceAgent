@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Layer 3B: Real V1 Delegation Backend abstraction (`V1DelegateBackend`).
 
 Implementations:
@@ -18,6 +17,7 @@ Implementations:
 Also includes `sanitize_public_query(query, principal)` for Decision D4a when explicit
 external research is ever enabled (strips internal figures and unauthorized categories).
 """
+
 from __future__ import annotations
 
 import re
@@ -73,6 +73,11 @@ class V1DelegateResult:
     boundary_guidance: dict[str, Any] | None = None
     error_code: str | None = None
     simulated: bool = False
+    processing_completed: bool = True
+    business_ok: bool = True
+    answer_truncated: bool = False
+    core_numbers: list[dict[str, Any]] = field(default_factory=list)
+    sources: list[dict[str, Any]] = field(default_factory=list)
 
     def to_evidence_items(self) -> list[EvidenceItem]:
         now = _utc_iso_now()
@@ -87,6 +92,9 @@ class V1DelegateResult:
             )
             return items
 
+        if not self.business_ok:
+            return items
+
         prefix = f"V1-REF-{self.v1_ref[:20]}" if self.v1_ref else "V1-REF-real"
         items.append(
             EvidenceItem(
@@ -94,7 +102,8 @@ class V1DelegateResult:
                 source=f"v1_unified:{self.mapped_unified_endpoint}",
                 detail=(
                     f"真实 V1 委托回执 (route={self.v1_route or 'v1'}, state={self.v1_state or '-'}, "
-                    f"guard={self.guard_status or '-'}): {self.v1_answer[:220]}"
+                    f"guard={self.guard_status or '-'}, truncated={self.answer_truncated}): "
+                    f"{self.v1_answer[:220]}"
                 ),
                 retrieved_at=now,
             )
@@ -126,8 +135,7 @@ class V1DelegateBackend(Protocol):
         query: str,
         timeout_s: float = 120.0,
         capability: str = "auto",
-    ) -> V1DelegateResult:
-        ...
+    ) -> V1DelegateResult: ...
 
     def delegate_async(
         self,
@@ -137,8 +145,140 @@ class V1DelegateBackend(Protocol):
         query: str,
         timeout_s: float = 120.0,
         capability: str = "auto",
-    ) -> V1DelegateResult:
-        ...
+    ) -> V1DelegateResult: ...
+
+
+_V1_FAILURE_STATES = frozenset({"failed", "cancelled", "interrupted", "error"})
+_V1_FAILURE_GUARD = frozenset({"failed", "verification_failed"})
+
+
+def _as_dict(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _routed_route(routed: Any, fallback: str) -> str:
+    """Normalize V1 ``routed`` which may be a list, dict, or string."""
+    if isinstance(routed, str) and routed.strip():
+        return routed.strip()
+    if isinstance(routed, dict):
+        return str(routed.get("primary_route") or routed.get("route") or routed.get("capability") or fallback)
+    if isinstance(routed, list):
+        names: list[str] = []
+        for item in routed:
+            if isinstance(item, str) and item.strip():
+                name = item.strip()
+            elif isinstance(item, dict):
+                name = str(item.get("primary_route") or item.get("route") or item.get("subagent_type") or "").strip()
+            else:
+                name = ""
+            if name and name not in names:
+                names.append(name)
+        return ",".join(names) or fallback
+    return fallback
+
+
+def _v1_error_code(data: dict[str, Any], fallback: str) -> str:
+    error = data.get("error")
+    if isinstance(error, dict):
+        return str(error.get("code") or fallback)
+    if isinstance(error, str) and error.strip():
+        return error.strip()[:80]
+    return str(data.get("error_code") or fallback)
+
+
+def _v1_outcome(
+    data: dict[str, Any],
+    *,
+    answer: str,
+    fallback_code: str,
+    answer_limit: int,
+) -> tuple[bool, bool, bool, str | None]:
+    """Return ``(processing_completed, business_ok, answer_truncated, error_code)``.
+
+    HTTP 200 / async ``resolved`` only prove transport/processing completion.  Business
+    success additionally requires an explicit V1 success signal (``ok=true``, a
+    successful turn state, or guard ``published``), a non-empty answer, and no
+    failure guard.  Ambiguous payloads are rejected instead of shown as success.
+    """
+    guard = _as_dict(data.get("guard"))
+    guard_status = str(guard.get("status") or data.get("guard_status") or "").strip()
+    state = str(data.get("turn_state") or data.get("state") or "").strip()
+    status = str(data.get("status") or "").strip()
+    error_code = _v1_error_code(data, fallback_code) if (data.get("error") or data.get("error_code")) else None
+    processing_completed = status != "error"
+    explicit_ok = (
+        data.get("ok") is True
+        or state in ("succeeded", "awaiting_clarification", "unsupported_boundary")
+        or guard_status in ("published", "partial_failure", "refused_boundary")
+    )
+    failure = (
+        data.get("ok") is False
+        or bool(data.get("error"))
+        or state in _V1_FAILURE_STATES
+        or guard_status in _V1_FAILURE_GUARD
+    )
+    ambiguous = not explicit_ok and not failure
+    business_ok = processing_completed and not failure and not ambiguous and bool(answer.strip())
+    truncated = bool(data.get("answer_truncated")) or len(answer.strip()) >= answer_limit
+    if failure:
+        failure_state = guard_status if guard_status in _V1_FAILURE_GUARD else state
+        error_code = error_code or f"V1_{failure_state.upper() or 'FAILED'}"
+    elif ambiguous:
+        error_code = error_code or "V1_BUSINESS_STATE_UNVERIFIED"
+    elif not answer.strip():
+        error_code = error_code or "V1_EMPTY_ANSWER"
+    return processing_completed, business_ok, truncated, error_code
+
+
+def _v1_result_from_payload(
+    data: dict[str, Any],
+    *,
+    endpoint: str,
+    ref: str,
+    fallback_route: str,
+    answer_limit: int,
+) -> V1DelegateResult:
+    if not isinstance(data, dict):
+        return V1DelegateResult(
+            ok=False,
+            mapped_unified_endpoint=endpoint,
+            v1_ref=ref,
+            v1_route="error",
+            v1_answer="真实 V1 委托返回了非对象 JSON，已拒绝。",
+            error_code="V1_INVALID_PAYLOAD",
+            processing_completed=False,
+            business_ok=False,
+        )
+    guard = _as_dict(data.get("guard"))
+    routed = data.get("routed")
+    answer = str(data.get("answer") or data.get("answer_summary") or data.get("error_detail") or "")
+    state = str(data.get("turn_state") or data.get("state") or "")
+    guard_status = str(guard.get("status") or data.get("guard_status") or "")
+    processing_completed, business_ok, truncated, error_code = _v1_outcome(
+        data,
+        answer=answer,
+        fallback_code="V1_BUSINESS_FAILED",
+        answer_limit=answer_limit,
+    )
+    return V1DelegateResult(
+        ok=processing_completed,
+        mapped_unified_endpoint=endpoint,
+        v1_ref=ref,
+        v1_route=_routed_route(routed, fallback_route),
+        v1_answer=answer,
+        v1_state=state,
+        guard_status=guard_status,
+        v1_conversation_id=data.get("conversation_id"),
+        v1_thread_id=data.get("thread_id"),
+        verified_refs=[x for x in (data.get("verified_result_refs") or []) if isinstance(x, dict)],
+        boundary_guidance=routed.get("boundary_guidance") if isinstance(routed, dict) else None,
+        error_code=error_code,
+        processing_completed=processing_completed,
+        business_ok=business_ok,
+        answer_truncated=truncated,
+        core_numbers=[x for x in (guard.get("core_numbers") or []) if isinstance(x, dict)],
+        sources=[x for x in (data.get("sources") or []) if isinstance(x, dict)],
+    )
 
 
 class HttpLoopbackV1Delegate:
@@ -200,20 +340,12 @@ class HttpLoopbackV1Delegate:
                 error_code=f"V1_TRANSPORT_{type(exc).__name__}",
             )
 
-        routed = data.get("routed") or {}
-        guard = data.get("guard") or {}
-        return V1DelegateResult(
-            ok=True,
-            mapped_unified_endpoint="/api/unified/ask",
-            v1_ref=str(data.get("turn_id") or data.get("conversation_id") or "sync_turn"),
-            v1_route=str(routed.get("primary_route") or data.get("action") or "v1_sync"),
-            v1_answer=str(data.get("answer") or ""),
-            v1_state=str(data.get("state") or ""),
-            guard_status=str(guard.get("status") or ""),
-            v1_conversation_id=data.get("conversation_id"),
-            v1_thread_id=data.get("thread_id"),
-            verified_refs=list(data.get("verified_result_refs") or []),
-            boundary_guidance=routed.get("boundary_guidance") if isinstance(routed, dict) else None,
+        return _v1_result_from_payload(
+            data,
+            endpoint="/api/unified/ask",
+            ref=str(data.get("turn_id") or data.get("conversation_id") or "sync_turn"),
+            fallback_route=str(data.get("action") or "v1_sync"),
+            answer_limit=2000,
         )
 
     def delegate_async(
@@ -292,24 +424,12 @@ class HttpLoopbackV1Delegate:
                 error_code=f"V1_ASYNC_TRANSPORT_{type(exc).__name__}",
             )
 
-        routed = last_view.get("routed") or {}
-        return V1DelegateResult(
-            ok=last_view.get("status") != "error",
-            mapped_unified_endpoint="/api/unified/ask/async",
-            v1_ref=sub_ref,
-            v1_route=str(
-                (routed.get("primary_route") if isinstance(routed, dict) else None)
-                or last_view.get("capability_effective")
-                or "v1_async"
-            ),
-            v1_answer=str(last_view.get("answer_summary") or last_view.get("error_detail") or ""),
-            v1_state=str(last_view.get("turn_state") or last_view.get("status") or ""),
-            guard_status=str(last_view.get("guard_status") or ""),
-            v1_conversation_id=last_view.get("conversation_id"),
-            v1_thread_id=last_view.get("thread_id"),
-            verified_refs=list(last_view.get("verified_result_refs") or []),
-            boundary_guidance=routed.get("boundary_guidance") if isinstance(routed, dict) else None,
-            error_code=str(last_view.get("error_code") or "") or None,
+        return _v1_result_from_payload(
+            last_view,
+            endpoint="/api/unified/ask/async",
+            ref=sub_ref,
+            fallback_route=str(last_view.get("capability_effective") or "v1_async"),
+            answer_limit=400,
         )
 
 

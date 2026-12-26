@@ -1,5 +1,5 @@
-# -*- coding: utf-8 -*-
 """Real-mode dependency providers for Answer V2 (Doris, RAGFlow, V1 delegation)."""
+
 from services.answer_v2.providers.doris_provider import (
     MetricQueryRequest,
     RealDorisWarehouseAdapter,

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Dual-entry outer adapters (`SyncUnifiedV2Adapter`, `AsyncUnifiedV2Adapter`) & WAL storage.
 
 Improvements over R4:
@@ -13,6 +12,7 @@ Improvements over R4:
    between sync & async channels in real mode.
 6. Optional `v2_audit.jsonl` append-only audit log (metadata only, zero secrets/restricted text).
 """
+
 from __future__ import annotations
 
 import json
@@ -20,9 +20,10 @@ import sqlite3
 import threading
 import time
 import uuid
+from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 import anyio
 
@@ -160,7 +161,9 @@ class SyncUnifiedV2Adapter:
             scenario = "real"
 
         scoped_tid = (
-            _scoped_unified_thread_id(principal.subject_id, principal.role, str(thread_id or ""), scenario=str(scenario or "real"))
+            _scoped_unified_thread_id(
+                principal.subject_id, principal.role, str(thread_id or ""), scenario=str(scenario or "real")
+            )
             if isinstance(thread_id, str) and thread_id.strip()
             else ""
         )
@@ -444,9 +447,13 @@ class AsyncUnifiedV2Adapter:
         scenario = payload.get("scenario")
 
         if not isinstance(query, str) or not query.strip():
-            return 400, make_error_response("参数错误：query 必须为非空字符串。", scope=f"角色={principal.role} | 参数校验失败")
+            return 400, make_error_response(
+                "参数错误：query 必须为非空字符串。", scope=f"角色={principal.role} | 参数校验失败"
+            )
         if not isinstance(thread_id, str) or not thread_id.strip():
-            return 400, make_error_response("参数错误：thread_id 必须为非空字符串。", scope=f"角色={principal.role} | 参数校验失败")
+            return 400, make_error_response(
+                "参数错误：thread_id 必须为非空字符串。", scope=f"角色={principal.role} | 参数校验失败"
+            )
         if self.engine.runtime_mode == "offline_synthetic":
             if scenario not in VALID_SCENARIOS:
                 return (
@@ -498,7 +505,9 @@ class AsyncUnifiedV2Adapter:
                 return {
                     "mapped_unified_endpoint": self.MAPPED_ENDPOINT,
                     "v1_ref": ref,
-                    "v1_route": str((v1_out.get("routed") or {}).get("primary_route") or v1_out.get("action") or "v1_async"),
+                    "v1_route": str(
+                        (v1_out.get("routed") or {}).get("primary_route") or v1_out.get("action") or "v1_async"
+                    ),
                     "v1_answer": str(v1_out.get("answer") or ""),
                     "v1_conversation_id": v1_out.get("conversation_id"),
                 }
@@ -601,7 +610,9 @@ class AsyncUnifiedV2Adapter:
 
         rec = await anyio.to_thread.run_sync(lambda: self.store.get(submission_id))
         if rec is None:
-            return 404, make_error_response("未找到对应的异步提交记录。", scope=f"角色={principal.role} | submission_id 不存在")
+            return 404, make_error_response(
+                "未找到对应的异步提交记录。", scope=f"角色={principal.role} | submission_id 不存在"
+            )
 
         # Strict (subject_id, role) dual ownership verification (Decision D2)!
         if rec["owner_subject_id"] != principal.subject_id or rec["owner_role"] != principal.role:

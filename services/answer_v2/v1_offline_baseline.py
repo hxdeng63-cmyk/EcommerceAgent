@@ -1,9 +1,9 @@
-# -*- coding: utf-8 -*-
 """Isolated offline V1 baseline runtime for R4 offline unit tests only.
 
 NOTE: Removed global `os.environ["INTENT_L3_LLM_ENABLED"] = "0"` side effect;
 passes `enable_l3_llm=False` per-call cleanly instead.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -176,7 +176,7 @@ class OfflineV1BaselineRuntime:
             raise ValueError("thread_id must be non-empty string")
         tid = thread_id.strip() if thread_id else str(uuid.uuid4())
         conv, _created = self.resolve_conversation(tid)
-        turn_id = "turn_" + hashlib.sha256(f"v1off:{conv}:{uuid.uuid4().hex}".encode("utf-8")).hexdigest()[:32]
+        turn_id = "turn_" + hashlib.sha256(f"v1off:{conv}:{uuid.uuid4().hex}".encode()).hexdigest()[:32]
 
         decision = analyze_intent(
             query.strip(),

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Authentication & Principal abstraction for Answer V2 (Decision D2).
 
 Supports:
@@ -15,6 +14,7 @@ Supports:
 Invariant: Missing or invalid credentials ALWAYS fail closed with HTTP 403 and
 ZERO downstream calls (no Doris, no RAGFlow, no LLM, no V1 delegation).
 """
+
 from __future__ import annotations
 
 import base64
@@ -25,8 +25,9 @@ import os
 import re
 import time
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal, Mapping, Protocol
+from typing import Literal, Protocol
 
 from services.answer_v2.models import VALID_ROLES
 
@@ -44,16 +45,34 @@ def parse_ops_allowed_categories(
     *,
     runtime_mode: str = "real",
 ) -> frozenset[str]:
-    """Parse COMMERCE_V2_OPS_ALLOWED_CATEGORIES env var with safe defaults."""
+    """Parse COMMERCE_V2_OPS_ALLOWED_CATEGORIES env var with safe defaults.
+
+    An explicitly configured allowlist is a security boundary: if any non-empty
+    entry is invalid, raise ``ValueError`` so the caller refuses to start instead
+    of silently falling back to the two default categories.
+    """
     val = raw if raw is not None else os.environ.get("COMMERCE_V2_OPS_ALLOWED_CATEGORIES", "")
     if val and str(val).strip():
         cats: list[str] = []
+        invalid: list[str] = []
         for part in str(val).split(","):
             c = part.strip()
-            if c and _CATEGORY_RE.fullmatch(c):
+            if not c:
+                continue
+            if _CATEGORY_RE.fullmatch(c):
                 cats.append(c)
+            else:
+                invalid.append(c)
+        if invalid:
+            raise ValueError(
+                "COMMERCE_V2_OPS_ALLOWED_CATEGORIES 含非法品类白名单项，已拒绝启动："
+                f"{invalid!r}（仅允许小写字母、数字、下划线，最长 64 字符）"
+            )
         if cats:
             return frozenset(cats)
+        raise ValueError(
+            "COMMERCE_V2_OPS_ALLOWED_CATEGORIES 显式配置为空或全部无效，已拒绝启动（不再静默回落默认授权）。"
+        )
     if runtime_mode == "offline_synthetic":
         return frozenset(DEFAULT_OFFLINE_OPS_CATEGORIES)
     return frozenset(DEFAULT_REAL_OPS_CATEGORIES)
@@ -85,8 +104,7 @@ class AuthProvider(Protocol):
         headers: Mapping[str, str],
         *,
         client_host: str | None = None,
-    ) -> AuthResult:
-        ...
+    ) -> AuthResult: ...
 
 
 def _get_header_ci(headers: Mapping[str, str], name: str) -> str | None:
@@ -148,7 +166,9 @@ class HmacTokenAuthProvider:
         now = int(time.time())
         exp = now + max(1, int(ttl_seconds))
         if role == "ops":
-            cats = sorted(allowed_categories) if allowed_categories is not None else sorted(self._default_ops_categories)
+            cats = (
+                sorted(allowed_categories) if allowed_categories is not None else sorted(self._default_ops_categories)
+            )
         elif role == "manager":
             cats = []
         else:
@@ -219,7 +239,9 @@ class HmacTokenAuthProvider:
         if role == "ops":
             if not isinstance(raw_cats, list):
                 return AuthResult(ok=False, error="ops 认证令牌缺少合法品类白名单 cats，请求已拒绝。", http_status=403)
-            cats = frozenset(str(c).strip() for c in raw_cats if isinstance(c, str) and _CATEGORY_RE.fullmatch(c.strip()))
+            cats = frozenset(
+                str(c).strip() for c in raw_cats if isinstance(c, str) and _CATEGORY_RE.fullmatch(c.strip())
+            )
         elif role == "manager":
             cats = frozenset()
         else:

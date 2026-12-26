@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Positive-constraint RBAC permission gate and full-payload output boundary verifier.
 
 Supports BOTH:
@@ -13,6 +12,7 @@ Supports BOTH:
      blocked BEFORE any DB/KB/LLM/V1 call!
    - analyst: full access to M01-M20 (including M11 all categories).
 """
+
 from __future__ import annotations
 
 import re
@@ -76,9 +76,7 @@ _WAREHOUSE_DATA_CUE_RE = re.compile(
 )
 
 # ---- Real Doris M01-M20 permission constants (Decision D3) ----
-WHOLE_SITE_METRICS: frozenset[str] = frozenset(
-    {f"M{i:02d}" for i in range(1, 21) if i != 11}
-)
+WHOLE_SITE_METRICS: frozenset[str] = frozenset({f"M{i:02d}" for i in range(1, 21) if i != 11})
 CATEGORY_METRICS: frozenset[str] = frozenset({"M11"})
 ALL_METRICS: frozenset[str] = WHOLE_SITE_METRICS | CATEGORY_METRICS
 
@@ -147,6 +145,16 @@ CN_CATEGORY_ALIASES: dict[str, str] = {
 
 _EXPLICIT_METRIC_CODE_RE = re.compile(r"(?<![A-Za-z0-9_])(M(?:0[1-9]|1[0-9]|20))(?![A-Za-z0-9_])", re.I)
 _OLIST_SLUG_RE = re.compile(r"(?<![A-Za-z0-9_])([a-z][a-z0-9]*(?:_[a-z0-9]+)+)(?![A-Za-z0-9_])")
+_CATEGORY_SLUG_RE = re.compile(r"(?<![A-Za-z0-9_])([a-z][a-z0-9]*(?:_[a-z0-9]+)+)(?![A-Za-z0-9_])")
+_NON_CATEGORY_SLUG_RE = re.compile(
+    r"^(?:m\d{2}_|kb\d|ragflow|doris|commerce|answer|v1_|v2_|default_|bundle_|metric_|registry|"
+    r"unified|conversation|submission|runtime|session|principal|authorized|allowed|thread|alias|"
+    r"payment|order|customer|product|seller|review|score|date|month|year|value|amount|total|"
+    r"share|ratio|coverage|theme|type|state|policy|config|marker|lineage|cutover|catalog|"
+    r"dev514|dev_demo_header|dev_demo|hmac_token|hmac|readonly|binding|report|evidence|fact|guard|"
+    r"boundary|intent|query|result|task)",
+    re.I,
+)
 _REAL_COMPLEMENT_RE = re.compile(
     r"(?:除了|除去|除|排除)\s*[A-Za-z0-9_\u4e00-\u9fff]+\s*(?:品类|类目)?\s*(?:以外|之外|外|剩下|其余|其他|别的)|"
     r"(?:其他|其余|未授权|非授权|无权限?|受限|全部|所有)\s*(?:品类|类目)",
@@ -165,7 +173,7 @@ _REAL_CONCEPT_ONLY_RE = re.compile(
     re.I,
 )
 _REAL_ACTUAL_VALUE_CUE_RE = re.compile(
-    r"201[6-9]|202[0-6]|\d{1,2}\s*月|上季度|上月|本月|去年|今年|是多少|有多少|有多高|查一下|查询|查\s*M\d{2}|金额|总额|多少单|几单",
+    r"201[6-9]|202[0-6]|\d{1,2}\s*月|上季度|上月|本月|去年|今年|是多少|有多少|有多高|查一下|查询|查\s*M\d{2}|总额|多少单|几单",
     re.I,
 )
 
@@ -174,6 +182,19 @@ _OPS_REAL_SIDE_CHANNEL_RE = re.compile(
     r"\bmonth_total\b|\bdenominator\b|(?<![A-Za-z0-9_])share(?![A-Za-z0-9_])|全站总额|月度全站|全品类月总|占比|份额",
     re.I,
 )
+_V1_WHOLE_SITE_CUE_RE = re.compile(
+    r"全站|全店|全品类|整体销售额|总销售额|总营收|商品收入|有效订单数|订单总数|总订单数|总单量|"
+    r"总支付金额|支付金额合计|总运费|运费合计|订单取消率|取消率|独立客户数|观测复购率|"
+    r"平均配送时长|配送时长|配送超时率|超时率|准时交付率|准时率|代表评分|平均评分|"
+    r"订单差评率|差评率|差评记录占比|支付类型.{0,6}份额|投诉主题份额|评论内容覆盖率|评论覆盖率|"
+    r"月度全站|月度总额|全站合计|全站总",
+    re.I,
+)
+_V1_CURRENCY_AMOUNT_RE = re.compile(
+    r"(?<![A-Za-z0-9_])\d[\d,]*(?:\.\d+)?\s*(?:元|BRL|雷亚尔|万元|亿元)(?![A-Za-z0-9_])",
+    re.I,
+)
+_V1_DIMENSION_LABEL_RE = re.compile(r"^(?:payment_type|theme|month):[A-Za-z0-9_.:/\-]{1,64}$")
 
 
 @dataclass(frozen=True)
@@ -538,15 +559,35 @@ def enforce_output_boundary(role: str | None, payload: dict[str, Any]) -> dict[s
 # Real Doris / RAGFlow / glm-5.4 RBAC (Decision D3)
 # ==============================================================================
 
+
 def extract_real_categories_from_query(query: str) -> list[str]:
     """Extract mentioned Olist category identifiers (English slugs or CN aliases) from query."""
     raw = str(query or "")
     found: list[str] = []
-    # Explicit English Olist category slugs (or single-word known categories like auto/toys/baby/audio/food/drinks)
-    for m in _OLIST_SLUG_RE.findall(raw.lower()):
-        if m in KNOWN_OLIST_CATEGORIES and m not in found:
+    # Candidate Olist-style slugs.  The signed Olist category list is not part of
+    # the V2 registry, so treat any underscore-delimited lowercase slug as a
+    # category candidate unless it is clearly a technical/metric identifier.
+    # This closes the "books_technical is not in the hardcoded set -> silently
+    # widen the query" hole without pretending to know every future category.
+    for m in _CATEGORY_SLUG_RE.findall(raw.lower()):
+        if _NON_CATEGORY_SLUG_RE.match(m):
+            continue
+        if m not in found:
             found.append(m)
-    for single in ("housewares", "auto", "toys", "perfumery", "baby", "electronics", "stationery", "audio", "food", "drinks", "computers", "telephony"):
+    for single in (
+        "housewares",
+        "auto",
+        "toys",
+        "perfumery",
+        "baby",
+        "electronics",
+        "stationery",
+        "audio",
+        "food",
+        "drinks",
+        "computers",
+        "telephony",
+    ):
         if re.search(rf"(?<![A-Za-z0-9_]){re.escape(single)}(?![A-Za-z0-9_])", raw, re.I):
             if single not in found:
                 found.append(single)
@@ -697,8 +738,7 @@ def authorize_real_query(principal: Principal, query: str) -> PermissionDecision
                 role=role,
                 policy=None,
                 reason=(
-                    f"权限不足：当前角色 ops 仅授权访问品类 {list(cats_tuple)}，"
-                    f"禁止查询未授权品类 {unauth_cats}。"
+                    f"权限不足：当前角色 ops 仅授权访问品类 {list(cats_tuple)}，禁止查询未授权品类 {unauth_cats}。"
                 ),
                 allowed_categories=cats_tuple,
                 allow_total=False,
@@ -816,6 +856,101 @@ def authorize_real_query(principal: Principal, query: str) -> PermissionDecision
     )
 
 
+def _generic_category_slugs(text: str) -> list[str]:
+    """Return lowercase underscore slugs that look like Olist categories."""
+    found: list[str] = []
+    for slug in _CATEGORY_SLUG_RE.findall(str(text or "").lower()):
+        if _NON_CATEGORY_SLUG_RE.match(slug):
+            continue
+        if slug not in found:
+            found.append(slug)
+    return found
+
+
+def authorize_real_v1_delegation(
+    principal: Principal,
+    query: str,
+    *,
+    capability: str = "auto",
+) -> tuple[bool, str]:
+    """Pre-delegation policy gate for restricted roles (ZERO V1 calls when denied).
+
+    V1 Stage C1 returns free text, not a verifiable structured contract.  Therefore
+    ops/manager may only delegate queries that carry no internal metric code, no
+    category token, no actual-value cue and no internal amount.  The returned text
+    is still scanned again by :func:`scan_v1_text_for_role` before it can be shown.
+    """
+    raw = str(query or "").strip()
+    if principal.role == "analyst":
+        return True, "ok"
+    if principal.role not in ("ops", "manager"):
+        return False, f"未知角色 {principal.role!r}，禁止委托。"
+    if extract_explicit_metric_codes(raw):
+        return False, "权限不足：受限角色不得通过 V1 委托查询内部指标代码，请使用已签指标直查。"
+    cats = extract_real_categories_from_query(raw)
+    if cats:
+        return False, f"权限不足：受限角色不得通过 V1 委托查询品类（{cats}），请使用授权范围内的结构化指标直查。"
+    if _REAL_ACTUAL_VALUE_CUE_RE.search(raw):
+        return False, "权限不足：受限角色不得通过 V1 自由文本委托查询实值，请指定已签指标与时间窗直查。"
+    if _V1_CURRENCY_AMOUNT_RE.search(raw):
+        return False, "权限不足：受限角色不得通过 V1 委托传递内部金额。"
+    if _REAL_COMPLEMENT_RE.search(raw) or _TOTAL_RE.search(raw):
+        return False, "权限不足：受限角色不得通过 V1 委托查询全站、补集或反推口径。"
+    if _V1_WHOLE_SITE_CUE_RE.search(raw):
+        return False, "权限不足：受限角色不得通过 V1 委托查询全站口径或占比/分母字段。"
+    if capability not in ("auto", "research"):
+        return False, f"权限不足：受限角色不支持 V1 委托能力 {capability!r}。"
+    return True, "ok"
+
+
+def scan_v1_text_for_role(principal: Principal, text: str) -> str | None:
+    """Server-side full-text permission scan for V1 free-text delegation results.
+
+    Returns a short violation reason, or ``None`` when the text is within the
+    principal's verifiable scope.  This is deliberately conservative: ambiguous
+    amounts/categories are rejected because V1 Stage C1 returns no structured
+    authorization proof.
+    """
+    raw = str(text or "")
+    if principal.role == "analyst":
+        return None
+    low = raw.lower()
+    if principal.role == "ops":
+        if _V1_WHOLE_SITE_CUE_RE.search(raw) or _OPS_REAL_SIDE_CHANNEL_RE.search(raw):
+            return "V1 回包包含全站/占比/分母等受限口径"
+        if _V1_CURRENCY_AMOUNT_RE.search(raw):
+            return "V1 回包包含未核验金额"
+        for slug in _generic_category_slugs(low):
+            if slug not in principal.allowed_categories:
+                return f"V1 回包提及未授权品类 {slug}"
+        for cn, slug in CN_CATEGORY_ALIASES.items():
+            if cn in raw and slug not in principal.allowed_categories:
+                return f"V1 回包提及未授权品类 {slug}"
+        for code in extract_explicit_metric_codes(raw):
+            if code != "M11":
+                return f"V1 回包提及全站指标 {code}"
+        return None
+    if principal.role == "manager":
+        for slug in _generic_category_slugs(low):
+            return f"V1 回包提及品类 {slug}"
+        for cat in KNOWN_OLIST_CATEGORIES:
+            if cat in low:
+                return f"V1 回包提及品类 {cat}"
+        for cn, slug in CN_CATEGORY_ALIASES.items():
+            if cn in raw:
+                return f"V1 回包提及品类 {slug}"
+        if extract_explicit_metric_codes(raw):
+            return "V1 回包提及未核验指标代码"
+        if _V1_CURRENCY_AMOUNT_RE.search(raw):
+            return "V1 回包包含未核验金额"
+        if _V1_WHOLE_SITE_CUE_RE.search(raw):
+            return "V1 回包包含未核验全站口径"
+        if re.search(r"\bmonth_total\b|\bdenominator\b|(?<![A-Za-z0-9_])share(?![A-Za-z0-9_])", raw, re.I):
+            return "V1 回包提及分母/占比字段"
+        return None
+    return f"未知角色 {principal.role!r}"
+
+
 def enforce_real_output_boundary(principal: Principal | None, payload: dict[str, Any]) -> dict[str, Any]:
     """Full-payload output boundary verifier for real Doris/RAGFlow/glm-5.4 mode.
 
@@ -894,9 +1029,10 @@ def enforce_real_output_boundary(principal: Principal | None, payload: dict[str,
     elif role == "manager":
         for row in rows:
             cat = str(row.get("category") or "")
-            if cat != "TOTAL":
+            if cat != "TOTAL" and not _V1_DIMENSION_LABEL_RE.fullmatch(cat):
                 raise PermissionError(
-                    f"RBAC violation (real/manager): row category must be 'TOTAL', got {cat!r}"
+                    f"RBAC violation (real/manager): row category must be 'TOTAL' or a signed "
+                    f"payment_type/theme/month dimension label, got {cat!r}"
                 )
         for ev in evidence:
             ev_id = str(ev.get("id") or "")

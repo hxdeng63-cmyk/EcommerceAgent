@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Comprehensive offline unit & Spy verification suite for Answer V2 Stage C1 real adapters.
 
 Covers:
@@ -32,10 +31,10 @@ Covers:
    - `/static/v2/index.html` and `/v2` and `/` work without masking `/api/v2/*` or `/healthz`.
    - Shadow bind refuses 8774 and 8772.
 """
+
 from __future__ import annotations
 
 import json
-import os
 import sys
 import tempfile
 import time
@@ -52,8 +51,6 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from api.unified_v2_shadow_app import assert_shadow_bind, create_v2_shadow_app  # noqa: E402
 from services.answer_v2.adapters import (  # noqa: E402
-    AsyncSubmissionStore,
-    AsyncUnifiedV2Adapter,
     SyncUnifiedV2Adapter,
     V2AuditLog,
 )
@@ -66,7 +63,6 @@ from services.answer_v2.engine import AnswerV2Engine  # noqa: E402
 from services.answer_v2.models import TERMINAL_KEYS, VALID_STATUSES  # noqa: E402
 from services.answer_v2.nlu_llm import BoundedNluLlmClient  # noqa: E402
 from services.answer_v2.providers.doris_provider import (  # noqa: E402
-    MetricQueryRequest,
     RealDorisWarehouseAdapter,
 )
 from services.answer_v2.providers.ragflow_provider import RealRagflowKnowledgeAdapter  # noqa: E402
@@ -197,12 +193,21 @@ def _build_spy_stack(
             rows = [r for r in all_rows if r["category"] == cat] if cat else all_rows
             return {"metric_code": "M11", "rows": rows}
         if code == "M01":
-            return {"metric_code": "M01", "rows": [{"result_index": 0, "revenue": 867953.46, "orders": 6159, "value": 867953.46}]}
+            return {
+                "metric_code": "M01",
+                "rows": [{"result_index": 0, "revenue": 867953.46, "orders": 6159, "value": 867953.46}],
+            }
         if code == "M04":
             # Simulate NULL when denominator is 0 for 2016-11
             if plan["window"]["start"] == "2016-11-01":
-                return {"metric_code": "M04", "rows": [{"result_index": 0, "revenue": None, "orders": 0, "aov": None, "value": None}]}
-            return {"metric_code": "M04", "rows": [{"result_index": 0, "revenue": 867953.46, "orders": 6159, "aov": 140.92, "value": 140.92}]}
+                return {
+                    "metric_code": "M04",
+                    "rows": [{"result_index": 0, "revenue": None, "orders": 0, "aov": None, "value": None}],
+                }
+            return {
+                "metric_code": "M04",
+                "rows": [{"result_index": 0, "revenue": 867953.46, "orders": 6159, "aov": 140.92, "value": 140.92}],
+            }
         if code == "M10":
             return {
                 "metric_code": "M10",
@@ -295,7 +300,12 @@ def _build_spy_stack(
                 "asks_concept_definition": False,
                 "reasoning": "需要澄清",
             }
-        return {"ok": True, "content": json.dumps(payload, ensure_ascii=False), "model_returned": "glm-5.4", "latency_ms": 120}
+        return {
+            "ok": True,
+            "content": json.dumps(payload, ensure_ascii=False),
+            "model_returned": "glm-5.4",
+            "latency_ms": 120,
+        }
 
     doris = RealDorisWarehouseAdapter(
         connection_factory=fake_conn_factory,
@@ -310,7 +320,9 @@ def _build_spy_stack(
     auth_provider = (
         HmacTokenAuthProvider(secret=token_secret, default_ops_categories=frozenset({"bed_bath_table", "housewares"}))
         if auth_mode == "hmac_token"
-        else DevDemoHeaderAuthProvider(ops_allowed_categories=frozenset({"bed_bath_table", "housewares"}), runtime_mode="real")
+        else DevDemoHeaderAuthProvider(
+            ops_allowed_categories=frozenset({"bed_bath_table", "housewares"}), runtime_mode="real"
+        )
     )
 
     app = create_v2_shadow_app(
@@ -634,6 +646,7 @@ class StageC1RealAdapterTests(unittest.TestCase):
 
         # Defense against LLM trying to route ops to M01 (code-layer secondary RBAC check!)
         spy2 = _SpyTracker()
+
         def rogue_llm(_txt):
             return {
                 "ok": True,
@@ -654,6 +667,7 @@ class StageC1RealAdapterTests(unittest.TestCase):
                 "model_returned": "glm-5.4",
                 "latency_ms": 50,
             }
+
         with tempfile.TemporaryDirectory() as td2:
             app2, _ = _build_spy_stack(td2, spy2, llm_responder=rogue_llm)
             with TestClient(app2) as client2:
@@ -686,7 +700,9 @@ class StageC1RealAdapterTests(unittest.TestCase):
                         "advice": [],
                         "follow_up": None,
                         "evidence": [{"id": "DW-TOTAL-M01-2018", "source": "doris", "detail": "month_total=867953"}],
-                        "rows": [{"category": "TOTAL", "before": None, "after": 867953.46, "volume": None, "price": None}],
+                        "rows": [
+                            {"category": "TOTAL", "before": None, "after": 867953.46, "volume": None, "price": None}
+                        ],
                     },
                     {},
                 )

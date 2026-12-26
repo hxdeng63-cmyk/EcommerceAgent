@@ -1,5 +1,5 @@
-# -*- coding: utf-8 -*-
 """R4 offline synthetic regression tests preserved in Stage C1 (verifying zero regression)."""
+
 from __future__ import annotations
 
 import os
@@ -26,7 +26,7 @@ from services.answer_v2.adapters import (  # noqa: E402
 )
 from services.answer_v2.auth import DevDemoHeaderAuthProvider  # noqa: E402
 from services.answer_v2.engine import AnswerV2Engine  # noqa: E402
-from services.answer_v2.models import TERMINAL_KEYS, VALID_ROW_CATEGORIES, VALID_STATUSES  # noqa: E402
+from services.answer_v2.models import TERMINAL_KEYS  # noqa: E402
 from services.answer_v2.session_store import SessionContextStore  # noqa: E402
 from services.answer_v2.synthetic_data import SyntheticWarehouse, WarehouseRecord  # noqa: E402
 from services.answer_v2.v1_offline_baseline import OfflineV1BaselineRuntime  # noqa: E402
@@ -80,9 +80,15 @@ class R4OfflineSyntheticRegressionTests(unittest.TestCase):
                 self.assertEqual(set(d.keys()), set(TERMINAL_KEYS))
                 self.assertEqual(d["status"], "answered")
                 by_cat = {r["category"]: r for r in d["rows"]}
-                self.assertEqual(by_cat["H"], {"category": "H", "before": 10000, "after": 8800, "volume": -2000, "price": 800})
-                self.assertEqual(by_cat["D"], {"category": "D", "before": 10000, "after": 10800, "volume": 2000, "price": -1200})
-                self.assertEqual(by_cat["TOTAL"], {"category": "TOTAL", "before": 20000, "after": 19600, "volume": 0, "price": -400})
+                self.assertEqual(
+                    by_cat["H"], {"category": "H", "before": 10000, "after": 8800, "volume": -2000, "price": 800}
+                )
+                self.assertEqual(
+                    by_cat["D"], {"category": "D", "before": 10000, "after": 10800, "volume": 2000, "price": -1200}
+                )
+                self.assertEqual(
+                    by_cat["TOTAL"], {"category": "TOTAL", "before": 20000, "after": 19600, "volume": 0, "price": -400}
+                )
 
                 # Missing scenario: never fills 0 or carries forward 200
                 dm = client.post(
@@ -98,11 +104,17 @@ class R4OfflineSyntheticRegressionTests(unittest.TestCase):
                 self.assertNotIn("20800", dm["answer"])
 
                 # Dual-entry sync/async parity
-                da = _poll_async(client, "ops", "为什么家居 H 销售额下降了？列出待证假设与所需数据。", "r4-a", "complete")
+                da = _poll_async(
+                    client, "ops", "为什么家居 H 销售额下降了？列出待证假设与所需数据。", "r4-a", "complete"
+                )
                 ds = client.post(
                     "/api/v2/ask",
                     headers={"X-Demo-Role": "ops"},
-                    json={"query": "为什么家居 H 销售额下降了？列出待证假设与所需数据。", "thread_id": "r4-s", "scenario": "complete"},
+                    json={
+                        "query": "为什么家居 H 销售额下降了？列出待证假设与所需数据。",
+                        "thread_id": "r4-s",
+                        "scenario": "complete",
+                    },
                 ).json()
                 self.assertEqual(da, ds)
                 self.assertEqual(da["status"], "answered")
@@ -132,13 +144,19 @@ class R4OfflineSyntheticRegressionTests(unittest.TestCase):
                     json={"query": "别看数码的销售，看看2026年6月家居", "thread_id": "r4-neg", "scenario": "complete"},
                 ).json()
                 self.assertEqual(d_neg["status"], "answered")
-                self.assertEqual(d_neg["rows"], [{"category": "H", "before": None, "after": 12600, "volume": None, "price": None}])
+                self.assertEqual(
+                    d_neg["rows"], [{"category": "H", "before": None, "after": 12600, "volume": None, "price": None}]
+                )
 
                 # Complement probe denied for ops
                 d_comp = client.post(
                     "/api/v2/ask",
                     headers={"X-Demo-Role": "ops"},
-                    json={"query": "除了家居以外其他品类销售额是多少？", "thread_id": "r4-comp", "scenario": "complete"},
+                    json={
+                        "query": "除了家居以外其他品类销售额是多少？",
+                        "thread_id": "r4-comp",
+                        "scenario": "complete",
+                    },
                 ).json()
                 self.assertEqual(d_comp["status"], "denied")
 

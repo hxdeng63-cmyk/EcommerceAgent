@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Layer 3A: Bounded LLM NLU Slot Extractor (`glm-5.4` via V1 `agent/unified/model.py`).
 
 Security & Cost Invariants:
@@ -16,14 +15,16 @@ Security & Cost Invariants:
    - LLM NEVER calculates or fabricates numbers.
 6. Any timeout / transport / JSON error gracefully falls back to L1/L2 deterministic rules.
 """
+
 from __future__ import annotations
 
 import json
 import os
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 import httpx
 
@@ -125,9 +126,7 @@ class BoundedNluLlmClient:
         self.read_timeout_s = max(2.0, min(30.0, float(read_timeout_s)))
         self.connect_timeout_s = max(1.0, min(10.0, float(connect_timeout_s)))
         self._post_fn = post_fn
-        self._explicit_model = (
-            os.environ.get("COMMERCE_V2_NLU_MODEL") or model or ""
-        ).strip()
+        self._explicit_model = (os.environ.get("COMMERCE_V2_NLU_MODEL") or model or "").strip()
 
     def _resolve_gateway(self) -> tuple[str, str, str]:
         from services.m4_llm_client import parse_env_files, register_secret, resolve_config
@@ -263,8 +262,16 @@ class BoundedNluLlmClient:
                     if val not in cats:
                         cats.append(val)
 
-        start = parsed.get("start") if isinstance(parsed.get("start"), str) and _DATE_RE.fullmatch(parsed["start"].strip()) else None
-        end = parsed.get("end") if isinstance(parsed.get("end"), str) and _DATE_RE.fullmatch(parsed["end"].strip()) else None
+        start = (
+            parsed.get("start")
+            if isinstance(parsed.get("start"), str) and _DATE_RE.fullmatch(parsed["start"].strip())
+            else None
+        )
+        end = (
+            parsed.get("end")
+            if isinstance(parsed.get("end"), str) and _DATE_RE.fullmatch(parsed["end"].strip())
+            else None
+        )
 
         is_ent = bool(parsed.get("is_enterprise_unsupported_fact"))
         topic = str(parsed.get("unsupported_topic") or "").strip()[:80] or None

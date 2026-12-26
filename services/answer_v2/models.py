@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """CommerceAgent Answer V2 — strict contract models and JSON serializers.
 
 Preserves the 10-key TerminalResponse contract for both real Doris/RAGFlow/glm-5.4
@@ -9,11 +8,13 @@ mode and offline synthetic regression mode:
 - In real mode, rows[].category supports "TOTAL" as well as authorized real Olist
   category identifiers (e.g. "bed_bath_table", "housewares") or metric scope labels.
 """
+
 from __future__ import annotations
 
 import math
 import re
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 VALID_ROLES = ("ops", "manager", "analyst")
@@ -38,6 +39,13 @@ TERMINAL_KEYS = (
 
 
 def _clean_number(value: int | float | None) -> int | float | None:
+    """Normalize a numeric contract value without zero-filling or losing precision.
+
+    The signed metric chain intentionally preserves decimal values as strings (for
+    example ``"867953.46"``).  The V2 JSON contract only exposes finite int/float,
+    so convert explicitly here.  Null-ish strings, booleans, NaN/inf and invalid
+    decimals remain ``None`` (never ``0``).
+    """
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, int):
@@ -48,6 +56,31 @@ def _clean_number(value: int | float | None) -> int | float | None:
         if value.is_integer():
             return int(value)
         return round(value, 4)
+    if isinstance(value, Decimal):
+        if not value.is_finite():
+            return None
+        converted = float(value)
+        if not math.isfinite(converted):
+            return None
+        if value == value.to_integral_value():
+            return int(value)
+        return converted
+    if isinstance(value, str):
+        text = value.strip()
+        if not text or text.lower() in {"null", "none", "nan", "inf", "+inf", "-inf", "n/a", "na"}:
+            return None
+        try:
+            dec = Decimal(text)
+        except (InvalidOperation, ValueError):
+            return None
+        if not dec.is_finite():
+            return None
+        converted = float(dec)
+        if not math.isfinite(converted):
+            return None
+        if dec == dec.to_integral_value():
+            return int(dec)
+        return converted
     return None
 
 

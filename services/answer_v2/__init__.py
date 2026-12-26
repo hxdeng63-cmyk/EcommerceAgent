@@ -1,5 +1,5 @@
-# -*- coding: utf-8 -*-
 """CommerceAgent Answer Engine V2 (Stage C1 real-dependency outer package)."""
+
 from services.answer_v2.auth import (
     AuthProvider,
     AuthResult,
@@ -10,13 +10,13 @@ from services.answer_v2.auth import (
 )
 from services.answer_v2.engine import AnswerV2Engine
 from services.answer_v2.models import (
-    EvidenceItem,
-    ResultRow,
-    TerminalResponse,
     VALID_ROLES,
     VALID_ROW_CATEGORIES,
     VALID_SCENARIOS,
     VALID_STATUSES,
+    EvidenceItem,
+    ResultRow,
+    TerminalResponse,
 )
 from services.answer_v2.nlu_llm import BoundedNluLlmClient
 from services.answer_v2.session_store import SessionContextStore

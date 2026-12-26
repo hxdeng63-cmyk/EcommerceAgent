@@ -1,15 +1,15 @@
-# -*- coding: utf-8 -*-
 """Offline synthetic warehouse, e-commerce knowledge base, and local public corpus.
 
 STRICTLY FOR OFFLINE SYNTHETIC REGRESSION TESTS ONLY.
 In `runtime_mode == "real"`, AnswerV2Engine HARD-REJECTS SyntheticPublicCorpus
 (Decision D4a) and uses RealDorisWarehouseAdapter + RealRagflowKnowledgeAdapter.
 """
+
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
 
 from services.answer_v2.models import EvidenceItem
 
@@ -147,7 +147,9 @@ class SyntheticWarehouse:
         total = CategoryCalc(
             category="TOTAL",
             category_name="全品类汇总",
-            before_qty=(h.before_qty + d.before_qty) if (h.before_qty is not None and d.before_qty is not None) else None,
+            before_qty=(h.before_qty + d.before_qty)
+            if (h.before_qty is not None and d.before_qty is not None)
+            else None,
             before_price=None,
             after_qty=(h.after_qty + d.after_qty) if (h.after_qty is not None and d.after_qty is not None) else None,
             after_price=None,
@@ -255,7 +257,20 @@ class SyntheticKnowledgeBase:
             id="KB-GMV-02",
             title="电商销售额与GMV常见口径",
             source="local_synthetic_kb:ecommerce_metric_definitions",
-            keywords=("gmv", "销售额", "成交额", "口径", "怎么算", "定义", "收入", "净销售额", "退货", "取消单", "统计口径", "白皮书"),
+            keywords=(
+                "gmv",
+                "销售额",
+                "成交额",
+                "口径",
+                "怎么算",
+                "定义",
+                "收入",
+                "净销售额",
+                "退货",
+                "取消单",
+                "统计口径",
+                "白皮书",
+            ),
             detail=(
                 "电商销售额（商品成交额）基础计算为销量×成交单价；实际分析需明确统计口径（下单GMV、支付GMV或已交付净销售额）、"
                 "是否含运费/优惠券以及币种与时间基准。单月数据存在缺失字段时，不得补零或沿用上期价格冒充完整汇总。"
@@ -408,7 +423,9 @@ class SyntheticPublicCorpus:
         selected_topics: list[str] = []
         if ("家居" in q_lower or re.search(r"(?<![a-z0-9_-])h(?![a-z0-9_-])", q_lower)) and "home" in allowed_topics:
             selected_topics.append("home")
-        if ("数码" in q_lower or "电子" in q_lower or re.search(r"(?<![a-z0-9_-])d(?![a-z0-9_-])", q_lower)) and "digital" in allowed_topics:
+        if (
+            "数码" in q_lower or "电子" in q_lower or re.search(r"(?<![a-z0-9_-])d(?![a-z0-9_-])", q_lower)
+        ) and "digital" in allowed_topics:
             selected_topics.append("digital")
         if not selected_topics:
             if "macro" in allowed_topics:

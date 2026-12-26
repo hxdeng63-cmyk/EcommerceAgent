@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Layer 2: Real RAGFlow Knowledge Adapter (kb514).
 
 Strictly reuses the locked V1 knowledge chain without modifying any locked files:
@@ -13,11 +12,13 @@ Guarantees:
    engine NEVER substitutes a concept definition for an actual company metric value
    and marks `status="answered"`.
 """
+
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 
 from services.answer_v2.models import EvidenceItem
 
@@ -46,8 +47,7 @@ class KnowledgeProvider(Protocol):
         knowledge_type: str = "all",
         top_k: int = 5,
         similarity_threshold: float = 0.2,
-    ) -> KnowledgeSearchResult:
-        ...
+    ) -> KnowledgeSearchResult: ...
 
 
 class RealRagflowKnowledgeAdapter:
