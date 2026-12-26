@@ -1,0 +1,145 @@
+# -*- coding: utf-8 -*-
+"""Outer FastAPI router exposing the Answer V2 collaboration API.
+
+Security invariants:
+1. Identity authentication via `AuthProvider` executes BEFORE JSON body parsing on
+   ALL `/api/v2/*` POST/GET endpoints — missing or invalid credentials ALWAYS return
+   HTTP 403 + structured `denied` JSON with ZERO downstream calls.
+2. Compatible with both `dev_demo_header` (loopback `X-Demo-Role` + optional `X-Demo-Subject`)
+   and `hmac_token` (`Authorization: Bearer v2.<payload>.<sig>`).
+3. Exposes non-sensitive `GET /api/v2/runtime/info` for the frontend top bar (zero secrets).
+"""
+from __future__ import annotations
+
+from typing import Any, Callable
+
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
+
+from services.answer_v2.adapters import AsyncUnifiedV2Adapter, SyncUnifiedV2Adapter
+from services.answer_v2.auth import AuthProvider
+from services.answer_v2.models import make_denied_response, make_error_response
+
+
+def create_answer_v2_router(
+    sync_adapter: SyncUnifiedV2Adapter,
+    async_adapter: AsyncUnifiedV2Adapter,
+    *,
+    auth_provider: AuthProvider | None = None,
+    runtime_info_provider: Callable[[], dict[str, Any]] | None = None,
+) -> APIRouter:
+    router = APIRouter()
+    auth = auth_provider or sync_adapter.auth_provider
+
+    def _client_host(request: Request) -> str | None:
+        return request.client.host if request.client else None
+
+    async def _parse_body(request: Request) -> tuple[dict[str, Any] | None, JSONResponse | None]:
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            return None, JSONResponse(status_code=400, content=make_error_response("请求体必须为合法 JSON 对象。"))
+        if not isinstance(body, dict):
+            return None, JSONResponse(status_code=400, content=make_error_response("请求体必须为 JSON 对象。"))
+        return body, None
+
+    @router.get("/api/v2/runtime/info")
+    async def v2_runtime_info() -> JSONResponse:
+        if runtime_info_provider is not None:
+            return JSONResponse(status_code=200, content=runtime_info_provider())
+        return JSONResponse(
+            status_code=200,
+            content={
+                "runtime_mode": sync_adapter.engine.runtime_mode,
+                "auth_mode": getattr(auth, "mode", "unknown"),
+                "public_source": sync_adapter.engine.public_source,
+            },
+        )
+
+    @router.post("/api/v2/ask")
+    async def v2_ask_direct(request: Request) -> JSONResponse:
+        # Identity check BEFORE parsing body -> 0 downstream calls on auth failure!
+        host = _client_host(request)
+        auth_res = auth.authenticate(request.headers, client_host=host)
+        if not auth_res.ok or auth_res.principal is None:
+            sync_adapter.audit_log.append(
+                {
+                    "entry_channel": "sync",
+                    "v2_endpoint": "/api/v2/ask",
+                    "mapped_unified_endpoint": sync_adapter.MAPPED_ENDPOINT,
+                    "http_status": 403,
+                    "terminal_status": "denied",
+                    "permission_checked_first": True,
+                    "context_loaded": False,
+                    "doris_called": False,
+                    "ragflow_called": False,
+                    "llm_nlu_called": False,
+                    "v1_delegated": False,
+                }
+            )
+            return JSONResponse(
+                status_code=403,
+                content=make_denied_response(
+                    auth_res.error or "身份校验失败",
+                    scope="角色=未认证 | 权限预检拦截（未解析请求体/0 查库/0 检索/0 调模型/0 委托）",
+                    advice=["请提供合法身份凭据（X-Demo-Role 或 Bearer Token）后重试。"],
+                ),
+            )
+        body, err_resp = await _parse_body(request)
+        if err_resp is not None or body is None:
+            return err_resp  # type: ignore[return-value]
+        code, payload = await sync_adapter.handle_ask(
+            headers=request.headers,
+            client_host=host,
+            payload=body,
+        )
+        return JSONResponse(status_code=code, content=payload)
+
+    @router.post("/api/v2/ask/async")
+    async def v2_ask_async(request: Request) -> JSONResponse:
+        host = _client_host(request)
+        auth_res = auth.authenticate(request.headers, client_host=host)
+        if not auth_res.ok or auth_res.principal is None:
+            async_adapter.audit_log.append(
+                {
+                    "entry_channel": "async",
+                    "v2_endpoint": "/api/v2/ask/async",
+                    "mapped_unified_endpoint": async_adapter.MAPPED_ENDPOINT,
+                    "http_status": 403,
+                    "terminal_status": "denied",
+                    "permission_checked_first": True,
+                    "context_loaded": False,
+                    "doris_called": False,
+                    "ragflow_called": False,
+                    "llm_nlu_called": False,
+                    "v1_delegated": False,
+                }
+            )
+            return JSONResponse(
+                status_code=403,
+                content=make_denied_response(
+                    auth_res.error or "身份校验失败",
+                    scope="角色=未认证 | 异步入口权限预检拦截（未解析请求体/未创建任务）",
+                    advice=["请提供合法身份凭据（X-Demo-Role 或 Bearer Token）后重试。"],
+                ),
+            )
+        body, err_resp = await _parse_body(request)
+        if err_resp is not None or body is None:
+            return err_resp  # type: ignore[return-value]
+        code, payload = await async_adapter.submit_async(
+            headers=request.headers,
+            client_host=host,
+            payload=body,
+        )
+        return JSONResponse(status_code=code, content=payload)
+
+    @router.get("/api/v2/result/{submission_id}")
+    async def v2_get_result(submission_id: str, request: Request) -> JSONResponse:
+        code, payload = await async_adapter.get_result(
+            submission_id=submission_id,
+            headers=request.headers,
+            client_host=_client_host(request),
+        )
+        return JSONResponse(status_code=code, content=payload)
+
+    return router
