@@ -238,6 +238,14 @@ def _build_spy_stack(
                     "entries": [],
                     "provenance": {"kb_version": "commerce-kb-514-v1", "release_seq": 1, "namespace": "kb514"},
                 }
+            if "M05" in question:
+                return {
+                    "entries": [{
+                        "entry_id": "M05_PAYMENT_DEF", "ktype": "metric", "title": "M05 支付金额合计",
+                        "text": "M05 支付金额合计的口径说明", "code": "M05", "content_sha256": "a" * 64,
+                    }],
+                    "provenance": {"kb_version": "commerce-kb-514-v1", "release_seq": 1, "namespace": "kb514"},
+                }
             return {
                 "status": "ok",
                 "entries": [

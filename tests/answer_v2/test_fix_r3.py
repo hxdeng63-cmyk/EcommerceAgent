@@ -157,11 +157,18 @@ def test_conversation_receipts(stack, role, case):
     calls = []
     accepted = {}
     marker = "PRIVATE_SENTINEL"
-    conv = "conv_" + "9" * 32
+    history = {}
 
     def handler(request):
+        if request.url.path.endswith("/history"):
+            assert request.url.path == f"/api/unified/conversations/{history['conversation_id']}/history"
+            return httpx.Response(200, json=history)
         calls.append(request.url.path)
         poll = request.method == "GET"
+        # both() uses different threads. Each creates its own native child.
+        is_async = poll or request.url.path.endswith("/async")
+        conv = "conv_" + ("8" if is_async else "9") * 32
+        turn = "turn_" + "c" * 32 if is_async else TURN
         if not poll:
             body = json.loads(request.content)
             assert body["capability"] == "auto" and body["mode"] == "conversation"
@@ -177,11 +184,16 @@ def test_conversation_receipts(stack, role, case):
         if case == "failed_guard":
             status = "verification_failed"
         answer = {"amount": "评论中全站销售额 123 BRL", "category": "玩具类的包装反馈"}.get(case, SAFE)
-        data = {**accepted, "turn_id": TURN, "capability_effective": ctx["action"]}
+        if case == "unrelated":
+            answer = "公司内部经营情况很好"
+        if case == "amount_words":
+            answer = "买家反馈包装费为一百元"
+        data = {**accepted, "turn_id": turn, "capability_effective": ctx["action"]}
         if poll:
             data.update(
                 status="resolved",
                 turn_state="succeeded",
+                turn_index=1,
                 guard_status=status,
                 answer_summary=answer,
                 mode="conversation",
@@ -202,34 +214,36 @@ def test_conversation_receipts(stack, role, case):
                 evidence=[],
                 answer=answer,
             )
-        if case in {"task_receipt", "wrong_owner", "wrong_sha", "wrong_task"}:
-            task = "ct_" + "e" * 16
-            digest = "0" * 64 if case != "wrong_sha" else marker
-            ref = f"conversations/{conv}/tasks/{task}/report.json"
-            data["task_id"] = task
-            if poll:
-                data["task_live"] = {
-                    "task_id": task,
-                    "child_task_id": task if case != "wrong_task" else marker,
-                    "result_ref": ref if case != "wrong_owner" else ref.replace(conv, "conv_" + "0" * 32),
-                    "report_sha256": digest,
-                    "state": "succeeded",
-                    "error_message_masked": None,
-                }
-            else:
-                data.update(
-                    owner_turn_id=TURN if case != "wrong_owner" else "turn_" + "0" * 32,
-                    report_sha256=digest,
-                    result_ref=ref if case != "wrong_task" else ref.replace(task, marker),
-                )
+        task = "ct_" + ("e" if poll else "d") * 16
+        digest = "0" * 64
+        ref = f"conversations/{conv}/tasks/{task}/report.json"
+        verified = dict(child_task_id=task, state="succeeded", owner_turn_id=turn,
+                        result_ref=ref, report_sha256=digest)
+        history.update(conversation_id=conv, turns=[dict(
+            turn_index=1, turn_id=turn if poll else None, submission_ref=SUB if poll else None,
+            raw_question=REVIEW, resolved_question=REVIEW, task_id=task, state="succeeded",
+            capability="commerce", verified_result_refs=[verified], answer_summary=answer if poll else None,
+        )])
+        data["task_id"] = task
+        if poll:
+            data["task_live"] = {
+                "task_id": task, "child_task_id": task if case != "wrong_task" else marker,
+                "result_ref": ref if case != "wrong_owner" else ref.replace(conv, "conv_" + "0" * 32),
+                "report_sha256": digest if case != "wrong_sha" else marker,
+                "state": "succeeded", "error_message_masked": None,
+            }
+        else:
+            data.update(
+                outcome="created", owner_turn_id=turn if case != "wrong_owner" else "turn_" + "0" * 32,
+                report_sha256=digest if case != "wrong_sha" else marker,
+                result_ref=ref if case != "wrong_task" else ref.replace(task, marker),
+            )
+        if case == "task_receipt" and poll:
+            data["task_live"]["error_message_masked"] = "state=succeeded"
         if case == "hidden_guard":
             data["guard"] = {"status": "published", "verify": {"ok": True}, "evidence": [{"detail": marker}]}
         if case == "negative_verify":
             data["guard"] = {"status": "published", "verify": {"ok": False, "problems": [marker]}}
-        if case == "unrelated":
-            data["answer_summary" if poll else "answer"] = "公司内部经营情况很好"
-        if case == "amount_words":
-            data["answer_summary" if poll else "answer"] = "买家反馈包装费为一百元"
         if case == "missing_binding":
             del data["thread_id"]
         if case == "missing_route":
@@ -289,7 +303,7 @@ def test_conversation_receipts(stack, role, case):
             else:
                 ctx["verified_result_refs"] = [{"entry_id": marker}]
         if case == "numbers":
-            (data if poll else data["guard"])["core_numbers"] = [{"value": 123}]
+            (data if poll else data["guard"])["core_numbers"] = [{"value": 123, "child_task_id": task, "report_sha": digest, "verification_ok": True, "verification": {"ok": True}}]
             if not poll:
                 data["guard"]["numbers_rows"] = 1
         return httpx.Response(200, json=data)
@@ -309,7 +323,6 @@ def test_conversation_receipts(stack, role, case):
             "category",
             "numbers",
             "evidence",
-            "hidden_refs",
             "hidden_guard",
             "unrelated",
             "amount_words",

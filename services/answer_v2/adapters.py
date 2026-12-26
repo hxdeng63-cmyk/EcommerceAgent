@@ -8,7 +8,7 @@ Improvements over R4:
    through `V1DelegateBackend` (or offline runtime in unit tests).
 4. Wraps outer `enforce_output_boundary` / `enforce_real_output_boundary` in `try/except
    PermissionError` -> structured `denied` (fixes R4's uncaught HTTP 500 bug!).
-5. Shares deterministic `scoped_thread_id = uuid5(_NS_V2, f"{subject_id}|{role}|{thread_id}")`
+5. Shares an authenticated scope (subject, role, authentication mode and categories)
    between sync & async channels in real mode.
 6. Optional `v2_audit.jsonl` append-only audit log (metadata only, zero secrets/restricted text).
 """
@@ -44,6 +44,15 @@ def _scoped_unified_thread_id(subject_id: str, role: str, thread_id: str, *, sce
     if scenario == "real":
         return str(uuid.uuid5(_NS_V2, f"{subject_id}|{role}|{thread_id}"))
     return str(uuid.uuid5(_NS_V2, f"{subject_id}|{role}|{scenario}|{thread_id}"))
+
+
+def _owner_scope(principal: Principal) -> str:
+    return json.dumps([principal.auth_mode, sorted(principal.allowed_categories)], separators=(",", ":"))
+
+
+def _principal_thread(principal: Principal, thread_id: str, scenario: str) -> str:
+    key = json.dumps([_owner_scope(principal), scenario, thread_id.strip()])
+    return _scoped_unified_thread_id(principal.subject_id, principal.role, key)
 
 
 class V2AuditLog:
@@ -161,9 +170,7 @@ class SyncUnifiedV2Adapter:
             scenario = "real"
 
         scoped_tid = (
-            _scoped_unified_thread_id(
-                principal.subject_id, principal.role, str(thread_id or ""), scenario=str(scenario or "real")
-            )
+            _principal_thread(principal, thread_id, str(scenario or "real"))
             if isinstance(thread_id, str) and thread_id.strip()
             else ""
         )
@@ -257,6 +264,7 @@ class AsyncSubmissionStore:
                         submission_id TEXT PRIMARY KEY,
                         owner_subject_id TEXT NOT NULL,
                         owner_role TEXT NOT NULL,
+                        owner_scope TEXT,
                         thread_id TEXT NOT NULL,
                         scenario TEXT NOT NULL,
                         query TEXT NOT NULL,
@@ -269,6 +277,10 @@ class AsyncSubmissionStore:
                         updated_at_utc TEXT NOT NULL
                     )"""
                 )
+                # Legacy submissions lack a trustworthy authorization scope.
+                columns = conn.execute("PRAGMA table_info(v2_async_submissions)").fetchall()
+                if not any(column[1] == "owner_scope" for column in columns):
+                    conn.execute("ALTER TABLE v2_async_submissions ADD COLUMN owner_scope TEXT")
             finally:
                 conn.close()
 
@@ -278,6 +290,7 @@ class AsyncSubmissionStore:
         submission_id: str,
         owner_subject_id: str,
         owner_role: str,
+        owner_scope: str,
         thread_id: str,
         scenario: str,
         query: str,
@@ -290,14 +303,15 @@ class AsyncSubmissionStore:
                 conn.execute("BEGIN IMMEDIATE")
                 conn.execute(
                     """INSERT INTO v2_async_submissions(
-                        submission_id, owner_subject_id, owner_role, thread_id, scenario, query,
+                        submission_id, owner_subject_id, owner_role, owner_scope, thread_id, scenario, query,
                         state, http_status, result_json, mapped_unified_endpoint,
                         unified_submission_ref, created_at_utc, updated_at_utc
-                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (
                         submission_id,
                         owner_subject_id,
                         owner_role,
+                        owner_scope,
                         thread_id,
                         scenario,
                         query,
@@ -475,6 +489,7 @@ class AsyncUnifiedV2Adapter:
                 submission_id=submission_id,
                 owner_subject_id=principal.subject_id,
                 owner_role=principal.role,
+                owner_scope=_owner_scope(principal),
                 thread_id=clean_tid,
                 scenario=scenario,
                 query=clean_q,
@@ -494,7 +509,7 @@ class AsyncUnifiedV2Adapter:
         query: str,
     ) -> None:
         unified_sub_ref_box: dict[str, str | None] = {"ref": None}
-        scoped_tid = _scoped_unified_thread_id(principal.subject_id, principal.role, thread_id, scenario=scenario)
+        scoped_tid = _principal_thread(principal, thread_id, scenario)
 
         def _offline_async_delegate(r: str, scen: str, tid: str, q: str) -> dict[str, Any]:
             st = _scoped_unified_thread_id(principal.subject_id, r, tid, scenario=scen)
@@ -614,8 +629,11 @@ class AsyncUnifiedV2Adapter:
                 "未找到对应的异步提交记录。", scope=f"角色={principal.role} | submission_id 不存在"
             )
 
-        # Strict (subject_id, role) dual ownership verification (Decision D2)!
-        if rec["owner_subject_id"] != principal.subject_id or rec["owner_role"] != principal.role:
+        if (
+            rec["owner_subject_id"] != principal.subject_id
+            or rec["owner_role"] != principal.role
+            or rec["owner_scope"] != _owner_scope(principal)
+        ):
             self.audit_log.append(
                 {
                     "entry_channel": "async_poll",
@@ -632,7 +650,7 @@ class AsyncUnifiedV2Adapter:
             return (
                 403,
                 make_denied_response(
-                    "权限不足：当前主体/角色无权读取其他用户或角色提交的异步任务结果（双重归属校验拦截）。",
+                    "权限不足：当前身份或授权范围与提交时不一致。",
                     scope=f"主体={principal.subject_id} | 角色={principal.role} | 异步结果归属校验拦截",
                     advice=["请使用提交该异步任务时的同一主体与角色凭据查询结果。"],
                 ),

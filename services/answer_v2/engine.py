@@ -19,9 +19,11 @@ Mode 2 (`runtime_mode="offline_synthetic"`):
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from services.answer_v2.auth import Principal, principal_from_role_header
@@ -444,8 +446,8 @@ class AnswerV2Engine:
             )
             return self._safe_return_real(principal, 200, resp, audit)
 
-        # Step 4: Load isolated session keyed by (subject_id, role, "real", thread_id)
-        session = self.sessions.get(principal.role, scen_key, clean_tid, subject_id=principal.subject_id)
+        # Step 4: Use the same authenticated thread as the downstream session.
+        session = self.sessions.get(principal.role, scen_key, scoped_thread_id or clean_tid, subject_id=principal.subject_id)
         audit["context_loaded"] = True
 
         # Step 5: Real hybrid NLU (L1/L2 rules -> bounded glm-5.4 fallback only on low confidence)
@@ -784,7 +786,36 @@ class AnswerV2Engine:
                 rows=[],
             ).to_dict()
 
-        if not kres.entries:
+        # Match evidence by identity rather than retrieval rank.
+        entries = []
+        evidence = []
+        for ent, ev in zip(kres.entries, kres.evidence, strict=False):
+            if parsed.metric_code and (
+                ent.get("ktype") != "metric" or ent.get("code") != parsed.metric_code
+            ):
+                continue
+            if ev.id != ent.get("ev_id"):
+                continue
+            if parsed.metric_code == "M11":
+                # The signed title and examples name restricted categories.
+                # Quote only the definition and denominator rule in both surfaces.
+                text = ent["text"]
+                digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+                formula = re.search(r"^definition\(base contract\): ([^；\n]+)", text, re.M)
+                denominator = re.search(r"^分母 = [^\n]+", text, re.M)
+                if (
+                    not formula or not denominator or digest != ent.get("content_sha256")
+                    or ent.get("metric_id") != "m11_category_sales_contribution"
+                    or digest[:12] not in ev.detail
+                ):
+                    continue
+                excerpt = f"{formula[1]}。{denominator[0]}"
+                ent = dict(ent, title="M11 品类月贡献份额", text=excerpt)
+                ev = replace(ev, detail=f"[M11] {excerpt} (metric=M11, sha={digest[:12]})")
+            entries.append(ent)
+            evidence.append(ev)
+
+        if not entries:
             return TerminalResponse(
                 status="fallback",
                 answer="【知识库空命中】真实 RAGFlow 知识库（kb514）中未检索到与该问题匹配的概念或口径条目（诚实空结果，不编造、不回退未认证来源）。",
@@ -799,7 +830,7 @@ class AnswerV2Engine:
             ).to_dict()
 
         answer_lines = ["【真实 RAGFlow 知识库（kb514）概念与口径说明】（注：仅口径定义参考，非实时业务实测数值）"]
-        for ent in kres.entries[:3]:
+        for ent in entries[:3]:
             txt = str(ent.get("text") or "").strip()
             answer_lines.append(f"- 【{ent['title']}】{txt[:320]}{'…' if len(txt) > 320 else ''}")
 
@@ -818,7 +849,7 @@ class AnswerV2Engine:
                 "以上为已发布知识库（kb514）中的口径/概念定义；如需具体时期业务数值，请指定时间窗查询 Doris 指标。"
             ],
             follow_up="是否需要基于上述口径进一步查询授权范围内的真实 Doris 指标数值？",
-            evidence=list(kres.evidence[:5]),
+            evidence=evidence[:5],
             rows=[],
         ).to_dict()
 

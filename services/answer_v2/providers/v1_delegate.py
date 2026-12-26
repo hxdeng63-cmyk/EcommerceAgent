@@ -24,6 +24,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass, field
+from functools import wraps
 from typing import Any, Protocol
 from urllib.parse import urlparse
 
@@ -184,12 +185,12 @@ def _routed_route(routed: Any, fallback: str) -> str:
     return fallback
 
 
-def _valid_task_binding(data: dict[str, Any], poll: bool, *, reuse_owner: str | None = None) -> bool:
-    """Validate optional child receipt metadata. Never open or expose its path."""
+def _valid_task_binding(data: dict[str, Any], poll: bool) -> bool:
+    """Validate the native commerce child receipt. Never open or expose its path."""
     task = data.get("task_id")
     live = data.get("task_live")
-    if not task:
-        return not live and not any(data.get(key) for key in ("owner_turn_id", "result_ref", "report_sha256"))
+    if not task or (not poll and live is not None):
+        return False
     if not re.fullmatch(r"ct_[0-9a-f]{16}", str(task)):
         return False
     meta = _as_dict(live) if poll else data
@@ -203,10 +204,10 @@ def _valid_task_binding(data: dict[str, Any], poll: bool, *, reuse_owner: str | 
                 not in (None, f"state={data.get('turn_state')}")
             )
             or meta.get("cancel_requested")
-            or meta.get("error_code")
+            or any(meta.get(k) for k in ("error", "error_code", "error_detail", "cutoff"))
         ):
             return False
-    elif data.get("owner_turn_id") != data.get("turn_id") and data.get("owner_turn_id") != reuse_owner:
+    elif not _TURN.fullmatch(str(data.get("owner_turn_id", ""))):
         return False
     expected = [data["conversation_id"], "tasks", task, "report.json"]
     ok = bool(
@@ -224,7 +225,9 @@ def _v1_failure(data: dict[str, Any], state: str, guard: str, answer: str) -> st
     if (
         data.get("status") not in (None, "resolved")
         or data.get("ok", True) is not True
-        or any(data.get(k) for k in ("error", "error_code", "error_detail", "cutoff"))
+        or any(data.get(k) for k in ("error", "error_code", "error_detail", "cutoff", "cancel_requested", "error_message_masked"))
+        or _as_dict(verification).get("problems")
+        or ("verify" in _as_dict(data.get("guard")) and verification is None)
         or state in ("failed", "cancelled", "interrupted", "error")
         or guard == "failed"
     ):
@@ -256,7 +259,6 @@ def _v1_result_from_payload(
     request: dict[str, Any],
     conversation_id: str | None = None,
     answer_limit: int,
-    reuse_owner: str | None = None,
 ) -> V1DelegateResult:
     if not isinstance(data, dict):
         return V1DelegateResult(
@@ -304,7 +306,7 @@ def _v1_result_from_payload(
             and (ctx.get("action") != route or ctx.get("resolved_question") != request["query"])
         )
         or (isinstance(routed, list) and len(routed) != 1)
-        or (route == "commerce" and state == "succeeded" and not _valid_task_binding(data, poll, reuse_owner=reuse_owner))
+        or (route == "commerce" and state == "succeeded" and not _valid_task_binding(data, poll))
         or not isinstance(route, str)
         or not route
         or (
@@ -321,8 +323,6 @@ def _v1_result_from_payload(
             and _as_dict(guard.get("verify")).get("ok") is not True
         )
     ):
-        failure = "V1_INVALID_PAYLOAD"
-    if not failure and reuse_owner == "" and not poll:
         failure = "V1_INVALID_PAYLOAD"
     # The UI submission view exposes background and core_numbers at the top
     # level. The synchronous router exposes evidence and guard.core_numbers.
@@ -375,7 +375,167 @@ def _v1_result_from_payload(
     )
 
 
-class HttpLoopbackV1Delegate:
+def _invalid(endpoint: str) -> V1DelegateResult:
+    return V1DelegateResult(
+        False, endpoint, "", "error", "", error_code="V1_INVALID_PAYLOAD",
+        processing_completed=False, business_ok=False,
+    )
+
+
+def _serialized(method):
+    """Keep a dedup reply from overtaking its creator, without blocking other threads."""
+    @wraps(method)
+    def call(self, *, principal, scoped_thread_id, **kwargs):
+        scope = (principal.subject_id, principal.role, principal.auth_mode, principal.allowed_categories)
+        endpoint = "/api/unified/ask" + ("/async" if method.__name__ == "delegate_async" else "")
+        with self._binding_lock:
+            original, lock = self._threads.setdefault(scoped_thread_id, (scope, threading.Lock()))
+        if original != scope:
+            return _invalid(endpoint)
+        with lock:
+            return method(self, principal=principal, scoped_thread_id=scoped_thread_id, **kwargs)
+    return call
+
+
+@dataclass(frozen=True)
+class _Binding:
+    thread: str
+    capability: str
+    query: str
+    conversation: str
+    task: str
+    owner: str
+    path: str
+    digest: str
+
+
+def _prove_turn(data, result, request, history, poll) -> _Binding | None:
+    """UI views echo the submitted query. Only persisted turns describe execution."""
+    conv, task, turn = data["conversation_id"], data["task_id"], data["turn_id"]
+    meta = data["task_live"] if poll else data
+    idx = data.get("turn_index") if poll else data["context"].get("turn_index")
+    if (
+        type(idx) is not int or idx < 1 or history.get("conversation_id") != conv
+        or any(history.get(k) for k in ("error", "error_code", "error_detail"))
+        or history.get("ok", True) is not True
+    ):
+        return None
+    turns = history["turns"]
+    matches = [row for row in turns if row.get("turn_index") == idx]
+    if len(matches) != 1:
+        return None
+    row = matches[0]
+    if (
+        row.get("task_id") != task or row.get("state") != "succeeded"
+        or row.get("capability") != "commerce"
+        or row.get("raw_question") != request["query"] or row.get("resolved_question") != request["query"]
+        or row.get("explicit") or row.get("inherited") or row.get("clarify_pending")
+        or row.get("pending_clarification") or row.get("refusal")
+        or row.get("guard_status", result.guard_status) != result.guard_status
+        or row.get("error") or row.get("error_code")
+        or row.get("turn_id") != (turn if poll else None)
+        or row.get("submission_ref") != (result.v1_ref if poll else None)
+        or (poll and row.get("answer_summary") != result.v1_answer)
+    ):
+        return None
+    refs = row.get("verified_result_refs")
+    if not isinstance(refs, list) or len(refs) != 1:
+        return None
+    ref = refs[0]
+    owner = ref.get("owner_turn_id")
+    if not isinstance(owner, str) or not _TURN.fullmatch(owner):
+        return None
+    expected = {
+        "child_task_id": task, "state": "succeeded", "result_ref": meta["result_ref"],
+        "report_sha256": meta["report_sha256"], "owner_turn_id": owner,
+    }
+    created = owner == turn
+    outcome = "created" if created else "dedup_existing"
+    if (
+        ref != expected
+        or any(k in data and data[k] != v for k, v in expected.items())
+        or any(k in meta and meta[k] != v for k, v in expected.items())
+        or data.get("outcome", outcome if poll else None) != outcome
+        or any(r != expected for r in result.verified_refs)
+        or (created and any(r.get("task_id") == task and r["turn_index"] < idx for r in turns))
+    ):
+        return None
+    for number in result.core_numbers:
+        if (
+            number.get("child_task_id") != task or number.get("report_sha") != meta["report_sha256"]
+            or number.get("verification_ok", True) is not True
+            or ("verification" in number and _as_dict(number["verification"]).get("ok") is not True)
+            or (not poll and number.get("verification_ok") is not True)
+            or (poll and _as_dict(number.get("verification")).get("ok") is not True)
+        ):
+            return None
+    return _Binding(request["thread_id"], request["capability"], request["query"], conv, task,
+                    owner, meta["result_ref"], meta["report_sha256"])
+
+
+class _NativeDelegate:
+    """Authenticate session scope before dispatch, then atomically admit a proven turn."""
+
+    def __init__(self):
+        self._binding_lock = threading.Lock()
+        self._threads: dict[str, tuple[tuple, threading.Lock]] = {}
+        self._bindings: dict[str, _Binding] = {}
+        self._questions: dict[tuple[str, str, str], str] = {}
+        self._turns: set[str] = set()
+        self._indices: set[tuple[str, int]] = set()
+        self._conversations: dict[str, str] = {}
+
+    def _history(self, client, conversation):
+        raise NotImplementedError
+
+    def _validated(self, client, data, payload, *, submission=None):
+        poll = submission is not None
+        endpoint = "/api/unified/ask" + ("/async" if poll else "")
+        result = _v1_result_from_payload(
+            data, endpoint=endpoint, request=payload, answer_limit=400 if poll else 2000,
+            ref=submission["submission_ref"] if poll else str(_as_dict(data).get("turn_id") or ""),
+            conversation_id=submission["conversation_id"] if poll else None,
+        )
+        if not result.ok:
+            return result
+        if result.v1_route != "commerce" or result.v1_state != "succeeded":
+            if any(data.get(k) for k in ("task_id", "task_live", "owner_turn_id", "report_sha256", "result_ref")):
+                return _invalid(endpoint)
+            return result
+        try:
+            history = self._history(client, result.v1_conversation_id)
+            binding = _prove_turn(data, result, payload, history, poll)
+        except (httpx.HTTPError, ValueError, TypeError, AttributeError, KeyError):
+            return _invalid(endpoint)
+        if not binding:
+            return _invalid(endpoint)
+
+        # The thread has an immutable authenticated scope. Neither a previous
+        # owner from another process nor a replay of an old turn can enroll it.
+        key = (binding.thread, binding.capability, binding.query)
+        turn = data["turn_id"]
+        with self._binding_lock:
+            prior = self._bindings.get(binding.task)
+            position = (binding.conversation, data["turn_index"] if poll else data["context"]["turn_index"])
+            if (
+                turn in self._turns or position in self._indices
+                or self._conversations.get(binding.thread, binding.conversation) != binding.conversation
+            ):
+                return _invalid(endpoint)
+            if binding.owner == turn:
+                if prior or key in self._questions:
+                    return _invalid(endpoint)
+                self._bindings[binding.task] = binding
+                self._questions[key] = binding.task
+            elif prior != binding or self._questions.get(key) != binding.task:
+                return _invalid(endpoint)
+            self._turns.add(turn)
+            self._indices.add(position)
+            self._conversations[binding.thread] = binding.conversation
+        return result
+
+
+class HttpLoopbackV1Delegate(_NativeDelegate):
     """Stage C1 shadow-mode V1 delegate talking strictly to loopback 127.0.0.1:8774."""
 
     is_simulated = False
@@ -394,42 +554,13 @@ class HttpLoopbackV1Delegate:
         self.base_url = base_url.rstrip("/")
         self.default_timeout_s = max(5.0, min(180.0, float(default_timeout_s)))
         self.qualitative_capability = bool(qualitative_capability)
-        self._binding_lock = threading.Lock()
-        self._bindings: dict[tuple[str, str, str, str, str], dict[str, str]] = {}
+        super().__init__()
 
-    def _binding_key(self, principal: Principal, scoped_thread_id: str, query: str, capability: str) -> tuple[str, str, str, str, str]:
-        return (
-            principal.subject_id, principal.role, principal.auth_mode,
-            scoped_thread_id, f"{capability}|{query}",
-        )
+    def _history(self, client, conversation):
+        response = client.get(f"{self.base_url}/api/unified/conversations/{conversation}/history")
+        return response.json() if response.status_code == 200 else {}
 
-    def _reuse_owner(self, key: tuple[str, str, str, str, str], data: dict[str, Any]) -> str | None:
-        if not isinstance(data, dict):
-            return None
-        task = str(data.get("task_id") or _as_dict(data.get("task_live")).get("task_id") or "")
-        if not task:
-            return None
-        with self._binding_lock:
-            prior = self._bindings.get(key)
-            if prior is None:
-                if any(item["task_id"] == task and item["conversation_id"] == str(data.get("conversation_id") or "")
-                       for item in self._bindings.values()):
-                    return ""
-                return None
-            if prior["task_id"] != task or prior["conversation_id"] != str(data.get("conversation_id") or ""):
-                return ""
-            return prior["owner_turn_id"]
-
-    def _remember_binding(self, key: tuple[str, str, str, str, str], data: dict[str, Any]) -> None:
-        if not isinstance(data, dict):
-            return
-        task = str(data.get("task_id") or _as_dict(data.get("task_live")).get("task_id") or "")
-        conv = str(data.get("conversation_id") or "")
-        turn = str(data.get("turn_id") or "")
-        if task and conv and turn:
-            with self._binding_lock:
-                self._bindings.setdefault(key, {"task_id": task, "conversation_id": conv, "owner_turn_id": turn})
-
+    @_serialized
     def delegate_sync(
         self,
         *,
@@ -451,16 +582,16 @@ class HttpLoopbackV1Delegate:
         try:
             with httpx.Client(trust_env=False, timeout=httpx.Timeout(eff_timeout + 10.0, connect=5.0)) as client:
                 resp = client.post(url, json=payload)
-            if resp.status_code != 200:
-                return V1DelegateResult(
-                    ok=False,
-                    mapped_unified_endpoint="/api/unified/ask",
-                    v1_ref="http_error",
-                    v1_route="error",
-                    v1_answer=f"真实 V1 同步委托返回 HTTP {resp.status_code}。",
-                    error_code=f"V1_HTTP_{resp.status_code}",
-                )
-            data = resp.json()
+                if resp.status_code == 200:
+                    return self._validated(client, resp.json(), payload)
+            return V1DelegateResult(
+                ok=False,
+                mapped_unified_endpoint="/api/unified/ask",
+                v1_ref="http_error",
+                v1_route="error",
+                v1_answer=f"真实 V1 同步委托返回 HTTP {resp.status_code}。",
+                error_code=f"V1_HTTP_{resp.status_code}",
+            )
         except Exception:  # noqa: BLE001
             return V1DelegateResult(
                 ok=False,
@@ -471,20 +602,7 @@ class HttpLoopbackV1Delegate:
                 error_code="V1_TRANSPORT_ERROR",
             )
 
-        key = self._binding_key(principal, scoped_thread_id, query, capability)
-        reuse_owner = self._reuse_owner(key, data)
-        result = _v1_result_from_payload(
-            data,
-            endpoint="/api/unified/ask",
-            ref=str(_as_dict(data).get("turn_id") or ""),
-            request=payload,
-            answer_limit=2000,
-            reuse_owner=reuse_owner,
-        )
-        if result.ok:
-            self._remember_binding(key, data)
-        return result
-
+    @_serialized
     def delegate_async(
         self,
         *,
@@ -579,6 +697,7 @@ class HttpLoopbackV1Delegate:
                         v1_answer=f"真实 V1 异步委托在 {int(eff_timeout)}s 内未完成（TIMEOUT）。",
                         error_code="TIMEOUT",
                     )
+                return self._validated(client, last_view, payload, submission=accepted)
         except Exception:  # noqa: BLE001
             return V1DelegateResult(
                 ok=False,
@@ -589,23 +708,8 @@ class HttpLoopbackV1Delegate:
                 error_code="V1_ASYNC_TRANSPORT_ERROR",
             )
 
-        key = self._binding_key(principal, scoped_thread_id, query, capability)
-        reuse_owner = self._reuse_owner(key, last_view)
-        result = _v1_result_from_payload(
-            last_view,
-            endpoint="/api/unified/ask/async",
-            ref=sub_ref,
-            request=payload,
-            conversation_id=accepted["conversation_id"],
-            answer_limit=400,
-            reuse_owner=reuse_owner,
-        )
-        if result.ok:
-            self._remember_binding(key, last_view)
-        return result
 
-
-class InProcessV1Delegate:
+class InProcessV1Delegate(_NativeDelegate):
     """Stage C2 in-process V1 delegate reusing same-process `UnifiedRuntime`.
 
     Aligns sync and async entry points by running `analyze_intent(..., enable_l3_llm=True)`
@@ -616,8 +720,25 @@ class InProcessV1Delegate:
     is_simulated = False
 
     def __init__(self, runtime: Any, *, enable_l3_llm: bool = True) -> None:
+        super().__init__()
         self.runtime = runtime
         self.enable_l3_llm = bool(enable_l3_llm)
+
+    def _history(self, client, conversation):
+        # No UI registry exists for a direct runtime.ask. Read the persisted
+        # session turn and its verified child reference, just as the UI does.
+        rows = []
+        for ctx in self.runtime._session(conversation).history():
+            refs = ctx.verified_result_refs
+            ref = refs[0] if len(refs) == 1 else {}
+            rows.append(dict(
+                turn_index=ctx.turn_index, raw_question=ctx.raw_question,
+                resolved_question=ctx.resolved_question, capability=ctx.action,
+                explicit=ctx.explicit_filters, inherited=ctx.inherited_filters,
+                clarify_pending=ctx.clarify_pending, pending_clarification=ctx.pending_clarification,
+                task_id=ref.get("child_task_id"), state=ref.get("state"), verified_result_refs=refs,
+            ))
+        return {"conversation_id": conversation, "turns": rows}
 
     def _run_in_process(
         self,
@@ -649,29 +770,20 @@ class InProcessV1Delegate:
                 boundary_guidance=guidance,
             )
 
-        out = self.runtime.ask(
-            decision.effective_query,
-            thread_id=scoped_thread_id,
-            capability=decision.effective_capability,
-            mode=decision.effective_mode,
-            deadline_seconds=int(max(5.0, min(180.0, timeout_s))),
-        )
-        routed = out.get("routed") or {}
-        guard = out.get("guard") or {}
-        return V1DelegateResult(
-            ok=True,
-            mapped_unified_endpoint=endpoint_label,
-            v1_ref=str(out.get("turn_id") or out.get("conversation_id") or "inproc_turn"),
-            v1_route=str(routed.get("primary_route") or decision.primary_route or out.get("action") or "v1"),
-            v1_answer=str(out.get("answer") or ""),
-            v1_state=str(out.get("state") or ""),
-            guard_status=str(guard.get("status") or ""),
-            v1_conversation_id=out.get("conversation_id"),
-            v1_thread_id=out.get("thread_id"),
-            verified_refs=list(out.get("verified_result_refs") or []),
-            boundary_guidance=routed.get("boundary_guidance") if isinstance(routed, dict) else None,
-        )
+        if decision.effective_query != query:
+            return _invalid(endpoint_label)
+        try:
+            out = self.runtime.ask(
+                query, thread_id=scoped_thread_id, capability=decision.effective_capability,
+                mode=decision.effective_mode, deadline_seconds=int(max(5.0, min(180.0, timeout_s))),
+            )
+            # Both outer channels call ask directly. Its real receipt is a turn,
+            # never an asynchronous UI submission.
+            return self._validated(None, out, dict(query=query, thread_id=scoped_thread_id, capability=capability))
+        except Exception:  # noqa: BLE001
+            return _invalid(endpoint_label)
 
+    @_serialized
     def delegate_sync(
         self,
         *,
@@ -689,6 +801,7 @@ class InProcessV1Delegate:
             capability=capability,
         )
 
+    @_serialized
     def delegate_async(
         self,
         *,

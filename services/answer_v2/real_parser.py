@@ -98,7 +98,7 @@ _METRIC_KEYWORD_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 _CONCEPT_CUE_RE = re.compile(
-    r"什么是|解释一下|解释|介绍一下|科普|定义|计算口径|统计口径|口径是什么|口径说明|公式|怎么算|如何计算|原理|方法论|含义|规则口径",
+    r"什么是|解释一下|解释|介绍一下|科普|(?:定义|计算口径|统计口径)(?:是什么)?|口径是什么|口径说明|公式|怎么算|如何计算|原理|方法论|含义|规则口径",
     re.I,
 )
 _ACTUAL_VALUE_CUE_RE = re.compile(
@@ -219,7 +219,7 @@ def _invalid_period(raw: str, start: str | None, end: str | None) -> bool:
 # ASCII words, punctuation or Chinese single characters from a residual string.
 _GLUE = re.compile(
     r"\s+|[，,、。？！?!：:（）()]|请问|请|帮我|麻烦|查一下|查一查|查询|查|统计|看看|看一下|看|"
-    r"展示|列出|显示|一下|分别|只看|只查|只要|仅看|是多少|多少|有(?=多少(?:笔订单|单))|情况|怎么样|"
+    r"展示|列出|显示|一下|分别|只看|只查|只要|仅看|是多少|多少|有(?=多少)|情况|怎么样|"
     r"按月|月度|逐月|每月|各月|的|以及|和|与|及|是|为|呢|吗|实际|"
     r"(?<![a-z0-9_])and(?![a-z0-9_])",
     re.I,
@@ -256,7 +256,7 @@ def _complete_scope(raw: str, code: str, consumed: dict[int, int], cats: list[st
     else:
         tokens.append(_SITE)
     if concept:
-        tokens.append(_CONCEPT_CUE_RE)
+        tokens.insert(0, _CONCEPT_CUE_RE)
     # Exactly one window is allowed. Reject split lists and period fragments.
     spans = consumed.copy()
     for pattern in (_ISO_DATE_RANGE_RE, _YM_PAIR_RE, _SINGLE_YM_RE, _YEAR_ONLY_RE):

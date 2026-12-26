@@ -53,14 +53,14 @@ def native(tmp_path, monkeypatch, stack):
     monkeypatch.setenv("INTENT_L3_LLM_ENABLED", "0")
     backend = HttpLoopbackV1Delegate("http://127.0.0.1:1", qualitative_capability=False)
     client.app.state.v2_engine.v1_backend = backend
-    probe = SimpleNamespace(backend=backend, client=client, spy=spy, numeric=True, receipts=[], calls=[], mutate=None, reports=[], change_history=None, turns=[])
+    probe = SimpleNamespace(runtime=rt, amounts={}, backend=backend, client=client, spy=spy, numeric=True, receipts=[], calls=[], mutate=None, reports=[], change_history=None, turns=[])
 
     def execute(space, task, question):
         assert space.tasks.transition(task, "running")
         report = {"task_id":task, "chain":"monthly_ops","status":"complete_verified",
                   "stats":{}, "review_summary":"评论反映包装破损。"}
         if probe.numeric:
-            report["stats"]["monthly"] = {"executions":[{"columns":["ym","revenue"],"rows":[["2018-06","123.45"]],"sql_sha256":"a"*64}],"fixed_params":{"a":"2018-06"}}
+            report["stats"]["monthly"] = {"executions":[{"columns":["ym","revenue"],"rows":[["2018-06",probe.amounts.get(question, "123.45")]],"sql_sha256":"a"*64}],"fixed_params":{"a":"2018-06"}}
         path = space.output_root / task / "report.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(report),encoding="utf8")
@@ -216,5 +216,4 @@ def test_native_async_intent_rewrite_is_not_original_scope(native,query):
     result=native.backend.delegate_async(**(args()|{"query":query}))
     assert native.receipts[0]["query"]==query
     assert native.turns[0]["context"]["resolved_question"]==query+" M19"
-    assert result.ok
-    assert "123.45" in result.v1_answer and "评论" not in result.v1_answer
+    assert not result.ok and not result.v1_answer and not result.to_evidence_items()
