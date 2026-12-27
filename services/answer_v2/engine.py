@@ -54,6 +54,7 @@ from services.answer_v2.providers.doris_provider import (
 from services.answer_v2.providers.ragflow_provider import RealRagflowKnowledgeAdapter, metric_definition
 from services.answer_v2.providers.v1_delegate import (
     HttpLoopbackV1Delegate,
+    InProcessV1Delegate,
     V1DelegateBackend,
     V1DelegateResult,
     sanitize_public_query,
@@ -1002,10 +1003,13 @@ class AnswerV2Engine:
                 evidence=[],
                 rows=[],
             ).to_dict()
-        # The deployed loopback V1 currently exposes deterministic numeric commerce
-        # delivery only.  Refuse qualitative review delegation before any network call
-        # unless an injected transport explicitly provides the test-only producer.
-        if isinstance(self.v1_backend, HttpLoopbackV1Delegate) and not self.v1_backend.qualitative_capability:
+        # The deployed V1 currently exposes deterministic numeric commerce delivery only.
+        # Refuse qualitative review delegation before any dispatch unless an injected
+        # backend explicitly declares qualitative_capability=True.
+        if (
+            isinstance(self.v1_backend, (HttpLoopbackV1Delegate, InProcessV1Delegate))
+            and not self.v1_backend.qualitative_capability
+        ):
             return TerminalResponse(
                 status="fallback",
                 answer="当前 V1 未提供可核实的定性评论摘要能力，已在委托前停止。",

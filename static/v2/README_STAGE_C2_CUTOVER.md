@@ -1,11 +1,62 @@
-# Answer V2 前端产物与阶段 C2 切流说明（D4b）
+# Answer V2 前端产物与阶段 C2 同壳开关操作说明
 
-- **当前阶段（C1 影子实测期）**：
-  - 本目录 `static/v2/index.html` 基于 `05_CACHE/commerce-agent/20261226/answer-v2/ui-r2/dist/index.html` 复制并做最小运行态适配（顶栏动态拉取 `GET /api/v2/runtime/info` 展示真实 Doris / RAGFlow `kb514` / `glm-5.4` / `ops` 授权品类，兼容可选 `scenario` 字段）。
-  - 挂载于独立影子服务 `http://127.0.0.1:8776/v2`（静态目录 `/static/v2`，严禁 `app.mount("/")` 遮蔽 `/api/*`）。
-  - 原 `static/unified/` 与现网 `http://127.0.0.1:8774/unified` 保持 **0 改动**。
+## 1. 单一特性开关（Stage C2 定案）
 
-- **未来阶段（C2 同壳切流预案，须用户二次显式授权）**：
-  1. 在非锁定的 `api/unified_ui_app.py` 增补特性开关 `COMMERCE_ENABLE_V2=0|1`（默认 `0`）与入口切流开关 `COMMERCE_UNIFIED_DEFAULT_UI=v1|v2`（默认 `v1`），并将 `V1DelegateBackend` 切换为同进程 `InProcessV1Delegate(app.state.runtime)`。
-  2. 保留 `static/unified/`（挂载于 `/static/unified` 与 `/unified/v1`）与 `static/v2/`（挂载于 `/static/v2` 与 `/v2`），绝不覆盖删除原 V1 静态资源。
-  3. **一键回滚**：将 `COMMERCE_ENABLE_V2=0`（或 `COMMERCE_UNIFIED_DEFAULT_UI=v1`）并重启 8774，即可在 15 秒内完全恢复原 `/unified` 页面与纯 V1 服务，且无需修改任何 11 个 V1.0.0 字节锁定文件或 MC-07C/07F witness 固定文件。
+`api/unified_ui_app.py` 仅使用单一环境变量 `COMMERCE_ENABLE_V2`（默认 `0`；仅接受 `0` 或 `1`，其他非空值 fail-closed 拒绝启动），单进程单 worker（`workers=1`），完整保留 `selected_binding.json` SHA 校验与端口空闲检查。
+
+| 开关状态 | `/unified` 入口 | V2 路由与静态资源 | V1 原静态文件与 API | V2 状态与依赖 |
+| --- | --- | --- | --- | --- |
+| `COMMERCE_ENABLE_V2=0`（默认） | 307 → `/static/unified/index.html`（V1 原页面） | `/v2`、`/static/v2/*`、`/api/v2/*` 均 404；根路径 `/` 404 | `/static/unified/*`、`/healthz`、`/api/unified/*`、`/api/task`、`/ws/*` 100% 保持原行为 | 零导入、零初始化、不创建 `v2_state/` |
+| `COMMERCE_ENABLE_V2=1` | 307 → `/static/v2/index.html`（新版工作台） | 挂载 `/v2`、`/static/v2` 及 `/api/v2/ask`、`/api/v2/ask/async`、`/api/v2/result/{submission_id}`、`/api/v2/runtime/info`；不挂根路径 `/` | 保留 `/static/unified/*`；V1 原 API（`/api/unified/*`、`/api/task`、`/ws/*`、`/healthz`）保持默认兼容、不重写、不额外强制登录 | 在 lifespan 中先起 V1 `app.state.runtime`，再以 `InProcessV1Delegate(app.state.runtime)` 初始化独立 `<runtime_dir>/v2_state/`（`v2_sessions.sqlite`、`v2_async_submissions.sqlite`、`v2_audit.jsonl`）；关闭时先取消并排空 V2，再停 V1 runtime |
+
+## 2. 保留的 C1 安全边界与已知限制
+
+- **V2 安全边界不变**：
+  - 所有 `/api/v2/*` 接口先做身份校验再解析请求体，未认证直接 HTTP 403；
+  - 异步结果读取 `/api/v2/result/{submission_id}` 强制校验 `(subject_id, role, owner_scope)`；
+  - 默认 `COMMERCE_V2_AUTH_MODE=dev_demo_header`（仅限本机 loopback `X-Demo-Role`，支持切换 `hmac_token`）；
+  - 可配置 `COMMERCE_V2_OPS_ALLOWED_CATEGORIES`（默认 `bed_bath_table,housewares`；显式配置非法项时 fail-closed 拒绝启动）；
+  - 真实模式硬禁用合成公开语料（`COMMERCE_V2_PUBLIC_SOURCE` 默认 `disabled`，禁止 `synthetic`）；
+  - `InProcessV1Delegate` 默认 `qualitative_capability=False`，定性评论在委托前诚实降级，无 HTTP 回调与自循环。
+- **已知限制（必须明确）**：
+  - `dev_demo_header` 仅适用于内网单人本机 loopback 演示，角色头可被本机调用方自行指定；
+  - 为保持 V1 向后兼容，`/api/unified/*`、`/api/task`、`/ws/*` 默认不额外强制登录，本机直调 V1 原接口不受 V2 角色限制；
+  - 11 个 V1.0.0 字节锁定文件、36 项签根 / witness、`selected_binding.json` 与 `static/unified/*` 保持零改动。
+
+## 3. 启用与一键回滚步骤（仅在获得现网切流授权后执行）
+
+> 注意：C2 本地开发分支仅完成代码与隔离验证，**尚未对现网 8774 执行切换或重启**。
+
+### 启用（V1 → V2）
+
+```powershell
+# 1. 干净停止现网 8774（确认 active_business=0）
+powershell -File ops\unified\stop_unified.ps1
+
+# 2. 显式设置血统策略与单一开关（可按需配置 COMMERCE_V2_OPS_ALLOWED_CATEGORIES）
+$env:COMMERCE_DEFAULT_BUNDLE_POLICY = "D:\dsh-work\01_PROJECTS\commerce-agent\output\unified\_runtime\default_bundle_policy_v1.runtime.json"
+$env:COMMERCE_ENABLE_V2 = "1"
+
+# 3. 通过既有单 worker 启动器启动并核验 /healthz、/unified、/api/v2/runtime/info
+powershell -File ops\unified\start_unified.ps1 -Model glm-5.4
+```
+
+### 一键回滚（V2 → V1）
+
+```powershell
+# 1. 干净停止 8774
+powershell -File ops\unified\stop_unified.ps1
+
+# 2. 关闭开关（或 Remove-Item Env:COMMERCE_ENABLE_V2）
+$env:COMMERCE_ENABLE_V2 = "0"
+$env:COMMERCE_DEFAULT_BUNDLE_POLICY = "D:\dsh-work\01_PROJECTS\commerce-agent\output\unified\_runtime\default_bundle_policy_v1.runtime.json"
+
+# 3. 重启 8774 并核验回滚结果：
+#    - GET /healthz -> 200
+#    - GET /unified -> 307 /static/unified/index.html
+#    - GET /v2、/static/v2/index.html、/api/v2/runtime/info -> 404
+#    - 原 conversations/ 与 default_bundle_cutover*.json 均未改动；独立 v2_state/ 可保留审计或按需移除
+powershell -File ops\unified\start_unified.ps1 -Model glm-5.4
+```
+
+如需代码级彻底回退，可直接回退本分支新增的 C2 增量提交（因 11 个锁定文件与 36 项签根零改动，回退无冲突）。

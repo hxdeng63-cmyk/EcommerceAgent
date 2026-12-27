@@ -7,11 +7,15 @@ Security invariants:
 2. Compatible with both `dev_demo_header` (loopback `X-Demo-Role` + optional `X-Demo-Subject`)
    and `hmac_token` (`Authorization: Bearer v2.<payload>.<sig>`).
 3. Exposes non-sensitive `GET /api/v2/runtime/info` for the frontend top bar (zero secrets).
+4. Supports both static assembly (`create_answer_v2_router`, Stage C1 shadow app) and
+   lifespan-bound lazy assembly (`create_lazy_answer_v2_router`, Stage C2 unified app),
+   failing closed with HTTP 503 if accessed before lifespan startup or after shutdown.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -22,18 +26,31 @@ from services.answer_v2.auth import AuthProvider
 from services.answer_v2.models import make_denied_response, make_error_response
 
 
-def create_answer_v2_router(
-    sync_adapter: SyncUnifiedV2Adapter,
-    async_adapter: AsyncUnifiedV2Adapter,
-    *,
-    auth_provider: AuthProvider | None = None,
-    runtime_info_provider: Callable[[], dict[str, Any]] | None = None,
+@dataclass(frozen=True)
+class AnswerV2RouteBindings:
+    sync_adapter: SyncUnifiedV2Adapter
+    async_adapter: AsyncUnifiedV2Adapter
+    auth_provider: AuthProvider
+    runtime_info_provider: Callable[[], dict[str, Any]] | None = None
+
+
+def create_lazy_answer_v2_router(
+    get_bindings: Callable[[], AnswerV2RouteBindings | None],
 ) -> APIRouter:
+    """Create the 4-route Answer V2 router backed by a lifespan-managed binding getter."""
     router = APIRouter()
-    auth = auth_provider or sync_adapter.auth_provider
 
     def _client_host(request: Request) -> str | None:
         return request.client.host if request.client else None
+
+    def _not_ready() -> JSONResponse:
+        return JSONResponse(
+            status_code=503,
+            content=make_error_response(
+                "Answer V2 运行时尚未就绪或正在关闭。",
+                scope="Answer V2 生命周期未就绪",
+            ),
+        )
 
     async def _parse_body(request: Request) -> tuple[dict[str, Any] | None, JSONResponse | None]:
         try:
@@ -46,19 +63,27 @@ def create_answer_v2_router(
 
     @router.get("/api/v2/runtime/info")
     async def v2_runtime_info() -> JSONResponse:
-        if runtime_info_provider is not None:
-            return JSONResponse(status_code=200, content=runtime_info_provider())
+        bindings = get_bindings()
+        if bindings is None:
+            return _not_ready()
+        if bindings.runtime_info_provider is not None:
+            return JSONResponse(status_code=200, content=bindings.runtime_info_provider())
         return JSONResponse(
             status_code=200,
             content={
-                "runtime_mode": sync_adapter.engine.runtime_mode,
-                "auth_mode": getattr(auth, "mode", "unknown"),
-                "public_source": sync_adapter.engine.public_source,
+                "runtime_mode": bindings.sync_adapter.engine.runtime_mode,
+                "auth_mode": getattr(bindings.auth_provider, "mode", "unknown"),
+                "public_source": bindings.sync_adapter.engine.public_source,
             },
         )
 
     @router.post("/api/v2/ask")
     async def v2_ask_direct(request: Request) -> JSONResponse:
+        bindings = get_bindings()
+        if bindings is None:
+            return _not_ready()
+        sync_adapter = bindings.sync_adapter
+        auth = bindings.auth_provider
         # Identity check BEFORE parsing body -> 0 downstream calls on auth failure!
         host = _client_host(request)
         auth_res = auth.authenticate(request.headers, client_host=host)
@@ -98,6 +123,11 @@ def create_answer_v2_router(
 
     @router.post("/api/v2/ask/async")
     async def v2_ask_async(request: Request) -> JSONResponse:
+        bindings = get_bindings()
+        if bindings is None:
+            return _not_ready()
+        async_adapter = bindings.async_adapter
+        auth = bindings.auth_provider
         host = _client_host(request)
         auth_res = auth.authenticate(request.headers, client_host=host)
         if not auth_res.ok or auth_res.principal is None:
@@ -136,7 +166,10 @@ def create_answer_v2_router(
 
     @router.get("/api/v2/result/{submission_id}")
     async def v2_get_result(submission_id: str, request: Request) -> JSONResponse:
-        code, payload = await async_adapter.get_result(
+        bindings = get_bindings()
+        if bindings is None:
+            return _not_ready()
+        code, payload = await bindings.async_adapter.get_result(
             submission_id=submission_id,
             headers=request.headers,
             client_host=_client_host(request),
@@ -144,3 +177,20 @@ def create_answer_v2_router(
         return JSONResponse(status_code=code, content=payload)
 
     return router
+
+
+def create_answer_v2_router(
+    sync_adapter: SyncUnifiedV2Adapter,
+    async_adapter: AsyncUnifiedV2Adapter,
+    *,
+    auth_provider: AuthProvider | None = None,
+    runtime_info_provider: Callable[[], dict[str, Any]] | None = None,
+) -> APIRouter:
+    auth = auth_provider or sync_adapter.auth_provider
+    static_bindings = AnswerV2RouteBindings(
+        sync_adapter=sync_adapter,
+        async_adapter=async_adapter,
+        auth_provider=auth,
+        runtime_info_provider=runtime_info_provider,
+    )
+    return create_lazy_answer_v2_router(lambda: static_bindings)

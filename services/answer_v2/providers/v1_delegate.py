@@ -84,6 +84,16 @@ class V1DelegateResult:
     sources: list[dict[str, Any]] = field(default_factory=list)
 
     def valid_receipt(self) -> bool:
+        if (
+            self.v1_ref == "inproc_boundary"
+            and self.v1_state == "unsupported_boundary"
+            and self.guard_status == "refused_boundary"
+            and self.v1_route == "unsupported_dimension"
+            and not self.verified_refs
+            and not self.core_numbers
+            and not self.sources
+        ):
+            return True
         if self.mapped_unified_endpoint == "/api/unified/ask":
             return bool(_TURN.fullmatch(self.v1_ref))
         return self.mapped_unified_endpoint == "/api/unified/ask/async" and bool(_SUBMISSION.fullmatch(self.v1_ref))
@@ -101,7 +111,7 @@ class V1DelegateResult:
             )
             return items
 
-        if not self.business_ok or not self.valid_receipt():
+        if not self.business_ok or not self.valid_receipt() or self.v1_ref == "inproc_boundary":
             return items
 
         prefix = f"V1-REF-{self.v1_ref}"
@@ -284,7 +294,7 @@ def _v1_result_from_payload(
     ctx = _as_dict(data.get("context"))
     # Conversation mode has no routed list. Bind the answer to the scoped
     # request and the producer's actual action, never a generic fallback.
-    action = data.get("capability_effective") if poll else data.get("action")
+    action = data.get("capability_effective") if poll else (data.get("action") or data.get("capability_effective"))
     route = _routed_route(routed, "") if routed is not None else action
     boundary = state == "unsupported_boundary" and guard_status == "refused_boundary"
     if not failure and (
@@ -759,10 +769,55 @@ class InProcessV1Delegate(_NativeDelegate):
 
     is_simulated = False
 
-    def __init__(self, runtime: Any, *, enable_l3_llm: bool = True) -> None:
+    def __init__(
+        self,
+        runtime: Any,
+        *,
+        enable_l3_llm: bool = True,
+        qualitative_capability: bool = False,
+    ) -> None:
         super().__init__()
         self.runtime = runtime
         self.enable_l3_llm = bool(enable_l3_llm)
+        self.qualitative_capability = bool(qualitative_capability)
+        self._closing = threading.Event()
+        self._inflight_lock = threading.Lock()
+        self._inflight_threads: set[str] = set()
+
+    def cancel_inflight(self, scoped_thread_id: str | None = None) -> list[dict[str, Any]]:
+        """Best-effort cancellation of active V1 child tasks for tracked in-process threads."""
+        with self._inflight_lock:
+            targets = (
+                [scoped_thread_id]
+                if scoped_thread_id is not None
+                else list(self._inflight_threads)
+            )
+        cancelled: list[dict[str, Any]] = []
+        thread_status_fn = getattr(self.runtime, "thread_status", None)
+        cancel_task_fn = getattr(self.runtime, "cancel_task", None)
+        if not callable(thread_status_fn) or not callable(cancel_task_fn):
+            return cancelled
+        for tid in targets:
+            if not tid:
+                continue
+            try:
+                status = thread_status_fn(tid)
+            except Exception:  # noqa: BLE001
+                continue
+            for task in status.get("tasks") or []:
+                task_id = task.get("task_id")
+                state = task.get("state")
+                if task_id and state in ("queued", "running", "awaiting_clarification"):
+                    try:
+                        cancelled.append(cancel_task_fn(task_id))
+                    except Exception:  # noqa: BLE001
+                        continue
+        return cancelled
+
+    def begin_shutdown(self) -> list[dict[str, Any]]:
+        """Stop accepting new in-process delegations and cancel active V1 tasks."""
+        self._closing.set()
+        return self.cancel_inflight()
 
     def _report(self, client, binding):
         root = self.runtime.root.resolve(strict=True)
@@ -796,6 +851,18 @@ class InProcessV1Delegate(_NativeDelegate):
         timeout_s: float,
         capability: str,
     ) -> V1DelegateResult:
+        if self._closing.is_set():
+            return V1DelegateResult(
+                ok=False,
+                mapped_unified_endpoint=endpoint_label,
+                v1_ref="",
+                v1_route="error",
+                v1_answer="",
+                error_code="V1_SHUTTING_DOWN",
+                processing_completed=False,
+                business_ok=False,
+            )
+
         from services.intent_pipeline_v2 import analyze_intent
 
         decision = analyze_intent(
@@ -819,6 +886,19 @@ class InProcessV1Delegate(_NativeDelegate):
 
         if decision.effective_query != query:
             return _invalid(endpoint_label)
+        if self._closing.is_set():
+            return V1DelegateResult(
+                ok=False,
+                mapped_unified_endpoint=endpoint_label,
+                v1_ref="",
+                v1_route="error",
+                v1_answer="",
+                error_code="V1_SHUTTING_DOWN",
+                processing_completed=False,
+                business_ok=False,
+            )
+        with self._inflight_lock:
+            self._inflight_threads.add(scoped_thread_id)
         try:
             out = self.runtime.ask(
                 query, thread_id=scoped_thread_id, capability=decision.effective_capability,
@@ -829,6 +909,9 @@ class InProcessV1Delegate(_NativeDelegate):
             return self._validated(None, out, dict(query=query, thread_id=scoped_thread_id, capability=capability))
         except Exception:  # noqa: BLE001
             return _invalid(endpoint_label)
+        finally:
+            with self._inflight_lock:
+                self._inflight_threads.discard(scoped_thread_id)
 
     @_serialized
     def delegate_sync(
