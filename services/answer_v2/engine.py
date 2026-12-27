@@ -44,6 +44,8 @@ from services.answer_v2.permissions import (
     authorize_real_v1_delegation,
     enforce_output_boundary,
     enforce_real_output_boundary,
+    extract_explicit_metric_codes,
+    is_pure_real_concept_query,
     scan_v1_text_for_role,
     validate_role,
 )
@@ -303,7 +305,7 @@ class AnswerV2Engine:
         abort_fn = getattr(self._abort_local, "fn", None)
         if callable(abort_fn) and abort_fn():
             return
-        self.sessions.save(session)
+        self.sessions.save(session, should_abort=abort_fn)
 
     # ==========================================================================
     # Unified entry point
@@ -463,6 +465,42 @@ class AnswerV2Engine:
         session = self.sessions.get(principal.role, scen_key, scoped_thread_id or clean_tid, subject_id=principal.subject_id)
         audit["context_loaded"] = True
 
+        # Step 4b: Manager follow-up guard after an M11 pure definition/formula turn.
+        # Any contextual actual-value / share / date follow-up referencing M11 (without explicitly
+        # switching to an authorized whole-site metric) MUST be explicitly denied with ZERO provider calls.
+        if (
+            principal.role == "manager"
+            and session.metric == "M11"
+            and not is_pure_real_concept_query(clean_query)
+        ):
+            explicit_codes = extract_explicit_metric_codes(clean_query)
+            has_allowed_explicit_code = any(c != "M11" for c in explicit_codes)
+            has_anaphora = bool(re.search(r"那它|它的|它|这个公式|这项指标|该指标|上面|上述|按这个", clean_query))
+            has_whole_site_switch = bool(
+                re.search(
+                    r"全站|全店|整体|有效订单数|订单数|客单价|\bAOV\b|支付金额合计|运费合计|取消率|独立客户数|复购率|配送时长|超时率|准时交付率|平均评分|差评率",
+                    clean_query,
+                    re.I,
+                )
+            )
+            has_followup_value_cue = bool(
+                re.search(
+                    r"实际|数值|金额|销售额|占比|份额|多少|算一下|20\d{2}|\d{1,2}\s*月|上月|本月|去年|今年",
+                    clean_query,
+                )
+            )
+            if not has_allowed_explicit_code and (
+                (has_anaphora and not has_whole_site_switch)
+                or (not has_whole_site_switch and has_followup_value_cue)
+            ):
+                resp = make_denied_response(
+                    "权限不足：当前会话上下文为 M11（品类销售贡献），角色 manager 仅允许查看 M11 的定义或计算公式，"
+                    "禁止基于上下文追问或计算 M11 的实际数值、金额或占比。",
+                    scope=self._real_scope(principal, "上下文 M11 实值追问权限拦截（0 查库 / 0 检索 / 0 调模型 / 0 委托）"),
+                    advice=["如需查询全站实际数值，请显式指定授权全站指标（如 2018年7月 M01 商品销售额或 M02 有效订单数）。"],
+                )
+                return self._safe_return_real(principal, 200, resp, audit)
+
         # Step 5: Real hybrid NLU (L1/L2 rules -> bounded glm-5.4 fallback only on low confidence)
         parsed = parse_real_turn(clean_query, principal, session, nlu_llm=self.nlu_llm)
         audit["llm_nlu_called"] = parsed.nlu_attempted
@@ -537,6 +575,12 @@ class AnswerV2Engine:
                 resp_dict = self._handle_real_unsupported_enterprise(principal, parsed, audit)
                 return self._safe_return_real(principal, 200, resp_dict, audit)
             resp_dict = self._handle_real_knowledge(principal, parsed, audit)
+            if resp_dict.get("status") == "answered" and parsed.metric_code:
+                session.metric = parsed.metric_code
+                session.period_mode = None
+                session.category = None
+                session.turn_count += 1
+                self._save_session(session)
             return self._safe_return_real(principal, 200, resp_dict, audit)
 
         if parsed.intent == "public_disabled":

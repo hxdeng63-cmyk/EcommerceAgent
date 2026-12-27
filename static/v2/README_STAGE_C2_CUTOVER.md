@@ -11,9 +11,11 @@
 
 ## 2. 保留的 C1 安全边界与已知限制
 
-- **V2 安全边界不变（含 R2 补强）**：
-  - 全部 4 个 `/api/v2/*` 接口（含 `GET /api/v2/runtime/info`）统一先执行身份校验再处理或解析请求体，未认证/越界来源一律返回 HTTP 403 且不暴露诊断字段；
-  - 异步结果读取 `/api/v2/result/{submission_id}` 强制校验 `(subject_id, role, owner_scope)`；所有终态写入使用原子 `pending -> done` 条件，关闭后不接受新任务、不覆盖已落库的 `503`，单 worker 启动自动回收上次遗留的 `pending` 行；
+- **V2 安全边界不变（含 R2/R3 补强）**：
+  - 全部 4 个 `/api/v2/*` 接口（含 `GET /api/v2/runtime/info`）统一先执行身份校验再处理或解析请求体，未认证/越界来源一律返回 HTTP 403 且零下游调用；`/api/v2/runtime/info` 授权后仅返回前端运行栏必需字段及调用方自身角色范围（`ops` 仅返回该主体获准的 `allowed_categories`），不暴露 `state_dir`、Doris 账号/诊断标记或全局 `ops_allowed_categories`，并附带 `Cache-Control: no-store` 与 `Vary: Authorization, X-Demo-Role`；
+  - 异步提交、登记、入库、调度、执行、会话落库与关闭纳入统一生命周期控制：关闭阶段使用统一有界截止时间，拒绝新提交、中止写锁等待（避免停机后迟写会话）、所有终态写入强制原子 `pending -> done` 不覆盖已落库的 `503`、如实汇报在途与残留状态（`still_running`、`inflight_submits_remaining`、`remaining_pending_db`、`clean_drain`）；实例按 `owner_instance_id` 隔离启动恢复，仅回收已退出/崩溃实例遗留的 `pending` 行；启动阶段若某状态库初始化失败则清理本轮新建的半成品状态文件；
+  - 异步结果读取 `/api/v2/result/{submission_id}` 强制校验 `(subject_id, role, owner_scope)`；取消或提交异常触发补偿后工作线程绝不再发起下游查询或写会话；
+  - 管理层 `M11` 权限（已定案）：允许查看纯 `M11` 定义与计算公式（含自然问法变体与同线程纯定义追问，零业务行、零实值）；品类实值、混合请求（定义+实值/占比）及上下文追问实际值一律在授权阶段明确返回 `denied` 且零外部调用（不借用旧 `M01` 指标、不静默降级为澄清），同步与异步完全一致；运营角色保留配置授权品类 `M11` 权限，管理层保留 `M01`/`M02` 等全站指标权限；
   - 默认 `COMMERCE_V2_AUTH_MODE=dev_demo_header`（仅限本机 loopback `X-Demo-Role`，支持切换 `hmac_token`）；
   - 可配置 `COMMERCE_V2_OPS_ALLOWED_CATEGORIES`（默认 `bed_bath_table,housewares`；显式配置非法项时 fail-closed 拒绝启动）；
   - 真实模式硬禁用合成公开语料（`COMMERCE_V2_PUBLIC_SOURCE` 默认 `disabled`，禁止 `synthetic`）；显式启用 `v1_web_research` 时仅允许 `analyst` 委托，`ops`/`manager` 在委托前直接拒绝且零下游调用；
@@ -21,7 +23,6 @@
 - **已知限制与切流前置（必须明确）**：
   - `dev_demo_header` 仅适用于内网单人本机 loopback 演示，角色头可被本机调用方自行指定；
   - 为保持 V1 向后兼容，`/api/unified/*`、`/api/task`、`/ws/*` 默认不额外强制登录，本机直调 V1 原接口不受 V2 角色限制；
-  - `manager` 对 `M11` 纯定义问答当前沿用 C1 例外策略（仅禁实值与混合问答，不返回金额/份额/业务行），是否收紧待用户决策；
   - 锁定文件 `services/unified_runtime.py` 的 `/healthz` `active_business` 仅统计 V1 dispatcher，不包含 V2 在途异步工作线程；现网切流前需单独核验停服排空与重启恢复流程，不可仅凭 `ops/unified/stop_unified.ps1` 的强制终止保证 V2 优雅排空；
   - 11 个 V1.0.0 字节锁定文件、36 项签根 / witness、`selected_binding.json` 与 `static/unified/*` 保持零改动。
 

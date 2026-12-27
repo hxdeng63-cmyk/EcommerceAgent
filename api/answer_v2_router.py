@@ -14,6 +14,7 @@ Security invariants:
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -22,7 +23,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from services.answer_v2.adapters import AsyncUnifiedV2Adapter, SyncUnifiedV2Adapter
-from services.answer_v2.auth import AuthProvider
+from services.answer_v2.auth import AuthProvider, Principal
 from services.answer_v2.models import make_denied_response, make_error_response
 
 
@@ -31,7 +32,22 @@ class AnswerV2RouteBindings:
     sync_adapter: SyncUnifiedV2Adapter
     async_adapter: AsyncUnifiedV2Adapter
     auth_provider: AuthProvider
-    runtime_info_provider: Callable[[], dict[str, Any]] | None = None
+    runtime_info_provider: Callable[..., dict[str, Any]] | None = None
+
+
+def _invoke_runtime_info(provider: Callable[..., dict[str, Any]], principal: Principal) -> dict[str, Any]:
+    try:
+        sig = inspect.signature(provider)
+        params = [
+            p
+            for p in sig.parameters.values()
+            if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.VAR_POSITIONAL)
+        ]
+        if params:
+            return provider(principal)
+    except (TypeError, ValueError):
+        pass
+    return provider()
 
 
 def create_lazy_answer_v2_router(
@@ -80,6 +96,7 @@ def create_lazy_answer_v2_router(
             )
             return JSONResponse(
                 status_code=403,
+                headers={"Cache-Control": "no-store", "Vary": "Authorization, X-Demo-Role"},
                 content=make_denied_response(
                     auth_res.error or "身份校验失败",
                     scope="角色=未认证 | 运行态信息接口权限预检拦截",
@@ -87,14 +104,19 @@ def create_lazy_answer_v2_router(
                 ),
             )
         if bindings.runtime_info_provider is not None:
-            return JSONResponse(status_code=200, content=bindings.runtime_info_provider())
-        return JSONResponse(
-            status_code=200,
-            content={
+            content = _invoke_runtime_info(bindings.runtime_info_provider, auth_res.principal)
+        else:
+            content = {
                 "runtime_mode": bindings.sync_adapter.engine.runtime_mode,
                 "auth_mode": getattr(bindings.auth_provider, "mode", "unknown"),
-                "public_source": bindings.sync_adapter.engine.public_source,
-            },
+                "role": auth_res.principal.role,
+            }
+            if auth_res.principal.role == "ops":
+                content["allowed_categories"] = sorted(auth_res.principal.allowed_categories)
+        return JSONResponse(
+            status_code=200,
+            headers={"Cache-Control": "no-store", "Vary": "Authorization, X-Demo-Role"},
+            content=content,
         )
 
     @router.post("/api/v2/ask")

@@ -98,11 +98,13 @@ _METRIC_KEYWORD_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 _CONCEPT_CUE_RE = re.compile(
-    r"什么是|解释一下|解释|介绍一下|科普|(?:定义|计算口径|统计口径)(?:是什么)?|口径是什么|口径说明|公式|怎么算|如何计算|原理|方法论|含义|规则口径",
+    r"请问什么是|什么是|解释一下|解释|介绍一下|科普|(?:计算)?公式(?:是什么)?|"
+    r"(?:定义|计算口径|统计口径|口径)(?:是什么)?|口径说明|怎么定义|怎么算|如何计算|原理|方法论|含义|规则口径",
     re.I,
 )
 _ACTUAL_VALUE_CUE_RE = re.compile(
-    r"20\d{2}|\d{1,2}\s*月|上季度|上月|本月|去年|今年|是多少|有多少|有多高|几个人|多少人|多少单|查一下|查询|查\s*M\d{2}|实际",
+    r"20\d{2}|\d{1,2}\s*月|上季度|上月|本月|去年|今年|是多少|有多少|有多高|几个人|多少人|多少单|"
+    r"查一下|查询|查\s*M\d{2}|实际|给出|算一下|各品类|分品类|按品类|明细",
     re.I,
 )
 _PUBLIC_EXTERNAL_CUE_RE = re.compile(
@@ -348,9 +350,24 @@ def parse_real_turn(
     ):
         return RealParsedTurn(raw_query=raw, intent="clarify", gaps=["无法确认定义对应的指标或维度，未执行检索。"])
 
-    # 2. Pure concept definition (e.g. "M04 客单价的定义和计算口径是什么？" / "什么是复购率？")
+    # 2. Pure concept definition (e.g. "M04 客单价的定义和计算口径是什么？" / "什么是复购率？" / "M11 的计算公式是什么？")
     # Strict isolation: ONLY if asks_concept is True and asks_actual is False!
     if asks_concept and not asks_actual and not wants_public:
+        if (
+            metric_code is None
+            and session.metric
+            and not mentioned_cats
+            and re.search(r"那它|它的|它|这个|这项|该指标|上面|上述", raw)
+        ):
+            return RealParsedTurn(
+                raw_query=raw,
+                intent="knowledge_concept",
+                metric_code=session.metric,
+                categories=(),
+                asks_company_actual_value=False,
+                asks_concept_definition=True,
+                reasoning="L1_rule:contextual_pure_concept_definition",
+            )
         if metric_code and (
             len(positive_codes) != 1
             or negated_codes

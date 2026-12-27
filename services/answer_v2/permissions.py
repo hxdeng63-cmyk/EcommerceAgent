@@ -277,12 +277,15 @@ _REAL_WHOLE_SITE_METRIC_CUES_RE = re.compile(
     re.I,
 )
 _REAL_CONCEPT_ONLY_RE = re.compile(
-    r"^(?:什么是|解释一下|介绍一下|科普|请说明|请问什么是|请解释)|"
-    r"(?:的定义|口径是什么|怎么定义|计算公式|计算口径|是什么含义|是什么概念|口径说明|规则口径)[？?。.\s]*$",
+    r"^(?:什么是|请问什么是|解释一下|解释|介绍一下|科普|请说明|请解释)|"
+    r"(?:的定义|定义是什么|口径是什么|怎么定义|(?:计算)?公式(?:是什么)?|计算口径(?:是什么)?|"
+    r"统计口径(?:是什么)?|怎么算|如何计算|是什么含义|是什么概念|口径说明|规则口径)[？?。.\s]*$",
     re.I,
 )
 _REAL_ACTUAL_VALUE_CUE_RE = re.compile(
-    r"201[6-9]|202[0-6]|\d{1,2}\s*月|上季度|上月|本月|去年|今年|是多少|有多少|有多高|查一下|查询|查\s*M\d{2}|总额|多少单|几单",
+    r"201[6-9]|202[0-6]|\d{1,2}\s*月|上季度|上月|本月|去年|今年|是多少|有多少|有多高|"
+    r"查一下|查询|查看|查\s*M\d{2}|总额|多少单|几单|实际|实值|数值|明细|分品类|各品类|按品类|"
+    r"给出|列出|输出|算一下|排名|排行|top\s*\d|前\d+",
     re.I,
 )
 
@@ -914,15 +917,20 @@ def authorize_real_query(principal: Principal, query: str) -> PermissionDecision
                 allow_category_detail=False,
                 public_topics=(),
             )
-        if not pure_concept:
+        if (
+            not pure_concept
+            or bool(mentioned_cats)
+            or len(explicit_codes) > 1
+            or bool(re.search(r"明细|拆解|对比|下钻|哪(?:个|些)品类|拆到品类|分别", raw, re.I))
+        ):
             if "M11" in explicit_codes or mentions_drilldown or bool(mentioned_cats):
                 return PermissionDecision(
                     allowed=False,
                     role=role,
                     policy=None,
                     reason=(
-                        "权限不足：当前角色 manager 仅授权查询全站指标（M01–M10 / M12–M20），"
-                        "禁止查询 M11 或按品类下钻明细。"
+                        "权限不足：当前角色 manager 仅授权查询全站指标（M01–M10 / M12–M20）"
+                        "以及 M11 的纯定义或计算公式，禁止查询 M11 实际数值、混合请求或按品类下钻明细。"
                     ),
                     allowed_categories=(),
                     allow_total=True,

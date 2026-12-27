@@ -16,11 +16,12 @@ Improvements over R4:
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
 import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import wait as wait_futures
 from pathlib import Path
@@ -34,6 +35,12 @@ from services.answer_v2.models import VALID_SCENARIOS, make_denied_response, mak
 from services.answer_v2.permissions import enforce_output_boundary, enforce_real_output_boundary
 
 _NS_V2 = uuid.UUID("9e107d9d-372b-5682-a381-01c2a9b54e20")
+_LIVE_ADAPTERS_LOCK = threading.Lock()
+_LIVE_ADAPTERS: dict[str, set[str]] = {}
+
+
+def _db_registry_key(db_path: Path) -> str:
+    return os.path.normcase(os.path.abspath(str(db_path)))
 
 
 def _now_utc() -> str:
@@ -254,17 +261,24 @@ class AsyncSubmissionStore:
         self._lock = threading.RLock()
         self._init_db()
 
-    def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path), timeout=5.0, isolation_level=None, check_same_thread=False)
+    def _connect(self, *, busy_timeout_ms: int = 5000, init_wal: bool = False) -> sqlite3.Connection:
+        eff_ms = max(10, int(busy_timeout_ms))
+        conn = sqlite3.connect(
+            str(self.db_path),
+            timeout=max(0.05, eff_ms / 1000.0),
+            isolation_level=None,
+            check_same_thread=False,
+        )
         conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA synchronous=NORMAL")
-        conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute(f"PRAGMA busy_timeout={eff_ms}")
+        if init_wal:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=NORMAL")
         return conn
 
     def _init_db(self) -> None:
         with self._lock:
-            conn = self._connect()
+            conn = self._connect(init_wal=True)
             try:
                 conn.execute(
                     """CREATE TABLE IF NOT EXISTS v2_async_submissions (
@@ -272,6 +286,7 @@ class AsyncSubmissionStore:
                         owner_subject_id TEXT NOT NULL,
                         owner_role TEXT NOT NULL,
                         owner_scope TEXT,
+                        owner_instance_id TEXT,
                         thread_id TEXT NOT NULL,
                         scenario TEXT NOT NULL,
                         query TEXT NOT NULL,
@@ -284,10 +299,12 @@ class AsyncSubmissionStore:
                         updated_at_utc TEXT NOT NULL
                     )"""
                 )
-                # Legacy submissions lack a trustworthy authorization scope.
-                columns = conn.execute("PRAGMA table_info(v2_async_submissions)").fetchall()
-                if not any(column[1] == "owner_scope" for column in columns):
+                # Legacy submissions lack a trustworthy authorization scope or owner instance.
+                columns = {column[1] for column in conn.execute("PRAGMA table_info(v2_async_submissions)").fetchall()}
+                if "owner_scope" not in columns:
                     conn.execute("ALTER TABLE v2_async_submissions ADD COLUMN owner_scope TEXT")
+                if "owner_instance_id" not in columns:
+                    conn.execute("ALTER TABLE v2_async_submissions ADD COLUMN owner_instance_id TEXT")
             finally:
                 conn.close()
 
@@ -302,38 +319,46 @@ class AsyncSubmissionStore:
         scenario: str,
         query: str,
         mapped_unified_endpoint: str,
+        owner_instance_id: str | None = None,
+        should_abort: Callable[[], bool] | None = None,
     ) -> None:
+        if callable(should_abort) and should_abort():
+            raise RuntimeError("submission_aborted_before_insert")
         now = _now_utc()
-        with self._lock:
-            conn = self._connect()
-            try:
-                conn.execute("BEGIN IMMEDIATE")
-                conn.execute(
-                    """INSERT INTO v2_async_submissions(
-                        submission_id, owner_subject_id, owner_role, owner_scope, thread_id, scenario, query,
-                        state, http_status, result_json, mapped_unified_endpoint,
-                        unified_submission_ref, created_at_utc, updated_at_utc
-                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                    (
-                        submission_id,
-                        owner_subject_id,
-                        owner_role,
-                        owner_scope,
-                        thread_id,
-                        scenario,
-                        query,
-                        "pending",
-                        None,
-                        None,
-                        mapped_unified_endpoint,
-                        None,
-                        now,
-                        now,
-                    ),
-                )
-                conn.execute("COMMIT")
-            finally:
-                conn.close()
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            if callable(should_abort) and should_abort():
+                conn.execute("ROLLBACK")
+                raise RuntimeError("submission_aborted_on_lock")
+            conn.execute(
+                """INSERT INTO v2_async_submissions(
+                    submission_id, owner_subject_id, owner_role, owner_scope, owner_instance_id,
+                    thread_id, scenario, query,
+                    state, http_status, result_json, mapped_unified_endpoint,
+                    unified_submission_ref, created_at_utc, updated_at_utc
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    submission_id,
+                    owner_subject_id,
+                    owner_role,
+                    owner_scope,
+                    owner_instance_id,
+                    thread_id,
+                    scenario,
+                    query,
+                    "pending",
+                    None,
+                    None,
+                    mapped_unified_endpoint,
+                    None,
+                    now,
+                    now,
+                ),
+            )
+            conn.execute("COMMIT")
+        finally:
+            conn.close()
 
     def complete(
         self,
@@ -342,6 +367,7 @@ class AsyncSubmissionStore:
         http_status: int,
         result: dict[str, Any],
         unified_submission_ref: str | None = None,
+        busy_timeout_ms: int = 5000,
     ) -> bool:
         """Atomically transition a submission from pending -> done (never overwrites terminal rows)."""
         return self.complete_if_pending(
@@ -349,6 +375,7 @@ class AsyncSubmissionStore:
             http_status=http_status,
             result=result,
             unified_submission_ref=unified_submission_ref,
+            busy_timeout_ms=busy_timeout_ms,
         )
 
     def complete_if_pending(
@@ -358,65 +385,114 @@ class AsyncSubmissionStore:
         http_status: int,
         result: dict[str, Any],
         unified_submission_ref: str | None = None,
+        busy_timeout_ms: int = 5000,
     ) -> bool:
         now = _now_utc()
-        with self._lock:
-            conn = self._connect()
-            try:
-                conn.execute("BEGIN IMMEDIATE")
-                cur = conn.execute(
-                    """UPDATE v2_async_submissions
-                       SET state='done', http_status=?, result_json=?,
-                           unified_submission_ref=?, updated_at_utc=?
-                       WHERE submission_id=? AND state='pending'""",
-                    (
-                        int(http_status),
-                        json.dumps(result, ensure_ascii=False),
-                        unified_submission_ref,
-                        now,
-                        submission_id,
-                    ),
-                )
-                conn.execute("COMMIT")
-                return cur.rowcount > 0
-            finally:
-                conn.close()
+        conn = self._connect(busy_timeout_ms=busy_timeout_ms)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            cur = conn.execute(
+                """UPDATE v2_async_submissions
+                   SET state='done', http_status=?, result_json=?,
+                       unified_submission_ref=?, updated_at_utc=?
+                   WHERE submission_id=? AND state='pending'""",
+                (
+                    int(http_status),
+                    json.dumps(result, ensure_ascii=False),
+                    unified_submission_ref,
+                    now,
+                    submission_id,
+                ),
+            )
+            conn.execute("COMMIT")
+            return cur.rowcount > 0
+        finally:
+            conn.close()
 
     def fail_all_pending(
         self,
         *,
         http_status: int,
         result: dict[str, Any],
+        owner_instance_id: str | None = None,
+        exclude_instance_ids: set[str] | None = None,
+        busy_timeout_ms: int = 5000,
     ) -> int:
-        """Atomically terminate all remaining pending rows (preserves owner columns)."""
+        """Atomically terminate matching pending rows (preserves owner columns and live adapters)."""
         now = _now_utc()
         payload_json = json.dumps(result, ensure_ascii=False)
-        with self._lock:
-            conn = self._connect()
-            try:
-                conn.execute("BEGIN IMMEDIATE")
+        conn = self._connect(busy_timeout_ms=busy_timeout_ms)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            if owner_instance_id is not None:
+                cur = conn.execute(
+                    """UPDATE v2_async_submissions
+                       SET state='done', http_status=?, result_json=?, updated_at_utc=?
+                       WHERE state='pending' AND (owner_instance_id=? OR owner_instance_id IS NULL)""",
+                    (int(http_status), payload_json, now, owner_instance_id),
+                )
+            elif exclude_instance_ids:
+                placeholders = ",".join("?" for _ in exclude_instance_ids)
+                cur = conn.execute(
+                    f"""UPDATE v2_async_submissions
+                        SET state='done', http_status=?, result_json=?, updated_at_utc=?
+                        WHERE state='pending'
+                          AND (owner_instance_id IS NULL OR owner_instance_id NOT IN ({placeholders}))""",
+                    (int(http_status), payload_json, now, *sorted(exclude_instance_ids)),
+                )
+            else:
                 cur = conn.execute(
                     """UPDATE v2_async_submissions
                        SET state='done', http_status=?, result_json=?, updated_at_utc=?
                        WHERE state='pending'""",
                     (int(http_status), payload_json, now),
                 )
-                conn.execute("COMMIT")
-                return int(cur.rowcount)
-            finally:
-                conn.close()
+            conn.execute("COMMIT")
+            return int(cur.rowcount)
+        finally:
+            conn.close()
+
+    def is_pending(self, submission_id: str, *, busy_timeout_ms: int = 5000) -> bool:
+        conn = self._connect(busy_timeout_ms=busy_timeout_ms)
+        try:
+            row = conn.execute(
+                "SELECT state FROM v2_async_submissions WHERE submission_id=?",
+                (submission_id,),
+            ).fetchone()
+            return bool(row is not None and row["state"] == "pending")
+        finally:
+            conn.close()
+
+    def count_pending(
+        self,
+        *,
+        owner_instance_id: str | None = None,
+        busy_timeout_ms: int = 5000,
+    ) -> int:
+        conn = self._connect(busy_timeout_ms=busy_timeout_ms)
+        try:
+            if owner_instance_id is not None:
+                row = conn.execute(
+                    """SELECT COUNT(*) FROM v2_async_submissions
+                       WHERE state='pending' AND (owner_instance_id=? OR owner_instance_id IS NULL)""",
+                    (owner_instance_id,),
+                ).fetchone()
+            else:
+                row = conn.execute("SELECT COUNT(*) FROM v2_async_submissions WHERE state='pending'").fetchone()
+            return int(row[0]) if row is not None else 0
+        finally:
+            conn.close()
 
     def get(self, submission_id: str) -> dict[str, Any] | None:
-        with self._lock:
-            conn = self._connect()
-            try:
-                row = conn.execute(
-                    "SELECT * FROM v2_async_submissions WHERE submission_id=?",
-                    (submission_id,),
-                ).fetchone()
-                return dict(row) if row is not None else None
-            finally:
-                conn.close()
+        conn = self._connect()
+        try:
+            row = conn.execute(
+                "SELECT * FROM v2_async_submissions WHERE submission_id=?",
+                (submission_id,),
+            ).fetchone()
+            return dict(row) if row is not None else None
+        finally:
+            conn.close()
 
 
 class AsyncUnifiedV2Adapter:
@@ -456,25 +532,40 @@ class AsyncUnifiedV2Adapter:
         self._inflight_submits: set[threading.Event] = set()
         self._thread_locks_guard = threading.Lock()
         self._thread_locks: dict[str, threading.Lock] = {}
+        self._instance_id = f"pid{os.getpid()}:{uuid.uuid4().hex[:16]}"
+        self._db_key = _db_registry_key(self.store.db_path)
+        with _LIVE_ADAPTERS_LOCK:
+            live_set = _LIVE_ADAPTERS.setdefault(self._db_key, set())
+            live_set.add(self._instance_id)
+            live_snapshot = set(live_set)
         self.recovered_on_startup: int = 0
         if recover_pending_on_startup:
             self.recovered_on_startup = self.store.fail_all_pending(
                 http_status=503,
                 result=make_error_response("服务重启恢复：上次进程遗留的未完成异步任务已终止，请重新提交。"),
+                exclude_instance_ids=live_snapshot,
             )
 
     def shutdown(self, *, wait_timeout_s: float = 10.0) -> dict[str, Any]:
-        """Cancel queued submissions, signal in-flight V1 tasks, drain boundedly, and seal all pending rows."""
+        """Cancel queued submissions, signal in-flight V1 tasks, drain within a unified budget, and seal pending rows."""
+        deadline = time.monotonic() + max(0.0, float(wait_timeout_s))
         self._closing.set()
-        # Wait briefly for any in-flight store.create -> dispatch critical sections so
-        # no create commits after fail_all_pending sweeps SQLite.
+        with _LIVE_ADAPTERS_LOCK:
+            live_set = _LIVE_ADAPTERS.get(self._db_key)
+            if live_set is not None:
+                live_set.discard(self._instance_id)
+                if not live_set:
+                    _LIVE_ADAPTERS.pop(self._db_key, None)
+
+        # Wait within the unified deadline for any in-flight store.create -> dispatch sections.
         with self._inflight_submits_lock:
             submit_events = list(self._inflight_submits)
-        submit_deadline = time.monotonic() + min(1.0, max(0.0, float(wait_timeout_s)))
         for ev in submit_events:
-            rem = submit_deadline - time.monotonic()
-            if rem > 0:
-                ev.wait(timeout=rem)
+            rem = deadline - time.monotonic()
+            if rem <= 0:
+                break
+            ev.wait(timeout=rem)
+        inflight_submits_remaining = sum(1 for ev in submit_events if not ev.is_set())
 
         cancelled_ids: list[str] = []
         running_map: dict[Future[Any], str] = {}
@@ -487,53 +578,58 @@ class AsyncUnifiedV2Adapter:
                     self._active_futures.pop(sub_id, None)
             elif not fut.done():
                 running_map[fut] = sub_id
-        for sub_id in cancelled_ids:
-            try:
-                self.store.complete_if_pending(
-                    sub_id,
-                    http_status=503,
-                    result=make_error_response("服务正在关闭，排队的异步任务已取消。"),
-                )
-            except Exception:  # noqa: BLE001
-                pass
+
         begin_shutdown = getattr(self.engine.v1_backend, "begin_shutdown", None)
         if callable(begin_shutdown):
             try:
                 begin_shutdown()
             except Exception:  # noqa: BLE001
                 pass
+
         drained = 0
-        still_running = 0
+        still_running_futures = 0
         if running_map:
-            done_set, pending_set = wait_futures(list(running_map.keys()), timeout=max(0.0, float(wait_timeout_s)))
+            rem = max(0.0, deadline - time.monotonic())
+            done_set, pending_set = wait_futures(list(running_map.keys()), timeout=rem)
             drained = len(done_set)
-            still_running = len(pending_set)
-            for fut in pending_set:
-                sub_id = running_map[fut]
-                try:
-                    self.store.complete_if_pending(
-                        sub_id,
-                        http_status=503,
-                        result=make_error_response("服务关闭超时，异步任务已中断。"),
-                    )
-                except Exception:  # noqa: BLE001
-                    pass
+            still_running_futures = len(pending_set)
+
+        # Perform ONE bounded SQLite sweep for this adapter's pending rows (never 5s x N!).
+        db_budget_ms = max(20, min(200, int(max(0.0, deadline - time.monotonic()) * 1000) or 30))
         marked_interrupted_db = 0
+        remaining_pending_db = 0
+        db_cleanup_ok = True
+        db_cleanup_error: str | None = None
         try:
             marked_interrupted_db = self.store.fail_all_pending(
                 http_status=503,
                 result=make_error_response("服务正在关闭，未完成的异步任务已终止。"),
+                owner_instance_id=self._instance_id,
+                busy_timeout_ms=db_budget_ms,
             )
-        except Exception:  # noqa: BLE001
-            pass
+            remaining_pending_db = self.store.count_pending(
+                owner_instance_id=self._instance_id,
+                busy_timeout_ms=30,
+            )
+        except Exception as exc:  # noqa: BLE001
+            db_cleanup_ok = False
+            db_cleanup_error = type(exc).__name__
+
         self._executor.shutdown(wait=False, cancel_futures=True)
+        still_running = still_running_futures + inflight_submits_remaining
+        clean_drain = still_running == 0 and db_cleanup_ok and remaining_pending_db == 0
         stats: dict[str, Any] = {
             "cancelled_queued": len(cancelled_ids),
             "drained_running": drained,
             "still_running": still_running,
+            "inflight_submits_remaining": inflight_submits_remaining,
             "marked_interrupted_db": marked_interrupted_db,
-            "clean_drain": still_running == 0,
+            "remaining_pending_db": remaining_pending_db,
+            "db_cleanup_ok": db_cleanup_ok,
+            "clean_drain": clean_drain,
         }
+        if db_cleanup_error is not None:
+            stats["db_cleanup_error"] = db_cleanup_error
         self.audit_log.append({"event": "v2_shutdown", **stats})
         return stats
 
@@ -619,30 +715,48 @@ class AsyncUnifiedV2Adapter:
         clean_tid = thread_id.strip()
         scoped_tid = _principal_thread(principal, clean_tid, scenario)
 
-        cancelled = threading.Event()
-        created = threading.Event()
+        cancel_event = threading.Event()
         dispatched = threading.Event()
         submit_done = threading.Event()
+
+        def _is_aborted() -> bool:
+            return self._closing.is_set() or cancel_event.is_set()
 
         def _create_and_dispatch() -> bool:
             with self._inflight_submits_lock:
                 self._inflight_submits.add(submit_done)
             try:
-                if self._closing.is_set() or cancelled.is_set():
+                if _is_aborted():
                     return False
-                self.store.create(
-                    submission_id=submission_id,
-                    owner_subject_id=principal.subject_id,
-                    owner_role=principal.role,
-                    owner_scope=_owner_scope(principal),
-                    thread_id=clean_tid,
-                    scenario=scenario,
-                    query=clean_q,
-                    mapped_unified_endpoint=self.MAPPED_ENDPOINT,
-                )
-                created.set()
+                try:
+                    self.store.create(
+                        submission_id=submission_id,
+                        owner_subject_id=principal.subject_id,
+                        owner_role=principal.role,
+                        owner_scope=_owner_scope(principal),
+                        owner_instance_id=self._instance_id,
+                        thread_id=clean_tid,
+                        scenario=scenario,
+                        query=clean_q,
+                        mapped_unified_endpoint=self.MAPPED_ENDPOINT,
+                        should_abort=_is_aborted,
+                    )
+                except Exception:
+                    # Compensate if store.create committed before raising (e.g. post-COMMIT fault).
+                    try:
+                        self.store.complete_if_pending(
+                            submission_id,
+                            http_status=503,
+                            result=make_error_response("异步提交落库异常，已安全终止。"),
+                        )
+                    except Exception:  # noqa: BLE001
+                        pass
+                    if _is_aborted():
+                        return False
+                    raise
+
                 with self._futures_lock:
-                    if self._closing.is_set() or cancelled.is_set():
+                    if _is_aborted():
                         self.store.complete_if_pending(
                             submission_id,
                             http_status=503,
@@ -651,13 +765,27 @@ class AsyncUnifiedV2Adapter:
                         return False
                     try:
                         fut = self._executor.submit(
-                            self._run_worker, submission_id, principal, scenario, clean_tid, clean_q
+                            self._run_worker,
+                            submission_id,
+                            principal,
+                            scenario,
+                            clean_tid,
+                            clean_q,
+                            cancel_event,
                         )
                     except Exception:  # noqa: BLE001 — fail-closed compensation on executor error
                         self.store.complete_if_pending(
                             submission_id,
                             http_status=503,
                             result=make_error_response("服务正在关闭或执行器异常，异步任务未派发。"),
+                        )
+                        return False
+                    if _is_aborted():
+                        fut.cancel()
+                        self.store.complete_if_pending(
+                            submission_id,
+                            http_status=503,
+                            result=make_error_response("异步提交已取消或服务正在关闭，未派发执行。"),
                         )
                         return False
                     self._active_futures[submission_id] = (fut, scoped_tid)
@@ -671,16 +799,16 @@ class AsyncUnifiedV2Adapter:
         try:
             ok = await anyio.to_thread.run_sync(_create_and_dispatch, abandon_on_cancel=True)
         except BaseException:
-            cancelled.set()
-            # If store.create already finished before cancellation without dispatch,
-            # compensate immediately; if store.create is still running, _create_and_dispatch
-            # observes `cancelled` immediately after create returns and compensates safely.
-            if created.is_set() and not dispatched.is_set():
-                self.store.complete_if_pending(
-                    submission_id,
-                    http_status=503,
-                    result=make_error_response("异步提交已取消，未派发执行。"),
-                )
+            if not dispatched.is_set():
+                cancel_event.set()
+                try:
+                    self.store.complete_if_pending(
+                        submission_id,
+                        http_status=503,
+                        result=make_error_response("异步提交已取消，未派发执行。"),
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
             raise
 
         if not ok:
@@ -694,9 +822,13 @@ class AsyncUnifiedV2Adapter:
         scenario: str,
         thread_id: str,
         query: str,
+        cancel_event: threading.Event | None = None,
     ) -> None:
         unified_sub_ref_box: dict[str, str | None] = {"ref": None}
         scoped_tid = _principal_thread(principal, thread_id, scenario)
+
+        def _is_aborted() -> bool:
+            return self._closing.is_set() or (cancel_event is not None and cancel_event.is_set())
 
         def _offline_async_delegate(r: str, scen: str, tid: str, q: str) -> dict[str, Any]:
             st = _scoped_unified_thread_id(principal.subject_id, r, tid, scenario=scen)
@@ -720,33 +852,32 @@ class AsyncUnifiedV2Adapter:
                 "v1_answer": "",
             }
 
-        lock = self._session_lock(scoped_tid)
-        t0 = time.monotonic()
-        try:
-            if self._closing.is_set():
+        def _try_abort_complete() -> None:
+            try:
                 self.store.complete_if_pending(
                     submission_id,
                     http_status=503,
-                    result=make_error_response("服务正在关闭，异步任务已取消。"),
+                    result=make_error_response("异步任务已取消或服务正在关闭。"),
+                    busy_timeout_ms=100,
                 )
+            except Exception:  # noqa: BLE001 — bounded shutdown sweep or next startup will reconcile
+                pass
+
+        lock = self._session_lock(scoped_tid)
+        t0 = time.monotonic()
+        try:
+            if _is_aborted() or not self.store.is_pending(submission_id, busy_timeout_ms=100):
+                _try_abort_complete()
                 return
             with lock:
                 try:
-                    if self._closing.is_set():
-                        self.store.complete_if_pending(
-                            submission_id,
-                            http_status=503,
-                            result=make_error_response("服务正在关闭，异步任务已取消。"),
-                        )
+                    if _is_aborted() or not self.store.is_pending(submission_id, busy_timeout_ms=100):
+                        _try_abort_complete()
                         return
                     if self.async_delay_ms > 0:
                         time.sleep(self.async_delay_ms / 1000.0)
-                    if self._closing.is_set():
-                        self.store.complete_if_pending(
-                            submission_id,
-                            http_status=503,
-                            result=make_error_response("服务正在关闭，异步任务已取消。"),
-                        )
+                    if _is_aborted() or not self.store.is_pending(submission_id, busy_timeout_ms=100):
+                        _try_abort_complete()
                         return
                     http_status, resp, meta = self.engine.execute(
                         principal=principal,
@@ -758,14 +889,10 @@ class AsyncUnifiedV2Adapter:
                         entry_label="async:/api/v2/ask/async",
                         entry_channel="async",
                         scoped_thread_id=scoped_tid,
-                        should_abort=self._closing.is_set,
+                        should_abort=_is_aborted,
                     )
-                    if self._closing.is_set():
-                        self.store.complete_if_pending(
-                            submission_id,
-                            http_status=503,
-                            result=make_error_response("服务正在关闭，异步任务已终止。"),
-                        )
+                    if _is_aborted():
+                        _try_abort_complete()
                         return
                     override_code, resp = _enforce_boundary_safe(
                         runtime_mode=self.engine.runtime_mode,
@@ -780,12 +907,8 @@ class AsyncUnifiedV2Adapter:
                     if isinstance(v1_meta, dict) and v1_meta.get("v1_ref"):
                         unified_sub_ref_box["ref"] = str(v1_meta["v1_ref"])
 
-                    if self._closing.is_set():
-                        self.store.complete_if_pending(
-                            submission_id,
-                            http_status=503,
-                            result=make_error_response("服务正在关闭，异步任务已终止。"),
-                        )
+                    if _is_aborted():
+                        _try_abort_complete()
                         return
                     wrote = self.store.complete_if_pending(
                         submission_id,
@@ -813,12 +936,8 @@ class AsyncUnifiedV2Adapter:
                             }
                         )
                 except Exception as exc:  # noqa: BLE001 — fail-closed structured error
-                    if self._closing.is_set():
-                        self.store.complete_if_pending(
-                            submission_id,
-                            http_status=503,
-                            result=make_error_response("服务正在关闭，异步任务已终止。"),
-                        )
+                    if _is_aborted():
+                        _try_abort_complete()
                         return
                     err_resp = make_error_response(f"异步执行内部异常：{type(exc).__name__}")
                     wrote = self.store.complete_if_pending(submission_id, http_status=500, result=err_resp)

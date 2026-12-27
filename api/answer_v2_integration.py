@@ -45,6 +45,7 @@ from services.answer_v2.adapters import (
 )
 from services.answer_v2.auth import (
     AuthProvider,
+    Principal,
     build_auth_provider,
     parse_ops_allowed_categories,
 )
@@ -151,7 +152,14 @@ def mount_answer_v2_into_ui_app(
     base_lifespan = app.router.lifespan_context
 
     def _start_bundle(runtime: Any) -> V2MountedBundle:
+        state_dir_existed = v2_state_path.exists()
         v2_state_path.mkdir(parents=True, exist_ok=True)
+        sessions_db_path = v2_state_path / "v2_sessions.sqlite"
+        async_db_path = v2_state_path / "v2_async_submissions.sqlite"
+        audit_log_path = v2_state_path / "v2_audit.jsonl"
+        sessions_existed = sessions_db_path.exists()
+        async_existed = async_db_path.exists()
+        audit_existed = audit_log_path.exists()
         eff_model = str(model_name or getattr(runtime, "model_name", None) or "glm-5.4")
         eff_doris = doris_adapter or RealDorisWarehouseAdapter()
         eff_ragflow = ragflow_adapter or RealRagflowKnowledgeAdapter()
@@ -179,9 +187,30 @@ def mount_answer_v2_into_ui_app(
                 else {"ok": False, "current_user": None, "error_code": "PROBE_UNSUPPORTED"}
             )
 
-        session_store = SessionContextStore(v2_state_path / "v2_sessions.sqlite")
-        async_store = AsyncSubmissionStore(v2_state_path / "v2_async_submissions.sqlite")
-        audit_log = V2AuditLog(jsonl_path=v2_state_path / "v2_audit.jsonl")
+        try:
+            session_store = SessionContextStore(sessions_db_path)
+            async_store = AsyncSubmissionStore(async_db_path)
+            audit_log = V2AuditLog(jsonl_path=audit_log_path)
+        except Exception:
+            for p, existed in (
+                (sessions_db_path, sessions_existed),
+                (async_db_path, async_existed),
+                (audit_log_path, audit_existed),
+            ):
+                if existed:
+                    continue
+                for candidate in (p, Path(f"{p}-wal"), Path(f"{p}-shm")):
+                    if candidate.is_file():
+                        try:
+                            candidate.unlink()
+                        except OSError:
+                            pass
+            if not state_dir_existed:
+                try:
+                    v2_state_path.rmdir()
+                except OSError:
+                    pass
+            raise
 
         engine = AnswerV2Engine(
             session_store,
@@ -195,34 +224,21 @@ def mount_answer_v2_into_ui_app(
         sync_adapter = SyncUnifiedV2Adapter(engine, audit_log, auth_provider=eff_auth)
         async_adapter = AsyncUnifiedV2Adapter(engine, async_store, audit_log, auth_provider=eff_auth)
 
-        def _runtime_info() -> dict[str, Any]:
-            kb_ready, kb_caps = eff_ragflow.is_ready()
-            return {
-                "service": "commerce-agent-unified-v2",
+        def _runtime_info(principal: Principal | None = None) -> dict[str, Any]:
+            kb_ready, _kb_caps = eff_ragflow.is_ready()
+            payload: dict[str, Any] = {
                 "stage": "C2",
                 "runtime_mode": engine.runtime_mode,
-                "auth_mode": getattr(eff_auth, "mode", "unknown"),
-                "public_source": engine.public_source,
-                "ops_allowed_categories": sorted(eff_ops_cats),
                 "model": eff_model,
-                "v1_delegate": "in_process",
-                "v1_auth_compatible": True,
-                "doris_readonly_account_expected": "commerce_dev514_ro",
+                "auth_mode": getattr(eff_auth, "mode", "unknown"),
                 "doris_remote_verified": bool(doris_probe.get("ok")),
-                "doris_current_user": doris_probe.get("current_user"),
-                "doris_remote_status": (
-                    "verified"
-                    if doris_probe.get("ok")
-                    else ("probe_failed" if doris_probe.get("error_code") != "NOT_PROBED" else "not_probed")
-                ),
-                "doris_probe_error_code": doris_probe.get("error_code"),
                 "kb514_local_ready": kb_ready,
-                "kb514_remote_verified": False,
-                "kb514_remote_status": "not_probed",
-                "kb514_version": kb_caps.get("kb_version"),
-                "kb514_entry_count": kb_caps.get("entry_count"),
-                "state_dir": str(v2_state_path),
             }
+            if principal is not None:
+                payload["role"] = principal.role
+                if principal.role == "ops":
+                    payload["allowed_categories"] = sorted(principal.allowed_categories)
+            return payload
 
         route_bindings = AnswerV2RouteBindings(
             sync_adapter=sync_adapter,

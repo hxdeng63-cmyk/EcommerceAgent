@@ -225,19 +225,23 @@ def test_toggle_0_1_0_and_v1_route_baseline(isolated_env, monkeypatch):
         assert client.get("/static/unified/app.js").status_code == 200
         assert client.get("/static/unified/styles.css").status_code == 200
 
-        # Runtime info contract (anonymous 403, authenticated 200)
+        # Runtime info contract (anonymous 403, authenticated 200 minimal role-scoped)
         assert client.get("/api/v2/runtime/info").status_code == 403
         info_resp = client.get("/api/v2/runtime/info", headers={"X-Demo-Role": "analyst"})
         assert info_resp.status_code == 200
+        assert "no-store" in info_resp.headers.get("cache-control", "").lower()
         info = info_resp.json()
         assert info["stage"] == "C2"
         assert info["runtime_mode"] == "real"
-        assert info["v1_delegate"] == "in_process"
-        assert info["public_source"] == "disabled"
         assert info["auth_mode"] == "dev_demo_header"
-        assert info["ops_allowed_categories"] == ["bed_bath_table", "housewares"]
-        assert info["v1_auth_compatible"] is True
-        assert Path(info["state_dir"]) == (rt_dir / "v2_state").resolve()
+        assert info["role"] == "analyst"
+        assert "state_dir" not in info
+        assert "ops_allowed_categories" not in info
+        assert "doris_current_user" not in info
+        info_ops = client.get("/api/v2/runtime/info", headers={"X-Demo-Role": "ops"}).json()
+        assert info_ops["role"] == "ops"
+        assert info_ops["allowed_categories"] == ["bed_bath_table", "housewares"]
+        assert Path(app_on.state.v2_state_dir) == (rt_dir / "v2_state").resolve()
 
         # V1 original APIs still accessible without extra forced login
         assert client.get("/healthz").status_code == 200
@@ -841,7 +845,9 @@ def test_c2_security_controls_custom_ops_and_hmac(isolated_env, monkeypatch):
         assert client.get("/api/v2/runtime/info", headers={"X-Demo-Role": "analyst"}).status_code == 403
         info = client.get("/api/v2/runtime/info", headers={"Authorization": f"Bearer {ops_tok}"}).json()
         assert info["auth_mode"] == "hmac_token"
-        assert info["ops_allowed_categories"] == ["health_beauty"]
+        assert info["role"] == "ops"
+        assert info["allowed_categories"] == ["health_beauty"]
+        assert "state_dir" not in info and "ops_allowed_categories" not in info
 
         # Plain X-Demo-Role MUST be rejected in hmac_token mode with 403 & 0 Doris calls
         r_forged = client.post(

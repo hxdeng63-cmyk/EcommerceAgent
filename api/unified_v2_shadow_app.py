@@ -57,6 +57,7 @@ from services.answer_v2.adapters import (  # noqa: E402
 )
 from services.answer_v2.auth import (  # noqa: E402
     AuthProvider,
+    Principal,
     build_auth_provider,
     parse_ops_allowed_categories,
 )
@@ -260,13 +261,29 @@ def create_v2_shadow_app(
             },
         )
 
+    def _runtime_info_public_ui(principal: Principal | None = None) -> dict[str, Any]:
+        kb_ready, _kb_caps = eff_ragflow.is_ready()
+        payload: dict[str, Any] = {
+            "stage": "C1",
+            "runtime_mode": engine.runtime_mode,
+            "model": model_name,
+            "auth_mode": getattr(eff_auth, "mode", "unknown"),
+            "doris_remote_verified": bool(doris_probe.get("ok")),
+            "kb514_local_ready": kb_ready,
+        }
+        if principal is not None:
+            payload["role"] = principal.role
+            if principal.role == "ops":
+                payload["allowed_categories"] = sorted(principal.allowed_categories)
+        return payload
+
     # 1. API routes mounted FIRST (never masked by static files)
     app.include_router(
         create_answer_v2_router(
             sync_adapter,
             async_adapter,
             auth_provider=eff_auth,
-            runtime_info_provider=_runtime_info,
+            runtime_info_provider=_runtime_info_public_ui,
         )
     )
 

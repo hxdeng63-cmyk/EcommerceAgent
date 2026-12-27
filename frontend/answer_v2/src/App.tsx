@@ -100,6 +100,7 @@ export function App() {
     const controller = new AbortController();
     void fetch('/api/v2/runtime/info', {
       credentials: 'same-origin',
+      cache: 'no-store',
       headers: { 'X-Demo-Role': role },
       signal: controller.signal,
     })
