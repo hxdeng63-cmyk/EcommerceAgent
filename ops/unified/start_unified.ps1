@@ -17,6 +17,7 @@ $BindingPath = Join-Path $Repo "docs\implementation\U1-00\selected_binding.json"
 $BindingShaExpected = "a8a6c578a1043165c86727c4ed9f995f31d5661c2df63d4e8e5c99e93b55e65b"
 $Python = Join-Path $Repo ".venv\Scripts\python.exe"
 $Entry = Join-Path $Repo "api\unified_ui_app.py"
+$StartupConfigPath = Join-Path $Repo "config\unified_startup.json"
 $PidFile = Join-Path $PSScriptRoot ".unified_8774.pid"
 $LogFile = Join-Path $PSScriptRoot "unified_8774.log"
 
@@ -48,21 +49,42 @@ if ($listener) { Fail "PORT_CONFLICT: 127.0.0.1:8774 occupied pid=$($listener.Ow
 $legacyListener = Get-NetTCPConnection -LocalPort 8772 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
 $legacyPid = if ($legacyListener) { [string]$legacyListener.OwningProcess } else { $null }
 
-# ③ 启动（单进程单 worker；--conversations-root/--runtime-dir 绝不指向旧 8772 数据面）
+# Only the verified local 8774 launcher supplies a default. An explicit
+# process setting wins even when the optional project file is broken.
+$flag = [Environment]::GetEnvironmentVariable("COMMERCE_ENABLE_V2", "Process")
+$startupDefault = $null
+if ($null -ne $flag) {
+    if ($flag.Trim() -notin @("0", "1")) { Fail "Invalid COMMERCE_ENABLE_V2 (expected 0 or 1)" }
+} elseif (Test-Path -LiteralPath $StartupConfigPath) {
+    # Accept exactly one JSON boolean. Reject duplicate keys, arrays and strings,
+    # including values that ConvertFrom-Json or PowerShell would coerce to true.
+    [string]$configText = Get-Content -LiteralPath $StartupConfigPath -Raw -Encoding UTF8
+    if ($configText -cnotmatch '^\s*\{\s*"enable_v2"\s*:\s*(true|false)\s*\}\s*$') {
+        Fail "Invalid unified_startup.json (expected enable_v2 boolean)"
+    }
+    $startupDefault = if ($Matches[1] -eq "true") { "1" } else { "0" }
+}
+
+# ④ 启动（单进程单 worker；--conversations-root/--runtime-dir 绝不指向旧 8772 数据面）
 foreach ($d in @((Join-Path $Repo $ConversationsRoot), (Join-Path $Repo $RuntimeDir))) {
     if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
 }
 $argList = @("-X", "utf8", $Entry,
     "--conversations-root", $ConversationsRoot,
     "--runtime-dir", $RuntimeDir,
-    "--host", "127.0.0.1", "--port", "8774")
+    "--host", "127.0.0.1", "--port", [string]$fb.port)
 if ($Model -and $Model.Trim()) { $argList += @("--model", $Model.Trim()) }
-$proc = Start-Process -FilePath $Python -ArgumentList $argList -WorkingDirectory $Repo `
-    -WindowStyle Hidden -RedirectStandardOutput $LogFile -RedirectStandardError "$LogFile.err" `
-    -PassThru
+try {
+    if ($null -ne $startupDefault) { $env:COMMERCE_ENABLE_V2 = $startupDefault }
+    $proc = Start-Process -FilePath $Python -ArgumentList $argList -WorkingDirectory $Repo `
+        -WindowStyle Hidden -RedirectStandardOutput $LogFile -RedirectStandardError "$LogFile.err" `
+        -PassThru
+} finally {
+    if ($null -ne $startupDefault) { $env:COMMERCE_ENABLE_V2 = $null }
+}
 Set-Content -Path $PidFile -Value $proc.Id -Encoding ASCII
 
-# ④ 健康等待（真实服务 pid = healthz.pid ∩ 8774 端口属主双重实核；
+# ⑤ 健康等待（真实服务 pid = healthz.pid ∩ 8774 端口属主双重实核；
 #    venv python.exe 启动器会派生基础解释器子进程，$proc.Id 为启动器 pid）
 $deadline = (Get-Date).AddSeconds($WaitSeconds)
 $health = $null

@@ -1,338 +1,126 @@
-<p align="center">
-  <h1 align="center">🤖 MultiAgent-Search</h1>
-  <p align="center"><b>轻量级多智能体协作系统 —— AI Agent 开发入门实战项目</b></p>
-  <p align="center">
-    <img src="https://img.shields.io/badge/Python-3.10+-blue.svg" alt="Python">
-    <img src="https://img.shields.io/badge/FastAPI-0.129-green.svg" alt="FastAPI">
-    <img src="https://img.shields.io/badge/LangGraph-1.0-orange.svg" alt="LangGraph">
-    <img src="https://img.shields.io/badge/deepagents-0.4-purple.svg" alt="deepagents">
-    <img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License">
-    <img src="https://img.shields.io/badge/适合-学习练手-brightgreen.svg" alt="learning">
-  </p>
-</p>
+# CommerceAgent
 
----
+CommerceAgent 是面向电商运营、管理层和分析师的本地问答工作台。你可以用中文查询 Olist 订单指标、比较不同品类的销售额，或追问指标怎么算。工作台把回答、数据表和证据放在一起，方便核对统计周期、金额单位和可见范围。
 
-## 🛒 CommerceAgent V1.0.0 扩展说明
+已配置的开发机从 [统一入口](http://127.0.0.1:8774/unified) 进入 **Answer V2**。首次检出请先完成下方离线检查。仓库提供代码、注册表和构建好的页面，真实数仓、知识索引和本机会话需要另行准备。
 
-本项目基于开源上游 **[MultiAgent-Search (`JinYcY/MultiAgent`)](https://github.com/JinYcY/MultiAgent)**（MIT License）二次开发，扩展构建了面向电商数仓与知识检索场景的 **CommerceAgent V1.0.0** 工程体系：
+## 从两个问题开始
 
-- **数仓与对账**：基于 Olist 9 张源表构建 Apache Doris 数仓（`ods_` / `dwd_` / `ads_` 分层），完成 MySQL ↔ Doris 跨引擎一致性核验与质量检查（DQ10）。
-- **指标与分析工具**：提供已签注册的 **M01–M20** 二十项核心电商指标与多维分析能力，并通过 `sqlglot` 与 `services/sql_guard.py` 强制只读 SQL 安全护栏。
-- **六类知识库与评论索引**：支持 RAGFlow 知识发布流水线（`services/commerce_knowledge_*_v3.py`）与分窗评论索引核验框架（`docs/implementation/M6-B3/candidate_source_r5/`）。
-- **组合授权与回退机制**：通过 `services/commerce_default_bundle_policy_v2.py` 与 `ops/unified/default_bundle_cutover.py` 管理默认组合的只读预检、授权切换与安全回退。
-- **离线评测体系（M7）**：提供可复现的离线评分器与预注册隔离规范（`evaluation/m7/`）。
+浏览器打开页面时会以分析师身份自动提交示例，切换角色会重置当前界面。只想检查服务时，请用下方的 HTTP 命令，避免产生业务请求。
 
-### 关键文档与入口
+1. **核对品类销售额。** 切到「运营」，点「housewares M11」，或输入「查询 2018年7月 M11 housewares 品类销售额。」展开分析工作台，核对数据表的月份、品类、金额和证据。默认运营范围含 `housewares` 和 `bed_bath_table`，只返回授权品类金额，不展示全站分母和占比。
+2. **区分定义和实值。** 切到「管理层」，输入「请给我 M11 的定义。」检查知识库依据。再点「品类权限边界」，查看同一指标的品类实值为何被拒绝。管理层可以查全站 M01 销售额和 M02 订单数。
 
-| 文档 / 模块 | 仓库路径 |
+分析师可在授权范围内使用 [M01–M20 指标注册表](config/metrics/commerce_metric_registry20_v1.json)。实际可答范围还受查询维度、已发布数据和知识版本限制。遇到澄清提示，补充月份、指标和品类。遇到 `denied` 检查授权，遇到 `fallback` 查看缺少的能力或证据，不能把缺数当作零。
+
+## 安装与离线检查
+
+以下命令用于 Windows PowerShell、CPython 3.12 和独立检出。已有项目先确认当前分支包含 [8774 启动配置](config/unified_startup.json)。私有仓库需有读取权限。不要在正在提供服务的目录切换分支或跑测试。
+
+```powershell
+git clone --branch hxdeng63-cmyk/commerce-v2-startup-readme https://github.com/hxdeng63-cmyk/EcommerceAgent.git
+cd EcommerceAgent
+python -m venv .venv
+$python = (Resolve-Path .\.venv\Scripts\python.exe).Path
+& $python -m pip install -r requirements.txt
+& $python -m pip install pytest ruff
+& $python -m pytest -q tests/test_unified_startup_config.py
+```
+
+项目依赖包括 FastAPI、Uvicorn、HTTPX、MySQL Connector 和 SQLGlot。按历史基线复现时，参照[开发机安装与恢复手册](docs/implementation/MC-07F/DEVELOPMENT_ENTRY.md)组合使用 `requirements-commerce-upstream.lock.txt` 和 `requirements-d07.lock.txt`。日常运行可直接使用已提交的静态页面，无需 Node.js。
+
+## 准备本机依赖
+
+| 用途 | 配置与检查 |
 | --- | --- |
-| 开发机使用、九表对账与恢复手册 | [docs/implementation/MC-07F/DEVELOPMENT_ENTRY.md](docs/implementation/MC-07F/DEVELOPMENT_ENTRY.md) |
-| 二十项指标注册表（M01–M20） | [config/metrics/commerce_metric_registry20_v1.json](config/metrics/commerce_metric_registry20_v1.json) |
-| M7 离线评测运行指南 | [evaluation/m7/RUNNER.md](evaluation/m7/RUNNER.md) |
-| M7 预注册与留出集隔离规范 | [evaluation/m7/M7_PREREGISTRATION_V1.md](evaluation/m7/M7_PREREGISTRATION_V1.md) |
-| GitHub 同步范围与敏感文件边界 | [GITHUB_SYNC.md](GITHUB_SYNC.md) |
+| 语言模型 | 参照 [.env.example](.env.example) 在本机配置 `OPENAI_BASE_URL`、`OPENAI_API_KEY`。启动命令以 `glm-5.4` 为例，需网关实际支持。`COMMERCE_V2_NLU_MODEL` 可单独指定 V2 意图识别模型。 |
+| 数值查询 | 准备已发布的 Apache Doris 数据和受限只读账户。由管理员提供 `%LOCALAPPDATA%\CommerceAgent\doris514-readonly.json`，按[只读校验实现](services/commerce_runtime_readonly.py)核验身份。 |
+| 定义和知识检索 | 配置 `RAGFLOW_API_URL`、`RAGFLOW_API_KEY` 和已发布的 KB514 知识组合。页面显示本地配置就绪时，仍需用授权问题验证远端检索。 |
+| 默认组合与会话 | 按[恢复手册](docs/implementation/MC-07F/DEVELOPMENT_ENTRY.md)核对仓库路径、策略、版本摘要和 `output/unified/_runtime/default_bundle_cutover_lineage_v2.json`。以下命令适用于已有匹配的 `default_bundle_policy_v1.runtime.json` 的开发机。 |
 
-### 干净检出离线自检
+缺少私有配置或同版恢复材料时，先用离线测试。请保留已有 `.env`、策略和血统文件，不要复制其他机器的会话、创建空标记或跳过绑定校验。
 
-克隆仓库并安装依赖（Windows 可按手册使用 `requirements-commerce-upstream.lock.txt` 与 `requirements-d07.lock.txt`，Linux / CI 可使用 `requirements.txt` 排除 `pywin32`）后，可直接运行以下无外部依赖的离线验证：
+## 启动和验证 8774
 
-```bash
-python -m compileall -q agent/ api/ tools/ utils/
-python -m unittest discover -s tests -p test_kb_v3_ragflow_adapter.py
-python -m unittest discover -s tests -p test_c08_bundle_policy_v2.py
-python -m unittest discover -s tests/m7 -t . -p "test_m7_*.py"
+在**已准备好运行数据**的仓库根目录执行。已有实例时直接跳到验证。启动器固定监听 `127.0.0.1:8774`，单进程、单 worker。每次从新终端启动，都要先选择本机策略。启动时的血统校验早于模型模块读取 `.env`。
+
+```powershell
+$env:COMMERCE_DEFAULT_BUNDLE_POLICY = (Resolve-Path .\output\unified\_runtime\default_bundle_policy_v1.runtime.json -ErrorAction Stop).Path
+powershell -NoProfile -ExecutionPolicy Bypass -File .\ops\unified\start_unified.ps1 -Model glm-5.4
 ```
 
-> 注：真实 Doris / RAGFlow / LLM 服务与本机私有只读配置不随仓库提交，详细接入与恢复步骤见 [DEVELOPMENT_ENTRY.md](docs/implementation/MC-07F/DEVELOPMENT_ENTRY.md)。
-
----
-
-## 🎯 这是什么（上游 MultiAgent-Search 原版说明）
-
-一个 **不到 1000 行代码** 的 AI Agent 学习项目。用最精简的方式展示如何基于 LangChain 生态构建**多智能体协作系统** — 一个"主智能体"像团队负责人一样调度三个"子智能体"（网络搜索、数据库查询、知识库检索）协同完成复杂任务。
-
-**如果你是这样的人，这项目就是为你准备的 👇**
-
-- 正在学 LangChain / LangGraph，想找一个**完整、能跑**的实战项目
-- 对"多智能体编排"感兴趣，但不想一上来就看复杂的 AutoGPT / CrewAI 源码
-- 想理解 **FastAPI + WebSocket + Agent** 怎么组合成一个真实可用的系统
-- 面试前需要一个 AI Agent 项目充实简历，并且能讲清楚每个设计决策
-
----
-
-## 🏗️ 架构
-
-### 整体架构图
-
-```mermaid
-graph TD
-    U[👤 用户浏览器] -->|POST /api/task| S[FastAPI Server]
-    U <-->|WebSocket /ws/:id| S
-    S -->|asyncio.create_task| MA[主智能体 Orchestrator]
-    MA -->|调度| SA1[子智能体 1<br/>网络搜索]
-    MA -->|调度| SA2[子智能体 2<br/>数据库查询]
-    MA -->|调度| SA3[子智能体 3<br/>RAG知识库]
-    SA1 -->|Tavily API| W[🌐 互联网]
-    SA2 -->|MySQL| D[(数据库)]
-    SA3 -->|RAGFlow SDK| R[📚 知识库]
-    MA -->|生成| MD[Markdown 报告]
-    MD -->|转换| PDF[PDF 文件]
-    S -->|实时推送进度| U
-
-    style MA fill:#e1f5fe,stroke:#0288d1,stroke-width:2px
-    style SA1 fill:#fff3e0,stroke:#f57c00
-    style SA2 fill:#e8f5e9,stroke:#388e3c
-    style SA3 fill:#fce4ec,stroke:#c62828
+```powershell
+$base = 'http://127.0.0.1:8774'
+Invoke-RestMethod "$base/healthz" | Select-Object pid, workers, model, active_business
+Get-NetTCPConnection -LocalPort 8774 -State Listen | Select-Object LocalAddress, OwningProcess
+curl.exe -sS -L -o NUL -w "%{http_code} %{url_effective}\n" "$base/unified"
+Invoke-RestMethod "$base/api/v2/runtime/info" -Headers @{'X-Demo-Role'='ops'}
 ```
 
-### 请求流程图
+核对监听 PID 与健康响应一致、`workers=1`、模型与启动参数相符。默认应看到 `200` 和 `/static/v2/index.html`。最后一行适用于本机演示模式。页面可访问只能证明静态资源可用，业务还要核对连接、权限和证据。
 
-```mermaid
-sequenceDiagram
-    participant U as 用户
-    participant S as Server (FastAPI)
-    participant M as Monitor (WebSocket)
-    participant A as 主智能体
-    participant T1 as 子智能体 (搜索)
-    participant T2 as 子智能体 (数据库)
+### 重启和 V1 回退
 
-    U->>S: POST /api/task {query}
-    S->>S: 生成 thread_id
-    S-->>U: {status:"started", thread_id}
-    S->>A: asyncio.create_task(agent)
+[启动脚本](ops/unified/start_unified.ps1)先核验[签名绑定](docs/implementation/U1-00/selected_binding.json)，再按以下顺序选择页面。配置随代码持久保存，重启服务仍会读取，不会设置系统变量或开机自启。
 
-    U->>M: WebSocket 连接 /ws/{thread_id}
+| 启动条件 | 结果 |
+| --- | --- |
+| 进程显式设置 `COMMERCE_ENABLE_V2=0` 或 `1` | 分别启动 V1 或 V2，优先于配置文件 |
+| 开关未设 | 读取 `config/unified_startup.json` 的唯一布尔字段 `enable_v2`，仓库值为 `true`。`false` 关闭 V2 |
+| 开关和文件都不存在 | 保持 V1 |
+| 无效开关或所选配置格式错误 | 拒绝启动，修正后再试 |
 
-    A->>M: "正在分析需求..."
-    M-->>U: 实时推送
+直接运行 `api/unified_ui_app.py` 或创建应用时不会读取这份启动配置，未设开关仍为 V1。其他端口、影子服务和旧入口不受影响。
 
-    A->>T1: "搜索最新AI动态"
-    T1->>M: "调用网络搜索工具..."
-    M-->>U: 实时推送
-    T1-->>A: 搜索结果
+**先安全停服，再启动。** 暂停新请求，核对进程身份、V1 活动数和 V2 异步结果均已完成。`/healthz` 只统计 V1 业务。通过服务专属控制台向 Uvicorn 发送一次 Ctrl+Break，等待进程退出、V2 关闭审计确认 `clean_drain=true` 和端口释放。无法确认控制台归属或排空时保留实例。历史 `stop_unified.ps1` 内部使用强制终止，不能用它保证 V2 优雅排空。
 
-    A->>T2: "查询历史数据"
-    T2->>M: "执行SQL查询..."
-    M-->>U: 实时推送
-    T2-->>A: 查询结果
+以下命令在已设置上述策略的终端中，**每次只选一条**。`cmd /c` 将覆盖值限制在本次启动中。
 
-    A->>M: "正在生成Markdown报告..."
-    M-->>U: 实时推送
-    A-->>S: 任务完成
-    M-->>U: "✅ 报告已生成"
+```powershell
+# 临时回退 V1
+cmd /d /c "set COMMERCE_ENABLE_V2=0&& powershell -NoProfile -ExecutionPolicy Bypass -File .\ops\unified\start_unified.ps1 -Model glm-5.4"
+
+# 下次按项目默认值启动（当前终端没有显式开关）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\ops\unified\start_unified.ps1 -Model glm-5.4
 ```
 
-### 数据流
+回退后 `/unified` 落到 `/static/unified/index.html`，`/v2`、`/static/v2/index.html` 和 `/api/v2/*` 返回 404。保留 V2 状态目录。使用 V2 时也可直接查看 [V1 页面](http://127.0.0.1:8774/static/unified/index.html)。
 
-1. 用户 `POST /api/task` 发自然语言请求
-2. 主智能体分析需求，决定调用哪些子智能体
-3. 子智能体各司其职 — 搜网络 / 查数据库 / 翻知识库
-4. 主智能体汇总信息，生成 Markdown 报告（可转 PDF）
-5. 全过程经 WebSocket 实时推送前端
+## 权限与数据安全
 
----
+- V2 提供同步 `POST /api/v2/ask` 和异步 `POST /api/v2/ask/async`。异步请求请保留 `submission_id`，以同一主体、角色和权限范围轮询 `GET /api/v2/result/{submission_id}`。超时或 503 后先核实是否已提交，重复 POST 可能重复执行。会话、结果和审计没有跨库原子性保证。
+- 默认 `COMMERCE_V2_AUTH_MODE=dev_demo_header` 仅供单人本机演示。本机调用方可自行指定 `X-Demo-Role`。`COMMERCE_V2_OPS_ALLOWED_CATEGORIES` 控制运营白名单。后端也支持 `hmac_token` 与 `COMMERCE_V2_TOKEN_SECRET`，内置演示页发送的是角色头。V1 的 `/api/unified/*`、`/api/task` 和 `/ws/{thread_id}` 沿用旧权限，切换 V2 不会为它们增加登录校验。不要把服务转发到公网。
+- 默认 `COMMERCE_V2_PUBLIC_SOURCE=disabled`。模型和检索服务可能接收问题内容并产生费用。只提交获准的数据。数仓查询使用只读身份和 [SQL 护栏](services/sql_guard.py)。
+- V1 会话位于 `output/unified/conversations/`，V2 的 SQLite 会话、异步结果和审计文件位于 `output/unified/_runtime/v2_state/`。遵守[同步范围](GITHUB_SYNC.md)，密钥、运行数据、日志、原始语料均留在本机。
 
-## 🚀 快速开始
+## 常见问题
 
-### 环境要求
+| 现象 | 先检查 |
+| --- | --- |
+| `PORT_CONFLICT` 或已有 PID | 对照监听进程与 `/healthz`。无法确认属主时不要终止进程。 |
+| `BUNDLE_NOT_READY`、血统不匹配或绑定 SHA 漂移 | 核对服务根目录、策略环境变量及同版恢复材料，保留故障现场。 |
+| 仍进 V1 或 V2 路由 404 | 检查实际运行版本、是否使用 8774 脚本及当前进程开关。修改配置需重启。仅改 `.env` 不会选中页面。 |
+| 403、`denied` 或查不到数据 | 先核对身份模式、角色和品类，再分别检查 Doris 只读身份、RAGFlow 发布版本和模型授权。 |
 
-- **Python 3.10+**
-- OpenAI 兼容的 LLM API Key（DeepSeek / 通义千问 / OpenAI 均可）
-- Tavily API Key（[免费注册](https://tavily.com)，每月 1000 次）
+## 维护与回归
 
-> 📌 数据库和 RAGFlow 是可选的，不配也能跑 — 主智能体会自动跳过没有的服务。
+在隔离的完整源码副本中执行。使用项目虚拟环境，保持运行目录与现有服务分开。
 
-### 1. 克隆并安装
-
-```bash
-git clone https://github.com/你的用户名/MultiAgent-Search.git
-cd MultiAgent-Search
-pip install -r requirements.txt
+```powershell
+& $python -m pytest -q tests/answer_v2
+& $python -m unittest tests.test_intent_pipeline_v2_redteam
+& $python -m unittest discover -s tests -p test_kb_v3_ragflow_adapter.py
+& $python -m unittest discover -s tests -p test_c08_bundle_policy_v2.py
+& $python -m unittest discover -s tests/m7 -t . -p "test_m7_*.py"
+& $python -m ruff check --no-cache
+git diff --check
 ```
 
-### 2. 配置环境变量
+| 目录 | 阅读入口 |
+| --- | --- |
+| `api/`、`agent/unified/`、`services/answer_v2/` | [应用工厂](api/unified_ui_app.py)、[V2 生命周期](api/answer_v2_integration.py)、[权限规则](services/answer_v2/permissions.py) |
+| `frontend/answer_v2/`、`static/` | [前端构建](frontend/answer_v2/README.md)、V1 与 V2 静态页面 |
+| `ops/unified/`、`docs/implementation/` | [U1 历史启停手册](docs/implementation/U1-07/UNIFIED_LAUNCH_AND_ROLLBACK.md)、[C2 应用层开关记录](static/v2/README_STAGE_C2_CUTOVER.md)。历史端口和停服步骤仅供追溯，当前启动默认值见上文。 |
+| `tests/`、`evaluation/m7/` | [离线评测指南](evaluation/m7/RUNNER.md)、[预注册与留出集隔离](evaluation/m7/M7_PREREGISTRATION_V1.md) |
 
-```bash
-cp .env.example .env
-```
-
-编辑 `.env`，最少填 3 个：
-
-```env
-OPENAI_BASE_URL=https://api.deepseek.com/v1
-OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxx
-LLM_QWEN_MAX=deepseek-chat
-TAVILY_API_KEY=tvly-xxxxxxxxxxxxxxxx
-```
-
-### 3. 启动
-
-```bash
-python api/server.py
-```
-
-打开浏览器访问 `http://localhost:8000` — 内置调试页面，支持多会话标签页。
-
-或者访问 `http://localhost:8000/docs` 用 Swagger 直接调 API。
-
-### 4. 试一试
-
-```bash
-curl -X POST http://localhost:8000/api/task \
-  -H "Content-Type: application/json" \
-  -d '{"query": "搜索最近AI Agent领域的最新进展"}'
-```
-
-WebSocket 实时进度：`ws://localhost:8000/ws/{返回的 thread_id}`
-
-### 🎬 Demo
-
-<!-- TODO: 替换为你的 Demo GIF -->
-![Demo](docs/demo.gif)
-
----
-
-## 📖 你能学到什么
-
-| 知识点 | 项目中的体现 |
-|--------|------------|
-| **Orchestrator 多智能体模式** | `agent/main_agent.py` — 主智能体调度 3 个子智能体 |
-| **Prompt Engineering** | `prompt/prompts.yml` — system_prompt 约束 Agent 行为 |
-| **LangChain @tool 自定义工具** | `tools/` — 8 个工具函数的完整写法 |
-| **FastAPI 异步后台任务** | `api/server.py` — `asyncio.create_task` 非阻塞执行 |
-| **WebSocket 实时推送** | `api/monitor.py` — 工具调用进度实时推前端 |
-| **ContextVar 协程隔离** | `api/context.py` — 多用户并发数据不串台 |
-| **文件操作安全** | `utils/path_utils.py` — 12 种路径场景防护 |
-| **RAG 知识库对接** | `tools/ragflow_tools.py` — RAGFlow SDK 实战 |
-| **NL2SQL 自然语言查库** | `tools/db_tools.py` — Agent 自动写 SQL 执行 |
-| **对话持久化** | `agent/main_agent.py` — SqliteSaver checkpointer |
-
----
-
-## 📁 项目结构
-
-```
-MultiAgent-Search/
-│
-├── agent/                          # 🤖 智能体层（核心）
-│   ├── llm.py                      # 模型初始化（10 行）
-│   ├── prompts.py                  # YAML 提示词加载器
-│   ├── main_agent.py               # ★ 主智能体 + 异步执行引擎
-│   └── subagents/
-│       ├── network_search_agent.py # 网络搜索子智能体
-│       ├── database_query_agent.py # 数据库查询子智能体
-│       └── knowledge_base_agent.py # 知识库子智能体
-│
-├── api/                            # 🌐 Web 接口层
-│   ├── server.py                   # FastAPI 入口 + 路由
-│   ├── context.py                  # ContextVar 协程隔离
-│   ├── monitor.py                  # WebSocket 连接池 + 埋点监控
-│   └── static/
-│       └── index.html              # 前端调试页面
-│
-├── tools/                          # 🔧 工具函数（8 个 @tool）
-│   ├── tavily_tool.py              # 网络搜索（含超时重试）
-│   ├── db_tools.py                 # 数据库查询三件套
-│   ├── ragflow_tools.py            # RAGFlow 知识库检索
-│   ├── markdown_tools.py           # 生成 Markdown
-│   ├── pdf_tools.py                # Markdown → PDF
-│   └── upload_file_read_tool.py    # 读取上传文件
-│
-├── utils/                          # 🛠 工具层
-│   ├── path_utils.py               # 路径安全解析
-│   ├── retry.py                    # 指数退避重试装饰器
-│   └── word_converter.py           # Word COM 引擎
-│
-├── prompt/
-│   └── prompts.yml                 # 提示词配置
-│
-├── data/
-│   └── checkpoints.db              # SQLite 对话持久化
-│
-├── requirements.txt                # 依赖清单（版本锁定）
-├── .env.example                    # 环境变量模板
-├── LICENSE                         # MIT License
-└── README.md
-```
-
----
-
-## 📖 推荐阅读顺序
-
-| 顺序 | 文件 | 重点 |
-|------|------|------|
-| 1️⃣ | `agent/llm.py` | LLM 怎么初始化的（10 行） |
-| 2️⃣ | `prompt/prompts.yml` | system_prompt 怎么写、怎么约束 Agent |
-| 3️⃣ | `agent/subagents/network_search_agent.py` | 最简单的子智能体，理解"子智能体 = 字典配置" |
-| 4️⃣ | `tools/tavily_tool.py` | 完整 @tool 写法，埋点怎么做 |
-| 5️⃣ | `agent/main_agent.py` | **核心** — 主智能体怎么 orchestrate、怎么流式执行 |
-| 6️⃣ | `api/server.py` | FastAPI 怎么和 Agent 结合，异步任务怎么触发 |
-| 7️⃣ | `api/monitor.py` | WebSocket 实时推送，事件循环归属判断 |
-| 8️⃣ | `api/context.py` | ContextVar 为什么比全局变量好 |
-| 9️⃣ | `utils/path_utils.py` | Agent 文件安全 — 边界场景大全 |
-
----
-
-## 🧪 练手建议
-
-项目的设计刻意保持简洁，给你留了很多动手空间：
-
-### 入门级（加深理解）
-
-- [ ] **换个模型**：把 DeepSeek 换成通义千问或 GPT，改 `.env` 一行
-- [ ] **加一个子智能体**：比如"天气查询助手"，体验加子智能体要改多少行代码
-- [ ] **改 system_prompt**：把"电商运营分析"换成你自己的业务场景
-
-### 进阶级（工程能力）
-
-- [ ] **加反思机制**：让子智能体执行完后再自我检查，提高准确性
-- [ ] **加 JWT 认证**：给 `/api/task` 加上登录校验
-- [ ] **给子智能体加通信**：让数据库和搜索子智能体互相交换信息
-
-### 挑战级（深入学习）
-
-- [ ] **WeasyPrint 替代 Word COM**：摆脱 Windows 依赖，Linux 也能跑 PDF 转换
-- [ ] **人工审批节点**：敏感操作需用户确认才执行（LangGraph interrupt）
-- [ ] **Docker 化**：写 Dockerfile + docker-compose，一键启动
-
----
-
-## 🔧 技术栈
-
-| 层级 | 技术 | 说明 |
-|------|------|------|
-| Agent 框架 | deepagents (LangChain 官方) | 多智能体编排 |
-| 图编排 | LangGraph + SqliteSaver | 状态图 + 对话持久化 |
-| LLM 接入 | LangChain + OpenAI 兼容协议 | 一套代码适配多种模型 |
-| Web 框架 | FastAPI + Uvicorn | 异步 HTTP + 原生 WebSocket |
-| 搜索引擎 | Tavily API | AI 专用搜索，免费额度 |
-| 知识库 | RAGFlow | 开源 RAG 引擎 |
-| 数据库 | MySQL | Agent 自动写 SQL |
-| 文档生成 | markdown + WeasyPrint | MD 生成 + PDF 转换 |
-
----
-
-## ❓ FAQ
-
-### Q: 为什么选 deepagents？
-
-**A:** 自己写编排要处理状态管理、tool_call 路由、流式输出、错误恢复等一堆事。`deepagents` 封装好了，你只需定义子智能体的 name / description / tools，框架帮你调度。先理解"用框架能做什么"，再看源码"框架怎么做的"。
-
-### Q: 没有 RAGFlow 和 MySQL 能跑吗？
-
-**A:** 能。主智能体会自动判断可用服务并跳过，只配 LLM + Tavily 就能体验完整链路。这就是刻意设计的"优雅降级"。
-
-### Q: 为什么用 ContextVar 而不是全局变量？
-
-**A:** FastAPI 下多个请求跑在同一线程的不同协程里。用全局变量的话，用户 A 的数据会被用户 B 覆盖（串台）。ContextVar 是 asyncio 原生支持的协程级变量，每个请求链路互不干扰。
-
-### Q: 项目为什么不到 1000 行？
-
-**A:** 故意的。学习项目，不是生产项目。每个模块只做一件事，代码少才容易看懂。把这 1000 行读明白，多智能体 Agent 的核心概念就掌握了。
-
----
-
-## 📄 License
-
-MIT License — 随意使用、修改、分发。基于本项目做了有趣的东西，欢迎提 PR 😄
+项目基于 [JinYcY/MultiAgent（MultiAgent-Search）](https://github.com/JinYcY/MultiAgent) 二次开发。保留上游 [MIT 许可证](LICENSE) 和版权声明 © 2026 jayergood。
