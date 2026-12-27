@@ -49,16 +49,51 @@ OPS_M11_STRIPPED_COLUMNS: frozenset[str] = frozenset(
 )
 
 
+class _NativeHandle:
+    """Intercept the driver's final dispatch, including connection setup SQL."""
+
+    def __init__(self, native: Any) -> None:
+        object.__setattr__(self, "_native", native)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        setattr(self._native, name, value)
+
+    def __getattr__(self, name: str) -> Any:
+        value = getattr(self._native, name)
+        if callable(value) and name not in ("close", "free_result"):
+            return partial(call_if_active, value)
+        return value
+
+
 def _connect_driver(**kwargs: Any) -> Any:
     # The signed factory revalidates the profile before each connection.
     # This second gate is *after* validation, just before driver dispatch.
     import mysql.connector
+    from mysql.connector import pooling
 
-    conn = call_if_active(mysql.connector.connect, **kwargs)
+    connector = mysql.connector.connect
+    if current_abort.get() is None:
+        return connector(**kwargs)
+    if connector is pooling.connect:
+        # The signed profile supplies plain unpooled kwargs. Use the same C
+        # driver as pooling.connect, intercepting the handle at construction,
+        # before _open_connection can call its native connect method.
+        from mysql.connector.connection_cext import CMySQLConnection
+
+        class RequestConnection(CMySQLConnection):
+            def __setattr__(self, name: str, value: Any) -> None:
+                if name == "_cmysql" and value is not None:
+                    value = _NativeHandle(value)
+                super().__setattr__(name, value)
+
+        connector = RequestConnection
+    conn = call_if_active(connector, **kwargs)
     # Cursor.execute still has to encode/bind the statement before cmd_query.
     # This is a private, freshly connected instance, never a pooled connection.
-    if current_abort.get() is not None:
-        conn.cmd_query = partial(call_if_active, conn.cmd_query)
+    native = getattr(conn, "_cmysql", None)
+    if native is not None and not isinstance(native, _NativeHandle):
+        conn._cmysql = _NativeHandle(native)
+    conn.cmd_query = partial(call_if_active, conn.cmd_query)
     return conn
 
 

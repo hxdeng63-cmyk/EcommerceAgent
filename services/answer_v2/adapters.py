@@ -476,7 +476,15 @@ class SyncUnifiedV2Adapter(_AuditedAdapter):
         t0 = time.monotonic()
         try:
             result = await self._waiters.run(_run_sync_task, abort)
-            if abort.committed:
+            # A shutdown can release this waiter after SQLite committed but
+            # before even the first instruction of the publication callback.
+            # Reconcile off-loop, independent of the saturated request pool.
+            if abort.committed or (
+                result is None and receipt is not None and abort.commit_id is not None
+                and await anyio.to_thread.run_sync(
+                    self.engine.sessions.has_committed, abort, limiter=anyio.CapacityLimiter(1)
+                )
+            ):
                 result = receipt
             if result is None:
                 return 503, make_error_response("同步请求已取消或服务正在关闭。")

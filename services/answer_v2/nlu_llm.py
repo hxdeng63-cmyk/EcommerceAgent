@@ -30,6 +30,7 @@ import httpx
 
 from services.answer_v2.execution import call_if_active
 from services.answer_v2.permissions import ALL_METRICS
+from services.answer_v2.providers.request_transport import RequestTransport
 
 _VALID_INTENTS = frozenset(
     {
@@ -174,6 +175,7 @@ class BoundedNluLlmClient:
         t0 = time.monotonic()
         try:
             with httpx.Client(
+                transport=RequestTransport(),
                 trust_env=False,
                 timeout=httpx.Timeout(self.read_timeout_s, connect=self.connect_timeout_s),
             ) as client:

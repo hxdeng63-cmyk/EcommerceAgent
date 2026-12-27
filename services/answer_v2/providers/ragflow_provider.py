@@ -23,8 +23,23 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Any, Protocol
 
-from services.answer_v2.execution import call_if_active
+import httpx
+
+from services.answer_v2.execution import call_if_active, current_abort
 from services.answer_v2.models import EvidenceItem
+from services.answer_v2.providers.request_transport import RequestTransport
+
+
+def _retrieve_post(client: Any, path: str, *, json: dict[str, Any]) -> httpx.Response:
+    # M4 closes over a private requests.Session with no injection point.
+    # Keep its single retrieval POST, credentials and timeout policy, but
+    # give this SDK copy an independently revocable socket transport.
+    if path != "/retrieval":
+        raise ValueError("unexpected retrieval path")
+    policy = client.m4_transport_policy
+    timeout = httpx.Timeout(policy.read_timeout_s, connect=policy.connect_timeout_s)
+    with httpx.Client(transport=RequestTransport(), trust_env=False, timeout=timeout) as session:
+        return call_if_active(session.post, client.api_url + path, headers=client.authorization_header, json=json)
 
 
 class _Retrieval:
@@ -39,7 +54,10 @@ class _Retrieval:
         # replace methods on the shared client or on the SDK class.
         if hasattr(client, "post"):
             local = copy(client)
-            local.post = partial(call_if_active, client.post)
+            if current_abort.get() is not None and hasattr(client, "m4_transport_policy"):
+                local.post = partial(call_if_active, _retrieve_post, client)
+            else:
+                local.post = partial(call_if_active, client.post)
             client = local
         return call_if_active(client.retrieve, **kwargs)
 

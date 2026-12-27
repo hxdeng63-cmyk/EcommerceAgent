@@ -36,6 +36,7 @@ from services.answer_v2.auth import Principal
 from services.answer_v2.execution import call_if_active
 from services.answer_v2.models import EvidenceItem
 from services.answer_v2.permissions import KNOWN_OLIST_CATEGORIES
+from services.answer_v2.providers.request_transport import RequestTransport
 
 _ALLOWED_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost"})
 _INTERNAL_NUMBER_RE = re.compile(r"\b\d[\d,.]*\s*(?:元|BRL|雷亚尔|万元|亿元|件|单|%)\b", re.I)
@@ -632,7 +633,9 @@ class HttpLoopbackV1Delegate(_NativeDelegate):
             "timeout_s": int(eff_timeout),
         }
         try:
-            with httpx.Client(trust_env=False, timeout=httpx.Timeout(eff_timeout + 10.0, connect=5.0)) as client:
+            with httpx.Client(
+                transport=RequestTransport(), trust_env=False, timeout=httpx.Timeout(eff_timeout + 10.0, connect=5.0)
+            ) as client:
                 resp = call_if_active(client.post, url, json=payload)
                 if resp.status_code == 200:
                     return self._validated(client, resp.json(), payload)
@@ -674,7 +677,9 @@ class HttpLoopbackV1Delegate(_NativeDelegate):
             "timeout_s": int(eff_timeout),
         }
         try:
-            with httpx.Client(trust_env=False, timeout=httpx.Timeout(30.0, connect=5.0)) as client:
+            with httpx.Client(
+                transport=RequestTransport(), trust_env=False, timeout=httpx.Timeout(30.0, connect=5.0)
+            ) as client:
                 sub_resp = call_if_active(client.post, submit_url, json=payload)
                 if sub_resp.status_code != 200:
                     return V1DelegateResult(

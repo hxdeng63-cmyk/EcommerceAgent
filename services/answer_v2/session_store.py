@@ -14,6 +14,7 @@ import json
 import sqlite3
 import threading
 import time
+import uuid
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -48,6 +49,7 @@ class SyncRequest(Cancellation):
 
     pending: SessionContext | None = None
     committed = False
+    commit_id: str | None = None
 
     def publish(self) -> None:
         self.committed = True
@@ -60,6 +62,7 @@ class SessionContextStore:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
+        self._published: set[str] = set()
         self._init_db()
 
     def _connect(
@@ -122,8 +125,37 @@ class SessionContextStore:
                         PRIMARY KEY (subject_id, role, scenario, thread_id)
                     )"""
                 )
+                # A marker is committed together with the session. No payload,
+                # authorization data or client-controlled key is persisted here.
+                conn.execute("CREATE TABLE IF NOT EXISTS v2_sync_commits (id TEXT PRIMARY KEY)")
             finally:
                 conn.close()
+
+    def has_committed(self, request: SyncRequest) -> bool:
+        """Resolve an abandoned wait without using the possibly busy writer.
+
+        A later turn can already have replaced the session, even on this same
+        thread. Only this transaction's random marker proves its receipt.
+        """
+        if request.commit_id is None:
+            return request.committed
+        deadline = time.monotonic() + 0.05
+        while not request.committed:
+            try:
+                conn = self._connect(busy_timeout_ms=10)
+                try:
+                    if conn.execute("SELECT 1 FROM v2_sync_commits WHERE id=?", (request.commit_id,)).fetchone():
+                        return True
+                finally:
+                    conn.close()
+            except sqlite3.OperationalError:
+                pass
+            # A native WAL commit may still be finishing. Never acquire the
+            # worker's locks or wait for a paused Python callback.
+            if time.monotonic() >= deadline:
+                return request.committed
+            time.sleep(0.003)
+        return True
 
     def get(
         self,
@@ -228,12 +260,22 @@ class SessionContextStore:
                         now,
                     ),
                 )
-                publish = should_abort.publish if isinstance(should_abort, SyncRequest) else None
+                publish = None
+                if isinstance(should_abort, SyncRequest):
+                    # Retire only markers whose checked response has already
+                    # been published. Do not erase another live writer's proof.
+                    retired = self._published.copy()
+                    conn.executemany("DELETE FROM v2_sync_commits WHERE id=?", ((k,) for k in retired))
+                    should_abort.commit_id = uuid.uuid4().hex
+                    conn.execute("INSERT INTO v2_sync_commits VALUES (?)", (should_abort.commit_id,))
+                    publish = should_abort.publish
                 guard_commit(conn, should_abort, on_committed=publish)
                 try:
                     conn.execute("COMMIT")
-                    if publish is not None:
-                        publish()
+                    if isinstance(should_abort, SyncRequest):
+                        should_abort.publish()
+                        self._published.difference_update(retired)
+                        self._published.add(should_abort.commit_id)
                 finally:
                     conn.set_progress_handler(None, 0)
                 in_tx = False
