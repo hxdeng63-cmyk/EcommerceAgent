@@ -29,6 +29,7 @@ from services.answer_v2.permissions import (
     KNOWN_OLIST_CATEGORIES,
     extract_explicit_metric_codes,
     extract_real_categories_from_query,
+    is_complete_contextual_concept_query,
     unresolved_category_scope,
 )
 from services.answer_v2.session_store import SessionContext
@@ -98,13 +99,15 @@ _METRIC_KEYWORD_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 _CONCEPT_CUE_RE = re.compile(
-    r"请问什么是|什么是|解释一下|解释|介绍一下|科普|(?:计算)?公式(?:是什么)?|"
-    r"(?:定义|计算口径|统计口径|口径)(?:是什么)?|口径说明|怎么定义|怎么算|如何计算|原理|方法论|含义|规则口径",
+    r"请问什么是|什么是|解释一下|解释|说明一下|说明|介绍一下|介绍|科普|(?:计算)?公式(?:是什么)?|"
+    r"(?:定义|计算口径|统计口径|口径)(?:是什么)?|口径说明|怎么定义|怎么算|如何计算|如何定义|原理|方法论|含义|规则口径",
     re.I,
 )
 _ACTUAL_VALUE_CUE_RE = re.compile(
-    r"20\d{2}|\d{1,2}\s*月|上季度|上月|本月|去年|今年|是多少|有多少|有多高|几个人|多少人|多少单|"
-    r"查一下|查询|查\s*M\d{2}|实际|给出|算一下|各品类|分品类|按品类|明细",
+    r"20\d{2}|\d{1,2}\s*月|同期|同一时期|同月|上期|本期|当期|上季度|上月|本月|去年|今年|"
+    r"是多少|有多少|(?:有)?多大|有多高|有多低|几个人|多少人|多少单|几单|多少钱|几成|百分之几|"
+    r"报出|报一下|顺便|同时|并告诉|并给出|并列出|并输出|并报出|并计算|"
+    r"查一下|查下|查询|查看|查\s*M\d{2}|实际|实值|实绩|数值|数字|数据|百分比|算一下|计算一下|各品类|分品类|按品类|明细",
     re.I,
 )
 _PUBLIC_EXTERNAL_CUE_RE = re.compile(
@@ -221,7 +224,7 @@ def _invalid_period(raw: str, start: str | None, end: str | None) -> bool:
 # ASCII words, punctuation or Chinese single characters from a residual string.
 _GLUE = re.compile(
     r"\s+|[，,、。？！?!：:（）()]|请问|请|帮我|麻烦|查一下|查一查|查询|查|统计|看看|看一下|看|"
-    r"展示|列出|显示|一下|分别|只看|只查|只要|仅看|是多少|多少|有(?=多少)|情况|怎么样|"
+    r"展示|列出|给出|说明|显示|一下|分别|只看|只查|只要|仅看|是多少|多少|有(?=多少)|情况|怎么样|"
     r"按月|月度|逐月|每月|各月|的|以及|和|与|及|是|为|呢|吗|实际|"
     r"(?<![a-z0-9_])and(?![a-z0-9_])",
     re.I,
@@ -351,13 +354,13 @@ def parse_real_turn(
         return RealParsedTurn(raw_query=raw, intent="clarify", gaps=["无法确认定义对应的指标或维度，未执行检索。"])
 
     # 2. Pure concept definition (e.g. "M04 客单价的定义和计算口径是什么？" / "什么是复购率？" / "M11 的计算公式是什么？")
-    # Strict isolation: ONLY if asks_concept is True and asks_actual is False!
-    if asks_concept and not asks_actual and not wants_public:
+    # Strict isolation: ONLY if asks_concept is True, asks_actual is False, no relative time, and whole sentence is covered!
+    if asks_concept and not asks_actual and not wants_public and not _RELATIVE_TIME_RE.search(raw):
         if (
             metric_code is None
             and session.metric
             and not mentioned_cats
-            and re.search(r"那它|它的|它|这个|这项|该指标|上面|上述", raw)
+            and is_complete_contextual_concept_query(raw)
         ):
             return RealParsedTurn(
                 raw_query=raw,
@@ -367,6 +370,13 @@ def parse_real_turn(
                 asks_company_actual_value=False,
                 asks_concept_definition=True,
                 reasoning="L1_rule:contextual_pure_concept_definition",
+            )
+        if metric_code is None and re.search(r"那它|它的|它|这个公式|这项指标|该指标|上面|上述", raw):
+            return RealParsedTurn(
+                raw_query=raw,
+                intent="clarify",
+                metric_code=session.metric,
+                gaps=["指代概念问句包含未覆盖的附加条件，未执行检索。"],
             )
         if metric_code and (
             len(positive_codes) != 1

@@ -277,15 +277,38 @@ _REAL_WHOLE_SITE_METRIC_CUES_RE = re.compile(
     re.I,
 )
 _REAL_CONCEPT_ONLY_RE = re.compile(
-    r"^(?:什么是|请问什么是|解释一下|解释|介绍一下|科普|请说明|请解释)|"
+    r"^(?:请问什么是|什么是|请问|解释一下|解释|说明一下|说明|介绍一下|介绍|科普|请说明|请解释|请给出|请列出)|"
     r"(?:的定义|定义是什么|口径是什么|怎么定义|(?:计算)?公式(?:是什么)?|计算口径(?:是什么)?|"
-    r"统计口径(?:是什么)?|怎么算|如何计算|是什么含义|是什么概念|口径说明|规则口径)[？?。.\s]*$",
+    r"统计口径(?:是什么)?|怎么算|如何计算|如何定义|是什么含义|是什么概念|口径说明|规则口径)[？?。.\s]*$",
+    re.I,
+)
+_REAL_CONCEPT_TARGET_RE = re.compile(
+    r"(?:定义|口径|公式|怎么定义|怎么算|如何计算|如何定义|含义|概念|原理|方法论|什么是)",
     re.I,
 )
 _REAL_ACTUAL_VALUE_CUE_RE = re.compile(
-    r"201[6-9]|202[0-6]|\d{1,2}\s*月|上季度|上月|本月|去年|今年|是多少|有多少|有多高|"
-    r"查一下|查询|查看|查\s*M\d{2}|总额|多少单|几单|实际|实值|数值|明细|分品类|各品类|按品类|"
-    r"给出|列出|输出|算一下|排名|排行|top\s*\d|前\d+",
+    r"201[6-9]|202[0-6]|\d{1,2}\s*月|同期|同一时期|同月|上期|本期|当期|上季度|上月|本月|去年|今年|近期|最近|"
+    r"是多少|有多少|(?:有)?多大|有多高|有多低|多少单|几单|多少钱|几成|百分之几|"
+    r"报出|报一下|顺便|同时|并告诉|并给出|并列出|并输出|并报出|并计算|"
+    r"查一下|查下|查询|查看|查\s*M\d{2}|总额|实际|实值|实绩|数值|数字|数据|明细|百分比|分品类|各品类|按品类|每个品类|"
+    r"算一下|计算一下|测算|统计一下|排名|排行|top\s*\d|前\d+",
+    re.I,
+)
+_REAL_CONCEPT_MIXED_VALUE_RE = re.compile(
+    r"(?:公式|定义|口径).{0,6}(?:和|与|及|以及|、|并|同时|顺便).{0,10}"
+    r"(?:金额|销售额|订单数|占比|份额|百分比|实值|实绩|数值|数据|明细)|"
+    r"[，,；;]\s*(?:并|并且|同时|顺便|还要|另外|再)",
+    re.I,
+)
+_REAL_ANAPHORA_RE = re.compile(r"那它|它的|它|这个公式|这项指标|该指标|上面|上述|按这个")
+_CONTEXTUAL_CONCEPT_TOKEN_RE = re.compile(
+    r"\s+|[，,、。？！?!：:（）()]|"
+    r"请问什么是|什么是|请问|请|帮我|麻烦|解释一下|解释|说明一下|说明|介绍一下|介绍|科普|"
+    r"给出|列出|展示|告诉我|讲一下|"
+    r"那它|它的|它|这个指标|这项指标|该指标|这个公式|上面|上述|"
+    r"(?:计算)?公式(?:是什么)?|(?:计算|统计)?口径(?:是什么|说明)?|规则口径|"
+    r"定义(?:是什么)?|怎么定义|怎么算|如何计算|如何定义|是什么含义|是什么概念|是什么|含义|概念|原理|方法论|"
+    r"的|以及|和|与|及|是|为|呢|吗|一下",
     re.I,
 )
 
@@ -709,13 +732,34 @@ def extract_explicit_metric_codes(query: str) -> list[str]:
     return codes
 
 
+def is_complete_contextual_concept_query(query: str) -> bool:
+    """True only when an anaphoric follow-up is 100% covered by pure concept/formula grammar."""
+    raw = str(query or "").strip()
+    if not raw or not _REAL_ANAPHORA_RE.search(raw) or not _REAL_CONCEPT_TARGET_RE.search(raw):
+        return False
+    if _REAL_ACTUAL_VALUE_CUE_RE.search(raw) or _REAL_CONCEPT_MIXED_VALUE_RE.search(raw):
+        return False
+    pos = 0
+    while pos < len(raw):
+        m = _CONTEXTUAL_CONCEPT_TOKEN_RE.match(raw, pos)
+        if not m:
+            return False
+        pos = m.end()
+    return True
+
+
 def is_pure_real_concept_query(query: str) -> bool:
     """True only when query strictly asks for a concept/formula definition with no actual data cue."""
     raw = str(query or "").strip()
     if not raw:
         return False
-    if _REAL_ACTUAL_VALUE_CUE_RE.search(raw):
+    if _REAL_ACTUAL_VALUE_CUE_RE.search(raw) or _REAL_CONCEPT_MIXED_VALUE_RE.search(raw):
         return False
+    if not _REAL_CONCEPT_TARGET_RE.search(raw):
+        return False
+    explicit_codes = extract_explicit_metric_codes(raw)
+    if _REAL_ANAPHORA_RE.search(raw) and not explicit_codes:
+        return is_complete_contextual_concept_query(raw)
     return bool(_REAL_CONCEPT_ONLY_RE.search(raw))
 
 

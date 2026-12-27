@@ -26,6 +26,7 @@ Design invariants (Stage C2 decision):
 from __future__ import annotations
 
 import os
+import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -71,7 +72,28 @@ class V2MountedBundle:
     route_bindings: AnswerV2RouteBindings
 
     def shutdown(self, *, wait_timeout_s: float = 10.0) -> dict[str, Any]:
-        return self.async_adapter.shutdown(wait_timeout_s=wait_timeout_s)
+        deadline = time.monotonic() + max(0.0, float(wait_timeout_s))
+        # Signal both sync and async adapters immediately so all in-flight work aborts concurrently.
+        self.sync_adapter.begin_shutdown()
+        async_stats = self.async_adapter.shutdown(
+            wait_timeout_s=max(0.0, deadline - time.monotonic()),
+            emit_audit=False,
+        )
+        sync_stats = self.sync_adapter.wait_shutdown(deadline=deadline)
+        combined_still_running = int(async_stats.get("still_running", 0)) + int(
+            sync_stats.get("sync_still_running", 0)
+        )
+        db_ok = bool(async_stats.get("db_cleanup_ok", False))
+        rem_pending = async_stats.get("remaining_pending_db")
+        clean_drain = combined_still_running == 0 and db_ok and rem_pending == 0
+        combined = {
+            **async_stats,
+            **sync_stats,
+            "still_running": combined_still_running,
+            "clean_drain": clean_drain,
+        }
+        self.audit_log.append({"event": "v2_shutdown", **combined})
+        return combined
 
 
 def _validate_public_source(public_source: str | None) -> str:

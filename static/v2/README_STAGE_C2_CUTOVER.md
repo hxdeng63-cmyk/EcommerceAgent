@@ -11,11 +11,11 @@
 
 ## 2. 保留的 C1 安全边界与已知限制
 
-- **V2 安全边界不变（含 R2/R3 补强）**：
+- **V2 安全边界不变（含 R2/R3/R4 补强）**：
   - 全部 4 个 `/api/v2/*` 接口（含 `GET /api/v2/runtime/info`）统一先执行身份校验再处理或解析请求体，未认证/越界来源一律返回 HTTP 403 且零下游调用；`/api/v2/runtime/info` 授权后仅返回前端运行栏必需字段及调用方自身角色范围（`ops` 仅返回该主体获准的 `allowed_categories`），不暴露 `state_dir`、Doris 账号/诊断标记或全局 `ops_allowed_categories`，并附带 `Cache-Control: no-store` 与 `Vary: Authorization, X-Demo-Role`；
-  - 异步提交、登记、入库、调度、执行、会话落库与关闭纳入统一生命周期控制：关闭阶段使用统一有界截止时间，拒绝新提交、中止写锁等待（避免停机后迟写会话）、所有终态写入强制原子 `pending -> done` 不覆盖已落库的 `503`、如实汇报在途与残留状态（`still_running`、`inflight_submits_remaining`、`remaining_pending_db`、`clean_drain`）；实例按 `owner_instance_id` 隔离启动恢复，仅回收已退出/崩溃实例遗留的 `pending` 行；启动阶段若某状态库初始化失败则清理本轮新建的半成品状态文件；
+  - 同步与异步请求纳入统一生命周期控制：异步提交遵循“先登记再获执行许可”状态机（未登记完成或补偿后工作线程绝不进入引擎或发起查数/检索/委托），取消补偿绝不阻塞事件循环，关闭阶段在统一截止时间内同步协同取消/等待同步与异步真实工作线程；结果库与会话库通过短分片锁等待与 SQLite `authorizer` 事务级中止保护，确保关闭后迟到线程绝不写入成功结果、会话或成功审计，已封存 `503` 不被覆盖；写锁超时失主任务支持运行期按归属和解收口，无永久 `pending`；重叠实例启动恢复在 `BEGIN IMMEDIATE` 写锁内动态读取存活实例集合，避免误杀并发新建实例的活动任务；关闭统计如实汇报 `still_running`（含 `sync_still_running`）、`inflight_submits_remaining`、`remaining_pending_db`（锁冲突时取真实可读计数或 `None`）、`db_cleanup_ok` 与 `clean_drain`；启动阶段若某状态库初始化失败则清理本轮新建的半成品状态文件；
   - 异步结果读取 `/api/v2/result/{submission_id}` 强制校验 `(subject_id, role, owner_scope)`；取消或提交异常触发补偿后工作线程绝不再发起下游查询或写会话；
-  - 管理层 `M11` 权限（已定案）：允许查看纯 `M11` 定义与计算公式（含自然问法变体与同线程纯定义追问，零业务行、零实值）；品类实值、混合请求（定义+实值/占比）及上下文追问实际值一律在授权阶段明确返回 `denied` 且零外部调用（不借用旧 `M01` 指标、不静默降级为澄清），同步与异步完全一致；运营角色保留配置授权品类 `M11` 权限，管理层保留 `M01`/`M02` 等全站指标权限；
+  - 管理层 `M11` 权限（已定案）：允许查看纯 `M11` 定义与计算公式（含“请给出/请说明/请列出”等自然变体与同线程纯定义指代追问，零业务行、零实值）；品类实值、混合请求（定义+同期/实际占比/百分比/全站指标）及上下文追问实际值一律在任何检索/查数/委托前明确返回 `denied` 且零外部调用（不借用旧 `M01` 指标、不静默降级为澄清），同时保留显式切回授权全站指标 `M01`/`M02`，同步与异步完全一致；运营角色保留配置授权品类 `M11` 权限（无全站额占比），管理层保留全站指标权限；
   - 默认 `COMMERCE_V2_AUTH_MODE=dev_demo_header`（仅限本机 loopback `X-Demo-Role`，支持切换 `hmac_token`）；
   - 可配置 `COMMERCE_V2_OPS_ALLOWED_CATEGORIES`（默认 `bed_bath_table,housewares`；显式配置非法项时 fail-closed 拒绝启动）；
   - 真实模式硬禁用合成公开语料（`COMMERCE_V2_PUBLIC_SOURCE` 默认 `disabled`，禁止 `synthetic`）；显式启用 `v1_web_research` 时仅允许 `analyst` 委托，`ops`/`manager` 在委托前直接拒绝且零下游调用；

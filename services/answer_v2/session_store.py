@@ -50,13 +50,20 @@ class SessionContextStore:
         self._lock = threading.RLock()
         self._init_db()
 
-    def _connect(self, *, busy_timeout_ms: int = 5000, init_wal: bool = False) -> sqlite3.Connection:
+    def _connect(
+        self,
+        *,
+        busy_timeout_ms: int = 5000,
+        init_wal: bool = False,
+        cached_statements: int = 128,
+    ) -> sqlite3.Connection:
         eff_ms = max(10, int(busy_timeout_ms))
         conn = sqlite3.connect(
             str(self.db_path),
             timeout=max(0.05, eff_ms / 1000.0),
             isolation_level=None,
             check_same_thread=False,
+            cached_statements=int(cached_statements),
         )
         conn.row_factory = sqlite3.Row
         conn.execute(f"PRAGMA busy_timeout={eff_ms}")
@@ -64,6 +71,24 @@ class SessionContextStore:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA synchronous=NORMAL")
         return conn
+
+    @staticmethod
+    def _install_abort_authorizer(conn: sqlite3.Connection, should_abort: Callable[[], bool]) -> None:
+        def _authorizer(
+            action: int,
+            arg1: str | None,
+            arg2: str | None,
+            dbname: str | None,
+            source: str | None,
+        ) -> int:
+            if should_abort():
+                if action in (sqlite3.SQLITE_INSERT, sqlite3.SQLITE_UPDATE, sqlite3.SQLITE_DELETE):
+                    return sqlite3.SQLITE_DENY
+                if action == sqlite3.SQLITE_TRANSACTION and str(arg1 or "").upper() != "ROLLBACK":
+                    return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_OK
+
+        conn.set_authorizer(_authorizer)
 
     def _init_db(self) -> None:
         with self._lock:
@@ -127,56 +152,87 @@ class SessionContextStore:
         *,
         should_abort: Callable[[], bool] | None = None,
     ) -> bool:
-        """Persist session context atomically, aborting before/after write-lock acquisition if cancelled/closing."""
+        """Persist session context atomically, aborting before/during lock acquisition and at SQLite COMMIT if cancelled/closing."""
         if callable(should_abort) and should_abort():
             return False
         now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         sub = (ctx.subject_id or f"demo:{ctx.role}").strip()
-        # Use short lock slices when an abort predicate is provided so shutdown/cancellation
-        # never commits stale session state after waiting on a write lock.
-        slice_ms = 100 if callable(should_abort) else 5000
+        # Use short lock slices + SQLite authorizer when an abort predicate is provided
+        # so shutdown/cancellation never commits stale session state (even at COMMIT time).
+        has_abort = callable(should_abort)
+        slice_ms = 50 if has_abort else 5000
         deadline = time.monotonic() + 5.0
-        conn = self._connect(busy_timeout_ms=slice_ms)
+        conn = self._connect(
+            busy_timeout_ms=slice_ms,
+            cached_statements=0 if has_abort else 128,
+        )
+        in_tx = False
         try:
+            if has_abort:
+                assert should_abort is not None
+                self._install_abort_authorizer(conn, should_abort)
             while True:
-                if callable(should_abort) and should_abort():
+                if has_abort and should_abort():  # type: ignore[misc]
                     return False
                 try:
                     conn.execute("BEGIN IMMEDIATE")
+                    in_tx = True
                     break
                 except sqlite3.OperationalError as exc:
                     if "locked" not in str(exc).lower() and "busy" not in str(exc).lower():
                         raise
-                    if callable(should_abort) and should_abort():
+                    if has_abort and should_abort():  # type: ignore[misc]
                         return False
                     if time.monotonic() >= deadline:
                         raise
-                    time.sleep(0.02)
-            if callable(should_abort) and should_abort():
+                    time.sleep(0.015)
+                except sqlite3.DatabaseError as exc:
+                    if has_abort and ("not authorized" in str(exc).lower() or should_abort()):  # type: ignore[misc]
+                        return False
+                    raise
+            if has_abort and should_abort():  # type: ignore[misc]
                 conn.execute("ROLLBACK")
+                in_tx = False
                 return False
-            conn.execute(
-                """INSERT OR REPLACE INTO v2_sessions(
-                    subject_id, role, scenario, thread_id, period_mode, metric, category,
-                    pending_json, turn_count, unified_conversation_id, updated_at_utc
-                ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
-                (
-                    sub,
-                    ctx.role,
-                    ctx.scenario,
-                    ctx.thread_id,
-                    ctx.period_mode,
-                    ctx.metric,
-                    ctx.category,
-                    json.dumps(ctx.pending_clarification, ensure_ascii=False)
-                    if ctx.pending_clarification is not None
-                    else None,
-                    int(ctx.turn_count),
-                    ctx.unified_conversation_id,
-                    now,
-                ),
-            )
-            conn.execute("COMMIT")
-            return True
+            try:
+                conn.execute(
+                    """INSERT OR REPLACE INTO v2_sessions(
+                        subject_id, role, scenario, thread_id, period_mode, metric, category,
+                        pending_json, turn_count, unified_conversation_id, updated_at_utc
+                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                    (
+                        sub,
+                        ctx.role,
+                        ctx.scenario,
+                        ctx.thread_id,
+                        ctx.period_mode,
+                        ctx.metric,
+                        ctx.category,
+                        json.dumps(ctx.pending_clarification, ensure_ascii=False)
+                        if ctx.pending_clarification is not None
+                        else None,
+                        int(ctx.turn_count),
+                        ctx.unified_conversation_id,
+                        now,
+                    ),
+                )
+                conn.execute("COMMIT")
+                in_tx = False
+                return True
+            except sqlite3.DatabaseError as exc:
+                if has_abort and ("not authorized" in str(exc).lower() or should_abort()):  # type: ignore[misc]
+                    if in_tx:
+                        try:
+                            conn.execute("ROLLBACK")
+                        except sqlite3.Error:
+                            pass
+                        in_tx = False
+                    return False
+                raise
         finally:
+            if in_tx:
+                try:
+                    conn.execute("ROLLBACK")
+                except sqlite3.Error:
+                    pass
             conn.close()
