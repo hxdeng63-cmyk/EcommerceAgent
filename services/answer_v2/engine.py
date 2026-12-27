@@ -19,11 +19,9 @@ Mode 2 (`runtime_mode="offline_synthetic"`):
 
 from __future__ import annotations
 
-import hashlib
 import os
 import re
 from collections.abc import Callable
-from dataclasses import replace
 from typing import Any
 
 from services.answer_v2.auth import Principal, principal_from_role_header
@@ -53,7 +51,7 @@ from services.answer_v2.providers.doris_provider import (
     RealDorisWarehouseAdapter,
     WarehouseQueryResult,
 )
-from services.answer_v2.providers.ragflow_provider import RealRagflowKnowledgeAdapter
+from services.answer_v2.providers.ragflow_provider import RealRagflowKnowledgeAdapter, metric_definition
 from services.answer_v2.providers.v1_delegate import (
     HttpLoopbackV1Delegate,
     V1DelegateBackend,
@@ -660,20 +658,20 @@ class AnswerV2Engine:
                 f"本次未指定月份，默认查询 Olist 代表完整月 [{start}, {end})；您可指定 2016-09 至 2018-08 任意月份。"
             )
 
-        # Optional hybrid KB concept supplement (NEVER replaces Doris facts!)
-        kb_degraded = False
-        if parsed.intent == "hybrid" and parsed.asks_concept_definition and self.ragflow_adapter is not None:
-            audit["ragflow_called"] = True
-            kres = self.ragflow_adapter.search(parsed.raw_query, knowledge_type="metric", top_k=3)
-            if kres.ok and kres.entries:
-                top = kres.entries[0]
-                answer_lines.append(f"【知识库口径参考：{top['title']}】{top['text'][:240]}")
-                evidence.extend(kres.evidence[:2])
-            elif not kres.ok:
-                kb_degraded = True
-                gaps.append(kres.error_detail or "RAGFlow 口径检索暂不可用，本次仅返回已验证的数仓数值。")
+        if parsed.intent == "hybrid" and parsed.asks_concept_definition:
+            match = None
+            if self.ragflow_adapter is not None:
+                audit["ragflow_called"] = True
+                kres = self.ragflow_adapter.search(parsed.raw_query, knowledge_type="metric", top_k=3)
+                match = metric_definition(kres, code, amount_only=principal.role == "ops")
+            if match:
+                hit, ev = match
+                answer_lines.append(f"【RAGFlow 口径参考：{hit['title']}】{hit['text']}")
+                evidence.append(ev)
+            else:
+                gaps.append(f"{code} 口径检索不可用或未命中匹配的已验证条目，仅返回数仓查询结果。")
 
-        status = "partial" if (wres.out_of_window or bool(gaps) or not wres.rows or kb_degraded) else "answered"
+        status = "partial" if (wres.out_of_window or gaps or not wres.rows) else "answered"
         if not advice:
             advice.append("以上数值来自真实 Apache Doris 只读账户（commerce_dev514_ro）与已签 20 指标注册表。")
 
@@ -786,34 +784,19 @@ class AnswerV2Engine:
                 rows=[],
             ).to_dict()
 
-        # Match evidence by identity rather than retrieval rank.
         entries = []
         evidence = []
-        for ent, ev in zip(kres.entries, kres.evidence, strict=False):
-            if parsed.metric_code and (
-                ent.get("ktype") != "metric" or ent.get("code") != parsed.metric_code
-            ):
-                continue
-            if ev.id != ent.get("ev_id"):
-                continue
-            if parsed.metric_code == "M11":
-                # The signed title and examples name restricted categories.
-                # Quote only the definition and denominator rule in both surfaces.
-                text = ent["text"]
-                digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-                formula = re.search(r"^definition\(base contract\): ([^；\n]+)", text, re.M)
-                denominator = re.search(r"^分母 = [^\n]+", text, re.M)
-                if (
-                    not formula or not denominator or digest != ent.get("content_sha256")
-                    or ent.get("metric_id") != "m11_category_sales_contribution"
-                    or digest[:12] not in ev.detail
-                ):
-                    continue
-                excerpt = f"{formula[1]}。{denominator[0]}"
-                ent = dict(ent, title="M11 品类月贡献份额", text=excerpt)
-                ev = replace(ev, detail=f"[M11] {excerpt} (metric=M11, sha={digest[:12]})")
-            entries.append(ent)
-            evidence.append(ev)
+        if parsed.metric_code:
+            match = metric_definition(kres, parsed.metric_code)
+            if match:
+                hit, ev = match
+                entries.append(hit)
+                evidence.append(ev)
+        else:
+            for ent, ev in zip(kres.entries, kres.evidence, strict=False):
+                if ev.id == ent.get("ev_id"):
+                    entries.append(ent)
+                    evidence.append(ev)
 
         if not entries:
             return TerminalResponse(

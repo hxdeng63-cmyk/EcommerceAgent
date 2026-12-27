@@ -78,6 +78,9 @@ def native(tmp_path, monkeypatch, stack):
             path=request.url.path
             probe.calls.append(path)
             response = local.request(request.method,path, content=request.content)
+            # The FileResponse is hash-bound. Re-encoding JSON here changes its bytes.
+            if path.endswith("/artifacts/report.json"):
+                return httpx.Response(response.status_code, content=response.content)
             data = response.json()
             if path.endswith("/ask") or data.get("status") == "resolved":
                 probe.receipts.append(data)

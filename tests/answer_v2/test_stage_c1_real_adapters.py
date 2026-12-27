@@ -238,29 +238,16 @@ def _build_spy_stack(
                     "entries": [],
                     "provenance": {"kb_version": "commerce-kb-514-v1", "release_seq": 1, "namespace": "kb514"},
                 }
-            if "M05" in question:
-                return {
-                    "entries": [{
-                        "entry_id": "M05_PAYMENT_DEF", "ktype": "metric", "title": "M05 支付金额合计",
-                        "text": "M05 支付金额合计的口径说明", "code": "M05", "content_sha256": "a" * 64,
-                    }],
-                    "provenance": {"kb_version": "commerce-kb-514-v1", "release_seq": 1, "namespace": "kb514"},
-                }
+            from services.commerce_bundle_runtime import KB514_NAMESPACE_DIR
+            from services.commerce_knowledge_v2 import load_bundle
+
+            code = "M05" if "M05" in question else "M04"
+            bundle = load_bundle(KB514_NAMESPACE_DIR)
+            entry = next(e for e in bundle["entries"] if e.get("code") == code)
             return {
                 "status": "ok",
-                "entries": [
-                    {
-                        "entry_id": "M04_AOV_DEF",
-                        "ktype": "metric",
-                        "title": "M04 已交付客单价定义",
-                        "text": "客单价(M04) = 已交付有效明细商品收入(M01) / 已交付有效订单数(M02)，先聚合再除，订单为0时返回NULL。",
-                        "code": "M04",
-                        "metric_id": "m04_avg_order_value_delivered_brl",
-                        "content_sha256": "abcdef1234567890abcdef1234567890",
-                        "similarity": 0.89,
-                    }
-                ],
-                "provenance": {"kb_version": "commerce-kb-514-v1", "release_seq": 1, "namespace": "kb514"},
+                "entries": [dict(entry, text=entry["body"], similarity=0.89)],
+                "provenance": self.capabilities(),
             }
 
     def fake_post_fn(**kwargs):
@@ -510,7 +497,7 @@ class StageC1RealAdapterTests(unittest.TestCase):
                 _assert_terminal_contract(self, r_kb)
                 self.assertEqual(r_kb["status"], "answered")
                 self.assertEqual(r_kb["rows"], [])
-                self.assertTrue(any(ev["id"].startswith("KB-M04_AOV_DEF") for ev in r_kb["evidence"]))
+                self.assertTrue(any(ev["id"].startswith("KB-metric:expansion:m04_avg_order_value_delivered_brl") for ev in r_kb["evidence"]))
                 self.assertTrue(any("kb514" in ev["source"] for ev in r_kb["evidence"]))
 
                 # Actual company unsupported fact -> NEVER answered with KB definition!

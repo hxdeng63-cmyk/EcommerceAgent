@@ -15,9 +15,10 @@ Guarantees:
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
 from services.answer_v2.models import EvidenceItem
@@ -173,3 +174,67 @@ class RealRagflowKnowledgeAdapter:
             provenance=prov,
             evidence_kind="concept_definition",
         )
+
+def _definition(entry: dict, *, amount_only: bool) -> tuple[str, str] | None:
+    """Extract business rules, excluding backend metadata and unrelated examples."""
+    lines = entry["body_lines"]
+    text = entry["body"]
+    if entry["code"] == "M11":
+        # The ops amount is the numerator only. Its definition may not expose
+        # the global population, relative contribution or category examples.
+        if amount_only:
+            if not all(term in text for term in (
+                "delivered 桥表", "time_attribution: order_purchase_timestamp",
+                "grain: 月×类别", "类别商品金额", "由明细计算",
+            )):
+                return None
+            return "M11 品类商品金额", "按订单购买月份和品类汇总已送达订单的商品明细金额。"
+        formula = re.search(r"^definition\(base contract\): ([^；\n]+)", text, re.M)
+        denominator = re.search(r"^分母 = [^\n]+", text, re.M)
+        if formula and denominator:
+            return "M11 品类月贡献份额", f"{formula[1]}。{denominator[0]}"
+        return None
+    rules = [line for line in lines if line.startswith(("definition(base contract): ", "aggregation: ", "population: "))]
+    if not rules:
+        return None
+    return entry["title"], " ".join(rules).removeprefix("definition(base contract): ")
+
+
+def metric_definition(
+    result: KnowledgeSearchResult, code: str, *, amount_only: bool = False,
+) -> tuple[dict, EvidenceItem] | None:
+    """Select a retrieved, released metric and its own evidence, independent of rank."""
+    from services.commerce_bundle_runtime import KB514_NAMESPACE_DIR
+    from services.commerce_knowledge_v2 import load_bundle
+
+    if not result.ok or not result.entries or result.evidence_kind != "concept_definition":
+        return None
+    try:
+        release = load_bundle(KB514_NAMESPACE_DIR)
+    except Exception:  # local authority changed or is no longer readable
+        return None
+    prov, pointer = result.provenance, release["pointer"]
+    if (
+        prov.get("namespace", "kb514") != "kb514" or prov.get("kb_version") != pointer["kb_version"]
+        or any(prov.get(k, pointer[k]) != pointer[k] for k in ("release_seq", "manifest_sha256", "dataset_id"))
+    ):
+        return None
+    source = f"ragflow:kb514:{pointer['kb_version']}@seq{prov.get('release_seq', '?')}:metric"
+    for hit, ev in zip(result.entries, result.evidence, strict=False):
+        if hit.get("code") != code or hit.get("ktype") != "metric":
+            continue
+        entry = release["entry_by_id"].get(hit.get("entry_id"))
+        if not entry or any(hit.get(k) != entry[k] for k in ("ktype", "code", "metric_id", "content_sha256", "title")):
+            continue
+        digest = entry["content_sha256"][:12]
+        if (
+            hit.get("text") != entry["body"] or ev.id != hit.get("ev_id") or ev.id != f"KB-{entry['entry_id']}"
+            or ev.source != source or not ev.detail.endswith(f"(metric={code}, sha={digest})")
+        ):
+            continue
+        definition = _definition(entry, amount_only=amount_only)
+        if definition:
+            title, excerpt = definition
+            detail = f"[{title}] {excerpt} (metric={code}, sha={digest})"
+            return dict(hit, title=title, text=excerpt), replace(ev, detail=detail)
+    return None

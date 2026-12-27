@@ -118,6 +118,7 @@ def test_valid_scope(stack, query, code, cats):
     "case",
     [
         "ok",
+        "no_artifact",
         "missing_context",
         "missing_guard",
         "wrong_action",
@@ -151,7 +152,11 @@ def test_valid_scope(stack, query, code, cats):
         "cutoff",
     ],
 )
-def test_conversation_receipts(stack, role, case):
+def test_conversation_receipts(stack, role, case, monkeypatch):
+    # This matrix isolates envelope and downstream role checks. The synthetic
+    # receipts have no artifact. Real artifact admission is tested in R6.
+    if case != "no_artifact":
+        monkeypatch.setattr(HttpLoopbackV1Delegate, "_verified_delivery", lambda *args: True)
     client, spy = stack
     client.app.state.v2_engine.v1_backend = HttpLoopbackV1Delegate("http://127.0.0.1:1")
     calls = []

@@ -21,10 +21,12 @@ external research is ever enabled (strips internal figures and unauthorized cate
 from __future__ import annotations
 
 import re
+import tempfile
 import threading
 import time
 from dataclasses import dataclass, field
 from functools import wraps
+from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import urlparse
 
@@ -488,6 +490,36 @@ class _NativeDelegate:
     def _history(self, client, conversation):
         raise NotImplementedError
 
+    def _report(self, client, binding: _Binding) -> bytes:
+        raise NotImplementedError
+
+    def _verified_delivery(self, client, binding, result, poll):
+        """Rebuild the native delivery from facts verified against the bound artifact.
+
+        History authenticates execution, but sync history does not attest the answer.
+        Neither a submitted report_path nor a receipt's verification flag is authority.
+        """
+        from services.unified_fact_guard import FactRef, verify_fact
+        from services.unified_response import delivery_summary
+
+        rows = result.core_numbers
+        if not rows:
+            return False
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.json"
+            path.write_bytes(self._report(client, binding))
+            for row in rows:
+                ref = FactRef(
+                    metric_id=row["metric_id"], value=row["value"], unit=row["unit"],
+                    period=row["period"], filters=row["filters"], category=row.get("category") or "",
+                    component=row.get("component") or "", source_field=row["source_field"],
+                    child_task_id=binding.task, report_sha=binding.digest, report_path=str(path),
+                )
+                if not verify_fact(ref).ok:
+                    return False
+        expected = delivery_summary(rows, status=result.guard_status, unavailable=[])
+        return result.v1_answer == (expected[:400] if poll else expected)
+
     def _validated(self, client, data, payload, *, submission=None):
         poll = submission is not None
         endpoint = "/api/unified/ask" + ("/async" if poll else "")
@@ -505,9 +537,9 @@ class _NativeDelegate:
         try:
             history = self._history(client, result.v1_conversation_id)
             binding = _prove_turn(data, result, payload, history, poll)
-        except (httpx.HTTPError, ValueError, TypeError, AttributeError, KeyError):
-            return _invalid(endpoint)
-        if not binding:
+            if not binding or not self._verified_delivery(client, binding, result, poll):
+                return _invalid(endpoint)
+        except (httpx.HTTPError, OSError, ValueError, TypeError, AttributeError, KeyError):
             return _invalid(endpoint)
 
         # The thread has an immutable authenticated scope. Neither a previous
@@ -555,6 +587,14 @@ class HttpLoopbackV1Delegate(_NativeDelegate):
         self.default_timeout_s = max(5.0, min(180.0, float(default_timeout_s)))
         self.qualitative_capability = bool(qualitative_capability)
         super().__init__()
+
+    def _report(self, client, binding):
+        response = client.get(
+            f"{self.base_url}/api/unified/conversations/{binding.conversation}"
+            f"/tasks/{binding.task}/artifacts/report.json"
+        )
+        response.raise_for_status()
+        return response.content
 
     def _history(self, client, conversation):
         response = client.get(f"{self.base_url}/api/unified/conversations/{conversation}/history")
@@ -723,6 +763,13 @@ class InProcessV1Delegate(_NativeDelegate):
         super().__init__()
         self.runtime = runtime
         self.enable_l3_llm = bool(enable_l3_llm)
+
+    def _report(self, client, binding):
+        root = self.runtime.root.resolve(strict=True)
+        path = root / binding.conversation / "tasks" / binding.task / "report.json"
+        if path.resolve(strict=True) != path:
+            raise ValueError("Unexpected report location")
+        return path.read_bytes()
 
     def _history(self, client, conversation):
         # No UI registry exists for a direct runtime.ask. Read the persisted
