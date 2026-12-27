@@ -983,6 +983,11 @@ def authorize_real_v1_delegation(
         return True, "ok"
     if principal.role not in ("ops", "manager"):
         return False, f"未知角色 {principal.role!r}，禁止委托。"
+    if capability == "research":
+        return (
+            False,
+            f"权限不足：角色 {principal.role!r} 不支持外部公开研究委托（v1_web_research），仅 analyst 可使用该能力。",
+        )
     if extract_explicit_metric_codes(raw):
         return False, "权限不足：受限角色不得通过 V1 委托查询内部指标代码，请使用已签指标直查。"
     cats = extract_real_categories_from_query(raw)

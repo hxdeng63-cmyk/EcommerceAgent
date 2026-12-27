@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import os
 import re
+import threading
 from collections.abc import Callable
 from typing import Any
 
@@ -262,6 +263,7 @@ class AnswerV2Engine:
             raise ValueError(f"Unsupported runtime_mode: {runtime_mode!r}")
         self.runtime_mode = runtime_mode
         self.sessions = session_store
+        self._abort_local = threading.local()
 
         # Decision D4a: HARD REJECT SyntheticPublicCorpus when runtime_mode == "real"!
         eff_public_source = (
@@ -297,6 +299,12 @@ class AnswerV2Engine:
             self.nlu_llm = nlu_llm
             self.v1_backend = v1_backend
 
+    def _save_session(self, session: SessionContext) -> None:
+        abort_fn = getattr(self._abort_local, "fn", None)
+        if callable(abort_fn) and abort_fn():
+            return
+        self.sessions.save(session)
+
     # ==========================================================================
     # Unified entry point
     # ==========================================================================
@@ -313,27 +321,33 @@ class AnswerV2Engine:
         entry_label: str = "sync",
         entry_channel: str = "sync",
         scoped_thread_id: str | None = None,
+        should_abort: Callable[[], bool] | None = None,
     ) -> tuple[int, dict[str, Any], dict[str, Any]]:
-        if self.runtime_mode == "real":
-            return self._execute_real(
+        prev_abort = getattr(self._abort_local, "fn", None)
+        self._abort_local.fn = should_abort
+        try:
+            if self.runtime_mode == "real":
+                return self._execute_real(
+                    role_header=role_header,
+                    principal=principal,
+                    query=query,
+                    thread_id=thread_id,
+                    scenario=scenario,
+                    entry_label=entry_label,
+                    entry_channel=entry_channel,
+                    scoped_thread_id=scoped_thread_id,
+                )
+            return self._execute_offline_synthetic(
                 role_header=role_header,
                 principal=principal,
                 query=query,
                 thread_id=thread_id,
                 scenario=scenario,
+                v1_delegate=v1_delegate,
                 entry_label=entry_label,
-                entry_channel=entry_channel,
-                scoped_thread_id=scoped_thread_id,
             )
-        return self._execute_offline_synthetic(
-            role_header=role_header,
-            principal=principal,
-            query=query,
-            thread_id=thread_id,
-            scenario=scenario,
-            v1_delegate=v1_delegate,
-            entry_label=entry_label,
-        )
+        finally:
+            self._abort_local.fn = prev_abort
 
     # ==========================================================================
     # REAL MODE: Doris + RAGFlow + Bounded glm-5.4 + Real V1 Delegation
@@ -631,7 +645,7 @@ class AnswerV2Engine:
         if parsed.categories:
             session.category = ",".join(parsed.categories)
         session.turn_count += 1
-        self.sessions.save(session)
+        self._save_session(session)
 
         result_rows, answer_lines = self._format_real_doris_output(principal, wres)
         evidence = list(wres.evidence)
@@ -1353,7 +1367,7 @@ class AnswerV2Engine:
         if clear_pending:
             session.pending_clarification = None
         session.turn_count += 1
-        self.sessions.save(session)
+        self._save_session(session)
 
     def _handle_clarify(
         self,
@@ -1369,7 +1383,7 @@ class AnswerV2Engine:
             "base_category": parsed.category_scope or session.category,
         }
         session.turn_count += 1
-        self.sessions.save(session)
+        self._save_session(session)
 
         q_text = parsed.clarify_question or "请问您要查看 2026年5月、2026年6月，还是 2026年5月→6月 对比？"
         return TerminalResponse(

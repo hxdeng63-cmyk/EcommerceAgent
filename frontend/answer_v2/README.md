@@ -12,10 +12,10 @@ Get-FileHash dist/index.html -Algorithm SHA256
 ```
 
 安装需要访问 npm registry 或已填充的 npm 缓存。构建先运行 TypeScript 检查，再由 Vite 打包为单个 HTML。
-预期 SHA-256 与仓库 `static/v2/index.html` 一致。
+预期 SHA-256 与仓库 `static/v2/index.html`（LF 规范化且无行尾空白）一致。
 
 ```text
-d8fa71ded6fb2d5a6f156864b734650ca5c2a8bffd3dcdd8f3c6e33d5a48906d
+3b74faf000411cffbb7a85e27978e19b755edd14c6444e590cd8bef233a71584
 ```
 
 不要将依赖、构建缓存、环境配置或运行数据提交到仓库。验证无需覆盖已有 HTML。

@@ -734,7 +734,10 @@ class StageC1RealAdapterTests(unittest.TestCase):
                 self.assertEqual(h.json()["runtime_mode"], "real")
                 self.assertEqual(h.json()["public_source"], "disabled")
 
-                info = client.get("/api/v2/runtime/info")
+                anon_info = client.get("/api/v2/runtime/info")
+                self.assertEqual(anon_info.status_code, 403)
+                self.assertNotIn("state_dir", anon_info.json())
+                info = client.get("/api/v2/runtime/info", headers={"X-Demo-Role": "analyst"})
                 self.assertEqual(info.status_code, 200)
                 self.assertEqual(info.json()["ops_allowed_categories"], ["bed_bath_table", "housewares"])
 

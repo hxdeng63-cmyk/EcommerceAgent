@@ -225,8 +225,9 @@ def test_toggle_0_1_0_and_v1_route_baseline(isolated_env, monkeypatch):
         assert client.get("/static/unified/app.js").status_code == 200
         assert client.get("/static/unified/styles.css").status_code == 200
 
-        # Runtime info contract
-        info_resp = client.get("/api/v2/runtime/info")
+        # Runtime info contract (anonymous 403, authenticated 200)
+        assert client.get("/api/v2/runtime/info").status_code == 403
+        info_resp = client.get("/api/v2/runtime/info", headers={"X-Demo-Role": "analyst"})
         assert info_resp.status_code == 200
         info = info_resp.json()
         assert info["stage"] == "C2"
@@ -417,7 +418,7 @@ def test_lifespan_startup_and_shutdown_order(isolated_env, monkeypatch):
     )
     with TestClient(app) as client:
         events.append("serving")
-        assert client.get("/api/v2/runtime/info").status_code == 200
+        assert client.get("/api/v2/runtime/info", headers={"X-Demo-Role": "analyst"}).status_code == 200
         assert app.state.v2_v1_delegate.runtime is app.state.runtime
 
     assert events == [
@@ -836,7 +837,9 @@ def test_c2_security_controls_custom_ops_and_hmac(isolated_env, monkeypatch):
     mgr_tok = provider.issue_token(subject_id="mgr-1", role="manager")
 
     with TestClient(app) as client:
-        info = client.get("/api/v2/runtime/info").json()
+        assert client.get("/api/v2/runtime/info").status_code == 403
+        assert client.get("/api/v2/runtime/info", headers={"X-Demo-Role": "analyst"}).status_code == 403
+        info = client.get("/api/v2/runtime/info", headers={"Authorization": f"Bearer {ops_tok}"}).json()
         assert info["auth_mode"] == "hmac_token"
         assert info["ops_allowed_categories"] == ["health_beauty"]
 

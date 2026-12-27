@@ -11,16 +11,18 @@
 
 ## 2. 保留的 C1 安全边界与已知限制
 
-- **V2 安全边界不变**：
-  - 所有 `/api/v2/*` 接口先做身份校验再解析请求体，未认证直接 HTTP 403；
-  - 异步结果读取 `/api/v2/result/{submission_id}` 强制校验 `(subject_id, role, owner_scope)`；
+- **V2 安全边界不变（含 R2 补强）**：
+  - 全部 4 个 `/api/v2/*` 接口（含 `GET /api/v2/runtime/info`）统一先执行身份校验再处理或解析请求体，未认证/越界来源一律返回 HTTP 403 且不暴露诊断字段；
+  - 异步结果读取 `/api/v2/result/{submission_id}` 强制校验 `(subject_id, role, owner_scope)`；所有终态写入使用原子 `pending -> done` 条件，关闭后不接受新任务、不覆盖已落库的 `503`，单 worker 启动自动回收上次遗留的 `pending` 行；
   - 默认 `COMMERCE_V2_AUTH_MODE=dev_demo_header`（仅限本机 loopback `X-Demo-Role`，支持切换 `hmac_token`）；
   - 可配置 `COMMERCE_V2_OPS_ALLOWED_CATEGORIES`（默认 `bed_bath_table,housewares`；显式配置非法项时 fail-closed 拒绝启动）；
-  - 真实模式硬禁用合成公开语料（`COMMERCE_V2_PUBLIC_SOURCE` 默认 `disabled`，禁止 `synthetic`）；
+  - 真实模式硬禁用合成公开语料（`COMMERCE_V2_PUBLIC_SOURCE` 默认 `disabled`，禁止 `synthetic`）；显式启用 `v1_web_research` 时仅允许 `analyst` 委托，`ops`/`manager` 在委托前直接拒绝且零下游调用；
   - `InProcessV1Delegate` 默认 `qualitative_capability=False`，定性评论在委托前诚实降级，无 HTTP 回调与自循环。
-- **已知限制（必须明确）**：
+- **已知限制与切流前置（必须明确）**：
   - `dev_demo_header` 仅适用于内网单人本机 loopback 演示，角色头可被本机调用方自行指定；
   - 为保持 V1 向后兼容，`/api/unified/*`、`/api/task`、`/ws/*` 默认不额外强制登录，本机直调 V1 原接口不受 V2 角色限制；
+  - `manager` 对 `M11` 纯定义问答当前沿用 C1 例外策略（仅禁实值与混合问答，不返回金额/份额/业务行），是否收紧待用户决策；
+  - 锁定文件 `services/unified_runtime.py` 的 `/healthz` `active_business` 仅统计 V1 dispatcher，不包含 V2 在途异步工作线程；现网切流前需单独核验停服排空与重启恢复流程，不可仅凭 `ops/unified/stop_unified.ps1` 的强制终止保证 V2 优雅排空；
   - 11 个 V1.0.0 字节锁定文件、36 项签根 / witness、`selected_binding.json` 与 `static/unified/*` 保持零改动。
 
 ## 3. 启用与一键回滚步骤（仅在获得现网切流授权后执行）

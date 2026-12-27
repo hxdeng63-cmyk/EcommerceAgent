@@ -342,28 +342,14 @@ class AsyncSubmissionStore:
         http_status: int,
         result: dict[str, Any],
         unified_submission_ref: str | None = None,
-    ) -> None:
-        now = _now_utc()
-        with self._lock:
-            conn = self._connect()
-            try:
-                conn.execute("BEGIN IMMEDIATE")
-                conn.execute(
-                    """UPDATE v2_async_submissions
-                       SET state='done', http_status=?, result_json=?,
-                           unified_submission_ref=?, updated_at_utc=?
-                       WHERE submission_id=?""",
-                    (
-                        int(http_status),
-                        json.dumps(result, ensure_ascii=False),
-                        unified_submission_ref,
-                        now,
-                        submission_id,
-                    ),
-                )
-                conn.execute("COMMIT")
-            finally:
-                conn.close()
+    ) -> bool:
+        """Atomically transition a submission from pending -> done (never overwrites terminal rows)."""
+        return self.complete_if_pending(
+            submission_id,
+            http_status=http_status,
+            result=result,
+            unified_submission_ref=unified_submission_ref,
+        )
 
     def complete_if_pending(
         self,
@@ -393,6 +379,30 @@ class AsyncSubmissionStore:
                 )
                 conn.execute("COMMIT")
                 return cur.rowcount > 0
+            finally:
+                conn.close()
+
+    def fail_all_pending(
+        self,
+        *,
+        http_status: int,
+        result: dict[str, Any],
+    ) -> int:
+        """Atomically terminate all remaining pending rows (preserves owner columns)."""
+        now = _now_utc()
+        payload_json = json.dumps(result, ensure_ascii=False)
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                cur = conn.execute(
+                    """UPDATE v2_async_submissions
+                       SET state='done', http_status=?, result_json=?, updated_at_utc=?
+                       WHERE state='pending'""",
+                    (int(http_status), payload_json, now),
+                )
+                conn.execute("COMMIT")
+                return int(cur.rowcount)
             finally:
                 conn.close()
 
@@ -430,6 +440,7 @@ class AsyncUnifiedV2Adapter:
         async_delay_ms: int = 0,
         offline_v1_runtime: Any = None,
         max_workers: int = 8,
+        recover_pending_on_startup: bool = True,
     ) -> None:
         self.engine = engine
         self.store = store
@@ -441,12 +452,30 @@ class AsyncUnifiedV2Adapter:
         self._closing = threading.Event()
         self._futures_lock = threading.Lock()
         self._active_futures: dict[str, tuple[Future[Any], str]] = {}
+        self._inflight_submits_lock = threading.Lock()
+        self._inflight_submits: set[threading.Event] = set()
         self._thread_locks_guard = threading.Lock()
         self._thread_locks: dict[str, threading.Lock] = {}
+        self.recovered_on_startup: int = 0
+        if recover_pending_on_startup:
+            self.recovered_on_startup = self.store.fail_all_pending(
+                http_status=503,
+                result=make_error_response("服务重启恢复：上次进程遗留的未完成异步任务已终止，请重新提交。"),
+            )
 
-    def shutdown(self, *, wait_timeout_s: float = 10.0) -> dict[str, int]:
-        """Cancel queued submissions, signal in-flight V1 tasks, and drain running workers."""
+    def shutdown(self, *, wait_timeout_s: float = 10.0) -> dict[str, Any]:
+        """Cancel queued submissions, signal in-flight V1 tasks, drain boundedly, and seal all pending rows."""
         self._closing.set()
+        # Wait briefly for any in-flight store.create -> dispatch critical sections so
+        # no create commits after fail_all_pending sweeps SQLite.
+        with self._inflight_submits_lock:
+            submit_events = list(self._inflight_submits)
+        submit_deadline = time.monotonic() + min(1.0, max(0.0, float(wait_timeout_s)))
+        for ev in submit_events:
+            rem = submit_deadline - time.monotonic()
+            if rem > 0:
+                ev.wait(timeout=rem)
+
         cancelled_ids: list[str] = []
         running_map: dict[Future[Any], str] = {}
         with self._futures_lock:
@@ -489,12 +518,24 @@ class AsyncUnifiedV2Adapter:
                     )
                 except Exception:  # noqa: BLE001
                     pass
+        marked_interrupted_db = 0
+        try:
+            marked_interrupted_db = self.store.fail_all_pending(
+                http_status=503,
+                result=make_error_response("服务正在关闭，未完成的异步任务已终止。"),
+            )
+        except Exception:  # noqa: BLE001
+            pass
         self._executor.shutdown(wait=False, cancel_futures=True)
-        return {
+        stats: dict[str, Any] = {
             "cancelled_queued": len(cancelled_ids),
             "drained_running": drained,
             "still_running": still_running,
+            "marked_interrupted_db": marked_interrupted_db,
+            "clean_drain": still_running == 0,
         }
+        self.audit_log.append({"event": "v2_shutdown", **stats})
+        return stats
 
     def _session_lock(self, scoped_tid: str) -> threading.Lock:
         with self._thread_locks_guard:
@@ -576,35 +617,73 @@ class AsyncUnifiedV2Adapter:
         submission_id = "v2sub_" + uuid.uuid4().hex[:24]
         clean_q = query.strip()
         clean_tid = thread_id.strip()
-
-        await anyio.to_thread.run_sync(
-            lambda: self.store.create(
-                submission_id=submission_id,
-                owner_subject_id=principal.subject_id,
-                owner_role=principal.role,
-                owner_scope=_owner_scope(principal),
-                thread_id=clean_tid,
-                scenario=scenario,
-                query=clean_q,
-                mapped_unified_endpoint=self.MAPPED_ENDPOINT,
-            )
-        )
-
         scoped_tid = _principal_thread(principal, clean_tid, scenario)
+
+        cancelled = threading.Event()
+        created = threading.Event()
+        dispatched = threading.Event()
+        submit_done = threading.Event()
+
+        def _create_and_dispatch() -> bool:
+            with self._inflight_submits_lock:
+                self._inflight_submits.add(submit_done)
+            try:
+                if self._closing.is_set() or cancelled.is_set():
+                    return False
+                self.store.create(
+                    submission_id=submission_id,
+                    owner_subject_id=principal.subject_id,
+                    owner_role=principal.role,
+                    owner_scope=_owner_scope(principal),
+                    thread_id=clean_tid,
+                    scenario=scenario,
+                    query=clean_q,
+                    mapped_unified_endpoint=self.MAPPED_ENDPOINT,
+                )
+                created.set()
+                with self._futures_lock:
+                    if self._closing.is_set() or cancelled.is_set():
+                        self.store.complete_if_pending(
+                            submission_id,
+                            http_status=503,
+                            result=make_error_response("异步提交已取消或服务正在关闭，未派发执行。"),
+                        )
+                        return False
+                    try:
+                        fut = self._executor.submit(
+                            self._run_worker, submission_id, principal, scenario, clean_tid, clean_q
+                        )
+                    except Exception:  # noqa: BLE001 — fail-closed compensation on executor error
+                        self.store.complete_if_pending(
+                            submission_id,
+                            http_status=503,
+                            result=make_error_response("服务正在关闭或执行器异常，异步任务未派发。"),
+                        )
+                        return False
+                    self._active_futures[submission_id] = (fut, scoped_tid)
+                    dispatched.set()
+                    return True
+            finally:
+                submit_done.set()
+                with self._inflight_submits_lock:
+                    self._inflight_submits.discard(submit_done)
+
         try:
-            with self._futures_lock:
-                if self._closing.is_set():
-                    raise RuntimeError("shutdown in progress")
-                fut = self._executor.submit(self._run_worker, submission_id, principal, scenario, clean_tid, clean_q)
-                self._active_futures[submission_id] = (fut, scoped_tid)
-        except RuntimeError:
-            await anyio.to_thread.run_sync(
-                lambda: self.store.complete(
+            ok = await anyio.to_thread.run_sync(_create_and_dispatch, abandon_on_cancel=True)
+        except BaseException:
+            cancelled.set()
+            # If store.create already finished before cancellation without dispatch,
+            # compensate immediately; if store.create is still running, _create_and_dispatch
+            # observes `cancelled` immediately after create returns and compensates safely.
+            if created.is_set() and not dispatched.is_set():
+                self.store.complete_if_pending(
                     submission_id,
                     http_status=503,
-                    result=make_error_response("服务正在关闭，异步任务未派发。"),
+                    result=make_error_response("异步提交已取消，未派发执行。"),
                 )
-            )
+            raise
+
+        if not ok:
             return 503, make_error_response("服务正在关闭，暂不接受新的异步提交。")
         return 200, {"submission_id": submission_id}
 
@@ -645,7 +724,7 @@ class AsyncUnifiedV2Adapter:
         t0 = time.monotonic()
         try:
             if self._closing.is_set():
-                self.store.complete(
+                self.store.complete_if_pending(
                     submission_id,
                     http_status=503,
                     result=make_error_response("服务正在关闭，异步任务已取消。"),
@@ -654,7 +733,7 @@ class AsyncUnifiedV2Adapter:
             with lock:
                 try:
                     if self._closing.is_set():
-                        self.store.complete(
+                        self.store.complete_if_pending(
                             submission_id,
                             http_status=503,
                             result=make_error_response("服务正在关闭，异步任务已取消。"),
@@ -662,6 +741,13 @@ class AsyncUnifiedV2Adapter:
                         return
                     if self.async_delay_ms > 0:
                         time.sleep(self.async_delay_ms / 1000.0)
+                    if self._closing.is_set():
+                        self.store.complete_if_pending(
+                            submission_id,
+                            http_status=503,
+                            result=make_error_response("服务正在关闭，异步任务已取消。"),
+                        )
+                        return
                     http_status, resp, meta = self.engine.execute(
                         principal=principal,
                         role_header=principal.role,
@@ -672,7 +758,15 @@ class AsyncUnifiedV2Adapter:
                         entry_label="async:/api/v2/ask/async",
                         entry_channel="async",
                         scoped_thread_id=scoped_tid,
+                        should_abort=self._closing.is_set,
                     )
+                    if self._closing.is_set():
+                        self.store.complete_if_pending(
+                            submission_id,
+                            http_status=503,
+                            result=make_error_response("服务正在关闭，异步任务已终止。"),
+                        )
+                        return
                     override_code, resp = _enforce_boundary_safe(
                         runtime_mode=self.engine.runtime_mode,
                         principal=principal,
@@ -686,46 +780,62 @@ class AsyncUnifiedV2Adapter:
                     if isinstance(v1_meta, dict) and v1_meta.get("v1_ref"):
                         unified_sub_ref_box["ref"] = str(v1_meta["v1_ref"])
 
-                    self.store.complete(
+                    if self._closing.is_set():
+                        self.store.complete_if_pending(
+                            submission_id,
+                            http_status=503,
+                            result=make_error_response("服务正在关闭，异步任务已终止。"),
+                        )
+                        return
+                    wrote = self.store.complete_if_pending(
                         submission_id,
                         http_status=http_status,
                         result=resp,
                         unified_submission_ref=unified_sub_ref_box["ref"],
                     )
-                    self.audit_log.append(
-                        {
-                            "entry_channel": "async",
-                            "v2_endpoint": "/api/v2/ask/async",
-                            "mapped_unified_endpoint": self.MAPPED_ENDPOINT,
-                            "submission_id": submission_id,
-                            "unified_submission_ref": unified_sub_ref_box["ref"],
-                            "subject_id": principal.subject_id,
-                            "role": principal.role,
-                            "auth_mode": principal.auth_mode,
-                            "scenario": scenario,
-                            "thread_id": thread_id,
-                            "http_status": http_status,
-                            "terminal_status": resp.get("status"),
-                            "latency_ms": int((time.monotonic() - t0) * 1000),
-                            **meta,
-                        }
-                    )
+                    if wrote:
+                        self.audit_log.append(
+                            {
+                                "entry_channel": "async",
+                                "v2_endpoint": "/api/v2/ask/async",
+                                "mapped_unified_endpoint": self.MAPPED_ENDPOINT,
+                                "submission_id": submission_id,
+                                "unified_submission_ref": unified_sub_ref_box["ref"],
+                                "subject_id": principal.subject_id,
+                                "role": principal.role,
+                                "auth_mode": principal.auth_mode,
+                                "scenario": scenario,
+                                "thread_id": thread_id,
+                                "http_status": http_status,
+                                "terminal_status": resp.get("status"),
+                                "latency_ms": int((time.monotonic() - t0) * 1000),
+                                **meta,
+                            }
+                        )
                 except Exception as exc:  # noqa: BLE001 — fail-closed structured error
+                    if self._closing.is_set():
+                        self.store.complete_if_pending(
+                            submission_id,
+                            http_status=503,
+                            result=make_error_response("服务正在关闭，异步任务已终止。"),
+                        )
+                        return
                     err_resp = make_error_response(f"异步执行内部异常：{type(exc).__name__}")
-                    self.store.complete(submission_id, http_status=500, result=err_resp)
-                    self.audit_log.append(
-                        {
-                            "entry_channel": "async",
-                            "v2_endpoint": "/api/v2/ask/async",
-                            "mapped_unified_endpoint": self.MAPPED_ENDPOINT,
-                            "submission_id": submission_id,
-                            "subject_id": principal.subject_id,
-                            "role": principal.role,
-                            "http_status": 500,
-                            "terminal_status": "error",
-                            "error_type": type(exc).__name__,
-                        }
-                    )
+                    wrote = self.store.complete_if_pending(submission_id, http_status=500, result=err_resp)
+                    if wrote:
+                        self.audit_log.append(
+                            {
+                                "entry_channel": "async",
+                                "v2_endpoint": "/api/v2/ask/async",
+                                "mapped_unified_endpoint": self.MAPPED_ENDPOINT,
+                                "submission_id": submission_id,
+                                "subject_id": principal.subject_id,
+                                "role": principal.role,
+                                "http_status": 500,
+                                "terminal_status": "error",
+                                "error_type": type(exc).__name__,
+                            }
+                        )
         finally:
             with self._futures_lock:
                 self._active_futures.pop(submission_id, None)

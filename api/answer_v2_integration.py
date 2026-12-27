@@ -69,7 +69,7 @@ class V2MountedBundle:
     state_dir: Path
     route_bindings: AnswerV2RouteBindings
 
-    def shutdown(self, *, wait_timeout_s: float = 10.0) -> dict[str, int]:
+    def shutdown(self, *, wait_timeout_s: float = 10.0) -> dict[str, Any]:
         return self.async_adapter.shutdown(wait_timeout_s=wait_timeout_s)
 
 
@@ -263,9 +263,11 @@ def mount_answer_v2_into_ui_app(
             finally:
                 active["bundle"] = None
                 try:
-                    await anyio.to_thread.run_sync(
+                    stats = await anyio.to_thread.run_sync(
                         lambda: bundle.shutdown(wait_timeout_s=shutdown_wait_timeout_s)
                     )
+                    app_inst.state.v2_last_shutdown = stats
+                    app_inst.state.v2_shutdown_clean = bool(stats.get("clean_drain"))
                 finally:
                     for attr in (
                         "v2_engine",

@@ -62,10 +62,30 @@ def create_lazy_answer_v2_router(
         return body, None
 
     @router.get("/api/v2/runtime/info")
-    async def v2_runtime_info() -> JSONResponse:
+    async def v2_runtime_info(request: Request) -> JSONResponse:
         bindings = get_bindings()
         if bindings is None:
             return _not_ready()
+        host = _client_host(request)
+        auth_res = bindings.auth_provider.authenticate(request.headers, client_host=host)
+        if not auth_res.ok or auth_res.principal is None:
+            bindings.sync_adapter.audit_log.append(
+                {
+                    "entry_channel": "runtime_info",
+                    "v2_endpoint": "/api/v2/runtime/info",
+                    "http_status": 403,
+                    "terminal_status": "denied",
+                    "permission_checked_first": True,
+                }
+            )
+            return JSONResponse(
+                status_code=403,
+                content=make_denied_response(
+                    auth_res.error or "身份校验失败",
+                    scope="角色=未认证 | 运行态信息接口权限预检拦截",
+                    advice=["请提供合法身份凭据（X-Demo-Role 或 Bearer Token）后重试。"],
+                ),
+            )
         if bindings.runtime_info_provider is not None:
             return JSONResponse(status_code=200, content=bindings.runtime_info_provider())
         return JSONResponse(

@@ -98,10 +98,15 @@ export function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch('/api/v2/runtime/info', { credentials: 'same-origin', signal: controller.signal })
+    void fetch('/api/v2/runtime/info', {
+      credentials: 'same-origin',
+      headers: { 'X-Demo-Role': role },
+      signal: controller.signal,
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const info = await response.json() as {
+          stage?: string;
           runtime_mode?: string;
           model?: string;
           auth_mode?: string;
@@ -109,8 +114,9 @@ export function App() {
           kb514_local_ready?: boolean;
         };
         if (info.runtime_mode !== 'real') throw new Error('NOT_REAL_MODE');
+        const stageLabel = info.stage === 'C2' ? 'Stage C2 同壳集成' : 'Stage C1 真实影子';
         setRuntimeLabel(
-          `Stage C1 真实影子 · ${info.model || 'model未知'} · Doris ${info.doris_remote_verified ? '已验证' : '未验证'} · ` +
+          `${stageLabel} · ${info.model || 'model未知'} · Doris ${info.doris_remote_verified ? '已验证' : '未验证'} · ` +
           `KB ${info.kb514_local_ready ? '本地就绪' : '未就绪'} · ${info.auth_mode || 'auth未知'} · 明文内网角色头`,
         );
       })
@@ -119,7 +125,7 @@ export function App() {
         setRuntimeLabel('运行态读取失败 · 未确认真实模式');
       });
     return () => controller.abort();
-  }, []);
+  }, [role]);
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 960px)');
