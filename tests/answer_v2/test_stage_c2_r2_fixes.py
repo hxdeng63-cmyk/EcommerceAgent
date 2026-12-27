@@ -166,9 +166,9 @@ def test_late_worker_cannot_overwrite_503_or_mutate_session_after_shutdown(c2_en
     # Late worker MUST NOT overwrite 503 with 200/answered or append a normal 200 audit record
     assert _row_state(store, sub_id) == ("done", 503, "error")
     late_audits = audit.snapshot()[audit_count_at_exit:]
-    assert not any(
-        e.get("http_status") == 200 and e.get("submission_id") == sub_id for e in late_audits
-    ), f"Late worker appended success audit after shutdown: {late_audits}"
+    assert not any(e.get("http_status") == 200 and e.get("submission_id") == sub_id for e in late_audits), (
+        f"Late worker appended success audit after shutdown: {late_audits}"
+    )
 
     # Late worker MUST NOT have mutated v2_sessions.sqlite after shutdown
     sess_db = rt_dir / "v2_state" / "v2_sessions.sqlite"
@@ -195,10 +195,13 @@ def test_late_worker_cannot_overwrite_503_or_mutate_session_after_shutdown(c2_en
     with TestClient(app2) as client2:
         code, body = _poll_v2_async(client2, sub_id, hdr)
         assert code == 503 and body["status"] == "error"
-        assert client2.get(
-            f"/api/v2/result/{sub_id}",
-            headers={"X-Demo-Role": "analyst", "X-Demo-Subject": "other"},
-        ).status_code == 403
+        assert (
+            client2.get(
+                f"/api/v2/result/{sub_id}",
+                headers={"X-Demo-Role": "analyst", "X-Demo-Subject": "other"},
+            ).status_code
+            == 403
+        )
 
 
 def test_slow_kb_ten_queued_submissions_drain_and_never_overwrite_503(c2_env, monkeypatch):
@@ -343,14 +346,20 @@ def test_async_submit_cancel_after_store_create_never_leaves_pending(c2_env, mon
             assert r_own.status_code == 503 and r_own.json()["status"] == "error"
 
             # Cross-subject and cross-role MUST STILL be 403
-            assert client.get(
-                f"/api/v2/result/{sid}",
-                headers={"X-Demo-Role": "analyst", "X-Demo-Subject": "other"},
-            ).status_code == 403
-            assert client.get(
-                f"/api/v2/result/{sid}",
-                headers={"X-Demo-Role": "ops", "X-Demo-Subject": "an-cancel"},
-            ).status_code == 403
+            assert (
+                client.get(
+                    f"/api/v2/result/{sid}",
+                    headers={"X-Demo-Role": "analyst", "X-Demo-Subject": "other"},
+                ).status_code
+                == 403
+            )
+            assert (
+                client.get(
+                    f"/api/v2/result/{sid}",
+                    headers={"X-Demo-Role": "ops", "X-Demo-Subject": "an-cancel"},
+                ).status_code
+                == 403
+            )
     finally:
         threading.setprofile(None)
         sys.setprofile(None)
@@ -413,14 +422,20 @@ def test_reopen_recovers_stale_pending_row_and_preserves_ownership(c2_env, monke
         assert r_own.status_code == 503 and r_own.json()["status"] == "error"
 
         # Wrong subject or role STILL gets 403
-        assert client.get(
-            f"/api/v2/result/{stale_id}",
-            headers={"X-Demo-Role": "ops", "X-Demo-Subject": "intruder"},
-        ).status_code == 403
-        assert client.get(
-            f"/api/v2/result/{stale_id}",
-            headers={"X-Demo-Role": "analyst", "X-Demo-Subject": "ops-owner"},
-        ).status_code == 403
+        assert (
+            client.get(
+                f"/api/v2/result/{stale_id}",
+                headers={"X-Demo-Role": "ops", "X-Demo-Subject": "intruder"},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.get(
+                f"/api/v2/result/{stale_id}",
+                headers={"X-Demo-Role": "analyst", "X-Demo-Subject": "ops-owner"},
+            ).status_code
+            == 403
+        )
 
 
 def test_executor_submit_exception_compensates_pending_row(c2_env, monkeypatch):
@@ -451,9 +466,7 @@ def test_executor_submit_exception_compensates_pending_row(c2_env, monkeypatch):
         assert resp.status_code == 503 and resp.json()["status"] == "error"
         conn = sqlite3.connect(str(rt_dir / "v2_state" / "v2_async_submissions.sqlite"))
         try:
-            pending_cnt = conn.execute(
-                "SELECT COUNT(*) FROM v2_async_submissions WHERE state='pending'"
-            ).fetchone()[0]
+            pending_cnt = conn.execute("SELECT COUNT(*) FROM v2_async_submissions WHERE state='pending'").fetchone()[0]
         finally:
             conn.close()
         assert pending_cnt == 0
@@ -552,9 +565,9 @@ def test_v1_web_research_restricted_roles_zero_downstream_calls_both_channels(c2
         assert r_an_sync.status_code == 200 and r_an_sync.json()["status"] == "answered"
         assert any(ev["id"].startswith("V1-REF-turn_") for ev in r_an_sync.json()["evidence"])
 
-        an_sub = client.post(
-            "/api/v2/ask/async", json={"query": query, "thread_id": "ta-an"}, headers=an_hdr
-        ).json()["submission_id"]
+        an_sub = client.post("/api/v2/ask/async", json={"query": query, "thread_id": "ta-an"}, headers=an_hdr).json()[
+            "submission_id"
+        ]
         an_code, an_async = _poll_v2_async(client, an_sub, an_hdr)
         assert an_code == 200 and an_async["status"] == "answered"
         assert any(ev["id"].startswith("V1-REF-turn_") for ev in an_async["evidence"])

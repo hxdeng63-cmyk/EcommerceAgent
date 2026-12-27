@@ -319,7 +319,9 @@ def allowed_after_m11(raw: str) -> bool:
     # A bare amount/sales follow-up can still refer to the category.
     if codes == ["M01"] and not (_SITE.search(raw) or extract_explicit_metric_codes(raw)):
         return False
-    return _complete_scope(raw, codes[0], consumed, extract_real_categories_from_query(raw), bool(_CONCEPT_CUE_RE.search(raw)))
+    return _complete_scope(
+        raw, codes[0], consumed, extract_real_categories_from_query(raw), bool(_CONCEPT_CUE_RE.search(raw))
+    )
 
 
 def parse_real_turn(
@@ -380,12 +382,7 @@ def parse_real_turn(
     # 2. Pure concept definition (e.g. "M04 客单价的定义和计算口径是什么？" / "什么是复购率？" / "M11 的计算公式是什么？")
     # Strict isolation: ONLY if asks_concept is True, asks_actual is False, no relative time, and whole sentence is covered!
     if asks_concept and not asks_actual and not wants_public and not _RELATIVE_TIME_RE.search(raw):
-        if (
-            metric_code is None
-            and session.metric
-            and not mentioned_cats
-            and is_complete_contextual_concept_query(raw)
-        ):
+        if metric_code is None and session.metric and not mentioned_cats and is_complete_contextual_concept_query(raw):
             return RealParsedTurn(
                 raw_query=raw,
                 intent="knowledge_concept",

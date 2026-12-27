@@ -88,9 +88,7 @@ class V2AuditLog:
             self._request_audit_failed.set()
         return written
 
-    def _write(
-        self, rec: dict[str, Any], should_abort: Callable[[], bool] | None, deadline: float | None
-    ) -> bool:
+    def _write(self, rec: dict[str, Any], should_abort: Callable[[], bool] | None, deadline: float | None) -> bool:
         entry = {"ts_utc": _now_utc(), **rec}
         # A cancelled worker must leave a contended audit lock even when its
         # requester has already disconnected. Shutdown uses its own deadline.
@@ -379,7 +377,9 @@ class SyncUnifiedV2Adapter(_AuditedAdapter):
         def _offline_sync_delegate(role: str, scen: str, tid: str, q: str) -> dict[str, Any]:
             st = _scoped_unified_thread_id(principal.subject_id, role, tid, scenario=scen)
             if self._offline_v1_runtime is not None:
-                v1_out = call_if_active(self._offline_v1_runtime.ask, q, thread_id=st, capability="auto", mode="conversation")
+                v1_out = call_if_active(
+                    self._offline_v1_runtime.ask, q, thread_id=st, capability="auto", mode="conversation"
+                )
             else:
                 from api import unified_router
 
@@ -480,7 +480,9 @@ class SyncUnifiedV2Adapter(_AuditedAdapter):
             # before even the first instruction of the publication callback.
             # Reconcile off-loop, independent of the saturated request pool.
             if abort.committed or (
-                result is None and receipt is not None and abort.commit_id is not None
+                result is None
+                and receipt is not None
+                and abort.commit_id is not None
                 and await anyio.to_thread.run_sync(
                     self.engine.sessions.has_committed, abort, limiter=anyio.CapacityLimiter(1)
                 )
@@ -1210,7 +1212,9 @@ class AsyncUnifiedV2Adapter(_AuditedAdapter):
         workers = sum(t.is_alive() for t in self._pool_threads.copy())
         requests, auxiliary = self._waiters.drain(deadline)
         inflight_submits_remaining = max(inflight_submits_remaining, requests)
-        still_running = max(workers, int(pool.is_alive())) + inflight_submits_remaining + int(backend.is_alive()) + auxiliary
+        still_running = (
+            max(workers, int(pool.is_alive())) + inflight_submits_remaining + int(backend.is_alive()) + auxiliary
+        )
         clean_drain = still_running == 0 and db_cleanup_ok and remaining_pending_db == 0
         stats: dict[str, Any] = {
             "cancelled_queued": sum(f.cancelled() for f in futures.copy()),
@@ -1450,14 +1454,14 @@ class AsyncUnifiedV2Adapter(_AuditedAdapter):
             else (handle_or_cancel if isinstance(handle_or_cancel, threading.Event) else None)
         )
 
-        abort = Cancellation(
-            lambda: self._closing.is_set() or (cancel_event is not None and cancel_event.is_set())
-        )
+        abort = Cancellation(lambda: self._closing.is_set() or (cancel_event is not None and cancel_event.is_set()))
 
         def _offline_async_delegate(r: str, scen: str, tid: str, q: str) -> dict[str, Any]:
             st = _scoped_unified_thread_id(principal.subject_id, r, tid, scenario=scen)
             if self._offline_v1_runtime is not None:
-                v1_out = call_if_active(self._offline_v1_runtime.ask, q, thread_id=st, capability="auto", mode="conversation")
+                v1_out = call_if_active(
+                    self._offline_v1_runtime.ask, q, thread_id=st, capability="auto", mode="conversation"
+                )
                 ref = str(v1_out.get("turn_id") or "offline_async_ref")
                 unified_sub_ref_box["ref"] = ref
                 return {
@@ -1521,7 +1525,9 @@ class AsyncUnifiedV2Adapter(_AuditedAdapter):
                         query=query,
                         thread_id=thread_id,
                         scenario=scenario,
-                        v1_delegate=_offline_async_delegate if self.engine.runtime_mode == "offline_synthetic" else None,
+                        v1_delegate=_offline_async_delegate
+                        if self.engine.runtime_mode == "offline_synthetic"
+                        else None,
                         entry_label="async:/api/v2/ask/async",
                         entry_channel="async",
                         scoped_thread_id=scoped_tid,

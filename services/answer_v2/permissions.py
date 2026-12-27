@@ -304,9 +304,7 @@ _REFERENCE = r"它|这(?:个|项|一项)|该项|该个|该(?=指标|公式|定�
 _REAL_ANAPHORA_RE = re.compile(_REFERENCE)
 _M11_NAME = r"(?:品类|类目)(?:月贡献份额|销售贡献|贡献|占比|销售额)"
 _M11_CODE = r"(?<![a-z0-9_])M11(?![a-z0-9_])"
-_M11_TARGET = re.compile(
-    rf"{_M11_CODE}(?:\s*{_M11_NAME})?|{_M11_NAME}(?:\s*[（(]?\s*{_M11_CODE}[）)]?)?", re.I
-)
+_M11_TARGET = re.compile(rf"{_M11_CODE}(?:\s*{_M11_NAME})?|{_M11_NAME}(?:\s*[（(]?\s*{_M11_CODE}[）)]?)?", re.I)
 _CONTEXTUAL_CONCEPT_TOKEN_RE = re.compile(
     r"\s+|[，,、。？！?!：:（）()]|"
     r"请问什么是|什么是|请问|请|帮我|麻烦|解释一下|解释|说明一下|说明|介绍一下|介绍|科普|"
@@ -776,7 +774,7 @@ def is_m11_concept(query: str, *, contextual: bool = False, manager: bool = Fals
     subject = _M11_TARGET.search(raw)
     if not contextual and not subject:
         return False
-    if subject and re.search(r"定义|公式|口径|含义|怎么算|如何计算", raw[:subject.start()]):
+    if subject and re.search(r"定义|公式|口径|含义|怎么算|如何计算", raw[: subject.start()]):
         return False
     # Remove only the named subject. Every remaining token must be neutral
     # or part of a definition. In particular a second metric or value fails.
@@ -1021,8 +1019,11 @@ def authorize_real_query(principal: Principal, query: str) -> PermissionDecision
             or ("分别" in raw and not manager_definition)
         ):
             if (
-                "M11" in explicit_codes or _M11_TARGET.search(raw)
-                or mentions_drilldown or mentioned_cats or re.search(r"品类|类目", raw)
+                "M11" in explicit_codes
+                or _M11_TARGET.search(raw)
+                or mentions_drilldown
+                or mentioned_cats
+                or re.search(r"品类|类目", raw)
             ):
                 return PermissionDecision(
                     allowed=False,

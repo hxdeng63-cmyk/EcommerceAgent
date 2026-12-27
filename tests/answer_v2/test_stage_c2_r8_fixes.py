@@ -225,8 +225,13 @@ def test_visible_commit_before_notification(setup_app, point):
             return
         if point == "publish" and mod == "services.answer_v2.session_store" and name == "publish":
             gate.pause()
-        if (point == "callback" and mod == "services.answer_v2.execution" and name == "<lambda>"
-                and frame.f_back.f_code.co_name == "save" and not frame.f_locals["conn"].in_transaction):
+        if (
+            point == "callback"
+            and mod == "services.answer_v2.execution"
+            and name == "<lambda>"
+            and frame.f_back.f_code.co_name == "save"
+            and not frame.f_locals["conn"].in_transaction
+        ):
             gate.pause()
 
     def turns():

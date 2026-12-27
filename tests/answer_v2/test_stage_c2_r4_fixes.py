@@ -162,7 +162,9 @@ def test_submission_db_lock_across_shutdown_blocks_late_200_and_success_audit(c2
     assert stats["db_cleanup_ok"] is False
     assert stats["remaining_pending_db"] == 1
     assert stats["clean_drain"] is False
-    assert sum(e.get("http_status") == 200 and e.get("submission_id") == sub_id for e in adapter.audit_log.snapshot()) == 0
+    assert (
+        sum(e.get("http_status") == 200 and e.get("submission_id") == sub_id for e in adapter.audit_log.snapshot()) == 0
+    )
 
     assert lock_conn is not None
     lock_conn.close()
@@ -171,7 +173,9 @@ def test_submission_db_lock_across_shutdown_blocks_late_200_and_success_audit(c2
     # Late worker MUST NOT have written 200 or success audit after lock release!
     row = adapter.store.get(sub_id)
     assert row is not None and row["http_status"] != 200
-    assert sum(e.get("http_status") == 200 and e.get("submission_id") == sub_id for e in adapter.audit_log.snapshot()) == 0
+    assert (
+        sum(e.get("http_status") == 200 and e.get("submission_id") == sub_id for e in adapter.audit_log.snapshot()) == 0
+    )
 
     # Restart MUST recover orphaned pending row to 503 while preserving cross-identity 403
     app2 = unified_ui_app.create_ui_app(
@@ -555,6 +559,7 @@ def test_cancel_under_submission_db_lock_does_not_block_event_loop(c2_r4_env):
         lock_conn.execute("BEGIN IMMEDIATE")
         metrics: dict[str, Any] = {}
         try:
+
             async def _trial():
                 async with httpx.AsyncClient(
                     transport=httpx.ASGITransport(app=app, client=("127.0.0.1", 3300)),
@@ -842,9 +847,9 @@ def test_manager_m11_pure_variants_and_contextual_mixed_followups_zero_kb_leak(c
     def _ask_both(client: TestClient, query: str, headers: dict[str, str], tid: str):
         r_sync = client.post("/api/v2/ask", json={"query": query, "thread_id": f"{tid}-s"}, headers=headers)
         assert r_sync.status_code == 200
-        sub = client.post(
-            "/api/v2/ask/async", json={"query": query, "thread_id": f"{tid}-a"}, headers=headers
-        ).json()["submission_id"]
+        sub = client.post("/api/v2/ask/async", json={"query": query, "thread_id": f"{tid}-a"}, headers=headers).json()[
+            "submission_id"
+        ]
         st, r_async = _poll_v2_async(client, sub, headers)
         assert st == 200
         return r_sync.json(), r_async
@@ -903,7 +908,9 @@ def test_manager_m11_pure_variants_and_contextual_mixed_followups_zero_kb_leak(c
             for suffix, is_async in (("-s", False), ("-a", True)):
                 for seed_q in (METRIC_M01_Q, "M11 的计算公式是什么？"):
                     if not is_async:
-                        r = client.post("/api/v2/ask", json={"query": seed_q, "thread_id": f"{tid}{suffix}"}, headers=mgr)
+                        r = client.post(
+                            "/api/v2/ask", json={"query": seed_q, "thread_id": f"{tid}{suffix}"}, headers=mgr
+                        )
                         assert r.status_code == 200 and r.json()["status"] == "answered"
                     else:
                         sid = client.post(
@@ -948,9 +955,7 @@ def test_manager_m11_pure_variants_and_contextual_mixed_followups_zero_kb_leak(c
             assert plans == [] and reader_queries == [], f"Restricted mixed follow-up reached downstream: {q}"
 
         # Clean switches to authorized whole-site metrics after M11 formula still succeed
-        for idx, (q, expected_code) in enumerate(
-            [("2018年7月 M02 有效订单数是多少？", "M02"), (METRIC_M01_Q, "M01")]
-        ):
+        for idx, (q, expected_code) in enumerate([("2018年7月 M02 有效订单数是多少？", "M02"), (METRIC_M01_Q, "M01")]):
             tid = f"ctx-sw-{idx}"
             _seed_context(tid)
             plans.clear()
@@ -1040,7 +1045,9 @@ def test_submission_pre_commit_pause_across_shutdown_blocked_by_sqlite_authorize
 
     row = adapter.store.get(sub_id)
     assert row is not None and row["http_status"] != 200
-    assert sum(e.get("http_status") == 200 and e.get("submission_id") == sub_id for e in adapter.audit_log.snapshot()) == 0
+    assert (
+        sum(e.get("http_status") == 200 and e.get("submission_id") == sub_id for e in adapter.audit_log.snapshot()) == 0
+    )
 
 
 def test_aborted_in_flight_engine_never_starts_new_downstream_calls(c2_r4_env):

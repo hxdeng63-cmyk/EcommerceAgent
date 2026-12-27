@@ -163,6 +163,7 @@ def test_cancellation_before_handoff_tracks_even_unreturned_future(setup_app, mo
         with TestClient(app):
             a = app.state.v2_async_adapter
             if point == "registration":
+
                 class Index(dict):
                     def __setitem__(self, key, value):
                         gate.pause()

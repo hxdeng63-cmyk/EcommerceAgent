@@ -497,7 +497,12 @@ class StageC1RealAdapterTests(unittest.TestCase):
                 _assert_terminal_contract(self, r_kb)
                 self.assertEqual(r_kb["status"], "answered")
                 self.assertEqual(r_kb["rows"], [])
-                self.assertTrue(any(ev["id"].startswith("KB-metric:expansion:m04_avg_order_value_delivered_brl") for ev in r_kb["evidence"]))
+                self.assertTrue(
+                    any(
+                        ev["id"].startswith("KB-metric:expansion:m04_avg_order_value_delivered_brl")
+                        for ev in r_kb["evidence"]
+                    )
+                )
                 self.assertTrue(any("kb514" in ev["source"] for ev in r_kb["evidence"]))
 
                 # Actual company unsupported fact -> NEVER answered with KB definition!

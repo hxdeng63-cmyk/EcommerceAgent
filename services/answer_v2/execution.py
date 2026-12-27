@@ -86,8 +86,10 @@ def guard_commit(
         # has closed, before execute() returns to the caller. Publish there
         # too, so a waiter cancelled during that return sees the same reply.
         conn.set_progress_handler(
-            lambda: (should_abort() or should_abort.revoked) if conn.in_transaction
-            else (on_committed and on_committed()), 1
+            lambda: (
+                (should_abort() or should_abort.revoked) if conn.in_transaction else (on_committed and on_committed())
+            ),
+            1,
         )
     elif should_abort is not None:
         conn.set_progress_handler(lambda: int(conn.in_transaction and should_abort()), 1)

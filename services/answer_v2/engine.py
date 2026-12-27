@@ -482,15 +482,21 @@ class AnswerV2Engine:
             return self._aborted_real_result(principal, audit)
 
         # Step 4: Use the same authenticated thread as the downstream session.
-        session = self.sessions.get(principal.role, scen_key, scoped_thread_id or clean_tid, subject_id=principal.subject_id)
+        session = self.sessions.get(
+            principal.role, scen_key, scoped_thread_id or clean_tid, subject_id=principal.subject_id
+        )
         audit["context_loaded"] = True
 
         if principal.role == "manager" and session.metric == "M11" and not allowed_after_m11(clean_query):
             resp = make_denied_response(
                 "权限不足：当前会话上下文为 M11（品类销售贡献），角色 manager 仅允许查看 M11 的定义或计算公式，"
                 "禁止基于上下文追问或混合查询 M11 的实际数值、金额或占比。",
-                scope=self._real_scope(principal, "上下文 M11 实值/混合追问权限拦截（0 查库 / 0 检索 / 0 调模型 / 0 委托）"),
-                advice=["如需查询全站实际数值，请显式且单独指定授权全站指标（如 2018年7月 M01 商品销售额或 M02 有效订单数）。"],
+                scope=self._real_scope(
+                    principal, "上下文 M11 实值/混合追问权限拦截（0 查库 / 0 检索 / 0 调模型 / 0 委托）"
+                ),
+                advice=[
+                    "如需查询全站实际数值，请显式且单独指定授权全站指标（如 2018年7月 M01 商品销售额或 M02 有效订单数）。"
+                ],
             )
             return self._safe_return_real(principal, 200, resp, audit)
 

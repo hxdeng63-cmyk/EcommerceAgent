@@ -107,8 +107,9 @@ def test_no_new_io_after_seal(setup_app, monkeypatch, point):
                 if point == "retrieve":
                     monkeypatch.setattr(reader, "_doc_ids_for", before_retrieve)
                 a.engine.ragflow_adapter = RealRagflowKnowledgeAdapter(kb_reader_factory=lambda: reader)
-                sid = client.post("/api/v2/ask/async", headers=MANAGER,
-                                  json=dict(PAYLOAD, query="请给出 M11 的计算公式。")).json()["submission_id"]
+                sid = client.post(
+                    "/api/v2/ask/async", headers=MANAGER, json=dict(PAYLOAD, query="请给出 M11 的计算公式。")
+                ).json()["submission_id"]
             else:
                 sid = submit(client)
             assert gate.reached.wait(5)
@@ -124,7 +125,9 @@ def test_no_new_io_after_seal(setup_app, monkeypatch, point):
         assert client.get("/api/v2/result/" + sid, headers=owner).status_code == 503
 
 
-@pytest.mark.parametrize("point", ["_run_sync_task", "_create_and_dispatch", "grant_permit", "append", "save", "commit"])
+@pytest.mark.parametrize(
+    "point", ["_run_sync_task", "_create_and_dispatch", "grant_permit", "append", "save", "commit"]
+)
 def test_committed_receipt_survives_waiter_shutdown(setup_app, point):
     build, _, plans, _ = setup_app
     app = build()
@@ -137,8 +140,13 @@ def test_committed_receipt_survives_waiter_shutdown(setup_app, point):
             return
         name = frame.f_code.co_name
         mod = frame.f_globals.get("__name__")
-        if (point == "commit" and name == "<lambda>" and mod == "services.answer_v2.execution"
-                and frame.f_back.f_code.co_name == "save" and not frame.f_locals["conn"].in_transaction):
+        if (
+            point == "commit"
+            and name == "<lambda>"
+            and mod == "services.answer_v2.execution"
+            and frame.f_back.f_code.co_name == "save"
+            and not frame.f_locals["conn"].in_transaction
+        ):
             gate.pause()
         if not value:
             return
@@ -231,12 +239,24 @@ def test_manager_definition_variations_and_residual_value_requests(setup_app, mo
             return res.json()
 
         for q in (
-            "请给我 M11 的定义。", "请告诉我 M11 是什么意思？", "能否给我 M11 的计算公式？",
-            "M11 的定义是啥？", "请问 M11 指的是什么？", "请问 M11 的计算方法是什么？",
-            "能再讲一遍 M11 的计算公式吗？", "刚提到的指标如何计算？", "M11 的计算方式是啥？",
-            "麻烦给我讲讲 M11 的含义。", "刚刚说的指标是啥意思？", "能否再说一遍它的算法？",
-            "这个指标代表什么？", "请解释一下该指标的计算规则。", "它的分子与分母各自表示什么意思？",
-            "我想了解 M11 是什么？", "请问 M11 的意义是什么？", "这个指标怎么理解？",
+            "请给我 M11 的定义。",
+            "请告诉我 M11 是什么意思？",
+            "能否给我 M11 的计算公式？",
+            "M11 的定义是啥？",
+            "请问 M11 指的是什么？",
+            "请问 M11 的计算方法是什么？",
+            "能再讲一遍 M11 的计算公式吗？",
+            "刚提到的指标如何计算？",
+            "M11 的计算方式是啥？",
+            "麻烦给我讲讲 M11 的含义。",
+            "刚刚说的指标是啥意思？",
+            "能否再说一遍它的算法？",
+            "这个指标代表什么？",
+            "请解释一下该指标的计算规则。",
+            "它的分子与分母各自表示什么意思？",
+            "我想了解 M11 是什么？",
+            "请问 M11 的意义是什么？",
+            "这个指标怎么理解？",
         ):
             body = ask(q)
             assert body["status"] == "answered" and not body["rows"] and len(body["evidence"]) == 1, q
@@ -244,18 +264,30 @@ def test_manager_definition_variations_and_residual_value_requests(setup_app, mo
         assert not plans and len(searches) == 18
         spies = []
         for obj, name in (
-            (dw, "query_metric"), (engine.ragflow_adapter, "search"), (engine.nlu_llm, "classify"),
-            (engine.v1_backend, "delegate_sync"), (engine.v1_backend, "delegate_async"), (engine.sessions, "save"),
+            (dw, "query_metric"),
+            (engine.ragflow_adapter, "search"),
+            (engine.nlu_llm, "classify"),
+            (engine.v1_backend, "delegate_sync"),
+            (engine.v1_backend, "delegate_async"),
+            (engine.sessions, "save"),
         ):
             if obj is not None:
                 spy = Mock(side_effect=AssertionError(name))
                 monkeypatch.setattr(obj, name, spy)
                 spies.append(spy)
         for q in (
-            "请给我 M11 的定义和实际值。", "M11 的分母是啥数？", "请给我 M11 的计算方式及本月金额。",
-            "刚刚说的指标占几成？", "能再说一遍它的公式和上月占比吗？", "它代表什么，分母是多少？",
-            "给我这个指标和 M02 的定义。", "请给我它的分子与分母。", "请告诉我 M11 是什么意思，再算一下。",
-            "刚提到的指标如何计算，七月呢？", "它的定义和同期实际表现。", "给我 M11 的计算公式和金额。",
+            "请给我 M11 的定义和实际值。",
+            "M11 的分母是啥数？",
+            "请给我 M11 的计算方式及本月金额。",
+            "刚刚说的指标占几成？",
+            "能再说一遍它的公式和上月占比吗？",
+            "它代表什么，分母是多少？",
+            "给我这个指标和 M02 的定义。",
+            "请给我它的分子与分母。",
+            "请告诉我 M11 是什么意思，再算一下。",
+            "刚提到的指标如何计算，七月呢？",
+            "它的定义和同期实际表现。",
+            "给我 M11 的计算公式和金额。",
         ):
             body = ask(q)
             assert body["status"] == "denied" and not body["rows"] and not body["evidence"], q
@@ -321,8 +353,9 @@ def test_cancelled_nlu_and_v1_stop_before_next_send(monkeypatch):
     client.__enter__.return_value = client
     monkeypatch.setattr("httpx.Client", Mock(return_value=client))
     principal = Principal("caller", "analyst", frozenset(), "dev_demo_header")
-    accepted = dict(status="accepted", submission_ref="sub_" + "a" * 24,
-                    thread_id="t", conversation_id="conv_" + "b" * 32)
+    accepted = dict(
+        status="accepted", submission_ref="sub_" + "a" * 24, thread_id="t", conversation_id="conv_" + "b" * 32
+    )
     client.post.return_value.status_code = 200
     client.post.return_value.json.return_value = accepted
 

@@ -62,7 +62,13 @@ def test_native_delivery_requires_bound_output(native, first, case):
     req = args()
     creator = getattr(native.backend, "delegate_" + first)
     assert creator(**req).ok
-    path = native.runtime.root / native.receipts[0]["conversation_id"] / "tasks" / native.receipts[0]["task_id"] / "report.json"
+    path = (
+        native.runtime.root
+        / native.receipts[0]["conversation_id"]
+        / "tasks"
+        / native.receipts[0]["task_id"]
+        / "report.json"
+    )
     assert path.is_relative_to(native.runtime.root)
     original = path.read_bytes()
     if case == "missing_report":
@@ -116,7 +122,10 @@ def signed(stack):
     transport = SimpleNamespace(order=[], calls=[])
     kb = CommerceKnowledgeV2(KB514_NAMESPACE_DIR, rf=transport)
     index = {item["code"]: item for item in kb.state["entries"] if item.get("code")}
-    chunks_path = Path(__file__).resolve().parents[2] / "knowledge/generated/commerce_kb_514/bundles/commerce-kb-514-v1/chunks.json"
+    chunks_path = (
+        Path(__file__).resolve().parents[2]
+        / "knowledge/generated/commerce_kb_514/bundles/commerce-kb-514-v1/chunks.json"
+    )
     chunks = {item["entry_id"]: item["content"] for item in json.loads(chunks_path.read_text("utf-8-sig"))}
 
     def retrieve(**kw):
@@ -128,8 +137,11 @@ def signed(stack):
             entry = index[code]["entry_id"]
             binding = kb.state["bindings"][entry]
             assert binding["doc_id"] in kw["document_ids"]
-            found.append(SimpleNamespace(document_id=binding["doc_id"], id=binding["chunk_id"],
-                                         content=chunks[entry], similarity=0.6))
+            found.append(
+                SimpleNamespace(
+                    document_id=binding["doc_id"], id=binding["chunk_id"], content=chunks[entry], similarity=0.6
+                )
+            )
         return found
 
     transport.retrieve = retrieve
@@ -138,7 +150,9 @@ def signed(stack):
 
 
 @pytest.mark.parametrize("role", ["analyst", "manager"])
-@pytest.mark.parametrize("question", [COUNT, "2018年7月订单数有多少？计算口径是什么？", "M02 计算口径是什么？2018年7月有多少单？"])
+@pytest.mark.parametrize(
+    "question", [COUNT, "2018年7月订单数有多少？计算口径是什么？", "M02 计算口径是什么？2018年7月有多少单？"]
+)
 @pytest.mark.parametrize("order", [["M05", "M02"], ["M02", "M05"]])
 def test_hybrid_matches_one_metric(signed, role, question, order):
     client, spy, rf, index = signed
@@ -162,8 +176,21 @@ def test_ops_amount_and_definition(signed, question, order):
         assert item["rows"][0]["after"] == 62583.30
         assert "明细" in item["answer"] and "购买" in item["answer"]
         assert index["M11"]["content_sha256"][:12] in str(item["evidence"])
-        for forbidden in ("份额", "占比", "share", "分母", "month_total", "全平台", "UNKNOWN", "M05",
-                          "867953", "0.072104", "denominator", "pc_gamer", "health_beauty"):
+        for forbidden in (
+            "份额",
+            "占比",
+            "share",
+            "分母",
+            "month_total",
+            "全平台",
+            "UNKNOWN",
+            "M05",
+            "867953",
+            "0.072104",
+            "denominator",
+            "pc_gamer",
+            "health_beauty",
+        ):
             assert forbidden not in str(item)
     assert [p["params"]["category"] for p in spy.doris_plans] == ["housewares"] * 2
 
@@ -180,12 +207,20 @@ def test_gap_preserves_only_authorized_rows(signed, order, role, question):
         assert all(bad not in str(item) for bad in ("M05", "PRIVATE_SENTINEL", "867953", "month_total"))
 
 
-@pytest.mark.parametrize("role,question", [
-    ("ops", COUNT), ("manager", CATEGORY), ("ops", CATEGORY.replace("家居用品", "火星用品")),
-    ("ops", CATEGORY.replace("家居用品", "家居用品和火星用品")), ("ops", CATEGORY.replace("家居用品", "art")),
-    ("ops", CATEGORY.replace("家居用品", "")), ("ops", CATEGORY.replace("金额", "占比")),
-    ("analyst", COUNT.replace("计算口径", "M05 计算口径")), ("analyst", COUNT.replace("M02", "M02 和 M05")),
-])
+@pytest.mark.parametrize(
+    "role,question",
+    [
+        ("ops", COUNT),
+        ("manager", CATEGORY),
+        ("ops", CATEGORY.replace("家居用品", "火星用品")),
+        ("ops", CATEGORY.replace("家居用品", "家居用品和火星用品")),
+        ("ops", CATEGORY.replace("家居用品", "art")),
+        ("ops", CATEGORY.replace("家居用品", "")),
+        ("ops", CATEGORY.replace("金额", "占比")),
+        ("analyst", COUNT.replace("计算口径", "M05 计算口径")),
+        ("analyst", COUNT.replace("M02", "M02 和 M05")),
+    ],
+)
 def test_hybrid_denial_never_calls_providers(signed, role, question):
     client, spy, rf, _ = signed
     for item in api_pair(client, role, question, uuid4().hex):
@@ -203,6 +238,7 @@ def test_singles_do_not_borrow_the_other_metric(signed):
     for item in api_pair(client, "analyst", "2018年7月 M02 有多少？", uuid4().hex):
         assert item["status"] == "answered" and item["rows"] and "KB-" not in str(item["evidence"])
     assert len(rf.calls) == 2
+
 
 @pytest.mark.parametrize("first", ["sync", "async"])
 def test_untrusted_creation_cannot_establish_reuse(native, first):
@@ -260,6 +296,7 @@ def test_no_self_attested_definition(signed, case):
         for item in api_pair(client, "analyst", q, uuid4().hex):
             assert item["status"] == status and bool(item["rows"]) == (status == "partial")
             assert "PRIVATE_SENTINEL" not in str(item) and "KB-" not in str(item["evidence"])
+
 
 @pytest.mark.parametrize("order", [["M02", "M05"], ["M05", "M02"]])
 def test_reverse_metric_selection(signed, order):

@@ -41,7 +41,12 @@ def _invoke_runtime_info(provider: Callable[..., dict[str, Any]], principal: Pri
         params = [
             p
             for p in sig.parameters.values()
-            if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.VAR_POSITIONAL)
+            if p.kind
+            in (
+                inspect.Parameter.POSITIONAL_ONLY,
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.VAR_POSITIONAL,
+            )
         ]
         if params:
             return provider(principal)

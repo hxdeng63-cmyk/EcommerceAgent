@@ -82,9 +82,7 @@ class V2MountedBundle:
             emit_audit=False,
         )
         sync_stats = self.sync_adapter.wait_shutdown(deadline=deadline)
-        combined_still_running = int(async_stats.get("still_running", 0)) + int(
-            sync_stats.get("sync_still_running", 0)
-        )
+        combined_still_running = int(async_stats.get("still_running", 0)) + int(sync_stats.get("sync_still_running", 0))
         db_ok = bool(async_stats.get("db_cleanup_ok", False))
         rem_pending = async_stats.get("remaining_pending_db")
         clean_drain = combined_still_running == 0 and db_ok and rem_pending == 0
@@ -100,10 +98,10 @@ class V2MountedBundle:
 
 def _validate_public_source(public_source: str | None) -> str:
     eff = (
-        public_source
-        if public_source is not None
-        else os.environ.get("COMMERCE_V2_PUBLIC_SOURCE", "disabled")
-    ).strip().lower()
+        (public_source if public_source is not None else os.environ.get("COMMERCE_V2_PUBLIC_SOURCE", "disabled"))
+        .strip()
+        .lower()
+    )
     if eff not in ALLOWED_REAL_PUBLIC_SOURCES:
         raise ValueError(
             f"Unsupported COMMERCE_V2_PUBLIC_SOURCE={eff!r} in real mode "
@@ -150,11 +148,7 @@ def mount_answer_v2_into_ui_app(
         ops_allowed_categories=eff_ops_cats,
     )
     eff_public_source = _validate_public_source(public_source)
-    v2_state_path = (
-        Path(state_dir).resolve()
-        if state_dir is not None
-        else (Path(runtime_dir).resolve() / "v2_state")
-    )
+    v2_state_path = Path(state_dir).resolve() if state_dir is not None else (Path(runtime_dir).resolve() / "v2_state")
 
     active: dict[str, V2MountedBundle | None] = {"bundle": None}
 
@@ -187,11 +181,7 @@ def mount_answer_v2_into_ui_app(
         eff_model = str(model_name or getattr(runtime, "model_name", None) or "glm-5.4")
         eff_doris = doris_adapter or RealDorisWarehouseAdapter()
         eff_ragflow = ragflow_adapter or RealRagflowKnowledgeAdapter()
-        eff_nlu = (
-            nlu_llm
-            if nlu_llm is not None
-            else BoundedNluLlmClient(model=eff_model, enabled=enable_nlu_llm)
-        )
+        eff_nlu = nlu_llm if nlu_llm is not None else BoundedNluLlmClient(model=eff_model, enabled=enable_nlu_llm)
         eff_v1: V1DelegateBackend = (
             v1_backend
             if v1_backend is not None

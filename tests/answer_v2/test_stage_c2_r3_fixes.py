@@ -437,7 +437,11 @@ def test_submit_cancel_and_exception_windows(c2_env, monkeypatch, point):
             assert len(plans) == 0 and sess_cnt == 0
         else:
             # All cancelled / post-commit exception / rejected windows MUST NOT execute plans or leave pending!
-            assert r_own.status_code == 503 and r_own.json()["status"] == "error", (point, r_own.status_code, r_own.json())
+            assert r_own.status_code == 503 and r_own.json()["status"] == "error", (
+                point,
+                r_own.status_code,
+                r_own.json(),
+            )
             assert r_other.status_code == 403 and r_mgr.status_code == 403
             assert len(plans) == 0, f"{point} executed Doris plan after compensation!"
             assert sess_cnt == 0, f"{point} mutated session after compensation!"
@@ -471,9 +475,9 @@ def test_overlapping_second_adapter_does_not_kill_active_submission(c2_env):
     hdr = {"X-Demo-Role": "analyst", "X-Demo-Subject": "an-overlap"}
     with TestClient(app) as client:
         a = app.state.v2_async_adapter
-        sid = client.post(
-            "/api/v2/ask/async", json={"query": M11_DEF_Q, "thread_id": "t-ov"}, headers=hdr
-        ).json()["submission_id"]
+        sid = client.post("/api/v2/ask/async", json={"query": M11_DEF_Q, "thread_id": "t-ov"}, headers=hdr).json()[
+            "submission_id"
+        ]
         assert arrived.wait(timeout=4.0)
 
         # Constructing a second overlapping adapter on the same SQLite MUST NOT terminate active row

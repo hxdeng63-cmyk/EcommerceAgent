@@ -222,24 +222,38 @@ def test_conversation_receipts(stack, role, case, monkeypatch):
         task = "ct_" + ("e" if poll else "d") * 16
         digest = "0" * 64
         ref = f"conversations/{conv}/tasks/{task}/report.json"
-        verified = dict(child_task_id=task, state="succeeded", owner_turn_id=turn,
-                        result_ref=ref, report_sha256=digest)
-        history.update(conversation_id=conv, turns=[dict(
-            turn_index=1, turn_id=turn if poll else None, submission_ref=SUB if poll else None,
-            raw_question=REVIEW, resolved_question=REVIEW, task_id=task, state="succeeded",
-            capability="commerce", verified_result_refs=[verified], answer_summary=answer if poll else None,
-        )])
+        verified = dict(child_task_id=task, state="succeeded", owner_turn_id=turn, result_ref=ref, report_sha256=digest)
+        history.update(
+            conversation_id=conv,
+            turns=[
+                dict(
+                    turn_index=1,
+                    turn_id=turn if poll else None,
+                    submission_ref=SUB if poll else None,
+                    raw_question=REVIEW,
+                    resolved_question=REVIEW,
+                    task_id=task,
+                    state="succeeded",
+                    capability="commerce",
+                    verified_result_refs=[verified],
+                    answer_summary=answer if poll else None,
+                )
+            ],
+        )
         data["task_id"] = task
         if poll:
             data["task_live"] = {
-                "task_id": task, "child_task_id": task if case != "wrong_task" else marker,
+                "task_id": task,
+                "child_task_id": task if case != "wrong_task" else marker,
                 "result_ref": ref if case != "wrong_owner" else ref.replace(conv, "conv_" + "0" * 32),
                 "report_sha256": digest if case != "wrong_sha" else marker,
-                "state": "succeeded", "error_message_masked": None,
+                "state": "succeeded",
+                "error_message_masked": None,
             }
         else:
             data.update(
-                outcome="created", owner_turn_id=turn if case != "wrong_owner" else "turn_" + "0" * 32,
+                outcome="created",
+                owner_turn_id=turn if case != "wrong_owner" else "turn_" + "0" * 32,
                 report_sha256=digest if case != "wrong_sha" else marker,
                 result_ref=ref if case != "wrong_task" else ref.replace(task, marker),
             )
@@ -308,7 +322,15 @@ def test_conversation_receipts(stack, role, case, monkeypatch):
             else:
                 ctx["verified_result_refs"] = [{"entry_id": marker}]
         if case == "numbers":
-            (data if poll else data["guard"])["core_numbers"] = [{"value": 123, "child_task_id": task, "report_sha": digest, "verification_ok": True, "verification": {"ok": True}}]
+            (data if poll else data["guard"])["core_numbers"] = [
+                {
+                    "value": 123,
+                    "child_task_id": task,
+                    "report_sha": digest,
+                    "verification_ok": True,
+                    "verification": {"ok": True},
+                }
+            ]
             if not poll:
                 data["guard"]["numbers_rows"] = 1
         return httpx.Response(200, json=data)

@@ -472,7 +472,9 @@ def test_v2_routes_return_503_before_lifespan(isolated_env, monkeypatch):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as ac:
             r1 = await ac.get("/api/v2/runtime/info")
-            r2 = await ac.post("/api/v2/ask", json={"query": "hi", "thread_id": "t1"}, headers={"X-Demo-Role": "analyst"})
+            r2 = await ac.post(
+                "/api/v2/ask", json={"query": "hi", "thread_id": "t1"}, headers={"X-Demo-Role": "analyst"}
+            )
             r3 = await ac.post(
                 "/api/v2/ask/async", json={"query": "hi", "thread_id": "t1"}, headers={"X-Demo-Role": "analyst"}
             )
@@ -601,8 +603,18 @@ def test_inprocess_v1_delegate_reachable_paths_no_http_no_self_loop(isolated_env
         assert len(reports) == 1
 
         # Cross-subject & cross-role result access MUST return 403
-        assert client.get(f"/api/v2/result/{sub_id}", headers={"X-Demo-Role": "analyst", "X-Demo-Subject": "other"}).status_code == 403
-        assert client.get(f"/api/v2/result/{sub_id}", headers={"X-Demo-Role": "manager", "X-Demo-Subject": "an-1"}).status_code == 403
+        assert (
+            client.get(
+                f"/api/v2/result/{sub_id}", headers={"X-Demo-Role": "analyst", "X-Demo-Subject": "other"}
+            ).status_code
+            == 403
+        )
+        assert (
+            client.get(
+                f"/api/v2/result/{sub_id}", headers={"X-Demo-Role": "manager", "X-Demo-Subject": "an-1"}
+            ).status_code
+            == 403
+        )
 
         # Tampering with answer on in-process delegate MUST be rejected with error & zero evidence
         orig_ask = app.state.runtime.ask
@@ -728,9 +740,9 @@ def test_concurrent_requests_and_non_blocking_healthz(isolated_env, monkeypatch)
         hdr_b = {"X-Demo-Role": "ops", "X-Demo-Subject": "ops-b"}
 
         # Start a slow V1-delegated async task on thread A
-        sub_a = client.post(
-            "/api/v2/ask/async", json={"query": REVIEW_Q, "thread_id": "thr-a"}, headers=hdr_a
-        ).json()["submission_id"]
+        sub_a = client.post("/api/v2/ask/async", json={"query": REVIEW_Q, "thread_id": "thr-a"}, headers=hdr_a).json()[
+            "submission_id"
+        ]
         assert started.wait(timeout=3.0)
 
         # While thread A is busy inside InProcessV1Delegate, /healthz AND thread B MUST respond fast!

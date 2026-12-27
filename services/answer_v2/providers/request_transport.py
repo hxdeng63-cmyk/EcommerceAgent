@@ -49,8 +49,12 @@ class _Stream(SyncStream):
 
 class _Backend(httpcore.SyncBackend):
     def connect_tcp(
-        self, host: str, port: int, timeout: float | None = None,
-        local_address: str | None = None, socket_options: Any = None,
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,
+        local_address: str | None = None,
+        socket_options: Any = None,
     ) -> _Stream:
         # DNS and each address attempt are independent cancellation points.
         addresses = call_if_active(socket.getaddrinfo, host, port, 0, socket.SOCK_STREAM)

@@ -52,8 +52,10 @@ def test_no_cold_reuse_or_scope_change(native, first):
                 continue
             before = len(native.calls)
             for change in (
-                dict(subject_id="two"), dict(auth_mode="hmac_token"),
-                dict(role="manager"), dict(allowed_categories=frozenset({"housewares"})),
+                dict(subject_id="two"),
+                dict(auth_mode="hmac_token"),
+                dict(role="manager"),
+                dict(allowed_categories=frozenset({"housewares"})),
             ):
                 reject(call(**(req | {"principal": replace(req["principal"], **change)})))
             assert len(native.calls) == before
@@ -94,8 +96,17 @@ def test_swapped_native_child_is_not_published(native):
 
     def swap(data):
         source = poll if "submission_ref" in data else sync
-        for key in ("task_id", "task_live", "result_ref", "owner_turn_id", "report_sha256",
-                    "guard", "core_numbers", "answer_summary", "answer"):
+        for key in (
+            "task_id",
+            "task_live",
+            "result_ref",
+            "owner_turn_id",
+            "report_sha256",
+            "guard",
+            "core_numbers",
+            "answer_summary",
+            "answer",
+        ):
             if key in source:
                 data[key] = source[key]
 
@@ -104,7 +115,10 @@ def test_swapped_native_child_is_not_published(native):
         assert item["status"] == "error" and not item["evidence"] and not item["rows"]
         assert "52.39" not in json.dumps(item) and "31.87" not in json.dumps(item)
     native.mutate = None
-    assert all("31.87" in x["answer"] and "52.39" not in x["answer"] for x in api_pair(native.client, "analyst", UNCHANGED, thread))
+    assert all(
+        "31.87" in x["answer"] and "52.39" not in x["answer"]
+        for x in api_pair(native.client, "analyst", UNCHANGED, thread)
+    )
     assert len(native.reports) == 2
 
 
@@ -152,9 +166,11 @@ def test_result_scope_change(stack, monkeypatch):
     url = "/api/v2/result/" + resp.json()["submission_id"]
     original = auth.authenticate
     for change in (dict(auth_mode="hmac_token"), dict(allowed_categories=frozenset({"housewares"}))):
+
         def changed(*a, change=change, **kw):
             result = original(*a, **kw)
             return replace(result, principal=replace(result.principal, **change))
+
         monkeypatch.setattr(auth, "authenticate", changed)
         denied = client.get(url, headers=headers)
         assert denied.status_code == 403 and not denied.json()["evidence"] and not denied.json()["rows"]
@@ -173,10 +189,15 @@ def test_quantity_word_order(stack, label, code):
     assert not any(vars(spy).values())
 
 
-@pytest.mark.parametrize("question", ["请解释 M11 品类销售贡献的定义和计算口径。", "M11 计算口径是什么？", "M11 口径是什么？"])
+@pytest.mark.parametrize(
+    "question", ["请解释 M11 品类销售贡献的定义和计算口径。", "M11 计算口径是什么？", "M11 口径是什么？"]
+)
 def test_signed_m11_projection(stack, question):
     client, spy = stack
-    path = Path(__file__).resolve().parents[2] / "knowledge/generated/commerce_kb_514/bundles/commerce-kb-514-v1/entries.json"
+    path = (
+        Path(__file__).resolve().parents[2]
+        / "knowledge/generated/commerce_kb_514/bundles/commerce-kb-514-v1/entries.json"
+    )
     entries = json.loads(path.read_text(encoding="utf-8-sig"))
     reader = Mock()
     adapter = RealRagflowKnowledgeAdapter(kb_reader_factory=lambda: reader)
@@ -198,6 +219,7 @@ def test_signed_m11_projection(stack, question):
         for item in both(client, "ops", question):
             assert item["status"] == "fallback" and not item["evidence"] and not item["rows"]
     assert not any(vars(spy).values())
+
 
 def test_native_failure_is_masked(native, monkeypatch):
     def fail(space, task, question):
@@ -221,6 +243,7 @@ def test_direct_runtime_obeys_same_binding(native):
     reject(InProcessV1Delegate(native.runtime, enable_l3_llm=False).delegate_async(**req))
     assert len(native.reports) == 1
 
+
 @pytest.mark.parametrize("channel", ["sync", "async"])
 def test_conflicting_history_cannot_reassign_known_task(native, channel):
     req = args()
@@ -241,8 +264,10 @@ def test_conflicting_history_cannot_reassign_known_task(native, channel):
         row = history["turns"][-1]
         row["task_id"] = b["task_id"]
         row["verified_result_refs"][0].update(
-            child_task_id=b["task_id"], owner_turn_id=owner,
-            result_ref=meta["result_ref"], report_sha256=meta["report_sha256"],
+            child_task_id=b["task_id"],
+            owner_turn_id=owner,
+            result_ref=meta["result_ref"],
+            report_sha256=meta["report_sha256"],
         )
 
     native.mutate, native.change_history = swap, forge_history

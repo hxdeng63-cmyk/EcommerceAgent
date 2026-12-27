@@ -213,10 +213,7 @@ def _valid_task_binding(data: dict[str, Any], poll: bool) -> bool:
             meta.get("task_id") != task
             or meta.get("child_task_id") != task
             or meta.get("state") != data.get("turn_state")
-            or (
-                meta.get("error_message_masked")
-                not in (None, f"state={data.get('turn_state')}")
-            )
+            or (meta.get("error_message_masked") not in (None, f"state={data.get('turn_state')}"))
             or meta.get("cancel_requested")
             or any(meta.get(k) for k in ("error", "error_code", "error_detail", "cutoff"))
         ):
@@ -231,6 +228,7 @@ def _valid_task_binding(data: dict[str, Any], poll: bool) -> bool:
 
     return ok
 
+
 def _v1_failure(data: dict[str, Any], state: str, guard: str, answer: str) -> str | None:
     """Only return local codes. A terminal transport status never overrides a failed turn."""
     verification = _as_dict(data.get("guard")).get("verify")
@@ -239,7 +237,10 @@ def _v1_failure(data: dict[str, Any], state: str, guard: str, answer: str) -> st
     if (
         data.get("status") not in (None, "resolved")
         or data.get("ok", True) is not True
-        or any(data.get(k) for k in ("error", "error_code", "error_detail", "cutoff", "cancel_requested", "error_message_masked"))
+        or any(
+            data.get(k)
+            for k in ("error", "error_code", "error_detail", "cutoff", "cancel_requested", "error_message_masked")
+        )
         or _as_dict(verification).get("problems")
         or ("verify" in _as_dict(data.get("guard")) and verification is None)
         or state in ("failed", "cancelled", "interrupted", "error")
@@ -391,13 +392,20 @@ def _v1_result_from_payload(
 
 def _invalid(endpoint: str) -> V1DelegateResult:
     return V1DelegateResult(
-        False, endpoint, "", "error", "", error_code="V1_INVALID_PAYLOAD",
-        processing_completed=False, business_ok=False,
+        False,
+        endpoint,
+        "",
+        "error",
+        "",
+        error_code="V1_INVALID_PAYLOAD",
+        processing_completed=False,
+        business_ok=False,
     )
 
 
 def _serialized(method):
     """Keep a dedup reply from overtaking its creator, without blocking other threads."""
+
     @wraps(method)
     def call(self, *, principal, scoped_thread_id, **kwargs):
         scope = (principal.subject_id, principal.role, principal.auth_mode, principal.allowed_categories)
@@ -408,6 +416,7 @@ def _serialized(method):
             return _invalid(endpoint)
         with lock:
             return method(self, principal=principal, scoped_thread_id=scoped_thread_id, **kwargs)
+
     return call
 
 
@@ -429,7 +438,9 @@ def _prove_turn(data, result, request, history, poll) -> _Binding | None:
     meta = data["task_live"] if poll else data
     idx = data.get("turn_index") if poll else data["context"].get("turn_index")
     if (
-        type(idx) is not int or idx < 1 or history.get("conversation_id") != conv
+        type(idx) is not int
+        or idx < 1
+        or history.get("conversation_id") != conv
         or any(history.get(k) for k in ("error", "error_code", "error_detail"))
         or history.get("ok", True) is not True
     ):
@@ -440,13 +451,19 @@ def _prove_turn(data, result, request, history, poll) -> _Binding | None:
         return None
     row = matches[0]
     if (
-        row.get("task_id") != task or row.get("state") != "succeeded"
+        row.get("task_id") != task
+        or row.get("state") != "succeeded"
         or row.get("capability") != "commerce"
-        or row.get("raw_question") != request["query"] or row.get("resolved_question") != request["query"]
-        or row.get("explicit") or row.get("inherited") or row.get("clarify_pending")
-        or row.get("pending_clarification") or row.get("refusal")
+        or row.get("raw_question") != request["query"]
+        or row.get("resolved_question") != request["query"]
+        or row.get("explicit")
+        or row.get("inherited")
+        or row.get("clarify_pending")
+        or row.get("pending_clarification")
+        or row.get("refusal")
         or row.get("guard_status", result.guard_status) != result.guard_status
-        or row.get("error") or row.get("error_code")
+        or row.get("error")
+        or row.get("error_code")
         or row.get("turn_id") != (turn if poll else None)
         or row.get("submission_ref") != (result.v1_ref if poll else None)
         or (poll and row.get("answer_summary") != result.v1_answer)
@@ -460,8 +477,11 @@ def _prove_turn(data, result, request, history, poll) -> _Binding | None:
     if not isinstance(owner, str) or not _TURN.fullmatch(owner):
         return None
     expected = {
-        "child_task_id": task, "state": "succeeded", "result_ref": meta["result_ref"],
-        "report_sha256": meta["report_sha256"], "owner_turn_id": owner,
+        "child_task_id": task,
+        "state": "succeeded",
+        "result_ref": meta["result_ref"],
+        "report_sha256": meta["report_sha256"],
+        "owner_turn_id": owner,
     }
     created = owner == turn
     outcome = "created" if created else "dedup_existing"
@@ -476,15 +496,24 @@ def _prove_turn(data, result, request, history, poll) -> _Binding | None:
         return None
     for number in result.core_numbers:
         if (
-            number.get("child_task_id") != task or number.get("report_sha") != meta["report_sha256"]
+            number.get("child_task_id") != task
+            or number.get("report_sha") != meta["report_sha256"]
             or number.get("verification_ok", True) is not True
             or ("verification" in number and _as_dict(number["verification"]).get("ok") is not True)
             or (not poll and number.get("verification_ok") is not True)
             or (poll and _as_dict(number.get("verification")).get("ok") is not True)
         ):
             return None
-    return _Binding(request["thread_id"], request["capability"], request["query"], conv, task,
-                    owner, meta["result_ref"], meta["report_sha256"])
+    return _Binding(
+        request["thread_id"],
+        request["capability"],
+        request["query"],
+        conv,
+        task,
+        owner,
+        meta["result_ref"],
+        meta["report_sha256"],
+    )
 
 
 class _NativeDelegate:
@@ -522,10 +551,17 @@ class _NativeDelegate:
             path.write_bytes(call_if_active(self._report, client, binding))
             for row in rows:
                 ref = FactRef(
-                    metric_id=row["metric_id"], value=row["value"], unit=row["unit"],
-                    period=row["period"], filters=row["filters"], category=row.get("category") or "",
-                    component=row.get("component") or "", source_field=row["source_field"],
-                    child_task_id=binding.task, report_sha=binding.digest, report_path=str(path),
+                    metric_id=row["metric_id"],
+                    value=row["value"],
+                    unit=row["unit"],
+                    period=row["period"],
+                    filters=row["filters"],
+                    category=row.get("category") or "",
+                    component=row.get("component") or "",
+                    source_field=row["source_field"],
+                    child_task_id=binding.task,
+                    report_sha=binding.digest,
+                    report_path=str(path),
                 )
                 if not verify_fact(ref).ok:
                     return False
@@ -536,7 +572,10 @@ class _NativeDelegate:
         poll = submission is not None
         endpoint = "/api/unified/ask" + ("/async" if poll else "")
         result = _v1_result_from_payload(
-            data, endpoint=endpoint, request=payload, answer_limit=400 if poll else 2000,
+            data,
+            endpoint=endpoint,
+            request=payload,
+            answer_limit=400 if poll else 2000,
             ref=submission["submission_ref"] if poll else str(_as_dict(data).get("turn_id") or ""),
             conversation_id=submission["conversation_id"] if poll else None,
         )
@@ -562,7 +601,8 @@ class _NativeDelegate:
             prior = self._bindings.get(binding.task)
             position = (binding.conversation, data["turn_index"] if poll else data["context"]["turn_index"])
             if (
-                turn in self._turns or position in self._indices
+                turn in self._turns
+                or position in self._indices
                 or self._conversations.get(binding.thread, binding.conversation) != binding.conversation
             ):
                 return _invalid(endpoint)
@@ -604,7 +644,7 @@ class HttpLoopbackV1Delegate(_NativeDelegate):
         response = call_if_active(
             client.get,
             f"{self.base_url}/api/unified/conversations/{binding.conversation}"
-            f"/tasks/{binding.task}/artifacts/report.json"
+            f"/tasks/{binding.task}/artifacts/report.json",
         )
         response.raise_for_status()
         return response.content
@@ -794,11 +834,7 @@ class InProcessV1Delegate(_NativeDelegate):
     def cancel_inflight(self, scoped_thread_id: str | None = None) -> list[dict[str, Any]]:
         """Best-effort cancellation of active V1 child tasks for tracked in-process threads."""
         with self._inflight_lock:
-            targets = (
-                [scoped_thread_id]
-                if scoped_thread_id is not None
-                else list(self._inflight_threads)
-            )
+            targets = [scoped_thread_id] if scoped_thread_id is not None else list(self._inflight_threads)
         cancelled: list[dict[str, Any]] = []
         thread_status_fn = getattr(self.runtime, "thread_status", None)
         cancel_task_fn = getattr(self.runtime, "cancel_task", None)
@@ -840,13 +876,21 @@ class InProcessV1Delegate(_NativeDelegate):
         for ctx in self.runtime._session(conversation).history():
             refs = ctx.verified_result_refs
             ref = refs[0] if len(refs) == 1 else {}
-            rows.append(dict(
-                turn_index=ctx.turn_index, raw_question=ctx.raw_question,
-                resolved_question=ctx.resolved_question, capability=ctx.action,
-                explicit=ctx.explicit_filters, inherited=ctx.inherited_filters,
-                clarify_pending=ctx.clarify_pending, pending_clarification=ctx.pending_clarification,
-                task_id=ref.get("child_task_id"), state=ref.get("state"), verified_result_refs=refs,
-            ))
+            rows.append(
+                dict(
+                    turn_index=ctx.turn_index,
+                    raw_question=ctx.raw_question,
+                    resolved_question=ctx.resolved_question,
+                    capability=ctx.action,
+                    explicit=ctx.explicit_filters,
+                    inherited=ctx.inherited_filters,
+                    clarify_pending=ctx.clarify_pending,
+                    pending_clarification=ctx.pending_clarification,
+                    task_id=ref.get("child_task_id"),
+                    state=ref.get("state"),
+                    verified_result_refs=refs,
+                )
+            )
         return {"conversation_id": conversation, "turns": rows}
 
     def _run_in_process(
@@ -910,8 +954,11 @@ class InProcessV1Delegate(_NativeDelegate):
         try:
             out = call_if_active(
                 self.runtime.ask,
-                query, thread_id=scoped_thread_id, capability=decision.effective_capability,
-                mode=decision.effective_mode, deadline_seconds=int(max(5.0, min(180.0, timeout_s))),
+                query,
+                thread_id=scoped_thread_id,
+                capability=decision.effective_capability,
+                mode=decision.effective_mode,
+                deadline_seconds=int(max(5.0, min(180.0, timeout_s))),
             )
             # Both outer channels call ask directly. Its real receipt is a turn,
             # never an asynchronous UI submission.

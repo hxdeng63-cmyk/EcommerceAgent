@@ -169,7 +169,11 @@ def create_v2_shadow_app(
     eff_doris = doris_adapter or RealDorisWarehouseAdapter()
     eff_ragflow = ragflow_adapter or RealRagflowKnowledgeAdapter()
     eff_nlu = nlu_llm if nlu_llm is not None else BoundedNluLlmClient(model=model_name, enabled=enable_nlu_llm)
-    eff_v1 = v1_backend if v1_backend is not None else HttpLoopbackV1Delegate(base_url=v1_base_url, qualitative_capability=False)
+    eff_v1 = (
+        v1_backend
+        if v1_backend is not None
+        else HttpLoopbackV1Delegate(base_url=v1_base_url, qualitative_capability=False)
+    )
     doris_probe: dict[str, Any] = {"ok": False, "current_user": None, "error_code": "NOT_PROBED"}
     if probe_dependencies:
         probe_fn = getattr(eff_doris, "probe_readonly_identity", None)
