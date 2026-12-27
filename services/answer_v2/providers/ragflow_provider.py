@@ -18,11 +18,30 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable
+from copy import copy
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import Any, Protocol
 
 from services.answer_v2.execution import call_if_active
 from services.answer_v2.models import EvidenceItem
+
+
+class _Retrieval:
+    """Gate both the signed reader's retrieval and the SDK's retrieval POST."""
+
+    def __init__(self, reader: Any) -> None:
+        self._reader = reader
+
+    def retrieve(self, **kwargs: Any) -> Any:
+        client = call_if_active(self._reader._rf)
+        # The bounded SDK performs one POST, with no GET retry. Do not
+        # replace methods on the shared client or on the SDK class.
+        if hasattr(client, "post"):
+            local = copy(client)
+            local.post = partial(call_if_active, client.post)
+            client = local
+        return call_if_active(client.retrieve, **kwargs)
 
 
 def _utc_iso_now() -> str:
@@ -98,7 +117,13 @@ class RealRagflowKnowledgeAdapter:
                 error_detail="知识库检索问句为空。",
             )
         try:
-            reader = self._get_reader()
+            from services.commerce_knowledge_v2 import CommerceKnowledgeV2
+
+            reader = call_if_active(self._get_reader)
+            if isinstance(reader, CommerceKnowledgeV2):
+                local = copy(reader)
+                local.rf = _Retrieval(reader)
+                reader = local
             kb_res = call_if_active(
                 reader.query,
                 knowledge_type,

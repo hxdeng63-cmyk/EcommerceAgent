@@ -518,7 +518,7 @@ class _NativeDelegate:
             return False
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "report.json"
-            path.write_bytes(self._report(client, binding))
+            path.write_bytes(call_if_active(self._report, client, binding))
             for row in rows:
                 ref = FactRef(
                     metric_id=row["metric_id"], value=row["value"], unit=row["unit"],
@@ -546,7 +546,7 @@ class _NativeDelegate:
                 return _invalid(endpoint)
             return result
         try:
-            history = self._history(client, result.v1_conversation_id)
+            history = call_if_active(self._history, client, result.v1_conversation_id)
             binding = _prove_turn(data, result, payload, history, poll)
             if not binding or not self._verified_delivery(client, binding, result, poll):
                 return _invalid(endpoint)
@@ -600,7 +600,8 @@ class HttpLoopbackV1Delegate(_NativeDelegate):
         super().__init__()
 
     def _report(self, client, binding):
-        response = client.get(
+        response = call_if_active(
+            client.get,
             f"{self.base_url}/api/unified/conversations/{binding.conversation}"
             f"/tasks/{binding.task}/artifacts/report.json"
         )
@@ -608,7 +609,7 @@ class HttpLoopbackV1Delegate(_NativeDelegate):
         return response.content
 
     def _history(self, client, conversation):
-        response = client.get(f"{self.base_url}/api/unified/conversations/{conversation}/history")
+        response = call_if_active(client.get, f"{self.base_url}/api/unified/conversations/{conversation}/history")
         return response.json() if response.status_code == 200 else {}
 
     @_serialized
@@ -632,7 +633,7 @@ class HttpLoopbackV1Delegate(_NativeDelegate):
         }
         try:
             with httpx.Client(trust_env=False, timeout=httpx.Timeout(eff_timeout + 10.0, connect=5.0)) as client:
-                resp = client.post(url, json=payload)
+                resp = call_if_active(client.post, url, json=payload)
                 if resp.status_code == 200:
                     return self._validated(client, resp.json(), payload)
             return V1DelegateResult(
@@ -674,7 +675,7 @@ class HttpLoopbackV1Delegate(_NativeDelegate):
         }
         try:
             with httpx.Client(trust_env=False, timeout=httpx.Timeout(30.0, connect=5.0)) as client:
-                sub_resp = client.post(submit_url, json=payload)
+                sub_resp = call_if_active(client.post, submit_url, json=payload)
                 if sub_resp.status_code != 200:
                     return V1DelegateResult(
                         ok=False,
@@ -708,7 +709,7 @@ class HttpLoopbackV1Delegate(_NativeDelegate):
                 sleep_s = 0.1
                 last_view: dict[str, Any] = {}
                 while time.monotonic() < deadline:
-                    poll_resp = client.get(f"{self.base_url}/api/unified/ui/submission/{sub_ref}")
+                    poll_resp = call_if_active(client.get, f"{self.base_url}/api/unified/ui/submission/{sub_ref}")
                     if poll_resp.status_code != 200:
                         return V1DelegateResult(
                             ok=False,
@@ -970,7 +971,8 @@ class OfflineV1Delegate:
         timeout_s: float = 10.0,
         capability: str = "auto",
     ) -> V1DelegateResult:
-        v1_out = self.baseline_runtime.ask(
+        v1_out = call_if_active(
+            self.baseline_runtime.ask,
             query,
             thread_id=scoped_thread_id,
             capability=capability,
@@ -998,7 +1000,8 @@ class OfflineV1Delegate:
         timeout_s: float = 10.0,
         capability: str = "auto",
     ) -> V1DelegateResult:
-        v1_out = self.baseline_runtime.ask(
+        v1_out = call_if_active(
+            self.baseline_runtime.ask,
             query,
             thread_id=scoped_thread_id,
             capability=capability,

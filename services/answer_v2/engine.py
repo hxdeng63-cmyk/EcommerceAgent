@@ -61,7 +61,7 @@ from services.answer_v2.providers.v1_delegate import (
     sanitize_public_query,
 )
 from services.answer_v2.real_parser import RealParsedTurn, allowed_after_m11, parse_real_turn
-from services.answer_v2.session_store import SessionContext, SessionContextStore
+from services.answer_v2.session_store import SessionContext, SessionContextStore, SyncRequest
 from services.answer_v2.synthetic_data import (
     CategoryCalc,
     SyntheticKnowledgeBase,
@@ -315,7 +315,10 @@ class AnswerV2Engine:
         abort_fn = current_abort.get()
         if callable(abort_fn) and abort_fn():
             return
-        self.sessions.save(session, should_abort=abort_fn)
+        if isinstance(abort_fn, SyncRequest):
+            abort_fn.pending = session
+        else:
+            self.sessions.save(session, should_abort=abort_fn)
 
     # ==========================================================================
     # Unified entry point

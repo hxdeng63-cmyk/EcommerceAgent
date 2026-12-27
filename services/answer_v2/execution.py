@@ -68,7 +68,12 @@ def call_if_active(fn: Callable[..., _T], /, *args: Any, **kwargs: Any) -> _T:
     return fn(*args, **kwargs)
 
 
-def guard_commit(conn: sqlite3.Connection, should_abort: Callable[[], bool] | None) -> None:
+def guard_commit(
+    conn: sqlite3.Connection,
+    should_abort: Callable[[], bool] | None,
+    *,
+    on_committed: Callable[[], None] | None = None,
+) -> None:
     """Guard COMMIT only. The caller uninstalls this before rollback.
 
     CPython sqlite3 truth-tests the returned object in native code. Return
@@ -77,8 +82,12 @@ def guard_commit(conn: sqlite3.Connection, should_abort: Callable[[], bool] | No
     the last decision a native commit can no longer be reliably interrupted.
     """
     if isinstance(should_abort, Cancellation):
+        # COMMIT may run a final progress callback *after* the transaction
+        # has closed, before execute() returns to the caller. Publish there
+        # too, so a waiter cancelled during that return sees the same reply.
         conn.set_progress_handler(
-            lambda: conn.in_transaction and (should_abort() or should_abort.revoked), 1
+            lambda: (should_abort() or should_abort.revoked) if conn.in_transaction
+            else (on_committed and on_committed()), 1
         )
     elif should_abort is not None:
         conn.set_progress_handler(lambda: int(conn.in_transaction and should_abort()), 1)

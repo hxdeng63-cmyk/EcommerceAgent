@@ -1,7 +1,7 @@
 """Layer 1: Real Apache Doris Warehouse Adapter (Decision D3).
 
 Strictly reuses the signed V1 20-metric chain (zero modification to locked/MC-07C files):
-- `services.commerce_metric_entry.readonly_factory()` (commerce_dev514_ro only, zero .env fallback)
+- The signed entry's readonly profile, plan pin and factory (no .env fallback)
 - `services.commerce_metric_bridge.execute_metric_plan()` / `binding_snapshot()` / `require_binding_same()`
 - `services.commerce_metric_expansion.query20` & `registry20`
 
@@ -29,10 +29,12 @@ import datetime as _dt
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
+from importlib import import_module
 from typing import Any, Protocol
 
 from services.answer_v2.auth import Principal
-from services.answer_v2.execution import call_if_active
+from services.answer_v2.execution import call_if_active, current_abort
 from services.answer_v2.models import EvidenceItem
 from services.answer_v2.permissions import authorize_real_metric_access
 
@@ -45,6 +47,57 @@ OLIST_MAX_REVIEW_DATE = _dt.date(2018, 11, 1)
 OPS_M11_STRIPPED_COLUMNS: frozenset[str] = frozenset(
     {"month_total", "share", "denominator", "value", "numerator", "result_index"}
 )
+
+
+def _connect_driver(**kwargs: Any) -> Any:
+    # The signed factory revalidates the profile before each connection.
+    # This second gate is *after* validation, just before driver dispatch.
+    import mysql.connector
+
+    conn = call_if_active(mysql.connector.connect, **kwargs)
+    # Cursor.execute still has to encode/bind the statement before cmd_query.
+    # This is a private, freshly connected instance, never a pooled connection.
+    if current_abort.get() is not None:
+        conn.cmd_query = partial(call_if_active, conn.cmd_query)
+    return conn
+
+
+class _GuardedDB:
+    """Request-bound DB-API connection/cursor. Cleanup remains unconditional."""
+
+    def __init__(self, resource: Any, dispatch: Callable[..., Any]) -> None:
+        self._resource = resource
+        self._dispatch = dispatch
+
+    def cursor(self, *args: Any, **kwargs: Any) -> _GuardedDB:
+        cursor = self._dispatch(self._resource.cursor, *args, **kwargs)
+        return _GuardedDB(cursor, self._dispatch)
+
+    def __getattr__(self, name: str) -> Any:
+        value = getattr(self._resource, name)
+        if callable(value) and name != "close":
+            return partial(self._dispatch, value)
+        return value
+
+
+def _request_factory(factory: Callable[[], Any]) -> Callable[[], Any]:
+    # Bind the request even if an injected plan passes the factory to another
+    # thread. Never cache a request's revocation state on the shared adapter.
+    abort = current_abort.get()
+    if abort is None:
+        return factory
+
+    def dispatch(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        token = current_abort.set(abort)
+        try:
+            return call_if_active(fn, *args, **kwargs)
+        finally:
+            current_abort.reset(token)
+
+    def connect() -> _GuardedDB:
+        return _GuardedDB(dispatch(factory), dispatch)
+
+    return connect
 
 
 def _utc_iso_now() -> str:
@@ -136,9 +189,14 @@ class RealDorisWarehouseAdapter:
         if self._connection_factory is not None:
             return self._connection_factory
         if self._cached_ro_factory is None:
-            from services.commerce_metric_entry import readonly_factory
+            from services import commerce_metric_entry as entry
 
-            self._cached_ro_factory = readonly_factory()
+            # Load the same module as entry.readonly_factory after the entry
+            # has initialized the services search path.
+            readonly = import_module("commerce_runtime_readonly")
+            self._cached_ro_factory = readonly.make_connection_factory(
+                repo=entry.REPO, expected_plan_sha256=entry.PLAN_SHA256, connect=_connect_driver
+            )
         return self._cached_ro_factory
 
     def probe_readonly_identity(self) -> dict[str, Any]:
@@ -176,6 +234,7 @@ class RealDorisWarehouseAdapter:
                 pass
 
     def _run_bridge_plan(self, plan: dict[str, Any], factory: Callable[[], Any]) -> dict[str, Any]:
+        factory = _request_factory(factory)
         if self._execute_plan_fn is not None:
             return call_if_active(self._execute_plan_fn, plan, connection_factory=factory)
         from services.commerce_metric_bridge import execute_metric_plan

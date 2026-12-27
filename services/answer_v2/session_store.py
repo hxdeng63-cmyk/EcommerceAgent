@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from services.answer_v2.execution import guard_commit
+from services.answer_v2.execution import Cancellation, guard_commit
 
 
 @dataclass
@@ -41,6 +41,16 @@ class SessionContext:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+class SyncRequest(Cancellation):
+    """Stage a session until the adapter has validated the complete reply."""
+
+    pending: SessionContext | None = None
+    committed = False
+
+    def publish(self) -> None:
+        self.committed = True
 
 
 class SessionContextStore:
@@ -218,9 +228,12 @@ class SessionContextStore:
                         now,
                     ),
                 )
-                guard_commit(conn, should_abort)
+                publish = should_abort.publish if isinstance(should_abort, SyncRequest) else None
+                guard_commit(conn, should_abort, on_committed=publish)
                 try:
                     conn.execute("COMMIT")
+                    if publish is not None:
+                        publish()
                 finally:
                     conn.set_progress_handler(None, 0)
                 in_tx = False
