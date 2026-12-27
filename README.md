@@ -4,9 +4,11 @@ CommerceAgent 是面向电商运营、管理层和分析师的本地问答工作
 
 已配置的开发机从 [统一入口](http://127.0.0.1:8774/unified) 进入 **Answer V2**。首次检出请先完成下方离线检查。仓库提供代码、注册表和构建好的页面，真实数仓、知识索引和本机会话需要另行准备。
 
+**打开页面和切换角色都会自动提交问题。** 这些请求可能查询真实数据、写入会话和审计记录，并产生服务调用费用。只想检查状态时，请直接请求 `GET /healthz`，无需打开工作台。
+
 ## 从两个问题开始
 
-浏览器打开页面时会以分析师身份自动提交示例，切换角色会重置当前界面。只想检查服务时，请用下方的 HTTP 命令，避免产生业务请求。
+初次打开默认以分析师身份查询两个品类的 M11 销售额。切换角色会清空当前界面、开启新会话并发出该角色的默认问题。运营也会查询两个品类的 M11，管理层会查询全站 M01。下列手动提问会另外发起请求。
 
 1. **核对品类销售额。** 切到「运营」，点「housewares M11」，或输入「查询 2018年7月 M11 housewares 品类销售额。」展开分析工作台，核对数据表的月份、品类、金额和证据。默认运营范围含 `housewares` 和 `bed_bath_table`，只返回授权品类金额，不展示全站分母和占比。
 2. **区分定义和实值。** 切到「管理层」，输入「请给我 M11 的定义。」检查知识库依据。再点「品类权限边界」，查看同一指标的品类实值为何被拒绝。管理层可以查全站 M01 销售额和 M02 订单数。
@@ -16,6 +18,8 @@ CommerceAgent 是面向电商运营、管理层和分析师的本地问答工作
 ## 安装与离线检查
 
 以下命令用于 Windows PowerShell、CPython 3.12 和独立检出。已有项目先确认当前分支包含 [8774 启动配置](config/unified_startup.json)。私有仓库需有读取权限。不要在正在提供服务的目录切换分支或跑测试。
+
+建议选择较短且不含空格的检出路径，并确认 Git 支持长路径。深层文件可能超出 Windows 路径限制，启动脚本传递的路径含空格时也可能被拆成多个参数。
 
 ```powershell
 git clone --branch hxdeng63-cmyk/commerce-v2-startup-readme https://github.com/hxdeng63-cmyk/EcommerceAgent.git
@@ -44,9 +48,11 @@ $python = (Resolve-Path .\.venv\Scripts\python.exe).Path
 
 在**已准备好运行数据**的仓库根目录执行。已有实例时直接跳到验证。启动器固定监听 `127.0.0.1:8774`，单进程、单 worker。每次从新终端启动，都要先选择本机策略。启动时的血统校验早于模型模块读取 `.env`。
 
+**不要给 `start_unified.ps1` 传 `-Port` 来启动隔离实例。** 脚本没有这个参数，会忽略 `-Port 8776`，仍尝试启动 8774。直接运行 Python 入口时，`--port 8776` 会因绑定不符而被拒绝。请遵守本机 PowerShell 执行策略。
+
 ```powershell
 $env:COMMERCE_DEFAULT_BUNDLE_POLICY = (Resolve-Path .\output\unified\_runtime\default_bundle_policy_v1.runtime.json -ErrorAction Stop).Path
-powershell -NoProfile -ExecutionPolicy Bypass -File .\ops\unified\start_unified.ps1 -Model glm-5.4
+powershell -NoProfile -File .\ops\unified\start_unified.ps1 -Model glm-5.4
 ```
 
 ```powershell
@@ -72,16 +78,18 @@ Invoke-RestMethod "$base/api/v2/runtime/info" -Headers @{'X-Demo-Role'='ops'}
 
 直接运行 `api/unified_ui_app.py` 或创建应用时不会读取这份启动配置，未设开关仍为 V1。其他端口、影子服务和旧入口不受影响。
 
-**先安全停服，再启动。** 暂停新请求，核对进程身份、V1 活动数和 V2 异步结果均已完成。`/healthz` 只统计 V1 业务。通过服务专属控制台向 Uvicorn 发送一次 Ctrl+Break，等待进程退出、V2 关闭审计确认 `clean_drain=true` 和端口释放。无法确认控制台归属或排空时保留实例。历史 `stop_unified.ps1` 内部使用强制终止，不能用它保证 V2 优雅排空。
+**先安全停服，再启动。** 暂停新请求，核对进程身份，确认 V1 活动数归零、V2 同步和异步任务均已完成。`/healthz` 只统计 V1 业务。通过服务专属控制台向 Uvicorn 发送一次 Ctrl+Break，等待进程退出和端口释放。若启用了 V2，还需核对关闭审计 `clean_drain=true`。无法确认控制台归属或排空时保留实例。
+
+**不要沿用旧手册的 `stop_unified.ps1` 停止 V2。** 即使调用时不加 `-Force`，该脚本通过前置检查后仍执行 `Stop-Process -Force`。健康检查不可读或 V2 仍在处理请求时，也可能强制终止服务。
 
 以下命令在已设置上述策略的终端中，**每次只选一条**。`cmd /c` 将覆盖值限制在本次启动中。
 
 ```powershell
 # 临时回退 V1
-cmd /d /c "set COMMERCE_ENABLE_V2=0&& powershell -NoProfile -ExecutionPolicy Bypass -File .\ops\unified\start_unified.ps1 -Model glm-5.4"
+cmd /d /c "set COMMERCE_ENABLE_V2=0&& powershell -NoProfile -File .\ops\unified\start_unified.ps1 -Model glm-5.4"
 
 # 下次按项目默认值启动（当前终端没有显式开关）
-powershell -NoProfile -ExecutionPolicy Bypass -File .\ops\unified\start_unified.ps1 -Model glm-5.4
+powershell -NoProfile -File .\ops\unified\start_unified.ps1 -Model glm-5.4
 ```
 
 回退后 `/unified` 落到 `/static/unified/index.html`，`/v2`、`/static/v2/index.html` 和 `/api/v2/*` 返回 404。保留 V2 状态目录。使用 V2 时也可直接查看 [V1 页面](http://127.0.0.1:8774/static/unified/index.html)。

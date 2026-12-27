@@ -41,7 +41,7 @@ if ($binding.startup_form -ne "single_process_single_worker") { Fail "unexpected
 if (Test-Path $PidFile) {
     $oldPid = (Get-Content $PidFile -Raw).Trim()
     if ($oldPid -and (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) {
-        Fail "unified 8774 already running pid=$oldPid（先 stop_unified.ps1）"
+        Fail "unified 8774 pid=$oldPid exists（先核对进程归属与 V1/V2 在途任务，按 README 安全排空，勿强制终止）"
     }
 }
 $listener = Get-NetTCPConnection -LocalPort 8774 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -59,7 +59,8 @@ if ($null -ne $flag) {
     # Accept exactly one JSON boolean. Reject duplicate keys, arrays and strings,
     # including values that ConvertFrom-Json or PowerShell would coerce to true.
     [string]$configText = Get-Content -LiteralPath $StartupConfigPath -Raw -Encoding UTF8
-    if ($configText -cnotmatch '^\s*\{\s*"enable_v2"\s*:\s*(true|false)\s*\}\s*$') {
+    # JSON allows only space, tab, CR and LF between tokens. Match the raw text.
+    if ($configText -cnotmatch '\A[ \t\r\n]*\{[ \t\r\n]*"enable_v2"[ \t\r\n]*:[ \t\r\n]*(true|false)[ \t\r\n]*\}[ \t\r\n]*\z') {
         Fail "Invalid unified_startup.json (expected enable_v2 boolean)"
     }
     $startupDefault = if ($Matches[1] -eq "true") { "1" } else { "0" }
