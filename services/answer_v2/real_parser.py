@@ -311,7 +311,7 @@ class RealParsedTurn:
 
 def allowed_after_m11(raw: str) -> bool:
     """Manager must ask a pure definition or establish a new, independent scope."""
-    if is_m11_concept(raw, contextual=True):
+    if is_m11_concept(raw, contextual=True, manager=True):
         return True
     codes, negated, consumed = _metric_mentions(raw)
     if has_metric_reference(raw) or negated or len(codes) != 1 or codes[0] == "M11":
@@ -331,7 +331,7 @@ def parse_real_turn(
 ) -> RealParsedTurn:
     """Parse real-mode query with L1/L2 deterministic rules + bounded glm-5.4 NLU fallback."""
     raw = str(query or "").strip()
-    if is_m11_concept(raw, contextual=session.metric == "M11"):
+    if is_m11_concept(raw, contextual=session.metric == "M11", manager=principal.role == "manager"):
         return RealParsedTurn(
             raw_query=raw,
             intent="knowledge_concept",

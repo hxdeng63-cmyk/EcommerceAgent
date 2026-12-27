@@ -742,9 +742,30 @@ def has_metric_reference(query: str) -> bool:
     return bool(_REAL_ANAPHORA_RE.search(query))
 
 
-def is_m11_concept(query: str, *, contextual: bool = False) -> bool:
+# Normalize only closed grammatical forms, never free text between
+# a definition and a second clause. Components must ask for meaning.
+_COMPONENTS = re.compile(
+    r"分[子母](?:\s*(?:和|与|、|及)?\s*分[子母])?\s*(?:各自|分别|各)?\s*"
+    r"(?:代表什么|表示什么|指的?是什么|指什么|是什么|是指什么|的含义)"
+)
+_DEFINITION_STYLE = re.compile(
+    r"能不能|可不可以|能否|是否可以|可以|能|请你|帮忙|帮我|"
+    r"(?:用|以)一句话|用通俗(?:易懂)?的?(?:话|语言)|简要|简单|简短|详细|具体|清楚|"
+    r"(?:刚才|上面|前面|之前)(?:说|提到|讲)的|"
+    r"说一下|说说|讲解一下|讲解|讲一讲|解释下|说明下|写出|写一下"
+)
+
+
+def _definition_wording(raw: str) -> str:
+    raw = _COMPONENTS.sub("公式", raw)
+    raw = re.sub(r"公式\s*(?:是怎样的|是什么样的|怎么写|如何写|怎样写)", "公式", raw)
+    raw = re.sub(r"是?(?:怎样|如何|怎么)(?:计算|算)(?:出来)?的?", "如何计算", raw)
+    return _DEFINITION_STYLE.sub(" ", raw)
+
+
+def is_m11_concept(query: str, *, contextual: bool = False, manager: bool = False) -> bool:
     """Require a complete definition, never just a definition-shaped prefix."""
-    raw = query.strip()
+    raw = _definition_wording(query.strip()) if manager else query.strip()
     if not _REAL_CONCEPT_TARGET_RE.search(raw):
         return False
     subject = _M11_TARGET.search(raw)
@@ -848,7 +869,8 @@ def authorize_real_query(principal: Principal, query: str) -> PermissionDecision
     raw = str(query or "").strip()
     role = principal.role
     cats_tuple = tuple(sorted(principal.allowed_categories))
-    pure_concept = is_pure_real_concept_query(raw)
+    manager_definition = role == "manager" and is_m11_concept(raw, manager=True)
+    pure_concept = manager_definition or is_pure_real_concept_query(raw)
     explicit_codes = extract_explicit_metric_codes(raw)
     mentioned_cats = extract_real_categories_from_query(raw)
     if unresolved_category_scope(raw) and not pure_concept:
@@ -990,7 +1012,8 @@ def authorize_real_query(principal: Principal, query: str) -> PermissionDecision
             not pure_concept
             or bool(mentioned_cats)
             or len(explicit_codes) > 1
-            or bool(re.search(r"明细|拆解|对比|下钻|哪(?:个|些)品类|拆到品类|分别", raw, re.I))
+            or bool(re.search(r"明细|拆解|对比|下钻|哪(?:个|些)品类|拆到品类", raw, re.I))
+            or ("分别" in raw and not manager_definition)
         ):
             if (
                 "M11" in explicit_codes or _M11_TARGET.search(raw)

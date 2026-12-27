@@ -31,7 +31,7 @@ import anyio
 
 from services.answer_v2.auth import AuthProvider, Principal, build_auth_provider
 from services.answer_v2.engine import AnswerV2Engine
-from services.answer_v2.execution import call_if_active, guard_commit
+from services.answer_v2.execution import Cancellation, RequestAborted, call_if_active, guard_commit
 from services.answer_v2.models import VALID_SCENARIOS, make_denied_response, make_error_response
 from services.answer_v2.permissions import enforce_output_boundary, enforce_real_output_boundary
 
@@ -82,21 +82,36 @@ class V2AuditLog:
         deadline: float | None = None,
     ) -> bool:
         entry = {"ts_utc": _now_utc(), **rec}
-        timeout = -1.0 if deadline is None else max(0.0, deadline - time.monotonic())
-        if not self._lock.acquire(timeout=timeout):
-            return False
+        # A cancelled worker must leave a contended audit lock even when its
+        # requester has already disconnected. Shutdown uses its own deadline.
+        while True:
+            timeout = 0.05 if deadline is None else max(0.0, deadline - time.monotonic())
+            if self._lock.acquire(timeout=timeout):
+                break
+            if deadline is not None or (should_abort and should_abort()):
+                return False
         try:
             if should_abort and should_abort():
                 return False
             if self._jsonl_path is not None:
                 try:
-                    line = json.dumps(entry, ensure_ascii=False) + "\n"
-                    with self._jsonl_path.open("a", encoding="utf-8") as fh:
-                        if should_abort and should_abort():
+                    line = (json.dumps(entry, ensure_ascii=False) + "\n").encode("utf-8")
+                    with self._jsonl_path.open("ab", buffering=0) as fh:
+                        if isinstance(should_abort, Cancellation):
+                            written = should_abort.invoke(fh.write, line)
+                        else:
+                            if should_abort and should_abort():
+                                return False
+                            written = fh.write(line)
+                        if written != len(line):
                             return False
-                        fh.write(line)
-                except OSError:
-                    self._entries.append(entry)
+                except (OSError, RequestAborted):
+                    return False
+            elif isinstance(should_abort, Cancellation):
+                try:
+                    should_abort.invoke(self._entries.append, entry)
+                    return True
+                except RequestAborted:
                     return False
             self._entries.append(entry)
             return True
@@ -104,6 +119,7 @@ class V2AuditLog:
             self._lock.release()
 
     def finish_shutdown(self, stats: dict[str, Any], deadline: float) -> None:
+        stats["shutdown_audit_written"] = True
         if not self.append({"event": "v2_shutdown", **stats}, deadline=deadline):
             stats.update(clean_drain=False, shutdown_audit_written=False)
 
@@ -141,9 +157,31 @@ class _RequestWaiters:
 
     def __init__(self, closing: threading.Event) -> None:
         self.closing = closing
+        self.stop = Cancellation(closing.is_set)
+        self._requests: dict[Cancellation, threading.Event] = {}
+        self._workers: set[Cancellation] = set()
+        self._auxiliary: set[threading.Event] = set()
         self._scopes: dict[anyio.CancelScope, asyncio.AbstractEventLoop] = {}
 
-    async def run(self, work: Callable[[], Any]) -> Any:
+    async def run(self, work: Callable[[], Any], cancel: Cancellation | None = None) -> Any:
+        # A submitter only owns create/dispatch. Permitted workers use the
+        # adapter stop signal independently of client disconnects.
+        def tracked():
+            done = threading.Event()
+            if cancel is None:
+                self._auxiliary.add(done)
+            else:
+                self._requests[cancel] = done
+            try:
+                if not self.closing.is_set():
+                    return work()
+            finally:
+                done.set()
+                if cancel is None:
+                    self._auxiliary.discard(done)
+                else:
+                    self._requests.pop(cancel)
+
         with anyio.CancelScope() as scope:
             # Publish before checking closure. Either the close snapshot sees
             # this scope, or this check rejects work without starting a thread.
@@ -151,13 +189,29 @@ class _RequestWaiters:
             try:
                 if self.closing.is_set():
                     return None
-                return await anyio.to_thread.run_sync(work, abandon_on_cancel=True)
+                return await anyio.to_thread.run_sync(tracked, abandon_on_cancel=True)
             finally:
                 self._scopes.pop(scope, None)
         return None
 
+    def drain(self, deadline: float) -> tuple[int, int]:
+        # Include workers stalled on their way into or out of the adapter's
+        # registration tables. Do not count a released ASGI waiter as a drain.
+        for done in (*self._requests.copy().values(), *self._auxiliary.copy()):
+            done.wait(timeout=max(0.0, deadline - time.monotonic()))
+        return len(self._requests), len(self._auxiliary)
+
+    def track_worker(self, request: Cancellation) -> None:
+        self._workers.add(request)
+
+    def forget_worker(self, request: Cancellation) -> None:
+        self._workers.discard(request)
+
     def close(self) -> None:
         self.closing.set()
+        self.stop.cancel()
+        for request in (*self._requests.copy(), *self._workers.copy()):
+            request.cancel()
         entries = self._scopes.copy().items()
         for scope, loop in entries:
             try:
@@ -166,7 +220,15 @@ class _RequestWaiters:
                 pass
 
 
-class SyncUnifiedV2Adapter:
+class _AuditedAdapter:
+    _waiters: _RequestWaiters
+    audit_log: V2AuditLog
+
+    async def audit_denial(self, rec: dict[str, Any]) -> None:
+        await self._waiters.run(lambda: self.audit_log.append(rec, should_abort=self._waiters.stop))
+
+
+class SyncUnifiedV2Adapter(_AuditedAdapter):
     """Outer synchronous adapter: POST /api/v2/ask -> mapped to /api/unified/ask."""
 
     MAPPED_ENDPOINT = "/api/unified/ask"
@@ -211,6 +273,8 @@ class SyncUnifiedV2Adapter:
                 drained += 1
             else:
                 still_running += 1
+        requests, auxiliary = self._waiters.drain(deadline)
+        still_running = max(requests, still_running) + auxiliary
         return {
             "sync_drained": drained,
             "sync_still_running": still_running,
@@ -272,7 +336,7 @@ class SyncUnifiedV2Adapter:
                 scope="角色=未认证 | 同步入口身份预检拦截（0 下游调用）",
                 advice=["请提供合法身份凭据（X-Demo-Role 或 Bearer Token）后重试。"],
             )
-            self.audit_log.append(
+            await self.audit_denial(
                 {
                     "entry_channel": "sync",
                     "v2_endpoint": "/api/v2/ask",
@@ -281,7 +345,6 @@ class SyncUnifiedV2Adapter:
                     "terminal_status": "denied",
                     "permission_checked_first": True,
                 },
-                should_abort=self._closing.is_set,
             )
             return 403, resp
 
@@ -324,14 +387,13 @@ class SyncUnifiedV2Adapter:
         cancel_event = threading.Event()
         done_event = threading.Event()
 
-        def _is_aborted() -> bool:
-            return self._closing.is_set() or cancel_event.is_set()
+        abort = Cancellation(lambda: self._closing.is_set() or cancel_event.is_set())
 
         def _run_sync_task() -> tuple[int, dict[str, Any], dict[str, Any]]:
             registered = False
             try:
                 with self._inflight_lock:
-                    if _is_aborted():
+                    if abort():
                         return 503, make_error_response("同步请求已取消或服务正在关闭。"), {"aborted": True}
                     self._inflight[req_id] = (cancel_event, done_event, scoped_tid)
                     registered = True
@@ -345,9 +407,9 @@ class SyncUnifiedV2Adapter:
                     entry_label="sync:/api/v2/ask",
                     entry_channel="sync",
                     scoped_thread_id=scoped_tid,
-                    should_abort=_is_aborted,
+                    should_abort=abort,
                 )
-                if _is_aborted():
+                if abort():
                     return 503, make_error_response("同步请求已取消或服务正在关闭。"), {"aborted": True}
                 # Outer boundary verification with safe PermissionError handling (no uncaught 500!)
                 override_code, resp = _enforce_boundary_safe(
@@ -359,7 +421,7 @@ class SyncUnifiedV2Adapter:
                     http_status = override_code
                     meta["outer_boundary_blocked"] = True
 
-                if _is_aborted():
+                if abort():
                     return 503, make_error_response("同步请求已取消或服务正在关闭。"), {"aborted": True}
 
                 self.audit_log.append(
@@ -377,9 +439,9 @@ class SyncUnifiedV2Adapter:
                         "latency_ms": int((time.monotonic() - t0) * 1000),
                         **meta,
                     },
-                    should_abort=_is_aborted,
+                    should_abort=abort,
                 )
-                if _is_aborted():
+                if abort():
                     return 503, make_error_response("同步请求已取消或服务正在关闭。"), {"aborted": True}
                 return http_status, resp, meta
             finally:
@@ -390,11 +452,12 @@ class SyncUnifiedV2Adapter:
 
         t0 = time.monotonic()
         try:
-            result = await self._waiters.run(_run_sync_task)
+            result = await self._waiters.run(_run_sync_task, abort)
             if result is None:
                 return 503, make_error_response("同步请求已取消或服务正在关闭。")
             http_status, resp, _ = result
         except BaseException:
+            abort.cancel()
             cancel_event.set()
             cancel_fn = getattr(self.engine.v1_backend, "cancel_inflight", None)
             if callable(cancel_fn) and scoped_tid:
@@ -404,7 +467,7 @@ class SyncUnifiedV2Adapter:
                     pass
             raise
 
-        if _is_aborted():
+        if abort():
             return 503, make_error_response("同步请求已取消或服务正在关闭。")
 
         return http_status, resp
@@ -896,7 +959,7 @@ class _SubmissionHandle:
             self.permit_event.set()
 
 
-class AsyncUnifiedV2Adapter:
+class AsyncUnifiedV2Adapter(_AuditedAdapter):
     """Outer asynchronous adapter:
     POST /api/v2/ask/async + GET /api/v2/result/{submission_id}
       -> mapped to /api/unified/ask/async.
@@ -1020,6 +1083,7 @@ class AsyncUnifiedV2Adapter:
                 http_status=code,
                 result=payload,
                 busy_timeout_ms=150,
+                should_abort=self._waiters.stop,
             )
             refreshed = self.store.get(submission_id)
             if refreshed is not None and refreshed.get("state") == "done":
@@ -1102,12 +1166,15 @@ class AsyncUnifiedV2Adapter:
 
         inflight_submits_remaining = sum(not h.submit_done.is_set() for h in submit_handles.copy())
         workers = sum(t.is_alive() for t in self._pool_threads.copy())
-        still_running = max(workers, int(pool.is_alive())) + inflight_submits_remaining + int(backend.is_alive())
+        requests, auxiliary = self._waiters.drain(deadline)
+        inflight_submits_remaining = max(inflight_submits_remaining, requests)
+        still_running = max(workers, int(pool.is_alive())) + inflight_submits_remaining + int(backend.is_alive()) + auxiliary
         clean_drain = still_running == 0 and db_cleanup_ok and remaining_pending_db == 0
         stats: dict[str, Any] = {
             "cancelled_queued": sum(f.cancelled() for f in futures.copy()),
             "drained_running": sum(f.done() and not f.cancelled() for f in futures.copy()),
             "pool_threads_remaining": workers,
+            "auxiliary_remaining": auxiliary,
             "still_running": still_running,
             "inflight_submits_remaining": inflight_submits_remaining,
             "marked_interrupted_db": marked_interrupted_db,
@@ -1158,7 +1225,7 @@ class AsyncUnifiedV2Adapter:
                 scope="角色=未认证 | 异步入口权限预检拦截（未创建任务）",
                 advice=["请提供合法身份凭据（X-Demo-Role 或 Bearer Token）后重试。"],
             )
-            self.audit_log.append(
+            await self.audit_denial(
                 {
                     "entry_channel": "async",
                     "v2_endpoint": "/api/v2/ask/async",
@@ -1167,7 +1234,6 @@ class AsyncUnifiedV2Adapter:
                     "terminal_status": "denied",
                     "permission_checked_first": True,
                 },
-                should_abort=self._closing.is_set,
             )
             return 403, resp
 
@@ -1206,8 +1272,7 @@ class AsyncUnifiedV2Adapter:
 
         handle = _SubmissionHandle(submission_id, scoped_tid)
 
-        def _is_aborted() -> bool:
-            return handle.is_aborted(self._closing)
+        abort = Cancellation(lambda: handle.is_aborted(self._closing))
 
         def _compensate_off_loop(msg: str) -> None:
             if self._closing.is_set():
@@ -1219,6 +1284,7 @@ class AsyncUnifiedV2Adapter:
                     http_status=503,
                     result=err_payload,
                     busy_timeout_ms=150,
+                    should_abort=self._waiters.stop,
                 )
                 with self._orphaned_lock:
                     self._orphaned_terminals.pop(submission_id, None)
@@ -1229,7 +1295,7 @@ class AsyncUnifiedV2Adapter:
             with self._inflight_submits_lock:
                 self._inflight_submits[submission_id] = handle
             try:
-                if _is_aborted():
+                if abort():
                     handle.abort()
                     return False
                 try:
@@ -1243,11 +1309,11 @@ class AsyncUnifiedV2Adapter:
                         scenario=scenario,
                         query=clean_q,
                         mapped_unified_endpoint=self.MAPPED_ENDPOINT,
-                        should_abort=_is_aborted,
+                        should_abort=abort,
                     )
                     handle.row_inserted.set()
                 except Exception as exc:
-                    was_aborted = _is_aborted()
+                    was_aborted = abort()
                     handle.abort()
                     # Only compensate when store.create might have committed before raising.
                     if str(exc) not in (
@@ -1307,11 +1373,12 @@ class AsyncUnifiedV2Adapter:
                     handle.submit_done.set()
 
         try:
-            ok = await self._waiters.run(_create_and_dispatch)
+            ok = await self._waiters.run(_create_and_dispatch, abort)
         except BaseException:
             # NEVER execute blocking SQLite I/O on the asyncio event loop!
             # Flip in-memory state atomically; _create_and_dispatch's worker thread (and/or
             # off-loop get_result reconciliation / shutdown sweep) handles SQLite compensation.
+            abort.cancel()
             if handle.abort_if_unpermitted() and handle.row_inserted.is_set():
                 self._record_orphaned_terminal(
                     submission_id,
@@ -1342,8 +1409,9 @@ class AsyncUnifiedV2Adapter:
             else (handle_or_cancel if isinstance(handle_or_cancel, threading.Event) else None)
         )
 
-        def _is_aborted() -> bool:
-            return self._closing.is_set() or (cancel_event is not None and cancel_event.is_set())
+        abort = Cancellation(
+            lambda: self._closing.is_set() or (cancel_event is not None and cancel_event.is_set())
+        )
 
         def _offline_async_delegate(r: str, scen: str, tid: str, q: str) -> dict[str, Any]:
             st = _scoped_unified_thread_id(principal.subject_id, r, tid, scenario=scen)
@@ -1380,28 +1448,30 @@ class AsyncUnifiedV2Adapter:
                     http_status=503,
                     result=err_payload,
                     busy_timeout_ms=100,
+                    should_abort=self._waiters.stop,
                 )
             except Exception:  # noqa: BLE001 — bounded shutdown sweep or runtime reconciliation will finish
                 self._record_orphaned_terminal(submission_id, http_status=503, result=err_payload)
 
         lock = self._session_lock(scoped_tid)
         t0 = time.monotonic()
+        self._waiters.track_worker(abort)
         try:
             # STRICT REGISTER-BEFORE-EXECUTE GATE:
             # Worker NEVER calls engine.execute / Doris / RAGFlow / V1 until registration grants permit!
             if handle is not None and not handle.wait_for_permit(self._closing):
                 return
-            if _is_aborted() or not self.store.is_pending(submission_id, busy_timeout_ms=100):
+            if abort() or not self.store.is_pending(submission_id, busy_timeout_ms=100):
                 _try_abort_complete()
                 return
             with lock:
                 try:
-                    if _is_aborted() or not self.store.is_pending(submission_id, busy_timeout_ms=100):
+                    if abort() or not self.store.is_pending(submission_id, busy_timeout_ms=100):
                         _try_abort_complete()
                         return
                     if self.async_delay_ms > 0:
                         time.sleep(self.async_delay_ms / 1000.0)
-                    if _is_aborted() or not self.store.is_pending(submission_id, busy_timeout_ms=100):
+                    if abort() or not self.store.is_pending(submission_id, busy_timeout_ms=100):
                         _try_abort_complete()
                         return
                     http_status, resp, meta = self.engine.execute(
@@ -1414,9 +1484,9 @@ class AsyncUnifiedV2Adapter:
                         entry_label="async:/api/v2/ask/async",
                         entry_channel="async",
                         scoped_thread_id=scoped_tid,
-                        should_abort=_is_aborted,
+                        should_abort=abort,
                     )
-                    if _is_aborted():
+                    if abort():
                         _try_abort_complete()
                         return
                     override_code, resp = _enforce_boundary_safe(
@@ -1432,7 +1502,7 @@ class AsyncUnifiedV2Adapter:
                     if isinstance(v1_meta, dict) and v1_meta.get("v1_ref"):
                         unified_sub_ref_box["ref"] = str(v1_meta["v1_ref"])
 
-                    if _is_aborted():
+                    if abort():
                         _try_abort_complete()
                         return
                     # Only a committed pending -> done transition can authorize success audit.
@@ -1441,9 +1511,9 @@ class AsyncUnifiedV2Adapter:
                         http_status=http_status,
                         result=resp,
                         unified_submission_ref=unified_sub_ref_box["ref"],
-                        should_abort=_is_aborted,
+                        should_abort=abort,
                     )
-                    if wrote and not _is_aborted():
+                    if wrote and not abort():
                         self.audit_log.append(
                             {
                                 "entry_channel": "async",
@@ -1461,10 +1531,10 @@ class AsyncUnifiedV2Adapter:
                                 "latency_ms": int((time.monotonic() - t0) * 1000),
                                 **meta,
                             },
-                            should_abort=_is_aborted,
+                            should_abort=abort,
                         )
                 except Exception as exc:  # noqa: BLE001 — fail-closed structured error
-                    if _is_aborted():
+                    if abort():
                         _try_abort_complete()
                         return
                     err_resp = make_error_response(f"异步执行内部异常：{type(exc).__name__}")
@@ -1473,15 +1543,15 @@ class AsyncUnifiedV2Adapter:
                             submission_id,
                             http_status=500,
                             result=err_resp,
-                            should_abort=_is_aborted,
+                            should_abort=abort,
                         )
                     except Exception:  # noqa: BLE001 — sustained DB lock: queue runtime reconciliation before exit!
-                        if _is_aborted():
+                        if abort():
                             _try_abort_complete()
                             return
                         self._record_orphaned_terminal(submission_id, http_status=500, result=err_resp)
                         wrote = False
-                    if wrote and not _is_aborted():
+                    if wrote and not abort():
                         self.audit_log.append(
                             {
                                 "entry_channel": "async",
@@ -1494,9 +1564,10 @@ class AsyncUnifiedV2Adapter:
                                 "terminal_status": "error",
                                 "error_type": type(exc).__name__,
                             },
-                            should_abort=_is_aborted,
+                            should_abort=abort,
                         )
         finally:
+            self._waiters.forget_worker(abort)
             if handle is not None:
                 handle.mark_finished()
 
@@ -1519,7 +1590,9 @@ class AsyncUnifiedV2Adapter:
                 ),
             )
 
-        rec = await anyio.to_thread.run_sync(lambda: self.store.get(submission_id))
+        rec = await self._waiters.run(lambda: self.store.get(submission_id))
+        if rec is None and self._closing.is_set():
+            return 503, make_error_response("服务正在关闭。")
         if rec is None:
             return 404, make_error_response(
                 "未找到对应的异步提交记录。", scope=f"角色={principal.role} | submission_id 不存在"
@@ -1530,7 +1603,7 @@ class AsyncUnifiedV2Adapter:
             or rec["owner_role"] != principal.role
             or rec["owner_scope"] != _owner_scope(principal)
         ):
-            self.audit_log.append(
+            await self.audit_denial(
                 {
                     "entry_channel": "async_poll",
                     "v2_endpoint": f"/api/v2/result/{submission_id}",
@@ -1553,7 +1626,10 @@ class AsyncUnifiedV2Adapter:
             )
 
         if rec["state"] != "done":
-            rec = await anyio.to_thread.run_sync(lambda: self._reconcile_if_orphaned(submission_id, rec))
+            pending = rec
+            rec = await self._waiters.run(lambda: self._reconcile_if_orphaned(submission_id, pending))
+            if rec is None:
+                return 503, make_error_response("服务正在关闭。")
             if rec["state"] != "done":
                 return 200, {"status": "pending"}
 

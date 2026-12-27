@@ -85,7 +85,7 @@ def create_lazy_answer_v2_router(
         host = _client_host(request)
         auth_res = bindings.auth_provider.authenticate(request.headers, client_host=host)
         if not auth_res.ok or auth_res.principal is None:
-            bindings.sync_adapter.audit_log.append(
+            await bindings.sync_adapter.audit_denial(
                 {
                     "entry_channel": "runtime_info",
                     "v2_endpoint": "/api/v2/runtime/info",
@@ -130,7 +130,7 @@ def create_lazy_answer_v2_router(
         host = _client_host(request)
         auth_res = auth.authenticate(request.headers, client_host=host)
         if not auth_res.ok or auth_res.principal is None:
-            sync_adapter.audit_log.append(
+            await sync_adapter.audit_denial(
                 {
                     "entry_channel": "sync",
                     "v2_endpoint": "/api/v2/ask",
@@ -173,7 +173,7 @@ def create_lazy_answer_v2_router(
         host = _client_host(request)
         auth_res = auth.authenticate(request.headers, client_host=host)
         if not auth_res.ok or auth_res.principal is None:
-            async_adapter.audit_log.append(
+            await async_adapter.audit_denial(
                 {
                     "entry_channel": "async",
                     "v2_endpoint": "/api/v2/ask/async",

@@ -304,8 +304,14 @@ def mount_answer_v2_into_ui_app(
             finally:
                 active["bundle"] = None
                 try:
+                    # Start the budget and revoke work before scheduling drain.
+                    # Shutdown has its own token even with a saturated request pool.
+                    deadline = time.monotonic() + max(0.0, shutdown_wait_timeout_s)
+                    bundle.async_adapter.begin_shutdown()
+                    bundle.sync_adapter.begin_shutdown()
                     stats = await anyio.to_thread.run_sync(
-                        lambda: bundle.shutdown(wait_timeout_s=shutdown_wait_timeout_s)
+                        lambda: bundle.shutdown(wait_timeout_s=max(0.0, deadline - time.monotonic())),
+                        limiter=anyio.CapacityLimiter(1),
                     )
                     app_inst.state.v2_last_shutdown = stats
                     app_inst.state.v2_shutdown_clean = bool(stats.get("clean_drain"))
