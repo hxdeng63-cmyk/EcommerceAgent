@@ -19,6 +19,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from services.answer_v2.execution import guard_commit
+
 
 @dataclass
 class SessionContext:
@@ -216,7 +218,11 @@ class SessionContextStore:
                         now,
                     ),
                 )
-                conn.execute("COMMIT")
+                guard_commit(conn, should_abort)
+                try:
+                    conn.execute("COMMIT")
+                finally:
+                    conn.set_progress_handler(None, 0)
                 in_tx = False
                 return True
             except sqlite3.DatabaseError as exc:

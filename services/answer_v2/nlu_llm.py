@@ -28,6 +28,7 @@ from typing import Any
 
 import httpx
 
+from services.answer_v2.execution import call_if_active
 from services.answer_v2.permissions import ALL_METRICS
 
 _VALID_INTENTS = frozenset(
@@ -149,7 +150,8 @@ class BoundedNluLlmClient:
         messages: list[dict[str, str]],
     ) -> dict[str, Any]:
         if self._post_fn is not None:
-            return self._post_fn(
+            return call_if_active(
+                self._post_fn,
                 base_url=base_url,
                 model=model,
                 messages=messages,
@@ -175,7 +177,7 @@ class BoundedNluLlmClient:
                 trust_env=False,
                 timeout=httpx.Timeout(self.read_timeout_s, connect=self.connect_timeout_s),
             ) as client:
-                resp = client.post(url, json=payload, headers=headers)
+                resp = call_if_active(client.post, url, json=payload, headers=headers)
             latency_ms = int((time.monotonic() - t0) * 1000)
             if resp.status_code == 200:
                 body = resp.json()

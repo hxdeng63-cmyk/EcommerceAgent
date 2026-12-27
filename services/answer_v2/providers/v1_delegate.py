@@ -33,6 +33,7 @@ from urllib.parse import urlparse
 import httpx
 
 from services.answer_v2.auth import Principal
+from services.answer_v2.execution import call_if_active
 from services.answer_v2.models import EvidenceItem
 from services.answer_v2.permissions import KNOWN_OLIST_CATEGORIES
 
@@ -865,7 +866,8 @@ class InProcessV1Delegate(_NativeDelegate):
 
         from services.intent_pipeline_v2 import analyze_intent
 
-        decision = analyze_intent(
+        decision = call_if_active(
+            analyze_intent,
             query,
             capability=capability,
             mode="conversation",
@@ -900,7 +902,8 @@ class InProcessV1Delegate(_NativeDelegate):
         with self._inflight_lock:
             self._inflight_threads.add(scoped_thread_id)
         try:
-            out = self.runtime.ask(
+            out = call_if_active(
+                self.runtime.ask,
                 query, thread_id=scoped_thread_id, capability=decision.effective_capability,
                 mode=decision.effective_mode, deadline_seconds=int(max(5.0, min(180.0, timeout_s))),
             )

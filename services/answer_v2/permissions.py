@@ -283,7 +283,7 @@ _REAL_CONCEPT_ONLY_RE = re.compile(
     re.I,
 )
 _REAL_CONCEPT_TARGET_RE = re.compile(
-    r"(?:定义|口径|公式|怎么定义|怎么算|如何计算|如何定义|含义|概念|原理|方法论|什么是)",
+    r"(?:定义|口径|公式|怎么定义|怎么算|如何计算|怎么计算|怎样计算|如何算|如何定义|含义|概念|原理|方法论|什么是)",
     re.I,
 )
 _REAL_ACTUAL_VALUE_CUE_RE = re.compile(
@@ -300,15 +300,21 @@ _REAL_CONCEPT_MIXED_VALUE_RE = re.compile(
     r"[，,；;]\s*(?:并|并且|同时|顺便|还要|另外|再)",
     re.I,
 )
-_REAL_ANAPHORA_RE = re.compile(r"那它|它的|它|这个公式|这项指标|该指标|上面|上述|按这个")
+_REFERENCE = r"它|这(?:个|项|一项)|该项|该个|该(?=指标|公式|定义)|前面|上面|上述|刚才|之前|上一个|前一个"
+_REAL_ANAPHORA_RE = re.compile(_REFERENCE)
+_M11_NAME = r"(?:品类|类目)(?:月贡献份额|销售贡献|贡献|占比|销售额)"
+_M11_CODE = r"(?<![a-z0-9_])M11(?![a-z0-9_])"
+_M11_TARGET = re.compile(
+    rf"{_M11_CODE}(?:\s*{_M11_NAME})?|{_M11_NAME}(?:\s*[（(]?\s*{_M11_CODE}[）)]?)?", re.I
+)
 _CONTEXTUAL_CONCEPT_TOKEN_RE = re.compile(
     r"\s+|[，,、。？！?!：:（）()]|"
     r"请问什么是|什么是|请问|请|帮我|麻烦|解释一下|解释|说明一下|说明|介绍一下|介绍|科普|"
     r"给出|列出|展示|告诉我|讲一下|"
-    r"那它|它的|它|这个指标|这项指标|该指标|这个公式|上面|上述|"
+    rf"那|(?:{_REFERENCE})(?:的)?(?:指标|一项|项)?|指标|"
     r"(?:计算)?公式(?:是什么)?|(?:计算|统计)?口径(?:是什么|说明)?|规则口径|"
     r"定义(?:是什么)?|怎么定义|怎么算|如何计算|如何定义|是什么含义|是什么概念|是什么|含义|概念|原理|方法论|"
-    r"的|以及|和|与|及|是|为|呢|吗|一下",
+    r"的|以及|和|与|及|是|为|呢|吗|一下|怎么计算|怎样计算|如何算|讲讲|再",
     re.I,
 )
 
@@ -732,13 +738,30 @@ def extract_explicit_metric_codes(query: str) -> list[str]:
     return codes
 
 
+def has_metric_reference(query: str) -> bool:
+    return bool(_REAL_ANAPHORA_RE.search(query))
+
+
+def is_m11_concept(query: str, *, contextual: bool = False) -> bool:
+    """Require a complete definition, never just a definition-shaped prefix."""
+    raw = query.strip()
+    if not _REAL_CONCEPT_TARGET_RE.search(raw):
+        return False
+    subject = _M11_TARGET.search(raw)
+    if not contextual and not subject:
+        return False
+    if subject and re.search(r"定义|公式|口径|含义|怎么算|如何计算", raw[:subject.start()]):
+        return False
+    # Remove only the named subject. Every remaining token must be neutral
+    # or part of a definition. In particular a second metric or value fails.
+    return _concept_tokens_only(_M11_TARGET.sub(" ", raw, count=1))
+
+
 def is_complete_contextual_concept_query(query: str) -> bool:
-    """True only when an anaphoric follow-up is 100% covered by pure concept/formula grammar."""
-    raw = str(query or "").strip()
-    if not raw or not _REAL_ANAPHORA_RE.search(raw) or not _REAL_CONCEPT_TARGET_RE.search(raw):
-        return False
-    if _REAL_ACTUAL_VALUE_CUE_RE.search(raw) or _REAL_CONCEPT_MIXED_VALUE_RE.search(raw):
-        return False
+    return has_metric_reference(query) and is_m11_concept(query, contextual=True)
+
+
+def _concept_tokens_only(raw: str) -> bool:
     pos = 0
     while pos < len(raw):
         m = _CONTEXTUAL_CONCEPT_TOKEN_RE.match(raw, pos)
@@ -758,7 +781,9 @@ def is_pure_real_concept_query(query: str) -> bool:
     if not _REAL_CONCEPT_TARGET_RE.search(raw):
         return False
     explicit_codes = extract_explicit_metric_codes(raw)
-    if _REAL_ANAPHORA_RE.search(raw) and not explicit_codes:
+    if _M11_TARGET.search(raw):
+        return is_m11_concept(raw)
+    if has_metric_reference(raw) and not explicit_codes:
         return is_complete_contextual_concept_query(raw)
     return bool(_REAL_CONCEPT_ONLY_RE.search(raw))
 
@@ -967,7 +992,10 @@ def authorize_real_query(principal: Principal, query: str) -> PermissionDecision
             or len(explicit_codes) > 1
             or bool(re.search(r"明细|拆解|对比|下钻|哪(?:个|些)品类|拆到品类|分别", raw, re.I))
         ):
-            if "M11" in explicit_codes or mentions_drilldown or bool(mentioned_cats):
+            if (
+                "M11" in explicit_codes or _M11_TARGET.search(raw)
+                or mentions_drilldown or mentioned_cats or re.search(r"品类|类目", raw)
+            ):
                 return PermissionDecision(
                     allowed=False,
                     role=role,

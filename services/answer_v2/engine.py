@@ -21,11 +21,11 @@ from __future__ import annotations
 
 import os
 import re
-import threading
 from collections.abc import Callable
 from typing import Any
 
 from services.answer_v2.auth import Principal, principal_from_role_header
+from services.answer_v2.execution import RequestAborted, call_if_active, current_abort
 from services.answer_v2.models import (
     VALID_SCENARIOS,
     EvidenceItem,
@@ -44,8 +44,6 @@ from services.answer_v2.permissions import (
     authorize_real_v1_delegation,
     enforce_output_boundary,
     enforce_real_output_boundary,
-    extract_explicit_metric_codes,
-    is_pure_real_concept_query,
     scan_v1_text_for_role,
     validate_role,
 )
@@ -62,7 +60,7 @@ from services.answer_v2.providers.v1_delegate import (
     V1DelegateResult,
     sanitize_public_query,
 )
-from services.answer_v2.real_parser import RealParsedTurn, parse_real_turn
+from services.answer_v2.real_parser import RealParsedTurn, allowed_after_m11, parse_real_turn
 from services.answer_v2.session_store import SessionContext, SessionContextStore
 from services.answer_v2.synthetic_data import (
     CategoryCalc,
@@ -265,7 +263,6 @@ class AnswerV2Engine:
             raise ValueError(f"Unsupported runtime_mode: {runtime_mode!r}")
         self.runtime_mode = runtime_mode
         self.sessions = session_store
-        self._abort_local = threading.local()
 
         # Decision D4a: HARD REJECT SyntheticPublicCorpus when runtime_mode == "real"!
         eff_public_source = (
@@ -302,7 +299,7 @@ class AnswerV2Engine:
             self.v1_backend = v1_backend
 
     def _is_aborted(self) -> bool:
-        abort_fn = getattr(self._abort_local, "fn", None)
+        abort_fn = current_abort.get()
         return bool(callable(abort_fn) and abort_fn())
 
     def _aborted_real_result(
@@ -315,7 +312,7 @@ class AnswerV2Engine:
         return 503, make_error_response("请求已取消或服务正在关闭，已停止后续执行。", scope=scope), audit
 
     def _save_session(self, session: SessionContext) -> None:
-        abort_fn = getattr(self._abort_local, "fn", None)
+        abort_fn = current_abort.get()
         if callable(abort_fn) and abort_fn():
             return
         self.sessions.save(session, should_abort=abort_fn)
@@ -338,8 +335,7 @@ class AnswerV2Engine:
         scoped_thread_id: str | None = None,
         should_abort: Callable[[], bool] | None = None,
     ) -> tuple[int, dict[str, Any], dict[str, Any]]:
-        prev_abort = getattr(self._abort_local, "fn", None)
-        self._abort_local.fn = should_abort
+        token = current_abort.set(should_abort)
         try:
             if self.runtime_mode == "real":
                 return self._execute_real(
@@ -361,8 +357,10 @@ class AnswerV2Engine:
                 v1_delegate=v1_delegate,
                 entry_label=entry_label,
             )
+        except RequestAborted:
+            return self._aborted_real_result(principal, {})
         finally:
-            self._abort_local.fn = prev_abort
+            current_abort.reset(token)
 
     # ==========================================================================
     # REAL MODE: Doris + RAGFlow + Bounded glm-5.4 + Real V1 Delegation
@@ -484,47 +482,14 @@ class AnswerV2Engine:
         session = self.sessions.get(principal.role, scen_key, scoped_thread_id or clean_tid, subject_id=principal.subject_id)
         audit["context_loaded"] = True
 
-        # Step 4b: Manager follow-up guard after an M11 pure definition/formula turn.
-        # Any contextual actual-value / share / date follow-up or mixed M11 + whole-site query
-        # MUST be explicitly denied with ZERO provider calls. Clean whole-site switches stay allowed.
-        if (
-            principal.role == "manager"
-            and session.metric == "M11"
-            and not is_pure_real_concept_query(clean_query)
-        ):
-            explicit_codes = extract_explicit_metric_codes(clean_query)
-            has_allowed_explicit_code = any(c != "M11" for c in explicit_codes)
-            has_anaphora = bool(re.search(r"那它|它的|它|这个公式|这项指标|该指标|上面|上述|按这个", clean_query))
-            has_contextual_m11_cue = bool(
-                re.search(
-                    r"同期(?:金额|销售额|占比|份额|百分比|数据|实值|实绩|数值)|同一时期|上期(?:实值|数据|金额|占比)",
-                    clean_query,
-                )
+        if principal.role == "manager" and session.metric == "M11" and not allowed_after_m11(clean_query):
+            resp = make_denied_response(
+                "权限不足：当前会话上下文为 M11（品类销售贡献），角色 manager 仅允许查看 M11 的定义或计算公式，"
+                "禁止基于上下文追问或混合查询 M11 的实际数值、金额或占比。",
+                scope=self._real_scope(principal, "上下文 M11 实值/混合追问权限拦截（0 查库 / 0 检索 / 0 调模型 / 0 委托）"),
+                advice=["如需查询全站实际数值，请显式且单独指定授权全站指标（如 2018年7月 M01 商品销售额或 M02 有效订单数）。"],
             )
-            has_whole_site_switch = bool(
-                re.search(
-                    r"全站|全店|整体|有效订单数|订单数|客单价|\bAOV\b|支付金额合计|运费合计|取消率|独立客户数|复购率|配送时长|超时率|准时交付率|平均评分|差评率",
-                    clean_query,
-                    re.I,
-                )
-            )
-            has_followup_value_cue = bool(
-                re.search(
-                    r"实际|实值|实绩|数值|数据|金额|销售额|占比|份额|百分比|多少|多大|算一下|报出|同期|上期|20\d{2}|\d{1,2}\s*月|上月|本月|去年|今年",
-                    clean_query,
-                )
-            )
-            references_m11 = has_anaphora or ("M11" in explicit_codes) or has_contextual_m11_cue
-            if references_m11 or (
-                not has_allowed_explicit_code and not has_whole_site_switch and has_followup_value_cue
-            ):
-                resp = make_denied_response(
-                    "权限不足：当前会话上下文为 M11（品类销售贡献），角色 manager 仅允许查看 M11 的定义或计算公式，"
-                    "禁止基于上下文追问或混合查询 M11 的实际数值、金额或占比。",
-                    scope=self._real_scope(principal, "上下文 M11 实值/混合追问权限拦截（0 查库 / 0 检索 / 0 调模型 / 0 委托）"),
-                    advice=["如需查询全站实际数值，请显式且单独指定授权全站指标（如 2018年7月 M01 商品销售额或 M02 有效订单数）。"],
-                )
-                return self._safe_return_real(principal, 200, resp, audit)
+            return self._safe_return_real(principal, 200, resp, audit)
 
         if self._is_aborted():
             return self._aborted_real_result(principal, audit)
@@ -678,7 +643,7 @@ class AnswerV2Engine:
                 scope=self._real_scope(principal, "Doris 查前中止"),
             )
         audit["doris_called"] = True
-        wres: WarehouseQueryResult = self.doris_adapter.query_metric(principal, req)
+        wres: WarehouseQueryResult = call_if_active(self.doris_adapter.query_metric, principal, req)
 
         if wres.denied:
             return make_denied_response(
@@ -758,7 +723,7 @@ class AnswerV2Engine:
             match = None
             if self.ragflow_adapter is not None and not self._is_aborted():
                 audit["ragflow_called"] = True
-                kres = self.ragflow_adapter.search(parsed.raw_query, knowledge_type="metric", top_k=3)
+                kres = call_if_active(self.ragflow_adapter.search, parsed.raw_query, knowledge_type="metric", top_k=3)
                 match = metric_definition(kres, code, amount_only=principal.role == "ops")
             if match:
                 hit, ev = match
@@ -870,7 +835,7 @@ class AnswerV2Engine:
                 scope=self._real_scope(principal, "RAGFlow 检索前中止"),
             )
         audit["ragflow_called"] = True
-        kres = self.ragflow_adapter.search(parsed.raw_query, knowledge_type="all", top_k=5)
+        kres = call_if_active(self.ragflow_adapter.search, parsed.raw_query, knowledge_type="all", top_k=5)
 
         if not kres.ok:
             return TerminalResponse(
@@ -1037,14 +1002,16 @@ class AnswerV2Engine:
             )
         audit["v1_delegated"] = True
         v1_res = (
-            self.v1_backend.delegate_async(
+            call_if_active(
+                self.v1_backend.delegate_async,
                 principal=principal,
                 scoped_thread_id=scoped_thread_id,
                 query=safe_q,
                 capability="research",
             )
             if entry_channel == "async"
-            else self.v1_backend.delegate_sync(
+            else call_if_active(
+                self.v1_backend.delegate_sync,
                 principal=principal,
                 scoped_thread_id=scoped_thread_id,
                 query=safe_q,
@@ -1137,13 +1104,15 @@ class AnswerV2Engine:
             )
         audit["v1_delegated"] = True
         v1_res = (
-            self.v1_backend.delegate_async(
+            call_if_active(
+                self.v1_backend.delegate_async,
                 principal=principal,
                 scoped_thread_id=scoped_thread_id,
                 query=safe_q,
             )
             if entry_channel == "async"
-            else self.v1_backend.delegate_sync(
+            else call_if_active(
+                self.v1_backend.delegate_sync,
                 principal=principal,
                 scoped_thread_id=scoped_thread_id,
                 query=safe_q,
@@ -1539,7 +1508,7 @@ class AnswerV2Engine:
         parsed: ParsedTurn,
         v1_delegate: V1DelegateFn,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
-        v1_res = v1_delegate(role, scenario, thread_id, query)
+        v1_res = call_if_active(v1_delegate, role, scenario, thread_id, query)
         v1_answer = str(v1_res.get("v1_answer") or "").strip()
         v1_entry = str(v1_res.get("mapped_unified_endpoint") or "/api/unified/ask")
         v1_ref = str(v1_res.get("v1_ref") or "offline_v1_sim")
@@ -1607,7 +1576,7 @@ class AnswerV2Engine:
         audit: dict[str, Any],
     ) -> tuple[str, EvidenceItem]:
         oos_q = parsed.oos_subquery or "、".join(parsed.out_of_scope_subtopics)
-        v1_res = v1_delegate(role, scenario, thread_id, oos_q)
+        v1_res = call_if_active(v1_delegate, role, scenario, thread_id, oos_q)
         audit["v1_delegated"] = True
         audit["v1_entry_meta"] = v1_res
         v1_answer = str(v1_res.get("v1_answer") or "").strip()

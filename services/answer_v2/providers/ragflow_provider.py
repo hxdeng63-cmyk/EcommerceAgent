@@ -21,6 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
+from services.answer_v2.execution import call_if_active
 from services.answer_v2.models import EvidenceItem
 
 
@@ -98,7 +99,8 @@ class RealRagflowKnowledgeAdapter:
             )
         try:
             reader = self._get_reader()
-            kb_res = reader.query(
+            kb_res = call_if_active(
+                reader.query,
                 knowledge_type,
                 q,
                 top_k=int(top_k),

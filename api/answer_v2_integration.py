@@ -26,6 +26,7 @@ Design invariants (Stage C2 decision):
 from __future__ import annotations
 
 import os
+import threading
 import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -74,6 +75,7 @@ class V2MountedBundle:
     def shutdown(self, *, wait_timeout_s: float = 10.0) -> dict[str, Any]:
         deadline = time.monotonic() + max(0.0, float(wait_timeout_s))
         # Signal both sync and async adapters immediately so all in-flight work aborts concurrently.
+        self.async_adapter.begin_shutdown()
         self.sync_adapter.begin_shutdown()
         async_stats = self.async_adapter.shutdown(
             wait_timeout_s=max(0.0, deadline - time.monotonic()),
@@ -92,7 +94,7 @@ class V2MountedBundle:
             "still_running": combined_still_running,
             "clean_drain": clean_drain,
         }
-        self.audit_log.append({"event": "v2_shutdown", **combined})
+        self.audit_log.finish_shutdown(combined, deadline)
         return combined
 
 
@@ -243,8 +245,9 @@ def mount_answer_v2_into_ui_app(
             nlu_llm=eff_nlu,
             v1_backend=eff_v1,
         )
-        sync_adapter = SyncUnifiedV2Adapter(engine, audit_log, auth_provider=eff_auth)
-        async_adapter = AsyncUnifiedV2Adapter(engine, async_store, audit_log, auth_provider=eff_auth)
+        closing = threading.Event()
+        sync_adapter = SyncUnifiedV2Adapter(engine, audit_log, auth_provider=eff_auth, closing=closing)
+        async_adapter = AsyncUnifiedV2Adapter(engine, async_store, audit_log, auth_provider=eff_auth, closing=closing)
 
         def _runtime_info(principal: Principal | None = None) -> dict[str, Any]:
             kb_ready, _kb_caps = eff_ragflow.is_ready()

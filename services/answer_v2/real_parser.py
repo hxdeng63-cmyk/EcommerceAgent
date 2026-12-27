@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from services.answer_v2.auth import Principal
+from services.answer_v2.execution import call_if_active
 from services.answer_v2.nlu_llm import BoundedNluLlmClient, NluLlmSlotResult
 from services.answer_v2.permissions import (
     ALL_METRICS,
@@ -29,7 +30,9 @@ from services.answer_v2.permissions import (
     KNOWN_OLIST_CATEGORIES,
     extract_explicit_metric_codes,
     extract_real_categories_from_query,
+    has_metric_reference,
     is_complete_contextual_concept_query,
+    is_m11_concept,
     unresolved_category_scope,
 )
 from services.answer_v2.session_store import SessionContext
@@ -306,6 +309,19 @@ class RealParsedTurn:
     needed: list[str] = field(default_factory=list)
 
 
+def allowed_after_m11(raw: str) -> bool:
+    """Manager must ask a pure definition or establish a new, independent scope."""
+    if is_m11_concept(raw, contextual=True):
+        return True
+    codes, negated, consumed = _metric_mentions(raw)
+    if has_metric_reference(raw) or negated or len(codes) != 1 or codes[0] == "M11":
+        return False
+    # A bare amount/sales follow-up can still refer to the category.
+    if codes == ["M01"] and not (_SITE.search(raw) or extract_explicit_metric_codes(raw)):
+        return False
+    return _complete_scope(raw, codes[0], consumed, extract_real_categories_from_query(raw), bool(_CONCEPT_CUE_RE.search(raw)))
+
+
 def parse_real_turn(
     query: str,
     principal: Principal,
@@ -315,6 +331,14 @@ def parse_real_turn(
 ) -> RealParsedTurn:
     """Parse real-mode query with L1/L2 deterministic rules + bounded glm-5.4 NLU fallback."""
     raw = str(query or "").strip()
+    if is_m11_concept(raw, contextual=session.metric == "M11"):
+        return RealParsedTurn(
+            raw_query=raw,
+            intent="knowledge_concept",
+            metric_code="M11",
+            asks_concept_definition=True,
+            reasoning="L1_rule:m11_pure_definition",
+        )
     explicit_codes = extract_explicit_metric_codes(raw)
     positive_codes, negated_codes, consumed = _metric_mentions(raw)
     mentioned_cats = extract_real_categories_from_query(raw)
@@ -371,7 +395,7 @@ def parse_real_turn(
                 asks_concept_definition=True,
                 reasoning="L1_rule:contextual_pure_concept_definition",
             )
-        if metric_code is None and re.search(r"那它|它的|它|这个公式|这项指标|该指标|上面|上述", raw):
+        if metric_code is None and has_metric_reference(raw):
             return RealParsedTurn(
                 raw_query=raw,
                 intent="clarify",
@@ -641,7 +665,7 @@ def parse_real_turn(
     llm_res: NluLlmSlotResult | None = None
     nlu_error_code: str | None = None
     if principal.role == "analyst" and nlu_llm is not None and nlu_llm.enabled:
-        llm_res = nlu_llm.classify(raw)
+        llm_res = call_if_active(nlu_llm.classify, raw)
         nlu_error_code = str(llm_res.error or "NLU_FAILED") if (llm_res is not None and not llm_res.ok) else None
         if llm_res.ok:
             if llm_res.is_enterprise_unsupported_fact or llm_res.intent_type == "unsupported_enterprise_fact":

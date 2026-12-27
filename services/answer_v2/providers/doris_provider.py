@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from services.answer_v2.auth import Principal
+from services.answer_v2.execution import call_if_active
 from services.answer_v2.models import EvidenceItem
 from services.answer_v2.permissions import authorize_real_metric_access
 
@@ -176,10 +177,10 @@ class RealDorisWarehouseAdapter:
 
     def _run_bridge_plan(self, plan: dict[str, Any], factory: Callable[[], Any]) -> dict[str, Any]:
         if self._execute_plan_fn is not None:
-            return self._execute_plan_fn(plan, connection_factory=factory)
+            return call_if_active(self._execute_plan_fn, plan, connection_factory=factory)
         from services.commerce_metric_bridge import execute_metric_plan
 
-        return execute_metric_plan(plan, connection_factory=factory)
+        return call_if_active(execute_metric_plan, plan, connection_factory=factory)
 
     def _snapshot(self) -> dict[str, Any]:
         if self._binding_snapshot_fn is not None:
@@ -370,7 +371,7 @@ class RealDorisWarehouseAdapter:
                     "registry_sha256": reg_sha or None,
                 }
                 try:
-                    env = self._run_bridge_plan(plan, factory)
+                    env = call_if_active(self._run_bridge_plan, plan, factory)
                 except Exception as exc:  # noqa: BLE001
                     return WarehouseQueryResult(
                         ok=False,
@@ -476,7 +477,7 @@ class RealDorisWarehouseAdapter:
             "registry_sha256": reg_sha or None,
         }
         try:
-            env = self._run_bridge_plan(plan, factory)
+            env = call_if_active(self._run_bridge_plan, plan, factory)
             snap_after = self._snapshot()
             self._require_same(snap_before, snap_after)
         except Exception as exc:  # noqa: BLE001
